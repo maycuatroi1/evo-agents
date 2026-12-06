@@ -16,11 +16,11 @@ from evo_agents.hub.server.identity.models.auth import GrantInfo
 SHA256 = r"^[0-9a-f]{64}$"
 MISSING = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}}
 
-ACTIVE_DAYS = 30  # a member the hub saw within this many days is active
-TOKEN_EXPIRING_DAYS = 14  # a live token expiring within this many days is about to expire
-TOKEN_UNUSED_DAYS = 90  # a token not used (or, never used, not issued) for this many days is unused
-FAILED_BUILD_DAYS = 7  # graph builds that failed within this many days
-AUDIT_HOURS = 24  # audit rows of the last this many hours
+ACTIVE_DAYS = 30
+TOKEN_EXPIRING_DAYS = 14
+TOKEN_UNUSED_DAYS = 90
+FAILED_BUILD_DAYS = 7
+AUDIT_HOURS = 24
 
 
 class UserGrant(GrantInfo):

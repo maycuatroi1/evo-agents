@@ -4,12 +4,6 @@ import * as React from "react"
 import { cn } from "cn"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
-/**
- * Radix tabs in the hub's line style: a row of tabs over a border, the selected one marked by an underline in
- * `primary` and a heavier weight, so its state is not told by colour alone. Arrow keys move between tabs. The list
- * scrolls sideways, which makes it clip vertically too, so its line is an inset shadow the underline paints over and no
- * tab reaches below the list: a tab pulled 1 px down overflowed it and showed a vertical scrollbar.
- */
 function Tabs({
   className,
   ...props

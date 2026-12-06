@@ -13,17 +13,6 @@ import { uniqueName } from "./support/hub";
 import { open } from "./support/plans";
 import { claimRun, dispatch, liveWorker, runPath, seedRunPlan, startRun } from "./support/runs";
 
-/**
- * Files people attach to their messages, against the real API (docs/hub.md, Attachments): in a held run's composer, the
- * reply of an author run's Chat tab, a group chat, a thread and a direct chat with an agent. A file is picked with the
- * attach button (by keyboard too), dropped on the chat (the overlay shows only while files are dragged), or pasted
- * into the text area; each is a chip with its name, size and upload, removed (the hub deletes it) or retried after a
- * failure. The web refuses a file over 50 MiB and the eleventh file before uploading, sends a file over the /v1
- * rewrite's default 10 MB body whole, waits for the uploads before sending, sends a message of files only, and keeps
- * the chips when the send fails. Sent, the files show in the chat, the thread, the author run's chat and the run's
- * trace, an image as its thumbnail, and open in the outputs' viewer. At 375 px nothing scrolls sideways. The specs
- * play the worker. Pages render in English.
- */
 test.skip(isDeployed, "uploads files through the local stack");
 
 const MIB = 1024 * 1024;
@@ -37,7 +26,6 @@ function main(page: Page) {
   return page.locator("#main");
 }
 
-/** A DataTransfer in the page holding `files`, as a drag from the file manager or a paste carries them; text without. */
 async function transfer(page: Page, files: Payload[], text: string | null = null): Promise<JSHandle<DataTransfer>> {
   const list = files.map((file) => ({ name: file.name, type: file.mimeType, data: file.buffer.toString("base64") }));
   return page.evaluateHandle(
@@ -51,7 +39,6 @@ async function transfer(page: Page, files: Payload[], text: string | null = null
   );
 }
 
-/** Drags `files` over `frame`: the overlay shows; then drops them. */
 async function drop(page: Page, frame: Locator, files: Payload[]) {
   const dataTransfer = await transfer(page, files);
   await frame.dispatchEvent("dragenter", { dataTransfer });
@@ -62,7 +49,6 @@ async function drop(page: Page, frame: Locator, files: Payload[]) {
   await expect(frame.getByTestId("file-drop-overlay")).toHaveCount(0);
 }
 
-/** Pastes `files` into the text area, as a screenshot copied to the clipboard is. */
 async function paste(page: Page, box: Locator, files: Payload[]) {
   const dataTransfer = await transfer(page, files);
   await box.evaluate((element, data) => {
@@ -70,7 +56,6 @@ async function paste(page: Page, box: Locator, files: Payload[]) {
   }, dataTransfer);
 }
 
-/** Picks `files` with the attach button and the system's file picker. */
 async function pick(page: Page, attach: Locator, files: Payload[] | string[], press = false) {
   const chooser = page.waitForEvent("filechooser");
   if (press) await attach.press("Enter");
@@ -82,7 +67,6 @@ function chip(scope: Locator, name: string) {
   return scope.locator(`[data-testid="attachment-chip"][data-name="${name}"]`);
 }
 
-/** The upload requests the page makes, so a test can say none went. */
 function uploads(page: Page) {
   const seen: string[] = [];
   page.on("request", (request) => {
@@ -91,7 +75,6 @@ function uploads(page: Page) {
   return seen;
 }
 
-/** The image chip loads its thumbnail from the hub, and opens the viewer on the file. */
 async function opensImage(page: Page, strip: Locator, name: string) {
   const image = strip.getByRole("button", { name: new RegExp(`^Open ${name.replaceAll(".", "\\.")}, Image, `) });
   await expect(image).toHaveAttribute("data-viewer", "image");
@@ -108,7 +91,6 @@ async function opensImage(page: Page, strip: Locator, name: string) {
   await expect(viewer).toHaveCount(0);
 }
 
-/** A run of step 2 that `me` dispatched, claimed by their worker, with the agent started: it takes messages. */
 async function heldRun(me: Member) {
   const project = me.projects[0];
   await seedRunPlan(me, project);
@@ -128,31 +110,26 @@ test("a held run's composer takes files picked, dropped and pasted, removes one,
   const attach = composer.getByTestId("run-composer-attach");
   await expect(attach).toHaveAccessibleName("Attach files, at most 10");
 
-  // Picked: a chip each, with its name and size, uploaded.
   await pick(page, attach, [LOG, NOTES]);
   await expect(chip(composer, "build.log")).toHaveAttribute("data-status", "done");
   await expect(chip(composer, "notes.md")).toHaveAttribute("data-status", "done");
   await expect(chip(composer, "build.log")).toContainText("24 bytes");
   await expect(composer.getByRole("list", { name: "Files to send" }).getByRole("listitem")).toHaveCount(2);
 
-  // Removed: the chip goes and the hub deletes the file uploaded.
   const deleted = page.waitForResponse((response) => response.request().method() === "DELETE" && /\/attachments\/\d+$/.test(new URL(response.url()).pathname));
   await chip(composer, "build.log").getByRole("button", { name: "Remove build.log" }).click();
   expect((await deleted).status()).toBe(204);
   await expect(chip(composer, "build.log")).toHaveCount(0);
 
-  // Text dragged over the box shows no overlay; files do, and dropped they are attached.
   const text = await transfer(page, [], "just words");
   await frame.dispatchEvent("dragenter", { dataTransfer: text });
   await expect(frame.getByTestId("file-drop-overlay")).toHaveCount(0);
   await drop(page, frame, [SHOT]);
   await expect(chip(composer, "screenshot.png")).toHaveAttribute("data-status", "done");
 
-  // Pasted into the box: an image from the clipboard.
   await paste(page, composer.getByTestId("run-composer-text"), [{ ...SHOT, name: "pasted.png" }]);
   await expect(chip(composer, "pasted.png")).toHaveAttribute("data-status", "done");
 
-  // Files only, no words: sent, the chips gone, and the trace shows the message with its files.
   await composer.getByTestId("run-composer-send").click();
   await expect(composer.getByTestId("run-composer-sent")).toContainText("Sent.");
   await expect(composer.getByTestId("attachment-chip")).toHaveCount(0);
@@ -162,7 +139,6 @@ test("a held run's composer takes files picked, dropped and pasted, removes one,
   await expect(strip.getByTestId("output-chip")).toHaveCount(3);
   await expect(strip.locator('[data-testid="output-chip"][data-viewer="text"]')).toHaveAccessibleName(/^Open notes\.md, Text, /);
   await opensImage(page, strip, "screenshot.png");
-  // The member's files are the message's, not the run's outputs.
   await expect(main(page).getByTestId("output-tile")).toHaveCount(0);
 });
 
@@ -206,19 +182,16 @@ test("a group chat sends a file over 10 MB whole and refuses one over 50 MiB and
     const attach = composer.getByTestId("chat-composer-attach");
     const seen = uploads(page);
 
-    // Over 50 MiB: refused with the reason, nothing uploaded.
     await pick(page, attach, [huge]);
     await expect(composer.getByTestId("attachment-refused")).toHaveAttribute("data-kind", "big");
     await expect(composer.getByTestId("attachment-refused")).toContainText("Not attached: huge.bin. A file is at most 50 MB.");
     await expect(composer.getByTestId("attachment-chip")).toHaveCount(0);
     expect(seen).toHaveLength(0);
 
-    // 12 MB, past the /v1 rewrite's default body limit: uploaded whole.
     await pick(page, attach, [big]);
     await expect(chip(composer, "dump.bin")).toHaveAttribute("data-status", "done", { timeout: 20_000 });
     expect(seen).toHaveLength(1);
 
-    // Ten files at most: the eleventh is refused, named.
     const ten = Array.from({ length: 10 }, (_, index) => ({ ...LOG, name: `part-${index + 1}.log` }));
     await pick(page, attach, ten);
     await expect(composer.getByTestId("attachment-chip")).toHaveCount(10);
@@ -258,7 +231,6 @@ test("a failed upload says so and retries; Send waits for it; a failed send keep
   await expect(composer.getByTestId("chat-composer-problem")).toHaveText("A file did not upload: retry it or remove it, then send.");
   expect((await chatPageOf(me, chat.id)).messages).toHaveLength(0);
 
-  // Retried: it uploads. The send itself fails once: the words and the chip stay for another try.
   await page.unroute(isUpload);
   await chip(composer, "notes.md").getByRole("button", { name: "Upload notes.md again" }).click();
   await expect(chip(composer, "notes.md")).toHaveAttribute("data-status", "done");
@@ -272,7 +244,6 @@ test("a failed upload says so and retries; Send waits for it; a failed send keep
   await expect(composer.getByTestId("chat-composer-text")).toHaveValue("Notes attached.");
   await page.unroute(isSend);
 
-  // Send waits for an upload still going: a slow one, then the message goes with both files.
   await page.route(isUpload, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1_500));
     await route.fallback();
@@ -287,7 +258,6 @@ test("a failed upload says so and retries; Send waits for it; a failed send keep
   await expect(composer.getByTestId("attachment-chip")).toHaveCount(0);
   const [message] = (await chatPageOf(me, chat.id)).messages;
   expect(message.attachments?.map((file) => file.name)).toEqual(["notes.md", "build.log"]);
-  // Opened in the viewer: the Markdown as text.
   await sent.getByTestId("message-attachments").getByRole("button", { name: /^Open notes\.md/ }).click();
   await expect(page.getByTestId("output-viewer-name")).toHaveText("notes.md");
   await expect(page.getByTestId("output-viewer-body")).toContainText("The nightly build is red since Tuesday.");
@@ -305,7 +275,7 @@ test("a reply in a thread and a message to an agent in a direct chat carry files
   await expect(thread).toHaveAttribute("data-root", String(root.id));
   await drop(page, thread.getByTestId("chat-thread-drop"), [SHOT]);
   await expect(chip(thread, "screenshot.png")).toHaveAttribute("data-status", "done");
-  await thread.getByTestId("thread-composer-send").click(); // a file and no words
+  await thread.getByTestId("thread-composer-send").click();
   const reply = thread.getByTestId("chat-message").filter({ has: page.getByTestId("message-attachments") });
   await expect(reply).toHaveCount(1);
   await opensImage(page, reply.getByTestId("message-attachments"), "screenshot.png");
@@ -337,7 +307,6 @@ test("by keyboard alone and at 375 px: attach, remove and send, with nothing scr
   const box = composer.getByTestId("chat-composer-text");
   await box.focus();
 
-  // Tab reaches Attach after the box; Enter opens the picker.
   await page.keyboard.press("Tab");
   const attach = composer.getByTestId("chat-composer-attach");
   await expect(attach).toBeFocused();
@@ -350,7 +319,6 @@ test("by keyboard alone and at 375 px: attach, remove and send, with nothing scr
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await expectNoSeriousViolations(page, "a chat's composer with two files attached at 375 px");
 
-  // Shift Tab from the box reaches the last chip's Remove; Enter removes it.
   await box.focus();
   await page.keyboard.press("Shift+Tab");
   await expect(composer.getByRole("button", { name: "Remove screenshot.png" })).toBeFocused();
@@ -364,7 +332,6 @@ test("by keyboard alone and at 375 px: attach, remove and send, with nothing scr
   await expect(sent.getByTestId("message-attachments").getByTestId("output-chip")).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
-  // The file opens from the keyboard too.
   await sent.getByTestId("message-attachments").getByTestId("output-chip").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("output-viewer-name")).toHaveText("a-rather-long-unbroken-file-name-that-never-wraps-in-a-chip.log");

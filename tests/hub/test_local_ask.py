@@ -1,8 +1,3 @@
-"""The questions of a local session reach the hub as decisions and its answers reach the session: the PreToolUse hook
-puts the AskUserQuestion dialog to the hub without waiting, PostToolUse reports the answer given in the dialog (the
-first answer wins, a 409 is left alone), and UserPromptSubmit gives the agent what the member answered on the hub after
-the session stopped waiting. The hub is a function, as in test_local_sync.py."""
-
 import json
 import time
 
@@ -12,7 +7,7 @@ from evo_agents.hub.local import sync as local_sync
 from tests.hub import test_local_sync as base_tests
 from tests.hub.test_local_sync import SECRET, URL, FakeHub, fire, payload, session_file
 
-own_home = base_tests.own_home  # the fixture of that module: each test has a home of its own
+own_home = base_tests.own_home
 
 BASE = "/v1/projects/demo/local-runs/7"
 
@@ -37,9 +32,9 @@ class AskHub(FakeHub):
     def __init__(self):
         super().__init__()
         self.decisions = 100
-        self.answered: dict[int, int] = {}  # decision id -> status the machine's report gets
+        self.answered: dict[int, int] = {}
         self.inbox: list[dict] = []
-        self.silent_at: int | None = None  # the decision whose question gets no answer in time
+        self.silent_at: int | None = None
 
     def send(self, method, url, headers, data, timeout):
         path = url.removeprefix(URL)
@@ -81,7 +76,7 @@ def test_a_dialog_becomes_decisions_with_keyed_options_redacted_and_does_not_wai
     hub = ask_hub(monkeypatch)
     assert fire("local-ask", dialog(own_home), monkeypatch, capsys) == (0, "", "")
     sent = hub.of("POST", "/decisions")
-    assert len(sent) == 2  # the question with one option cannot be a decision
+    assert len(sent) == 2
     first = sent[0]
     assert first["category"] == "question" and "sk-ant-***" in first["question"] and SECRET not in json.dumps(hub.calls)
     assert first["options"] == [
@@ -135,7 +130,7 @@ def test_the_picks_of_a_multiselect_question_are_reported_as_text_and_a_single_p
 
 def test_the_questions_the_hub_took_before_one_it_did_not_still_get_their_answers(own_home, monkeypatch, capsys):
     hub = ask_hub(monkeypatch)
-    hub.silent_at = 103  # the third question gets no answer in time, as the fourth of local run #1624's dialog did
+    hub.silent_at = 103
     questions = [*DIALOG["questions"][:2], {"question": "Ship it?", "options": [{"label": "Now"}, {"label": "Later"}]}]
     asked = payload(own_home, tool_name="AskUserQuestion", tool_use_id="toolu_ask", tool_input={"questions": questions})
     assert fire("local-ask", asked, monkeypatch, capsys) == (0, "", "")
@@ -170,7 +165,7 @@ def test_an_answer_that_came_late_reaches_the_agent_at_the_next_message_and_once
     assert "Decision 101: option 1 (Postgres)" in said["additionalContext"] and "alice" in said["additionalContext"]
     fire("stop", payload(own_home), monkeypatch, capsys)
     code, out, err = fire("user-prompt", payload(own_home, prompt="and again"), monkeypatch, capsys)
-    assert (code, out) == (0, "")  # the second message acknowledged it, and nothing is repeated
+    assert (code, out) == (0, "")
     assert {"ack": 5} in hub.of("POST", "/inbox")
 
 
@@ -200,7 +195,7 @@ def test_a_dialog_tries_a_hub_marked_silent_and_its_answer_waits_until_a_hook_re
     hub = ask_hub(monkeypatch)
     hooks.HookState(own_home / ".evo" / "hub").mark_down(URL, time.time())
     fire("local-ask", dialog(own_home), monkeypatch, capsys)
-    assert len(hub.of("POST", "/decisions")) == 2  # a question is put whatever an earlier hook found
+    assert len(hub.of("POST", "/decisions")) == 2
     hub.down = True
     answers = {"Run the migration?": "Yes"}
     assert fire("local-tool", dialog(own_home, tool_response={"answers": answers}), monkeypatch, capsys) == (0, "", "")

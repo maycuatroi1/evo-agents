@@ -1,12 +1,3 @@
-"""The autonomy levels (``evo_agents.hub.autonomy.levels``, ``evo_agents.hub.org``, ``evo_agents.hub.server.autonomy.service.levels``
-and ``.org_writes``), as criteria a1, a2 and a3 of plan autonomy-levels name them: the catalog of classes, modes and
-levels with every cell of the preset table; schema 0112, a person's preference in revisions and the class overrides,
-environments and workers of a ceiling, without escalation by class, each write audited as an ``autonomy.`` action; the
-effective mode of each class from the seven sources, with the source that sets it, and who sees whose.
-
-The catalog and the effective mode run without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -20,7 +11,6 @@ from tests.hub.test_orgchart import TODAY, chart
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 
-# The table "Mức dựng sẵn" of the design report, a row a class, a column a level A0 to A5.
 TABLE = {
     "K1": ("auto", "auto", "auto", "auto", "auto", "auto"),
     "K2": ("deny", "auto", "auto", "auto", "auto", "auto"),
@@ -35,9 +25,6 @@ TABLE = {
     "K11": ("deny", "deny", "deny", "ask", "notify:within_budget", "auto:within_budget"),
     "K12": ("deny", "deny", "deny", "deny", "ask", "auto:not_above_own"),
 }
-
-
-# The catalog (criterion a1)
 
 
 def test_autonomy_level_catalog_holds_every_cell_of_the_preset_table():
@@ -74,7 +61,6 @@ def test_autonomy_level_catalog_reads_an_override_with_its_condition_and_refuses
     ):
         with pytest.raises(ValueError, match=problem):
             al.parse_override(wrong)
-    # K11 and K12 carry their condition in every mode that acts, whoever set it
     assert al.cells("A3", {"K11": "auto", "K12": "notify"})["K11"] == Cell("auto", "within_budget")
     assert al.cells("A3", {"K12": "notify"})["K12"] == Cell("notify", "not_above_own")
     assert al.cells("A3", {"K12": "deny"})["K12"] == Cell("deny")
@@ -89,12 +75,7 @@ def test_autonomy_level_catalog_orders_conditions_strictest_first_within_one_mod
     assert not al.looser("K5", Cell("deny", "ask_on_risk_paths"), Cell("deny")), "a condition counts while it acts"
 
 
-# The effective mode from the seven sources (criterion a3)
-
-
 def lab_chart():
-    """chart() of the org tests with the lab's ceiling A4 overriding K6 to ask and allowing two environments and two
-    workers."""
     c = chart()
     c.units[2] = Unit(
         2,
@@ -155,7 +136,6 @@ def test_autonomy_level_effective_takes_the_strictest_mode_of_each_class_with_it
     assert reached.classes["K9"].detail.endswith("floor S2: a backup made within 24 hours comes first")
     assert (reached.classes["K1"].mode, reached.classes["K1"].source) == ("auto", "pref:lena")
     assert reached.environments == ("docker/py", "host") and reached.workers == ("w1", "w2")
-    # prod_release manual alone caps K6; mode auto leaves K5 to the levels
     manual = al.effective([al.pref_source("lena", None), al.policy_source("demo", "shop", "auto", "manual")])
     assert (manual.classes["K6"].mode, manual.classes["K5"].mode) == ("ask", "auto")
     assert al.policy_source("demo", "shop", "auto", "immediate").overrides == {}
@@ -168,11 +148,9 @@ def test_autonomy_level_effective_of_a_preference_below_and_above_the_ceilings()
     assert (below.classes["K6"].mode, below.classes["K6"].source) == ("deny", "pref:lena")
     assert below.cell("K7") == Cell("auto", "test_secrets")
     assert below.cell("K5") == Cell("notify", "ask_on_risk_paths")
-    # a preference above the ceilings changes nothing: the ceilings decide
     above = al.effective(org.autonomy_sources(c, 101, TODAY, al.pref_source("ivan", "A5")))
     assert (above.level, above.level_source) == ("A1", "unit:intern-2026")
     assert above.cell("K7") == Cell("auto", "run_branch")
-    # the strictest condition of any source holds while the mode acts, naming where it came from
     held = al.effective([al.Source("a", "A3"), al.Source("b", "A2"), al.Source("c", None, {"K7": "auto:run_branch"})])
     assert held.cell("K7") == Cell("auto", "run_branch") and held.classes["K7"].source == "a"
     assert held.classes["K7"].detail.endswith("only the credentials that push the run's branch from c")
@@ -205,7 +183,6 @@ def test_autonomy_level_ceiling_no_escalation_by_class():
     )
     assert org.ceiling_refusal(c, lead, org.UNIT, cohort, "A3", TODAY, {"K6": "ask"}) is None
     assert "K8=auto lies above" in org.ceiling_refusal(c, lead, org.UNIT, cohort, "A1", TODAY, {"K8": "auto"})
-    # a condition counts: under an A2 lab, K7 without one lies above auto:test_secrets
     c.units[2] = Unit(2, 1, "lab", "Lab", "team", ceiling="A2")
     refused = org.ceiling_refusal(c, lead, org.UNIT, cohort, "A2", TODAY, {"K7": "auto"})
     assert "K7=auto lies above their own effective mode auto:test_secrets" in refused
@@ -224,8 +201,6 @@ def test_autonomy_level_show_is_for_the_person_a_lead_above_them_and_an_admin():
     assert org.view_refusal(c, otto, 999, "nobody", TODAY) is not None, "a person without a seat lies at the root"
     assert org.view_refusal(c, org.Actor(1, "octo-admin", True), 100, "lena", TODAY) is None
 
-
-# On the hub
 
 if pg.DSN:
     from psycopg import errors
@@ -280,7 +255,7 @@ def test_autonomy_level_pref_migration_0112_adds_the_ceiling_columns_and_autonom
         insert(p).values(user_id=person, revision=2, level="A9"),
         insert(p).values(user_id=person, revision=0, level="A2"),
         insert(p).values(user_id=person, revision=3, level="A2", overrides=["K6"]),
-        insert(p).values(user_id=person, revision=1, level="A3"),  # one row a revision
+        insert(p).values(user_id=person, revision=1, level="A3"),
         insert(c).values(**ceiling, revision=2, overrides=["K6"]),
         insert(c).values(**ceiling, revision=2, environments=[f"e{n}" for n in range(101)]),
         insert(c).values(**ceiling, revision=2, workers=[f"w{n}" for n in range(101)]),
@@ -367,7 +342,6 @@ def test_autonomy_level_ceiling_takes_classes_environments_and_workers_without_e
     assert (ivan["principal"], ivan["level"]) == ("ivan", "A3")
     assert modes(ivan)["K6"] == ("ask", "unit:intern-2026") and modes(ivan)["K12"] == ("deny", "unit:intern-2026")
     assert (ivan["environments"], ivan["workers"]) == (["host"], ["w1", "w2"]), "the intersection of the ceilings"
-    # each revision is whole: what it leaves out it drops
     call(hub, "lena", "PUT", "/ceilings", {**cohort, "level": "A2"})
     assert api(hub, "lena", "GET", "?login=ivan")["environments"] == ["docker/py", "host"]
     rows = [(action, target, login) for action, target, login, _ in autonomy_audit(hub_db)]

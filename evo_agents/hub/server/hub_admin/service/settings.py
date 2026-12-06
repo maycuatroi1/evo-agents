@@ -1,26 +1,4 @@
-"""The hub's own settings that a hub admin changes (criterion a11 of plan hub-agent-plugins): the branding of the hub
-(``evo_agents.hub.branding``) and which features are on (``evo_agents.hub.features``), for the hub and for a project.
-Table hub_settings, schema 0037.
-
-Each setting is a layer of fields, versioned as a plugin's config is (``evo_agents.hub.server.plugins.service.configs``): a
-write names the fields it sets and those it unsets, the others stay as the current version has them, and each write
-that changes something makes the layer's next version, never changed after; a rollback makes the next version a copy
-of an older one, which names it (``rolled_back_to``); ``if_version`` other than the version now is 409, nothing
-changed. Version 0 is a layer never written. Writes of one layer wait for each other (a transaction-level advisory
-lock). Each new version adds an audit row, settings.branding or settings.features, naming the layer, the version and
-the fields, or the version it rolled back to, never a value.
-
-Two kinds: branding, the hub's alone, and features, the hub's own layer and a project's. A feature is as a project's
-layer sets it, else as the hub's sets it, else as its default (on, or off for canvas, srs and tasks:
-``features.enabled``).
-
-``FeatureGate`` answers 404 to a request for the API of a feature that is off where the request asks (for the project
-its path names, or for the whole hub). It runs after Authenticate, so a request without a credential still gets its
-401 and a route outside every feature costs nothing. When a feature is off for a project the caller cannot see, the
-404 is the one ``project_access`` gives, which tells nothing of the project. ``require_tool`` does the same for the
-tools of the hub's /mcp, and ``feature_on`` (``evo_agents.hub.feature_rule``) is the same rule as a SQL expression, for the jobs that leave out the
-projects a feature is off for (the Curator's night shift, its night figures and its morning brief).
-"""
+"""The hub settings a hub admin changes: branding and which features are on, for the hub and per project."""
 
 from __future__ import annotations
 
@@ -52,16 +30,12 @@ from evo_agents.hub.tables.areas.settings import KINDS
 log = logging.getLogger(__name__)
 
 BRANDING, FEATURES = KINDS
-MAX_FIELDS = 50  # fields one write sets or unsets
+MAX_FIELDS = 50
 ACTIONS = {BRANDING: audit.SETTINGS_BRANDING, FEATURES: audit.SETTINGS_FEATURES}
-# what FeatureGate keeps of ``feature_values`` in the api process's memory (``app.state.held_reads``) for a request of
-# a feature that is on: dropped by a write of the tables its query reads, once the transaction commits, here and in
-# every api process, and kept FEATURES_TTL seconds at most whatever happens
 AREA_FEATURES = "features"
 FEATURES_TTL = 10.0
 cache.watch(AREA_FEATURES, tables.hub_settings, tables.projects)
 
-# What is wrong with a write: given the fields it sets and the values the layer would have after it, each problem.
 Check = Callable[[dict, dict], list[str]]
 
 
@@ -92,8 +66,6 @@ class SettingsRollback(StrictModel):
 
 @dataclass(frozen=True)
 class Place:
-    """Where a layer lives: its kind, and the project of a project's layer (None for the hub's own)."""
-
     kind: str
     project_id: int | None = None
     project: str | None = None
@@ -109,9 +81,6 @@ class Place:
         if self.kind == BRANDING:
             return "the hub's branding"
         return f"the layer of features of project {self.project}" if self.project else "the hub's layer of features"
-
-
-# Reading a layer
 
 
 def _versions_query(place: Place):
@@ -145,7 +114,6 @@ def layer_model(place: Place, row) -> SettingsLayer:
 
 
 async def current(conn: AsyncConnection, place: Place):
-    """The current version of the layer at ``place`` (version, plain, ...); None when it was never written."""
     return (await conn.execute(_versions_query(place).limit(1))).first()
 
 
@@ -154,15 +122,10 @@ async def read_layer(conn: AsyncConnection, place: Place) -> SettingsLayer:
 
 
 async def layer_versions(conn: AsyncConnection, place: Place) -> list[SettingsLayer]:
-    """Every version of the layer, the newest first."""
     return [layer_model(place, row) for row in await conn.execute(_versions_query(place))]
 
 
-# Writing a layer
-
-
 async def _lock(conn: AsyncConnection, place: Place) -> None:
-    """Hold, until the transaction ends, the lock that serialises the writes of the layer at ``place``."""
     key = f"hub_settings:{place.kind}:{place.project_id or ''}"
     await conn.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
 
@@ -216,8 +179,6 @@ async def apply(
     if_version: int | None,
     check: Check,
 ) -> SettingsLayer:
-    """Write the fields ``sets`` sets and those ``unset`` clears as the next version of the layer at ``place``, once
-    ``check`` finds nothing wrong (422 naming each problem otherwise); the layer as it is now."""
     await _lock(conn, place)
     held = await current(conn, place)
     now = 0 if held is None else held.version
@@ -243,7 +204,6 @@ async def write_layer(
 
 
 async def rollback_layer(conn: AsyncConnection, user: Principal, place: Place, body: SettingsRollback) -> SettingsLayer:
-    """Copy version ``body.version`` of the layer at ``place`` as its next version; the layer as it is now."""
     await _lock(conn, place)
     held = await current(conn, place)
     now = 0 if held is None else held.version
@@ -260,7 +220,6 @@ async def rollback_layer(conn: AsyncConnection, user: Principal, place: Place, b
 
 
 async def project_place(conn: AsyncConnection, kind: str, project: str) -> Place:
-    """The place of ``project``'s layer of ``kind``; 404 when no project of that name is registered."""
     p = tables.projects
     project_id = (await conn.execute(select(p.c.id).where(p.c.name == project))).scalar_one_or_none()
     if project_id is None:
@@ -268,11 +227,7 @@ async def project_place(conn: AsyncConnection, kind: str, project: str) -> Place
     return Place(kind, project_id, project)
 
 
-# Features
-
-
 def _features_query(project: str | None):
-    """The current values of the hub's own layer of features and, when ``project`` is given, of that project's."""
     s, p = tables.hub_settings.c, tables.projects.c
     scope = s.project_id.is_(None)
     if project is not None:
@@ -286,7 +241,6 @@ def _features_query(project: str | None):
 
 
 async def feature_values(conn: AsyncConnection, project: str | None = None) -> tuple[dict, dict | None]:
-    """(what the hub's own layer of features sets, what ``project``'s sets or None without one)."""
     instance, own = {}, None
     for row in await conn.execute(_features_query(project)):
         if row.project_id is None:
@@ -297,8 +251,6 @@ async def feature_values(conn: AsyncConnection, project: str | None = None) -> t
 
 
 def project_layers_query(user: Principal):
-    """The project, and the values, of the current version of each project's layer of features, for the projects
-    ``user`` holds a grant on (every one for a hub admin)."""
     s, p, g = tables.hub_settings, tables.projects, tables.grants
     query = (
         select(p.c.name, s.c["values"].label("plain"))
@@ -313,7 +265,7 @@ def project_layers_query(user: Principal):
 
 
 def off_message(feature: features.Feature, project: str | None) -> str:
-    if project is not None and not feature.default:  # canvas, srs, tasks: a project enables it, as when it was a plugin
+    if project is not None and not feature.default:
         return (
             f"{feature.id} is not enabled in project {project}: an admin of the project enables it on the project's "
             f"Plugins page (POST .../plugins/{feature.id}/enable), or a hub admin in the administration, Features"
@@ -323,8 +275,6 @@ def off_message(feature: features.Feature, project: str | None) -> str:
 
 
 async def refusal(conn: AsyncConnection, user: Principal, feature: features.Feature, project: str | None) -> str | None:
-    """The message of the 404 that a request of ``user`` for ``feature`` (in ``project``, None for the whole hub)
-    gets; None while the feature is on there."""
     project = project if feature.per_project() else None
     instance, own = await feature_values(conn, project)
     if features.enabled(feature, instance, own):
@@ -332,17 +282,16 @@ async def refusal(conn: AsyncConnection, user: Principal, feature: features.Feat
     if project is not None:
         try:
             await project_access(conn, user, project)
-        except HTTPException as exc:  # a project the caller cannot see: its own 404, which tells nothing
+        except HTTPException as exc:
             return str(exc.detail)
     return off_message(feature, project)
 
 
 async def require_tool(engine: AsyncEngine, user: Principal, tool: str, project: str | None) -> None:
-    """404 when ``tool`` of the hub's /mcp belongs to a feature that is off in ``project`` (or for the hub)."""
     feature = features.tool_owner(tool)
     if feature is None:
         return
-    project = project if isinstance(project, str) else None  # a project of another type: its schema refuses it
+    project = project if isinstance(project, str) else None
     async with engine.begin() as conn:
         message = await refusal(conn, user, feature, project)
     if message is not None:
@@ -350,21 +299,18 @@ async def require_tool(engine: AsyncEngine, user: Principal, tool: str, project:
 
 
 class FeatureGate:
-    """Pure ASGI middleware, after Authenticate: a request for a route of a feature that is off where it asks gets
-    404, in the shape of every error of the API."""
-
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
         found = features.route_owner(scope.get("path", "")) if scope["type"] == "http" else None
         user = scope.get("state", {}).get("principal") if found is not None else None
-        if user is None:  # outside every feature, or a request Authenticate let through without a caller
+        if user is None:
             await self.app(scope, receive, send)
             return
         request = Request(scope)
         try:
-            if await _held_on(request.app.state, *found):  # the request of nearly every call: no transaction
+            if await _held_on(request.app.state, *found):
                 await self.app(scope, receive, send)
                 return
             async with request.app.state.engine.begin() as conn:
@@ -381,8 +327,6 @@ class FeatureGate:
 
 
 async def _held_on(state, feature: features.Feature, project: str | None) -> bool:
-    """Whether ``feature`` is on in ``project`` (None for the whole hub) by ``feature_values`` as the process keeps them
-    (AREA_FEATURES); False when it is off, or the app keeps nothing, which ``refusal`` then reads anew."""
     kept = getattr(state, "held_reads", None)
     if kept is None:
         return False

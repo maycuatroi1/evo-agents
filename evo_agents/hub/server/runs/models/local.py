@@ -12,13 +12,12 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.decisions.models import DecisionAsk
 from evo_agents.hub.server.runs.models.limits import LINE
 
-MAX_WAIT_SECONDS = 25  # the longest a long-poll for an answer holds
-POLL_SECONDS = 5.0  # a long-poll looks again this often, wakeup or not
-MAX_TITLE_CHARS = 200  # runs.title
+MAX_WAIT_SECONDS = 25
+POLL_SECONDS = 5.0
+MAX_TITLE_CHARS = 200
 
 
 def one_line(value: str | None) -> str | None:
-    """``value`` as one trimmed line: 422 for a blank one or one with a control character."""
     if value is None:
         return None
     value = value.strip()

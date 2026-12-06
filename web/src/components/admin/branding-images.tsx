@@ -13,7 +13,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { type ImageAsset, putBrandingImage, type SettingsLayer, writeBranding } from "./settings-data";
 import { useSettingsWrite } from "./use-settings-write";
 
-/** evo_agents.hub.server.hub_admin.models.branding: MAX_IMAGE_BYTES, and the types its first bytes may be. */
 export const MAX_IMAGE_BYTES = 256 * 1024;
 const TYPES: Record<ImageAsset, string> = {
   logo: "image/png,image/jpeg,image/webp",
@@ -27,7 +26,6 @@ function imageOf(layer: SettingsLayer, asset: ImageAsset): Image | null {
   return held?.sha256 ? held : null;
 }
 
-/** The file's bytes as base64, which PUT /v1/admin/branding/{asset} takes. */
 function base64Of(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -37,11 +35,6 @@ function base64Of(file: File): Promise<string> {
   });
 }
 
-/**
- * The logo, which takes the mark's place beside the product's name, and the favicon, each stored in the hub's blob
- * store. Uploading one writes the next version of the branding; removing it brings back the web's own. The hub checks
- * the type by the file's first bytes and refuses anything over 256 KiB; the page says so before sending.
- */
 export function BrandingImages({ layer }: { layer: SettingsLayer }) {
   const t = useTranslations("admin.branding.images");
   return (

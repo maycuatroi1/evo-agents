@@ -1,11 +1,3 @@
-"""Archives sent as sources of a project's graph (plan kg-upload-archive, step 1): ``hub kg upload`` sends the bytes
-straight to the blob store by S3 multipart upload, one presigned URL per part, never through the API; a run cut off
-sends only the parts the store lacks; the size limit and the label are checked before any part; ``hub kg uploads``
-lists what was sent; the cleanup fails an upload left unfinished and drops its parts.
-
-Each test gets a Postgres database and a bucket of its own (moto, in this process, its part minimum lowered so parts
-stay small); moto checks no signature (see ``tests.hub.s3``)."""
-
 import argparse
 import asyncio
 import hashlib
@@ -41,14 +33,11 @@ from evo_agents.hub.tables import core as tables
 from tests.hub.test_blobs import make_config, member
 
 PROJECT = "northwind"
-PART = 1024  # the part size in these tests
+PART = 1024
 WRITER, READER = "lumen-writer", "lumen-reader"
 
 
 class AppHub:
-    """``Hub.call`` answered by the app in this process, as the CLI calls it; the parts still go over HTTP to the
-    fake S3, through their presigned URLs."""
-
     def __init__(self, test_client: TestClient, headers: dict):
         self.client, self.headers, self.calls = test_client, headers, []
 
@@ -109,7 +98,6 @@ def rows(world) -> list:
 
 
 def puts(monkeypatch) -> list:
-    """The parts the CLI PUTs, by number, recorded on the way to the store."""
     sent = []
     real = client.put_presigned_part
 
@@ -210,7 +198,7 @@ def test_uploads_lists_state_size_files_skipped_and_build_by_grant(world, monkey
     hub = AppHub(world.client, world.writer)
     puts(monkeypatch)
     public, _, _ = kg_routes.send(Uploads(hub, PROJECT), archive(world, PART, "faq.tgz"), source="faq", label="public")
-    kg_routes.send(Uploads(hub, PROJECT), archive(world, PART + 1, "deals.tar.gz"))  # internal, the default
+    kg_routes.send(Uploads(hub, PROJECT), archive(world, PART + 1, "deals.tar.gz"))
     u = tables.kg_uploads
     report = {"files": 12, "skipped": {"binary": 2, "too_large": 1}}
     live.sql(world.db, update(u).where(u.c.id == public["id"]).values(state="extracted", report=report))
@@ -244,7 +232,6 @@ def test_cleanup_fails_an_upload_left_unfinished_and_drops_its_parts(world):
             await pool.close()
 
     assert asyncio.run(sweep(now)) == {"kg_uploads_failed": 0, "kg_multipart_aborted": 0}, "nothing is stale yet"
-    # A multipart upload no row names, as a rollback leaves; moto dates every one 2010, so it is made only now.
     orphan = world.store.create_multipart(blobs.archive_key(blobs.new_upload_id()))
     found = asyncio.run(sweep(now + blobs.STALE_AFTER + timedelta(minutes=1)))
     assert found == {"kg_uploads_failed": 1, "kg_multipart_aborted": 2}
@@ -264,7 +251,7 @@ def test_default_source_and_part_sizes():
 
 
 def test_the_size_limit_is_a_config_variable_of_20_gib_by_default():
-    base = {"EVO_HUB_DSN": "postgresql://hub@db/hub"}  # no store: the limit is read all the same
+    base = {"EVO_HUB_DSN": "postgresql://hub@db/hub"}
     assert DEFAULT_KG_UPLOAD_MAX_BYTES == 20 * 1024**3
     assert load_config(base).kg_upload_max_bytes == DEFAULT_KG_UPLOAD_MAX_BYTES
     assert load_config({**base, "EVO_HUB_KG_UPLOAD_MAX_BYTES": "1000"}).kg_upload_max_bytes == 1000

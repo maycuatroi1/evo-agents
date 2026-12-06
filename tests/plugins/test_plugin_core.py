@@ -1,8 +1,3 @@
-"""Core plugins: Python packages that name a manifest in the entry point group evo_agents.plugins. The registries of
-runtime adapters and of kg connectors read their contributions beside their own entry point groups, which keep
-working and win over them; an entry point that does not load, is not a core plugin's or does not run on this release
-is logged and left out."""
-
 from __future__ import annotations
 
 import logging
@@ -26,7 +21,6 @@ def point(name: str, attribute: str, group: str = ENTRY_POINT_GROUP) -> EntryPoi
 
 @pytest.fixture
 def installed(monkeypatch):
-    """Entry points by group, as installed distributions would declare them."""
     groups: dict[str, list[EntryPoint]] = {}
 
     def entry_points(*, group: str):
@@ -65,12 +59,11 @@ def test_plugin_core_entry_points_give_core_plugins_and_leave_out_the_rest(insta
 
 
 def test_plugin_core_registries_of_runtimes_and_connectors_read_the_new_entry_point_and_the_old(installed, caplog):
-    assert adapter.adapter_specs({}) == adapter.BUILTIN  # nothing installed: the runtimes of the package
+    assert adapter.adapter_specs({}) == adapter.BUILTIN
     installed[ENTRY_POINT_GROUP] = [point("sample", "MANIFEST")]
     specs = adapter.adapter_specs({})
     assert specs["codex"] == f"{SAMPLE}:SampleAdapter" and specs["claude-code"] == adapter.BUILTIN["claude-code"]
     assert adapter.load_adapters({})["codex"] is core_sample.SampleAdapter
-    # The old group wins over a core plugin, and EVO_WORKER_ADAPTERS over both, as before.
     installed[adapter.ENTRY_POINT_GROUP] = [EntryPoint("codex", "tests.worker.fake_adapter:FakeAdapter", "x")]
     assert adapter.adapter_specs({})["codex"] == "tests.worker.fake_adapter:FakeAdapter"
     variable = {adapter.ADAPTERS_VARIABLE: "codex=pkg.mine:Mine"}
@@ -81,7 +74,7 @@ def test_plugin_core_registries_of_runtimes_and_connectors_read_the_new_entry_po
     installed[harness.CONNECTOR_GROUP] = [EntryPoint("old", f"{SAMPLE}:records", harness.CONNECTOR_GROUP)]
     assert {"sample", "old"} <= harness.available_connectors()
     assert runner.load_connector("old") is core_sample.records
-    assert runner.load_connector("git") is not None  # the builtins first, as before
+    assert runner.load_connector("git") is not None
 
     installed[ENTRY_POINT_GROUP] = [point("sample", "MANIFEST"), EntryPoint("other", "json:loads", ENTRY_POINT_GROUP)]
     with caplog.at_level(logging.WARNING, logger=core.__name__):

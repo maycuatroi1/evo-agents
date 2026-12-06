@@ -15,19 +15,16 @@ CONTEXT_LINES = 2
 
 @dataclass(frozen=True)
 class ItemChange:
-    """What became of one item between two versions."""
-
     key: str
     kind: str
     code: str | None
-    change: str  # added, removed, changed, moved
+    change: str
     title_from: str | None
     title_to: str | None
-    lines: list[str] = field(default_factory=list)  # a unified diff of the item's text, without its file header
+    lines: list[str] = field(default_factory=list)
 
 
 def text_of(item: Item) -> str:
-    """An item as its Markdown reads: its heading, then its body; a table row is its line."""
     if item.level is None:
         return item.body
     head = "#" * item.level + " " + heading_text(item.kind, item.title, item.code, item.fields)
@@ -39,7 +36,6 @@ def text_of(item: Item) -> str:
 
 
 def lines_between(old: str, new: str) -> list[str]:
-    """A unified diff of two texts, without its file header: hunks, then lines marked ' ', '-' or '+'."""
     found = difflib.unified_diff(old.split("\n"), new.split("\n"), lineterm="", n=CONTEXT_LINES)
     return [line for line in found if not line.startswith(("---", "+++"))]
 
@@ -58,8 +54,6 @@ def _change(old_doc: Document, old: Item, new_doc: Document, new: Item) -> ItemC
 
 
 def diff(old: Document, new: Document) -> list[ItemChange]:
-    """What changed from ``old`` to ``new``: the items of ``new`` in its order, then those it dropped in the order of
-    ``old``; an item left as it was is not listed."""
     held = {item.key: item for item in old.items}
     kept = {item.key for item in new.items}
     found: list[ItemChange] = []

@@ -4,8 +4,6 @@ import { useTranslations } from "next-intl";
 
 import { type Decision, type HubVia, hubVia } from "./queries";
 
-/** Who answered: the person, the hub for a wait whose time or event came (it has no person), or the hub or the
- * Orchestrator in the person's place. */
 export function AnsweredBy({ decision }: { decision: Decision }) {
   const t = useTranslations("inbox.decision");
   if (decision.answered_by === null && decision.category === "wait") return <span data-testid="decision-woke">{t("woke")}</span>;
@@ -19,12 +17,10 @@ export function AnsweredBy({ decision }: { decision: Decision }) {
   });
 }
 
-/** A channel's kind as a person reads it: telegram is Telegram. */
 function channelName(kind: string): string {
   return kind.charAt(0).toUpperCase() + kind.slice(1);
 }
 
-/** The source of an answer given in the person's place, in words. */
 function hubWords(t: ReturnType<typeof useTranslations<"inbox.decision">>, via: HubVia, decision: Decision): string {
   if (via === "rule") return t("viaRule", { rule: decision.rule_id ?? 0 });
   if (via === "precedent") return t("viaPrecedent", { id: decision.precedent_id ?? 0 });
@@ -32,10 +28,6 @@ function hubWords(t: ReturnType<typeof useTranslations<"inbox.decision">>, via: 
   return t("viaAutopilot");
 }
 
-/**
- * How an answer came: words with no option from a person are a free answer, and an answer through a
- * channel of a core plugin names it (`answered_via`, null from the web or the CLI). Nothing for an option on the web.
- */
 export function AnswerVia({ decision }: { decision: Decision }) {
   const t = useTranslations("inbox.decision");
   const hub = hubVia(decision);

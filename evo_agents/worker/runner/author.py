@@ -1,31 +1,4 @@
-"""An author run (kind ``author``, ``AuthorRun``, ``evo_agents.hub.author``): an execution plan written from its
-owner's request.
-
-Before anything else the worker downloads the skills its claim names (create-exec-plan, as the hub holds it in the
-global scope) through their presigned GETs, checks each one's size, SHA-256 and contents, and fails the run when one is
-missing or wrong; then makes a worktree of each of its repos it has a checkout of (the project's harness first, which
-it needs; the others it leaves out, saying so), detached at the commit origin's default branch has, as a review run
-does (``RunDirectory.prepare_detached``), and writes the skills under ``.claude/skills`` of the run's directory, the
-agent's working directory, so nobody syncs skills on this machine. The agent works in EVO_RUN_KIND ``author`` on Claude
-Code alone, with Claude Code's question tools turned off (``author.QUESTION_TOOLS``), and talks with its owner in the
-run's chat: after each turn the worker posts the agent's last message to the chat (POST /v1/worker/runs/{id}/chat) and
-reports ``waiting``, keeping the run, its slot and lease, the time it waits not counted toward its timeout, until the
-owner's reply comes through the inbox and starts the next turn in the same session (``author.REPLY_PROMPT``). A run the
-hub parks (no reply within a day) keeps its session, worktrees and skills for the run that resumes it, as a plan run
-does, which goes on in them with the reply (``author.RESUME_PROMPT``). Once the owner ends the chat (the heartbeat's
-``finish``) the run ends done with its summary after the agent's turn: nothing is committed or pushed
-(``gitops.check_push`` refuses an author run), and the run's GitHub token reads only.
-
-The agent may also ask its owner a question with options as a decision (``evo-agents worker ask``, which notes it in
-the run's file of decisions; the daemon says it does ``runs.AUTHOR_DECISIONS``, so the hub's prompt tells it how). A
-turn that ends with a decision the agent asked unanswered still posts its last message to the chat, then waits until
-the owner answered each of those decisions, replied in the chat, or ended it (``transitions.author_wakes``): an answer
-alone does not start a turn while another is open, and the next turn takes every answer and reply there is, in one
-prompt (``author.reply_prompt``). A run that resumes a parked one takes the parked run's open decisions with it
-(``Conversation.adopt``), so after its first turn it waits again for those still unanswered. The next attempt of an
-author run the hub lost on this worker goes on in that attempt's session, worktrees and skills the same way, when they
-are all still here (``Conversation.adopt_lost``, ``author.LOST_PROMPT``).
-"""
+"""An author run (kind ``author``): an execution plan written from its owner's request in the run's chat."""
 
 from __future__ import annotations
 
@@ -50,15 +23,9 @@ if TYPE_CHECKING:
 
 
 class AuthorRun(RunKind):
-    """An author run: the skills its claim names downloaded and checked, a worktree of each of its repos this worker
-    has a checkout of, detached at origin's default branch, the skills written for the agent in the run's directory,
-    the agent writing a plan from its owner's request and talking with the owner in the run's chat, waiting for the
-    owner's reply after each turn (parked when it waits too long, and resumed in the same session and directory), and
-    nothing committed or pushed at its end, once the owner ended the chat."""
-
     traits = run_kinds.KINDS["author"]
     chat = True
-    uploads_diff = False  # it changes nothing
+    uploads_diff = False
 
     def __init__(self, run: Run):
         self.run = run
@@ -73,9 +40,9 @@ class AuthorRun(RunKind):
             after_turn=self.after_turn,
             prompt_for=author.reply_prompt,
         )
-        self.left_out: list[str] = []  # repos of the run this worker has no checkout of
-        self.no_origin: list[str] = []  # repos of the run, but its harness, the project lists no origin for
-        self.last_said: str | None = None  # the agent's last message in the chat
+        self.left_out: list[str] = []
+        self.no_origin: list[str] = []
+        self.last_said: str | None = None
 
     async def steps(self) -> None:
         try:
@@ -102,14 +69,14 @@ class AuthorRun(RunKind):
             raise RunFailed("an author run runs headless only")
         if not repos:
             raise RunFailed("the author run names no repo, not even the project's harness")
-        if resume_of is not None:  # the parked run's directory, worktrees and skills, when they are still here
+        if resume_of is not None:
             self.conversation.adopt()
             await self.conversation.reattach()
-        else:  # the next attempt of a run the hub lost here goes on in its session, worktrees and skills
+        else:
             await self.conversation.adopt_lost(cls)
         bundles = await self.fetch_skills() if self.directory.path is None else []
         named = [entry.get("repo") for entry in repos]
-        await access.take_credentials(run, named, clone=named[:1])  # the harness is cloned when this worker lacks it
+        await access.take_credentials(run, named, clone=named[:1])
         run.check()
         held = self.held_repos(repos)
         names = [entry.get("repo") for entry in held]
@@ -127,8 +94,6 @@ class AuthorRun(RunKind):
         await run.reports.end("done", summary=run.summary, usage=run.outcome.usage if run.outcome else None)
 
     async def prepare(self, held: list[dict], bundles: list[tuple[dict, skills.Contents]]) -> None:
-        """The run's directory: new read-only worktrees of the repos ``held`` with the skills written in it, or the
-        parked run's, adopted."""
         run, directory = self.run, self.directory
         if directory.path is None:
             await directory.prepare_detached(held)
@@ -139,19 +104,12 @@ class AuthorRun(RunKind):
             (directory.path / runs.RESULT_DIR).mkdir(mode=0o700, exist_ok=True)
             directory.save()
 
-    # The chat
-
     async def post_chat(self) -> None:
-        """Post the agent's last message of the turn to the run's chat (``conversation.post_last_message``)."""
         said = await post_last_message(self.run)
         if said is not None:
             self.last_said = said
 
     async def after_turn(self) -> list[dict]:
-        """After each turn of the agent: its last message to the chat, then what starts its next turn: the owner's
-        messages it has not had, at once, when they hold a reply in the chat or answer every decision the agent asked
-        and has no answer to; else, unless the owner ended the chat, what the run waits for: those answers, or a
-        reply. None when the run ends."""
         run = self.run
         await self.post_chat()
         asked = self.conversation.open_asked()
@@ -188,12 +146,7 @@ class AuthorRun(RunKind):
             run.note("The owner ended the chat: the run ends done.")
         return messages
 
-    # The repos and the skills
-
     def held_repos(self, repos: list[dict]) -> list[dict]:
-        """The repos of the run this worker has a checkout of; RunFailed without one of the first, the harness. The
-        others are best effort: one without a checkout here, or that the project lists no origin for, is noted and left
-        out (``access.leaves_out``), while the harness goes on to the preflight, which fails on it without an origin."""
         run = self.run
         harness = repos[0].get("repo")
         if not isinstance(harness, str) or run.daemon.checkout_for(run.project, harness) is None:
@@ -201,7 +154,7 @@ class AuthorRun(RunKind):
                 f"this worker has no checkout of {run.project}/{harness}, the project's harness, which an author run "
                 "reads the project's plans in, and could not clone it"
             )
-        held = [repos[0]]  # the harness, which the preflight fails on when the project lists no origin for it
+        held = [repos[0]]
         for entry in repos[1:]:
             name = entry.get("repo")
             why = access.leaves_out(run, name) if isinstance(name, str) and name else "checkout"
@@ -213,8 +166,6 @@ class AuthorRun(RunKind):
         return held
 
     async def fetch_skills(self) -> list[tuple[dict, skills.Contents]]:
-        """Each skill the claim names, downloaded through its presigned GET and checked (size, SHA-256, contents) as
-        ``hub skills sync`` checks it; RunFailed when one is wrong or author.AUTHOR_SKILL is not among them."""
         wanted = author.AUTHOR_SKILL
         items = [item for item in self.run.spec.get("skills") or [] if isinstance(item, dict)]
         if not any(str(item.get("name") or "").lower() == wanted.lower() for item in items):
@@ -231,7 +182,6 @@ class AuthorRun(RunKind):
         return found
 
     async def fetch_skill(self, item: dict) -> skills.Contents:
-        """The skill ``item`` of the claim names, downloaded and checked; RunFailed when it is wrong."""
         name, version = str(item.get("name") or ""), item.get("version")
         problem = skills.name_problem(name)
         if problem:
@@ -254,7 +204,6 @@ class AuthorRun(RunKind):
             raise RunFailed(f"the bundle of skill {name} (version {version}) is not a skill: {exc}") from None
 
     def write_skills(self, bundles: list[tuple[dict, skills.Contents]]) -> None:
-        """Write each skill under author.SKILLS_DIR of the run's directory, where the agent's runtime finds it."""
         directory = self.directory.path
         base = directory.joinpath(*author.SKILLS_DIR.split("/"))
         try:
@@ -269,8 +218,6 @@ class AuthorRun(RunKind):
         self.run.note(f"Wrote {written} in {directory}.")
 
     def prompt(self) -> str:
-        """The run's prompt, with where each repo's worktree is when a folder is not named as its repo, and the repos
-        this worker has no checkout of."""
         prompt = self.run.spec.get("prompt") or ""
         moved = self.directory.moved()
         extra = []

@@ -8,8 +8,6 @@ from evo_agents.hub.api.resource import Resource
 
 
 class Memories(Resource):
-    """``/v1/memories/<id>?<query>``."""
-
     base = "memories"
 
     def __init__(self, hub: Any = None):

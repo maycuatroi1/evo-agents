@@ -1,14 +1,3 @@
-"""The agents a person may chat with (``evo_agents.hub.server.chats.service.home``) and the starters of a profile
-(``agent_profiles``), as criteria b1 and b2 of the plan chat-first-home name them.
-
-b1: GET /v1/me/chat-agents lists the agents of every project the caller holds a grant on that the caller may give work
-to by the rules a mention follows (``agent_tasking``: writer on the project, admin for an agent that takes work from
-the admins alone), each with what the chat home shows of it and when the caller last wrote to it; an agent deleted, or
-without a pool of its own, is left out.
-b2: a profile has at most four starters of at most 120 characters each, which a project admin sets through the profile
-API, the default profile's included, and which the list carries.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -26,7 +15,7 @@ from tests.hub.live import sql
 from tests.hub.test_plans import registration
 from tests.hub.test_runs import OTHER, OWNER, PROJECT
 
-client, hub = group_chats.client, group_chats.hub  # fixtures: project evo-agents, owner its admin, the agent @reviewer
+client, hub = group_chats.client, group_chats.hub
 agent, sent = group_chats.agent, group_chats.sent
 
 KB = "lumen-kb"
@@ -48,7 +37,6 @@ def edit(client, headers, handle: str, body: dict, project: str = PROJECT):
 
 
 def kb_project(client, hub) -> None:
-    """Project lumen-kb with the agent kb-bot: owner is its admin, someone-else a reader."""
     assert client.put(f"/v1/projects/{KB}", json=registration(), headers=hub["admin"]).status_code == 200
     for login, role in ((OWNER, "admin"), (OTHER, "reader")):
         grant = {"role": role, "max_level": "internal"}
@@ -58,7 +46,6 @@ def kb_project(client, hub) -> None:
 
 
 def admins_only(db, handle: str) -> None:
-    """Make agent ``handle`` of evo-agents the agent of a plugin's agent type that takes work from admins alone."""
     ap, u = tables.agent_profiles, tables.users
     ((profile_id, project_id),) = sql(db, select(ap.c.id, ap.c.project_id).where(ap.c.handle == handle))
     ((owner_id,),) = sql(db, select(u.c.id).where(u.c.login == OWNER))
@@ -76,7 +63,7 @@ def admins_only(db, handle: str) -> None:
         "tier": "core",
         "manifest": manifest,
         "signature": {},
-        "signature_kind": "image",  # a core plugin of the image, which nobody published
+        "signature_kind": "image",
         "signed_by": "northwind",
     }
     sql(db, insert(tables.plugin_versions).values(**version))
@@ -101,7 +88,6 @@ def test_chat_agents_lists_agents_the_viewer_may_task(client, hub, hub_db):
     assert opened.status_code == 201, opened.text
     sent(client, hub["owner"], opened.json()["id"], "What is left of the release?")
 
-    # the admin of both projects: every agent of both, the one written to last first, then by project, default first
     mine = listed(client, hub["owner"])
     assert [item["handle"] for item in mine] == ["reviewer", PROJECT, "gatekeeper", KB, "kb-bot"]
     reviewer = mine[0]
@@ -118,9 +104,7 @@ def test_chat_agents_lists_agents_the_viewer_may_task(client, hub, hub_db):
     assert all(item["chat_id"] is None and item["last_chatted_at"] is None for item in mine[1:])
     assert mine[1]["is_default"] and mine[3]["is_default"]
 
-    # a writer of evo-agents and a reader of lumen-kb: not the agent of admins alone, nothing of lumen-kb
     assert handles(client, hub["other"]) == [PROJECT, "reviewer"]
-    # a reader, someone without a grant and a hub admin without one: none
     for who in ("reader", "stranger", "admin"):
         assert listed(client, hub[who]) == [], who
     assert client.get("/v1/me/chat-agents").status_code == 401
@@ -168,7 +152,6 @@ def test_profile_starters(client, hub, hub_db):
     assert edit(client, hub["other"], "helper", {"starters": ["Mine"]}).status_code == 403
     assert edit(client, hub["owner"], "helper", {"starters": []}).json()["starters"] == []
 
-    # the default profile has starters too, and the chat home lists them
     default = edit(client, hub["owner"], PROJECT, {"starters": ["What is this project?"]})
     assert default.status_code == 200, default.text
     assert default.json()["starters"] == ["What is this project?"]

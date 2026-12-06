@@ -1,13 +1,5 @@
-"""The routes of the core plugin guard (``evo_agents.core_plugins.guard``, ``docs/guard.md``).
-
-- ``router``, under /v1/x/guard/<project>/ for a member with a grant on a project that enables the plugin: the
-  project's private names (``terms``) and the patterns of the repos it publishes (``targets``), which its members read
-  and an admin of the project (or of the hub) adds and removes, each change one audit row that names the row's id, never
-  the term; a target may declare the language of its text (``en``), which the guard enforces too; and ``check``, which tells a member whether a text would pass the hub's guard.
-- ``policy_router``, GET /v1/guard/policy for a member or the agent of a run, and GET /v1/worker/guard/policy for a
-  worker (whose token works under /v1/worker/ alone): the policy of the whole hub, the terms hashed (``evo_agents.hub.guard.core``), with an ETag. The evo-hub plugin's hooks keep
-  it on a member's machine and a worker takes it when the digest its heartbeat carries changes.
-"""
+"""The routes of the core plugin guard: a project's terms and targets, the text check, and the hub's policy
+(docs/guard.md)."""
 
 from __future__ import annotations
 
@@ -127,7 +119,6 @@ def _admin(access: ProjectAccess, user: Principal, doing: str) -> None:
 
 
 def pattern_of(given: str) -> str:
-    """``given`` as a stored pattern: a URL or a slug becomes ``host/owner/repo``; 422 for one that is not a repo."""
     value = given.strip()
     if not any(c in value for c in "*?"):
         value = private_names.repo_key(value)
@@ -183,9 +174,6 @@ async def _targets(conn: AsyncConnection, access: ProjectAccess, row_id: int | N
         )
         for r in rows
     ]
-
-
-# The project's lists
 
 
 @router.get("/{project}/terms", response_model=list[GuardTerm], responses=REFUSALS)
@@ -308,9 +296,6 @@ async def check(request: Request, project: ProjectName, body: GuardCheckIn, user
     if body.repo is not None and guarded:
         hits += private_names.language_hits(body.text, found.language(body.repo), limit=50)
     return GuardCheckOut(guarded=guarded, hits=[GuardCheckHit(found=h.found, context=h.context) for h in hits])
-
-
-# The hub's policy
 
 
 @policy_router.get("/v1/guard/policy", response_model=GuardPolicy, responses={304: {"description": "unchanged"}})

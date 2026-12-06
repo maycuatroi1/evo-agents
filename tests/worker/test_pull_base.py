@@ -1,12 +1,3 @@
-"""The base of a run branch's pull request (``evo_agents.worker.runner.pull_base``) and what a run's commit leaves out
-(``gitops.commit_run``, ``gitops.ignore_worker_files``), on real git repos.
-
-The base is the branch of origin that lacks the fewest commits of HEAD, the hub's branches left out: a branch reset
-onto origin/deploy/test gets deploy/test, not main; a branch whose head is another branch's gets that branch (lacking
-nothing, which the hub reads as nothing to open); a tie goes to what the reflog names; a base the task names wins. A
-``.venv`` link the agent made is no part of the run's commit, and the repository ignores it once a worktree is made.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -36,8 +27,6 @@ def commit(cwd: Path, name: str, text: str = "x\n") -> str:
 
 @pytest.fixture
 def repo(tmp_path) -> Path:
-    """A clone of an origin with main, deploy/test two commits ahead of it, deploy/evobright at deploy/test's first
-    commit, qa/fix-18 one commit on deploy/test, and an old chat/7; the clone on chat/1 from origin/main."""
     seed = tmp_path / "seed"
     seed.mkdir()
     git(seed, "init", "--quiet", "--initial-branch", "main")
@@ -56,7 +45,6 @@ def repo(tmp_path) -> Path:
     clone = tmp_path / "clone"
     git(tmp_path, "clone", "--quiet", str(origin), str(clone))
     git(clone, "checkout", "--quiet", "-b", "chat/1", "origin/main")
-    # gitops.commit_run commits as the machine's git identity, which a CI runner has none of (release CI of v0.64.0)
     for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid"), ("commit.gpgsign", "false")):
         git(clone, "config", key, value)
     return clone
@@ -82,7 +70,7 @@ def test_a_branch_on_another_branchs_head_gets_that_branch(repo):
 
 
 def test_a_tie_goes_to_the_branch_the_reflog_names_then_the_defaults(repo, tmp_path):
-    git(repo, "push", "--quiet", "origin", "origin/deploy/test:refs/heads/release")  # another branch at the same commit
+    git(repo, "push", "--quiet", "origin", "origin/deploy/test:refs/heads/release")
     git(repo, "fetch", "--quiet", "origin")
     git(repo, "reset", "--quiet", "--hard", "origin/release")
     commit(repo, "fix.py")
@@ -105,7 +93,6 @@ def test_a_venv_link_is_left_out_of_the_runs_commit_and_ignored_by_the_repositor
     assert made.made and made.left_out == (".venv",)
     assert git(repo, "show", "--name-only", "--format=", "HEAD").splitlines() == ["app.py"]
     assert git(repo, "status", "--porcelain", "--untracked-files=all") == "?? .venv"
-    # a worktree made of the checkout: its repository ignores .venv, once
     worktree = tmp_path / "wt"
     asyncio.run(gitops.add_worktree(repo, worktree, "chat/2", "HEAD", reset=True))
     asyncio.run(gitops.add_worktree(repo, tmp_path / "wt3", "chat/3", "HEAD", reset=True))
@@ -117,7 +104,7 @@ def test_a_venv_link_is_left_out_of_the_runs_commit_and_ignored_by_the_repositor
 
 
 def test_a_venv_the_repo_tracks_stays_the_repos(repo):
-    commit(repo, ".venv", "name = project\n")  # a file some tools read, tracked on purpose
+    commit(repo, ".venv", "name = project\n")
     (repo / ".venv").write_text("name = other\n", encoding="utf-8")
     made = asyncio.run(gitops.commit_run(repo, "run #1: rename"))
     assert made.made and made.left_out == ()

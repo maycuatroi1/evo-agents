@@ -1,10 +1,4 @@
-"""``evo-agents hub kg graph list|create|update|delete``: the named graphs of a hub project (``docs/kg.md``, Named
-graphs). A named graph is a set of the project's sources; the kg tools read one with ``graph``
-(``evo-agents kg query --graph NAME``), ``default`` being every source. Writing needs the writer role. Standard library
-only.
-
-:data:`GRAPH` is the group of class commands of ``evo_agents.clikit``: :class:`KgGraphs` is the gateway to its
-routes, :class:`GraphChange` the value object that turns the options of ``update`` into its body."""
+"""``evo-agents hub kg graph``: the named graphs of a hub project."""
 
 from __future__ import annotations
 
@@ -22,8 +16,6 @@ NO_CHANGE = "say what changes: --rename, --description, --source, --add or --rem
 
 
 class KgGraphs(KgResource):
-    """The named graphs of a project: GET and POST /v1/kg/{p}/graphs, PATCH and DELETE .../graphs/{name}."""
-
     collection = "graphs"
 
     def list(self) -> dict:
@@ -41,8 +33,6 @@ class KgGraphs(KgResource):
 
 @dataclass(frozen=True)
 class GraphChange:
-    """What ``graph update`` changes: sources added and removed, and the sources, name and description it sets."""
-
     add: list[str] = field(default_factory=list)
     remove: list[str] = field(default_factory=list)
     sources: list[str] | None = None
@@ -51,7 +41,6 @@ class GraphChange:
 
     @classmethod
     def of(cls, args: argparse.Namespace) -> GraphChange:
-        """UsageError when the options change nothing."""
         sources = None if args.source is None else list(args.source)
         change = cls(list(args.add or []), list(args.remove or []), sources, args.rename, args.description)
         if change.body() == {"add": [], "remove": []}:
@@ -70,7 +59,6 @@ class GraphChange:
 
 
 def graph_json(project: str, found: dict) -> dict:
-    """What ``create --json`` and ``update --json`` print, from the hub's answer: the named graph as it is now."""
     return {"project": project, "graph": found}
 
 

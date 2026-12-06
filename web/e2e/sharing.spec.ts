@@ -11,12 +11,6 @@ import { putSecretByApi, secretsOf, secretValue } from "./support/secrets";
 import { CLEAN_REPORT, doctorReport, HIGH_REPORT, otherMember, shareByApi } from "./support/sharing";
 import { toast } from "./support/toast";
 
-/**
- * Sharing against the real API (plan credential-sharing, criterion a7): the Share dialog and the list of live shares on
- * the Accounts and Secrets pages, the terms warning of a subscription token word for word with the box that unlocks
- * Share, the cost of an account by the member each run was for, and the Sharing card of a worker with its doctor report
- * and its units. The people are made-up accounts of the fake GitHub. Pages render in English, the default.
- */
 test.skip(isDeployed, "writes shares through the local stack");
 
 const TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN";
@@ -25,7 +19,6 @@ function main(page: Page) {
   return page.locator("#main");
 }
 
-/** A run `grantee` dispatched on `project` that a worker of theirs leased: its lease of `envVar`, `me`'s secret shared with them. */
 async function sharedRun(admin: HubAdmin, me: Member, grantee: Account, project: string, envVar: string) {
   await admin.grant(project, grantee.login, "writer", "internal");
   await seedRunPlan(me, project);
@@ -57,7 +50,6 @@ test("a subscription token is shared only once its owner ticks the warning, whic
   await expect(save).toBeDisabled();
   await expectNoSeriousViolations(page, "share dialog with the terms warning");
 
-  // Everything by keyboard: the member, then the box under the warning, which unlocks Share.
   await dialog.getByTestId("share-login").fill(lan.login);
   await dialog.getByTestId("share-ceiling").fill("80");
   await dialog.getByTestId("share-maxRunning").fill("2");
@@ -79,7 +71,6 @@ test("a subscription token is shared only once its owner ticks the warning, whic
   const [stored] = (await secretsOf(me)).filter((item) => item.name === "claude-main");
   expect(stored.shares.map((share) => [share.grantee, share.terms_ack_at !== null])).toEqual([[lan.login, true]]);
 
-  // Shared and not yet used: the cost by member says so.
   await expect(main(page).getByTestId("accounts-cost-empty")).toHaveText("No run of another member has used them yet.");
 
   await row.getByTestId("share-revoke").click();
@@ -123,7 +114,6 @@ test("an API key is shared with a unit on the Secrets page without the warning, 
   const dialog = page.getByTestId("share-dialog");
   await expect(dialog.getByTestId("share-terms")).toHaveCount(0);
 
-  // What the hub would refuse is said under its field before anything is sent.
   await dialog.getByTestId("share-kind").selectOption("unit");
   await dialog.getByTestId("share-budget").fill("0");
   await dialog.getByTestId("share-save").click();
@@ -163,7 +153,6 @@ test("the owner of a shared account reads what each member's runs took of it", a
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
   const project = me.projects[0];
   const lan = await otherMember("lan-tran");
-  // An API key: a run of an agent takes its model account from the agent's account pool alone, never a share's.
   await putSecretByApi(me, "search-main", { kind: "env", env_var: "SEARCH_API_KEY", projects: [project], value: secretValue("search") });
   await shareByApi(me, "search-main", { grantee_kind: "user", login: lan.login, projects: [project] });
   const lease = await sharedRun(admin, me, lan, project, "SEARCH_API_KEY");
@@ -181,7 +170,6 @@ test("a worker narrows to a unit once its doctor is fresh and clean, and a high 
   member,
 }) => {
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
-  // A worker of no pool: a node of an agent's pool sends a doctor report as it joins.
   const live = await liveWorker(me, me.projects[0], uniqueName("studio"), 1, { agent: null });
   const unit = await unitByApi("team-b");
 
@@ -203,7 +191,6 @@ test("a worker narrows to a unit once its doctor is fresh and clean, and a high 
   await expect(card.getByTestId("worker-sharing-blocked")).toHaveCount(0);
   await expectNoSeriousViolations(page, "worker sharing card");
 
-  // By keyboard: pick the unit, then Enter on Add.
   await card.getByTestId("worker-unit-select").selectOption(unit);
   await card.getByTestId("worker-unit-add").focus();
   await page.keyboard.press("Enter");
@@ -214,7 +201,6 @@ test("a worker narrows to a unit once its doctor is fresh and clean, and a high 
   await page.reload();
   await expect(card.getByTestId("worker-doctor-high")).toHaveText("1 high");
   await expect(card.getByTestId("worker-sharing-blocked")).toContainText("1 high finding");
-  // A shared worker says why next to its switch and may still stop; stopped, it cannot be shared again until then.
   const toggle = card.getByTestId("worker-shared-switch");
   await expect(card.getByTestId("worker-shared-locked")).toContainText("1 high finding");
   await expect(toggle).toBeChecked();

@@ -15,10 +15,8 @@ describe("shell commands", () => {
     expect(commandGist(`${worktree} && export PATH=/tmp/venv/bin:$PATH EVO_HUB_TEST_DSN=postgresql://u:p@localhost:5432/db && pytest -q`)).toBe("pytest -q");
     expect(commandGist(`cd "/a b" ; source .venv/bin/activate && set -e && FOO=1 BAR='x y' && make test`)).toBe("make test");
     expect(commandGist(". ./env.sh && go test ./...")).toBe("go test ./...");
-    // An assignment for the command itself, and a pipe or a second command after the work, stay.
     expect(commandGist("FOO=1 make && cd docs")).toBe("FOO=1 make && cd docs");
     expect(commandGist("cd web && pnpm test || true")).toBe("pnpm test || true");
-    // A line that is all setup stays whole.
     expect(commandGist("cd /tmp")).toBe("cd /tmp");
     expect(commandGist("cd /tmp && ")).toBe("cd /tmp && ");
   });

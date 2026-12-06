@@ -34,7 +34,6 @@ type Props = {
   onNotice: (notice: Notice) => void;
 };
 
-/** What a link gives: a role on a project up to a level, or one project of the accepter's own (and whether it was). */
 function Gives({ invite }: { invite: InviteRow }) {
   const t = useTranslations("admin.invites");
   if (invite.kind === "join") {
@@ -52,7 +51,6 @@ function Gives({ invite }: { invite: InviteRow }) {
       </span>
     );
   }
-  // Once accepted, the right is used (it names the project) or waits for a registration, unless it was revoked.
   const right = invite.project ? t("rightUsed", { project: invite.project }) : invite.status === "accepted" ? t("rightUnused") : null;
   if (!right) return <span>{t("registerGives")}</span>;
   return (
@@ -72,7 +70,6 @@ function Login({ login, empty }: { login: string | null; empty: string }) {
   );
 }
 
-/** Invite links, newest first, with their revoke action while the API would take it. */
 export function InvitesTable({ invites, caption, onNotice }: Props) {
   const t = useTranslations("admin.invites");
   const tRevoke = useTranslations("admin.invites.revokeDialog");
@@ -174,7 +171,7 @@ export function InvitesTable({ invites, caption, onNotice }: Props) {
   const confirm = async () => {
     if (!target) return;
     try {
-      await write.mutateAsync(target.id); // resolves once the list shows the hub's new state
+      await write.mutateAsync(target.id);
     } catch (error) {
       const failed = failure(error, { 404: tRevoke("notFound"), 409: tRevoke("conflict") });
       if (failed.status === 404 || failed.status === 409) {
@@ -188,7 +185,6 @@ export function InvitesTable({ invites, caption, onNotice }: Props) {
   };
 
   const error = write.isError && open ? failure(write.error, { 404: tRevoke("notFound"), 409: tRevoke("conflict") }) : null;
-  // On a phone: the link's kind and number, its status, what it gives and to whom, and Revoke as an icon.
   const mobile = (invite: InviteRow): DataListRow => {
     const gives = invite.kind === "join" ? (invite.project ?? "") : t("registerGives");
     const meta = format.list([gives, invite.for_login ?? t("anyone")], { type: "unit" });

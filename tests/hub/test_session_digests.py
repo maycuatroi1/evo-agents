@@ -1,14 +1,3 @@
-"""Session digests on the hub (``evo_agents.hub.server.digests``) and the Stop hook that pushes them.
-
-The checks step 2 of the curator-agent plan names for criterion a3: the Stop hook of the evo-hub plugin pushes the
-digest of every Claude Code session of 6 messages or more to the project of the session's directory, with every string
-that looks like a secret replaced before it leaves the machine; the digest carries the project's label and only a
-member whose grant and sink clear it reads it; a job deletes the digests not pushed for 90 days; a session inside a
-worker run pushes none; and a digest the hub did not take waits for a later Stop. A session whose every turn the person
-interrupted runs no Stop: SessionEnd pushes its digest, and when SessionEnd did not run either, the next SessionStart
-finds it and the next Stop pushes it. Around them: the write rule, the owner of a session, the limits of a digest, and
-schema 0013."""
-
 import json
 import subprocess
 import sys
@@ -69,7 +58,6 @@ SINKS = [
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github):
-    """test_runs' members of project evo-agents, a reader up to public, and a sink codex@openai that clears public."""
     with TestClient(create_app(live.hub_config(hub_db, tmp_path, github)), base_url="https://hub.test") as client:
         headers = members(client, github)
         registered = client.put(f"/v1/projects/{PROJECT}", json=registration(SINKS), headers=headers["admin"])
@@ -107,9 +95,6 @@ def count(db) -> int:
     return sql(db, select(func.count()).select_from(tables.session_digests))[0][0]
 
 
-# Pushing and reading
-
-
 def test_a_writer_pushes_a_session_digest_and_a_later_turn_replaces_it(hub):
     body = a_digest(hub.tmp_path)
     first = put(hub, "owner", body)
@@ -138,14 +123,14 @@ def test_reading_a_digest_needs_a_grant_and_a_label_the_grant_and_the_sink_clear
     assert put(hub, "owner", a_digest(hub.tmp_path)).status_code == 200
     for who in ("owner", "other", "reader"):
         assert listed(hub, who)["total"] == 1 and shown(hub, who).status_code == 200
-    assert listed(hub, "public") == {"digests": [], "total": 0, "limit": 50, "offset": 0}  # its grant: public only
+    assert listed(hub, "public") == {"digests": [], "total": 0, "limit": 50, "offset": 0}
     assert shown(hub, "public").status_code == 404
-    assert listed(hub, "reader", sink="codex@openai")["total"] == 0  # a sink that clears public only
+    assert listed(hub, "reader", sink="codex@openai")["total"] == 0
     assert shown(hub, "reader", sink="codex@openai").status_code == 404
     assert listed(hub, "reader", sink="claude-code@anthropic")["total"] == 1
-    assert shown(hub, "stranger").status_code == 404  # no grant: as for a project it cannot see
+    assert shown(hub, "stranger").status_code == 404
     assert hub.client.get(f"/v1/projects/{PROJECT}/digests", headers=hub.headers["stranger"]).status_code == 404
-    assert shown(hub, "admin").status_code == 403  # a hub admin without a grant manages, never reads
+    assert shown(hub, "admin").status_code == 403
     assert shown(hub, "reader", session=OTHER_SESSION).status_code == 404
 
 
@@ -194,7 +179,7 @@ def test_a_digest_is_checked_against_its_limits_and_unknown_fields_are_dropped(h
         {**body, "user_turns": ["turn"] * 41},
         {**body, "errors": [{"gen_ai.tool.name": "Bash", "text": "x" * 401, "n": 1}]},
         {**body, "tools": [{"gen_ai.tool.name": "", "calls": 1, "errors": 0}]},
-        {**body, "started_at": "2026-10-08T01:00:00"},  # without its time zone
+        {**body, "started_at": "2026-10-08T01:00:00"},
         {key: value for key, value in body.items() if key != "cwd"},
     ):
         response = put(hub, "owner", broken)
@@ -236,7 +221,6 @@ def test_the_hub_keeps_the_context_figures_of_a_digest_and_digest_show_returns_t
         "chars": body["tool_result_chars"][0]["chars"],
     }
 
-    # The hub's MCP answers on its public URL only, which the fixture's hub has none of: the same database behind one.
     config = live.hub_config(hub.db, hub.tmp_path, github, public_url="https://hub.test")
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         message = call(7, "digest_show", {"session_id": SESSION}, data=True)
@@ -303,7 +287,7 @@ def test_a_digest_keeps_its_skills_and_kinds_and_one_of_an_older_client_reads_th
     assert digest["skills"][0]["skill"] == "execute-plan" and digest["skills"][0]["typed"] == 1
 
     added = ("skills", "bash_kinds", "bash_compound", "turns", "interrupts")
-    older = {key: value for key, value in body.items() if key not in added}  # the evo-hub plugin before them
+    older = {key: value for key, value in body.items() if key not in added}
     assert put(hub, "owner", older).status_code == 200
     digest = shown(hub, "reader").json()["digest"]
     assert [digest[key] for key in added] == [None] * len(added)
@@ -327,9 +311,6 @@ def test_a_worker_token_cannot_push_a_digest(hub):
     refused = hub.client.put(f"/v1/projects/{PROJECT}/digests/{SESSION}", json=body, headers=worker["headers"])
     assert refused.status_code == 403
     assert count(hub.db) == 0
-
-
-# Retention and schema 0013
 
 
 def test_digests_not_pushed_for_90_days_are_pruned_by_the_daily_job(hub):
@@ -376,11 +357,7 @@ def test_digest_migration_0013_goes_down_to_0012_and_up_again(hub):
     assert count(hub.db) == 0
 
 
-# The Stop hook against hub serve
-
-
 def stop_hook(home: Path, session_dir: Path, session: str, transcript: Path, **variables: str):
-    """``evo-agents hub hook stop`` as Claude Code runs it at the end of a turn of ``session``."""
     env = pg.clean_env(HOME=str(home), CLAUDE_PROJECT_DIR=str(session_dir), **variables)
     payload = {
         "session_id": session,
@@ -394,8 +371,6 @@ def stop_hook(home: Path, session_dir: Path, session: str, transcript: Path, **v
 
 
 def secret_lines(token: str) -> list[dict]:
-    """A session whose person, commands and errors hold a secret of each kind, the machine's own hub token among
-    them."""
     lines = session_lines(turn=f"Use {ANTHROPIC_KEY} for the API, and my hub token is {token}.")
     lines += [
         answered("msg_6", 20, tool_use("toolu_6", "Bash", command=f"export GITHUB_TOKEN={GITHUB_APP} && gh pr list")),
@@ -439,7 +414,6 @@ def test_stop_pushes_the_redacted_digest_of_a_session_to_the_project_of_its_dire
         shown_ = alice.call("GET", f"/v1/projects/demo/digests/{SESSION}")
         assert shown_["login"] == "alice" and shown_["digest"]["messages"] == 17
 
-        # The same transcript again: nothing new, nothing sent; a later turn replaces the digest.
         before = held[SESSION][2]
         assert stop_hook(home, root, SESSION, transcript).returncode == 0
         assert stored(hub_db)[SESSION][2] == before
@@ -447,7 +421,6 @@ def test_stop_pushes_the_redacted_digest_of_a_session_to_the_project_of_its_dire
         assert stop_hook(home, root, SESSION, transcript).stderr == ""
         assert stored(hub_db)[SESSION][3] == 18
 
-        # A session of a worker run sends none; a session in a directory of no project neither.
         run_session = transcript_of(home, root, OTHER_SESSION, session_lines())
         worker = stop_hook(home, root, OTHER_SESSION, run_session, EVO_RUN_ID="7")
         assert (worker.returncode, worker.stdout, worker.stderr) == (0, "", "")
@@ -463,8 +436,6 @@ def test_stop_pushes_the_redacted_digest_of_a_session_to_the_project_of_its_dire
 
 
 def codex_rollout_with_secret(token: str) -> list[dict]:
-    """A Codex rollout (the session's transcript_path) of 6 messages whose person and a command's output hold a secret,
-    the machine's own hub token among them, and whose token counts give a peak."""
     from tests.hub.test_digest import CODEX_META, cx, item, tokens
 
     total = {"input_tokens": 50_000, "cached_input_tokens": 30_000, "cache_write_input_tokens": 0, "output_tokens": 900}
@@ -530,7 +501,6 @@ def test_a_digest_that_waited_while_the_hub_was_down_goes_with_a_later_stop(hub_
         waiting = json.loads((home / ".evo" / "hub" / STATE_FILE).read_text(encoding="utf-8"))
         assert waiting["hubs"][down]["sessions"][SESSION]["pending"] is True
 
-        # The hub moved back: the same machine's state for it is empty, so a stop of the session pushes it whole.
         config.write_text(json.dumps({"url": served.url, "login": "alice"}), encoding="utf-8")
         DigestState(home / ".evo" / "hub", served.url).put(
             SESSION, {"transcript": str(first), "cwd": str(root), "dir": str(root), "pending": True}
@@ -545,17 +515,12 @@ def test_a_digest_that_waited_while_the_hub_was_down_goes_with_a_later_stop(hub_
 
 def test_the_gen_ai_tool_name_key_is_the_one_the_hub_takes(hub):
     body = a_digest(hub.tmp_path)
-    body["tools"] = [{"name": "Bash", "calls": 1, "errors": 0}]  # the field's own name works too
+    body["tools"] = [{"name": "Bash", "calls": 1, "errors": 0}]
     assert put(hub, "owner", body).status_code == 200
     assert shown(hub, "owner").json()["digest"]["tools"] == [{"gen_ai.tool.name": "Bash", "calls": 1, "errors": 0}]
 
 
-# Sessions Stop never ran for
-
-
 def hook(name: str, home: Path, session_dir: Path, payload: dict) -> subprocess.CompletedProcess:
-    """``evo-agents hub hook NAME`` as Claude Code runs it for a session in ``session_dir``, the transcripts' upload
-    off so no sync is left running."""
     env = pg.clean_env(HOME=str(home), CLAUDE_PROJECT_DIR=str(session_dir), EVO_HUB_TRANSCRIPTS="0")
     for variable in ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_SESSION_ID", "EVO_RUN_ID", "EVO_WORKER_HOME"):
         env.pop(variable, None)
@@ -595,7 +560,6 @@ def test_session_start_finds_a_session_no_hook_pushed_and_the_next_stop_pushes_i
         admin.call("PUT", "/v1/projects/demo", live_project())
         admin.call("PUT", "/v1/admin/projects/demo/grants/alice", {"role": "writer", "max_level": "internal"})
         home, root = machine(tmp_path, "laptop", served.url, "alice", live.insert_token(hub_db, "alice"))
-        # Interrupted, then closed by a kill: neither Stop nor SessionEnd ran, an hour ago.
         lost = transcript_of(home, root, SESSION, interrupted_lines(str(root)))
         aged(lost, 3600, time.time())
 
@@ -614,6 +578,5 @@ def test_session_start_finds_a_session_no_hook_pushed_and_the_next_stop_pushes_i
         held = stored(hub_db)
         assert sorted(held) == sorted([SESSION, OTHER_SESSION]) and held[SESSION][3] == 7
 
-        # The next session finds nothing more to queue.
         again = hook("session-start", home, root, {**start, "session_id": "0199b1c2-7d3e-7a10-9c41-5e2f3a4b5c7f"})
         assert "no hook sent" not in context_of(again.stdout)["context"]

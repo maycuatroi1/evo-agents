@@ -1,11 +1,4 @@
-"""The prompt of a chat run (``evo_agents.hub.chat_runs`` holds its rules): the thread the agent answers, as the people
-it is cleared for read it, the repos of its project and the members of its chat. Split from
-``chats.service.runs``, which hands work to agents and posts what they write.
-
-``run_clearers`` names the people what a chat run reads must be cleared for: the person who started it and the member
-whose worker runs it, when another. ``chat_prompt`` builds the prompt the worker gives the agent, and the hub's own
-runtime gives a hub agent (``hub_runtime.core``).
-"""
+"""The prompt of a chat run: the thread the agent answers, as the people in it read it."""
 
 from __future__ import annotations
 
@@ -45,9 +38,6 @@ def _clearers(found: ChatRun) -> list[int]:
 async def _listing(
     conn: AsyncConnection, run_id: int, profile: Profile, repos: list, texts: list[str]
 ) -> tuple[list[dict], str | None]:
-    """(every repo of the project of chat run ``run_id`` as its prompt lists them, ``rules.ranked_repos``: the run's
-    ``repos`` open, those ``texts`` name, and whether the run's worker has a checkout of each; the project's
-    harness)."""
     checkouts = await store.worker_checkouts(conn, run_id)
     names = await project_repos(conn, profile.project_id)
     opened = [entry["repo"] for entry in repos if isinstance(entry, dict) and isinstance(entry.get("repo"), str)]
@@ -57,7 +47,6 @@ async def _listing(
 
 
 async def run_clearers(conn: AsyncConnection, run_id: int) -> list[int] | None:
-    """The people what chat run ``run_id`` reads must be cleared for, as its prompt is; None for another kind of run."""
     found = await chat_run(conn, run_id)
     return None if found is None else _clearers(found)
 
@@ -71,28 +60,20 @@ async def chat_prompt(
     *,
     ships: bool = False,
 ) -> str:
-    """The prompt of chat run ``run_id`` as its worker claims it (``chat_runs.build_chat_prompt``): the snapshot holds
-    the messages its dispatcher clears the label of, and the member whose worker runs it too. Before the thread it
-    shows the messages that start no thread, or in a direct chat the latest turns (``chat_runs.snapshot``). On a daemon
-    that lists ``runs.LAZY_CHAT_REPOS`` among its ``features``, every repo of the project, those the message that woke
-    it or a message of the thread the prompt shows names before the others not open (``_listing``). With ``ships``, its
-    principal's card leaves merging to the agent, and its rules say so. Its rules let an interactive answer load
-    libraries from the CDNs only while the chat is not restricted, as it is at the claim."""
     found = await chat_run(conn, run_id)
-    assert found is not None  # run_specs asks for the prompt of a chat run alone, which a message started
+    assert found is not None
     profile = await run_profile(conn, run_id)
     title, kind = await store.chat_title_kind(conn, found.chat_id)
     direct, root_id = kind == chats.DIRECT, found.root_id
     before_rows, thread_rows = await store.prompt_rows(conn, found.chat_id, root_id, direct=direct)
     rows = [*before_rows, *thread_rows]
-    # the dispatcher clears what the prompt shows, and so does the member whose worker runs it, when another
     readers = [await label_reader(conn, user_id, [row.label for row in rows]) for user_id in _clearers(found)]
     authors = await profiles_by_id(conn, [row.author_profile_id for row in rows if row.author_profile_id])
     shown = {row.id: _message(row, authors) for row in rows if all(reader.sees(row.label) for reader in readers)}
     in_thread = [shown[row.id]["body"] for row in rows if row.id in shown and root_id in (row.id, row.thread_root_id)]
     trigger = shown.pop(found.message_id, None) or {"id": found.message_id, "author": found.dispatcher, "body": ""}
     files = (await attachment_store.of_messages(conn, [found.message_id])).get(found.message_id, [])
-    if files:  # the worker saves them before the first turn and lists their paths after the prompt
+    if files:
         trigger["files"] = [{"name": f.name, "media_type": f.media_type, "size": f.size} for f in files]
     root = shown.pop(root_id, None) if root_id != found.message_id else None
     blocks = rules.snapshot(
@@ -125,15 +106,13 @@ async def chat_prompt(
         harness=harness,
         ships=ships,
         label=_lowered(projects, profile.project),
-        cdn=not any(p.restricted for p in projects),  # as ChatAccess.restricted reads it, now
+        cdn=not any(p.restricted for p in projects),
         system=system,
         brief=brief,
     )
 
 
 def _lowered(projects: Sequence[LabelProject], project: str) -> dict | None:
-    """{level, default} when the chat, of the agents' ``projects`` (``agent_projects``), was set below the default
-    level of ``project``; None otherwise."""
     found = next((p for p in projects if p.name == project), None)
     if found is None or not found.lowered:
         return None

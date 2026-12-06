@@ -23,7 +23,6 @@ import { KgHeader } from "../kg-header";
 
 const LINK = "rounded-xs font-medium text-brand underline-offset-4 hover:text-brand-hover hover:underline";
 
-/** Fetch every answer of the job and let the browser save them as answers.jsonl, as `hub kg answer` writes it. */
 function DownloadButton({ project, job }: { project: string; job: KgAnswerJob }) {
   const t = useTranslations("kgAnswers");
   const failure = useWriteFailure();
@@ -103,11 +102,6 @@ function JobCard({ project, job }: { project: string; job: KgAnswerJob }) {
   );
 }
 
-/**
- * /p/{project}/kg/answers/{id}: where an answer job of `evo-agents hub kg answer` stands, asked again while it runs:
- * its questions answered, with an error, being asked and waiting, its batches' runs, and why it waits or failed. The
- * button saves the answers so far, or all of them once it ended, as answers.jsonl in the file's order.
- */
 export function KgAnswersPage({ project, id, error }: { project: string; id: number; error: ApiErrorInfo | null }) {
   const job = useHubQuery(kgAnswerJobQuery(browserApi, project, id), error);
   return (

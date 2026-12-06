@@ -1,18 +1,4 @@
-"""Where the message of each decision stands on the channels of core plugins: ``Decision.channel_deliveries``, which
-every view of a decision shows (``reads.with_outputs``). ``docs/notifications.md`` (Decisions on channels) is the
-design.
-
-A decision the hub told the person asked of has one entry for each kind of channel: each channel that got a delivery
-of its notification, and each kind a core plugin contributes to the channels that did not. A delivery reads as sent,
-with the id the service gave the message, and, when the message went without the decision's content, why
-(``withheld``: its label keeps it off the channel); pending, while it is tried again, with its last error; failed, with
-its last error, once its tries or DECISION_WINDOW ran out (``notifications``). A kind without a delivery is not sent,
-with the reason: the person asked has not linked it, turned it off, or linked it after the decision was asked or set
-decisions off there (``notifications.service.channel_tiers``). A delivery kept for the channel's digest reads as
-pending, and one another message carried (the channel's digest) as sent. The edit
-of a sent message once the decision closed (``notifications.queue_edits``) shows under ``edit``. A decision nobody was
-told of (a wait, a credential request the hub answered itself) has none.
-"""
+"""Where the message of each decision stands on the channels of core plugins."""
 
 from __future__ import annotations
 
@@ -35,7 +21,6 @@ STATES = {"delivered": "sent", "carried": "sent", "pending": "pending", "failed"
 
 
 def contributed_kinds() -> list[str]:
-    """The kinds of channel the core plugins of this hub contribute, in their order."""
     return list(dict.fromkeys(item["name"] for _, item in core_registry().contributions("channels")))
 
 
@@ -76,7 +61,6 @@ def _not_sent(kind: str, asked: str, channel) -> ChannelDelivery:
 
 
 async def fill(conn: AsyncConnection, decisions: list[Decision]) -> None:
-    """Give each of ``decisions`` its ``channel_deliveries``."""
     if not decisions:
         return
     told = {row.decision_id: row for row in await repository.told(conn, [decision.id for decision in decisions])}

@@ -1,20 +1,3 @@
-"""Old copies of secrets on the hub: built graphs and source blobs that hold one, found and deleted by a hub admin
-(``evo_agents.hub.server.kg.repository.scrub``, ``evo-agents hub kg scrub``).
-
-A machine pushed a run whose document held a password (its connector did not redact it) and the worker built a graph
-from it; then a run with the value replaced, and a second build. Checked here: a scan, page by page, finds the first
-run's blobs and both graph files old, a document every run still holds live, and in the graph the hub's tables hold,
-which the tools read, the deploy key and not the redacted password, and never answers a value; it changes nothing and
-is refused to anyone but a hub admin. A purge deletes the old objects from the bucket and the ``blobs`` rows, marks the
-builds of a deleted graph pruned, writes one audit row counting what went, keeps what is in use, and leaves a project
-the worker still builds and the tools still read. A run log missing from the bucket stops a scan and a purge rather than let a blob in use count as
-old. A source blob is read as the file the items of the run logs name, as the git connector reads it: code is not
-taken for a secret, and a config value only a config file makes a password is found. The CLI's ``hub kg scrub`` runs
-against ``hub serve``, and ``--purge`` needs ``--yes`` there.
-
-The api and the worker run in this process, as in ``tests.hub.test_kg_retention``, whose helpers these tests use;
-the blob store is moto's server (``tests.hub.s3``)."""
-
 from __future__ import annotations
 
 import json
@@ -53,8 +36,8 @@ from tests.kg.test_redact import GITHUB, LITERAL
 from tests.kg.test_scrub import old_graph_file
 
 PASSWORD_LINE = f"Connect with DB_PASSWORD: {LITERAL}"
-CODE_LINE = "client_secret = os_value_q8"  # in code, an expression; a document would take it for a literal
-COMPOSE_LINE = "POSTGRES_PASSWORD: lmsadmin"  # a password in a config file only: a plain word under an upper-case name
+CODE_LINE = "client_secret = os_value_q8"
+COMPOSE_LINE = "POSTGRES_PASSWORD: lmsadmin"
 REDACTED_LINE = "Connect with DB_PASSWORD: [redacted:password]"
 DEPLOY_LINE = f"The deploy key is {GITHUB}"
 VALUES = (LITERAL, GITHUB)
@@ -74,8 +57,6 @@ def leaked(text: str) -> list[str]:
 
 
 def old_graph(scratch, guide_line: str) -> bytes:
-    """A graph file as builds uploaded before the hub kept graphs in its tables: the guide and the notes in its
-    full-text index and its nodes."""
     docs = [("guide", guide_line), ("notes", DEPLOY_LINE), ("setup", "Install it.")]
     props = [(name, json.dumps({"title": name})) for name, _ in docs]
     path = old_graph_file(scratch / "old-graph.sqlite", docs, props)
@@ -83,20 +64,17 @@ def old_graph(scratch, guide_line: str) -> bytes:
 
 
 def built(hub, laptop: Machine, guide_line: str, rev: str) -> dict:
-    """Sync the docs (a guide holding ``guide_line``, notes holding a deploy key), push, build; the build."""
     laptop.sync("docs", doc("guide", guide_line, rev=rev), doc("notes", DEPLOY_LINE), doc("setup", "Install it."))
     assert push(hub, laptop).ok
     run_worker(hub)
     build = build_rows(hub)[0]
     assert build["status"] == "succeeded", build
-    seed_artifact(hub, build, data=old_graph(hub.worker_dir, guide_line))  # a graph file an older build uploaded
+    seed_artifact(hub, build, data=old_graph(hub.worker_dir, guide_line))
     return build_rows(hub)[0]
 
 
 @pytest.fixture
 def leaky(hub, tmp_path):
-    """Two builds: the first from a guide holding a password, the second from the guide with it redacted. The
-    builds, and the hashes of the guide's first blobs (its body and the fragment holding the line)."""
     laptop = Machine(tmp_path, "laptop")
     first = built(hub, laptop, PASSWORD_LINE, "1")
     second = built(hub, laptop, REDACTED_LINE, "2")
@@ -109,7 +87,6 @@ def scan(hub, who: str = "admin", **body):
 
 
 def scan_all(hub, limit: int) -> tuple[list[dict], int]:
-    """Every page of a scan; the objects found and the pages read. Only the first page reads the graph tables."""
     found, after, pages = [], None, 0
     while True:
         response = scan(hub, limit=limit, **({"after": after} if after else {}))
@@ -145,12 +122,12 @@ def test_scrub_scan_finds_old_and_live_copies_and_the_graph_in_use_and_changes_n
     states = by_state(found)
     assert states["old"] >= {("kg-graph", first["artifact_sha256"]), ("kg-graph", second["artifact_sha256"])}
     assert set(states) == {"old", "live"}
-    page = scan(hub, limit=2).json()  # the graph the tools read: the second build's, the notes' key in it
+    page = scan(hub, limit=2).json()
     assert page["graph"]["holding"] >= 1 and page["graph"]["rows"] > page["graph"]["holding"]
     assert page["graph"]["secrets"].get("github_token", 0) >= 1 and "password" not in page["graph"]["secrets"]
     old_blobs = {sha for kind, sha in states["old"] if kind == "kg-blob"}
     live_blobs = {sha for kind, sha in states["live"] if kind == "kg-blob"}
-    assert len(old_blobs) == 2 and len(live_blobs) == 2  # body and fragment of the guide, then of the notes
+    assert len(old_blobs) == 2 and len(live_blobs) == 2
     secrets = {item["sha256"]: item["secrets"] for item in found}
     assert all(secrets[sha] == {"password": 1} for sha in old_blobs)
     assert all(secrets[sha] == {"github_token": 1} for sha in live_blobs)
@@ -215,18 +192,18 @@ def test_scrub_purge_deletes_old_copies_keeps_what_is_in_use_and_audits(hub, lea
     after = objects(hub)
     assert not old & set(after) and in_use <= set(after)
     assert not old & held(hub) and in_use <= held(hub)
-    assert kg_graphs(hub) == set()  # no graph file is in use: the tools read the graph in the tables
+    assert kg_graphs(hub) == set()
     rows = {build["id"]: build for build in build_rows(hub)}
     for build in (first, second):
         assert rows[build["id"]]["artifact_sha256"] is None and rows[build["id"]]["artifact_pruned_at"]
     audit = tables.audit
     trail = query(hub.db, select(audit.c.action, audit.c.target).where(audit.c.action == "kg.scrub"))
     assert trail == [("kg.scrub", f"{PROJECT} artifacts=2 blobs=2")]
-    assert tool_ok(hub, "kg_search", {"query": "guide"})["structuredContent"]["results"]  # the tables still answer
+    assert tool_ok(hub, "kg_search", {"query": "guide"})["structuredContent"]["results"]
 
     response = hub.client.post(f"/v1/kg/{PROJECT}/builds", headers=hub.alice)
     assert response.status_code == 202 and response.json()["queued"], response.text
-    run_worker(hub)  # the worker finds every blob the merged runs use
+    run_worker(hub)
     again = build_rows(hub)[0]
     assert again["status"] == "succeeded" and again["content_hash"] == second["content_hash"], again
     assert tool_ok(hub, "kg_search", {"query": "guide"})["structuredContent"]["results"]
@@ -266,7 +243,7 @@ def test_the_cli_scrubs_as_a_hub_admin_and_purges_with_yes_only(hub_db, tmp_path
         assert not leaked(text.stdout + text.stderr)
         assert f"{PROJECT}: 2 of " in text.stdout and "2 old, 0 live source blob(s)\n" in text.stdout
         assert "Count only, nothing was deleted. --purge deletes the 2 old object(s)." in text.stdout
-        assert f"{PROJECT}: " in text.stderr  # progress
+        assert f"{PROJECT}: " in text.stderr
 
         refused = pg.cli(["hub", "kg", "scrub", "--purge"], env=env)
         assert refused.returncode == 2 and "--yes" in refused.stderr
@@ -281,11 +258,7 @@ def test_the_cli_scrubs_as_a_hub_admin_and_purges_with_yes_only(hub_db, tmp_path
         assert denied.returncode == 1 and "admin" in denied.stderr
 
 
-# Reading a source blob as its file
-
-
 def item_blobs(machine: Machine, item_id: str) -> set[str]:
-    """The blobs the record of ``item_id`` in the machine's corpus refers to."""
     corpus = Corpus(PROJECT, machine.home)
     try:
         return set(blob_refs(corpus.get(item_id).record))
@@ -299,7 +272,7 @@ def test_scrub_reads_a_source_blob_as_the_file_its_run_logs_name(hub, tmp_path):
     compose = doc("compose", COMPOSE_LINE, path="docker-compose.yml")
     laptop.sync("docs", settings, compose, doc("setup", "Install it."))
     assert push(hub, laptop).ok
-    assert secrets_in(settings["text"]) and not secrets_in(compose["text"])  # read as documents: both wrong
+    assert secrets_in(settings["text"]) and not secrets_in(compose["text"])
     code = item_blobs(laptop, "docs:doc:settings")
     config = item_blobs(laptop, "docs:doc:compose")
     corpus = Corpus(PROJECT, laptop.home)
@@ -318,14 +291,12 @@ def test_scrub_reads_a_source_blob_as_the_file_its_run_logs_name(hub, tmp_path):
     assert reasons == {**dict.fromkeys(code, "clean"), **dict.fromkeys(holding, "live")}
 
     laptop.sync("docs", settings, doc("compose", "POSTGRES_PASSWORD: [redacted:password]", rev="2"), doc("setup", "x"))
-    assert push(hub, laptop).ok  # a new run: the hub reads its log too, and the old blobs keep their path
+    assert push(hub, laptop).ok
     found, _ = scan_all(hub, limit=1000)
     assert {(item["sha256"], item["state"]) for item in found} == {(sha, "old") for sha in holding}
 
 
 def test_the_scan_of_the_graph_tables_reads_its_rows_in_batches_off_the_event_loop(hub_db, monkeypatch):
-    """The patterns take seconds on the rows of a large graph: each batch is read in a thread, so the api's other
-    requests do not wait, and the answer is the one a single pass gives."""
     import asyncio
     import threading
 
@@ -337,7 +308,7 @@ def test_the_scan_of_the_graph_tables_reads_its_rows_in_batches_off_the_event_lo
 
     pid = add_project(hub_db, "batches")
     lines = (DEPLOY_LINE, "Install it.", DEPLOY_LINE, "How the app works.", "Nothing here.")
-    nodes = tuple(  # NODE_KEYS, then label_aud
+    nodes = tuple(
         (f"docs:doc:{i}", "Document", f"doc {i}", json.dumps({"text": line}), None, None, 0, 0, None, "[]", None)
         for i, line in enumerate(lines)
     )
@@ -363,7 +334,7 @@ def test_the_scan_of_the_graph_tables_reads_its_rows_in_batches_off_the_event_lo
 
     monkeypatch.setattr(kg_scrub, "_batch_secrets", recorded)
     small = asyncio.run(run(2))
-    assert batches == [(2, True), (2, True), (1, True)]  # the nodes; no edge or text row
+    assert batches == [(2, True), (2, True), (1, True)]
     assert small.rows == 5 and small.holding == 2 and small.secrets == {"github_token": 2}
     batches.clear()
     assert asyncio.run(run(1000)) == small and batches == [(5, True)]

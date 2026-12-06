@@ -1,21 +1,4 @@
-"""Scrub a leaked value from what the hub keeps of a project: ``evo-agents hub secret scrub`` (docs/credentials.md).
-
-``start`` is POST /v1/projects/{project}/secret-scrubs, for an admin of the project only. In one transaction it
-replaces the value with ``***`` in the run events, the runs' titles and texts, the chat messages, the inbox, the
-notices, the decisions and the answers of the project (``repository.scrubs.FIELDS``): the value itself, its URL-encoded
-and URL-decoded forms and each line of 16 characters or more of a value of several lines (``log.registered_forms``),
-as they read in text and in JSON. In the same transaction it queues a build of the project's graph, when the project
-has one, so the next snapshot holds the masked texts; writes the audit row, with the counts by kind and the first 8
-hex digits of the value's SHA-256, never the value; and queues the job hub.secret_scrub_scan with the value sealed in
-the scrub's row. The value is registered with the hub's log while the request runs, so no line of it is logged.
-
-The job (``scan``) reads every part of the project's transcripts from the blob store and keeps the ids of the sessions
-whose lines hold a form of the value; the parts themselves are not rewritten (a chain of hashes holds them), so ``hub
-sessions delete`` deletes those sessions. The sealed value leaves the row when the scan ends, done or failed. ``show``
-is GET /v1/projects/{project}/secret-scrubs/{id}, which the CLI reads until the scan ended.
-
-What a scrub replaced cannot be put back: that is its purpose.
-"""
+"""Scrub a leaked value from what the hub keeps of a project: `evo-agents hub secret scrub`."""
 
 from __future__ import annotations
 
@@ -50,18 +33,14 @@ NO_SCRUB = "project {project} has no scrub {scrub_id}"
 
 
 def forms(value: str) -> list[str]:
-    """The forms of ``value`` a scrub masks, longest first: the value, its URL forms and its lines (``registered_forms``),
-    each of at least ``MIN_SCRUB_CHARS`` characters."""
     return sorted((form for form in registered_forms(value) if len(form) >= MIN_SCRUB_CHARS), key=len, reverse=True)
 
 
 def json_forms(found: list[str]) -> list[str]:
-    """``found`` as JSON text holds them, between the quotes of a string."""
     return list(dict.fromkeys(json.dumps(form, ensure_ascii=False)[1:-1] for form in found))
 
 
 def masker(found: list[str]):
-    """(mask a text, mask a JSON value): each form of ``found`` replaced with ``***``, in every string and key."""
 
     def text(value: str) -> str:
         for form in found:
@@ -106,7 +85,6 @@ def as_scrub(row) -> SecretScrub:
 
 
 async def mask_project(conn: AsyncConnection, project_id: int, project: str, value: str) -> dict[str, int]:
-    """Replace ``value`` with ``***`` in the rows of the project of every kind; the rows changed, by kind."""
     found = forms(value)
     needles, json_needles = found, json_forms(found)
     text, data = masker(found)
@@ -120,8 +98,6 @@ async def mask_project(conn: AsyncConnection, project_id: int, project: str, val
 
 
 async def _queue_kg(job_queue, conn: AsyncConnection, project_id: int, project: str, user_id: int) -> int | None:
-    """The build of the project's graph queued (or the one waiting), None when the project has no graph on the hub
-    or the queue stayed busy."""
     configs = tables.kg_configs
     if (await conn.execute(select(configs.c.project_id).where(configs.c.project_id == project_id))).first() is None:
         return None
@@ -136,7 +112,6 @@ async def _queue_kg(job_queue, conn: AsyncConnection, project_id: int, project: 
 async def start(
     engine: AsyncEngine, job_queue, sealer: Sealer, user: Principal, project: str, value: str
 ) -> SecretScrub:
-    """SecretScrub ``value`` from ``project`` (see the module), and queue the scan of its transcripts."""
     register_secret(value)
     try:
         async with UnitOfWork(engine) as conn:
@@ -165,7 +140,6 @@ async def start(
 
 
 async def show(engine: AsyncEngine, user: Principal, project: str, scrub_id: int) -> SecretScrub:
-    """SecretScrub ``scrub_id`` of ``project``, for an admin of it; 404 when it has none of that id."""
     async with engine.connect() as conn:
         access = await project_access(conn, user, project)
         need_admin(access)
@@ -175,11 +149,7 @@ async def show(engine: AsyncEngine, user: Principal, project: str, scrub_id: int
     return as_scrub(row)
 
 
-# The scan of the transcripts, a job of the hub's worker
-
-
 def sessions_holding(store, parts: list, needles: list[bytes], scratch: Path | None) -> list[str]:
-    """The sessions of ``parts`` (of ``repository.transcript_parts``) a line of whose transcripts holds a needle."""
     found: list[str] = []
     by_transcript: dict[tuple[str, int], list] = {}
     for part in parts:
@@ -193,7 +163,6 @@ def sessions_holding(store, parts: list, needles: list[bytes], scratch: Path | N
 
 
 async def scan(engine: AsyncEngine, store, sealer: Sealer | None, scrub_id: int, scratch: Path | None) -> dict:
-    """Scan the transcripts of the project of scrub ``scrub_id`` for its value, and end the scan (see the module)."""
     async with engine.connect() as conn:
         row = await repository.get_any(conn, scrub_id)
     if row is None or row.state != "scanning":

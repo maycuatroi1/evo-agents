@@ -20,7 +20,6 @@ function branding(overrides: Partial<Branding>): Branding {
   return { name: null, logo_url: null, favicon_url: null, colors: {}, version: 1, ...overrides };
 }
 
-/** Width and height of a PNG, from its IHDR chunk. */
 function pngSize(file: string): string {
   const bytes = readFileSync(path.join(publicDir, file));
   return `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`;

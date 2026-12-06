@@ -1,26 +1,5 @@
 """The handoff of a plan: what a new agent session needs to take a plan up where the sessions before it left it,
-built by the hub from the plan it holds (its goal, its steps' status, depends_on and evidence) and nothing else. No
-store of its own: ``evo-agents hub plan handoff`` and the MCP tool plan_handoff read GET .../plans/{id}/handoff, which
-calls ``build_handoff`` on the plan as the hub holds it, so both answer with the same text.
-
-The text has, in this order: a header naming the plan, its revision and the budget; with a step, the steps that step
-depends on, each with its status, the commits its evidence names, its lines that start with "Decision:", verbatim,
-and the rest of its evidence, cut; the plan's goal, cut; the other steps done, each the same way; the steps not done,
-one line each with its status and depends_on; and, when something had to go, a note naming what was left out and
-where to read it whole (plan_show).
-
-The budget is in tokens, estimated as the text's UTF-8 bytes divided by BYTES_PER_TOKEN, rounded up. Three bytes a
-token is less than a tokenizer takes for English or Vietnamese prose (kg serve counts 25,000 characters as about 9,000
-tokens of Vietnamese), so the text stays within the budget with the tokenizers of today's runtimes. When the whole
-text does not fit, the header stays and parts are kept in the order of RANK: the goal, the steps the step depends on
-(title, status, commits), the steps not done, the Decision lines of the steps it depends on, the other steps done,
-their Decision lines, then the rest of the evidence, each kind in plan order. A part that does not fit is left out
-whole, so a Decision line is never cut, and the note at the end names what was left out. Text cut to a part's own
-limit (the goal, the rest of an evidence) ends with CUT_MARK, which says how much was left out.
-
-The same plan at the same revision, for the same step and budget, gives the same text, byte for byte. Standard
-library only, besides ``evo_agents.hub.plans.core``: the server, the client and the worker may all import it.
-"""
+built from the plan alone within a token budget (docs/hub.md, plan handoff). The same input gives the same bytes."""
 
 from __future__ import annotations
 
@@ -29,28 +8,26 @@ import re
 from dataclasses import dataclass, field
 
 from evo_agents.hub.plans.core import step_index, step_key
-from evo_agents.kg.budget import BYTES_PER_TOKEN as BYTES_PER_TOKEN  # the runner reads it here
+from evo_agents.kg.budget import BYTES_PER_TOKEN as BYTES_PER_TOKEN
 from evo_agents.kg.budget import Budget
 
-DEFAULT_BUDGET_TOKENS = 4000  # 12,000 bytes: within a step prompt's MAX_PROMPT_BYTES with the step itself
-MIN_BUDGET_TOKENS = 1000  # 3,000 bytes: the header and the longest note fit with room to spare
-MAX_BUDGET_TOKENS = 8000  # 24,000 bytes: under kg serve's CAP_CHARS, so the MCP answer is never cut by kg_more
-GOAL_BYTES = 1536  # the goal, or a quarter of the budget when that is less
-EVIDENCE_BYTES = 1024  # the rest of the evidence of a step done, after its Decision lines
-DEPENDENCY_EVIDENCE_BYTES = 2048  # and of a step the handoff's step depends on
+DEFAULT_BUDGET_TOKENS = 4000
+MIN_BUDGET_TOKENS = 1000
+MAX_BUDGET_TOKENS = 8000  # under kg serve's CAP_CHARS, so kg_more never cuts the MCP answer
+GOAL_BYTES = 1536
+EVIDENCE_BYTES = 1024
+DEPENDENCY_EVIDENCE_BYTES = 2048
 TITLE_BYTES = 120
-KEY_BYTES = 60  # a step key in a line
-DEPENDS_BYTES = 120  # the depends_on of a step not done
-MAX_COMMITS = 12  # commits named for one step; its evidence has the others
-NOTE_GROUP_BYTES = 160  # the step keys the note names for one kind of part, before "and N more"
-NOTE_RESERVE = 400  # bytes kept free for the note while parts are chosen; a longer note takes the last ones out
-NOTE_SLACK = 64  # bytes freed beyond the overrun, as the note grows with each step it names
+KEY_BYTES = 60
+DEPENDS_BYTES = 120
+MAX_COMMITS = 12
+NOTE_GROUP_BYTES = 160
+NOTE_RESERVE_BYTES = 400
+NOTE_SLACK_BYTES = 64
 DECISION = "Decision:"
 CUT_MARK = " [cut: {omitted} of {total} bytes left out; {where} has it whole]"
-# A commit hash in an evidence: 7 to 40 hex digits on their own, with a digit and a letter, or after repo@.
 COMMIT = re.compile(r"(?<![0-9A-Za-z_-])[0-9a-f]{7,40}(?![0-9A-Za-z_-])")
 
-# What is kept first when the budget is short (the lower, the earlier).
 RANK = {
     ("goal", "goal"): 1,
     ("deps", "entry"): 2,
@@ -61,24 +38,24 @@ RANK = {
     ("deps", "evidence"): 7,
     ("done", "evidence"): 8,
 }
-SECTIONS = ("deps", "goal", "done", "open")  # in the order of the text
+SECTIONS = ("deps", "goal", "done", "open")
 
 
 @dataclass(frozen=True)
 class Handoff:
     text: str
-    tokens: int  # estimated: UTF-8 bytes / BYTES_PER_TOKEN, rounded up
-    cut: bool  # whether anything was cut or left out to stay within the budget
+    tokens: int
+    cut: bool
 
 
 @dataclass(frozen=True)
 class _Part:
     section: str
-    kind: str  # goal, entry, decision, evidence or line
-    order: int  # place in its section
-    text: str  # one or more lines, without the last newline
-    step: str | None = None  # the key of the step it is about
-    owner: int | None = None  # the order of the entry it belongs to: kept only with it
+    kind: str
+    order: int
+    text: str
+    step: str | None = None
+    owner: int | None = None
 
     @property
     def rank(self) -> tuple[int, str, int]:
@@ -94,8 +71,6 @@ class _Part:
 
 
 def routing_line(handoff: dict | None) -> str:
-    """The line the CLI and the MCP tool add after the handoff of a step: its difficulty and the model the project's
-    Token strategy recommends for it (plan token-and-quota-economy); empty without a difficulty."""
     if not handoff or not handoff.get("difficulty"):
         return ""
     model = handoff.get("recommended_model") or "the runtime's own"
@@ -103,7 +78,6 @@ def routing_line(handoff: dict | None) -> str:
 
 
 def estimate_tokens(text: str) -> int:
-    """The tokens ``text`` takes as the handoff counts them: its UTF-8 bytes / BYTES_PER_TOKEN, rounded up."""
     return Budget.tokens_of(text)
 
 
@@ -112,9 +86,6 @@ def check_budget(budget_tokens: int) -> None:
         raise ValueError(
             f"a handoff's budget is {MIN_BUDGET_TOKENS} to {MAX_BUDGET_TOKENS} tokens, not {budget_tokens}"
         )
-
-
-# Reading a step
 
 
 def _text(value) -> str:
@@ -126,7 +97,6 @@ def _text(value) -> str:
 
 
 def _one_line(value, limit: int, missing: str) -> str:
-    """``value`` as one line of at most ``limit`` UTF-8 bytes, a longer one ending with "..."."""
     text = " ".join("".join(ch if ch.isprintable() else " " for ch in _text(value)[: 4 * limit]).split())
     if not text:
         return missing
@@ -137,8 +107,6 @@ def _one_line(value, limit: int, missing: str) -> str:
 
 
 def clip(text: str, limit: int, where: str) -> tuple[str, bool]:
-    """``text`` in at most ``limit`` UTF-8 bytes, and whether it was cut: its start, cut on a character boundary,
-    and CUT_MARK naming how much was left out and ``where`` to read it whole."""
     data = text.encode()
     if len(data) <= limit:
         return text, False
@@ -148,18 +116,14 @@ def clip(text: str, limit: int, where: str) -> tuple[str, bool]:
 
 
 def decisions_of(evidence: str) -> list[str]:
-    """The lines of ``evidence`` that start with "Decision:", verbatim but for the blanks around them."""
     return [line.strip() for line in evidence.splitlines() if line.lstrip().startswith(DECISION)]
 
 
 def rest_of(evidence: str) -> str:
-    """``evidence`` without its Decision lines."""
     return "\n".join(line for line in evidence.splitlines() if not line.lstrip().startswith(DECISION)).strip()
 
 
 def commits_of(evidence: str) -> list[str]:
-    """The commit hashes ``evidence`` names, in order, each once: 7 to 40 hex digits holding a digit and a letter, or
-    any after an @ (repo@sha)."""
     found: list[str] = []
     for match in COMMIT.finditer(evidence):
         sha = match.group()
@@ -174,13 +138,8 @@ def _status(step) -> str:
     return "pending" if status is None else _one_line(status, KEY_BYTES, "pending")
 
 
-# The parts
-
-
 @dataclass
 class _Builder:
-    """The parts of a handoff, in the order of the text within each section."""
-
     plan: dict
     budget_bytes: int
     parts: list[_Part] = field(default_factory=list)
@@ -199,7 +158,6 @@ class _Builder:
         return text
 
     def step_parts(self, section: str, key: str, step, *, status: bool, evidence_bytes: int) -> None:
-        """A step's entry (title, status when ``status``, commits), its Decision lines and the rest of its evidence."""
         title = _one_line(step.get("title"), TITLE_BYTES, "untitled")
         evidence = _text(step.get("evidence"))
         lines = [f"### Step {key}: {title}" + (f" ({_status(step)})" if status else "")]
@@ -269,9 +227,6 @@ def _steps(plan: dict) -> list:
     return steps if isinstance(steps, list) else []
 
 
-# Fitting them in the budget
-
-
 def _headings(plan: dict, key: str | None, open_count: int) -> dict[str, str]:
     return {
         "deps": f"## The steps step {key} depends on",
@@ -293,7 +248,6 @@ def _render(header: str, headings: dict[str, str], parts: list[_Part], kept: set
 
 
 def _listed(label: str, keys: list[str]) -> str:
-    """``label`` and as many of ``keys`` as NOTE_GROUP_BYTES holds, then how many more there are."""
     shown: list[str] = []
     for key in keys:
         if shown and len(", ".join([*shown, key]).encode()) > NOTE_GROUP_BYTES:
@@ -304,7 +258,6 @@ def _listed(label: str, keys: list[str]) -> str:
 
 
 def _note(parts: list[_Part], kept: set, budget_tokens: int, plan_id: str, project: str) -> str | None:
-    """What was left out of ``parts``, by kind, and where to read it whole; None when nothing was."""
     left = [part for part in parts if part.id not in kept]
     if not left:
         return None
@@ -331,13 +284,11 @@ def _note(parts: list[_Part], kept: set, budget_tokens: int, plan_id: str, proje
 
 
 def _fit(header: str, headings: dict, parts: list[_Part], budget: int, note_of) -> tuple[set, str | None]:
-    """The ids of the parts kept and the note: every part when the whole text fits in ``budget`` bytes, else as many
-    as fit in the order of RANK, each whole, with room for the note. A part goes only with the entry it belongs to."""
     if len(_render(header, headings, parts, {part.id for part in parts}, None).encode()) <= budget:
         return {part.id for part in parts}, None
-    chosen: list[_Part] = []  # in the order of RANK, so the last one is the first to go
+    chosen: list[_Part] = []
     kept: set = set()
-    sections: dict[str, int] = {}  # parts kept per section, whose heading costs once
+    sections: dict[str, int] = {}
     used = len(header.encode()) + 1
 
     def cost(part: _Part) -> int:
@@ -346,17 +297,17 @@ def _fit(header: str, headings: dict, parts: list[_Part], budget: int, note_of) 
     for part in sorted(parts, key=lambda part: part.rank):
         if part.owner is not None and (part.section, part.owner) not in kept:
             continue
-        if used + cost(part) <= budget - NOTE_RESERVE:
+        if used + cost(part) <= budget - NOTE_RESERVE_BYTES:
             used += cost(part)
             chosen.append(part)
             kept.add(part.id)
             sections[part.section] = sections.get(part.section, 0) + 1
-    while True:  # a note longer than its reserve: the parts kept last go until it fits
+    while True:
         note = note_of(kept)
         over = used + len(note.encode()) + 2 - budget
         if over <= 0 or not chosen:
             return kept, note
-        while over > -NOTE_SLACK and chosen:
+        while over > -NOTE_SLACK_BYTES and chosen:
             part = chosen.pop()
             kept.discard(part.id)
             sections[part.section] -= 1
@@ -368,10 +319,6 @@ def _fit(header: str, headings: dict, parts: list[_Part], budget: int, note_of) 
 def build_handoff(
     plan: dict, *, project: str, revision: int, step=None, budget_tokens: int = DEFAULT_BUDGET_TOKENS
 ) -> Handoff:
-    """The handoff of ``plan`` (a plan body as the hub holds it) at ``revision`` of project ``project``, in at most
-    ``budget_tokens`` tokens; with ``step``, for that step, the evidence of the steps it depends on first. Raises
-    PlanProblem when ``step`` names no step of the plan, and ValueError for a budget outside MIN_BUDGET_TOKENS to
-    MAX_BUDGET_TOKENS."""
     check_budget(budget_tokens)
     plan_id, project = _one_line(plan.get("id"), 100, "without an id"), _one_line(project, 100, "?")
     budget = Budget(budget_tokens).bytes
@@ -393,6 +340,6 @@ def build_handoff(
     parts = builder.parts
     kept, note = _fit(header, headings, parts, budget, lambda ids: _note(parts, ids, budget_tokens, plan_id, project))
     text = _render(header, headings, parts, kept, note)
-    if len(text.encode()) > budget:  # a header and note longer than the budget, which MIN_BUDGET_TOKENS rules out
+    if len(text.encode()) > budget:
         text = text.encode()[:budget].decode("utf-8", "ignore")
     return Handoff(text, estimate_tokens(text), builder.cut or note is not None)

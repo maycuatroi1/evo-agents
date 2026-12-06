@@ -23,7 +23,6 @@ import { ProjectActions } from "./project-actions";
 
 const NARROW_HIDDEN = { tier: "hidden md:table-cell", version: "hidden sm:table-cell", pages: "hidden lg:table-cell" };
 
-/** The state, and how many permissions an upgrade added that the project has not granted yet. */
 function StateCell({ plugin }: { plugin: ProjectPlugin }) {
   const t = useTranslations("plugins.project");
   const pending = pendingPermissions(plugin);
@@ -119,12 +118,6 @@ function PluginsTable({ project, plugins, admin }: { project: string; plugins: P
   );
 }
 
-/**
- * A project's plugins (/p/{project}/plugins; web/DESIGN.md, Plugins): every plugin installed on the hub, with its tier,
- * version, the pages it adds and whether the project enabled it. Every member reads; an admin of the project enables
- * a plugin through its consent, grants what an upgrade added, and disables it, from its row or its page. A hub admin
- * installs plugins (Administration, Plugins), which the empty state says.
- */
 export function ProjectPluginsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("plugins.project");
   const state = useHubQuery(projectPluginsQuery(browserApi, project), initialError);

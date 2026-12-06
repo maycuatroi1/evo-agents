@@ -1,55 +1,4 @@
-"""The tables of the core plugin srs (0046, 0064, 0069, 0070, 0071, 0098, 0291), which ``evo_agents.hub.tables.core`` adds to its
-metadata as ``tables.srs``: queries name them there (``tables.srs.documents``). The plugin's code is ``evo_agents.hub.server.srs``; the hub owns
-the tables because its one chain of migrations creates them (``docs/plugins.md``, Core plugins).
-
-- srs_documents: a BA document of a project, an SRS of a template or a free specification (``kind``), with its slug,
-  title, the version approved last, and the label every row of the document carries (the project's by default).
-- srs_versions: each save of a document, never changed after: its number (1 and up within the document), the number
-  it was built on, its state (draft, in_review, approved, superseded, withdrawn), the review round, its author, the run
-  that drafted it when an agent did, its summary, the text before the first heading and the SHA-256 of its content,
-  and the task run of @ba's review of its current round, when one was handed (0069).
-- srs_texts: the Markdown bodies, kept once by SHA-256, so a version that leaves an item as it was adds no text.
-- srs_items: an item's identity across versions: its key (the hub's, fixed), its kind, its code (null for a plain
-  section), the version it appeared in and the one it was dropped in.
-- srs_codes: every code and alias an item ever held, by the code's normalized form, unique in the project, so no two
-  items share one and a dropped item's codes are never given again.
-- srs_item_versions: an item as one version has it: parent, position, heading level, title, fields and body.
-- srs_refs: links between the items of a version (uses_screen, refines, relates).
-- srs_reviews: an approval or a request for changes of a version in a review round, with the role it counts for.
-- srs_comments: threads of comments on a document, a version or an item; a thread on an item may be anchored to a
-  passage of it (0227: the part, the passage, the text around it, its offset) and keep the run of @ba it asked to
-  answer.
-- srs_findings (0069): each conflict @ba found in a document, with the version it was found on, the item it is about
-  (null for the whole document), its kind and level, the sources that show it (at least one), a summary, its status
-  (open, resolved, waived) and how it was settled: the resolution, who settled it (null when settled from the graph),
-  when, the sources that settled it and the link of the chat message; the run that wrote it, and the document's label.
-  ``commit_authors`` (0070) holds the author emails of the newest commits of the files its sources name, as the run
-  that recorded it read the knowledge graph: whom its settle chat invites. No route returns them.
-- srs_settle_chats (0070): the settle chat of a version whose review by @ba ended with findings of level decide still
-  open: one chat a version and one version a chat, its first message, the review run whose end opened it and the chat
-  run its first message started.
-- srs_approval_tasks (0071): what the hub did to the project's tasks when a version was approved while the project
-  enabled the plugin tasks: one row a version, the version approved before it that it was compared with, the member
-  whose approval made it approved, the task run of @ba that splits the frame tasks (whom ``tasks__create`` of that
-  run acts for) and what was done (``outcome``). A second call for the same version finds the row and does nothing.
-- srs_use_case_reviews (0098): an approval or a request for changes a writer gave one use case of a version in review,
-  with the version it was given on, the item, the role it counts for and a note; a later review of the same reviewer on
-  the same use case replaces the earlier one when they are counted, and the earlier one stays.
-- srs_use_case_revisions (0226): each revision of a use case, r1 and up: one more each time a saved version changes how
-  the use case reads (``use_case_reviews.fingerprints``), with the version it first appears in, its author, the
-  SHA-256 of that reading (null for the revision of the version that dropped it), and, once a writer sent it to review
-  on its own, when, by whom, its round and @ba's review of that round.
-- srs_use_case_releases (0226): each approved revision of a use case, the version its approval was given on, what it
-  did since the release before (added, changed, removed) and who approved it; the newest release of each use case is
-  the document's approved baseline, apart from its chain of versions. ``tasks`` holds what the plugin did to the
-  project's tasks once it handled the release.
-- srs_acceptance_results (0291): each result of an acceptance criterion of a use case (``models.acceptance``, ac1 and
-  up from its expectation): the version and the criterion's id it was recorded on, the digest and the words of the
-  criterion then, the outcome (passed or failed with at least one piece of evidence, waived with a reason, or cleared),
-  the evidence (a URL, a file of the hub's blob store or an output of a run), the environment it ran on, a note, the
-  member who recorded it and the run whose agent did. A criterion's result is the newest row of its use case with its
-  digest; the rest are history.
-"""
+"""Tables of the core plugin srs: documents, versions, items, reviews, findings and use-case releases."""
 
 from __future__ import annotations
 
@@ -75,8 +24,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from evo_agents.hub.tables.columns import fkey
 
-DOCUMENT_KINDS = ("srs", "spec")  # srs_documents.kind
-ITEM_KINDS = (  # srs_items.kind
+DOCUMENT_KINDS = ("srs", "spec")
+ITEM_KINDS = (
     "section",
     "use_case",
     "business_rule",
@@ -87,75 +36,59 @@ ITEM_KINDS = (  # srs_items.kind
     "approval_page",
     "revision_history",
 )
-VERSION_STATES = ("draft", "in_review", "approved", "superseded", "withdrawn")  # srs_versions.state
-REF_RELS = ("uses_screen", "refines", "relates")  # srs_refs.rel
-REVIEW_ROLES = ("ba", "qa", "dev")  # srs_reviews.role
-REVIEW_DECISIONS = ("approve", "request_changes")  # srs_reviews.decision
-RELEASE_CHANGES = ("added", "changed", "removed")  # srs_use_case_releases.change
-# srs_use_case_releases.tasks.no_split of a release that made a frame task while the rest of its review is still to be
-# handled: the last release of the review hands the one split run (hub.server.srs.service.auto_tasks), the Loop waits for it
+VERSION_STATES = ("draft", "in_review", "approved", "superseded", "withdrawn")
+REF_RELS = ("uses_screen", "refines", "relates")
+REVIEW_ROLES = ("ba", "qa", "dev")
+REVIEW_DECISIONS = ("approve", "request_changes")
+RELEASE_CHANGES = ("added", "changed", "removed")
 PENDING_SPLIT = "another release of the same review is still to be handled: the last one splits"
-SLUG = r"^[a-z0-9][a-z0-9-]{0,99}$"  # srs_documents.slug
-MAX_TITLE_CHARS = 300  # of a document
+SLUG = r"^[a-z0-9][a-z0-9-]{0,99}$"
+MAX_TITLE_CHARS = 300
 MAX_ITEM_TITLE_CHARS = 500
-MAX_SUMMARY_CHARS = 500  # of a version
+MAX_SUMMARY_CHARS = 500
 MAX_CODE_CHARS = 100
 MAX_REVIEW_CHARS = 10_000
 MAX_COMMENT_CHARS = 20_000
-MAX_FIELD_CHARS = 100  # srs_comments.field
-MAX_QUOTE_CHARS = 2_000  # srs_comments.quote: the passage a thread is anchored to
-MAX_CONTEXT_CHARS = 200  # srs_comments.prefix and suffix
-FINDING_KINDS = ("duplicate", "contradiction", "kg_conflict", "overlap")  # srs_findings.kind
-FINDING_LEVELS = ("info", "advisory", "decide")  # srs_findings.level; an open decide finding holds approval
-FINDING_STATUSES = ("open", "resolved", "waived")  # srs_findings.status
-SOURCE_KINDS = ("node", "code", "path", "version")  # of a source; a version only settles a finding
-MAX_SOURCES = 20  # of a finding, and of what settled it
-MAX_SOURCE_CHARS = 300  # of a source's ref
+MAX_FIELD_CHARS = 100
+MAX_QUOTE_CHARS = 2_000
+MAX_CONTEXT_CHARS = 200
+FINDING_KINDS = ("duplicate", "contradiction", "kg_conflict", "overlap")
+FINDING_LEVELS = ("info", "advisory", "decide")
+FINDING_STATUSES = ("open", "resolved", "waived")
+SOURCE_KINDS = ("node", "code", "path", "version")
+MAX_SOURCES = 20
+MAX_SOURCE_CHARS = 300
 MAX_FINDING_SUMMARY_CHARS = 2_000
 MAX_RESOLUTION_CHARS = 10_000
 MAX_CHAT_LINK_CHARS = 500
-LATEST_COMMITS = (
-    3  # the newest commits of a source's file whose authors a finding keeps (evo_agents.hub.kg.serve.graph)
-)
-MAX_COMMIT_AUTHORS = MAX_SOURCES * LATEST_COMMITS  # of srs_findings.commit_authors
-ACCEPTANCE_OUTCOMES = ("passed", "failed", "waived", "cleared")  # srs_acceptance_results.outcome
-EVIDENCE_KINDS = ("url", "file", "output")  # of a piece of evidence: a URL, an attachment, an output of a run
-MAX_EVIDENCE = 20  # pieces of evidence of one result
+LATEST_COMMITS = 3
+MAX_COMMIT_AUTHORS = MAX_SOURCES * LATEST_COMMITS
+ACCEPTANCE_OUTCOMES = ("passed", "failed", "waived", "cleared")
+EVIDENCE_KINDS = ("url", "file", "output")
+MAX_EVIDENCE = 20
 MAX_EVIDENCE_REF_CHARS = 2_000
 MAX_ENVIRONMENT_CHARS = 200
-FRAME_TASK_PREFIX = "srs:"  # of the external_key of a frame task an approval made (frame_task_key)
+FRAME_TASK_PREFIX = "srs:"
 
 
-# The node of the knowledge graph each kind of coded item is: the plugin srs declares them, the plugin tasks links
-# tasks to them (evo_agents.hub.kg.sources.plugins). A screen is a section of its document, no node of its own.
 KG_NODE_KINDS = {"use_case": "UseCase", "business_rule": "Requirement", "nfr": "Requirement", "cbr": "Requirement"}
 
 
 def kg_node_id(kind: str, code: str | None) -> str | None:
-    """The id of the node of the knowledge graph an item of ``kind`` with ``code`` is: the id the link stage gives a
-    mention of the code, ``<kind>:<code>`` with whitespace runs as one space (``usecase:UC ORD-1``,
-    ``requirement:BR ORD1-2``); None for a kind that is no node, or an item without a code."""
     node = KG_NODE_KINDS.get(kind)
     return f"{node.lower()}:{' '.join(code.split())}" if node and code and code.strip() else None
 
 
 def frame_task_key(slug: str, version: int, code: str) -> str:
-    """The external_key of the frame task of use case ``code``, new in version ``version`` of document ``slug``:
-    ``srs:order-flow:3:UC ORD-1``, whitespace runs of the code as one space. A second approval of the same version
-    finds the task by it, and the plugin tasks knows a frame task by its prefix (FRAME_TASK_PREFIX)."""
     return f"{FRAME_TASK_PREFIX}{slug}:{version}:{' '.join(code.split())}"
 
 
 def code_key(code: str) -> str:
-    """The form two codes are compared in, as srs_codes.code_key holds it: whitespace runs as one space, case folded.
-    The plugin tasks finds an item by code in this form too."""
     return " ".join(code.split()).casefold()
 
 
 @dataclass(frozen=True)
 class SrsTables:
-    """The tables of the core plugin srs, by what each holds."""
-
     documents: Table
     texts: Table
     versions: Table
@@ -351,12 +284,12 @@ def _comments(metadata: MetaData) -> Table:
         Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         Column("resolved_by", BigInteger),
         Column("resolved_at", DateTime(timezone=True)),
-        Column("field", Text),  # 0227: the part of the item a passage is in (body, a field's name, steps)
-        Column("quote", Text),  # 0227: the passage as the reader selected it; null for a whole item
-        Column("prefix", Text),  # 0227: the text just before the passage
-        Column("suffix", Text),  # 0227: the text just after it
-        Column("start_offset", Integer),  # 0227: where the passage starts in its part
-        Column("ask_run_id", BigInteger),  # 0227: the run of @ba the comment asked to answer the thread
+        Column("field", Text),
+        Column("quote", Text),
+        Column("prefix", Text),
+        Column("suffix", Text),
+        Column("start_offset", Integer),
+        Column("ask_run_id", BigInteger),
         fkey(name, "document_id", "srs_documents", ondelete="CASCADE"),
         fkey(name, "version_id", "srs_versions", ondelete="CASCADE"),
         fkey(name, "item_id", "srs_items", ondelete="CASCADE"),
@@ -392,8 +325,8 @@ def _findings(metadata: MetaData) -> Table:
         Column("run_id", BigInteger),
         Column("label", JSONB, nullable=False),
         Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-        Column("commit_authors", JSONB, nullable=False, server_default="[]"),  # 0070
-        Column("options", JSONB, nullable=False, server_default="[]"),  # 0225: the choices members pick from
+        Column("commit_authors", JSONB, nullable=False, server_default="[]"),
+        Column("options", JSONB, nullable=False, server_default="[]"),
         fkey(name, "document_id", "srs_documents", ondelete="CASCADE"),
         fkey(name, "version_id", "srs_versions", ondelete="CASCADE"),
         fkey(name, "item_id", "srs_items", ondelete="CASCADE"),
@@ -555,8 +488,6 @@ def _acceptance_results(metadata: MetaData) -> Table:
 
 
 def srs_tables(metadata: MetaData) -> SrsTables:
-    """The tables of the core plugin srs, added to ``metadata`` (which holds projects, users, runs and chats
-    already)."""
     return SrsTables(
         documents=_documents(metadata),
         texts=_texts(metadata),

@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 
 import { stepLook, useStepStatusText } from "./status";
 
-/** The state marks of web/DESIGN.md: green done, cobalt in progress, amber blocked, neutral the rest. */
 const SEGMENT: Record<StepGroup, string> = {
   done: "bg-success-solid",
   in_progress: "bg-running",
@@ -18,7 +17,6 @@ const SEGMENT: Record<StepGroup, string> = {
   other: "bg-neutral-solid",
 };
 
-/** The marks of the step strip; descoped is hatched in `neutral-solid`, so it reads apart from to do without colour. */
 const STRIP: Record<StripStatus, string> = {
   done: "bg-success-solid",
   in_progress: "bg-running",
@@ -28,10 +26,6 @@ const STRIP: Record<StripStatus, string> = {
   other: "bg-neutral-solid",
 };
 
-/**
- * A bar of the steps by status. It is drawn for the eye only: the text beside it (done of total, and the legend)
- * says the same to everyone, so the bar is hidden from assistive technology.
- */
 export function StepBar({ counts, className }: { counts: StepCounts; className?: string }) {
   const order: StepGroup[] = ["done", "in_progress", "blocked", "other", "pending"];
   return (
@@ -54,11 +48,6 @@ export function StepBar({ counts, className }: { counts: StepCounts; className?:
   );
 }
 
-/**
- * The step strip of a row of the plans list: one mark per step, in the plan's order, so the eye reads where the plan
- * stands and where it is stuck. Green done, cobalt in progress, red blocked, an empty box to do, hatched descoped and
- * neutral a status the schema lacks. The marks share the width; the strip is an image named by its counts.
- */
 export function StepStrip({
   steps,
   className,
@@ -93,7 +82,6 @@ export function StepStrip({
   );
 }
 
-/** The plan's progress: done of total in large type, the bar, and how many steps are in each status. */
 export function PlanProgress({ counts }: { counts: StepCounts }) {
   const t = useTranslations("plans.progress");
   const label = useStepStatusText();

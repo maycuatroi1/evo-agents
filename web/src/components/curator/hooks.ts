@@ -25,14 +25,12 @@ import {
   writeCharter,
 } from "./queries";
 
-/** The signed-in member and their role on `project` (whoami, which the app's layout reads). */
 export function useCuratorViewer(project: string): { login: string; role: string | null } | null {
   const { data } = useQuery(whoamiQuery(browserApi));
   if (!data) return null;
   return { login: data.login, role: data.grants.find((grant) => grant.project === project)?.role ?? null };
 }
 
-/** What the visitor may do on the Curator's pages of `project`, from whoami and the night shift's schedules. */
 export function useCuratorRights(project: string, status: Pick<CuratorStatus, "schedules"> | null): CuratorRights {
   return curatorRights(status, useCuratorViewer(project));
 }
@@ -45,10 +43,6 @@ function unauthorized(error: unknown): boolean {
   return false;
 }
 
-/**
- * Pause or resume the night shift. The hub answers with where it stands, which replaces what the page shows; then
- * everything the Curator's pages and Home read of the project is read again (a pause cancels the runs it queued).
- */
 export function usePauseCurator(project: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -64,7 +58,6 @@ export function usePauseCurator(project: string) {
   });
 }
 
-/** Write a new revision of the charter; the night shift's status and the revisions are read again. */
 export function useWriteCharter(project: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -79,11 +72,6 @@ export function useWriteCharter(project: string) {
   });
 }
 
-/**
- * Accept, reject or defer a proposal. The proposal shown becomes the one the hub returned; after a 409 (answered
- * meanwhile) it is read again at once and handed to `onConflict`. Either way the proposals, the night shift's count
- * of what waits, the member's notifications and Home are read again.
- */
 export function useAnswerProposal(
   project: string,
   id: number,
@@ -111,7 +99,6 @@ export function useAnswerProposal(
   });
 }
 
-/** What to say when a write of the Curator fails: 403, 404 and 409 in the Curator's own words, the hub's message kept. */
 export function useCuratorFailure() {
   const failure = useWriteFailure();
   const t = useTranslations("curator.errors");

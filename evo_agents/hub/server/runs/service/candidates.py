@@ -1,22 +1,5 @@
-"""Who can run a failed run again (GET /v1/projects/{p}/runs/{id}/rerun-candidates): each worker of the run's owner,
-with whether it is fit and why, and each agent profile of the project that can be asked to do it, by fit. The hub
-computes it from its rows, with no model: the worker rules are the ones a chat run goes by (``service.worker_fit``)
-and the run's own needs on top of them, a checkout of each of its repos and an account its owner may use there.
-
-A worker is fit when it is online, not draining, takes the run's kind, takes the way it was dispatched, has a free slot
-(the runs queued for it count), has a checkout of every repo of the run or a daemon that clones the ones it lacks
-(runs.CLONES_CHECKOUTS), has a runtime and a model of the run's
-profile, is one the profile allows, and, when its owner bound any account to the project, has one ready there (not
-expired, paused or cooling). The fit ones are ranked by what the run failed of (``failure_cause``): the worker of the
-run first for a missing program, checkout or branch, last for a worker that stopped, a lost lease or a runtime; a
-worker with an account other than the run's first for a usage limit or an account that does not log in; then the one
-with the most checkouts of the run's repos, the most free slots, the smallest id. An agent profile is fit when its
-owner is a writer in the project, it was not deleted, a worker is fit for it, and for a missing program it lets the
-agent run shell commands; the fit ones come first, the project's default among them, then by handle.
-
-For a queued run the same endpoint says who can take it now, and why not, as the claim counts it (``queue_fit``): each
-worker that could, the agent pools of the project, and the one line on why no worker can, with the command that fixes
-it."""
+"""Who can run a failed run again: each worker of the run's owner with whether it is fit and why, and each agent
+profile of the project that can do it, computed from the hub's rows with no model."""
 
 from __future__ import annotations
 
@@ -39,9 +22,9 @@ from evo_agents.hub.server.runs.service.worker_fit import usable_runtimes, worke
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables import core as tables
 
-OLD_FIRST = ("missing_tool", "checkout", "branch_mismatch")  # the worker of the run first: what is wrong is there
-OLD_LAST = ("worker_stopped", "lease_lost", "runtime")  # the worker of the run last: it is what went wrong
-NEW_ACCOUNT_FIRST = ("rate_limit", "account_auth")  # a worker with an account the run did not use first
+OLD_FIRST = ("missing_tool", "checkout", "branch_mismatch")
+OLD_LAST = ("worker_stopped", "lease_lost", "runtime")
+NEW_ACCOUNT_FIRST = ("rate_limit", "account_auth")
 
 
 class WorkerCandidate(BaseModel):
@@ -150,15 +133,11 @@ async def _run(conn: AsyncConnection, run_id: int):
 
 
 def _repos(run) -> list[str]:
-    """The repos the run worked in: those it names, else its one repo."""
     named = [entry["repo"] for entry in run.repos or () if isinstance(entry, dict) and entry.get("repo")]
     return named or ([run.repo] if run.repo else [])
 
 
 async def _accounts(conn: AsyncConnection, owner_id: int, project_id: int, run_id: int, names: dict[int, str]):
-    """The owner's env accounts bound to the project: (secret id, ``AccountCandidate``) for each, and by secret id its
-    state with the worker ids it is bound to (None: any) and the names of the pools it is bound to, and the secret ids
-    the run took."""
     s, a, b, ra = tables.secrets, tables.accounts, tables.secret_bindings, tables.run_accounts
     p = tables.worker_pools
     rows = await conn.execute(
@@ -190,7 +169,7 @@ async def _accounts(conn: AsyncConnection, owner_id: int, project_id: int, run_i
         state = account_state(
             row.paused_at,
             row.cooldown_until,
-            None if row.oauth_sealed is not None else row.expires_at,  # an OAuth token is renewed at lease time
+            None if row.oauth_sealed is not None else row.expires_at,
             now,
         )
         on_pools = sorted(f"pool {name}" for name in pools.get(row.id, ()))
@@ -203,8 +182,7 @@ async def _accounts(conn: AsyncConnection, owner_id: int, project_id: int, run_i
 
 
 def _ready_on(row, ready: dict, found) -> list[tuple[int, str]]:
-    """(secret id, name) of the accounts that are ready on worker ``row``: bound to any worker, to it, or to its pool."""
-    pool = row.place_pool  # worker_placement.columns, in workers_of
+    pool = row.place_pool
     return [
         (secret_id, account.name)
         for secret_id, account in found
@@ -213,12 +191,10 @@ def _ready_on(row, ready: dict, found) -> list[tuple[int, str]]:
 
 
 def _placed(run, row) -> dict:
-    """The selector and tolerations of ``run`` for ``worker_problems`` of worker ``row``, as its claim counts them."""
     return {"selector": run.selector, "tolerations": run.tolerations, "pinned": run.pinned_worker_id == row.id}
 
 
 def _worker_view(row, profile, run, repos, project, accounts, cause):
-    """(the candidate of worker ``row``, its sort key): the run's owner's own workers before those shared with them."""
     found, ready, used = accounts
     via, runtime = run.dispatched_via or "machine", run.requested_runtime or "any"
     reasons = worker_problems(row, profile, via, run.kind, runtime, **_placed(run, row))
@@ -311,8 +287,6 @@ def _agent_view(profile: Profile, rows, run, cause: str | None, writer: bool, pr
 
 
 async def _other_projects(conn: AsyncConnection, owner_id: int, project_id: int, error: str | None):
-    """[(project id, name, the owner's role there or None, what the error names)] of the other projects the ``error``
-    points at: by the project's name, and for a project the owner holds a grant on also by the name of a repo of it."""
     if not error:
         return []
     p, g, pr = tables.projects, tables.grants, tables.project_repos
@@ -342,7 +316,6 @@ async def _other_projects(conn: AsyncConnection, owner_id: int, project_id: int,
 
 
 async def _foreign(conn: AsyncConnection, owner_id: int, run, found) -> tuple[list[OtherProject], list[AgentCandidate]]:
-    """The other projects the run's error names, and the agents of those the owner holds a grant on."""
     projects, agents = [], []
     ap = tables.agent_profiles
     for other_id, name, role, named in found:
@@ -377,11 +350,8 @@ async def candidates_of(
     state: str,
     run_id: int,
 ) -> RerunCandidates:
-    """The candidates to run run ``run_id`` of project ``project`` again for its owner ``owner_id``, read on ``conn``,
-    whatever state the run is in on it (the hub reads them in the transaction that fails the run); ``role`` is the
-    owner's role in the project, which decides whether an agent is fit."""
     run = await _run(conn, run_id)
-    if run.dispatched_by != owner_id:  # an admin's rerun of another member's run: a worker of theirs is their own
+    if run.dispatched_by != owner_id:
         run = SimpleNamespace(**run._asdict() | {"dispatched_by": owner_id})
     repos = _repos(run)
     rows = (await conn.execute(workers_of(owner_id, project_id))).all()
@@ -390,7 +360,7 @@ async def candidates_of(
     listed = (await conn.execute(profile_select().where(ap.c.project_id == project_id).order_by(ap.c.id))).all()
     by_id = {row.id: profile_of(row) for row in listed}
     profile = by_id.get(run.profile_id) or next((p for p in by_id.values() if p.is_default), None)
-    if profile is None:  # a project that never made a profile: nothing limits the run
+    if profile is None:
         profile = SimpleNamespace(handle=project, permissions={}, instructions=None)
     cause = run.failure_cause
     views = [_worker_view(row, profile, run, repos, project, accounts, cause) for row in rows]
@@ -423,11 +393,7 @@ async def candidates_of(
 
 
 async def rerun_candidates(engine, user: Principal, project: str, run_id: RunId) -> RerunCandidates:
-    """The candidates to run the failed run ``run_id`` of ``project`` again, or to take the queued run ``run_id`` now
-    (``queue_fit``), for its owner or an admin of the project (``controlled_run``); 409 for a run in another state. An
-    admin's rerun of another member's failed run is the admin's own run, so its candidates are the admin's workers,
-    accounts and projects, never the dispatcher's."""
-    from evo_agents.hub.server.runs.service.queue_fit import queued_candidates  # it reads this module's models
+    from evo_agents.hub.server.runs.service.queue_fit import queued_candidates
 
     async with engine.begin() as conn:
         access, owned, behalf = await controlled_run(conn, user, project, run_id, "list candidates for")
@@ -453,7 +419,6 @@ async def rerun_candidates(engine, user: Principal, project: str, run_id: RunId)
 
 
 async def _triage_fields(conn: AsyncConnection, run_id: int) -> dict:
-    """What the run's page needs beside the candidates: whether the hub guessed the cause, and the triage thread."""
     t, e = tables.run_triage, tables.run_events
     row = (
         await conn.execute(select(t.c.chat_id, t.c.root_message_id, t.c.cause_inferred).where(t.c.run_id == run_id))

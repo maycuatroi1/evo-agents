@@ -1,15 +1,3 @@
-"""The work items of a project's Loop as its web pages read them (``evo_agents.hub.server.loop``: ``items``, ``chain``;
-plan loop-engine, criterion a10), on the hub with Postgres.
-
-GET /v1/projects/{p}/loop/items lists the work items, newest first, of a state, a kind or a goal when asked, each with
-the figures of why it waits and the first work item of its chain; GET .../loop/items/{id} gives one with its chain,
-the stages of its path from the goal to the release and its ledger; GET .../loop/goals measures each goal against its
-target with its work items by state. Each ancestor shows as its own route shows it: a claim under its label, a plan
-and its runs when the reader reads that plan. Anyone with a grant reads them; nobody else does. The chain here is
-``tests.hub.test_loop_tick``'s: goal G-1 drives the canvas of Northwind Pantry, whose claim CL-1 links use case
-UC ORD-1 of the made-up SRS document demo-shop.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -42,13 +30,12 @@ from tests.hub.test_runs import PROJECT
 from tests.hub.test_strategist_agent import SLUG
 from tests.hub.test_value_check import NUMBER_KEY, push
 
-app_key = credentials_api.app_key  # a fixture
+app_key = credentials_api.app_key
 LOOP = f"/v1/projects/{PROJECT}/loop"
 PLAN = "corner-shop-reorder"
 
 
 def made(db, kind: str, key: str, state: str = "queued", reason: str | None = None, **values) -> int:
-    """A work item of goal G-1, as the engine leaves one."""
     i = tables.loop_items
     goal = sql(db, select(tables.goals.c.id).where(tables.goals.c.number == 1))[0][0]
     cycle = "business" if kind in ("brainstorm", "use_case") else "development"
@@ -74,8 +61,6 @@ def document_id(db) -> int:
 
 
 def chain(client, hub, db) -> dict:
-    """A use_case of CL-1 done with version 1 of demo-shop, the build of UC ORD-1 it made queued for want of a worker,
-    and the deliver of its plan done after its merge request merged; a brainstorm of the goal running."""
     released = datetime(2026, 10, 20, 9, 30, tzinfo=UTC)
     use_case = made(
         db,
@@ -270,8 +255,8 @@ def test_a_writer_sets_the_state_of_a_work_item_and_the_ledger_and_the_audit_say
     over = made(db, "build", "build:over", state="done")
     path = f"{LOOP}/items/{stuck}/state"
     assert client.post(path, json={"state": "queued"}, headers=hub["reader"]).status_code == 403
-    assert client.post(path, json={"state": "queued"}, headers=hub["admin"]).status_code == 403  # no grant
-    assert client.post(path, json={"state": "running"}, headers=hub["chi"]).status_code == 422  # the engine's own
+    assert client.post(path, json={"state": "queued"}, headers=hub["admin"]).status_code == 403
+    assert client.post(path, json={"state": "running"}, headers=hub["chi"]).status_code == 422
     assert client.post(f"{LOOP}/items/999999/state", json={"state": "done"}, headers=hub["chi"]).status_code == 404
     queued = client.post(path, json={"state": "queued"}, headers=hub["chi"])
     assert queued.status_code == 200, queued.text
@@ -280,11 +265,11 @@ def test_a_writer_sets_the_state_of_a_work_item_and_the_ledger_and_the_audit_say
         "reason": None,
         "was": "waiting_human",
     }
-    again = client.post(path, json={"state": "queued"}, headers=hub["chi"])  # changes nothing, not audited
+    again = client.post(path, json={"state": "queued"}, headers=hub["chi"])
     assert again.status_code == 200 and again.json()["was"] == "queued"
     cancelled = client.post(path, json={"state": "cancelled"}, headers=hub["chi"]).json()
     assert (cancelled["state"], cancelled["reason"]) == ("cancelled", "person")
-    assert client.post(path, json={"state": "queued"}, headers=hub["chi"]).status_code == 409  # finished stays so
+    assert client.post(path, json={"state": "queued"}, headers=hub["chi"]).status_code == 409
     assert client.post(f"{LOOP}/items/{over}/state", json={"state": "cancelled"}, headers=hub["chi"]).status_code == 409
     held = client.post(f"{LOOP}/items/{flying}/state", json={"state": "done"}, headers=hub["chi"])
     assert held.status_code == 409 and "in flight" in held.json()["message"], held.text

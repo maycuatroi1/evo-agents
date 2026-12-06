@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 
 import { Banner } from "@/components/feedback/banner";
 
-/** What a reader of the project may do on this page: read, never write. */
 export function ReaderNote({ project, children }: { project: string; children: ReactNode }) {
   const t = useTranslations("srs");
   return (

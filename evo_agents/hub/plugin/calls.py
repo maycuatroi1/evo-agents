@@ -1,31 +1,5 @@
 """How the hub's api and its job worker call a plugin's contribution to an extension point, core or isolated
-(``docs/plugins.md``, section Extension points).
-
-The two tiers share one contract: the params of plugin/1's method for the point (``evo_agents.plugins.protocol``)
-go in and the result plugin/1 allows comes out, checked against ``protocol.RESULTS`` whichever tier answered, so a
-result the hub cannot use never reaches a caller (``checked``). A core plugin's contribution names its Python
-(``python``, ``module:attribute``), which runs here: ``handler(params, context)``, awaited when it returns an
-awaitable, with a ``CoreContext`` (the plugin, the hub's engine and config, the project). An isolated plugin's runs in
-its backend, which the plugin host runs apart from the hub (``PluginHostClient``): the host answers within the
-timeout, a 503 when the backend is down (``PluginHostUnavailable``), the backend's error as ``PluginCallError``. A
-core plugin's exception becomes a ``PluginCallError`` too, logged with its traceback, unless it carries a number
-``retry_after``: the plugin asks to be tried again that many seconds later, which the error keeps and the log says
-without a traceback. The
-503 carries why a backend is down, a failed start's text included; the client keeps it out of the message a project
-member reads (``DOWN``), and a hub admin reads it in the backend's status.
-
-The core plugins of this process are those of the entry point group ``evo_agents.plugins``
-(``evo_agents.plugins.core``) and the features of the hub that run on the same extension points (``BUILTIN``: canvas,
-srs, tasks, docs), read once (``core_registry``; a test that installs others clears it). A plugin is reachable in a
-project while it is installed on the hub, not turned off, and enabled by the project (``enabled_query``), and what it may do
-there is what the project granted that its installed version still asks for (``effective_grant``): the extension
-points check both on every call, never once for all. A feature of ``BUILTIN`` is no plugin: its row in the store is
-marked ``builtin``, no store or project lists it as a plugin, and it is enabled in each project the feature is on in
-(``evo_agents.hub.feature_rule``), granted all it asks for (``enablements``).
-
-This module is outside ``evo_agents.hub.server`` so the job worker (``evo_agents.hub.worker``) runs plugins' jobs and
-events with it, and imports nothing of the server.
-"""
+(docs/plugins.md, section Extension points)."""
 
 from __future__ import annotations
 
@@ -49,11 +23,9 @@ from evo_agents.plugins.protocol import INTERNAL_ERROR, POINT_METHODS, result_pr
 
 log = logging.getLogger(__name__)
 
-DEFAULT_TIMEOUT = 30.0  # seconds one call to a plugin may take
+DEFAULT_TIMEOUT = 30.0
 DOWN = "its backend is not running now; a hub admin sees why in the plugin's backend status"
-NAMESPACE = "__"  # between a plugin's id and its tool's name on /mcp: sample__echo
-# The features of the hub that run on the plugins' extension points, by id: the manifest of each, as a core plugin's
-# entry point names it. Each is a feature of evo_agents.hub.features of the same id.
+NAMESPACE = "__"
 BUILTIN = {
     "canvas": "evo_agents.hub.server.canvas:MANIFEST",
     "srs": "evo_agents.hub.server.srs:MANIFEST",
@@ -63,13 +35,10 @@ BUILTIN = {
 
 
 class PluginHostUnavailable(RuntimeError):
-    """The plugin host or a backend could not be reached: not configured, down, or past the timeout."""
+    pass
 
 
 class PluginCallError(RuntimeError):
-    """The plugin answered an error, or a result plugin/1 does not allow. ``retry_after``: the seconds a core plugin
-    asked to wait before the next try (``retry_after_of``), None when it asked nothing."""
-
     def __init__(self, code: int, message: str, *, retry_after: float | None = None):
         super().__init__(message)
         self.code = code
@@ -77,10 +46,6 @@ class PluginCallError(RuntimeError):
 
 
 def retry_after_of(exc: BaseException) -> float | None:
-    """The seconds the exception of a core plugin asks the hub to wait before trying again: its attribute
-    ``retry_after`` when that is a finite number of at least 0, else None. A plugin asks so with any exception class of
-    its own (the core plugin telegram's ``Later``, when a group is at its pace or Telegram answered 429): the API of
-    core plugins exports no class for it."""
     value = getattr(exc, "retry_after", None)
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or value < 0:
         return None
@@ -88,8 +53,6 @@ def retry_after_of(exc: BaseException) -> float | None:
 
 
 class PluginHostClient:
-    """The client to the plugin host, which runs the backends of isolated plugins. ``None`` config means no host."""
-
     def __init__(self, url: str | None, token: str | None):
         self.url = url.rstrip("/") if url else None
         self.token = token
@@ -107,7 +70,6 @@ class PluginHostClient:
         return self._client
 
     async def call(self, plugin: str, method: str, params: dict, timeout: float = DEFAULT_TIMEOUT) -> dict:
-        """The result of one plugin/1 call on the backend of ``plugin``; raises within ``timeout``."""
         if not self.configured:
             raise PluginHostUnavailable("no plugin host is configured (EVO_HUB_PLUGIN_HOST_URL, _TOKEN)")
         import httpx
@@ -153,27 +115,19 @@ def _json(response) -> dict:
     return found if isinstance(found, dict) else {}
 
 
-# The core plugins of this process
-
-
 @dataclass(frozen=True)
 class CoreRegistry:
-    """The core plugins installed beside evo-agents, as the entry points give them, and the features of ``BUILTIN``."""
-
     plugins: tuple[CorePlugin, ...]
 
     def manifest(self, name: str) -> Manifest | None:
         return next((plugin.manifest for plugin in self.plugins if plugin.manifest.id == name), None)
 
     def contributions(self, point: str) -> list[tuple[Manifest, dict]]:
-        """Every core plugin's contributions to ``point``, by plugin then in its manifest's order."""
         return [(plugin.manifest, item) for plugin in self.plugins for item in plugin.manifest.contributions(point)]
 
 
 @cache
 def core_registry() -> CoreRegistry:
-    """The core plugins of this process, read once from the entry points, and the features of ``BUILTIN``, by name;
-    an entry point that names a feature's id is left out, logged."""
     builtin = builtin_plugins(BUILTIN)
     found = list(builtin)
     for plugin in core_plugins():
@@ -186,7 +140,6 @@ def core_registry() -> CoreRegistry:
 
 @cache
 def load(ref: str):
-    """The Python object ``module:attribute`` names."""
     module, _, attribute = ref.partition(":")
     found = importlib.import_module(module)
     for part in attribute.split("."):
@@ -196,13 +149,6 @@ def load(ref: str):
 
 @dataclass(frozen=True)
 class ApiContext:
-    """What a core plugin's Python gets beside the params, as the core plugin API serves it (``Context`` of
-    ``evo_agents.hub.server.core_plugin_api``, whose fields are those of version 1.1): the plugin, the hub's engine
-    (for its own tables) and config, the project the call is for (None for a job, which names its projects in the
-    params), and for a tool the agent of a run calls, that run (``X-Evo-Run`` on /mcp; None for any other caller). A
-    tool also gets the sink of the caller's session on /mcp (``X-Evo-Sink``), which its reads go through, and the
-    hub's job queue. A field added here changes the API's surface and takes its next version."""
-
     plugin: str
     engine: AsyncEngine | None
     config: object | None = None
@@ -215,26 +161,14 @@ class ApiContext:
 
 @dataclass(frozen=True)
 class CoreContext(ApiContext):
-    """The context the hub hands every core plugin: ``ApiContext`` and what only the core plugins of this repository
-    read, outside the API: for a tool, ``graph_refs(ids, paths)``, which awaits which of some node ids and paths the
-    project's knowledge graph on the hub lacks as the caller reads it through its sink
-    (``evo_agents.hub.server.kg.unknown_refs``; None elsewhere)."""
-
     graph_refs: object | None = None
 
 
-# Plugins in projects
-
-
 def asked_for(manifest: dict) -> list[str]:
-    """The permissions a manifest (as stored) asks for."""
     return list(manifest.get("permissions") or [])
 
 
 def enablements():
-    """Each plugin enabled in a project, as a subquery (project_id, plugin_id, permissions): the rows of project_plugins,
-    and for each feature of ``BUILTIN`` whose row in the store is marked builtin, each project the feature is on in,
-    granted every permission (``effective_grant`` leaves what its manifest does not ask for)."""
     pp, p, projects = tables.project_plugins, tables.plugins, tables.projects
     every = literal(list(PERMISSIONS), ARRAY(Text))
     parts = [select(pp.c.project_id, pp.c.plugin_id, pp.c.permissions)]
@@ -248,9 +182,6 @@ def enablements():
 
 
 def enabled_query():
-    """The plugins each project enabled that are installed and turned on: plugin id, name, installed version, its
-    manifest, tier and SHA-256, the project's id and name, and what it granted. A query narrows it to one project by
-    ``tables.projects.c.id`` (or ``.name``)."""
     p, v, projects = tables.plugins, tables.plugin_versions, tables.projects
     e = enablements()
     return (
@@ -273,19 +204,16 @@ def enabled_query():
 
 
 def effective_grant(row) -> tuple[str, ...]:
-    """What an enabled plugin may do in the project of ``row`` (of ``enabled_query``): granted and asked for."""
     asked = asked_for(row.manifest)
     return tuple(name for name in row.permissions if name in asked)
 
 
 async def enabled_plugins(conn: AsyncConnection, project_id: int) -> list:
-    """The rows of ``enabled_query`` of project ``project_id``, by plugin name."""
     query = enabled_query().where(tables.projects.c.id == project_id).order_by(tables.plugins.c.name)
     return list(await conn.execute(query))
 
 
 async def enabled_in(conn: AsyncConnection, name: str, project_id: int):
-    """The row of ``enabled_query`` of plugin ``name`` in project ``project_id``, or None."""
     query = enabled_query().where(tables.plugins.c.name == name, tables.projects.c.id == project_id)
     return (await conn.execute(query)).first()
 
@@ -294,18 +222,13 @@ _MANIFESTS: dict[tuple[int, str], Manifest] = {}
 
 
 def manifest_of(row) -> Manifest:
-    """The manifest of a row of ``enabled_query`` as a ``Manifest``, read once per version and bundle."""
     key = (row.id, row.sha256)
     if key not in _MANIFESTS:
         _MANIFESTS[key] = read_manifest(row.manifest)
     return _MANIFESTS[key]
 
 
-# Calling
-
-
 def checked(method: str, result) -> dict:
-    """``result`` when plugin/1 allows it as the result of ``method``; PluginCallError naming what is wrong."""
     problems = result_problems(method, result)
     if problems:
         raise PluginCallError(INTERNAL_ERROR, f"the plugin answered a result plugin/1 does not allow: {problems[0]}")
@@ -322,8 +245,6 @@ async def call(
     context: CoreContext,
     timeout: float = DEFAULT_TIMEOUT,
 ) -> dict:
-    """The result of the contribution ``item`` of ``plugin`` to ``point``, checked against plugin/1; raises
-    PluginCallError or PluginHostUnavailable within ``timeout``."""
     method = POINT_METHODS[point]
     if tier != "core":
         if host is None:
@@ -339,7 +260,7 @@ async def call(
         raise
     except Exception as exc:  # a core plugin's own code may raise anything; it fails the call, never the hub
         wait = retry_after_of(exc)
-        if wait is not None:  # the plugin asked for a later try: no fault of its code, so no traceback
+        if wait is not None:
             contribution = f"{plugin}:{point}:{item['name']}"
             log.info("core plugin asks to try later", extra={"contribution": contribution, "retry_after_s": wait})
             said = f"plugin {plugin} asks to be tried again in {wait:g}s: {type(exc).__name__}"

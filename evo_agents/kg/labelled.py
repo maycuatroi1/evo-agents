@@ -13,22 +13,18 @@ from evo_agents.kg.visibility import Visibility
 @dataclass(frozen=True)
 class Labelled:
     node_id: str
-    props: dict  # as the view's reader reads them (``SnapshotView.read``)
+    props: dict
     level: int
     location: int
-    seen: bool  # whether the view's reader (its audience) sees the node
-    policy: tuple = ()  # its label, or the labels of its guards (``Visibility.policy``), one of which a reader must pass
-    reader: frozenset[str] = frozenset()  # the view's reader
+    seen: bool
+    policy: tuple = ()
+    reader: frozenset[str] = frozenset()
 
     def within(self, ceiling: tuple[int, int] | None) -> bool:
-        """Whether a reader up to ``ceiling`` (level, location) reads the node (``Visibility.reads``); None reads
-        nothing."""
         return Visibility.reads(self.policy, self.reader, ceiling)
 
 
 def labelled_nodes(view, kinds: Sequence[str] = (), node_id: str | None = None) -> Iterator[Labelled]:
-    """The nodes of the one build of ``view`` (a ``SnapshotView``): of ``kinds`` (every kind when empty), or the one
-    ``node_id`` names."""
     wanted = set(kinds)
     for n in view.snap.nodes:
         if (n["id"] == node_id) if node_id is not None else (not wanted or n["kind"] in wanted):

@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { defaultSource } from "@/lib/kg/upload";
 
-/** A field's words under it, tied to the control by `aria-describedby`. */
 export function FieldHint({ id, children }: { id: string; children: ReactNode }) {
   return (
     <p id={id} className="text-xs text-muted-foreground">
@@ -17,7 +16,6 @@ export function FieldHint({ id, children }: { id: string; children: ReactNode })
   );
 }
 
-/** A field's error under it, read out when it appears. */
 export function FieldError({ id, text, testId }: { id: string; text: string | null; testId?: string }) {
   if (!text) return null;
   return (
@@ -27,10 +25,6 @@ export function FieldError({ id, text, testId }: { id: string; text: string | nu
   );
 }
 
-/**
- * The source name and the label of an upload. The source is optional: left empty, the hub names it after the archive,
- * the name shown as its placeholder. The label is picked among `levels` only, the labels the hub sink clears.
- */
 export function UploadFields({
   file,
   source,

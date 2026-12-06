@@ -1,19 +1,4 @@
-"""What the check of a release schedule reads of GitHub, with the workers' App (evo-agents-workers): the tags and the
-target ref of the schedule's repo, then the files of the two commits it compares (``evo_agents.hub.releases.core``).
-
-One token of the App's installation on the repo, for that repo alone and with contents read (``pulls.with_token``, use
-``tree``), serves every read of a check and is revoked after it. The refs come from one POST of the command ls-refs to
-``<github_url>/<owner>/<repo>.git/git-upload-pack``, git's own HTTP protocol as ``evo_agents.hub.nightly`` speaks it for
-the tag nightly, with the token as the password of ``x-access-token`` so a private repo answers too: the tags under
-the pattern's prefix and the target ref, each as the commit an annotated tag peels to. The trees of the newest tag's
-commit and of the target's are read whole (``pulls.tree``); a tree GitHub cuts is never compared in part. When a
-packaging path changed, the range of the release is read too (``evo_agents.hub.releases.runs.span_of``): the
-migrations the target's tree adds, and the commits GitHub's comparison lists from the tag's commit to the target's
-(``pulls.compare_commits``); a comparison GitHub refuses or fails leaves the range without its commits, saying why, and
-the check goes on.
-
-GitHub failing or refusing becomes ``ReadFailed``, whose text is safe to show and becomes the reason of the check.
-"""
+"""What the check of a release schedule reads of GitHub."""
 
 from __future__ import annotations
 
@@ -29,13 +14,11 @@ from evo_agents.hub.server.releases.models.github import HEADERS, TAGS, ReadFail
 
 
 def ls_refs(prefixes: list[str]) -> bytes:
-    """The body of one ls-refs: the refs under ``prefixes``, each with the commit an annotated tag peels to."""
     lines = [pkt_line(f"ref-prefix {prefix}\n") for prefix in prefixes]
     return pkt_line("command=ls-refs\n") + DELIM + pkt_line("peel\n") + b"".join(lines) + FLUSH
 
 
 def parse_refs(body: bytes) -> dict[str, str]:
-    """{ref: commit} of an answer to ``ls_refs``: what an annotated tag peels to, else what the ref names."""
     found = {}
     for line in pkt_lines(body):
         oid, _, rest = line.partition(" ")
@@ -48,7 +31,6 @@ def parse_refs(body: bytes) -> dict[str, str]:
 
 
 async def read_refs(app: GitHubApp, token: str, owner: str, repo: str, prefixes: list[str]) -> dict[str, str]:
-    """{ref: commit} of the refs of owner/repo under ``prefixes``."""
     doing = f"listing the refs of {owner}/{repo}"
     secret = base64.b64encode(f"x-access-token:{token}".encode()).decode()
     url = f"{app.config.github_url}/{owner}/{repo}.git/git-upload-pack"
@@ -106,8 +88,6 @@ async def _read(app: GitHubApp, token: str, owner: str, repo: str, schedule) -> 
 async def _span(
     app: GitHubApp, token: str, where: tuple[str, str], base: str, head: str, migrations: list[str]
 ) -> dict:
-    """The range of a release from commit ``base`` to ``head`` (``release_runs.span_of``); without its commits, saying
-    why, when GitHub does not list them."""
     try:
         listed, total = await pulls.compare_commits(
             app, token, *where, base, head, page=release_runs.SPAN_PAGE, pages=release_runs.MAX_SPAN_PAGES
@@ -119,8 +99,6 @@ async def _span(
 
 
 async def read_release(app: GitHubApp, owner: str, repo: str, schedule) -> Reading:
-    """What the check of ``schedule`` (its tag_pattern, target_ref and paths) reads of owner/repo; ``ReadFailed`` says
-    why it could not."""
     try:
         return await pulls.with_token(app, owner, repo, "tree", lambda token: _read(app, token, owner, repo, schedule))
     except (GitHubRefused, GitHubUnavailable) as exc:

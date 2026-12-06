@@ -1,7 +1,4 @@
-"""``evo-agents worker ask``: the agent of a plan, author, chat or task run asks the run's owner a decision
-(POST /v1/worker/runs/{id}/decisions), noted in the run's file of decisions so the run waits for the answer. Its
-options, credential request and approval are checked first (``evo_agents.worker.runner.decisions``).
-"""
+"""``evo-agents worker ask``: the agent of a run asks the run's owner a decision and the run waits for the answer."""
 
 from __future__ import annotations
 
@@ -35,12 +32,11 @@ NO_RECOMMENDED = (
 
 
 def ask_body(ctx: AgentRunContext, request: dict | None) -> dict:
-    """The decision ``worker ask`` asks: its question, options and what else it carries, checked."""
     args = ctx.args
     if request is None:
         options = asked_options(args)
         keys = [option["key"] for option in options]
-    else:  # the hub gives it these options
+    else:
         options = []
         given = credential_requests.options(request.get("env_var"), request.get("secret_name"), request["hub_account"])
         keys = [option["key"] for option in given]
@@ -63,13 +59,12 @@ def ask_body(ctx: AgentRunContext, request: dict | None) -> dict:
         body["approval"] = asked_approval(args.category, args.pull)
     if getattr(args, "label", None) is not None:
         body["label"] = args.label
-    body.update(output_files.attached(ctx.home, ctx.run_id, args.attach))  # the outputs the question carries
+    body.update(output_files.attached(ctx.home, ctx.run_id, args.attach))
     return body
 
 
 def asked_lines(answer: dict, decision_id: int, question: str, request: dict | None, kind: str) -> list[str]:
-    """What ``worker ask`` prints once the hub took the decision."""
-    if request is not None and answer.get("state") == "answered":  # the hub found the owner's secret and answered
+    if request is not None and answer.get("state") == "answered":
         return [
             f"Decision #{decision_id} was answered by the hub at once: {answer.get('answer_text') or ''}".rstrip(),
             "The worker takes the run's leases again as the answer reaches the run: read them with "

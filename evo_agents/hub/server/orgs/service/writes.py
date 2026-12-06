@@ -1,19 +1,4 @@
-"""The writes of the org chart (plan org-chart, criterion a3): units created, edited and archived, seats added, edited
-and ended, and ceilings set, each by the rules of ``evo_agents.hub.org`` (403 naming why otherwise).
-
-Every write holds ``orgs.repository.chart.lock`` until its transaction ends and reads the chart under it, so two writes at once
-apply one after the other and neither breaks what the other checked: one root, no cycle, one live primary seat a
-person. A write raises the revision of the unit it changes, or of the unit of the seat it changes, by one, or adds a
-ceiling revision, and adds one audit row of an ``org.`` action (``autonomy.ceiling_set`` for a ceiling) naming the
-actor, the unit or seat, and each field's value before and after it. Units and seats are never deleted: a unit is
-archived, a seat ended. A ceiling revision is whole: its class overrides, environments and workers replace those of
-the revision before, and a lead sets no class above their own effective mode on it (``org.class_refusal``).
-
-A seat made primary takes the place of the person's primary seat before it, which stays live as a secondary seat. The
-writer must be one who may edit that seat too, unless it lies at the root, where everyone starts: a lead pulls a person
-from the root into their unit, never out of another lead's unit. A primary seat is never made secondary directly: the
-person would fall back to the root's level.
-"""
+"""The writes of the org chart: units, seats and ceilings."""
 
 from __future__ import annotations
 
@@ -38,8 +23,6 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class Write:
-    """One write of the chart: the connection, who writes, the chart under the lock and the day."""
-
     conn: AsyncConnection
     actor: org.Actor
     token_id: int | None
@@ -63,7 +46,6 @@ class Write:
 
 
 async def begin(conn: AsyncConnection, actor: org.Actor, token_id: int | None) -> Write:
-    """Take the chart's lock and read the chart under it."""
     await lock(conn)
     return Write(conn, actor, token_id, await load(conn), await today(conn))
 
@@ -86,7 +68,6 @@ async def _record(w: Write, action: str, target: str) -> None:
 
 
 async def _bump(w: Write, unit_id: int) -> int:
-    """Raise the unit's revision by one; the revision now."""
     u = tables.org_units
     raised = await w.conn.execute(
         update(u)
@@ -104,11 +85,7 @@ async def _person(w: Write, login: str) -> tuple[int, str]:
     return found.id, found.login
 
 
-# Units
-
-
 async def create_unit(w: Write, body: UnitCreate) -> str:
-    """A unit below ``body.parent``, with its ceiling: ``body.level``, A1 for a cohort without one; its slug."""
     parent = w.unit(body.parent)
     forbid(org.create_refusal(w.chart, w.actor, parent, w.today))
     if parent.archived_at is not None:
@@ -138,7 +115,6 @@ async def create_unit(w: Write, body: UnitCreate) -> str:
 
 
 async def edit_unit(w: Write, slug: str, body: UnitEdit) -> str:
-    """Change the name, the parent or the end date of a unit; its slug."""
     unit = w.unit(slug)
     forbid(org.unit_refusal(w.chart, w.actor, unit, w.today, what=f"editing unit {slug}"))
     at_revision(f"unit {slug}", unit.revision, body.if_revision)
@@ -177,7 +153,6 @@ async def edit_unit(w: Write, slug: str, body: UnitEdit) -> str:
 
 
 async def archive_unit(w: Write, slug: str) -> str:
-    """Archive a unit holding no live unit or seat; its slug."""
     unit = w.unit(slug)
     forbid(org.unit_refusal(w.chart, w.actor, unit, w.today, what=f"archiving unit {slug}"))
     problem = org.archive_problem(w.chart, unit, w.today)
@@ -190,18 +165,14 @@ async def archive_unit(w: Write, slug: str) -> str:
     return slug
 
 
-# Seats
-
-
 @dataclass(frozen=True)
 class Holder:
     user_id: int | None
     profile_id: int | None
-    label: str  # "login=<l>" or "agent=<project>/<handle>"
+    label: str
 
 
 async def _holder(w: Write, body: SeatAdd) -> Holder:
-    """Who the new seat is for, once its role fits them."""
     if body.agent is not None or body.project is not None:
         if body.agent is None or body.project is None or body.login is not None:
             raise HTTPException(422, "an agent's seat names agent and project, and no login; nothing changed")
@@ -222,7 +193,6 @@ async def _holder(w: Write, body: SeatAdd) -> Holder:
 
 
 async def _reports_to(w: Write, login: str | None, seat_user_id: int | None) -> int | None:
-    """The seat ``login`` holds that a seat reports to: their live primary seat, else a live one; None for None."""
     if login is None:
         return None
     user_id, shown = await _person(w, login)
@@ -242,8 +212,6 @@ def _dates(starts_on: date, ends_on: date | None) -> None:
 
 
 async def _take_primary(w: Write, user_id: int, keep: int | None) -> None:
-    """Make way for a new primary seat of the person: their live primary seat, but ``keep``, becomes secondary,
-    once the writer may edit it or it lies at the root."""
     previous = w.chart.primary_seat(user_id, w.today)
     if previous is None or previous.id == keep:
         return
@@ -270,7 +238,6 @@ def _primary_default(w: Write, holder: Holder, asked: bool | None) -> bool:
 
 
 async def add_seat(w: Write, body: SeatAdd) -> int:
-    """A seat for a person or an agent profile in a unit; its id."""
     unit = w.unit(body.unit)
     if unit.archived_at is not None:
         raise HTTPException(409, f"unit {unit.slug} is archived; nothing changed")
@@ -319,7 +286,6 @@ async def _edited_role(w: Write, seat: org.Seat, unit: org.Unit, role: str | Non
 
 
 async def edit_seat(w: Write, seat_id: int, body: SeatEdit) -> int:
-    """Change the role, reports_to, sponsor or dates of a live seat, or make it primary; its id."""
     seat = w.seat(seat_id)
     if w.chart.ended(seat, w.today):
         raise HTTPException(409, f"seat {seat_id} has ended; nothing changed")
@@ -360,7 +326,6 @@ async def edit_seat(w: Write, seat_id: int, body: SeatEdit) -> int:
 
 
 async def end_seat(w: Write, seat_id: int) -> int:
-    """End a live seat now; its id."""
     seat = w.seat(seat_id)
     if seat.ended_at is not None:
         raise HTTPException(409, f"seat {seat_id} has ended already; nothing changed")
@@ -373,14 +338,8 @@ async def end_seat(w: Write, seat_id: int) -> int:
     return seat_id
 
 
-# Ceilings
-
-
 @dataclass(frozen=True)
 class Limits:
-    """What a ceiling revision sets besides its level: the class overrides and the environments and workers it
-    allows (schema 0112)."""
-
     classes: dict[str, str] = field(default_factory=dict)
     environments: tuple[str, ...] = ()
     workers: tuple[str, ...] = ()
@@ -394,7 +353,6 @@ class Limits:
         return cls(classes, tuple(sorted(set(body.environments))), tuple(sorted(set(body.workers))))
 
     def words(self) -> str:
-        """The limits as audit words; empty without any."""
         parts = [f"{klass}={mode}" for klass, mode in self.classes.items()]
         parts += [f"environments={','.join(self.environments)}"] if self.environments else []
         parts += [f"workers={','.join(self.workers)}"] if self.workers else []
@@ -411,8 +369,6 @@ async def write_ceiling(
     note: str | None,
     limits: Limits | None = None,
 ) -> CeilingWritten:
-    """The next ceiling revision of the unit or seat, whole, with its ``autonomy.`` audit row; the caller checked who
-    writes it."""
     limits = limits or Limits()
     c = tables.autonomy_ceilings
     held = select(func.coalesce(func.max(c.c.revision), 0)).where(c.c.scope == scope, c.c.scope_id == scope_id)
@@ -437,7 +393,6 @@ async def write_ceiling(
 
 
 async def set_ceiling(w: Write, body: CeilingSet) -> CeilingWritten:
-    """The next ceiling revision of a unit, of a person's live primary seat or of a seat."""
     named = [given for given in (body.unit, body.login, body.seat) if given is not None]
     if len(named) != 1:
         raise HTTPException(422, "a ceiling names exactly one of unit, login and seat; nothing changed")

@@ -1,17 +1,4 @@
-"""Who reads the bytes of the outputs of runs, served from the hub's own origin (``serving``) so the hub's pages show
-images and video under their Content-Security-Policy:
-
-- of a run, its readers (``views.readable_run``);
-- of a decision, the decision's readers (``decisions.service.reads.readable_decision``), for an output the decision
-  carries;
-- of a chat, a member who reads a message of it that carries the output (its label cleared,
-  ``chat_access.label_reader``); an interactive answer loads libraries from the CDNs of INTERACTIVE_POLICY unless the
-  chat is restricted (``ChatAccess.restricted``, read as it serves);
-- a presigned GET of the bytes in the blob store for the run's readers, an attachment of the output's ASCII name,
-  working until ``expires_at``, for ``evo-agents hub run outputs --download``.
-
-Anyone else gets the 404 of an output that does not exist.
-"""
+"""Who reads the bytes of the outputs of runs."""
 
 from __future__ import annotations
 
@@ -56,7 +43,6 @@ async def of_run(
     if_none_match: str | None,
     sink: str | None,
 ) -> Response:
-    """The bytes of an output of run ``run_id``, for its readers."""
     async with UnitOfWork(request.app.state.engine) as conn:
         await readable_run(conn, user, project, run_id, sink)
         row = await _output(conn, output_id, repository.of_the_run(run_id))
@@ -66,12 +52,11 @@ async def of_run(
 async def link(
     request: Request, user: Principal, project: str, run_id: int, output_id: int, sink: str | None
 ) -> OutputLink:
-    """A presigned GET of the bytes of an output of run ``run_id``, as an attachment, for its readers."""
     store = blob_store(request)
     async with UnitOfWork(request.app.state.engine) as conn:
         await readable_run(conn, user, project, run_id, sink)
         row = await _output(conn, output_id, repository.of_the_run(run_id))
-    expires_at = datetime.now(UTC) + GET_TTL  # taken before signing, so never later than the URL
+    expires_at = datetime.now(UTC) + GET_TTL
     url = await asyncio.to_thread(store.presign_get, row.sha256, filename=outputs.download_name(row.name))
     return OutputLink(sha256=row.sha256, size=row.size, name=row.name, url=url, expires_at=expires_at)
 
@@ -87,7 +72,6 @@ async def of_decision(
     if_none_match: str | None,
     sink: str | None,
 ) -> Response:
-    """The bytes of an output decision ``decision_id`` carries, for the decision's readers."""
     async with UnitOfWork(request.app.state.engine) as conn:
         await readable_decision(conn, user, project, decision_id, sink)
         row = await _output(conn, output_id, repository.carried_by_decision(output_id, decision_id))
@@ -103,7 +87,6 @@ async def of_chat(
     range_: str | None,
     if_none_match: str | None,
 ) -> Response:
-    """The bytes of an output a message of chat ``chat_id`` carries, for a member who reads that message."""
     async with UnitOfWork(request.app.state.engine) as conn:
         chat = await chat_access(conn, user, chat_id)
         found = await repository.message_labels(conn, chat_id, output_id)

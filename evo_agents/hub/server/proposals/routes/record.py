@@ -1,7 +1,4 @@
-"""The routes of what a review run writes, and of a member's own session that records the same way, and of the
-night's figures (``evo_agents.hub.server.proposals.service.record`` says what each does): POST
-/v1/worker/runs/{id}/findings and .../proposals, POST /v1/projects/{p}/curator/findings and .../proposals, and GET
-.../curator/figures."""
+"""The routes of what a review run or a member's session records, and the night's figures."""
 
 from __future__ import annotations
 
@@ -26,9 +23,6 @@ REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code
 READ_REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404)}
 
 
-# Findings
-
-
 @worker_router.post("/runs/{run_id}/findings", status_code=201, response_model=Finding, responses=REFUSALS)
 async def record_finding(request: Request, run_id: RunId, body: FindingIn, user: CurrentUser) -> Finding:
     """Record a finding of the review run this worker holds, with evidence the hub finds."""
@@ -44,9 +38,6 @@ async def record_session_finding(
     return await service.record_finding(
         request, body, lambda conn: session_review_run(conn, user, project, body.run_id)
     )
-
-
-# Proposals
 
 
 @worker_router.post("/runs/{run_id}/proposals", status_code=201, response_model=Proposal, responses=REFUSALS)
@@ -66,9 +57,6 @@ async def record_session_proposal(
     return await service.record_proposal(
         request, body, lambda conn: session_review_run(conn, user, project, body.run_id)
     )
-
-
-# Reading
 
 
 @router.get("/{project}/curator/figures", response_model=NightFiguresView, responses=READ_REFUSALS)

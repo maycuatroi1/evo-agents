@@ -52,12 +52,6 @@ function ClusterItem({ project, cluster, selected, onSelect }: { project: string
   );
 }
 
-/**
- * The clusters of the project's sessions as the hub last counted them: the sessions the cheap model read, grouped by
- * their kind of task and their first failure mode and named by the model, each with its sessions, runs and members and
- * its latest session to read. Only clusters of enough sessions are listed; the smaller ones are counted. Show its
- * sessions filters the list of sessions below by the cluster.
- */
 export function ClustersPanel({
   project,
   state,

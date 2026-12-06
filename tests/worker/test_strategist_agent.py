@@ -1,13 +1,3 @@
-"""@strategist on the worker (``evo_agents.hub.server.canvas``), as criterion a5 of the plan living-lean-canvas names
-it: the manifest of the core plugin canvas declares the agent type strategist, mentioned by the project's writers,
-whose chat runs go to the workers of its run_as, with the pack canvas/strategist and the plugin's tools; the bundle the
-hub builds from the package (``plugins.core.image_bundle``) is a pack the worker builds as any other, canvas/strategist
-with its instructions and the skills lean-canvas, canvas-editing and evidence-judging, which say how to brainstorm with
-test cards, keep to the rev protocol, mark what rests on simulated users as synthetic, never validate, and judge
-evidence in a judging run by fixed criteria. The plugin's job value_check is declared hourly. The hub's side, the routing,
-the tools, the proposals and the brainstorm runs, is ``tests.hub.test_strategist_agent``'s.
-"""
-
 from __future__ import annotations
 
 import json
@@ -27,14 +17,12 @@ TOOLS = ("read", "signals", "edit", "undo", "propose", "evidence", "judge")
 
 @pytest.fixture
 def plugin(monkeypatch) -> core.CorePlugin:
-    """The core plugin canvas, read from its entry point as the hub reads it."""
     monkeypatch.setattr(core, "entry_points", lambda *, group: [CANVAS] if group == ENTRY_POINT_GROUP else [])
     (found,) = core.core_plugins()
     return found
 
 
 def ticket(held: Bundle, name: str) -> dict:
-    """The claim's ticket of pack ``name`` of ``held`` (``RunSpec.packs``)."""
     plugin, version = held.manifest.id, held.manifest.version
     return {
         "pack": f"{plugin}/{name}",

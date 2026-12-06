@@ -14,11 +14,8 @@ from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.kg.models.health import HEALTH_EVERY, NIGHT_SHIFT, RETRY_AFTER
 from evo_agents.hub.tables import core as tables
 
-# Which projects
-
 
 async def due(conn: AsyncConnection, now: datetime | None) -> list:
-    """A row per project to measure now: its id, name, and the owner of its night shift's first schedule."""
     s, p, u, h, cfg = tables.schedules, tables.projects, tables.users, tables.kg_health, tables.kg_configs
     moment = func.now() if now is None else literal(now)
     wait = case((h.c.error.is_(None), literal(HEALTH_EVERY)), else_=literal(RETRY_AFTER))
@@ -35,29 +32,22 @@ async def due(conn: AsyncConnection, now: datetime | None) -> list:
     return list((await conn.execute(query)).all())
 
 
-# What a measure reads
-
-
 async def knowledge(conn: AsyncConnection, project_id: int):
-    """The knowledge config of the project (kg_configs.knowledge); None without one."""
     cfg = tables.kg_configs
     return (await conn.execute(select(cfg.c.knowledge).where(cfg.c.project_id == project_id))).scalar_one_or_none()
 
 
 async def source_files(conn: AsyncConnection, project_id: int) -> dict:
-    """The kg_source_files rows of the project, by source."""
     held = tables.kg_source_files
     return {found.source: found for found in await conn.execute(select(held).where(held.c.project_id == project_id))}
 
 
 async def origins(conn: AsyncConnection, project_id: int) -> dict:
-    """The origin of each repo of the project, by name."""
     pr = tables.project_repos
     return dict((await conn.execute(select(pr.c.name, pr.c.origin).where(pr.c.project_id == project_id))).all())
 
 
 async def plan_bodies(conn: AsyncConnection, project_id: int, readable) -> list[tuple[str, dict]]:
-    """(plan_id, body) of the project's plans among ``readable``, by plan id; those without a body aside."""
     p = tables.plans
     rows = await conn.execute(
         select(p.c.plan_id, p.c.body)
@@ -68,7 +58,6 @@ async def plan_bodies(conn: AsyncConnection, project_id: int, readable) -> list[
 
 
 async def previous_eval(conn: AsyncConnection, project_id: int):
-    """The eval of the project's latest measure that did not fail; None without one."""
     h = tables.kg_health
     query = (
         select(h.c.body["eval"])
@@ -80,23 +69,16 @@ async def previous_eval(conn: AsyncConnection, project_id: int):
 
 
 async def dismissed(conn: AsyncConnection, project_id: int) -> set[str]:
-    """The fingerprints of the review items a writer dismissed in the project."""
     d = tables.kg_review_dismissals
     return set((await conn.execute(select(d.c.fingerprint).where(d.c.project_id == project_id))).scalars())
 
 
 async def add_measure(conn: AsyncConnection, values: dict) -> int:
-    """Keep a measure in kg_health: its id."""
     h = tables.kg_health
     return (await conn.execute(insert(h).values(**values).returning(h.c.id))).scalar_one()
 
 
-# The night's figures and the route
-
-
 def unchanged(b):
-    """Whether a build of ``b`` (kg_builds) has the content hash of the project's succeeded build before it: it
-    changed nothing."""
     before = b.alias("before")
     previous = (
         select(before.c.content_hash)
@@ -109,7 +91,6 @@ def unchanged(b):
 
 
 async def latest_measure(conn: AsyncConnection, project_id: int, until: datetime):
-    """(measured_at, body) of the project's latest measure before ``until`` that did not fail; None without one."""
     h = tables.kg_health
     query = (
         select(h.c.measured_at, h.c.body)
@@ -121,7 +102,6 @@ async def latest_measure(conn: AsyncConnection, project_id: int, until: datetime
 
 
 async def latest_covered(conn: AsyncConnection, project_id: int, until: datetime):
-    """(id, finished_at, coverage) of the project's latest successful build before ``until`` with a coverage."""
     b = tables.kg_builds
     query = (
         select(b.c.id, b.c.finished_at, b.c.coverage)
@@ -134,7 +114,6 @@ async def latest_covered(conn: AsyncConnection, project_id: int, until: datetime
 
 
 async def span_builds(conn: AsyncConnection, project_id: int, since: datetime, until: datetime) -> list:
-    """The project's builds that finished in [since, until), the latest first, with whether each changed nothing."""
     b = tables.kg_builds
     query = (
         select(b.c.id, b.c.status, b.c.finished_at, unchanged(b), b.c.coverage)
@@ -145,7 +124,6 @@ async def span_builds(conn: AsyncConnection, project_id: int, since: datetime, u
 
 
 async def run_kg(conn: AsyncConnection, project_id: int, plans: list[str], since: datetime, until: datetime) -> list:
-    """(run_id, kg) of the facets of the runs that ended in the span, of a plan in ``plans`` or review runs."""
     f, r = tables.session_facets, tables.runs
     query = (
         select(f.c.run_id, f.c.body["kg"].label("kg"))
@@ -159,7 +137,6 @@ async def run_kg(conn: AsyncConnection, project_id: int, plans: list[str], since
 
 
 async def measures(conn: AsyncConnection, project_id: int, limit: int) -> list:
-    """The project's latest ``limit`` measures, newest first."""
     h = tables.kg_health
     query = (
         select(h.c.measured_at, h.c.build_id, h.c.error, h.c.body)
@@ -171,7 +148,6 @@ async def measures(conn: AsyncConnection, project_id: int, limit: int) -> list:
 
 
 async def succeeded_builds(conn: AsyncConnection, project_id: int, limit: int) -> list:
-    """The project's latest ``limit`` successful builds, newest first, with whether each changed nothing."""
     b = tables.kg_builds
     query = (
         select(b.c.id, b.c.finished_at, unchanged(b), b.c.coverage)

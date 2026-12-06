@@ -1,15 +1,4 @@
-"""``evo-agents hub org worker list|share|unshare``: whom a shared worker is shared with, over /v1/org/workers
-(``evo_agents.hub.server.workers.service.shares``; plan credential-sharing, criterion a5).
-
-``list`` prints the caller's live workers (every live one for a hub admin): owner, name, whether it is shared, the
-units it is narrowed to and what the newest report of its doctor found. ``share WORKER --unit SLUG`` narrows a worker
-to a unit of the org chart, sharing it when it was not; ``unshare WORKER --unit SLUG`` takes the unit back, and with
-the last one sharing ends. WORKER is a worker's name, or OWNER/NAME when a hub admin sees two of that name. A refusal
-of the hub prints its reason and exits 1.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes) and ask the hub through
-``evo_agents.hub.cli.org.resources.OrgChart``. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub org worker list|share|unshare``: whom a shared worker is shared with."""
 
 from __future__ import annotations
 
@@ -21,16 +10,15 @@ from evo_agents.clikit.json_output import returns_array, returns_object
 from evo_agents.hub.cli.base import HubCommand, HubContext
 from evo_agents.hub.cli.org.resources import OrgChart
 
-EXIT_UNKNOWN = 1  # as a 404 of the hub exits
+EXIT_UNKNOWN = 1
 WORKER_SHARE_KEYS = ("id", "worker", "owner", "shared", "units", "doctor_at", "doctor_high", "doctor_medium")
 
 
 class Unknown(Exception):
-    """A worker name the caller's list does not hold, or holds twice."""
+    pass
 
 
 def find_worker(rows: list[dict], name: str) -> dict:
-    """The row of ``name`` (a worker's name, or OWNER/NAME) among the workers the caller may share."""
     owner, _, bare = name.rpartition("/")
     found = [row for row in rows if row["worker"] == bare and owner in ("", row["owner"])]
     if not found:
@@ -74,15 +62,12 @@ WORKER_UNIT = (
 
 
 def changed(ctx: HubContext, change: Callable[[OrgChart, int, str], dict]) -> dict:
-    """The row of the worker the command line names after ``change`` gave it the unit or took it back; Unknown when
-    the caller's list does not hold that worker once."""
     chart = OrgChart(ctx.hub)
     found = find_worker(chart.workers(), ctx.args.worker)
     return change(chart, found["id"], ctx.args.unit)
 
 
 def unknown(exc: Exception) -> int | None:
-    """The exit status of a worker name that names no worker (its error printed); None for any other failure."""
     if not isinstance(exc, Unknown):
         return None
     print(f"error: {exc}", file=sys.stderr)

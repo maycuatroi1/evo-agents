@@ -1,13 +1,3 @@
-"""Memories on the hub: the slug rule against the shapes of the directories Claude Code really made, the places
-directories map to, the read rule of memory types (another member never sees one's user and feedback memories),
-revisions with if_revision and tombstones, the write rule and the bounds refusing without writing, and the sync: two
-homes converge, a conflict keeps both versions, deletions cross only with --prune, a second sync changes nothing.
-
-No test touches the real ~/.claude or ~/.evo: every one runs with a home directory of its own. The one exception is
-opt-in: with EVO_HUB_REAL_CLAUDE_PROJECTS=1, one test lists the directory names of this machine's ~/.claude/projects
-(names only, never a file) and checks the slug rule on them. The rules and the slug run without Postgres; everything
-that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 import json
 import logging
 import os
@@ -39,28 +29,22 @@ from evo_agents.infra import lock as file_lock
 from tests.hub import live, pg
 from tests.hub.contract_keys import assert_json_keys
 
-# The directories under ~/.claude/projects of one macOS machine, one per line with the absolute path each was made
-# for when it still existed (empty when not), pseudonymized: the home directory is /Users/someone, every other word
-# (a run of [A-Za-z0-9]) is a token standing for it, the same token wherever the word occurs, and every other
-# character, the depth of each path included, is as it was. Each name is the slug of its pseudonymized path.
 FIXTURE = Path(__file__).parent / "fixtures" / "claude-projects.tsv"
 SOMEONE = Path("/Users/someone")
-WORKSPACE = "w45"  # the directory most of the list sits in, under the home directory
+WORKSPACE = "w45"
 AGENT = "claude-code@anthropic"
 LEVELS = ["public", "internal", "customer", "secret"]
 REAL_CLAUDE_PROJECTS = os.environ.get("EVO_HUB_REAL_CLAUDE_PROJECTS") == "1"
-REAL_CLAUDE_CONFIG = os.environ.get("CLAUDE_CONFIG_DIR")  # read before any test changes the environment
+REAL_CLAUDE_CONFIG = os.environ.get("CLAUDE_CONFIG_DIR")
 
 
 @pytest.fixture(autouse=True)
 def own_home(tmp_path, monkeypatch) -> Path:
-    """A home directory of this test's own, and no CLAUDE_CONFIG_DIR or EVO_KG_HOME: nothing can reach the real
-    ~/.claude or ~/.evo."""
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
-    monkeypatch.delenv("EVO_KG_HOME", raising=False)  # bound.json of `kg bind` is read under this home too
+    monkeypatch.delenv("EVO_KG_HOME", raising=False)
     return home
 
 
@@ -73,9 +57,6 @@ def fixture_rows() -> list[tuple[str, str]]:
     return rows
 
 
-# The slug rule
-
-
 def test_the_slug_rule_gives_the_names_of_the_shapes_claude_code_made():
     rows = fixture_rows()
     names = [name for name, _ in rows]
@@ -84,15 +65,14 @@ def test_the_slug_rule_gives_the_names_of_the_shapes_claude_code_made():
     assert len(pairs) == 51
     for name, path in pairs:
         assert slug(path) == name, path
-    for name in names:  # every name is a slug: the rule leaves it as it is
+    for name in names:
         assert SLUG.fullmatch(name) and slug(name) == name and name.startswith("-")
     paths = [path for _, path in pairs]
-    # the shapes that make the rule worth checking: a space, a dot, an underscore, upper case, a slug inside a path
     assert any(" " in p for p in paths) and any("/." in p for p in paths) and any("_" in p for p in paths)
     assert any("." in p.rpartition("/")[2] for p in paths) and any(re.search(r"/[^/]*[A-Z]", p) for p in paths)
     assert any("/-Users-someone-" in p for p in paths)
     assert slug("/Users/someone/ghi chú/x.y") == "-Users-someone-ghi-ch--x-y"
-    assert slug("/tmp/\N{GRINNING FACE}") == "-tmp---"  # two UTF-16 units, as JavaScript counts them
+    assert slug("/tmp/\N{GRINNING FACE}") == "-tmp---"
 
 
 def _runs(text: str) -> list[str]:
@@ -100,9 +80,6 @@ def _runs(text: str) -> list[str]:
 
 
 def _spells(path: str, name: str, *, whole: bool) -> bool:
-    """Whether ``path`` (or, unless ``whole``, the start of a path beginning with it) spells ``name`` with its words
-    exact and every run of other characters standing for a run of '-' of any length. That is the slug rule without
-    its one '-' per character, which the test then checks on what this finds."""
     have, want = _runs(path), _runs(name)
     if len(have) > len(want) or (whole and len(have) != len(want)):
         return False
@@ -114,8 +91,6 @@ def _spells(path: str, name: str, *, whole: bool) -> bool:
 
 
 def _paths_spelling(name: str, skip: Path, depth: int = 40) -> list[str]:
-    """The existing directories whose path spells ``name``, found by listing directory names from / down, never
-    inside ``skip``."""
     found = []
 
     def walk(path: str, level: int) -> None:
@@ -142,23 +117,20 @@ def test_the_slug_rule_on_the_directories_of_this_machine(capsys):
 
     config = Path(REAL_CLAUDE_CONFIG).expanduser() if REAL_CLAUDE_CONFIG else Path(pwd.getpwuid(os.getuid()).pw_dir)
     base = (config if REAL_CLAUDE_CONFIG else config / ".claude") / "projects"
-    names = sorted(entry.name for entry in os.scandir(base) if entry.is_dir(follow_symlinks=False))  # names only
+    names = sorted(entry.name for entry in os.scandir(base) if entry.is_dir(follow_symlinks=False))
     resolvable = mismatches = 0
     for name in names:
         paths = _paths_spelling(name, base)
         if paths:
             resolvable += 1
             mismatches += not any(slug(path) == name for path in paths)
-    with capsys.disabled():  # counts only: the names stay on this machine
+    with capsys.disabled():
         print(f"\nslug rule on this machine: checked {len(names)}, resolvable {resolvable}, mismatches {mismatches}")
     assert names and resolvable, "no directory of ~/.claude/projects resolves to a path here"
     assert mismatches == 0, f"{mismatches} of {resolvable} directories that resolve break the slug rule"
 
 
 def hub_projects(workspace: str = f"~/{WORKSPACE}") -> list[dict]:
-    """Three projects as GET /v1/projects lists them, on directories of the fixture: alpha has a repo the list lacks,
-    beta's harness has directories inside it and a sibling whose name starts with its own, and gamma's harness is
-    also one of its repos."""
 
     def project(name, harness, repos):
         return {
@@ -171,7 +143,7 @@ def hub_projects(workspace: str = f"~/{WORKSPACE}") -> list[dict]:
         project("alpha", "w82-w87-w29", ["w82-w87", "w82-w132"]),
         project("beta", "w41-w29", ["w78-w17-w87", "w78-w25-w119-w75", "w78-w92-w68"]),
         project("gamma", "w82-w33-w29", ["w82-w33-w29", "w82-w38-w75"]),
-        {"name": "unplaced", "harness": None, "repos": []},  # registered without paths: owns no directory
+        {"name": "unplaced", "harness": None, "repos": []},
     ]
 
 
@@ -188,13 +160,11 @@ def test_fixture_directories_map_to_their_project_or_to_a_personal_place(monkeyp
         f"{ws}-w78-w17-w87": ("beta", "w78-w17-w87"),
         f"{ws}-w78-w25-w119-w75": ("beta", "w78-w25-w119-w75"),
         f"{ws}-w78-w92-w68": ("beta", "w78-w92-w68"),
-        f"{ws}-w82-w33-w29": ("gamma", "harness"),  # the harness before the repo at its root
+        f"{ws}-w82-w33-w29": ("gamma", "harness"),
         f"{ws}-w82-w38-w75": ("gamma", "w82-w38-w75"),
     }
     personal = {name: p.location for name, p in mapped.items() if p.scope == "personal"}
     assert len(personal) == 91 - 8
-    # Only an exact match belongs to a project: a directory inside a harness, a sibling named after it, and a slug
-    # holding a project's slug inside it are personal.
     paths = dict(fixture_rows())
     assert paths[f"{ws}-w41-w29-w68-w20"].endswith("/w41-w29/w68/w20")
     assert personal[f"{ws}-w41-w29-w68-w20"] == f"{WORKSPACE}-w41-w29-w68-w20"
@@ -203,30 +173,26 @@ def test_fixture_directories_map_to_their_project_or_to_a_personal_place(monkeyp
     assert personal["-Users-someone"] == "~"
     assert personal[ws] == WORKSPACE
     outside = [name for name in personal if not name.startswith("-Users-someone")]
-    assert len(outside) == 9 and all(personal[name] == name for name in outside)  # outside home: the whole slug
+    assert len(outside) == 9 and all(personal[name] == name for name in outside)
     assert any(f"--Users-someone-{WORKSPACE}-w41-w29-" in name for name in outside)
     dotted = [name for name in personal if name.startswith(ws) and "--" in name]
     assert dotted and all(personal[name] == name[len("-Users-someone-") :] for name in dotted)
 
-    # Personal places come back to the same directory here, and under another home directory on another machine.
     other = Path("/home/bob")
     for name, location in personal.items():
         assert personal_slug(location, SOMEONE) == name
         moved = personal_slug(location, other)
         assert moved == (name if not name.startswith("-Users-someone") else "-home-bob" + name[len("-Users-someone") :])
         assert places.directory(Place("personal", None, location)) == name
-    # A path under the home directory whose first part starts with a dot keeps its own form.
     dotted = slug(SOMEONE / ".claude" / "x")
     assert personal_location(dotted, SOMEONE) == "~--claude-x" and personal_slug("~--claude-x", SOMEONE) == dotted
     for bad in ("", "a/b", "..", "~/x", "x.y", "-" * 300):
         assert personal_slug(bad, SOMEONE) is None
 
-    # Project places come back to the directory of their path here.
     for name, (project, location) in projects.items():
         assert places.directory(Place("project", project, location)) == name
     assert places.directory(Place("project", "gamma", "w82-w33-w29")) == f"{ws}-w82-w33-w29"
     assert places.directory(Place("project", "alpha", "gone-repo")) is None
-    # A personal memory is never pulled into a directory a project holds here.
     assert places.directory(Place("personal", None, f"{WORKSPACE}-w82-w132")) is None
 
 
@@ -236,11 +202,11 @@ def test_the_registry_places_projects_and_a_directory_two_projects_claim_syncs_w
     places = Places.from_hub(hub_projects(), registry, "https://hub.test", SOMEONE)
     assert places.candidates("-Volumes-code-w82-w87-w29")[0] == Place("project", "alpha", "harness")
     assert places.candidates("-Volumes-code-w82-w132")[0] == Place("project", "alpha", "w82-w132")
-    assert places.candidates(f"-Users-someone-{WORKSPACE}-w82-w132")[0].scope == "personal"  # moved with the registry
+    assert places.candidates(f"-Users-someone-{WORKSPACE}-w82-w132")[0].scope == "personal"
     assert places.candidates(f"-Users-someone-{WORKSPACE}-w41-w29")[0].project == "beta"
 
     clash = hub_projects()
-    clash[1]["repos"].append({"name": "w82-w132", "path": "w82-w132"})  # beta claims alpha's repo too
+    clash[1]["repos"].append({"name": "w82-w132", "path": "w82-w132"})
     places = Places.from_hub(clash, {"clusters": []}, "https://hub.test", SOMEONE)
     with pytest.raises(HubError, match="projects alpha, beta at once"):
         places.candidates(f"-Users-someone-{WORKSPACE}-w82-w132")
@@ -248,8 +214,6 @@ def test_the_registry_places_projects_and_a_directory_two_projects_claim_syncs_w
 
 
 def lister(*repos: str, name: str = "omega", level: str = "internal", harness: str | None = None) -> dict:
-    """A project as GET /v1/projects lists it whose repos include directories of other projects, the way a harness
-    lists the harnesses of the projects consuming its seams."""
     return {
         "name": name,
         "harness": {"name": name, "workspace": f"~/{WORKSPACE}", "path": harness or f"{name}-harness"},
@@ -267,7 +231,6 @@ def placed(projects: list, bindings: dict | None = None) -> Places:
 def test_a_harness_root_belongs_to_its_project_whatever_lists_it_as_a_repo(monkeypatch):
     monkeypatch.setenv("HOME", str(SOMEONE))
     ws = f"-Users-someone-{WORKSPACE}"
-    # omega lists the harnesses of alpha and beta, gamma's harness (a repo of gamma's own too) and a repo of gamma.
     places = placed([*hub_projects(), lister("w82-w87-w29", "w41-w29", "w82-w33-w29", "w82-w38-w75")])
     assert places.candidates(f"{ws}-w82-w87-w29") == [Place("project", "alpha", HARNESS)]
     assert places.candidates(f"{ws}-w41-w29") == [Place("project", "beta", HARNESS)]
@@ -276,17 +239,14 @@ def test_a_harness_root_belongs_to_its_project_whatever_lists_it_as_a_repo(monke
         Place("project", "gamma", "w82-w33-w29"),
     ]
     assert places.candidates(f"{ws}-omega-harness") == [Place("project", "omega", HARNESS)]
-    # A pull brings omega's memories of those repos to no directory here, and each harness its own.
     for repo in ("w82-w87-w29", "w41-w29", "w82-w33-w29"):
         assert places.directory(Place("project", "omega", repo)) is None
     assert places.directory(Place("project", "alpha", HARNESS)) == f"{ws}-w82-w87-w29"
     assert places.directory(Place("project", "gamma", "w82-w33-w29")) == f"{ws}-w82-w33-w29"
-    # A plain repo two projects list is still refused, and the message names the binding that settles it.
     with pytest.raises(HubError, match="a repo of projects gamma, omega at once") as refused:
         places.candidates(f"{ws}-w82-w38-w75")
     assert f"`evo-agents kg bind --project <name> {SOMEONE / WORKSPACE / 'w82-w38-w75'}`" in str(refused.value)
     assert places.directory(Place("project", "gamma", "w82-w38-w75")) is None
-    # The hooks place a session's directory through the same rule.
     hook = SimpleNamespace(places=places, target=slug)
     assert _memory_place(hook, SOMEONE / WORKSPACE / "w41-w29") == "beta"
     assert _memory_place(hook, SOMEONE / WORKSPACE / "w82-w38-w75") is None
@@ -295,8 +255,8 @@ def test_a_harness_root_belongs_to_its_project_whatever_lists_it_as_a_repo(monke
 def test_two_projects_with_one_harness_root_are_refused_whatever_else_claims_it(monkeypatch):
     monkeypatch.setenv("HOME", str(SOMEONE))
     root = SOMEONE / WORKSPACE / "w82-w87-w29"
-    twin = lister("w82-w87-w29", name="delta", harness="w82-w87-w29")  # registered with alpha's harness root
-    for bindings in (None, {str(root): {"project": "alpha"}}):  # not even a binding settles it
+    twin = lister("w82-w87-w29", name="delta", harness="w82-w87-w29")
+    for bindings in (None, {str(root): {"project": "alpha"}}):
         places = placed([*hub_projects(), twin], bindings)
         with pytest.raises(HubError, match="the harness root of projects alpha, delta at once"):
             places.candidates(slug(root))
@@ -311,7 +271,7 @@ def test_a_binding_chooses_among_the_projects_listing_a_repo_and_never_beyond_th
     repo = SOMEONE / WORKSPACE / "w82-w132"
     name = slug(repo)
     clash = hub_projects()
-    clash[1]["repos"].append({"name": "w82-w132", "path": "w82-w132"})  # beta lists alpha's repo too
+    clash[1]["repos"].append({"name": "w82-w132", "path": "w82-w132"})
     with pytest.raises(HubError, match="a repo of projects alpha, beta at once"):
         placed(clash).candidates(name)
 
@@ -319,13 +279,10 @@ def test_a_binding_chooses_among_the_projects_listing_a_repo_and_never_beyond_th
     assert places.candidates(name) == [Place("project", "beta", "w82-w132")]
     assert places.directory(Place("project", "beta", "w82-w132")) == name
     assert places.directory(Place("project", "alpha", "w82-w132")) is None
-    # Bindings read as the knowledge graph reads them: the nearest bound ancestor, the directory's own over it.
     above = {str(SOMEONE / WORKSPACE): {"project": "alpha"}}
     assert placed(clash, above).candidates(name) == [Place("project", "alpha", "w82-w132")]
     assert placed(clash, {**above, str(repo): {"project": "beta"}}).candidates(name)[0].project == "beta"
 
-    # A binding to a project that does not list the directory refuses it, even where one project alone lists it:
-    # that project has no place for it, and the one listing it is not the one the person chose.
     for projects, bindings in (
         (clash, {str(repo): {"project": "gamma"}}),
         (clash, {str(repo): {"harness_root": "/somewhere"}}),
@@ -334,7 +291,6 @@ def test_a_binding_chooses_among_the_projects_listing_a_repo_and_never_beyond_th
         with pytest.raises(HubError, match="bound to (gamma|no project) .* Choose one of those with `evo-agents kg"):
             placed(projects, bindings).candidates(name)
         assert placed(projects, bindings).directory(Place("project", "alpha", "w82-w132")) is None
-    # A binding gives no project a directory no project lists: it stays personal.
     loose = SOMEONE / WORKSPACE / "w41-w29-w55"
     assert placed(clash, {str(loose): {"project": "beta"}}).candidates(slug(loose)) == [
         Place("personal", None, f"{WORKSPACE}-w41-w29-w55")
@@ -342,8 +298,6 @@ def test_a_binding_chooses_among_the_projects_listing_a_repo_and_never_beyond_th
 
 
 def test_a_customer_project_never_takes_the_harness_root_of_another_project_by_a_weaker_claim(monkeypatch):
-    """alpha's harness root, listed as a repo by a customer-level project and even bound to it, stays alpha's; the
-    other way round, the customer project's harness root never goes to the project of lower clearance listing it."""
     monkeypatch.setenv("HOME", str(SOMEONE))
     root = SOMEONE / WORKSPACE / "w82-w87-w29"
     vault = lister("w82-w87-w29", "w82-w132", name="vault", level="customer")
@@ -360,17 +314,12 @@ def test_a_customer_project_never_takes_the_harness_root_of_another_project_by_a
 
 @pytest.mark.skipif(os.name == "nt", reason="the spelling finder lists directories from / down")
 def test_the_spelling_finder_of_the_opt_in_check_is_looser_than_the_rule(tmp_path):
-    """The opt-in check finds paths by words and separators, so a path whose separators the rule would count
-    differently is found, and then fails the rule: the check is not the rule checking itself."""
     (tmp_path / "a__b" / ".c").mkdir(parents=True)
     (tmp_path / "a-b").mkdir()
     root = slug(tmp_path)
     assert sorted(_paths_spelling(f"{root}-a-b", tmp_path / "skip")) == [f"{tmp_path}/a-b", f"{tmp_path}/a__b"]
     assert [slug(p) for p in _paths_spelling(f"{root}-a-b--c", tmp_path / "skip")] == [f"{root}-a--b--c"]
-    assert _paths_spelling(f"{root}-a-b", tmp_path / "a__b") == [f"{tmp_path}/a-b"]  # never inside the skipped one
-
-
-# Files: names, bodies, types, MEMORY.md
+    assert _paths_spelling(f"{root}-a-b", tmp_path / "a__b") == [f"{tmp_path}/a-b"]
 
 
 def test_names_and_bodies_a_memory_may_have():
@@ -388,7 +337,7 @@ def test_the_type_comes_from_metadata_type_then_type_then_defaults_to_user():
     assert memory_type("---\nname: a\nmetadata:\n  type: feedback\n---\nbody") == "feedback"
     assert memory_type("---\nname: a\ntype: Reference\n---\n") == "reference"
     assert memory_type("---\r\nmetadata: {type: project}\r\n---\r\nbody") == "project"
-    assert memory_type("---\nmetadata:\n  type: project\ntype: user\n---\n") == "project"  # metadata.type first
+    assert memory_type("---\nmetadata:\n  type: project\ntype: user\n---\n") == "project"
     for untyped in ("no frontmatter", "---\ntype: galaxy\n---\n", "---\n: : bad yaml [\n---\n", "---\n---\n", ""):
         assert memory_type(untyped) == "user"
 
@@ -398,7 +347,7 @@ def test_memory_md_gets_the_pointer_lines_it_lacks_and_keeps_every_line(tmp_path
     directory.mkdir()
     index = directory / INDEX
     held = "# Memory\n- [Gone](gone.md) — a file that is not here any more\n- [Math](./math.md) — kept as written"
-    index.write_text(held, encoding="utf-8")  # no newline at the end
+    index.write_text(held, encoding="utf-8")
     files = {
         "math.md": "---\nname: Math\n---\n",
         "new one.md": "---\nname: New [one]\ndescription: |\n  two\n  lines\n---\n",
@@ -409,16 +358,13 @@ def test_memory_md_gets_the_pointer_lines_it_lacks_and_keeps_every_line(tmp_path
         held + "\n- [New (one)](<new one.md>) — two lines\n- [plain](plain.md)\n"
     )
     before = index.stat()
-    assert add_pointers(directory, files) == []  # nothing missing: the file is not written again
+    assert add_pointers(directory, files) == []
     assert index.stat().st_mtime_ns == before.st_mtime_ns and index.stat().st_ino == before.st_ino
     fresh = tmp_path / "fresh"
     fresh.mkdir()
     assert add_pointers(fresh, {"a.md": "---\ndescription: d\n---\n"}) == ["a.md"]
     assert (fresh / INDEX).read_text(encoding="utf-8") == "- [a](a.md) — d\n"
     assert pointer_line("x.md", "---\nname: X\n---\n") == "- [X](x.md)"
-
-
-# The server
 
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
@@ -449,7 +395,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def who(client, hub_db) -> dict:
-    """Bearer headers by login: the admin, three members of demo and a stranger."""
     members = {login: live.bearer(live.insert_token(hub_db, login)) for login in (live.ADMIN, *MEMBERS)}
     members["stranger"] = live.bearer(live.insert_token(hub_db, "stranger"))
     assert client.put("/v1/projects/demo", json=PROJECT, headers=members[live.ADMIN]).status_code == 200
@@ -491,7 +436,6 @@ def counts(db) -> dict:
 
 
 def memory_rows(db, *columns: str, **equal) -> list[tuple]:
-    """The ``columns`` of every memory whose columns hold the values ``equal`` names, in id order."""
     from sqlalchemy import select
 
     from evo_agents.hub.tables import core as tables
@@ -519,14 +463,11 @@ def test_other_members_never_see_user_and_feedback_memories(client, who, hub_db)
     assert names(client, who["alice"]) == ["feedback.md", "math.md", "project.md", "reference.md", "user.md"]
     assert names(client, who["bob"]) == ["project.md", "reference.md"]
     assert names(client, who["bob"], scope="personal") == []
-    # The label rule on top: carol's grant reaches public, and the project's memories are internal.
     assert names(client, who["carol"]) == []
     assert client.get(f"/v1/memories/{created['project']['id']}", headers=who["carol"]).status_code == 404
-    # A hub admin without a grant manages the project and reads nothing in it; a stranger does not see it at all.
     assert names(client, who[live.ADMIN]) == []
     assert client.get("/v1/memories", params={"project": "demo"}, headers=who["stranger"]).status_code == 404
 
-    # Asked for directly, another member's user and feedback memories answer as a memory that does not exist.
     missing = client.get("/v1/memories/999999", headers=who["bob"])
     for kind in ("user", "feedback"):
         hidden = client.get(f"/v1/memories/{created[kind]['id']}", headers=who["bob"])
@@ -540,14 +481,13 @@ def test_other_members_never_see_user_and_feedback_memories(client, who, hub_db)
         == "alice user kangaroo"
     )
 
-    # Nor are they found by searching, by deleting, or by writing over them.
     found = client.get("/v1/memories/search", params={"q": "kangaroo"}, headers=who["bob"]).json()["items"]
     assert sorted(m["name"] for m in found) == ["project.md", "reference.md"]
     mine = client.get("/v1/memories/search", params={"q": "kangaroo"}, headers=who["alice"]).json()["items"]
     assert len(mine) == 5
     hidden_delete = client.delete(f"/v1/memories/{created['user']['id']}?if_revision=1", headers=who["bob"])
     assert hidden_delete.status_code == 404
-    bobs = put(client, who["bob"], name="user.md", type="user", body="bob's own")  # a memory of bob's own
+    bobs = put(client, who["bob"], name="user.md", type="user", body="bob's own")
     assert bobs.status_code == 200 and bobs.json()["created"] and bobs.json()["id"] != created["user"]["id"]
     assert (
         client.get(f"/v1/memories/{created['user']['id']}", headers=who["alice"]).json()["body"]
@@ -563,7 +503,7 @@ def test_if_revision_conflicts_carry_the_current_version_and_delete_leaves_a_tom
     memory_id = first.json()["id"]
     before = counts(hub_db)
 
-    same = put(client, who["bob"], body="v1 secret-content")  # the same content: no change, no audit row
+    same = put(client, who["bob"], body="v1 secret-content")
     assert same.status_code == 200 and (same.json()["changed"], same.json()["revision"]) == (False, 1)
     assert counts(hub_db) == before
 
@@ -586,9 +526,9 @@ def test_if_revision_conflicts_carry_the_current_version_and_delete_leaves_a_tom
     assert names(client, who["bob"]) == [] and names(client, who["bob"], deleted=True) == ["note.md"]
     assert client.get("/v1/memories/search", params={"q": "v2"}, headers=who["bob"]).json()["items"] == []
 
-    back = put(client, who["alice"], body="v4 back")  # a tombstone counts as nothing: create without if_revision
+    back = put(client, who["alice"], body="v4 back")
     assert back.status_code == 200 and (back.json()["id"], back.json()["revision"]) == (memory_id, 4)
-    assert put(client, who["alice"], body="x", if_revision=9, name="other.md").status_code == 409  # nothing there
+    assert put(client, who["alice"], body="x", if_revision=9, name="other.md").status_code == 409
 
     from sqlalchemy import select
 
@@ -608,7 +548,7 @@ def test_if_revision_conflicts_carry_the_current_version_and_delete_leaves_a_tom
     )
     assert audit == [("memory.put", f"memory:{memory_id}", "demo")] * 2 + [
         ("memory.delete", f"memory:{memory_id}", "demo")
-    ] + [("memory.put", f"memory:{memory_id}", "demo")]  # filed under the memory's project (schema 0007)
+    ] + [("memory.put", f"memory:{memory_id}", "demo")]
     logged = caplog.text + json.dumps([vars(r) for r in caplog.records], default=str)
     stored = json.dumps(live.sql(hub_db, select(a)), default=str) + logged
     for content in ("secret-content", "from bob", "note.md", "v4 back"):
@@ -630,7 +570,7 @@ def test_the_write_rule_and_the_bounds_refuse_without_writing_anything(client, w
 
     refused(put(client, who["carol"]), 403, "writer role")
     refused(put(client, who["stranger"]), 404, "no project demo that you can see")
-    refused(put(client, who[live.ADMIN]), 403, "writer role")  # a hub admin is no writer by being one
+    refused(put(client, who[live.ADMIN]), 403, "writer role")
     refused(put(client, who["alice"], label={"level": "customer"}), 422, "not cleared by hub sink")
     refused(put(client, who["alice"], location="nope"), 422, "harness or a repo of project demo")
     personal = {"scope": "personal", "location": "notes", "name": "a.md", "type": "user", "body": "x"}
@@ -647,12 +587,12 @@ def test_the_write_rule_and_the_bounds_refuse_without_writing_anything(client, w
     )
     rejected = put(client, who["alice"], body="z" * MAX_BODY + "secret-tail")
     refused(rejected, 422)
-    assert "secret-tail" not in rejected.text  # validation errors never echo the input
+    assert "secret-tail" not in rejected.text
 
     huge = b'{"body": "' + b"\\u0001" * (MAX_BODY + 20_000) + b'"}'
     refused(client.put("/v1/memories", content=huge, headers={**who["alice"], "content-type": "application/json"}), 413)
 
-    def chunks():  # no content-length: the limit holds while reading
+    def chunks():
         for _ in range(200):
             yield b"x" * 10_000
 
@@ -690,13 +630,13 @@ def test_listing_pages_by_cursor_and_search_ranks_full_text(client, who):
         cursor = page["next_cursor"]
         if not cursor:
             break
-    assert seen == ["m0.md", "m1.md", "m3.md", "m4.md", "m5.md", "m6.md", "m2.md"]  # by last change
+    assert seen == ["m0.md", "m1.md", "m3.md", "m4.md", "m5.md", "m6.md", "m2.md"]
     assert pages == 3
 
     found = client.get("/v1/memories/search", params={"q": "echidnas"}, headers=who["bob"]).json()["items"]
     assert [m["name"] for m in found] == ["m2.md"] and found[0]["rank"] > 0
     ranked = client.get("/v1/memories/search", params={"q": "wombat", "limit": 3}, headers=who["bob"]).json()["items"]
-    assert [m["name"] for m in ranked] == ["m6.md", "m5.md", "m4.md"]  # more matches rank higher
+    assert [m["name"] for m in ranked] == ["m6.md", "m5.md", "m4.md"]
     by_name = client.get("/v1/memories/search", params={"q": "m3.md"}, headers=who["bob"]).json()["items"]
     assert [m["name"] for m in by_name] == ["m3.md"]
     assert client.get("/v1/memories/search", params={"q": '"number 4" -wombat'}, headers=who["bob"]).json() == {
@@ -763,12 +703,7 @@ def test_the_schema_holds_the_same_bounds(client, who, hub_db):
             conn.execute(insert(m).from_select([c for c in columns if c not in ("project_id", "deleted")], values))
 
 
-# Sync, in process: the client library over the app
-
-
 class InProcessHub:
-    """``Hub.call`` through the in-process app, as one member; counts the requests."""
-
     url = "https://hub.test"
 
     def __init__(self, client, headers):
@@ -786,8 +721,6 @@ class InProcessHub:
 
 
 class Machine:
-    """A home directory standing for one machine of one member."""
-
     def __init__(self, home: Path, hub: InProcessHub, login: str, monkeypatch):
         self.home, self.hub, self.login, self.monkeypatch = home, hub, login, monkeypatch
         home.mkdir(parents=True, exist_ok=True)
@@ -798,7 +731,6 @@ class Machine:
         return getattr(sync, command)(target, everything=target is None)
 
     def dir(self, relative: str) -> Path:
-        """The memory directory of working directory ~/``relative``."""
         return self.home / ".claude" / "projects" / slug(self.home / relative) / "memory"
 
     def write(self, relative: str, name: str, text: str) -> Path:
@@ -808,7 +740,6 @@ class Machine:
         return path
 
     def files(self) -> dict[tuple[str, str], bytes]:
-        """Every memory file by (directory under the home, name); MEMORY.md and conflict copies left out."""
         base = self.home / ".claude" / "projects"
         prefix = slug(self.home)
         found = {}
@@ -842,14 +773,14 @@ def test_a_sync_writes_nothing_twice_and_a_dry_run_writes_nothing(client, who, h
     dry = laptop.run("push", dry_run=True)
     assert dry.counts["created"] == 3 and dict(dry.places) == {"project demo": 2, "personal": 1}
     assert counts(hub_db)["memories"] == 0 and laptop.state() == b""
-    assert not (laptop.home / ".evo").exists()  # not even the lock
+    assert not (laptop.home / ".evo").exists()
 
     pushed = laptop.run("push")
     assert pushed.counts["created"] == 3 and not pushed.conflicts
     assert any("linked.md: not pushed, a symlink" in e for e in pushed.errors)
     assert any("conflict copies wait" in n for n in pushed.notes)
     stored = sorted(r[0] for r in memory_rows(hub_db, "name"))
-    assert stored == ["math.md", "mine.md", "shared.md"]  # never MEMORY.md, a conflict copy or a symlink
+    assert stored == ["math.md", "mine.md", "shared.md"]
     held = memory_rows(hub_db, "body", name="shared.md")[0][0]
     assert held.encode() == (laptop.dir("ws/demo-harness") / "shared.md").read_bytes()
     assert memory_rows(hub_db, "scope", "location", name="math.md") == [("personal", "notes")]
@@ -861,7 +792,7 @@ def test_a_sync_writes_nothing_twice_and_a_dry_run_writes_nothing(client, who, h
     assert laptop.state() == state and counts(hub_db) == rows
     mtimes = {p: p.stat().st_mtime_ns for p in laptop.dir("ws/demo-harness").iterdir()}
     pulled = laptop.run("pull")
-    assert pulled.counts["unchanged"] == 3 and pulled.counts["indexed"] == 2  # mine.md, and math.md in a new index
+    assert pulled.counts["unchanged"] == 3 and pulled.counts["indexed"] == 2
     assert "- [Shared](shared.md)\n- [feedback memory](mine.md) — about feedback\n" == (
         laptop.dir("ws/demo-harness") / INDEX
     ).read_text(encoding="utf-8")
@@ -885,7 +816,7 @@ def test_deletions_cross_only_with_prune(client, who, hub_db, tmp_path, monkeypa
     (one.dir("ws/demo-harness") / "a.md").unlink()
     kept = one.run("push")
     assert kept.counts["kept_on_hub"] == 1 and names(client, who["bob"]) == ["a.md", "b.md", "c.md"]
-    restored = one.run("pull")  # deleted here only: the hub's copy comes back
+    restored = one.run("pull")
     assert restored.counts["restored"] == 1 and (one.dir("ws/demo-harness") / "a.md").exists()
 
     (one.dir("ws/demo-harness") / "a.md").unlink()
@@ -893,12 +824,10 @@ def test_deletions_cross_only_with_prune(client, who, hub_db, tmp_path, monkeypa
     assert names(client, who["bob"]) == ["b.md", "c.md"]
     assert one.run("pull").counts["pulled"] == 0 and not (one.dir("ws/demo-harness") / "a.md").exists()
 
-    waiting = two.run("pull")  # without --prune the other machine keeps its copy, and says so
+    waiting = two.run("pull")
     assert waiting.counts["kept_here"] == 1 and (two.dir("ws/demo-harness") / "a.md").exists()
-    assert two.run("push").counts["unchanged"] == 3  # the copy the hub deleted is unchanged: not pushed back
+    assert two.run("push").counts["unchanged"] == 3
 
-    # c.md goes on the hub too, after two changed its copy. The SessionStart hook's pull (keep_changed) deletes
-    # the unchanged a.md with its MEMORY.md line and leaves the changed c.md and its line as they are.
     (one.dir("ws/demo-harness") / "c.md").unlink()
     assert one.run("push", prune=True).counts["deleted"] == 1
     changed = two.write("ws/demo-harness", "c.md", typed("project", "changed on two"))
@@ -907,7 +836,7 @@ def test_deletions_cross_only_with_prune(client, who, hub_db, tmp_path, monkeypa
     assert not hook.conflicts and changed.read_text(encoding="utf-8") == typed("project", "changed on two")
     index = (two.dir("ws/demo-harness") / INDEX).read_text(encoding="utf-8")
     assert "](a.md)" not in index and "](b.md)" in index and "](c.md)" in index
-    assert two.run("pull", prune=True).counts["conflicts"] == 1  # a plain --prune still keeps it as a conflict copy
+    assert two.run("pull", prune=True).counts["conflicts"] == 1
     assert "](c.md)" not in (two.dir("ws/demo-harness") / INDEX).read_text(encoding="utf-8")
     assert two.files() == one.files()
 
@@ -921,7 +850,6 @@ def test_a_project_memory_never_falls_back_to_personal_and_a_personal_one_never_
     laptop.run("push")
     assert memory_rows(hub_db, "scope", "location") == [("project", "app")]
 
-    # The project's repo moves elsewhere in the registry: this directory is no longer the project's here.
     registry = laptop.home / ".claude" / "harness" / "registry.json"
     registry.parent.mkdir(parents=True)
     cluster = {
@@ -936,7 +864,6 @@ def test_a_project_memory_never_falls_back_to_personal_and_a_personal_one_never_
     assert memory_rows(hub_db, "scope", "body") == [("project", typed("project"))]
     registry.unlink()
 
-    # A personal memory whose directory belongs to the project on this machine is not pulled into it.
     personal = {"scope": "personal", "location": "ws-app", "name": "p.md", "type": "user", "body": "personal"}
     assert client.put("/v1/memories", json=personal, headers=who["alice"]).status_code == 200
     pulled = laptop.run("pull")
@@ -944,7 +871,6 @@ def test_a_project_memory_never_falls_back_to_personal_and_a_personal_one_never_
 
 
 def grant(client, who, project: str, body: dict, level: str = "internal") -> None:
-    """Register ``project`` as ``body`` and make alice a writer of it up to ``level``."""
     admin = who[live.ADMIN]
     assert client.put(f"/v1/projects/{project}", json=body, headers=admin).status_code == 200
     access = {"role": "writer", "max_level": level}
@@ -952,7 +878,6 @@ def grant(client, who, project: str, body: dict, level: str = "internal") -> Non
 
 
 def project_memories(db) -> list[tuple]:
-    """The project, location and body of every project memory, in id order."""
     from sqlalchemy import select
 
     from evo_agents.hub.tables import core as tables
@@ -978,7 +903,6 @@ def test_a_harness_root_another_project_lists_as_a_repo_syncs_with_its_own_proje
     assert pushed.counts["created"] == 1 and not pushed.errors
     assert project_memories(hub_db) == [("demo", "harness", typed("project", "harness notes"))]
 
-    # A memory of seams at its repo demo-harness has no directory here: the directory is demo's.
     assert put(client, who["alice"], project="seams", location="demo-harness", name="s.md").status_code == 200
     pulled = laptop.run("pull")
     assert pulled.counts["no_directory"] == 1 and not (laptop.dir("ws/demo-harness") / "s.md").exists()
@@ -1010,21 +934,19 @@ def test_a_repo_of_two_projects_syncs_once_a_binding_chooses_and_a_memory_never_
     assert [e for e in refused.errors if "a repo of projects demo, vault at once" in e and "kg bind --project" in e]
     assert counts(hub_db)["memories"] == 0
 
-    bound = laptop.home / ".evo" / "kg" / "bound.json"  # as `evo-agents kg bind` writes it
+    bound = laptop.home / ".evo" / "kg" / "bound.json"
     bound.parent.mkdir(parents=True)
     shared = str((laptop.home / "ws" / "shared").resolve())
     bound.write_text(json.dumps({shared: {"project": "vault", "harness_root": "/elsewhere"}}), encoding="utf-8")
     assert laptop.run("push").counts["created"] == 1
     assert project_memories(hub_db) == [("vault", "shared", typed("project", "customer notes"))]
 
-    # Bound to demo now: the memory synced with vault does not follow the directory into demo.
     bound.write_text(json.dumps({shared: {"project": "demo"}}), encoding="utf-8")
     path.write_text(typed("project", "changed"), encoding="utf-8")
     held = laptop.run("push")
     assert [e for e in held.errors if "never moves between projects by itself" in e]
     assert held.counts["created"] == held.counts["updated"] == held.counts["moved"] == 0
     assert project_memories(hub_db) == [("vault", "shared", typed("project", "customer notes"))]
-    # A new file goes to the project the binding chose.
     laptop.write("ws/shared", "t.md", typed("project", "internal notes"))
     assert laptop.run("push").counts["created"] == 1
     assert project_memories(hub_db)[-1] == ("demo", "shared", typed("project", "internal notes"))
@@ -1053,8 +975,8 @@ def test_a_failed_write_leaves_the_file_whole_and_the_state_of_what_was_done(cli
         two.run("pull")
     monkeypatch.setattr(hub_client.os, "replace", replace)
     assert (two.dir("ws/demo-harness") / "a.md").read_bytes() == before
-    assert sorted(p.name for p in two.dir("ws/demo-harness").iterdir()) == [INDEX, "a.md"]  # no temporary file
-    assert two.run("pull").counts["updated"] == 1  # the state still says what was synced, so it picks up again
+    assert sorted(p.name for p in two.dir("ws/demo-harness").iterdir()) == [INDEX, "a.md"]
+    assert two.run("pull").counts["updated"] == 1
     assert (two.dir("ws/demo-harness") / "a.md").read_text(encoding="utf-8") == typed("project", "second")
 
 
@@ -1068,17 +990,16 @@ def test_a_type_or_place_change_moves_a_memory_and_a_shared_copy_goes_only_with_
     path.write_text(typed("user", "now mine alone"), encoding="utf-8")
     held = laptop.run("push")
     assert held.counts["held"] == 1 and any("push --prune` moves it" in n for n in held.notes)
-    assert names(client, who["bob"]) == ["x.md"]  # members still see the shared copy, nothing moved
+    assert names(client, who["bob"]) == ["x.md"]
     moved = laptop.run("push", prune=True)
     assert (moved.counts["created"], moved.counts["moved"]) == (1, 1)
     assert names(client, who["bob"]) == [] and names(client, who["alice"]) == ["x.md"]
     assert memory_rows(hub_db, "type", "deleted") == [("project", True), ("user", False)]
 
-    path.write_text(typed("reference", "shared again"), encoding="utf-8")  # a private copy moves without --prune
+    path.write_text(typed("reference", "shared again"), encoding="utf-8")
     assert laptop.run("push").counts["moved"] == 1
     assert names(client, who["bob"]) == ["x.md"]
 
-    # A directory that was personal becomes the project's: its memories move, the personal copies go.
     notes = laptop.write("ws/later", "n.md", typed("project", "personal until the repo is registered"))
     laptop.run("push")
     assert memory_rows(hub_db, "scope", "location", name="n.md") == [("personal", "ws-later")]
@@ -1126,7 +1047,7 @@ def test_one_sync_at_a_time_and_a_state_file_it_cannot_read_stops_it(tmp_path, o
         with pytest.raises(HubError, match="held .*memory.lock for 0.3s"):
             with hub_memory.sync_lock(directory, timeout=0.3):
                 pass
-    with hub_memory.sync_lock(directory, timeout=0.3):  # released
+    with hub_memory.sync_lock(directory, timeout=0.3):
         pass
 
     state = directory / "memory-state.json"
@@ -1137,9 +1058,6 @@ def test_one_sync_at_a_time_and_a_state_file_it_cannot_read_stops_it(tmp_path, o
         assert state.read_text(encoding="utf-8") == broken
 
 
-# The CLI against `hub serve`
-
-
 def sign_in(home: Path, url: str, login: str, token: str) -> None:
     directory = home / ".evo" / "hub"
     directory.mkdir(parents=True)
@@ -1148,7 +1066,6 @@ def sign_in(home: Path, url: str, login: str, token: str) -> None:
 
 
 def memory_cli(args: list[str], home: Path, cwd: Path | None = None) -> subprocess.CompletedProcess:
-    """``evo-agents hub memory ARGS`` as the person whose home is ``home``, in ``cwd`` (default: the home)."""
     env = pg.clean_env(HOME=str(home), CLAUDE_CONFIG_DIR=str(home / ".claude"))
     command = [sys.executable, "-m", "evo_agents", "hub", "memory", *args]
     return subprocess.run(command, env=env, capture_output=True, text=True, timeout=120, cwd=cwd or home)
@@ -1156,7 +1073,6 @@ def memory_cli(args: list[str], home: Path, cwd: Path | None = None) -> subproce
 
 @pytest.fixture
 def team(hub_db, tmp_path):
-    """``hub serve`` with project demo; alice on two machines, bob on one, each signed in with a token of their own."""
     with live.running_hub(hub_db, tmp_path, EVO_HUB_ADMINS=live.ADMIN) as served:
         admin = Hub(served.url, live.insert_token(hub_db, live.ADMIN))
         admin.call("PUT", "/v1/projects/demo", PROJECT)
@@ -1215,7 +1131,6 @@ def test_two_homes_converge_to_the_same_content(team, hub_db):
     index = (memory_dir(desktop, "ws/demo-harness") / INDEX).read_text(encoding="utf-8")
     assert "- [project memory](project.md) — about project" in index and "(user.md)" in index
 
-    # Changes on the desktop: an edit, a new file, a deletion that is pruned.
     (memory_dir(desktop, "ws/demo-harness") / "project.md").write_text(typed("project", "edited"), encoding="utf-8")
     write(desktop, "ws/demo-harness", "new.md", typed("project", "from the desktop"))
     (memory_dir(desktop, "ws/demo-harness") / "reference.md").unlink()
@@ -1226,7 +1141,6 @@ def test_two_homes_converge_to_the_same_content(team, hub_db):
     held = (memory_dir(laptop, "ws/demo-harness") / INDEX).read_text(encoding="utf-8")
     assert held.startswith("- [Project](project.md) — written by hand\n") and "(new.md)" in held
 
-    # Another member converges on what members share, and never gets alice's user and feedback memories.
     ok(memory_cli(["pull", "--all"], bob))
     shared = {key: data for key, data in files_of(laptop).items() if key[1] in ("project.md", "new.md", "app.md")}
     assert files_of(bob) == shared
@@ -1246,21 +1160,19 @@ def test_a_conflict_keeps_both_versions(team):
     ok(memory_cli(["push", "--all"], laptop))
     ok(memory_cli(["pull", "--all"], desktop))
 
-    # Both machines change plan.md; the laptop pushes first.
     (memory_dir(laptop, harness) / "plan.md").write_text(typed("project", "laptop's"), encoding="utf-8")
     session = laptop / "ws" / "demo-harness"
     session.mkdir(parents=True)
-    ok(memory_cli(["push", "--quiet"], laptop, cwd=session))  # as the Stop hook runs it, in the session's directory
+    ok(memory_cli(["push", "--quiet"], laptop, cwd=session))
     (memory_dir(desktop, harness) / "plan.md").write_text(typed("project", "desktop's"), encoding="utf-8")
     pushed = ok(memory_cli(["push", "--all"], desktop))
     copy = memory_dir(desktop, harness) / f"plan.conflict-{host_tag()}.md"
     assert f"conflict: {memory_dir(desktop, harness) / 'plan.md'}" in pushed.stderr and str(copy) in pushed.stderr
     assert (memory_dir(desktop, harness) / "plan.md").read_text(encoding="utf-8") == typed("project", "laptop's")
     assert copy.read_text(encoding="utf-8") == typed("project", "desktop's")
-    again = ok(memory_cli(["push", "--all"], desktop))  # the copy waits for a person and is never pushed
+    again = ok(memory_cli(["push", "--all"], desktop))
     assert "conflict copies wait" in again.stdout and "new" not in again.stdout
 
-    # A pull finds ref.md changed both here and on the hub.
     (memory_dir(laptop, harness) / "ref.md").write_text(typed("reference", "laptop's"), encoding="utf-8")
     ok(memory_cli(["push", "--all"], laptop))
     (memory_dir(desktop, harness) / "ref.md").write_text(typed("reference", "desktop's"), encoding="utf-8")
@@ -1270,7 +1182,7 @@ def test_a_conflict_keeps_both_versions(team):
     assert conflict["file"] == str(memory_dir(desktop, harness) / "ref.md")
     assert (memory_dir(desktop, harness) / "ref.md").read_text(encoding="utf-8") == typed("reference", "laptop's")
     assert Path(conflict["copy"]).read_text(encoding="utf-8") == typed("reference", "desktop's")
-    assert files_of(desktop) == files_of(laptop)  # both machines hold the hub's versions under the names
+    assert files_of(desktop) == files_of(laptop)
 
 
 @needs_pg

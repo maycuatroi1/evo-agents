@@ -10,8 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def results(conn: AsyncConnection, item_ids: list[int]) -> list:
-    """The results of the criteria of the use cases ``item_ids``, oldest first, each with the item's id, the number of
-    the version it was recorded on and the login of whoever recorded it."""
     if not item_ids:
         return []
     r, v, u = tables.srs.acceptance_results, tables.srs.versions, tables.users
@@ -44,16 +42,12 @@ async def insert_result(conn: AsyncConnection, values: dict) -> int:
 
 
 async def output(conn: AsyncConnection, project_id: int, output_id: int):
-    """(id, name, sha256, run_id) of output ``output_id`` of a run of project ``project_id``; None when it has none
-    such."""
     o = tables.run_outputs
     query = select(o.c.id, o.c.name, o.c.sha256, o.c.run_id).where(o.c.id == output_id, o.c.project_id == project_id)
     return (await conn.execute(query)).first()
 
 
 async def run_output(conn: AsyncConnection, project_id: int, run_id: int, name: str):
-    """(id, name, sha256, run_id) of the newest output ``name`` of run ``run_id`` of project ``project_id``; None when
-    it has none such."""
     o = tables.run_outputs
     query = (
         select(o.c.id, o.c.name, o.c.sha256, o.c.run_id)
@@ -65,8 +59,6 @@ async def run_output(conn: AsyncConnection, project_id: int, run_id: int, name: 
 
 
 async def attachment(conn: AsyncConnection, user_id: int, attachment_id: int):
-    """(name, sha256) of file ``attachment_id`` of the blob store, uploaded by member ``user_id``; None when there is
-    none such."""
     a = tables.attachments
     query = select(a.c.name, a.c.sha256).where(a.c.id == attachment_id, a.c.uploaded_by == user_id)
     return (await conn.execute(query)).first()

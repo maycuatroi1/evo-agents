@@ -1,6 +1,3 @@
-"""kg_context's budgeted subgraph (``evo_agents.kg.context_pack``): the greedy of marginal gain per cost, the best
-single item beside it, soft hub penalty on bridges, and the discount of what a session was already given."""
-
 import math
 
 from evo_agents.kg import context_pack as cp
@@ -23,7 +20,7 @@ def test_greedy_takes_the_best_gain_per_cost_and_keeps_within_budget():
 
 def test_the_best_single_item_beats_a_greedy_of_crumbs():
     items = [cp.Item("big", 100, 50.0), cp.Item("tiny", 1, 1.0)]
-    assert cp.pack_subgraph(items, 100) == ["big"]  # density picks tiny first; the single item is worth more
+    assert cp.pack_subgraph(items, 100) == ["big"]
 
 
 def test_facet_coverage_is_submodular_so_a_second_node_of_one_facet_adds_less():
@@ -32,9 +29,9 @@ def test_facet_coverage_is_submodular_so_a_second_node_of_one_facet_adds_less():
     objective = cp.Objective()
     first = objective.add(a)
     assert objective.gain(b) < first
-    assert objective.gain(b) == objective.gain(b)  # gains do not move while the set does not
+    assert objective.gain(b) == objective.gain(b)
     c = cp.Item("c", 1, 0.0, frozenset({"g"}))
-    assert objective.gain(c) == first  # another facet is as new as the first was
+    assert objective.gain(c) == first
 
 
 def test_greedy_is_within_the_bound_of_the_best_set_by_brute_force():
@@ -80,8 +77,8 @@ def test_a_bridge_goes_around_a_hub_when_a_cheap_path_exists_and_through_it_when
     edges["m"] = ["s1"]
     edges["s2"] = ["hub"]
     nodes, _ = cp.bridge(["s1", "s2"], near, degree.get, 20.0)
-    assert nodes == ["hub"]  # no other way joins them: a hub is dear, not forbidden
-    assert cp.bridge(["s1", "s2"], near, degree.get, 3.0) == ([], [])  # the prize is not worth a path that dear
+    assert nodes == ["hub"]
+    assert cp.bridge(["s1", "s2"], near, degree.get, 3.0) == ([], [])
 
 
 def test_step_cost_is_the_log_of_two_plus_degree():
@@ -94,11 +91,11 @@ def test_kg_context_gives_other_nodes_the_second_time_in_a_session_but_the_same_
     args = {"query": "search", "budget_tokens": 700, "hops": 3}
     first = session.call("kg_context", args)["structuredContent"]
     retry = session.call("kg_context", args)["structuredContent"]
-    assert retry == first  # the same request again reads what it read
+    assert retry == first
     other = session.call("kg_context", {**args, "budget_tokens": 800})["structuredContent"]
     named = {n["id"] for n in first["nodes"]} - set(first["seeds"])
     again = {n["id"] for n in other["nodes"]} - set(other["seeds"])
-    assert named and again - named  # nodes already given give way to new ones
+    assert named and again - named
 
 
 def test_kg_context_stays_within_its_budget_and_connects_the_seeds(tmp_path, kg_env):

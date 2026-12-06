@@ -2,10 +2,6 @@
 
 import "./globals.css";
 
-/**
- * The last resort when the root layout itself fails: no providers, no translations, so both languages inline,
- * English first as everywhere else.
- */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <html lang="en">

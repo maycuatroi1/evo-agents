@@ -24,7 +24,7 @@ from pathlib import Path
 
 IGNORE_FILE = Path(__file__).resolve().parents[1] / ".github/audit-ignore.txt"
 ID = re.compile(r"^(GHSA(-[0-9a-z]{4}){3}|PYSEC-\d{4}-\d+|CVE-\d{4}-\d+)$")
-FAILS = {"critical"}  # the web's levels that stop a release; high and below are annotations
+FAILS = {"critical"}
 
 
 @dataclass(frozen=True)
@@ -36,7 +36,6 @@ class Entry:
 
 
 def read_ignores(path: Path, today: dt.date) -> tuple[list[Entry], list[str]]:
-    """The entries of the ignore file and the problems of its lines (each a workflow command)."""
     entries, problems = [], []
     if not path.exists():
         return entries, problems
@@ -64,7 +63,6 @@ def read_ignores(path: Path, today: dt.date) -> tuple[list[Entry], list[str]]:
 
 
 def web(report: dict, ignored: set[str], annotate_only: bool) -> int:
-    """The advisories of a `pnpm audit --json` report: exit 1 on a critical one the ignore file does not hold."""
     if "advisories" not in report:
         print(f"::error::pnpm audit gave no advisories: {json.dumps(report)[:500]}")
         return 1
@@ -78,7 +76,7 @@ def web(report: dict, ignored: set[str], annotate_only: bool) -> int:
         if ghsa in ignored:
             print(f"::notice title=web advisory ignored::{text}")
         elif severity in FAILS and annotate_only:
-            continue  # the gate's own step reports it
+            continue
         elif severity in FAILS:
             print(f"::error title=web advisory::{text}")
             failed = 1

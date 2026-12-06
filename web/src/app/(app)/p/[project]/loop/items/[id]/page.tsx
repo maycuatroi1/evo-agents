@@ -23,7 +23,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("meta", { project, id }) };
 }
 
-/** One work item of a project's Loop with its chain, read on the server. */
 export default async function LoopItemPage({ params }: Props) {
   const { project, id } = await names(params);
   const t = await getTranslations("states");

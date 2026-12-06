@@ -42,7 +42,7 @@ class SelfManagedIn(BaseModel):
     )
 
 
-class ProjectInstallIn(StrictModel):  # no trust_publisher: the hub keeps no trust of a project's install
+class ProjectInstallIn(StrictModel):
     repo: Annotated[str, Field(pattern=f"^{REPO.pattern}$", description="OWNER/REPO of a trusted owner")]
     tag: Annotated[str | None, Field(pattern=TAG)] = Field(
         None, description="the release's tag; the latest if left out"

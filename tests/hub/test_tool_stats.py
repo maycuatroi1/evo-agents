@@ -1,11 +1,3 @@
-"""The tool figures of runs on the hub (``evo_agents.hub.server.runs.routes.tool_stats``): written when a run ends, kept after the
-daily pruning deletes its events, read through the REST API and the MCP tool run_tool_stats.
-
-The checks step 2 of the curator-agent plan names for criterion a3: when a run ends the hub writes, per tool, the
-calls, the failed calls and the time they took; they are still there once hub.prune_run_events deleted the run's
-events; the API and MCP give them per run and per tool and runtime over the last days. Around them: events that arrive
-after the end, a run the reaper ends, a run that ended before schema 0013, and who may read them."""
-
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -45,8 +37,6 @@ EDIT = {"gen_ai.tool.name": "Edit", "calls": 1, "errors": 0, "duration_ms": 0}
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github):
-    """test_runs' members of project evo-agents, a reader up to public, owner's worker mac-mini; /mcp answers
-    https://hub.test."""
     config = live.hub_config(hub_db, tmp_path, github, public_url="https://hub.test")
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         headers = members(client, github)
@@ -68,7 +58,6 @@ def started_run(hub, step: int = 2) -> int:
 
 
 def tool_events(start: datetime, first_seq: int = 1) -> list[dict]:
-    """Two Bash calls (one fails), a Read that fails, an Edit that never finishes, and a message in between."""
     timeline = [
         (0, "tool_call", {"toolCallId": "c1", "title": "Bash", "kind": "execute", "status": "pending"}),
         (1.5, "tool_call_update", {"toolCallId": "c1", "status": "completed"}),
@@ -134,7 +123,6 @@ def test_tool_stats_are_written_when_a_run_ends_and_outlive_its_events(hub):
     assert (shown["run_id"], shown["runtime"], shown["state"]) == (run_id, "claude-code", "failed")
     assert shown["tools"] == [BASH, EDIT, READ]
 
-    # The spool's last event after the end: the Edit finished; the figures take it in.
     late = {"toolCallId": "c4", "status": "completed"}
     finished = {"seq": 9, "at": (start + timedelta(seconds=4.75)).isoformat(), "kind": "tool_call_update", "body": late}
     send(hub, run_id, [finished])
@@ -148,11 +136,11 @@ def test_tool_stats_are_written_when_a_run_ends_and_outlive_its_events(hub):
     assert of_project(hub, plan_id="another-plan") == {**summed, "runs": 0, "tools": []}
 
     set_run(hub.db, run_id, finished_at=func.now() - timedelta(days=31))
-    assert prune(hub)["deleted"] == 13  # the worker's 9, the hub's 3 state events and its failure_cause_inferred note
+    assert prune(hub)["deleted"] == 13
     assert events_left(hub, run_id) == 0
     assert per_run(hub, run_id)["tools"] == [BASH, {**EDIT, "duration_ms": 750}, READ], "kept after the pruning"
-    assert of_project(hub, days=32)["tools"][0]["calls"] == 2  # 31 days ago is the 32nd day back, today included
-    assert of_project(hub)["runs"] == 0  # ended 31 days ago, out of the last 7
+    assert of_project(hub, days=32)["tools"][0]["calls"] == 2
+    assert of_project(hub)["runs"] == 0
 
 
 def test_a_run_that_ended_before_0013_gets_its_tool_stats_before_its_events_are_pruned(hub):
@@ -160,7 +148,7 @@ def test_a_run_that_ended_before_0013_gets_its_tool_stats_before_its_events_are_
     send(hub, run_id, tool_events(datetime.now(UTC) - timedelta(hours=1)))
     moved(hub.client, hub.worker, run_id, "cancelled")
     s = tables.run_tool_stats
-    sql(hub.db, delete(s).where(s.c.run_id == run_id))  # as a run that ended before the hub wrote them
+    sql(hub.db, delete(s).where(s.c.run_id == run_id))
     set_run(hub.db, run_id, finished_at=func.now() - timedelta(days=31))
     prune(hub)
     assert events_left(hub, run_id) == 0
@@ -181,11 +169,11 @@ def test_reading_tool_stats_follows_the_label_of_the_run_s_plan(hub):
     send(hub, run_id, tool_events(datetime.now(UTC) - timedelta(hours=1)))
     moved(hub.client, hub.worker, run_id, "failed", error="the tests fail")
     assert per_run(hub, run_id, "owner")["tools"] == [BASH, EDIT, READ]
-    assert of_run(hub, run_id, "public").status_code == 404  # the plan is internal; the grant reaches public
+    assert of_run(hub, run_id, "public").status_code == 404
     assert of_project(hub, "public") == {**of_project(hub), "runs": 0, "tools": []}
     assert of_run(hub, run_id, "reader", **{"X-Evo-Sink": "undeclared@sink"}).status_code == 404
     assert of_run(hub, run_id, "stranger").status_code == 404
-    assert of_run(hub, run_id, "admin").status_code == 403  # a hub admin without a grant reads no run
+    assert of_run(hub, run_id, "admin").status_code == 403
     assert of_run(hub, run_id + 100).status_code == 404
 
 
@@ -225,8 +213,6 @@ def test_the_mcp_tool_run_tool_stats_answers_for_a_run_and_for_the_last_days(hub
 
 
 def skill_events(start: datetime, first_seq: int = 1) -> list[dict]:
-    """Three calls of the Skill tool, as Claude Code's adapter sends them (the input as rawInput): execute-plan twice,
-    a skill that does not exist once, which fails."""
     timeline = []
     for n, skill, status in (
         (1, "execute-plan", "completed"),

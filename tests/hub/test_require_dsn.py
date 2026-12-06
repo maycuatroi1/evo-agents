@@ -1,7 +1,3 @@
-"""EVO_HUB_TEST_REQUIRE_DSN, which CI's Linux jobs set: there a hub test fails rather than skips when EVO_HUB_TEST_DSN
-is missing, so a run whose Postgres went missing cannot pass with its hub tests skipped (tests/hub/pg.py). Each case
-runs pytest on a hub test module in a process of its own, without the database."""
-
 import os
 import subprocess
 import sys
@@ -13,7 +9,7 @@ from tests.hub import pg
 
 ROOT = Path(__file__).resolve().parents[2]
 
-MODULE = "tests/hub/test_guard.py"  # skips at module level without the database
+MODULE = "tests/hub/test_guard.py"
 
 
 def run_pytest(**env: str) -> subprocess.CompletedProcess:
@@ -36,6 +32,5 @@ def test_missing_db_fails():
 
 def test_missing_db_skips_without_require():
     done = run_pytest()
-    # the module skips as a whole, so pytest collects no test
     assert done.returncode in (pytest.ExitCode.OK, pytest.ExitCode.NO_TESTS_COLLECTED), done.stdout + done.stderr
     assert "skipped" in done.stdout

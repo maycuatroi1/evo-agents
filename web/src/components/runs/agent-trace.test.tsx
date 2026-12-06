@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -41,7 +40,6 @@ describe("AgentTrace", () => {
     const groups = within(log).getAllByTestId("trace-group");
     expect(groups[0]).toHaveAttribute("data-intent", "explore");
 
-    // The failed call shows open under its group's row, which counts it; the others fold into their group.
     expect(within(groups[0]).getByTestId("trace-group-title")).toHaveTextContent("1 lỗi");
     const failed = within(groups[0]).getByTestId("trace-tool");
     expect(failed).toHaveAttribute("open");
@@ -51,7 +49,6 @@ describe("AgentTrace", () => {
     expect(within(failed).getByTestId("trace-tool-output")).toHaveTextContent("No such file or directory");
     expect(within(failed).getByTestId("trace-duration")).toHaveTextContent("1,4 giây");
 
-    // A group opens on its row, a line per call; a line opens on what the call printed.
     const run = groups.find((group) => group.getAttribute("data-intent") === "run" && group.textContent?.includes("selftest.txt"))!;
     expect(within(run).queryAllByTestId("trace-tool")).toHaveLength(0);
     const user = userEvent.setup();
@@ -62,8 +59,6 @@ describe("AgentTrace", () => {
     expect(line).toHaveAttribute("open");
     expect(within(line).getByTestId("trace-tool-output")).toHaveTextContent("(Bash completed with no output)");
 
-    // The runtime's events no adapter reads are left to the Raw log behind one line; the agent's words are shown, moves
-    // are said.
     expect(within(log).queryByTestId("trace-raw")).toBeNull();
     expect(within(log).getByTestId("trace-raw-left")).toHaveTextContent("Raw log");
     expect(within(log).getAllByTestId("trace-message").map((node) => node.textContent)).toEqual(["STARTED", expect.stringContaining("selftest.txt")]);
@@ -199,7 +194,6 @@ describe("AgentTrace", () => {
       ev("agent_message_chunk", text("Chia việc cho hai sub-agent."), 0),
       ev("tool_call", { toolCallId: "toolu_s2", title: "Agent", kind: "other", rawInput: { description: "Step 2", subagent_type: "plan-step", prompt: "plan: org-chart\nstep: 2\nRun the step." } }, 1),
       ev("tool_call", { toolCallId: "toolu_s3", title: "Agent", kind: "other", rawInput: { description: "Step 3", subagent_type: "plan-step", run_in_background: true, prompt: "plan: org-chart\nstep: 3" } }, 2),
-      // The subagents' own words and calls: in their profiles, not in the main agent's trace.
       ev("agent_message_chunk", { ...text("SUBAGENT WORDS"), ...meta("toolu_s2") }, 3),
       ev("tool_call", { toolCallId: "c9", title: "Bash", kind: "execute", rawInput: { command: "uv run pytest -q" }, ...meta("toolu_s2") }, 4),
       ev("tool_call_update", { toolCallId: "c9", status: "completed", content: out("12 passed"), ...meta("toolu_s2") }, 5),
@@ -219,7 +213,6 @@ describe("AgentTrace", () => {
     expect(within(agents[0]).getByTestId("trace-delegation-name")).toHaveTextContent("Step 2");
     expect(agents[0]).toHaveTextContent("plan-step");
     expect(within(agents[0]).getByTestId("trace-delegation-brief")).toHaveTextContent("plan: org-chart step: 2 Run the step.");
-    // Its report without the runtime's trailer; the one still at work says so.
     expect(agents[0]).toHaveAttribute("data-status", "completed");
     expect(within(agents[0]).getByTestId("trace-delegation-outcome")).toHaveTextContent("step: 2 result: pass");
     expect(within(agents[0]).getByTestId("trace-delegation-outcome")).not.toHaveTextContent("agentId");
@@ -238,7 +231,6 @@ describe("AgentTrace", () => {
       ev("tool_call", { toolCallId: "c2", title: "Bash", kind: "execute", rawInput: { command: "ls -la" }, _meta: { parentToolCallId: "toolu_x" } }, 3),
     ];
     const { unmount } = show(events);
-    // No id: the call stays in the main agent's trace, next to the delegation card of the call that started a subagent.
     expect(screen.getAllByTestId("trace-delegation")).toHaveLength(1);
     expect(screen.getAllByTestId("trace-group")).toHaveLength(1);
     expect(screen.getByRole("log")).toHaveTextContent("ls");

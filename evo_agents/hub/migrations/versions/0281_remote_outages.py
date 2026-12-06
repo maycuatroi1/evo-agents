@@ -1,22 +1,4 @@
-"""The outages of Git remotes.
-
-Revision ID: 0281
-Revises: 0280
-Create Date: 2026-12-03
-
-Plan runs-survive-bad-machines, step 1. The names below are copies of ``evo_agents.hub.tables.areas.workers`` as of this
-revision, never imports, so a later change to them takes a new revision.
-
-remote_outages holds one row an outage of a Git remote: ``host``, the host of the remote (git.northwind.test);
-``kind``, what failed (tls, dns, route, timeout, refused, other); ``error``, the line of the failure with its secrets
-masked, cut to 500 characters; ``since``, when the hub opened it; ``last_probe_at`` and ``probe_error``, when a worker
-last probed the host and what that probe said, NULL before the first probe or after one that passed; ``notified_at``,
-when the hub sent the notice of the outage; ``ended_at``, when the remote came back, NULL while the outage is open. A
-host has at most one open outage (``remote_outages_open_key``). The table starts empty and no column of another table
-changes.
-
-Going back drops the indexes, then the table.
-"""
+"""The outages of Git remotes."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -34,7 +16,7 @@ KINDS = (
     "timeout",
     "refused",
     "other",
-)  # evo_agents.hub.tables.areas.workers.REMOTE_OUTAGE_KINDS
+)
 OPEN_KEY = f"{TABLE}_open_key"
 ENDED_INDEX = f"{TABLE}_ended_at_idx"
 

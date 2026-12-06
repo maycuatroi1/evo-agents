@@ -14,15 +14,8 @@ import { cardName, type ProviderCardData } from "./provider-cards";
 import { ProviderMark } from "./provider-mark";
 import { hostOf } from "./provider-model";
 
-/** How many model names a card shows before "and N more". */
 const MODELS_SHOWN = 12;
 
-/**
- * One provider of the Providers tab: its mark, its name, the host of its base URL and its API format, how many keys
- * it has, then its keys as a table (each with its state, weight and priority, runs, cost, holder and actions; a Claude
- * account with its usage bars and Renew token), then the models its keys serve. Claude is a card like any other: it
- * signs in on the worker, so it has no host, and its runs take Claude Code's models.
- */
 export function ProviderCard({
   card,
   shared,

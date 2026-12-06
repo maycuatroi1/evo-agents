@@ -11,7 +11,6 @@ type Routed = NonNullable<Run["routing"]>;
 
 const percent = (share: number | undefined) => (share === undefined ? null : Math.round(Math.max(0, Math.min(1, share)) * 100));
 
-/** Who rated the run: a rule of the hub (plan, rule or role), the worker's scorer, or nobody (medium by default). */
 function sourceOf(record: Routed): "rules" | "scorer" | "fallback" | "pending" {
   if (record.pending) return "pending";
   if (record.source === "plan" || record.source === "rule" || record.source === "role") return "rules";
@@ -19,11 +18,6 @@ function sourceOf(record: Routed): "rules" | "scorer" | "fallback" | "pending" {
   return "scorer";
 }
 
-/**
- * Why the run got its model under the project's Token strategy (plan token-and-quota-economy): the difficulty and who
- * rated it, the branch the strategy took (the ladder while the subscription has its week to spend, the overflow's
- * cheaper model as a cost step-down), the hub's own reason, a step up after a failed run, and the quota the hub read.
- */
 export function RunRouting({ run }: { run: Run }) {
   const t = useTranslations("runs.detail.routing");
   const record = run.routing;

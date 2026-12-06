@@ -1,9 +1,3 @@
-"""``evo-agents worker pool`` and ``evo-agents worker join --token``, step 1 of the worker-pools plan (criterion a1):
-the owner signed in on one machine creates a pool and a join token with the CLI; machines that are not signed in join
-it with the token from the flag or from EVO_JOIN_TOKEN, each as a worker of its own with its own ``evw_`` token, named
-after the pool and the host (the same host here, so the second takes a suffix), with the pool's labels and pool=<name>;
-the token used up, the next machine is refused as with a wrong code, and the token never reaches the output."""
-
 import json
 import re
 import socket
@@ -26,7 +20,6 @@ from tests.worker.test_daemon import PROJECT, make_stack, wait_until  # noqa: F4
 
 
 def _machine(stack, name: str) -> tuple[dict, object]:
-    """The environment of another machine, with a home of its own and nobody signed in, and its worker's state."""
     home = stack.tmp / name
     home.mkdir()
     return {**stack.env, "HOME": str(home)}, home / ".evo" / "worker"
@@ -64,7 +57,7 @@ def test_the_owner_makes_a_pool_and_machines_join_it_with_one_token(make_stack):
         worker_token = (state / "token").read_text(encoding="utf-8").strip()
         assert worker_token.startswith("evw_")
         names.append(config["name"])
-    assert names == [expected, f"{expected}-2"]  # one host name here: the second machine takes a suffix
+    assert names == [expected, f"{expected}-2"]
     assert (first_state / "token").read_text() != (second_state / "token").read_text()
 
     third_env, third_state = _machine(stack, "third")
@@ -99,9 +92,6 @@ def test_the_owner_makes_a_pool_and_machines_join_it_with_one_token(make_stack):
 
 
 def test_a_pool_nodes_daemon_syncs_the_hubs_skills_with_its_worker_token_and_no_hub_login(make_stack, s3, github):
-    """Step 4 (criterion a5): the daemon of a node that joined with a join token writes the hub's global skills
-    into the skills directory of each runtime installed on the machine when it starts, each with its marker, though
-    nobody signed in to the hub there; its heartbeat names the feature skill_sync."""
     stack = make_stack(**s3.config())
     admin = live.bearer(live.sign_in(stack.client, github, live.ADMIN, 801)["token"])
     bundle = pack(write_skill(stack.tmp / "published", "house-style", "house rules"))
@@ -113,8 +103,8 @@ def test_a_pool_nodes_daemon_syncs_the_hubs_skills_with_its_worker_token_and_no_
     joined = stack.cli("join", "--url", stack.url, "--token", json.loads(issued.stdout)["token"], env=env)
     assert joined.returncode == 0, joined.stderr
     home = state.parents[1]
-    (home / ".claude").mkdir()  # claude-code is installed here
-    assert not (home / ".evo" / "hub" / "token").exists()  # and nobody signed in to the hub
+    (home / ".claude").mkdir()
+    assert not (home / ".evo" / "hub" / "token").exists()
 
     stack.env, owner_env = env, stack.env
     try:

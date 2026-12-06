@@ -1,13 +1,3 @@
-"""Plan runs on the hub: dispatching a whole plan to one worker, the claim of a plan run, the worker reading the plan
-and reporting each step, how a plan run ends, and how it and the runs of single steps exclude each other.
-
-The checks step 3 of the plan-runs-and-decisions plan names, in the pools of the agents (plan agent-dedicated-pools): a
-reader gets 403, and a dispatch that names a worker 422; of two plan runs dispatched at once only one gets in; a step is not dispatched while its plan has a
-plan run, nor a plan run while a step has a run (the tests named exclusive); a worker without a checkout of one of the
-run's repos does not claim it; a step reported done with a verify command that exited other than 0 gets 422; a step
-report from a worker that does not hold the run gets 404; a plan run that fails sets the steps it left in progress back
-to pending."""
-
 import threading
 import time
 
@@ -103,8 +93,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The project and members of test_runs' ``hub``, with the plan fleet pushed by owner: five steps over three repos,
-    two of them done, one in progress elsewhere, and two pending."""
     headers = members(client, github)
     push(client, headers["owner"], plan_body())
     return headers
@@ -131,7 +119,6 @@ def dispatch_steps(client, headers, steps, plan_id: str = PLAN):
 
 
 def fleet_worker(client, headers, name: str, **extra) -> dict:
-    """A worker with a checkout of both repos of the plan run, unless ``extra`` says otherwise."""
     return add_worker(client, headers, name, **{"checkouts": CHECKOUTS, **extra})
 
 
@@ -163,7 +150,6 @@ def ready(client, headers) -> dict:
 
 
 def started(client, hub, name: str = "mac-mini", **dispatch) -> tuple[dict, dict]:
-    """A worker of owner with both checkouts, and a plan run of fleet it claimed and started."""
     worker = fleet_worker(client, hub["owner"], name)
     run = dispatched_plan(client, hub["owner"], **dispatch)
     assert claim(client, worker)["id"] == run["id"]
@@ -172,7 +158,6 @@ def started(client, hub, name: str = "mac-mini", **dispatch) -> tuple[dict, dict
 
 
 def wait_for_lock_waiters(db, count: int, timeout: float = 10.0) -> None:
-    """Return once ``count`` sessions wait for an advisory lock; fail after ``timeout`` seconds."""
     deadline = time.monotonic() + timeout
     query = select(func.count()).select_from(PG_LOCKS).where(PG_LOCKS.c.locktype == "advisory", ~PG_LOCKS.c.granted)
     while sql(db, query)[0][0] < count:
@@ -181,8 +166,6 @@ def wait_for_lock_waiters(db, count: int, timeout: float = 10.0) -> None:
 
 
 def race(client, db, *calls, plan_id: str = PLAN) -> list:
-    """Run ``calls`` at once while the plan's dispatch lock is held, release it once each waits for it, and return
-    their answers in order: whichever gets the lock first, the others see its run."""
     project_id = sql(db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
     key = run_views.plan_lock_key(project_id, plan_id)
     answers = [None] * len(calls)
@@ -202,16 +185,13 @@ def race(client, db, *calls, plan_id: str = PLAN) -> list:
     return answers
 
 
-# Dispatching a plan run
-
-
 def test_a_plan_run_needs_the_writer_role_and_a_dispatch_that_names_a_worker_is_422(client, hub, hub_db):
     for who, status in (("reader", 403), ("admin", 403), ("stranger", 404)):
         response = plan_run(client, hub[who])
         assert response.status_code == status, (who, response.text)
     assert "writer role" in plan_run(client, hub["reader"]).json()["message"]
     mine = fleet_worker(client, hub["owner"], "mac-mini")
-    for worker_id in (mine["id"], 999999):  # the owner's own worker or none at all: the hub places the run
+    for worker_id in (mine["id"], 999999):
         refused = plan_run(client, hub["owner"], worker_id=worker_id)
         assert refused.status_code == 422 and "agent-<handle>" in refused.text, refused.text
     assert count_runs(hub_db) == [(0,)]
@@ -229,7 +209,7 @@ def test_a_plan_run_holds_the_repos_of_the_steps_not_done_with_their_branches(cl
         "step_key": None,
         "repo": None,
         "branch": None,
-        "repos": REPOS,  # evo-cli has no step left to do; agent-skills keeps the branch the plan names
+        "repos": REPOS,
         "title": "Run the fleet",
         "state": "queued",
     }
@@ -266,7 +246,7 @@ def test_a_plan_without_a_pending_step_or_with_a_step_without_a_repo_gets_409(cl
     refused = plan_run(client, hub["owner"], plan_id="quiet")
     assert refused.status_code == 409 and "has no pending step" in refused.json()["message"]
     loose = plan_body("loose")
-    del loose["steps"][2]["repo"]  # step 3, not done, names no repo, and the plan lists three
+    del loose["steps"][2]["repo"]
     push(client, hub["owner"], loose)
     unnamed = plan_run(client, hub["owner"], plan_id="loose")
     assert (
@@ -295,7 +275,6 @@ def test_a_plan_run_needing_a_repo_without_origin_gets_409_naming_it(client, hub
         "register` again; nothing was dispatched"
     )
     assert count_runs(hub_db) == [(0,)]
-    # the repos of the steps done count for nothing: evo-cli, of step 5 alone, may lack its origin
     body["repos"] = [{**repo, "origin": None} if repo["name"] == "evo-cli" else repo for repo in body["repos"]]
     body["repos"] = [
         {**repo, "origin": origin_of(repo["name"])} if repo["name"] == "agent-skills" else repo
@@ -312,12 +291,8 @@ def test_two_plan_runs_dispatched_at_once_give_one_run(client, hub, hub_db):
     loser = next(answer.json() for answer in answers if answer.status_code == 409)
     assert f"plan {PLAN} has plan run #{winner['id']}, queued" in loser["message"]
     assert count_runs(hub_db, tables.runs.c.kind == "plan") == [(1,)]
-    # without the lock in the way, the second still gets 409, from the active run it sees
     again = plan_run(client, hub["owner"])
     assert again.status_code == 409 and f"plan run #{winner['id']}" in again.json()["message"]
-
-
-# A plan run and the runs of its steps exclude each other
 
 
 def test_exclusive_a_step_is_not_dispatched_while_its_plan_has_a_plan_run_and_the_other_way(client, hub, hub_db):
@@ -330,8 +305,8 @@ def test_exclusive_a_step_is_not_dispatched_while_its_plan_has_a_plan_run_and_th
     assert shown["plan_run"] == {"id": run["id"], "state": "queued", "dispatched_by": OWNER}
     steps = {item["key"]: item for item in shown["steps"]}
     assert steps["2"]["ready"] is False and steps["2"]["reason"].startswith(f"plan {PLAN} has plan run #{run['id']}")
-    assert steps["3"]["reason"] == "it waits for step 2 (pending)"  # a reason of its own comes first
-    other_plan = dispatch_steps(client, hub["owner"], [2], plan_id="rollout")  # another plan: no lock in the way
+    assert steps["3"]["reason"] == "it waits for step 2 (pending)"
+    other_plan = dispatch_steps(client, hub["owner"], [2], plan_id="rollout")
     assert other_plan.status_code == 201, other_plan.text
 
     assert control(client, hub["owner"], run["id"], "cancel").json()["state"] == "cancelled"
@@ -361,16 +336,12 @@ def test_exclusive_a_step_dispatch_and_a_plan_run_racing_for_the_lock_never_both
     assert len(active) == 1
 
 
-# The claim
-
-
 def test_a_plan_run_is_claimed_only_by_a_worker_with_a_checkout_of_every_repo(client, hub, hub_db):
     half = fleet_worker(
         client, hub["owner"], "half-box", checkouts={f"{PROJECT}/evo-agents": CHECKOUTS[f"{PROJECT}/evo-agents"]}
     )
     run = dispatched_plan(client, hub["owner"], model="claude-opus-4-1")
     assert claim(client, half) is None and state_of(hub_db, run["id"]) == "queued"
-    # the plan moves on after the dispatch: the claim hands out the plan as the hub holds it now
     revision = held_plan(client, hub["owner"])["revision"]
     patch = {"section": "steps", "step": 4, "updates": {"note": "edited after the dispatch"}, "if_revision": revision}
     assert client.patch(f"/v1/projects/{PROJECT}/plans/{PLAN}", json=patch, headers=hub["owner"]).status_code == 200
@@ -390,9 +361,7 @@ def test_a_plan_run_is_claimed_only_by_a_worker_with_a_checkout_of_every_repo(cl
     current = held_plan(client, hub["owner"])
     assert spec["plan"] == {"revision": revision + 1, "body": current["body"]}
     prompt = spec["prompt"]
-    assert prompt == run_prompts.build_plan_prompt(
-        current["body"], REPOS, autonomy=spec["autonomy"]
-    )  # its card opens it
+    assert prompt == run_prompts.build_plan_prompt(current["body"], REPOS, autonomy=spec["autonomy"])
     assert autonomy_card.without_card(prompt).startswith(
         f"You are running the plan {PLAN} from the evo-agents hub, as one plan run on a worker"
     )
@@ -402,7 +371,6 @@ def test_a_plan_run_is_claimed_only_by_a_worker_with_a_checkout_of_every_repo(cl
 
 
 def on_version(client, worker: dict, agent_version: str) -> dict:
-    """``worker`` after a heartbeat that reports its daemon at ``agent_version``."""
     body = {"runtimes": worker["runtimes"], "checkouts": worker["checkouts"], "agent_version": agent_version}
     response = client.post(
         "/v1/worker/heartbeat", json={**body, "free_slots": 1, "runs": []}, headers=worker["headers"]
@@ -416,7 +384,7 @@ def test_only_a_daemon_that_runs_plan_runs_takes_one(client, hub, hub_db):
     run = dispatched_plan(client, hub["owner"])
     assert claim(client, old) is None and state_of(hub_db, run["id"]) == "queued"
     (step,) = dispatch_steps(client, hub["owner"], [2], plan_id="rollout").json()
-    assert claim(client, old)["id"] == step["id"]  # a run of one step it still takes
+    assert claim(client, old)["id"] == step["id"]
     for version in ("0.4.0", "0.4.1.dev3+g1a2b3c4", "1.0"):
         assert runs.takes_plan_runs(version), version
     for version in ("0.3.9", "dev", "", None):
@@ -426,14 +394,11 @@ def test_only_a_daemon_that_runs_plan_runs_takes_one(client, hub, hub_db):
 
 
 def test_a_worker_that_clones_what_it_lacks_takes_a_run_whatever_its_checkouts(client, hub, hub_db):
-    # an older daemon without a checkout of a repo of the run does not claim it
     bare = fleet_worker(client, hub["owner"], "bare-box", checkouts={})
     run = dispatched_plan(client, hub["owner"])
     assert claim(client, bare) is None and state_of(hub_db, run["id"]) == "queued"
-    # one that clones what it lacks claims it with no checkout at all
     with_features(client, bare, [runs.CLONES_CHECKOUTS])
     assert claim(client, bare)["id"] == run["id"]
-    # and a step of a repo it lacks
     loose = plan_body("loose")
     del loose["steps"][2]["depends_on"]
     push(client, hub["owner"], loose)
@@ -448,7 +413,6 @@ def test_a_repo_another_project_of_the_owner_lists_is_dispatched_with_its_origin
     assert client.put(f"/v1/projects/{PROJECT}", json=body, headers=hub["admin"]).status_code == 200
     refused = plan_run(client, hub["owner"])
     assert refused.status_code == 409 and "needs agent-skills" in refused.json()["message"], refused.text
-    # a second project lists it, on which the owner holds a grant: its origin and path answer for the run
     lab = {**registration(), "repos": [{"name": "agent-skills", "path": "skills", "origin": origin_of("lab-skills")}]}
     lab["harness"] = {"name": "lab", "workspace": "~/ws", "path": "lab-harness"}
     assert client.put("/v1/projects/lab", json=lab, headers=hub["admin"]).status_code == 200
@@ -468,7 +432,6 @@ def test_a_repo_another_project_of_the_owner_lists_is_dispatched_with_its_origin
 
 
 def with_features(client, worker: dict, features: list[str]) -> dict:
-    """``worker`` after a heartbeat whose daemon says it does ``features``."""
     body = {"runtimes": worker["runtimes"], "checkouts": worker["checkouts"], "features": features}
     response = client.post(
         "/v1/worker/heartbeat", json={**body, "free_slots": 1, "runs": []}, headers=worker["headers"]
@@ -500,7 +463,7 @@ def test_a_plan_run_with_a_session_per_step_goes_only_to_a_daemon_that_says_it_r
     spec = claim(client, new)
     assert spec["id"] == run["id"] and spec["session_per_step"] is True
     body = held_plan(client, hub["owner"])["body"]
-    assert spec["prompt"] == run_prompts.build_plan_prompt(body, REPOS, autonomy=spec["autonomy"])  # its card opens it
+    assert spec["prompt"] == run_prompts.build_plan_prompt(body, REPOS, autonomy=spec["autonomy"])
     shown = client.get(f"/v1/projects/{PROJECT}/runs/{run['id']}", headers=hub["reader"]).json()
     assert shown["session_per_step"] is True
     with_features(client, new, [])
@@ -509,7 +472,7 @@ def test_a_plan_run_with_a_session_per_step_goes_only_to_a_daemon_that_says_it_r
 
 def test_a_plans_context_repos_are_read_only_repos_of_its_run_on_a_daemon_that_says_it_reads_them(client, hub, hub_db):
     body = plan_body("designed")
-    body["context_repos"] = ["evo-cli", "agent-skills"]  # agent-skills has a step to do: the run works in it
+    body["context_repos"] = ["evo-cli", "agent-skills"]
     push(client, hub["owner"], body)
     context = {"repo": "evo-cli", "branch": None, "read_only": True}
     every = {**CHECKOUTS, f"{PROJECT}/evo-cli": {"path": "/src/evo-cli", "branch": "main"}}
@@ -546,9 +509,6 @@ def test_a_run_of_one_step_is_still_claimed_by_a_worker_with_its_repo_alone(clie
     )
 
 
-# The worker's side of a plan run
-
-
 def test_the_worker_reads_the_plan_of_the_plan_run_it_holds_and_of_no_other_run(client, hub):
     worker, run = started(client, hub)
     answer = client.get(f"/v1/worker/runs/{run['id']}/plan", headers=worker["headers"])
@@ -567,7 +527,6 @@ def test_the_worker_reads_the_plan_of_the_plan_run_it_holds_and_of_no_other_run(
     assert claim(client, other)["id"] == single["id"]
     one_step = client.get(f"/v1/worker/runs/{single['id']}/plan", headers=other["headers"])
     assert one_step.status_code == 404 and "run of one step" in one_step.json()["message"]
-    # a member's own token is no worker's
     as_member = {**hub["owner"], **PROTOCOL}
     assert client.get(f"/v1/worker/runs/{run['id']}/plan", headers=as_member).status_code == 403
 
@@ -604,7 +563,6 @@ def test_step_reports_write_the_plan_as_the_member_who_dispatched_the_run(client
     assert (resend["status"], resend["revision"], resend["written"]) == ("done", before + 2, False)
     back = step_report(client, worker, run_id, 2, "in_progress")
     assert back.status_code == 409 and "done already" in back.json()["message"]
-    # the repo comes from the plan when the report names none; a step handed back keeps what was done of it
     handed = reported(client, worker, run_id, 3, "pending", evidence="Half of the skill is written.")
     assert (handed["status"], handed["written"]) == ("pending", True)
     third = fleet_step(client, hub["owner"], 3)
@@ -657,7 +615,7 @@ def test_a_step_report_from_a_worker_that_does_not_hold_the_run_gets_404(client,
     one_step = step_report(client, mine, single["id"], 2, "in_progress")
     assert one_step.status_code == 404 and "run of one step" in one_step.json()["message"]
     moved(client, worker, run["id"], "failed", error="the agent stopped")
-    assert step_report(client, worker, run["id"], 2, "in_progress").status_code == 404  # it holds the run no more
+    assert step_report(client, worker, run["id"], 2, "in_progress").status_code == 404
     assert fleet_step(client, hub["owner"], 2)["status"] == "pending"
 
 
@@ -677,13 +635,10 @@ def test_a_step_report_the_plan_cannot_take_gets_its_error_and_keeps_nothing(cli
     assert [row for row in audit_rows(hub_db, "run") if row[0] == "run.step_report"] == []
 
 
-# How a plan run ends
-
-
 def test_a_plan_run_that_fails_sets_the_steps_it_left_in_progress_back_to_pending(client, hub, hub_db):
     worker, run = started(client, hub)
     run_id = run["id"]
-    assert fleet_step(client, hub["owner"], 2)["status"] == "pending"  # starting a plan run writes no step
+    assert fleet_step(client, hub["owner"], 2)["status"] == "pending"
     reported(client, worker, run_id, 2, "in_progress")
     reported(client, worker, run_id, 2, "done", verify=PASSED, commit_sha=SHA)
     reported(client, worker, run_id, 3, "in_progress")
@@ -691,14 +646,12 @@ def test_a_plan_run_that_fails_sets_the_steps_it_left_in_progress_back_to_pendin
     assert failed["state"] == "failed"
     back = fleet_step(client, hub["owner"], 3)
     assert (back["status"], back["note"]) == ("pending", f"run #{run_id} failed: the agent stopped")
-    assert fleet_step(client, hub["owner"], 2)["status"] == "done"  # done is never set back
-    # step 4 was in progress before the run, and the run never reported it: it stays as it was
+    assert fleet_step(client, hub["owner"], 2)["status"] == "done"
     assert {key: fleet_step(client, hub["owner"], 4)[key] for key in ("status", "note")} == {
         "status": "in_progress",
         "note": "elsewhere",
     }
 
-    # a cancelled plan run does the same, with the note of a cancel
     second = dispatched_plan(client, hub["owner"])
     assert claim(client, worker)["id"] == second["id"]
     moved(client, worker, second["id"], "running")
@@ -728,7 +681,7 @@ def test_a_plan_run_ends_done_without_verify_results_and_writes_no_step(client, 
     assert done["evidence"] == (
         f"run #{run_id} on worker mac-mini (claude-code, attempt 1).\nStep 2 is left in progress for the next run."
     )
-    assert held_plan(client, hub["owner"])["revision"] == revision  # the end of a plan run writes no step
+    assert held_plan(client, hub["owner"])["revision"] == revision
     assert fleet_step(client, hub["owner"], 2)["status"] == "in_progress"
     assert moves(hub_db, run_id)[-1][1:] == ("verifying", "done", "worker")
     rerun = control(client, hub["owner"], run_id, "rerun")
@@ -753,7 +706,7 @@ def test_a_lost_plan_run_is_tried_again_as_a_plan_run_and_the_last_attempt_gives
         "state": "queued",
         "timeout_min": 4 * 60,
     }
-    assert fleet_step(client, hub["owner"], 2)["status"] == "in_progress"  # the plan run goes on
+    assert fleet_step(client, hub["owner"], 2)["status"] == "in_progress"
     assert ready(client, hub["reader"])["plan_run"]["id"] == second
     assert claim(client, worker) is None, "the worker that lost it takes it once steady"
     steady(hub_db, worker)
@@ -767,15 +720,12 @@ def test_a_lost_plan_run_is_tried_again_as_a_plan_run_and_the_last_attempt_gives
     expire(hub_db, third)
     assert recover(client) == {"lost": 0, "failed": 1, "cancelled": 0, "parked": 0}
     ((error,),) = of_run(hub_db, third, "error")
-    back = fleet_step(client, hub["owner"], 2)  # reported by the first attempt, given back by the last
+    back = fleet_step(client, hub["owner"], 2)
     assert (back["status"], back["note"]) == ("pending", f"run #{third} failed: {error}")
     assert ready(client, hub["reader"])["plan_run"] is None
 
 
 def test_the_next_attempt_of_a_lost_plan_run_names_its_session_to_the_worker_that_lost_it_alone(client, hub, hub_db):
-    """Attempt 1 started step 2 and was lost; the worker that lost it claims attempt 2, which names attempt 1 and its
-    agent's session for the worker to go on in; attempt 2 is lost too, and another worker takes attempt 3 at once,
-    named nothing: the next attempt is never pinned to the worker that lost the run."""
     worker, run = started(client, hub)
     first = run["id"]
     moved(client, worker, first, "running", session_id="northwind-session-1")
@@ -838,16 +788,14 @@ def test_plan_run_choice_is_the_callers_own_and_keeps_no_as_me_identity_or_accou
     assert {key: saved[key] for key in (*chosen, "session_per_step")} == {**chosen, "session_per_step": True}
     assert plan_run_choice(client, hub["owner"]) == saved
 
-    # no one reads another's: someone-else, a writer, and a reader see the defaults; a reader writes none
     for name in ("other", "reader"):
         assert plan_run_choice(client, hub[name])["saved"] is False
     assert put_choice(client, hub["reader"], runtime="codex").status_code == 403
     assert client.get(CHOICE, headers=hub["stranger"]).status_code == 404
 
-    # as_me, browser identities and an account are never kept: a body naming one is refused, the choice unchanged
     for extra in ({"as_me": True}, {"account": "claude-b"}, {"identities": ["work"]}, {"browser": True}):
         assert put_choice(client, hub["owner"], **extra).status_code == 422, extra
-    assert put_choice(client, hub["owner"], target="system").status_code == 422  # a system target names its system
+    assert put_choice(client, hub["owner"], target="system").status_code == 422
     assert plan_run_choice(client, hub["owner"]) == saved
     assert not {"as_me", "account", "identities", "browser"} & set(tables.plan_run_choices.c.keys())
 
@@ -877,17 +825,14 @@ def test_plan_run_choice_gives_back_the_defaults_of_what_can_no_longer_be_used_a
     usable = {"target": "system", "system": "dev", "agent": "planner", "model": "claude-sonnet-4-5"}
     saved = saved_choice(client, hub["owner"], **usable, runtime="claude-code")
     assert saved["defaulted"] == [] and {key: saved[key] for key in usable} == usable
-    # a model the agent does not allow, a runtime the project does not register
     saved = saved_choice(client, hub["owner"], **{**usable, "model": "gpt-9"}, runtime="acme/fast")
     assert saved["defaulted"] == ["runtime", "model"]
     assert (saved["runtime"], saved["model"], saved["agent"]) == ("any", None, "planner")
 
     saved_choice(client, hub["owner"], **{**usable, "model": "gpt-9"})
-    # the entry agent deleted: the system has none to hand the plan to
     assert client.delete(f"/v1/projects/{PROJECT}/agents/helper", headers=hub["owner"]).status_code == 200
     read = plan_run_choice(client, hub["owner"])
     assert read["defaulted"] == ["system", "model"] and (read["target"], read["system"]) == ("worker", None)
-    # the system and the agent deleted: the default agent allows every model, so the model is kept
     assert client.delete(f"/v1/projects/{PROJECT}/systems/dev", headers=hub["owner"]).status_code == 200
     assert client.delete(f"/v1/projects/{PROJECT}/agents/planner", headers=hub["owner"]).status_code == 200
     read = plan_run_choice(client, hub["owner"])

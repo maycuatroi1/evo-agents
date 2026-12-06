@@ -1,26 +1,4 @@
-"""The tables of paid plugins (0159), which ``evo_agents.hub.tables.core`` adds to its metadata as ``tables.hub_identity``,
-``tables.market_listings``, ``tables.market_bundles``, ``tables.market_orders``, ``tables.market_payouts`` and
-``tables.market_purchases``.
-
-``hub_identity`` holds the hub's stable id, ``hub_`` and 32 hex digits, made the first time the hub needs it
-(``evo_agents.hub.server.market.service.licenses.hub_id``): a seller's licence names it.
-
-A seller's side (the feature seller, ``evo_agents.hub.server.seller``): a listing (``market_listings``) is a plugin a
-publisher sells, by the publisher's id and the signer of its bundles, owned by the member who listed it, at a price in
-USD per hub per month; ``draft`` until its first bundle, then ``listed``, or ``withdrawn``. A bundle
-(``market_bundles``) is one version of it, its bytes in the blob store under their SHA-256 and its signature here. An
-order (``market_orders``) is what a buying hub ordered: ``ORD-YYYY-NNNN``, counted per year; the hub's id, address and
-contact; the months, the price per month and the total; the SHA-256 of the secret the buyer reads it with; what the
-payment provider keeps of it (``payment``, ``evo_agents.hub.payments``); and ``open`` until a seller admin marks it
-``paid`` with an invoice number, which issues its licence, or ``cancelled``. A payout (``market_payouts``) records a
-publisher's share of a month's revenue paid out, by whom.
-
-A buyer's side (``evo_agents.hub.server.market.service.licenses``): a purchase (``market_purchases``) is an order the hub placed
-with a seller, with the order's secret sealed with the hub's key (``{ciphertext, nonce, key_id}``), the state the seller
-last answered, and the licence received once it checked against the keys the market's index lists for the seller.
-
-The CHECKs on the shapes and states are the migration's alone.
-"""
+"""Tables of paid plugins: the hub's identity, listings, bundles, orders, payouts and purchases."""
 
 from __future__ import annotations
 
@@ -67,16 +45,15 @@ def _user(table: str, column: str) -> ForeignKeyConstraint:
 
 def _licence() -> list[Column]:
     return [
-        Column("license_id", Text),  # lic_ and 16 hex digits
+        Column("license_id", Text),
         Column("valid_from", Date),
-        Column("valid_until", Date),  # the first day it no longer covers
-        Column("key_id", Text),  # the seller's key that signed it
-        Column("token", Text),  # evo-license/1
+        Column("valid_until", Date),
+        Column("key_id", Text),
+        Column("token", Text),
     ]
 
 
 def seller_tables(metadata: MetaData) -> tuple[Table, ...]:
-    """hub_identity, market_listings, market_bundles, market_orders, market_payouts and market_purchases (0159)."""
     identity = Table(
         "hub_identity",
         metadata,
@@ -91,7 +68,7 @@ def seller_tables(metadata: MetaData) -> tuple[Table, ...]:
         Column("id", BigInteger, Identity(always=True), nullable=False),
         Column("plugin", Text, nullable=False),
         Column("publisher", Text, nullable=False),
-        Column("signer", Text, nullable=False),  # sigstore:OWNER/REPO/.github/workflows/FILE.yml or ed25519:KEY
+        Column("signer", Text, nullable=False),
         Column("owner_id", BigInteger, nullable=False),
         _usd("usd_per_hub_month", 10),
         Column("state", Text, nullable=False, server_default="draft"),
@@ -128,7 +105,7 @@ def seller_tables(metadata: MetaData) -> tuple[Table, ...]:
         Column("listing_id", BigInteger, nullable=False),
         Column("buyer_hub", Text, nullable=False),
         Column("buyer_url", Text),
-        Column("buyer_address", Text),  # 0203: where the order came from (workers.client_address), null before
+        Column("buyer_address", Text),
         Column("buyer_name", Text, nullable=False),
         Column("buyer_email", Text, nullable=False),
         Column("months", Integer, nullable=False),
@@ -151,13 +128,13 @@ def seller_tables(metadata: MetaData) -> tuple[Table, ...]:
         UniqueConstraint("number", name="market_orders_number_key"),
         UniqueConstraint("license_id", name="market_orders_license_id_key"),
         Index("market_orders_hub_idx", "buyer_hub", "listing_id"),
-        Index("market_orders_address_idx", "buyer_address", "state"),  # 0203
+        Index("market_orders_address_idx", "buyer_address", "state"),
     )
     payouts = Table(
         "market_payouts",
         metadata,
         Column("id", BigInteger, Identity(always=True), nullable=False),
-        Column("month", Date, nullable=False),  # its first day
+        Column("month", Date, nullable=False),
         Column("publisher", Text, nullable=False),
         _usd("gross_usd"),
         _usd("publisher_usd"),
@@ -174,7 +151,7 @@ def seller_tables(metadata: MetaData) -> tuple[Table, ...]:
         metadata,
         Column("id", BigInteger, Identity(always=True), nullable=False),
         Column("source_id", BigInteger),
-        Column("seller", Text, nullable=False),  # its id in the market's index
+        Column("seller", Text, nullable=False),
         Column("seller_url", Text, nullable=False),
         Column("plugin", Text, nullable=False),
         Column("publisher", Text, nullable=False),
@@ -182,7 +159,7 @@ def seller_tables(metadata: MetaData) -> tuple[Table, ...]:
         Column("number", Text, nullable=False),
         Column("months", Integer, nullable=False),
         _usd("usd_total"),
-        Column("secret", JSONB, nullable=False),  # sealed
+        Column("secret", JSONB, nullable=False),
         Column("state", Text, nullable=False, server_default="open"),
         Column("placed_by", BigInteger, nullable=False),
         stamp("placed_at"),

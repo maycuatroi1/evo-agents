@@ -1,18 +1,5 @@
-"""The kg_init run of a project on the hub, without the database (plan kg-data-profile-curator, criterion a5): when
-one is asked for, what the Curator reads, and the report. ``evo_agents.hub.server.kg.routes.init`` holds the routes and the
-phases; ``evo_agents.kg.init_run`` holds what the hub and a machine share (the profile's change, the prompt, the decision).
-
-A run is asked for by:
-
-- the first successful build of a project with a knowledge config (``first_build``);
-- ``evo-agents hub kg init --project P`` (``manual``; ``--all`` for a hub admin);
-- a profile that changed a lot since the profile of the last run (``profile``): a source was added, a language or data
-  type reached 10% of the content lines, or the content lines changed by half or more.
-
-A project that has no run is not asked about its profile: a project that existed before kg_init gets its first run when
-called for. A run goes to the project's default agent pool as a review run with lens ``kg_init``, under the charter's
-review cost cap, or HUB_CAP_USD without a charter; no night shift is needed.
-"""
+"""The kg_init run of a project on the hub, without the database: when one is asked for, what the Curator reads, and the
+report."""
 
 from __future__ import annotations
 
@@ -20,7 +7,7 @@ from collections.abc import Mapping
 
 from evo_agents.kg import init_run
 
-HUB_CAP_USD = 2.0  # the cost cap of a run of a project without a charter
+HUB_CAP_USD = 2.0
 HUB_MAX_TURNS = 60
 HUB_MAX_SECONDS = 3600
 MAX_LISTED = 10
@@ -44,16 +31,12 @@ def why_manual(login: str, all_projects: bool = False) -> list[str]:
 
 
 def why_changed(before: Mapping | None, after: Mapping | None) -> list[str]:
-    """What changed in the profile since the last run's, as ``init_run.changed`` says it; empty when nothing did."""
     return init_run.changed(before, after)
 
 
 def wants_run(
     *, has_config: bool, first_build: bool, last_profile: Mapping | None, profile: Mapping | None
 ) -> list[str]:
-    """The reasons to queue a run now for a project after a successful build whose profile is ``profile``: the first
-    build of a project with a config, else what changed since the last run's profile; no reasons without a profile or
-    for a project that never had a run (``last_profile`` None, not first)."""
     if not has_config or not profile:
         return []
     if first_build:
@@ -64,7 +47,6 @@ def wants_run(
 
 
 def budget(charter: Mapping | None, gate_budget: Mapping | None = None) -> dict:
-    """The caps of the run: the charter's review cost cap under the next run's caps, else the hub's defaults."""
     charter = charter or {}
     cap = (charter.get("review") or {}).get("budget_usd")
     base = dict(gate_budget or {})
@@ -79,8 +61,6 @@ def budget(charter: Mapping | None, gate_budget: Mapping | None = None) -> dict:
 
 
 def previous_optimize(body: Mapping | None) -> list[str]:
-    """The figures the optimize loop left for the next run (``body["optimize"]``: before and after, each with the
-    holdout's figures), as lines of the prompt; the Curator decides to keep or revert."""
     found = (body or {}).get("optimize") if isinstance(body, Mapping) else None
     if not isinstance(found, Mapping) or not found:
         return []
@@ -107,8 +87,6 @@ def prompt(
     samples=(),
     optimize: Mapping | None = None,
 ) -> str:
-    """The text the Curator's run starts with: ``init_run.prompt_lines`` with the commands of the hub and the figures the
-    optimize loop left. Item text is limited to ``samples``, names the caller cleared for the run's sink."""
     from evo_agents.kg import profile as kg_profile
 
     tools = TOOLS.format(project=project, run=run_id)
@@ -131,7 +109,6 @@ def prompt(
 
 
 def summary(project: str, row_state: str, body: Mapping | None) -> str:
-    """One line on a run for a list and a notification."""
     body = body or {}
     decision = body.get("decision") or {}
     if row_state in ("queued", "running"):
@@ -143,7 +120,6 @@ def summary(project: str, row_state: str, body: Mapping | None) -> str:
 
 
 def report(project: str, run_id: int, why: list[str], state: str, body: Mapping | None, error: str | None) -> str:
-    """The markdown report of a run that ended."""
     body = body or {}
     decision = body.get("decision") or {}
     lines = [f"# KG init #{run_id} of {project}: {state}", "", "Asked because: " + ("; ".join(why) or "-") + ".", ""]

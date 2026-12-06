@@ -9,13 +9,6 @@ import { type Account, machineToken } from "./hub";
 import type { LiveWorker } from "./runs";
 import { PROTOCOL_HEADER } from "./workers";
 
-/**
- * The outputs of a run as its machine sends them (docs/hub.md, Run outputs): the uploads of the bytes the project does
- * not hold yet (presigned PUTs to the stack's moto bucket), then the outputs that commit them, with the worker's token
- * for a worker's run and the member's for a local session. And files of each kind the web shows, made here: images
- * drawn as a small page would look, a WAV tone, a one-page PDF, text, an HTML page that tries to reach the hub, and the
- * fixture video (e2e/fixtures/clip.webm, three seconds of ffmpeg's testsrc2 in VP8, which Chromium plays).
- */
 export type RunOutput = components["schemas"]["RunOutput"];
 export type OutputFile = {
   name: string;
@@ -24,7 +17,6 @@ export type OutputFile = {
   source?: RunOutput["source"];
   caption?: string;
   tool_call_id?: string;
-  /** An interactive answer (`worker output --interactive`): HTML the chat shows inside the message. */
   interactive?: boolean;
 };
 
@@ -65,22 +57,17 @@ async function send(token: string, base: string, files: OutputFile[], worker: bo
   return recorded.outputs;
 }
 
-/** A worker's run sends `files` (`evo-agents worker output`, tool images, .evo-run/outputs/), as its daemon does. */
 export function sendOutputs(live: LiveWorker, runId: number, files: OutputFile[]): Promise<RunOutput[]> {
   return send(live.token, `/v1/worker/runs/${runId}`, files, true);
 }
 
-/** A member's local session sends `files` to its run (SendUserFile, a tool's image), with the member's token. */
 export async function sendLocalOutputs(owner: Account, project: string, runId: number, files: OutputFile[]): Promise<RunOutput[]> {
   return send(await machineToken(owner), `/v1/projects/${project}/local-runs/${runId}`, files, false);
 }
 
-/** The ACP content that stands in a tool's event for an image taken out of its result. */
 export function outputLink(file: OutputFile) {
   return { type: "content", content: { type: "resource_link", uri: `evo-output:sha256:${sha256(file.data)}`, name: file.name, mimeType: file.media_type, size: file.data.length } };
 }
-
-// Files of each kind.
 
 type Rgb = [number, number, number];
 
@@ -93,10 +80,6 @@ function chunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([length, body, crc]);
 }
 
-/**
- * A PNG of `width` by `height` that reads as a screenshot of a small page: a bar across the top in `accent`, a column
- * of lines on the left and cards in a grid, on a light ground; `dark` swaps the ground.
- */
 export function pageShot(width: number, height: number, accent: Rgb, dark = false): Buffer {
   const ground: Rgb = dark ? [24, 24, 27] : [250, 250, 250];
   const ink: Rgb = dark ? [63, 63, 70] : [228, 228, 231];
@@ -129,12 +112,11 @@ export function pageShot(width: number, height: number, accent: Rgb, dark = fals
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
-  header[8] = 8; // bit depth
-  header[9] = 2; // RGB
+  header[8] = 8;
+  header[9] = 2;
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(pixels)), chunk("IEND", Buffer.alloc(0))]);
 }
 
-/** One second of a 440 Hz tone, 8 kHz mono 16-bit PCM. */
 export function tone(): Buffer {
   const rate = 8000;
   const samples = rate;
@@ -156,7 +138,6 @@ export function tone(): Buffer {
   return Buffer.concat([head, data]);
 }
 
-/** A one-page PDF that says `text` in Helvetica. */
 export function onePagePdf(text: string): Buffer {
   const stream = `BT /F1 24 Tf 72 720 Td (${text}) Tj ET`;
   const objects = [
@@ -178,10 +159,6 @@ export function onePagePdf(text: string): Buffer {
   return Buffer.from(body, "latin1");
 }
 
-/**
- * An HTML page whose script tries what a page an agent made must never do with the hub's origin: read the visitor's
- * cookies and call the hub's API. It writes what happened into its body, where the spec reads it through the frame.
- */
 export const PROBE_HTML = Buffer.from(
   `<!doctype html><html><body><h1>Probe of northwind</h1><p id="cookie">reading</p><p id="api">calling</p><script>
 try { document.getElementById("cookie").textContent = "cookie:" + document.cookie; } catch (error) { document.getElementById("cookie").textContent = "cookie blocked"; }
@@ -191,7 +168,6 @@ fetch("/v1/auth/whoami", { credentials: "include" }).then((answer) => answer.tex
 
 export const CLIP_WEBM = readFileSync(new URL("../fixtures/clip.webm", import.meta.url));
 
-/** One file of each kind the viewer shows, plus one it offers only to download. */
 export function filesOfEachKind(): OutputFile[] {
   return [
     { name: "shots/cart.png", media_type: "image/png", data: pageShot(960, 600, [47, 75, 216]), source: "outputs" },

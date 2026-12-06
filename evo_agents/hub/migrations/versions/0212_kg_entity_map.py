@@ -1,22 +1,4 @@
-"""The runs that map a project's entities to its code, and their lens.
-
-Revision ID: 0212
-Revises: 0211
-Create Date: 2026-11-06
-
-kg_entity_map_runs holds each run that maps the entities of a project whose strategy is entity-graph-agent to its code
-(plan kg-entities-to-code, step 2; ``evo_agents.hub.server.kg_entity_map_run``): what asked for it (the first build
-under that strategy, citations gone stale, a call), the reasons, the build it read, the review run of the agent it
-queued (lens kg_entity_map), the maps that run posted, the revision of each item the run's sink read when it was queued
-(``revs``), and what it was shown (``body``). One run a project is in flight at a time (``kg_entity_map_runs_active_key``),
-so a second call finds the first. The table starts empty.
-
-findings.lens and proposals.lens take ``kg_entity_map``: the values below are copies of ``evo_agents.hub.review.LENSES``
-as of this revision, never imports, so a later change to them takes a new revision. No other table changes.
-
-Going back deletes the findings and the proposals of the lens (and those dropped as repeats of one), puts the checks of
-0201 back and drops the table.
-"""
+"""The runs that map a project's entities to its code, and their lens."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -107,7 +89,7 @@ def downgrade() -> None:
     findings = sa.table("findings", col("lens"))
     proposals = sa.table("proposals", col("id"), col("lens"), col("duplicate_of"))
     new = sa.select(proposals.c.id).where(proposals.c.lens.in_(NEW_LENSES))
-    op.execute(proposals.delete().where(proposals.c.duplicate_of.in_(new)))  # dropped as repeats of one
+    op.execute(proposals.delete().where(proposals.c.duplicate_of.in_(new)))
     op.execute(proposals.delete().where(proposals.c.lens.in_(NEW_LENSES)))
     op.execute(findings.delete().where(findings.c.lens.in_(NEW_LENSES)))
     _lenses(LENSES_0201)

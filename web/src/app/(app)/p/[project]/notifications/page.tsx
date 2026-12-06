@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("meta", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** The tiers a project's members get on each chat channel until they choose one, read on the server. */
 export default async function ProjectNotificationDefaultsPage({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

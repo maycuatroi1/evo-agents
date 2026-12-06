@@ -1,12 +1,3 @@
-"""A self-managed project, as criteria a4 and a5 of the plan company-ops-on-hub name them: a hub admin turns the state on
-for a project with the GitHub owners they trust (``hub admin project self-managed``), and the admins of that project then
-install, upgrade and remove isolated plugins from those owners' releases, and give grants and invite links, themselves,
-each audited in the project. The plugin belongs to the project alone; an owner nobody trusts, a signer outside the repo,
-a member below admin and a project that is not self-managed are refused; a grant above the caller's own role or max level
-is refused.
-
-GitHub is ``tests.hub.test_market.MarketGitHub``, Sigstore ``FakeSigstore``, the blob store a moto bucket."""
-
 from __future__ import annotations
 
 import pytest
@@ -46,7 +37,6 @@ def self_managed(hub, owners: list[str] | None = None, project: str = PROJECT):
 
 
 def on(hub, project: str = PROJECT, owners: tuple[str, ...] = ("lumen-labs",)) -> None:
-    """``project`` self-managed for ``owners``, alice its admin up to internal and bob a writer."""
     assert self_managed(hub, list(owners), project).status_code == 200
     for login, role in (("alice", "admin"), ("bob", "writer")):
         body = {"role": role, "max_level": "internal"}
@@ -62,9 +52,6 @@ def install(hub, login: str = "alice", project: str = PROJECT, **body):
 def plugin_row(hub, name: str = "lumen-notes") -> dict | None:
     found = hub.client.get("/v1/plugins", headers=hub.who[live.ADMIN]).json()
     return next((item for item in found if item["name"] == name), None)
-
-
-# The state
 
 
 def test_self_managed_is_turned_on_and_off_by_a_hub_admin_alone(hub):
@@ -88,9 +75,6 @@ def test_self_managed_is_turned_on_and_off_by_a_hub_admin_alone(hub):
         f"project.self_managed {PROJECT} self_managed=true owners=lumen-labs,northwind",
         f"project.self_managed {PROJECT} self_managed=false",
     ]
-
-
-# Plugins
 
 
 def test_the_admin_of_a_self_managed_project_installs_upgrades_and_removes_a_trusted_owners_plugin(hub):
@@ -161,13 +145,9 @@ def test_a_plugin_a_self_managed_project_installed_is_its_own_alone(hub):
     assert plugin_row(hub)["project"] == PROJECT and plugin_row(hub)["installed_version"] == "1.0.0"
 
 
-# Grants and invites
-
-
 def test_grant_and_invite_of_a_self_managed_project_stay_within_its_admins_own(hub):
     on(hub)
     base = f"/v1/projects/{PROJECT}/admin"
-    # a hub admin gives dave an admin grant to the top of the ladder: above alice's internal
     top = {"role": "admin", "max_level": "secret"}
     assert (
         hub.client.put(f"/v1/admin/projects/{PROJECT}/grants/dave", json=top, headers=hub.who[live.ADMIN]).status_code

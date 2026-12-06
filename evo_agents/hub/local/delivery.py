@@ -1,7 +1,5 @@
-"""The talk of one hook of a local session with the hub (``evo_agents.hub.local.sync``): registering the session as
-a local run, its state, its events, the questions of an AskUserQuestion dialog and their answers, and what the member
-answered on the hub for the agent. Standard library only.
-"""
+"""The talk of one hook of a local session with the hub: registering the session as a local run, its state, events,
+AskUserQuestion dialogs and the answers the member gave on the hub. Standard library only."""
 
 from __future__ import annotations
 
@@ -20,10 +18,10 @@ from evo_agents.hub.local import outputs as local_outputs
 from evo_agents.hub.local.store import prune
 from evo_agents.infra.text import shorten
 
-BATCH = 100  # events in one request
-BATCHES = 3  # requests of events one run sends at most
-MAX_QUESTIONS = 4  # questions of one dialog put to the hub
-MAX_ASKS = 5  # dialogs whose answers are still awaited, kept in the session's file
+BATCH = 100
+BATCHES = 3
+MAX_QUESTIONS = 4
+MAX_ASKS = 5
 QUESTION_CHARS = 2000
 LABEL_CHARS = 200
 DESCRIPTION_CHARS = 1000
@@ -36,12 +34,10 @@ def machine_name() -> str:
 
 
 class Late(Exception):
-    """The run is past its deadline: nothing more is sent, and what waits stays on disk."""
+    pass
 
 
 class Delivery:
-    """One hook's talk with the hub for one session."""
-
     def __init__(
         self,
         hub: Hub,
@@ -90,12 +86,10 @@ class Delivery:
         rec["run_id"] = int(view["id"])
         rec["sent"] = view.get("state")
         if not rec["events"] and isinstance(view.get("last_seq"), int):
-            rec["seq"] = view["last_seq"]  # the hub has events of an earlier life of this session
+            rec["seq"] = view["last_seq"]
         prune(time.time())
 
     def moved(self) -> bool:
-        """Whether a Desktop session's account reads otherwise than the one it registered with (read before Desktop's
-        variables were, or by an earlier evo-ak); the next register sends the new one. Other sessions keep theirs."""
         if local_account.desktop_email(os.environ) is None:
             return False
         found = local_account.read_account(self.sid)
@@ -115,9 +109,9 @@ class Delivery:
                 if attempt or transient(exc) or exc.status not in (404, 409):
                     raise
                 if wanted == "ended":
-                    self.rec["sent"] = "ended"  # it ended already, or the hub never had it
+                    self.rec["sent"] = "ended"
                     return
-                self.register(None)  # the run ended or is gone: the session registers again
+                self.register(None)
                 if wanted == self.rec["sent"]:
                     return
 
@@ -132,9 +126,7 @@ class Delivery:
             ack = answer.get("ack_seq") if isinstance(answer, dict) else None
             if not isinstance(ack, int):
                 break
-            if (
-                ack < batch[0]["seq"] - 1
-            ):  # the hub lacks events this machine dropped: number what is left after its last
+            if ack < batch[0]["seq"] - 1:
                 for number, event in enumerate(events, start=ack + 1):
                     event["seq"] = number
                 rec["seq"] = ack + len(events)
@@ -143,10 +135,6 @@ class Delivery:
             rec["flushed"] = time.time()
 
     def ask(self) -> None:
-        """Put the questions of the AskUserQuestion dialog about to open to the hub, as decisions of the run, each
-        carrying the files the session sent since the person's last message (``local.outputs.for_question``). Each
-        decision is kept in the session's file as soon as the hub made it, so a later question that fails (the hook's
-        deadline, a hub that went silent) leaves the answers of the earlier ones a decision to go to."""
         rec = self.rec
         data = self.payload.get("tool_input")
         questions = data.get("questions") if isinstance(data, dict) else None
@@ -161,7 +149,7 @@ class Delivery:
             body, keys = found
             view = self._decision({**body, "output_ids": attached} if attached else body)
             if view is None:
-                continue  # the hub will not take this question: the dialog still opens
+                continue
             if not entries:
                 asks = rec.setdefault("asks", {})
                 asks[str(self.payload.get("tool_use_id") or "last")] = entries
@@ -171,8 +159,6 @@ class Delivery:
             rec["sent"] = "waiting"
 
     def _decision(self, body: dict) -> dict | None:
-        """The hub's view of the decision ``body`` asks; None when the hub will not take it. A question whose files
-        the hub refuses (422: an output of another run, or deleted) is asked again without them."""
         for attempt in (body, {k: v for k, v in body.items() if k != "output_ids"}):
             try:
                 return self.call("POST", f"{self.base()}/{self.rec['run_id']}/decisions", attempt)
@@ -184,8 +170,6 @@ class Delivery:
         return None
 
     def answered(self) -> None:
-        """Dialogs were answered in the session: report each answer to the decision it was put as, the ones an earlier
-        hook could not report too (they wait in the session's file)."""
         rec = self.rec
         waiting = rec.get("answers") or {}
         for key in list(waiting):
@@ -210,14 +194,13 @@ class Delivery:
                 self.call("POST", f"{self.base()}/{rec['run_id']}/decisions/{entry['decision']}/answered", body)
             except HubError as exc:
                 if transient(exc) or exc.status not in (404, 409, 422):
-                    raise  # kept in the file: the next hook tells the hub
+                    raise
         for name in [k for k, v in asks.items() if v is entries]:
             del asks[name]
         if entries:
             rec["sent"] = "running"
 
     def inbox(self) -> None:
-        """What the member answered on the hub since the agent last heard: for the agent, at the person's message."""
         rec = self.rec
         ack = rec.get("inbox_ack")
         try:
@@ -227,7 +210,7 @@ class Delivery:
         except HubError as exc:
             if transient(exc) or exc.status not in (404, 405):
                 raise
-            return  # a hub that has no inbox for local runs: nothing to hand over
+            return
         messages = answer.get("messages") if isinstance(answer, dict) else None
         for message in messages or []:
             if isinstance(message, dict) and isinstance(message.get("text"), str) and message["text"].strip():
@@ -263,7 +246,6 @@ class Delivery:
 
 
 def _options(options: list) -> tuple[list[dict], dict[str, str]]:
-    """The options of a question as the hub takes them, keyed 1, 2, .., and {label: key}."""
     from evo_agents.hub.prompt_secrets import held
     from evo_agents.hub.redact import redact
 
@@ -281,7 +263,6 @@ def _options(options: list) -> tuple[list[dict], dict[str, str]]:
 
 
 def _question(q) -> tuple[dict, dict[str, str]] | None:
-    """(the decision a question of the dialog is put as, {label: key}); None for one the hub cannot take."""
     from evo_agents.hub.prompt_secrets import held
     from evo_agents.hub.redact import redact
 

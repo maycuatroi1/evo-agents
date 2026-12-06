@@ -30,7 +30,6 @@ function useGb() {
   return (value: number, digits = 1) => format.number(value, { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }
 
-/** Copies the command that frees the disk Docker keeps, to run on the machine itself. */
 export function CleanupButton({ machine }: { machine: Machine }) {
   const t = useTranslations("workers.machines.needs");
   const { copy } = useClipboard(CLEANUP_COMMAND, null, { copied: t("copied", { name: machine.hostname }) });
@@ -42,7 +41,6 @@ export function CleanupButton({ machine }: { machine: Machine }) {
   );
 }
 
-/** Revokes the workers of a machine silent for 7 days that the visitor may revoke, once its hostname is typed out. */
 function RevokeButton({ machine, workers }: { machine: Machine; workers: Worker[] }) {
   const t = useTranslations("workers.machines.needs");
   const failure = useWorkerFailure();
@@ -101,7 +99,6 @@ function RevokeButton({ machine, workers }: { machine: Machine; workers: Worker[
   );
 }
 
-/** One item: its icon in the state's tone, the name with what is wrong, one line of what to do, and the action. */
 function NeedRow({ icon, tone, head, line, action, testId }: { icon: ReactNode; tone: string; head: ReactNode; line: ReactNode; action: ReactNode; testId: string }) {
   return (
     <li className="flex flex-wrap items-start gap-x-3 gap-y-2 border-t px-4 py-3" data-testid={testId}>
@@ -134,7 +131,6 @@ function MachineNeed({ item, workers }: { item: MachineNeedItem; workers: Worker
       disk.totalGb === null
         ? t("diskFigureNoTotal", { free: gb(disk.freeGb) })
         : t("diskFigure", { free: gb(disk.freeGb), total: gb(disk.totalGb, 0) });
-    // What the cleanup command would free, when its daemon says (web/DESIGN.md, Machine page).
     const unused = dockerUnusedGb(machine.disk);
     figure = unused !== null && unused >= 0.1 ? `${free} ${t("dockerKeeps", { unused: gb(unused) })}` : free;
   } else if (state === "held_memory" && memory) {
@@ -212,11 +208,6 @@ function WorkerNeed({ item }: { item: WorkerNeedItem }) {
   );
 }
 
-/**
- * Needs you, at the top of the Workers page (web/DESIGN.md, Machines view): each machine in a state a person acts on,
- * once, with its first such state and the one thing to do, then each worker that cannot update itself. Nothing at all
- * while every machine is fine.
- */
 export function NeedsYou({ items, groups }: { items: NeedItem[]; groups: Map<string, Worker[]> }) {
   const t = useTranslations("workers.machines.needs");
   if (items.length === 0) return null;

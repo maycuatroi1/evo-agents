@@ -1,13 +1,3 @@
-"""The core plugin tasks on the hub (``evo_agents.hub.server.tasks``), as criterion a3 of plan srs-tasks-plugins
-names it: a project that enabled it keeps tasks. A writer creates, changes and assigns a task with a title, a
-description, a status from the project's list, assignees and the BA, QA and Dev slots, a due date, a sprint and a
-priority; links it to an SRS item by code (while the project enables srs), a plan step, a run and a pull request; a
-plan step turning done shows on the task at once, the hub's plan.step event writes it into the task's history once,
-and on_steps_done moves a task whose steps are all done. evo-tasks/1 JSON imports once, linking use cases by code.
-Readers read, writers write, a task carries the project's label and reads follow it; people are members with a
-grant. A project that did not enable the plugin answers 404.
-"""
-
 from __future__ import annotations
 
 import json
@@ -46,7 +36,7 @@ CORE = {
 SAMPLE_SRS = Path(__file__).parent / "fixtures" / "srs" / "demo-shop-srs.md"
 SAMPLE_TASKS = Path(__file__).parent / "fixtures" / "tasks" / "demo-shop-tasks.json"
 BASE = f"/v1/x/tasks/{PROJECT}"
-MEMBERS = {  # login -> (github id, role, max level)
+MEMBERS = {
     "owner": (601, "admin", "internal"),
     "alice": (602, "writer", "internal"),
     "bao": (603, "writer", "internal"),
@@ -57,7 +47,6 @@ MEMBERS = {  # login -> (github id, role, max level)
 
 @pytest.fixture
 def tasks_core(monkeypatch):
-    """The entry points of the core plugins with srs's and tasks's, as the package installed declares them."""
     points = [point for point in core.entry_points(group=ENTRY_POINT_GROUP) if point.name not in CORE]
     points += list(CORE.values())
     monkeypatch.setattr(core, "entry_points", lambda *, group: list(points) if group == ENTRY_POINT_GROUP else [])
@@ -74,8 +63,6 @@ def client(hub_db, tmp_path, github, tasks_core):
 
 @pytest.fixture
 def members(client, github) -> dict:
-    """The project with its members of MEMBERS, the hub admin and the plan rollout, the project's default agent with an
-    account pool of owner's; the headers of each."""
     headers = {"admin": bearer(live.sign_in(client, github, ADMIN, 302)["token"])}
     registered = client.put(f"/v1/projects/{PROJECT}", json=registration(OPEN_SINKS), headers=headers["admin"])
     assert registered.status_code == 200, registered.text
@@ -86,7 +73,7 @@ def members(client, github) -> dict:
         assert granted.status_code == 200, granted.text
     pushed = client.put(f"/v1/projects/{PROJECT}/plans/{PLAN}", json={"body": plan_body()}, headers=headers["owner"])
     assert pushed.status_code == 200, pushed.text
-    give_account_pool(live.database_of(client), PROJECT, PROJECT, "owner")  # the runs of the default agent need one
+    give_account_pool(live.database_of(client), PROJECT, PROJECT, "owner")
     return headers
 
 
@@ -103,7 +90,6 @@ def configure(client, headers, plugin: str, values: dict) -> None:
 
 @pytest.fixture
 def hub(client, members) -> dict:
-    """``members`` with plugins tasks (granted plans:read) and srs enabled, and the sample SRS imported."""
     enable(client, members["owner"], "tasks", ["plans:read"])
     enable(client, members["owner"], "srs")
     body = {"markdown": SAMPLE_SRS.read_text(encoding="utf-8"), "slug": "demo-shop"}
@@ -151,9 +137,6 @@ def history(task: dict, name: str) -> list[tuple]:
     return [(e["actor"], e["from_value"], e["to_value"]) for e in task["events"] if e["field"] == name]
 
 
-# Enabling and config
-
-
 def test_tasks_routes_answer_404_where_the_project_has_not_enabled_the_plugin(client, members):
     assert client.get(f"{BASE}/tasks", headers=members["alice"]).status_code == 404
     enable(client, members["owner"], "tasks", ["plans:read"])
@@ -189,9 +172,6 @@ def test_tasks_settings_follow_the_project_config(client, hub):
     assert broken.status_code == 409 and "on_steps_done names nowhere" in broken.json()["message"]
 
 
-# Writing and reading
-
-
 def test_tasks_a_writer_creates_a_task_with_people_and_links_that_readers_read(client, hub):
     sprint(client, hub["alice"], "Sprint 7", "active")
     [run] = dispatched(client, hub["owner"], [2])
@@ -206,7 +186,7 @@ def test_tasks_a_writer_creates_a_task_with_people_and_links_that_readers_read(c
         "assignees": ["alice"],
         "roles": {"ba": ["alice"], "qa": ["bao"]},
         "links": {
-            "use_cases": ["uc-ord-001"],  # an alias of UC ORD-1, in another case
+            "use_cases": ["uc-ord-001"],
             "steps": [f"{PLAN}#2"],
             "runs": [run["id"]],
             "pulls": ["https://git.example.org/evo/shop/pull/88"],
@@ -234,7 +214,7 @@ def test_tasks_a_writer_creates_a_task_with_people_and_links_that_readers_read(c
 
     listed = client.get(f"{BASE}/tasks", params={"sprint": "Sprint 7"}, headers=hub["eve"]).json()
     assert [t["ref"] for t in listed] == ["T-1"]
-    assert listed[0]["codes"] == ["UC ORD-1"]  # the board's cards show what a task implements
+    assert listed[0]["codes"] == ["UC ORD-1"]
     assert client.get(f"{BASE}/tasks", params={"backlog": "true"}, headers=hub["eve"]).json() == []
     assert [t["ref"] for t in client.get(f"{BASE}/tasks", params={"mine": "true"}, headers=hub["bao"]).json()] == [
         "T-1"
@@ -257,7 +237,7 @@ def test_tasks_refuse_a_reader_people_without_a_grant_and_targets_not_there(clie
     ):
         refused = client.post(f"{BASE}/tasks", json={"title": "x", "links": links}, headers=hub["alice"])
         assert refused.status_code == 422 and said in refused.json()["message"], refused.text
-    assert client.get(f"{BASE}/tasks", headers=hub["eve"]).json() == []  # nothing was written
+    assert client.get(f"{BASE}/tasks", headers=hub["eve"]).json() == []
 
 
 def test_tasks_edit_changes_fields_people_and_links_and_keeps_the_history(client, hub):
@@ -328,14 +308,11 @@ def test_tasks_a_label_above_the_readers_grant_hides_the_task(client, hub):
     assert [t["ref"] for t in client.get(f"{BASE}/tasks", headers=hub["eve"]).json()] == ["T-1", "T-2"]
 
 
-# Plan steps
-
-
 def test_tasks_a_plan_step_turning_done_shows_on_the_task_and_writes_its_history_once(client, hub, hub_db):
     task = created(client, hub["alice"], title="Queue", links={"steps": [f"{PLAN}#2"]})
     other = created(client, hub["alice"], title="Docs", links={"steps": [f"{PLAN}#4"]})
     set_step(client, hub["owner"], 2, "done")
-    now = shown(client, hub["eve"], task["ref"])  # read from the plan, before any event is delivered
+    now = shown(client, hub["eve"], task["ref"])
     assert [link["step_status"] for link in now["links"]] == ["done"]
     assert (now["steps_done"], now["steps_total"], now["status"]) == (1, 1, "backlog")
 
@@ -343,13 +320,13 @@ def test_tasks_a_plan_step_turning_done_shows_on_the_task_and_writes_its_history
     after = shown(client, hub["eve"], task["ref"])
     assert history(after, "plan_step") == [(None, "pending", "done")]
     assert [e["cause"] for e in after["events"] if e["field"] == "plan_step"] == [f"plan {PLAN} step 2 is done"]
-    assert after["status"] == "backlog"  # on_steps_done is not set: the task keeps its status
+    assert after["status"] == "backlog"
     assert history(shown(client, hub["eve"], other["ref"]), "plan_step") == []
 
     d = tables.plugin_deliveries
     [(delivery, payload)] = sql(hub_db, select(d.c.id, d.c.payload))
     again = client.portal.call(_steps_done, client.app.state.engine, payload, delivery)
-    assert again == 0  # the same delivery tried again writes nothing
+    assert again == 0
     assert history(shown(client, hub["eve"], task["ref"]), "plan_step") == [(None, "pending", "done")]
 
 
@@ -365,7 +342,7 @@ def test_tasks_on_steps_done_moves_a_task_once_every_step_it_links_is_done(clien
     finished = created(client, hub["alice"], title="Cancelled", status="cancelled", links={"steps": [f"{PLAN}#3"]})
     set_step(client, hub["owner"], 2, "done")
     deliver(client)
-    assert shown(client, hub["eve"], task["ref"])["status"] == "backlog"  # step 3 is not done yet
+    assert shown(client, hub["eve"], task["ref"])["status"] == "backlog"
     set_step(client, hub["owner"], 3, "done")
     deliver(client)
     moved = shown(client, hub["eve"], task["ref"])
@@ -374,9 +351,6 @@ def test_tasks_on_steps_done_moves_a_task_once_every_step_it_links_is_done(clien
     assert (event["actor"], event["from_value"], event["to_value"]) == (None, "backlog", "in_review")
     assert event["cause"] == f"every plan step it links is done, plan {PLAN} step 3 last"
     assert shown(client, hub["eve"], finished["ref"])["status"] == "cancelled"
-
-
-# SRS links
 
 
 def test_tasks_link_srs_items_only_while_the_project_enables_srs(client, hub):
@@ -407,12 +381,9 @@ def test_tasks_manifest_adds_the_board_to_the_menu_and_its_other_pages_without(c
     pages = {page["name"]: page for page in plugin["pages"]}
     assert list(pages) == ["board", "backlog", "mine", "import"]
     assert (pages["board"]["title"], pages["board"]["icon"], pages["board"]["menu"]) == ("Tasks", "kanban", True)
-    assert pages["board"]["area"] == "development"  # the Development cycle of the menu, beside plans and runs
+    assert pages["board"]["area"] == "development"
     assert all(page["native"] and page["url"] is None for page in pages.values())
     assert [name for name, page in pages.items() if page["menu"]] == ["board"]
-
-
-# Importing
 
 
 def sample_tasks() -> dict:
@@ -459,7 +430,7 @@ def test_tasks_import_reads_evo_tasks_json_once_and_links_use_cases_by_code(clie
 
     again = imported(client, hub["alice"], sample_tasks())
     assert again["created"] == ["T-4"] and [s["task"] for s in again["skipped"]] == ["T-1", "T-2"]
-    assert len(client.get(f"{BASE}/tasks", headers=hub["eve"]).json()) == 4  # the task without a source, again
+    assert len(client.get(f"{BASE}/tasks", headers=hub["eve"]).json()) == 4
 
 
 def test_tasks_import_stops_at_a_status_the_project_does_not_have(client, hub):
@@ -474,17 +445,14 @@ def test_tasks_import_stops_at_a_status_the_project_does_not_have(client, hub):
     assert imported(client, hub["eve"], data, status=403)["message"].startswith("importing tasks")
 
 
-# Tables
-
-
 @pytest.mark.parametrize(
     "change",
     [
         lambda k: update(k.items).values(status="In Progress"),
         lambda k: update(k.items).values(priority="whenever"),
-        lambda k: update(k.links).values(url="https://x.example/2"),  # a link to an SRS item holds no URL
+        lambda k: update(k.links).values(url="https://x.example/2"),
         lambda k: update(k.people).values(role="owner"),
-        lambda k: update(k.sprints).values(state="closed"),  # closed without closed_at
+        lambda k: update(k.sprints).values(state="closed"),
     ],
     ids=["status", "priority", "link-columns", "role", "closed-unstamped"],
 )

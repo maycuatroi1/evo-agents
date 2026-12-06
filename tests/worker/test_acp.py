@@ -1,8 +1,3 @@
-"""The core adapter of ACP (``evo_agents.worker.runtimes.acp``) against a fake ACP agent (tests/fixtures/acp/
-fake_agent.py), a real process speaking JSON-RPC on its stdin and stdout: the handshake, the session and its model,
-the events of a turn in the hub's shapes, permissions granted, a message of the owner as the next turn, an interrupt,
-an agent that dies, a session loaded again, and what a profile or a missing secret refuses before the agent starts."""
-
 from __future__ import annotations
 
 import asyncio
@@ -46,8 +41,6 @@ def profile(instructions: str = "", **allow) -> dict:
 
 
 class Agent:
-    """The fake agent's files: its scenario and the log of every message it read and wrote."""
-
     def __init__(self, tmp_path: Path):
         self.tmp = tmp_path
         self.scenario_path = tmp_path / "scenario.json"
@@ -158,7 +151,7 @@ def test_acp_turn_maps_the_updates_to_the_hubs_events_and_grants_permissions(age
         {
             "cost": 0.045,
             common.PEAK_CONTEXT: 5300,
-            **dict.fromkeys(common.FIRST_REQUEST),  # ACP reports no cache tokens
+            **dict.fromkeys(common.FIRST_REQUEST),
             "context_window": 200000,
         },
         "permission: allow-onceWrote a.txt.",

@@ -1,13 +1,3 @@
-"""The default system of a project and the ops of a system (plan hub-steward, criterion a11;
-``evo_agents.hub.server.systems``, ``system_seed``, the key ``ops`` and ``limits.ops_daily_usd`` of
-``evo_agents.hub.system.spec``).
-
-Without a database: a spec from before ``ops`` reads as ops off and is stored as it is; ``ops`` and ``ops_daily_usd``
-are checked in their bounds; ``hub system default`` and ``hub system ops`` call their routes. With a test database: only
-an admin sets the default, at most one, ``list`` marks it and deleting it leaves none; the hub gives a project with no
-system its ``orchestrator`` system once; an admin pauses and resumes the ops of a system.
-"""
-
 from __future__ import annotations
 
 import json
@@ -22,9 +12,6 @@ from tests.hub import pg
 from tests.hub.test_agent_systems import SPEC, run_cli
 
 OLD = {k: v for k, v in SPEC.items() if k != "nodes"} | {"nodes": [{"id": "in", "kind": "entry"}], "edges": []}
-
-
-# The spec
 
 
 def test_a_spec_from_before_ops_reads_as_ops_off_and_is_stored_as_it_is():
@@ -63,9 +50,6 @@ def test_quiet_workers_is_a_list_of_worker_ids_a_check_does_not_fill_in():
         assert system_spec.ops_of({**OLD, "ops": {"quiet_workers": bad}})["quiet_workers"] == []
 
 
-# The CLI
-
-
 class FakeHub:
     def __init__(self):
         self.calls: list[tuple] = []
@@ -99,8 +83,6 @@ def test_default_and_ops_call_their_routes(monkeypatch, capsys):
     ]
     assert hub.calls[1][2] == {"slug": "dev"} and hub.calls[2][2] == {"reason": "a drill"}
 
-
-# The hub (needs a test database)
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 if pg.DSN:

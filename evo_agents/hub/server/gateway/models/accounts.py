@@ -12,16 +12,14 @@ NOTHING = "nothing was dispatched"
 
 @dataclass(frozen=True)
 class Asker:
-    """What the rules read of a run, or of a dispatch before its run exists (id 0)."""
-
     id: int
-    owner_id: int  # who dispatched it
-    principal: int  # who it acts for
+    owner_id: int
+    principal: int
     project_id: int
     profile_id: int | None = None
     profile_project_id: int | None = None
-    agent_owned: bool = False  # an agent with a name, whose own accounts its runs take
-    permissions: dict | None = None  # its profile's, whose credential axis names the accounts it may use
+    agent_owned: bool = False
+    permissions: dict | None = None
 
     def allows(self, name: str) -> bool:
         return profiles.allows(self.permissions, "credential", name)
@@ -38,7 +36,7 @@ class Account:
 @dataclass
 class Usable:
     accounts: list[Account] = field(default_factory=list)
-    reasons: list[str] = field(default_factory=list)  # why an account of the prefix is left out
+    reasons: list[str] = field(default_factory=list)
 
     def why(self, prefix: str) -> str:
         found = "; ".join(dict.fromkeys(self.reasons))

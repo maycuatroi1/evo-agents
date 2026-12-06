@@ -77,7 +77,6 @@ function NewClaimForm({
   );
 }
 
-/** A writer adds a claim to a cell: its text, status and confidence, a test card and what it links; it starts at rev 1. */
 export function NewClaimDialog({
   project,
   slug,

@@ -1,28 +1,5 @@
-"""An evolve run (kind ``evolve``, ``EvolveRun``): the Curator's evolution of a harness, measured on light tasks, the
-best candidate written on a branch (``evo_agents.hub.curator.evolve``, ``evolve_loop``).
-
-The claim names the run's own key (``X-Evo-Evolve-Key``), which only the Run holds; with it the worker reads what the
-run evolves (GET /v1/worker/runs/{id}/evolve): the target (the harness files of a repo at a base commit, ``git``, or
-an agent's instructions and skill, ``agent_config``), the baseline's components (for git, each path read at the base
-commit of the checkout here when the hub sends none, every file of a skill's directory with it), the light tasks of the
-select split and the active probes, each with its prompt, base commit and verify, the baseline arms the hub's cache
-holds, and the budget. Once it holds its leases, the preflight looks for the program of each verify on the PATH those
-commands run with, and for a git target checks it can push to the repo.
-
-The evolution runs in the run's directory: its tree under ``evolution/`` (``evolve_workspace``), where the proposer
-agent works, and each task's directory under ``evals/``, a new repository of the task's repo at the task's base commit
-with the candidate's files placed (a skill's files also under ``.claude/skills/``; an agent's instructions as the
-directory's CLAUDE.md and AGENTS.md, its skill under ``.claude/skills/``). Each agent session starts new on the run's
-runtime and model, with what is left of the run's caps, none of the hub's tools and no remote to push to; the worker
-runs each verify itself as code it does not trust (``verify.run_untrusted``), in the task's repository, each path of it
-into a developer's checkout of a repo (``~/github/<repo>``) written as where that repo is here (``localized``: the
-task's repository for the evolution's repo, this worker's checkout for another repo of the project), and no event carries a verify command or
-its output. The proposer never sees a verify command or a holdout task: neither is in the tree.
-
-Once the loop ends, for a git target the best candidate, when it differs from the baseline, is committed on top of
-the base commit in a worktree of the checkout and pushed to the run's branch ``curator/...`` (never forced, never a
-default branch); the hub is told the best candidate, the commit and the branch (POST .../evolve/report), and the run
-ends done. A run that fails tells the hub so too.
+"""An evolve run (kind ``evolve``): the Curator's evolution of a harness, measured on light tasks, the best candidate
+pushed on a branch.
 """
 
 from __future__ import annotations
@@ -52,19 +29,16 @@ from evo_agents.worker.runner.replay import HARNESS_COMMIT, SKILLS, ArmFigures, 
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-TREE = "evolution"  # under the run's directory: the tree the proposer works in
-EVALS = "evals"  # under the run's directory: each task's directory
-BEST = "best"  # under the run's directory: the worktree the best candidate is committed in
-VERIFY_KEEP = 4 * 1024 * 1024  # bytes of a verify's output the trace keeps: all of it, short of a runaway command
-MAX_TOOL_ERRORS = 50  # failed tool calls a session's trace holds
+TREE = "evolution"
+EVALS = "evals"
+BEST = "best"
+VERIFY_KEEP_BYTES = 4 * 1024 * 1024
+MAX_TOOL_ERRORS = 50
 MAX_TOOL_ERROR_CHARS = 4000
 MAX_REASON_CHARS = 2000
 
 
 class SessionFigures(ArmFigures):
-    """What one session's agent did, from its events: its turns and tool calls (``ArmFigures``), and the text of each
-    failed one."""
-
     def __init__(self):
         super().__init__()
         self.titles: dict[str, str] = {}
@@ -86,7 +60,6 @@ class SessionFigures(ArmFigures):
 
 
 def _hub(run: Run):
-    """The hub of the worker that runs ``run``; RunFailed for a worker signed in to none."""
     hub = run.daemon.hub
     if hub is None:
         raise RunFailed("the worker is signed in to no hub")
@@ -94,8 +67,6 @@ def _hub(run: Run):
 
 
 class EvolveHub:
-    """The hub's side of the evolution (``evolve_loop.Hub``), with the run's own key."""
-
     def __init__(self, run: Run):
         self.run = run
 
@@ -113,9 +84,6 @@ class EvolveHub:
 
 
 class RunSeams:
-    """What the evolution does through the run (``evolve_eval.Seams``): the directory of a task, the agent and the
-    verify."""
-
     def __init__(self, owner: EvolveRun):
         self.owner = owner
         self.run = owner.run
@@ -142,7 +110,7 @@ class RunSeams:
         budget = owner.session_budget()
         if budget is not None:
             run.spec["budget"] = budget
-        run.watchdog.spent_usd = 0.0  # a new session, whose cost starts at nothing
+        run.watchdog.spent_usd = 0.0
         figures = SessionFigures()
         run.listeners.append(figures)
         error, usage, summary = None, None, None
@@ -162,12 +130,11 @@ class RunSeams:
         return measure.Session(cost, figures.turns, figures.errors, reason, summary)
 
     async def verify(self, command: str, cwd: Path) -> measure.Checked:
-        """``command`` run by the worker as code it does not trust; the event says its exit code alone."""
         run = self.run
         run.check()
         command = await self.owner.localized(command, self.owner.harness_repo, cwd)
         started = run.loop.time()
-        code, output = await verify.run_untrusted(run, command, cwd, keep=VERIFY_KEEP)
+        code, output = await verify.run_untrusted(run, command, cwd, keep=VERIFY_KEEP_BYTES)
         duration_ms = int((run.loop.time() - started) * 1000)
         text = f"A task's verify in {cwd.parent.name} exited {code} in {duration_ms / 1000:.1f}s."
         run.event("system", {"text": text, "exit_code": code, "duration_ms": duration_ms})
@@ -175,8 +142,6 @@ class RunSeams:
 
 
 def place_files(root: Path, repository: Path, components: Mapping[str, str | None]) -> None:
-    """A git candidate's files in ``repository`` (None removes one), and each skill's files under .claude/skills/ of
-    ``root``, where the agent's runtime loads them."""
     files.write_texts(components, repository)
     skills = sorted({found for found in map(replay.skill_dir, components) if found})
     for skill in skills:
@@ -190,8 +155,6 @@ def place_files(root: Path, repository: Path, components: Mapping[str, str | Non
 
 
 def place_agent(root: Path, agent, components: Mapping[str, str | None]) -> None:
-    """An agent_config candidate in ``root``: its instructions as CLAUDE.md and AGENTS.md, its skill as
-    .claude/skills/<agent>/SKILL.md."""
     instructions, skill = (components.get(axis) for axis in evolve.AGENT_AXES)
     files.write_texts({"CLAUDE.md": instructions, "AGENTS.md": instructions}, root)
     name = gitops.folder_name(str(agent or "agent"))
@@ -206,8 +169,6 @@ async def write_branch(
     message: str,
     push: Callable[[Path], Awaitable[gitops.Pushed]],
 ) -> gitops.Pushed | None:
-    """``texts`` committed on ``base`` in a new worktree of ``checkout`` at ``worktree`` and pushed with ``push``;
-    what was pushed, None when they change nothing. The worktree is removed after."""
     await gitops.add_detached_worktree(checkout, worktree, base)
     try:
         if await measure.commit_candidate(worktree, texts, message) is None:
@@ -219,9 +180,6 @@ async def write_branch(
 
 
 class EvolveRun(ReplayRun):
-    """An evolve run: the inputs read with its key, the evolution in its directory, the best candidate written on its
-    branch and reported. It lays out each task as a replay run lays out an arm, and ends as one."""
-
     traits = run_kinds.KINDS["evolve"]
 
     def __init__(self, run: Run):
@@ -233,7 +191,7 @@ class EvolveRun(ReplayRun):
         run.title = run.spec.get("title") or f"evolution of run #{run.id}"
         self.directory = RunDirectory(run)
         self.conversation = Conversation(run, self.directory, after_turn=self.no_more)
-        self.total = _budget(run.spec)  # the run's caps, which its sessions share as they go
+        self.total = _budget(run.spec)
         self.env = gitops.without_hooks(run.daemon.env)
         self.usages: list = []
         self.siblings: set[str] = set()
@@ -304,8 +262,6 @@ class EvolveRun(ReplayRun):
         return await evolution.run()
 
     async def prepare_evolution(self) -> None:
-        """The run's directory, the checkout fetched, the base commit read and, for git, the baseline when the hub
-        sent none."""
         inputs = self.inputs
         self.directory.claim("queue the evolution again")
         self.directory.enter()
@@ -326,8 +282,6 @@ class EvolveRun(ReplayRun):
             self.run.note(f"The baseline: {len(inputs['baseline'])} file(s) at {base[:12]}.", base_sha=base)
 
     async def repository_of(self, task: Mapping, root: Path) -> Path:
-        """A new repository for ``task`` under ``root``: of the evolution's repo at the task's base commit (else the
-        evolution's), or an empty one when it evolves no repo."""
         if self.source is None:
             repository = root / "work"
             repository.mkdir(parents=True)
@@ -339,14 +293,11 @@ class EvolveRun(ReplayRun):
         return repository
 
     def root(self) -> Path:
-        """The run's directory, entered before the evolution starts (``prepare``)."""
         if self.directory.path is None:
             raise RunFailed("the run's directory is not made yet")
         return self.directory.path
 
     def session_budget(self) -> dict | None:
-        """The caps of the next session: what is left of the run's cost, the run's agent time (counted over its
-        sessions) and its turns."""
         total = self.total
         if not total:
             return None
@@ -357,8 +308,6 @@ class EvolveRun(ReplayRun):
         return {**found, "spent_usd": 0.0, "spent_seconds": 0.0}
 
     async def write_best(self, best: Candidate | None) -> gitops.Pushed | None:
-        """For a git target, the best candidate committed on the base commit and pushed to the run's branch, when it
-        differs from the baseline; None otherwise."""
         run, inputs = self.run, self.inputs
         baseline = inputs.get("baseline") or {}
         if best is None or self.target != evolve.TARGETS[0] or best.components == baseline or self.source is None:

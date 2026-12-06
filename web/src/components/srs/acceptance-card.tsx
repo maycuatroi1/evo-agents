@@ -21,7 +21,6 @@ import { type FormTarget, RecordForm, WaiveForm } from "./acceptance-forms";
 import { STATE_ORDER } from "./acceptance-model";
 import { signInAgainOn401, useDocumentRefresh } from "./hooks";
 
-/** The states of a criterion: green when passed, red when failed, an outline when waived, grey while unchecked. */
 export const CRITERION_LOOKS = {
   unchecked: { tone: "neutral", icon: CircleDashed },
   passed: { tone: "success", icon: CircleCheck },
@@ -34,7 +33,6 @@ export function CriterionBadge({ state }: { state: CriterionState }) {
   return <StatusPill look={CRITERION_LOOKS[state]} label={t(state)} data-status={state} data-testid="acceptance-state" />;
 }
 
-/** Who recorded a result, when and where it was checked; the run that made it beside it. */
 function ResultLine({ project, result }: { project: string; result: SrsAcceptanceResult }) {
   const t = useTranslations("srs.acceptance");
   return (
@@ -138,7 +136,6 @@ function CriterionRow({ target, criterion, writer, done }: { target: Omit<FormTa
   );
 }
 
-/** The results that are history: cleared, replaced or of words the version no longer has, newest first. */
 function History({ project, history }: { project: string; history: readonly SrsAcceptanceResult[] }) {
   const t = useTranslations("srs.acceptance");
   const outcomes = useTranslations("srs.acceptance.state");
@@ -166,12 +163,6 @@ function History({ project, history }: { project: string; history: readonly SrsA
   );
 }
 
-/**
- * The acceptance criteria of a use case in the version the page shows, ac1 and up, each with its state and, when it has
- * one, the result: who recorded it, when, where it was checked, the evidence to open. A writer records passed or failed
- * with evidence and the environment, clears a result or waives the criterion with a reason; a reader only reads. A use
- * case with no criteria shows no card. Failed ones come first.
- */
 export function AcceptanceCard({ project, slug, itemRef, version, writer }: { project: string; slug: string; itemRef: string; version: number; writer: boolean }) {
   const t = useTranslations("srs.acceptance");
   const state = useHubQuery(srsAcceptanceQuery(browserApi, project, slug, itemRef, version));

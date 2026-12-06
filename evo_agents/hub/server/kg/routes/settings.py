@@ -1,18 +1,4 @@
-"""The per-project settings of the knowledge graph's search and build (``evo_agents.kg.settings``).
-
-- GET /v1/kg/{project}/settings: what the project is tuned with (every key), which keys it overrides, the last changes.
-- PUT /v1/kg/{project}/settings {values, reason, figures}: a writer, or the agent of a run of this project, sets keys on
-  top of what the project has. A key that acts on a query holds at once; a key that acts on a build waits for the next
-  build (``needs_rebuild`` lists them). An unknown key or a value out of range is a 422 and nothing is written.
-- POST /v1/kg/{project}/settings/undo {reason}: puts back what the newest change that is not undone replaced.
-
-- POST /v1/kg/{project}/measure {values, split, max_questions}: the kg_search score of the project's question set (its
-  ``tune`` split by default, or ``holdout``) on the newest graph with the project's own settings and with ``values`` on
-  top of them, nothing stored. Only the keys that act on a query can be tried on a graph already built; the others come
-  back in ``needs_rebuild`` and are left out of the candidate. Read through the caller's own audience.
-
-Every change is a row with its author, its reason and the figures it cites, so it can be reviewed and put back.
-"""
+"""Routes of the per-project settings of the graph's search and build."""
 
 from __future__ import annotations
 
@@ -63,14 +49,11 @@ async def undo_settings(request: Request, project: ProjectName, body: UndoBody, 
 
 
 def _by_type(found: dict) -> dict:
-    """The kg_search figures of each question type of an eval's ``found``: aggregates only, never a question."""
     rows = found.get("by_type") or {}
     return {t: fig for t, row in rows.items() if (fig := model.figures((row or {}).get("kg_search")))}
 
 
 def _measure(project, access, sink, audience, graphs, found_set, current, candidate, split, limit, snapshot=None):
-    """The split of ``found_set`` asked of the newest graph with ``current`` and with ``candidate``: ``snapshot``, the
-    snapshot of the hub's tables, when given, else the graph file (``kg_graph.reading``). Blocking."""
     from evo_agents.kg.eval.core import HOLDOUT, TUNE
 
     question_set = found_set[0] if found_set else None

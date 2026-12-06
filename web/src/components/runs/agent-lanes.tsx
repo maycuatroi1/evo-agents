@@ -12,7 +12,6 @@ import type { RunEvent } from "./queries";
 import type { RunTask } from "./run-tasks";
 import { useTraceDuration } from "./trace-look";
 
-/** Finished sub-agent lanes shown before they fold under one line. */
 const FINISHED_SHOWN = 3;
 
 const AVATAR: Record<Lane["kind"], LucideIcon> = { main: Brain, agent: Bot, commands: SquareTerminal };
@@ -27,7 +26,6 @@ const ROW =
 const ROW_LINK =
   "cursor-pointer transition-colors duration-[var(--transition-duration-fast)] hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 
-/** Where a time falls on the lanes' shared axis, in percent. */
 const pct = (at: number, from: number, to: number) => `${(Math.min(Math.max((at - from) / (to - from), 0), 1) * 100).toFixed(3)}%`;
 
 function Bar({ segment, lane, from, to }: { segment: Segment; lane: Lane; from: number; to: number }) {
@@ -211,14 +209,6 @@ function Legend({ steps }: { steps: boolean }) {
   );
 }
 
-/**
- * The run's Agents section over its trace: one lane for the main agent, one for each sub-agent and one for the
- * background commands, on one time axis (agent-lanes.ts). The main agent's time waiting on a sub-agent is drawn apart
- * from its work (dashed), with a mark where it handed work over and where the report came back. "This step" and "Whole
- * run" set the range; a lane opens its agent (the main agent's trace, a sub-agent's profile, a command's call in the
- * trace). Shown whenever the run has a sub-agent or a background command, running or not. Sub-agents that ended fold
- * under one line once there are more than a few.
- */
 export function AgentLanes({
   events,
   tasks,
@@ -234,7 +224,6 @@ export function AgentLanes({
   onShow: (call: string) => void;
   onOpen: (task: string) => void;
   onOpenMain: () => void;
-  /** The Progress view: the lanes always span the whole run, with a tick on the main agent's lane where each step ended. */
   whole?: { steps: readonly { key: string; at: number }[] };
 }) {
   const t = useTranslations("runs.detail.agents");

@@ -1,18 +1,4 @@
-"""Probe runs: where the arms of a week's probe ran.
-
-Revision ID: 0246
-Revises: 0245
-Create Date: 2026-11-12
-
-Plan probes-measure-both-arms, criterion a2 (``evo_agents.hub.server.probes.service.runs``). curator_probe_runs gain
-``arms_at``: ``tip`` when arm on ran at the tip of the default branch of the change's repo and arm off at that tip less
-the change's diff, ``change`` when that diff no longer came off the tip and both arms ran at the change's own commits
-(its merge commit and its first parent, or its head and merge base). NULL while the row has no session, and for a
-plugin's probe. A row of a change's probe with sessions before this revision ran at the tip, the only way workers had:
-it is set to ``tip``.
-
-Going back drops the column.
-"""
+"""Probe runs: where the arms of a week's probe ran."""
 
 import sqlalchemy as sa
 from alembic import op

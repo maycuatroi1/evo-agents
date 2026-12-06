@@ -17,7 +17,6 @@ import { type CronJob, putCronJob } from "./queries";
 
 type Written = Awaited<ReturnType<typeof putCronJob>>;
 
-/** The form in the dialog: its fields, the hub's refusal beside the buttons, Cancel and the submit button. */
 function CronJobForm({
   project,
   held,
@@ -74,12 +73,6 @@ function CronJobForm({
   );
 }
 
-/**
- * A writer makes a cron job (`if_revision` 0, so a name taken meanwhile is a 409, never an overwrite) or its owner
- * changes what it starts, from the revision the page read. On a 409 the page reads the job again: the form starts over
- * from the revision the hub holds (it is keyed by the revision), and the refusal says that nothing was written.
- * `initial` fills a new job's form (a chat thread's offer, which `onCreated` then hears the name of).
- */
 export function CronJobDialog({
   project,
   job,

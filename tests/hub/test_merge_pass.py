@@ -1,15 +1,3 @@
-"""An admin's pass of a hold of the hub's merge queue on GitLab (``evo_agents.hub.server.merge.service.passes``), against Postgres
-and the fake GitLab of ``tests.hub.fake_gitlab``: the real GitLab is never called.
-
-Gate 3 (score hacking) holds a merge request for a person: a plan run that adds its tests to .gitlab-ci.yml is
-blocked there. An admin of the project passes the hold with a reason (POST .../merge-queue/{id}/pass, ``evo-agents hub
-merge pass``): the merge request is gated again at the same head and the queue goes on from that gate; the Judge, its
-turn, the pipeline at its rebased head and the merge still apply, and gate 3 at the rebased head lets the same patch
-through. The ledger names the admin and the reason, the audit says merge.pass. A new push takes the pass back; a hold no
-person passes (another gate, a revert) is refused, and so is a member who is no admin. The world is
-``tests.hub.test_merge_gate``'s; the projects and people are fictional.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -42,7 +30,7 @@ from tests.hub.test_merge_queue import judge_next, kinds
 from tests.hub.test_run_cli import as_json, ok, write_credentials
 from tests.hub.test_secrets_cli import run_cli
 
-CI_FILE = {  # the plan run adds its tests to the pipeline
+CI_FILE = {
     "old_path": ".gitlab-ci.yml",
     "new_path": ".gitlab-ci.yml",
     "diff": "@@ -1,2 +1,4 @@\n stages: [test]\n test:\n+  script:\n+    - python -m pytest -q tests/test_report.py\n",
@@ -61,7 +49,6 @@ def pass_hold(world, queue_id: int, reason: str = REASON, who: str = "owner"):
 
 
 def held_at_gate_3(world):
-    """The plan's merge request, its diff changing .gitlab-ci.yml, held at gate 3; (the merge request, its row)."""
     plan_done(world)
     assert gate_pass(world) == {"opened": 1}
     (merge_request,) = world.project.merge_requests.values()
@@ -84,8 +71,8 @@ def test_merge_pass_an_admin_passes_a_ci_change_held_at_gate_3_and_the_queue_mer
     assert "is blocked at gate 3 (score hacking)" in note and "This hold is for a person" in note
     assert "evo-agents hub merge pass" in note
 
-    assert pass_hold(world, entry["id"], who="other").status_code == 403  # a writer passes nothing
-    assert pass_hold(world, entry["id"], reason="   ").status_code == 422  # nor a pass without a reason
+    assert pass_hold(world, entry["id"], who="other").status_code == 403
+    assert pass_hold(world, entry["id"], reason="   ").status_code == 422
     passed = pass_hold(world, entry["id"])
     assert passed.status_code == 200, passed.text
     found = passed.json()
@@ -98,7 +85,6 @@ def test_merge_pass_an_admin_passes_a_ci_change_held_at_gate_3_and_the_queue_mer
     again = pass_hold(world, entry["id"])
     assert again.status_code == 409 and "it is gating and held at no gate" in again.json()["message"]
 
-    # the queue goes on from gate 3 at the same head: the Judge still judges it
     assert gate_pass(world) == {"judging": 1}
     entry = one(world)
     by_gate = [event for event in entry["events"] if event["kind"] == "gate" and event["passed"]]
@@ -106,12 +92,11 @@ def test_merge_pass_an_admin_passes_a_ci_change_held_at_gate_3_and_the_queue_mer
     assert gate_3["reason"].startswith("the diff shows signs of score hacking (ci_changed), first at .gitlab-ci.yml")
     assert gate_3["reason"].endswith(f"; passed by owner, an admin of the project: {REASON}")
     assert gate_3["detail"] == {"pass": line["id"], "passed_by": "owner"}
-    assert one(world)["risk"]["high"] is True  # a CI file is a risk path: the second Judge too
+    assert one(world)["risk"]["high"] is True
     assert judge_next(world)["reason"] == "gate 7 (second Judge): waits for the second Judge"
     assert gate_pass(world) == {"judging": 1}
     assert judged(world, head=merge_request.sha, names=merge_gate.RISK_DIMENSIONS)[1]["state"] == "ready"
 
-    # its turn rebases it onto a dev that moved; at the rebased head the same patch passes gate 3 again, and merges
     world.project.branches["dev"] = sha_of("merged by hand")
     before = merge_request.sha
     assert gate_pass(world) == {}
@@ -128,19 +113,18 @@ def test_merge_pass_an_admin_passes_a_ci_change_held_at_gate_3_and_the_queue_mer
 def test_merge_pass_a_new_push_takes_the_pass_back(world):
     merge_request, entry = held_at_gate_3(world)
     assert pass_hold(world, entry["id"]).status_code == 200
-    merge_request.sha = sha_of("pushed after the pass")  # someone pushes before the queue reads it again
+    merge_request.sha = sha_of("pushed after the pass")
     green(world, merge_request, WITH_CI)
     gate_pass(world)
     entry = one(world)
     assert entry["state"] == "blocked" and entry["reason"].startswith("gate 3 (score hacking)")
     assert entry["head_sha"] == merge_request.sha and "head" in kinds(entry)
     assert sql(world.db, select(tables.runs.c.id).where(tables.runs.c.kind == "judge")) == []
-    assert pass_hold(world, entry["id"], "The new push keeps the test job.").status_code == 200  # a new pass
+    assert pass_hold(world, entry["id"], "The new push keeps the test job.").status_code == 200
     assert gate_pass(world) == {"judging": 1}
 
 
 def unweighed(signs: list[dict]) -> dict:
-    """What a worker posts when its signs fail the change unjudged: no agent, no dimensions, no security pass."""
     return {"verdict": None, "reasons": None, "signs": signs, "dimensions": None, "security": None}
 
 
@@ -149,14 +133,10 @@ WORKER_HELD = "gate 3 (score hacking): the worker's reading of the diff shows si
 
 
 def test_merge_pass_the_judge_weighs_the_signs_the_pass_covers_and_gate_3_holds_no_more(world):
-    """An admin passed gate 3 at the head: the judge run's claim says so (``signs_passed``), its Judge weighs the
-    signs against the plan, and the hub takes the verdict past gate 3 to the Judges' own gates. A worker from before
-    that release still fails the signs unjudged: the hub holds the merge request at gate 3 again and says why, and that
-    verdict does not hold for the patch, so the next pass has the Judge judge it instead of failing it at gate 5."""
     merge_request, entry = held_at_gate_3(world)
     assert pass_hold(world, entry["id"]).status_code == 200
     assert gate_pass(world) == {"judging": 1}
-    spec, answer = judged(world, head=merge_request.sha, extra=unweighed([CI_SIGN]))  # a worker before the release
+    spec, answer = judged(world, head=merge_request.sha, extra=unweighed([CI_SIGN]))
     assert spec["curator"]["signs_passed"] is True and answer["passed"] is False
     entry = one(world)
     assert entry["state"] == "blocked" and entry["reason"].startswith(f"{WORKER_HELD} (ci_changed), and its Judge did")
@@ -176,10 +156,6 @@ def test_merge_pass_the_judge_weighs_the_signs_the_pass_covers_and_gate_3_holds_
 
 
 def test_merge_pass_without_a_pass_the_workers_signs_hold_at_gate_3_and_a_pass_has_the_judge_judge(world):
-    """The hub's reading of the diff found no sign and the worker's did (a diff longer than GitLab shows): no pass
-    covers the head, so the claim says nothing of one and the signs hold the merge request at gate 3, a hold for a
-    person, even when the worker says it weighed them. Once an admin passes that hold, the Judge judges the patch
-    with the signs weighed, and its verdict passes gate 3."""
     plan_done(world)
     assert gate_pass(world) == {"opened": 1}
     (merge_request,) = world.project.merge_requests.values()

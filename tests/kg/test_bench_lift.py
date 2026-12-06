@@ -1,6 +1,3 @@
-"""``kg bench lift``: the tasks a plan's done steps give, the scoring of an arm, the budget's hard stop, and the
-summary ``kg bench compare --arms`` pairs (docs/kg-bench.md, "Lift"). No model is called: the arms are stubbed."""
-
 from __future__ import annotations
 
 import json
@@ -80,14 +77,14 @@ def test_a_done_step_gives_a_task_from_its_base_commit_and_the_files_it_changed(
     write(plans / "p.yaml", json.dumps({"id": "p", "repos": [{"repo": "lumen-app"}], "steps": steps}))
     (task,) = plan_tasks(tmp_path / "plans", repo, "lumen-app", "2026-11-04")
     assert task.id == "p#1" and task.base == base and task.commits == (step,)
-    assert task.files == ("app/core.py",)  # the new file is not at the base commit, the lock file is generated
+    assert task.files == ("app/core.py",)
     assert task.question == "Change [path]"
 
 
 def _stub(costs: dict[str, float], calls: list):
     def runner(task, arm, root, *, model, max_turns, budget, mcp):
         calls.append((task.id, arm, budget, (root / "app/core.py").read_text()))
-        assert not (root / "docs/guide.md").read_text().endswith("More.\n")  # nothing after the base commit
+        assert not (root / "docs/guide.md").read_text().endswith("More.\n")
         found = ["app/core.py"] if arm == lift.KG else ["docs/guide.md", "app/core.py"][: 1 + len(calls) % 2]
         return {
             "bench": lift.LIFT_SET,
@@ -120,8 +117,7 @@ def test_lift_stops_at_the_budget_goes_on_from_its_results_and_compare_pairs_its
     calls: list = []
     work = tmp_path / "work"
     work.mkdir()
-    failed = {**lift._failed(tasks[0], lift.BARE), "error": "git fetch failed"}  # a try that failed before the arm ran
-    # a kg arm whose server failed was a bare arm: it runs again
+    failed = {**lift._failed(tasks[0], lift.BARE), "error": "git fetch failed"}
     unserved = {**lift._failed(tasks[1], lift.KG), "metrics": {}, "mcp": {"kg": "failed"}, "error": None}
     assert not lift.usable(unserved) and lift.usable({**unserved, "mcp": {"kg": "connected"}})
     (work / "results.jsonl").write_text(json.dumps(failed) + "\n" + json.dumps(unserved) + "\n")
@@ -138,11 +134,11 @@ def test_lift_stops_at_the_budget_goes_on_from_its_results_and_compare_pairs_its
     ran = len(calls)
     options.cost_max = 10.0
     again = lift.run_lift(tasks, work, options, arm_runner=_stub({"bare": 0.2, "kg": 0.2, "bare-rerun": 0.2}, calls))
-    assert len(calls) - ran == 6 * 2 + 2 - ran  # only what the first run left
+    assert len(calls) - ran == 6 * 2 + 2 - ran
     summary = lift.summary(tasks, again, options)
     assert summary["arms"] == ["bare", "kg", "bare-rerun"] and summary["cost"]["usd"] == round(0.2 * 14, 4)
     assert summary["benches"]["lift"]["arms"]["kg"]["primary"] == 1.0 and len(summary["cost"]["pairs"]) == 6
-    assert built and set(built) == {base}  # the kg arm's graph, built apart, once per task that ran it
+    assert built and set(built) == {base}
     assert summary["benches"]["lift"]["arms"]["kg"]["memory_peak_mb"]["build_mb"] == 300
     path = tmp_path / "lift.json"
     path.write_text(json.dumps(summary))

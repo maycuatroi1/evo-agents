@@ -281,3 +281,49 @@ array walk: p50 6.06 ms, p95 7.49 ms, same order as ppr.order 239/240
 
 The stand-alone p95 of the internal run (23.6 ms) was taken back to back with `ppr.order` on a shared machine.
 In the search path the same code gave 8.5 ms, which is the figure the budget uses.
+
+## The rank modules
+
+### The walk
+
+`evo_agents/kg/rank/ppr.py` follows HippoRAG 2 (Gutiérrez et al., arXiv 2502.14802): a random walk with restart seeded
+at the entities and passages a query matches, so a passage that many matching entities reach over a few hops rises
+even when its own words miss the query. It runs only when the project's KG settings have a `walk` key.
+
+- Seeds. An entity node (`entity:<kind>:<name>`) among the text matches restarts the walk by its text match divided by
+  the number of documents that mention it; any other match by `passage_seed` (0.05, HippoRAG 2's
+  `passage_node_weight`) times its text match. A graph with no entity among its matches seeds at the text matches
+  alone, the best weighed most and a node of many edges less (`fallback_seeds`).
+- Subgraph. Edges are read up to `hops` from the seeds, both ways, at most `fanout` per node and `max_nodes` in all. An
+  edge weighs its relation (`REL_WEIGHTS`) times its status (`STATUS_WEIGHTS`) times its confidence when it was not
+  read from a source; one under `conf_floor` carries nothing.
+- Visibility. The walk never enters a node or an edge its reader does not see: `Visibility.seen` is asked of every
+  seed, edge and node before it joins the subgraph, so no score flows through a hidden element.
+- Order. `damping` (0.5) is the share of the mass that follows an edge at each step, for `steps` iterations. kg_search
+  lists the best `top_matches` (3) text matches first, then what the walk reached, each by its score divided by
+  log2(2 + its edges in the subgraph), so a hub that touches every seed cannot outrank the best matches.
+
+### Locating code
+
+`evo_agents/kg/rank/locate.py` reads the text matches of a code question again, as a developer reads a bug report,
+in four steps that train nothing:
+
+1. Anchors: what the text names exactly (a path, a traceback line and the symbol holding it, a dotted, camelCase or
+   snake_case name, a backticked word), looked up by exact name; a name many nodes carry anchors each less.
+2. Neighbours: the best nodes lend part of their score along calls, inheritance, overrides and imports, and the
+   commits that match the query lend to what they changed or mention. Only parsed edges, or resolved ones of
+   `CONF_FLOOR` or more, carry anything.
+3. Files: a file scores its best node plus a little of the next ones.
+4. Regions: the best symbol of each file in the order of the files, then the next ones, so five results are five
+   places.
+
+A graph that is not code is left in the text order: `arrange` returns None unless most of the best matches are code.
+The numbers of `Params` are tuned from outside the module on the tune part of `kg bench` (docs/kg-bench.md).
+
+### Exploration
+
+`evo_agents/kg/rank/explore.py`: on a share `RATE` (5%) of the searches agents make on the hub, a candidate no agent
+read yet (no `node_asked` row), drawn from the next `POOL` past the results, goes to rank 4 or 5, and the result's last
+line names it with its chance (`MARK`). The session facet keeps that chance with the search's label, so clicks on such
+candidates measure how far down agents look (`evo_agents.kg.asked.propensities`) and an unread node gets a chance to
+be learned. Only the hub's agent sessions explore; local sessions, the eval and the tests do not.

@@ -1,7 +1,3 @@
-"""The look at the machine before a heartbeat (``daemon.heartbeat.Heartbeat._look``): a look that takes longer than
-LOOK_WAIT goes on in the background and the heartbeat goes without it, so the leases of the runs held never wait for a
-runtime's --version that hangs or for threads busy with the runs' git."""
-
 import asyncio
 import logging
 from datetime import UTC, datetime
@@ -17,8 +13,6 @@ from evo_agents.worker.daemon.heartbeat import Heartbeat  # noqa: E402
 
 
 class Machine:
-    """A daemon whose look at the machine waits for ``release``, or raises ``error``; it counts the looks."""
-
     def __init__(self, error: Exception | None = None):
         self.release = asyncio.Event()
         self.error = error
@@ -73,11 +67,7 @@ def test_a_look_that_fails_is_logged_and_the_heartbeat_goes_on(caplog):
     assert isinstance(record.exc_info[1], OSError)
 
 
-# The health the heartbeat reports (plan hub-steward, criterion a3)
-
-
 def _program(where, name: str, out: str, status: int = 0, wait: float = 0) -> None:
-    """A fake runtime ``name`` in ``where`` that prints ``out`` and exits ``status``; it reads no credential."""
     script = where / name
     script.write_text(f"#!/bin/sh\nsleep {wait}\nprintf '%s' '{out}'\nexit {status}\n")
     script.chmod(0o755)

@@ -13,7 +13,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def _latest_global(name: str):
-    """The global skill ``name`` (matched ignoring case) with its latest version's number, bundle and source."""
     s, v = tables.skills, tables.skill_versions
     latest = select(v).where(v.c.skill_id == s.c.id).order_by(v.c.version.desc()).limit(1).lateral("v")
     return (
@@ -24,13 +23,10 @@ def _latest_global(name: str):
 
 
 async def latest_global(conn: AsyncConnection, name: str):
-    """The global skill ``name`` with its latest version, or None."""
     return (await conn.execute(_latest_global(name))).one_or_none()
 
 
 async def lock_latest(conn: AsyncConnection, skill_id: int, name: str):
-    """The global skill ``name`` (row ``skill_id``) locked, then read again, so the version numbers follow one at a
-    time."""
     s = tables.skills
     await conn.execute(select(s.c.id).where(s.c.id == skill_id).with_for_update())
     return (await conn.execute(_latest_global(name))).one()
@@ -43,7 +39,6 @@ async def night_shift_owner(conn: AsyncConnection, project_id: int) -> int | Non
 
 
 async def due(conn: AsyncConnection) -> list:
-    """The hub's merges that release a skill and have no line ``skill_release`` yet, the oldest first."""
     lg, c, r = tables.curator_ledger, tables.curator_changes, tables.project_repos
     done = tables.curator_ledger.alias("done")
     released = exists().where(done.c.change_id == lg.c.change_id, done.c.action == ACTION)
@@ -71,12 +66,10 @@ async def insert_version(conn: AsyncConnection, values: dict) -> None:
 
 
 async def insert_blob(conn: AsyncConnection, values: dict) -> None:
-    """The blob ``values`` of the hub's own, unless it is there."""
     await conn.execute(pg_insert(tables.blobs).values(**values).on_conflict_do_nothing())
 
 
 async def release_details(conn: AsyncConnection, change_id: int) -> dict | None:
-    """The details of the newest line ``skill_release`` of change ``change_id``."""
     lg = tables.curator_ledger
     query = select(lg.c.details).where(lg.c.change_id == change_id, lg.c.action == ACTION).order_by(lg.c.id.desc())
     return (await conn.execute(query.limit(1))).scalar_one_or_none()

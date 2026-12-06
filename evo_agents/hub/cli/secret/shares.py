@@ -1,19 +1,4 @@
-"""``evo-agents hub secret share|unshare`` and ``hub account share|unshare``: the owner shares a secret or an account
-with a member, a unit of the org chart or everyone, for some of the projects it is bound to, and revokes a share
-(``docs/credentials.md``; the rules are ``evo_agents.hub.credentials.shares``).
-
-``share NAME`` names the grantee with exactly one of ``--login``, ``--unit`` and ``--all``, and the projects with one
-``--project`` or more (POST /v1/secrets/{name}/shares; an account is an env secret, so both nouns take the same route).
-``--level``, ``--budget-usd``, ``--usage-ceiling``, ``--max-running`` and ``--expires YYYY-MM-DD`` (00:00 UTC of that
-day, as for a secret) bound its use. A personal Claude subscription token is shared only with ``--ack-terms``: without
-it the hub refuses with TERMS_WARNING, which the command prints whole on its own before exiting non-zero.
-``unshare --share ID`` revokes a share (DELETE /v1/shares/{id}). ``hub secret list`` and ``hub account show`` list
-the live shares of each. Standard library only, like the rest of the client.
-
-The commands are :class:`Share` and :class:`Unshare`, classes of ``evo_agents.clikit`` made once for each noun
-(``SECRET_SHARE``, ``ACCOUNT_SHARE`` and their ``unshare``), over the gateways ``cli.secret.resources.Secrets`` and
-``Shares``.
-"""
+"""``evo-agents hub secret|account share|unshare``: share a secret or an account, or revoke a share."""
 
 from __future__ import annotations
 
@@ -30,7 +15,6 @@ from evo_agents.hub.credentials.shares import MAX_BUDGET_USD, MAX_RUNNING, TERMS
 from evo_agents.hub.org import LEVELS
 
 DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-# The keys of a share in `hub secret share --json` and `hub account unshare --json` (`evo-agents hub contract print`).
 SHARE_KEYS = (
     "id",
     "secret",
@@ -53,7 +37,6 @@ SHARE_KEYS = (
 
 
 def share_expires_at(day: str) -> str | None:
-    """``YYYY-MM-DD`` as the moment the share ends, 00:00 UTC of that day in ISO 8601; None when it is no day."""
     try:
         moment = datetime.strptime(day, "%Y-%m-%d") if DAY.fullmatch(day) else None
     except ValueError:
@@ -62,7 +45,6 @@ def share_expires_at(day: str) -> str | None:
 
 
 def share_body(args) -> dict:
-    """The body of POST /v1/secrets/{name}/shares from ``args``; UsageError saying what is wrong instead."""
     body: dict = {"projects": list(dict.fromkeys(args.project)), "terms_ack": bool(args.ack_terms)}
     if args.login is not None:
         body.update(grantee_kind="user", login=args.login)
@@ -99,8 +81,6 @@ def _grantee_text(share: dict) -> str:
 
 
 class NotShared(Exception):
-    """The hub refused to share a personal Claude subscription token without ``--ack-terms``."""
-
     def __init__(self, name: str):
         super().__init__(name)
         self.name = name
@@ -129,8 +109,6 @@ SHARE_OUTPUT = returns_object(*SHARE_KEYS, schema="CredentialShare")
 
 
 class Share(HubCommand):
-    """``share`` under ``hub secret`` or ``hub account``, the noun it is made for."""
-
     name = "share"
     output = SHARE_OUTPUT
 
@@ -182,8 +160,6 @@ class Share(HubCommand):
 
 
 class Unshare(HubCommand):
-    """``unshare`` under ``hub secret`` or ``hub account``."""
-
     name = "unshare"
     arguments = (Arg("--share", required=True, type=int, metavar="ID", help="the id of the share"),)
     output = SHARE_OUTPUT

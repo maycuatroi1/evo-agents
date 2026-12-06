@@ -49,7 +49,6 @@ function StepRow({ run, step }: { run: Run; step: PlanStep }) {
   );
 }
 
-/** A folded run of steps, done or to do: its count, and the steps once opened. */
 function StepFold({ run, steps, label, testId }: { run: Run; steps: PlanStep[]; label: string; testId: string }) {
   const [open, setOpen] = useState(false);
   if (steps.length === 0) return null;
@@ -76,12 +75,6 @@ function StepFold({ run, steps, label, testId }: { run: Run; steps: PlanStep[]; 
   );
 }
 
-/**
- * The steps of a plan run's plan, as the hub holds the plan now, grouped by status as Buildkite groups its jobs: the
- * steps in progress, blocked or of another status first, one row each (a 16 px status icon, the key, the title as a
- * link), then "6 done" and "14 to do" as rows that open on their steps. The count done heads it. The run reports each
- * step as it goes, so the plan is read again every 5 seconds while the run is active.
- */
 export function RunPlanSteps({ run }: { run: Run }) {
   const t = useTranslations("runs.detail.planSteps");
   const ids = useId();
@@ -131,7 +124,6 @@ export function RunPlanSteps({ run }: { run: Run }) {
   );
 }
 
-/** The plan of a plan run as the hub holds it now, read again every 5 seconds while the run is active (one request). */
 export function usePlanProgress(run: Run) {
   const active = isActiveState(run.state);
   const plan = useQuery({ ...planQuery(browserApi, run.project, run.plan_id), enabled: run.kind === "plan", refetchInterval: active ? LIVE_REFRESH_MS : false });

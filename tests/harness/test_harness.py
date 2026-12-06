@@ -129,7 +129,7 @@ def test_a_git_source_without_a_ref_is_a_warning(harness: Path, capsys):
     (issue,) = knowledge.issues
     assert (issue.path, issue.severity) == ("sources[1].ref", "warning")
     assert "reads HEAD" in issue.message and "ref: origin/main" in issue.message
-    assert main(["harness", "validate", str(harness)]) == 0  # a warning does not fail validate
+    assert main(["harness", "validate", str(harness)]) == 0
     assert "sources[1].ref" in capsys.readouterr().out
 
 
@@ -228,14 +228,12 @@ def test_ontology_path_is_relative_to_knowledge_yaml(harness: Path):
     )
     write(harness / "kg/knowledge.yaml", text + "ontology: ontology.yaml\n" + IDENTIFIERS)
     write(harness / "kg/ontology.yaml", "node_kinds: [Screen]\n")
-    write(harness / "ontology.yaml", "node_kinds: [Document]\n")  # not the one knowledge.yaml means
+    write(harness / "ontology.yaml", "node_kinds: [Document]\n")
     report = _knowledge_report(harness)
     assert report.ok, [str(i) for i in report.issues]
 
 
 def test_unreferenced_ontology_is_not_checked(harness: Path):
-    """Without the ontology key nothing changes: another tool's ontology.yaml stays out of validation
-    and identifier kinds are free."""
     text = (harness / "knowledge.yaml").read_text()
     write(harness / "knowledge.yaml", text + IDENTIFIERS)
     write(harness / "ontology.yaml", "version: 1\nnode_kinds:\n  parsed_from_srs: [Entity, UseCase]\n")
@@ -360,11 +358,10 @@ def test_a_context_repo_is_declared_and_not_one_the_plan_works_in(harness: Path)
     assert "the plan works in app too" in issues[1].message
 
 
-TITLE_60 = ("Đồng bộ khoá học nói thật " * 3)[:60]  # 60 characters, more than 60 bytes in UTF-8
+TITLE_60 = ("Đồng bộ khoá học nói thật " * 3)[:60]
 
 
 def structure(data: dict) -> list[tuple[str, str]]:
-    """The warnings plan_semantics gives a plan of the demo harness, as (path, message)."""
     issues = plan_semantics({"id": "demo-plan", **data}, Path("plans/active/demo-plan.yaml"))
     assert all(i.severity == "warning" for i in issues)
     return [(i.path, i.message) for i in issues]
@@ -432,7 +429,6 @@ def test_two_cycles_are_two_warnings_and_an_unknown_dependency_is_not_a_cycle():
 
 
 def test_a_long_chain_of_steps_is_checked_without_recursion():
-    """The hub checks every plan pushed to it: a chain longer than Python's recursion limit is no crash."""
     chain = [{"id": n, "what": "x", "depends_on": [n - 1] if n > 1 else []} for n in range(1, 5001)]
     assert structure({"steps": chain}) == []
     chain[0]["depends_on"] = [5000]
@@ -550,13 +546,13 @@ def test_cli_exit_code_reflects_errors(harness: Path, capsys):
 def test_cli_warns_of_a_verify_that_is_not_shell_on_a_step_not_done(harness: Path, capsys):
     path = harness / "plans/active/demo-plan.yaml"
     plan = load_yaml(path)
-    plan["steps"][0]["verify"] = "Thủ công: đã kiểm"  # done: the hub checks it no more
+    plan["steps"][0]["verify"] = "Thủ công: đã kiểm"
     plan["steps"][1]["verify"] = "Thủ công, với chat C: ghi link của run vào evidence"
     plan["steps"].append({"id": 3, "what": "third", "status": "pending", "verify": "pytest -q && ruff check ."})
     path.write_text(yaml.safe_dump(plan, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    assert validate_harness(harness)[-1].issues == []  # the check belongs to the CLI, which passes it in
+    assert validate_harness(harness)[-1].issues == []
 
-    assert main(["harness", "validate", str(harness)]) == 0  # a warning: the hub may hold this plan already
+    assert main(["harness", "validate", str(harness)]) == 0
     out = capsys.readouterr().out
     assert "warning: steps[1].verify: the verify of step 2 runs `Thủ` as a program" in out
     assert "one shell command line" in out and "steps[0].verify" not in out and "steps[2]" not in out
@@ -582,7 +578,7 @@ def test_the_hub_keys_validate(harness: Path):
         manifest.read_text() + "hub: {project: demo, url: 'https://agents.northwind.example'}\n", encoding="utf-8"
     )
     plan = harness / "plans/active/demo-plan.yaml"
-    digest = plan_digest(load_yaml(plan))  # with hub.project set, the digest must be the plan's own
+    digest = plan_digest(load_yaml(plan))
     plan.write_text(plan.read_text() + f"hub: {{project: demo, revision: 3, digest: '{digest}'}}\n", encoding="utf-8")
     reports = validate_harness(harness)
     assert all(r.ok for r in reports) and not [str(i) for r in reports for i in r.issues]
@@ -607,8 +603,6 @@ def test_malformed_hub_keys_are_errors(harness: Path, kind: str, text: str, path
 
 
 def test_older_schemas_only_warn_on_the_hub_keys(harness: Path):
-    """Releases before the hub keys read them as unknown keys: a warning, so a harness carrying them still
-    validates there. Only ``kind: hub`` in a sink needs this release (the seam knowledge-manifest-v1)."""
     manifest = load_yaml(harness / "harness.yaml") | {"hub": {"project": "demo"}}
     plan = load_yaml(harness / "plans/active/demo-plan.yaml") | {
         "hub": {"project": "demo", "revision": 1, "digest": DIGEST}
@@ -660,7 +654,6 @@ def test_a_hub_sink_below_the_harness_label_is_a_warning(harness: Path):
 
 
 def hub_managed(harness: Path, revision: int = 4) -> Path:
-    """The demo harness with its plans on the hub: hub.project in harness.yaml and the plan as the hub's copy."""
     from evo_agents.hub.mirror import read_plan, render
 
     add_hub_sink(harness)
@@ -727,7 +720,7 @@ def test_a_plan_without_a_hub_key_or_of_another_project_is_an_error(harness: Pat
 def test_without_hub_project_plans_are_not_checked_as_copies(harness: Path):
     plan = harness / "plans/active/demo-plan.yaml"
     plan.write_text(plan.read_text() + f"hub: {{project: demo, revision: 2, digest: '{DIGEST}'}}\n", encoding="utf-8")
-    assert all(r.ok for r in validate_harness(harness))  # a digest that matches nothing, and no hub.project
+    assert all(r.ok for r in validate_harness(harness))
 
 
 def test_validator_subset():

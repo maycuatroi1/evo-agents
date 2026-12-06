@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -6,8 +5,6 @@ import { renderVi } from "@/test/render";
 
 import { NotificationItem } from "./notification-item";
 import type { Notification } from "./queries";
-
-/** A `run_failed` notice leads to the triage thread the hub opened, or to the run when it opened none. */
 
 const notice = (link: string | null) =>
   ({
@@ -41,8 +38,6 @@ describe("a run_failed notice", () => {
     expect(screen.getByTestId("notification-run-link")).toHaveAttribute("href", "/p/demo/runs/12");
   });
 });
-
-/** A `machine_stopped` notice says in the member's language why the machine takes no run and links to its page. */
 
 const stopped = (details: Record<string, unknown> | null) =>
   ({

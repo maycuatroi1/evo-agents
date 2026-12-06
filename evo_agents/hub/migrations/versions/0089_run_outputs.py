@@ -1,23 +1,4 @@
-"""The outputs of runs, their links to questions and chat messages, and a project's switch of tool images.
-
-Revision ID: 0089
-Revises: 0088
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.outputs`` and ``evo_agents.hub.tables_outputs`` as of this revision,
-never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy
-Core expressions.
-
-run_outputs holds each file of a run that the hub keeps (plan run-outputs): its run and project, its source (SOURCES),
-name, media type, size, SHA-256, caption and the tool call it came from; one row per SHA-256 a run. Its bytes are a
-blob of kind run-output that the project holds. run_output_links ties an output to a decision or to a chat message,
-exactly one of the two a row. projects.output_tool_images, true by default, is a project's switch of the images taken
-out of tools' results. chat_events.kind takes ``message_changed``: outputs of a run went under a message already
-written. No column of an older table changes.
-
-Going back deletes the message_changed events, drops the two tables and the switch; the blobs rows of kind run-output
-stay, as any blob a project holds, for the collection of unreferenced blobs to treat as it treats the others.
-"""
+"""The outputs of runs, their links to questions and chat messages, and a project's switch of tool images."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -27,14 +8,14 @@ down_revision = "0088"
 branch_labels = None
 depends_on = None
 
-SOURCES = ("sent", "tool", "outputs")  # evo_agents.hub.outputs.SOURCES
-MAX_NAME_CHARS = 255  # evo_agents.hub.outputs.MAX_NAME_CHARS
-MAX_MEDIA_TYPE_CHARS = 255  # two parts of at most 127 and a slash (evo_agents.hub.outputs.MEDIA_TYPE)
-MAX_CAPTION_CHARS = 2000  # evo_agents.hub.outputs.MAX_CAPTION_CHARS
-MAX_TOOL_CALL_CHARS = 200  # evo_agents.hub.outputs.MAX_TOOL_CALL_CHARS
-MAX_FILE_BYTES = 200 * 1024 * 1024  # evo_agents.hub.outputs.MAX_FILE_BYTES
+SOURCES = ("sent", "tool", "outputs")
+MAX_NAME_CHARS = 255
+MAX_MEDIA_TYPE_CHARS = 255
+MAX_CAPTION_CHARS = 2000
+MAX_TOOL_CALL_CHARS = 200
+MAX_FILE_BYTES = 200 * 1024 * 1024
 SHA256 = "^[0-9a-f]{64}$"
-CHAT_EVENT_KINDS_0051 = (  # chat_events_kind_check as 0051 set it
+CHAT_EVENT_KINDS_0051 = (
     "message",
     "reaction_added",
     "reaction_removed",
@@ -42,8 +23,8 @@ CHAT_EVENT_KINDS_0051 = (  # chat_events_kind_check as 0051 set it
     "member_removed",
     "image_changed",
 )
-MESSAGE_CHANGED = "message_changed"  # evo_agents.hub.chats.MESSAGE_CHANGED
-CHAT_EVENT_KINDS = (*CHAT_EVENT_KINDS_0051, MESSAGE_CHANGED)  # evo_agents.hub.chats.EVENT_KINDS
+MESSAGE_CHANGED = "message_changed"
+CHAT_EVENT_KINDS = (*CHAT_EVENT_KINDS_0051, MESSAGE_CHANGED)
 
 col = sa.column
 

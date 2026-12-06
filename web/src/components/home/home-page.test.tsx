@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -31,7 +30,6 @@ vi.mock("@/lib/api/browser", () => ({
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn() }) }));
 
 beforeAll(() => {
-  // Recharts measures its container; jsdom has no layout.
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -161,11 +159,9 @@ describe("HomePage", () => {
     const flight = screen.getByRole("region", { name: "Đang diễn ra" });
     const rows = within(flight).getAllByTestId("in-flight-item");
     expect(rows.map((row) => row.getAttribute("data-run-id"))).toEqual(["13", "12", "14"]);
-    // The plan run at work: a live dot, its steps done of the total, its worker.
     expect(rows[0].querySelector(".animate-live-ping")).not.toBeNull();
     expect(within(rows[0]).getByTestId("home-plan-progress")).toHaveTextContent("xong 1 trên 4 bước");
     expect(within(rows[0]).getByText("mini")).toBeInTheDocument();
-    // The waiting plan run names whose answer it waits for; the run of the open decision is the visitor's.
     expect(within(rows[1]).getByTestId("run-state")).toHaveTextContent("Đang chờ bạn");
     expect(within(rows[2]).getByText("chưa có worker")).toBeInTheDocument();
   });
@@ -175,7 +171,6 @@ describe("HomePage", () => {
       overview({
         counts: { waiting_on_you: 1, running: 0, queued: 0, done_7d: 0, failed_7d: 0, lost_7d: 0 },
         active_runs: [run(12, "waiting", { dispatched_by: "octo" }), run(15, "waiting", { dispatched_by: "hubot" })],
-        // The visitor's own run asks their mentor; hubot's run asks the visitor.
         open_decisions: [
           { ...decision(8, false), run_id: 15, owner: "hubot", asked_of: "octo", yours: true },
           { ...decision(7, false), run_id: 12, owner: "octo", asked_of: "mai", yours: false },
@@ -250,7 +245,6 @@ describe("HomePage", () => {
     expect(within(items[0]).getByRole("link", { name: "Should New plan sit on the Plans page?" })).toHaveAttribute("href", "/p/demo/runs/21?tab=chat");
     expect(items[0]).toHaveTextContent("demo, plan mới");
     expect(within(items[0]).getByRole("link", { name: "Trả lời trong chat của run #21" })).toHaveAttribute("href", "/p/demo/runs/21?tab=chat");
-    // Without a message yet, the run's title stands in; a parked one says since when.
     expect(within(items[1]).getByRole("link", { name: "Split step 4" })).toBeInTheDocument();
     expect(items[1]).toHaveTextContent("demo, Worker fleet rollout");
     expect(items[1]).toHaveTextContent("đã park");
@@ -278,7 +272,7 @@ describe("HomePage", () => {
     const recent = screen.getByRole("region", { name: "Vừa kết thúc" });
     const rows = within(recent).getAllByTestId("recent-item");
     expect(within(rows[0]).queryByTestId("recent-rerun")).toBeNull();
-    expect(within(rows[2]).queryByTestId("recent-rerun")).toBeNull(); // hubot's
+    expect(within(rows[2]).queryByTestId("recent-rerun")).toBeNull();
     expect(within(rows[1]).getByTestId("recent-error")).toHaveTextContent("The agent did not write .evo-run/result.json");
     await user.click(within(rows[1]).getByRole("button", { name: "Chạy lại #8" }));
     await waitFor(() => expect(api.seen).toContain("POST /v1/projects/demo/runs/8/rerun"));

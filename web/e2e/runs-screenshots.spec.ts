@@ -28,13 +28,6 @@ import {
 } from "./support/runs";
 import { startFakeTerminal } from "./support/terminal";
 
-/**
- * Review screenshots of the runs pages, the Dispatch dialog and a run's page (live, in review, its diff, the Take
- * over dialog and the Terminal tab), of plan runs (the Run plan dialog, the plan page's banner, the plans list and
- * a plan run's page), and of a chat session (its row open into its turns, a turn's page), light and dark, desktop and
- * 375 px, written to E2E_SCREENSHOT_DIR. Skipped unless it is set; like
- * screenshots.spec.ts it asserts nothing beyond the page being ready.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 test.describe("runs screenshots", () => {
@@ -55,7 +48,6 @@ test.describe("runs screenshots", () => {
       await claimRun(live);
       await dispatch(me, project, ["4"], { approval: "auto" });
 
-      // The dialog on a fresh plan: ready steps, one picked, the whole form on a tall window.
       const fresh = uniqueName("fresh");
       await seedRunPlan(me, project, fresh);
       await page.setViewportSize({ width: 1440, height: 1700 });
@@ -103,7 +95,6 @@ test.describe("runs screenshots", () => {
       await seedPlanRunPlan(me, project, "fresh-plan");
       const main = page.locator("#main");
 
-      // The dialog on a plan nobody runs yet, the whole form on a tall window.
       await page.setViewportSize({ width: 1440, height: 1700 });
       await open(page, `/p/${project}/plans/fresh-plan`);
       await main.getByTestId("run-plan").click();
@@ -143,7 +134,6 @@ test.describe("runs screenshots", () => {
     });
   }
 
-  /** A log with a line of each kind a worker sends. */
   const SESSION: WorkerEvent[] = [
     { kind: "system", body: { text: "Created worktree ~/.evo/worker/worktrees/demo-12 on branch feat/rollout" } },
     say("Reading plan rollout. Step 2 depends on step 1, which is done."),
@@ -208,7 +198,6 @@ test.describe("runs screenshots", () => {
     });
   }
 
-  // The events of real runs of each runtime's adapter (src/test/fixtures/trace), as their worker sends them.
   for (const runtime of ["claude-code", "opencode", "codex"] as const) {
     test(`trace of a real ${runtime} run`, async ({ page, member }) => {
       const fixture = JSON.parse(readFileSync(new URL(`../src/test/fixtures/trace/${runtime}.json`, import.meta.url), "utf8")) as {
@@ -305,7 +294,7 @@ test.describe("runs screenshots", () => {
       const {
         runs: [, second],
       } = await chatSession(me, handle, live, asks);
-      await dispatch(me, project, ["2"]); // a step run queued beside the session, after it, so its worker never takes it
+      await dispatch(me, project, ["2"]);
       for (const [width, height, suffix] of [
         [1440, 900, ""],
         [375, 812, "-375"],

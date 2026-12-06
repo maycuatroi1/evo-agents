@@ -1,9 +1,4 @@
-"""The checks of a secret's name, day and value, and the reading of a value that is never printed: what ``hub
-secret``, ``hub account``, ``hub agent account``, ``hub plugin config`` and ``hub decision`` share. Standard library
-only, like the rest of the client.
-
-:class:`Refused` is a :class:`evo_agents.clikit.UsageError`, so a class command that meets one prints ``error: <why>``
-and exits 2, as for any other option that cannot be."""
+"""Checks of a secret's name, day and value, and reading a value without ever printing it."""
 
 from __future__ import annotations
 
@@ -19,7 +14,7 @@ DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 class Refused(UsageError):
-    """The arguments or the value cannot make a secret; ``str`` says why, never with the value."""
+    pass
 
 
 def check_name(name: str) -> None:
@@ -30,7 +25,6 @@ def check_name(name: str) -> None:
 
 
 def expires_at(day: str) -> str:
-    """``YYYY-MM-DD`` as the moment the secret ends: 00:00 UTC of that day, in ISO 8601."""
     try:
         moment = datetime.strptime(day, "%Y-%m-%d") if DAY.fullmatch(day) else None
     except ValueError:
@@ -47,8 +41,6 @@ NO_VALUE = (
 
 
 def read_value(name: str, stdin=None, prompt: str | None = None, missing: str = NO_VALUE) -> str:
-    """The secret's value: stdin when it is not a terminal, one final line break dropped; else asked for without
-    echo, with ``prompt``. Refused with ``missing`` when nothing came."""
     stream = sys.stdin if stdin is None else stdin
     if stream is not None and stream.isatty():
         try:
@@ -67,7 +59,6 @@ def read_value(name: str, stdin=None, prompt: str | None = None, missing: str = 
 
 
 def check_value(kind: str, value: str) -> None:
-    """What the hub would refuse in the value, said without it."""
     if len(value.encode()) > MAX_SECRET_BYTES:
         raise Refused(f"the value is {len(value.encode())} bytes; a secret's value is at most {MAX_SECRET_BYTES}")
     if "\x00" in value:

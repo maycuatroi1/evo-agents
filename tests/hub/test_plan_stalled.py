@@ -1,9 +1,3 @@
-"""A plan that stopped moving and the traces that work on it (plan orchestrator-keeps-plans-moving, criteria a4 and
-a5; ``evo_agents.hub.server.ops.service.stalls`` and ``system_traces.take_plan``): a trace with no plan takes the plan a brief refs; an
-active plan a trace names, with a ready step and no active run, writes ``plan.stalled`` once a stall, which the next
-pass of the ops queue queues.
-"""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -47,7 +41,6 @@ def a_plan(db, plan_id: str = PLAN, *, revision: int = 3, age_minutes: int = 120
 
 
 def a_trace(db, run_id: int, *, plan_id: str | None = None, age_minutes: int = 0) -> int:
-    """A trace of the project's system ``ops`` holding run ``run_id``, of plan ``plan_id``."""
     t, s = tables.system_traces, tables.system_spans
     values = {"project_id": project_id(db), "system_slug": "ops", "system_revision": 1, "plan_id": plan_id}
     values["last_at"] = func.now() - timedelta(minutes=age_minutes)
@@ -90,8 +83,8 @@ def test_a_plan_with_a_ready_step_and_no_active_run_writes_plan_stalled(client, 
     system(hub_db, {"enabled": True, "plan_stall_minutes": 30})
     run_pass(client)
     a_plan(hub_db)
-    a_plan(hub_db, "northwind-fresh", age_minutes=5)  # a revision in the last 30 minutes
-    a_plan(hub_db, "northwind-unrun")  # no trace names it: a person runs it
+    a_plan(hub_db, "northwind-fresh", age_minutes=5)
+    a_plan(hub_db, "northwind-unrun")
     a_plan(hub_db, "northwind-busy")
     done, busy = a_run(client, hub_db, "failed"), a_run(client, hub_db, "queued")
     a_trace(hub_db, done, plan_id=PLAN, age_minutes=60)
@@ -110,9 +103,6 @@ def test_a_plan_with_a_ready_step_and_no_active_run_writes_plan_stalled(client, 
     assert run_pass(client)["stalled"] == 1, "a new revision re-arms it"
 
 
-# A plan nothing ever ran (plan plan-runs-reach-done, criterion a7)
-
-
 def idle_notices(db) -> list[tuple]:
     n, u = tables.notifications, tables.users
     query = (
@@ -128,17 +118,17 @@ def test_a_plan_nothing_ever_ran_stalls_once_a_revision_with_ops_on(client, hub,
     run_pass(client)
     day = 25 * 60
     a_plan(hub_db, age_minutes=day)
-    a_plan(hub_db, "northwind-young", age_minutes=120)  # no revision in 2 hours: not yet a day
+    a_plan(hub_db, "northwind-young", age_minutes=120)
     a_plan(hub_db, "northwind-traced", age_minutes=day)
-    a_trace(hub_db, a_run(client, hub_db, "failed"), plan_id="northwind-traced")  # a system took it just now
+    a_trace(hub_db, a_run(client, hub_db, "failed"), plan_id="northwind-traced")
     a_plan(hub_db, "northwind-ran", age_minutes=day)
     owner = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == OWNER))[0][0]
     revision = {"project_id": project_id(hub_db), "plan_id": "northwind-ran", "revision": 3, "area": "active"}
     revision |= {"label": {}, "body": BODY, "digest": "sha256:" + "0" * 64, "actor_id": owner}
-    sql(hub_db, insert(tables.plan_revisions).values(**revision))  # the revision the plan run names
+    sql(hub_db, insert(tables.plan_revisions).values(**revision))
     r = tables.runs
     ran = a_run(client, hub_db, "failed")
-    once = {"kind": "plan", "plan_id": "northwind-ran", "plan_revision": 3, "request": None}  # a plan run, once
+    once = {"kind": "plan", "plan_id": "northwind-ran", "plan_revision": 3, "request": None}
     sql(hub_db, update(r).values(**once).where(r.c.id == ran))
     assert run_pass(client)["stalled"] == 1
     assert stalls(hub_db) == [
@@ -158,7 +148,7 @@ def test_a_plan_nothing_ever_ran_tells_its_writer_once_a_revision_with_ops_off(c
     a_plan(hub_db, "northwind-done", age_minutes=25 * 60)
     p = tables.plans
     finished = {**BODY, "steps": [{**step, "status": "done"} for step in BODY["steps"]]}
-    sql(hub_db, update(p).values(body=finished).where(p.c.plan_id == "northwind-done"))  # no ready step
+    sql(hub_db, update(p).values(body=finished).where(p.c.plan_id == "northwind-done"))
     sweep = lambda: client.portal.call(stuck.sweep, client.app.state.engine)  # noqa: E731
     assert sweep()["plan_idle"] == 1
     assert idle_notices(hub_db) == [(OWNER, PLAN, 3)]

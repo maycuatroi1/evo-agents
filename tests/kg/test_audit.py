@@ -1,5 +1,3 @@
-"""The audit log: one line per source sync and per build, counts and ids only, mode 0600."""
-
 import json
 import os
 import stat
@@ -114,7 +112,7 @@ def test_audit_counts_held_removals_and_connector_errors_without_messages(fake_p
     project, fake = fake_project
     fake.set(items=[doc(k) for k in "abcd"])
     sync_source(project, "docs")
-    fake.set(items=[doc("a")], errors=["b"])  # c and d vanish from a complete listing; b failed to fetch
+    fake.set(items=[doc("a")], errors=["b"])
     result = sync_source(project, "docs")
     assert result.ok and result.held, result.issues
 
@@ -186,7 +184,7 @@ def test_audit_build_line_matches_the_report(tmp_path, kg_env):
     [line] = audit_lines(project, "build")
     assert list(line) == BUILD_KEYS
     assert line["status"] == "ok"
-    assert line["build_id"] is None  # a build in memory has no number until the hub keeps it
+    assert line["build_id"] is None
     assert line["content_hash"] == report.content_hash
     assert (line["units"], line["nodes"], line["edges"]) == (report.units, report.nodes, report.edges)
     assert line["items"] == sum(r.items for r in results) > 0
@@ -253,7 +251,7 @@ def test_audit_build_that_raises_leaves_a_failed_line(tmp_path, kg_env, monkeypa
 def test_audit_write_failure_warns_and_never_fails_the_run(fake_project, capsys):
     project, fake = fake_project
     fake.set(items=[doc("a")])
-    (project.root / "audit.jsonl").mkdir(parents=True)  # a directory where the file should be
+    (project.root / "audit.jsonl").mkdir(parents=True)
     result = sync_source(project, "docs")
     report = build(project)
     assert result.ok, result.issues

@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -48,7 +47,6 @@ describe("LoadingState", () => {
     const status = screen.getByRole("status");
     expect(status).toHaveAttribute("aria-busy", "true");
     expect(status).toHaveTextContent("Đang tải…");
-    // The skeleton fades in only after 300 ms, so a quick answer never flashes it.
     expect(status.querySelector("[aria-hidden=true]")).toHaveClass("animate-appear-late");
   });
 });

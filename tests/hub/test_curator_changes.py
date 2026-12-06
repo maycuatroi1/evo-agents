@@ -1,17 +1,3 @@
-"""The Curator's changes on the hub (``evo_agents.hub.server.changes``): an accepted proposal of tier 0 to 2 becomes the
-Curator's plan on a branch of its own, the night shift builds it with a token of the Curator's App, the hub opens its
-pull request and queues its Judge, the Judge reads the project's hidden checks alone and posts its verdict, and the hub
-merges a tier 0 change with the workers' App, at the head the Judge passed, only when everything allows it; and schema
-0017. GitHub is the fake of ``tests.hub.fake_github``, with the workers' App and the Curator's App installed. Tiers 2
-and 3, and POST .../proposals/{id}/plan, are checked in ``tests.hub.test_proposal_plans``.
-
-The checks step 6 of the curator-agent plan names on the hub: a8 (the plan, the branch, the pull request, the judge run
-that reads no transcript, its runtime by the project's policy), a9 (the merge at the head the Judge passed, with CI
-green, no protected path, a checked repo and tier 0 in auto_merge; tier 1, a protected path, an unchecked repo and a
-GitLab merge request stay open), and a10 (the Curator's token is never the workers' App's, a Builder waits for a checked
-ruleset, a worker token reads no hidden check and writes no charter, a sign of score hacking puts the proposal at tier 3
-and fails the Judge). And a12: a member's own plan run still gets the workers' App's token and its default branch."""
-
 from __future__ import annotations
 
 import json
@@ -80,7 +66,7 @@ RULESET = {
     "enforcement": "active",
     "rules": ["update", "deletion", "non_fast_forward"],
     "bypass": {"workers"},
-    "required_checks": ["test"],  # what a merge needs to have passed
+    "required_checks": ["test"],
 }
 HEAD = "1" * 40
 MOVED = "2" * 40
@@ -100,8 +86,6 @@ SUCCESS = {"state": "success", "total_count": 1, "statuses": [{"state": "success
 
 
 def taking(client, worker: dict) -> dict:
-    """``worker`` after a heartbeat that says its daemon runs every kind of run, judge runs included, and builds a
-    probe's arms at the change's commits."""
     body = {
         "runtimes": worker["runtimes"],
         "checkouts": worker["checkouts"],
@@ -121,8 +105,6 @@ def curator_charter(**changes) -> dict:
 
 
 def duty_worker(client, db, headers) -> dict:
-    """Owner's worker mac-mini, which runs every kind of run, a node of the pool of the project's default agent, which
-    owner holds and whose runs (the night shift's, the Curator's) it takes; the agent with an account pool."""
     worker = home_node(
         client, db, headers["owner"], taking(client, credential_worker(client, headers["owner"], "mac-mini"))
     )
@@ -132,10 +114,6 @@ def duty_worker(client, db, headers) -> dict:
 
 @pytest.fixture
 def world(hub_db, tmp_path, github, app_key):  # noqa: F811
-    """test_credentials_api's project (evo-agents on GitHub, lumen-kb-docs on GitLab, two more repos), its hub holding the
-    secrets key, the workers' App and the Curator's App, both installed on evo-agents, whose default branch has a
-    ruleset only the workers' App bypasses; owner an admin with a charter, and the worker on duty mac-mini
-    (``duty_worker``)."""
     config = credentials_config(hub_db, tmp_path, github, app_key, curator=True)
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         headers = credential_members(client, github)
@@ -153,7 +131,6 @@ def path(*parts: str) -> str:
 
 
 def moved_on(world) -> dict:
-    """One pass of the job curator.changes."""
     state = world.app.state
     return world.client.portal.call(partial(advance, state.engine, state.github_app, state.curator_app))
 
@@ -167,7 +144,6 @@ def review_run(world) -> int:
 
 
 def accepted(world, *, kind: str = "test_add", paths=None, plan=None, action: str = "accept") -> dict:
-    """A proposal of the night's review run, the run ended, and the proposal answered by owner; the proposal."""
     run_id = review_run(world)
     made = proposed(
         world.client,
@@ -193,8 +169,6 @@ def protect(world, repo: str = "evo-agents", headers=None):
 
 
 def builder(world, files=None, now=NIGHT) -> int:
-    """The Builder of the planned change: queued by the night shift at ``now``, claimed, its step done, ended done;
-    then the branch on the fake GitHub at HEAD with ``files``. Its run's id."""
     assert protect(world).json()["protected"] is True
     assert fire(world.client, now)["builder"] == 1
     spec = claim(world.client, world.worker)
@@ -209,18 +183,16 @@ def builder(world, files=None, now=NIGHT) -> int:
 
 
 def judge_run(world, now=NIGHT) -> dict:
-    """The judge run the night shift queues at ``now``, claimed; its spec, whose key ``inputs`` and ``verdict`` send."""
     assert fire(world.client, now)["judge"] == 1
     spec = judge_key(claim(world.client, world.worker))
     assert spec["kind"] == "judge"
     return spec
 
 
-KEYS: dict[int, str] = {}  # judge run id -> the key its claim handed the worker
+KEYS: dict[int, str] = {}
 
 
 def judge_key(spec: dict) -> dict:
-    """The judge run's spec, its key kept for ``inputs`` and ``verdict``, which a daemon sends with them."""
     if spec.get("kind") == "judge" and (spec.get("curator") or {}).get("judge_key"):
         KEYS[spec["id"]] = spec["curator"]["judge_key"]
     return spec
@@ -257,8 +229,6 @@ def verdict(world, run_id: int, *, key: str | None = None, **body):
 
 
 def judged(world, now=NIGHT, **body) -> dict:
-    """The judge run queued at ``now``, claimed, its inputs read, its verdict posted, and the run ended done; the
-    change."""
     spec = judge_run(world, now)
     assert inputs(world, spec["id"]).status_code == 200
     response = verdict(world, spec["id"], **body)
@@ -268,7 +238,6 @@ def judged(world, now=NIGHT, **body) -> dict:
 
 
 def through_the_judge(world, *, files=None, **body) -> dict:
-    """An accepted tier 0 proposal built, its pull request opened, judged; the change."""
     accepted(world)
     builder(world, files)
     assert moved_on(world) == {"opened": 1}
@@ -291,12 +260,8 @@ def calls(github, method: str, suffix: str) -> list:
 
 
 def token_permissions(github, token: str) -> tuple[str, dict]:
-    """(the App, the permissions) of an installation token the fake made."""
     made = github.app_tokens[token]
     return github.installations[made.installation].app, made.permissions
-
-
-# An accepted proposal becomes the Curator's plan
 
 
 def test_curator_plan_an_accepted_tier_0_proposal_becomes_a_plan_on_a_branch_of_its_own(world):
@@ -329,7 +294,7 @@ def test_curator_plan_a_draft_that_cannot_become_a_plan_is_left_open_with_why(wo
     assert change["state"] == "open" and change["plan_id"] is None and change["branch"] is None
     assert "works in one repo, and the proposal names evo-agents, lumen-kb-docs" in change["reason"]
     assert "works on GitHub alone, and lumen-kb-docs is not there" in change["reason"]
-    assert fire(world.client, NIGHT).get("builder") is None  # nothing of it runs
+    assert fire(world.client, NIGHT).get("builder") is None
 
 
 def test_curator_plan_never_names_a_default_branch_and_keeps_its_verify(world):
@@ -342,7 +307,7 @@ def test_curator_plan_never_names_a_default_branch_and_keeps_its_verify(world):
         {"steps": [{**plan["body"]["steps"][0], "verify": "true"}]},
         {"steps": [{**plan["body"]["steps"][0], "acceptance": ["anything"]}]},
         {"steps": [{**plan["body"]["steps"][0], "repo": "lumen-identity"}]},
-        {"goal": "A clearer goal."},  # its goal, what and context are the hub's too (H1 of the security review)
+        {"goal": "A clearer goal."},
     ):
         body = {**plan["body"], **change}
         put = {"body": body, "if_revision": plan["revision"]}
@@ -356,7 +321,7 @@ def test_curator_plan_never_names_a_default_branch_and_keeps_its_verify(world):
 
 def test_curator_plan_a_prose_verify_stored_before_the_check_is_mended_by_a_write(world, monkeypatch):
     prose = f"{VERIFY}; and a unit test with a fake hub that checks it"
-    with monkeypatch.context() as before:  # the hub of 2026-11-07 took `and` for a program
+    with monkeypatch.context() as before:
         before.setattr("evo_agents.hub.server.proposals.service.record.shell_problem", lambda command: None)
         before.setattr("evo_agents.hub.plans.core.shell_problem", lambda command: None)
         accepted(world, plan={**DRAFT, "steps": [{**DRAFT["steps"][0], "verify": prose}]})
@@ -365,8 +330,8 @@ def test_curator_plan_a_prose_verify_stored_before_the_check_is_mended_by_a_writ
     plan = world.client.get(url, headers=owner).json()
     assert plan["body"]["steps"][0]["verify"] == prose
     for verify, code in (
-        ("true", 409),  # drops the clause a worker runs
-        (f"{VERIFY}; and still prose", 422),  # still no command line
+        ("true", 409),
+        (f"{VERIFY}; and still prose", 422),
         (f"{VERIFY} && python -m pytest -q tests/test_kg.py -k timeout", 200),
     ):
         body = {**plan["body"], "steps": [{**plan["body"]["steps"][0], "verify": verify}]}
@@ -374,7 +339,7 @@ def test_curator_plan_a_prose_verify_stored_before_the_check_is_mended_by_a_writ
         assert response.status_code == code, (verify, response.text)
     mended = world.client.get(url, headers=owner).json()
     assert mended["body"]["steps"][0]["verify"] == f"{VERIFY} && python -m pytest -q tests/test_kg.py -k timeout"
-    body = {**mended["body"], "steps": [{**mended["body"]["steps"][0], "verify": VERIFY}]}  # now a command: locked
+    body = {**mended["body"], "steps": [{**mended["body"]["steps"][0], "verify": VERIFY}]}
     again = world.client.put(url, json={"body": body, "if_revision": mended["revision"]}, headers=owner)
     assert again.status_code == 409 and "is the Curator's" in again.text
 
@@ -388,9 +353,6 @@ def test_curator_plan_no_member_dispatches_it(world):
     assert sql(world.db, select(func.count()).select_from(tables.runs).where(tables.runs.c.plan_id == PLAN_ID)) == [
         (0,)
     ]
-
-
-# The ruleset, and the Builder
 
 
 RULESETS = [
@@ -411,8 +373,8 @@ def test_protection_a_ruleset_that_lets_the_curator_by_is_not_protected(world, c
 
 def test_protection_is_checked_by_an_admin_with_the_curators_app_and_listed_for_readers(world):
     client, headers = world.client, world.headers
-    assert protect(world, headers=headers["other"]).status_code == 403  # a writer, not an admin
-    assert protect(world, "lumen-kb-docs").status_code == 422  # on GitLab
+    assert protect(world, headers=headers["other"]).status_code == 403
+    assert protect(world, "lumen-kb-docs").status_code == 422
     assert protect(world, "gone").status_code == 404
     found = protect(world).json()
     assert found["protected"] is True and found["github_repo"] == f"{MINE}/evo-agents"
@@ -431,21 +393,20 @@ def test_protection_is_checked_by_an_admin_with_the_curators_app_and_listed_for_
 
 def test_protection_a_builder_waits_for_a_checked_ruleset(world):
     accepted(world)
-    assert fire(world.client, NIGHT).get("builder") is None  # never checked
+    assert fire(world.client, NIGHT).get("builder") is None
     world.github.repos[(MINE.lower(), "evo-agents")].rulesets = [{**RULESET, "bypass": {"workers", "curator"}}]
     assert protect(world).json()["protected"] is False
-    assert fire(world.client, NIGHT).get("builder") is None  # checked, and the Curator could push to main
+    assert fire(world.client, NIGHT).get("builder") is None
     world.github.repos[(MINE.lower(), "evo-agents")].rulesets = [dict(RULESET)]
     assert protect(world).json()["protected"] is True
     rc = tables.curator_repo_checks
     sql(world.db, update(rc).values(checked_at=func.now() - func.make_interval(0, 0, 0, 3)))
-    assert fire(world.client, NIGHT).get("builder") is None  # checked too long ago
+    assert fire(world.client, NIGHT).get("builder") is None
     assert protect(world).json()["protected"] is True
     assert fire(world.client, NIGHT)["builder"] == 1
 
 
 def checks_of(world) -> dict[str, dict]:
-    """The last check of each repo of the project, by repo."""
     response = world.client.get(path("protection"), headers=world.headers["owner"])
     assert response.status_code == 200, response.text
     return {repo["repo"]: repo for repo in response.json()["repos"]}
@@ -457,20 +418,19 @@ def checked_ago(world, minutes: int) -> None:
 
 
 def rules_read(github) -> list:
-    """The hub's reads of the rules of a default branch on the fake GitHub: one each check of a ruleset."""
     return [r for r in github.requests if "/rules/branches/" in r.path]
 
 
 def test_protection_the_job_checks_the_ruleset_a_planned_change_waits_for_at_its_next_pass(world):
     accepted(world)
-    assert checks_of(world)["evo-agents"]["protected"] is None  # nobody checked it
+    assert checks_of(world)["evo-agents"]["protected"] is None
     assert moved_on(world) == {"ruleset_checked": 1}
     found = checks_of(world)["evo-agents"]
-    assert found["protected"] is True and found["checked_by"] is None  # the hub's own check
+    assert found["protected"] is True and found["checked_by"] is None
     (asked,) = rules_read(world.github)
     app, permissions = token_permissions(world.github, asked.headers["authorization"].partition(" ")[2])
     assert app == "curator" and permissions == {"metadata": "read"}
-    assert moved_on(world) == {}  # a check that passed: again after RECHECK_HOURS alone
+    assert moved_on(world) == {}
     assert len(rules_read(world.github)) == 1
     assert fire(world.client, NIGHT)["builder"] == 1
     assert one_change(world)["reason"] is None
@@ -494,22 +454,22 @@ def test_protection_a_ruleset_that_did_not_pass_is_checked_again_hourly_while_a_
         'repo\'s owner has to set it up as docs/curator.md, under "Two GitHub Apps and the ruleset" says'
     ), reason
     checked_ago(world, 59)
-    assert moved_on(world) == {}  # at most once an hour
-    repo.rulesets = [dict(RULESET)]  # the owner fixed the ruleset
+    assert moved_on(world) == {}
+    repo.rulesets = [dict(RULESET)]
     checked_ago(world, 61)
     assert moved_on(world) == {"ruleset_checked": 1}
     assert checks_of(world)["evo-agents"]["protected"] is True
     assert fire(world.client, NIGHT)["builder"] == 1
     assert one_change(world)["reason"] is None
     asked = {r.method for r in world.github.requests if "/rulesets" in r.path or "/rules/" in r.path}
-    assert asked == {"GET"} and repo.rulesets == [dict(RULESET)]  # the hub never writes a ruleset
+    assert asked == {"GET"} and repo.rulesets == [dict(RULESET)]
 
 
 def test_protection_a_repo_no_change_waits_for_keeps_its_daily_check(world):
     world.github.repos[(MINE.lower(), "evo-agents")].rulesets = [{**RULESET, "bypass": {"workers", "curator"}}]
     assert protect(world).json()["protected"] is False
     checked_ago(world, 120)
-    assert moved_on(world) == {}  # no change waits for it: every RECHECK_HOURS, as before
+    assert moved_on(world) == {}
     checked_ago(world, 25 * 60)
     assert moved_on(world) == {"rechecked": 1}
     assert checks_of(world)["evo-agents"]["checked_by"] is None
@@ -543,10 +503,10 @@ def test_curator_plan_the_night_shift_keeps_why_it_passes_over_a_planned_change(
         "Curator's App at its next pass"
     )
     assert fire(world.client, NIGHT).get("builder") is None
-    assert one_change(world)["updated_at"] == first["updated_at"]  # the same reason is not written again
+    assert one_change(world)["updated_at"] == first["updated_at"]
     assert protect(world).json()["protected"] is True
     assert fire(world.client, NIGHT)["builder"] == 1
-    assert one_change(world)["reason"] is None  # its Builder is queued
+    assert one_change(world)["reason"] is None
     assert queue_now(world, "builder") is None
     assert one_change(world)["reason"] == (
         f"a run of its plan {PLAN_ID} is still active: the night shift builds it once that run ends"
@@ -568,7 +528,7 @@ def test_curator_plan_the_night_shift_keeps_why_it_passes_over_a_planned_change(
     patch = {"section": "steps", "step": "1", "updates": {"status": "pending"}, "if_revision": plan["revision"]}
     assert world.client.patch(f"/v1/projects/{PROJECT}/plans/{PLAN_ID}", json=patch, headers=owner).status_code == 200
 
-    taking(world.client, {**world.worker, "checkouts": {}})  # the worker on duty lost its checkouts
+    taking(world.client, {**world.worker, "checkouts": {}})
     assert queue_now(world, "builder") is None
     assert one_change(world)["reason"].startswith(
         f"pool agent-{PROJECT} on duty cannot build it: no ready node of pool agent-{PROJECT} fits it: mac-mini: it "
@@ -578,12 +538,12 @@ def test_curator_plan_the_night_shift_keeps_why_it_passes_over_a_planned_change(
 
 def test_curator_plan_its_builder_and_judge_run_outside_the_window_too(world):
     accepted(world)
-    assert fire(world.client, DAY) == {"outside": 1}  # the ruleset is not checked yet: no Builder, and no night plan
+    assert fire(world.client, DAY) == {"outside": 1}
     assert one_change(world)["reason"].startswith("the hub has not checked the ruleset of repo evo-agents yet")
     builder_id = builder(world, now=DAY)
     r = tables.runs
     night = sql(world.db, select(r.c.schedule_night, r.c.dispatched_via).where(r.c.id == builder_id))
-    assert night == [(THE_NIGHT, "schedule")]  # counted toward the night that last opened, within its caps
+    assert night == [(THE_NIGHT, "schedule")]
     assert moved_on(world) == {"opened": 1}
     judged(world, now=DAY)
     assert one_change(world)["state"] == "judged"
@@ -593,13 +553,12 @@ def test_curator_plan_a_builder_queued_at_night_outlives_the_window(world):
     accepted(world)
     assert protect(world).json()["protected"] is True
     assert fire(world.client, NIGHT)["builder"] == 1
-    assert fire(world.client, DAY) == {"busy": 1}  # still queued, not cancelled with the night's own runs
+    assert fire(world.client, DAY) == {"busy": 1}
     spec = claim(world.client, world.worker)
     assert spec["plan_id"] == PLAN_ID and spec["curator"]["role"] == "builder"
 
 
 def build_now(world, plan_id: str = PLAN_ID, headers=None):
-    """Run plan on a Curator's plan: POST .../curator/plans/{plan_id}/build."""
     return world.client.post(path("plans", plan_id, "build"), headers=headers or world.headers["owner"])
 
 
@@ -608,14 +567,14 @@ def test_curator_plan_run_plan_queues_its_builder_now_beside_the_night_shifts_ot
     r, e = tables.runs, tables.run_events
     sql(world.db, update(r).values(state="queued", worker_id=None, finished_at=None).where(r.c.kind == "review"))
     assert protect(world).json()["protected"] is True
-    assert fire(world.client, NIGHT) == {"busy": 1}  # the night shift waits for its review run
-    made = build_now(world)  # at the hub's now, inside the window or not
+    assert fire(world.client, NIGHT) == {"busy": 1}
+    made = build_now(world)
     assert made.status_code == 201, made.text
     run = made.json()
     assert (run["kind"], run["plan_id"], run["state"], run["dispatched_by"]) == ("plan", PLAN_ID, "queued", "owner")
     columns = (r.c.pinned_worker_id, r.c.selector, r.c.dispatched_via, r.c.budget)
-    budget = {"max_usd": 0.5, "max_turns": 40, "max_seconds": 1800}  # the charter's caps
-    on_pool = [(None, [f"pool=agent-{PROJECT}"], "schedule", budget)]  # any ready node of the default agent's pool
+    budget = {"max_usd": 0.5, "max_turns": 40, "max_seconds": 1800}
+    on_pool = [(None, [f"pool=agent-{PROJECT}"], "schedule", budget)]
     assert sql(world.db, select(*columns).where(r.c.id == run["id"])) == on_pool
     texts = [row[0].get("text", "") for row in sql(world.db, select(e.c.body).where(e.c.run_id == run["id"]))]
     assert any("asked for it from Run plan" in text for text in texts)
@@ -627,9 +586,9 @@ def test_curator_plan_run_plan_queues_its_builder_now_beside_the_night_shifts_ot
 
 def test_curator_plan_run_plan_refusals_say_why_and_queue_nothing(world):
     accepted(world)
-    refused = build_now(world)  # the ruleset is not checked yet
+    refused = build_now(world)
     assert refused.status_code == 409 and "has not checked the ruleset of repo evo-agents" in refused.text
-    assert build_now(world, MEMBERS_PLAN).status_code == 404  # a member's plan runs from its own dialog
+    assert build_now(world, MEMBERS_PLAN).status_code == 404
     grant(world.client, world.headers, OTHER, "reader")
     assert build_now(world, headers=world.headers["other"]).status_code == 403
     assert protect(world).json()["protected"] is True
@@ -645,7 +604,7 @@ def test_curator_plan_a_planned_change_whose_plan_left_the_hub_says_so(world):
     assert protect(world).json()["protected"] is True
     sql(world.db, delete(tables.plans).where(tables.plans.c.plan_id == PLAN_ID))
     assert fire(world.client, NIGHT).get("builder") is None
-    assert changes(world) == []  # GET .../changes leaves out a change whose plan the caller cannot read
+    assert changes(world) == []
     assert sql(world.db, select(tables.curator_changes.c.reason)) == [
         (f"its plan {PLAN_ID} is not on the hub, or owner, the night shift's owner, may not read it",)
     ]
@@ -666,17 +625,17 @@ def test_curator_plan_builder_gets_the_curators_token_and_a_members_plan_run_the
         "base_branch": None,
         "head_sha": None,
         "pr_url": None,
-        "judge_key": None,  # a judge run's alone
-        "replay": None,  # a replay run's alone
+        "judge_key": None,
+        "replay": None,
         "replay_key": None,
-        "history": None,  # a history run's alone
+        "history": None,
         "history_key": None,
-        "probe": None,  # a probe run's alone
+        "probe": None,
         "probe_key": None,
-        "evolve": None,  # an evolve run's alone
+        "evolve": None,
         "evolve_key": None,
-        "merge_result": False,  # a merge check's alone
-        "signs_passed": False,  # a merge queue Judge's alone
+        "merge_result": False,
+        "signs_passed": False,
     }
     lease = next(
         item for item in leased(world.client, world.worker, spec["id"])["leases"] if item["provider"] == "github-app"
@@ -685,7 +644,6 @@ def test_curator_plan_builder_gets_the_curators_token_and_a_members_plan_run_the
     assert app == "curator" and permissions == {"contents": "write", "metadata": "read"}
     moved(world.client, world.worker, spec["id"], "running", "failed", error="stopped for the test")
 
-    # a member's own plan run, on the same repo: the workers' App, as before
     from tests.hub.test_credentials_api import plan_run as member_plan_run
 
     run_id = member_plan_run(world.client, world.headers["owner"], world.worker)
@@ -693,7 +651,6 @@ def test_curator_plan_builder_gets_the_curators_token_and_a_members_plan_run_the
         item for item in leased(world.client, world.worker, run_id)["leases"] if item["provider"] == "github-app"
     )
     app, permissions = token_permissions(world.github, lease["value"])
-    # and the reads of CI the installation holds (GITHUB_CI_READ_PERMISSIONS)
     ci_reads = {"checks": "read", "statuses": "read"}
     assert app == "workers" and permissions == {
         "contents": "write",
@@ -712,8 +669,6 @@ LISTED = [
 
 
 def listing(world, globs=GLOBS, paths=LISTED, state: str = "accepted", tier: int = 3) -> list[str]:
-    """The charter protects ``globs``, the proposal lists ``paths``, in ``state`` at ``tier``; the protected paths of
-    the claim of the Builder the night shift then queues."""
     written(world.client, world.headers["owner"], curator_charter(protected_paths=globs))
     sql(world.db, update(tables.proposals).values(paths=paths, state=state, tier=tier))
     assert protect(world).status_code == 200
@@ -725,7 +680,6 @@ def listing(world, globs=GLOBS, paths=LISTED, state: str = "accepted", tier: int
 
 def test_curator_plan_a_builder_is_not_stopped_on_a_protected_file_its_accepted_proposal_lists(world):
     accepted(world)
-    # the one file the proposal lists is left out; the protected paths it does not list stay
     assert listing(world) == ["curator.yaml", ".github/workflows/**"]
 
 
@@ -740,12 +694,10 @@ def test_curator_plan_a_builder_keeps_a_wildcard_glob_and_a_listed_file_of_other
         {"repo": "evo-agents", "path": "docs/hub.md"},
     ]
     left = listing(world, globs=globs, paths=paths)
-    # a glob with a wildcard stays whole; one file with no repo is scoped to each other repo of the project
     repos = [name for (name,) in sql(world.db, select(tables.project_repos.c.name).order_by("name"))]
     scoped = [f"{repo}:knowledge.yaml" for repo in repos if repo != "evo-agents-harness"]
     assert "evo-agents:knowledge.yaml" in scoped
     assert left == [".github/workflows/**", *scoped, "evo-agents:docs/*.md"]
-    # a sibling of the listed file, and the same file in another repo, still stop the run; the listed file does not
     assert protected_hit("evo-agents", [".github/workflows/deploy.yml"], left) is not None
     assert protected_hit("evo-agents", ["knowledge.yaml"], left) is not None
     assert protected_hit("evo-agents-harness", ["knowledge.yaml"], left) is None
@@ -757,7 +709,7 @@ def test_curator_plan_a_builder_of_a_proposal_not_accepted_at_tier_3_keeps_every
 
 
 def test_curator_plan_a_builder_of_a_proposal_accepted_below_tier_3_keeps_every_protected_path(world):
-    accepted(world)  # the path was protected after the owner accepted the proposal
+    accepted(world)
     assert listing(world, tier=0) == GLOBS
 
 
@@ -775,7 +727,6 @@ def test_curator_plan_the_judge_keeps_every_protected_path_the_proposal_lists(wo
 
 @contextmanager
 def workers_app_alone(hub_db, tmp_path, github, app_key):  # noqa: F811
-    """The world of ``world`` on a hub with the workers' App alone, installed on evo-agents: no Curator App."""
     config = credentials_config(hub_db, tmp_path, github, app_key)
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         headers = credential_members(client, github)
@@ -790,7 +741,7 @@ def test_curator_plan_without_the_curators_app_a_builder_gets_no_github_token(hu
     with workers_app_alone(hub_db, tmp_path, github, app_key) as world:
         client, worker = world.client, world.worker
         accepted(world)
-        assert protect(world).status_code == 503  # nothing to check rulesets with
+        assert protect(world).status_code == 503
         rc = tables.curator_repo_checks
         sql(
             hub_db,
@@ -810,7 +761,7 @@ def test_curator_plan_without_the_curators_app_a_builder_gets_no_github_token(hu
         (missing,) = [item for item in answer_["missing"] if item["repo"] == "evo-agents"]
         assert "gets its GitHub token from the Curator's App alone" in missing["reason"]
         assert "EVO_HUB_CURATOR_APP_ID" in missing["reason"]
-        assert github.calls("/app/installations/1001/access_tokens") == []  # never the workers' App
+        assert github.calls("/app/installations/1001/access_tokens") == []
 
 
 def test_curator_plan_a_gitlab_builder_gets_the_charters_git_secret_and_env_secrets_alone(world):
@@ -825,7 +776,7 @@ def test_curator_plan_a_gitlab_builder_gets_the_charters_git_secret_and_env_secr
     plan = {**DRAFT, "steps": [{**DRAFT["steps"][0], "repo": "lumen-kb-docs"}]}
     accepted(world, paths=[{"repo": "lumen-kb-docs", "path": "tests/test_kb.py"}], plan=plan)
     assert one_change(world)["forge"] == "gitlab"
-    assert fire(world.client, NIGHT).get("builder") is None  # the charter names no git secret
+    assert fire(world.client, NIGHT).get("builder") is None
     assert one_change(world)["reason"] == (
         "repo lumen-kb-docs is on GitLab, where a Builder pushes with the owner's git secret the charter names, and the "
         "charter names none (git_secret)"
@@ -844,13 +795,11 @@ def test_curator_plan_a_gitlab_builder_gets_the_charters_git_secret_and_env_secr
     assert spec["curator"]["forge"] == "gitlab"
     got = leased(world.client, world.worker, spec["id"])
     names = sorted(item["name"] for item in got["leases"])
-    assert names == ["claude-oauth", "gitlab-dev"]  # neither GH_TOKEN nor a secret to read with: a Builder pushes
+    assert names == ["claude-oauth", "gitlab-dev"]
     assert {item["value"] for item in got["leases"]} == {developer, oauth}
 
 
 def test_curator_review_reads_a_gitlab_origin_git_secret_misses_with_a_secret_the_charter_lists_to_read_with(world):
-    """A review run of the Curator gets the git secrets of read_git_secrets too: one git_secret covers one GitLab path,
-    and a project with repos under several paths had every review run fail its clone."""
     from tests.hub.test_credentials_api import GITLAB_KB, sample
 
     owner = world.headers["owner"]
@@ -862,17 +811,14 @@ def test_curator_review_reads_a_gitlab_origin_git_secret_misses_with_a_secret_th
     written(world.client, owner, curator_charter(git_secret="gitlab-harness"))
     run_id = review_run(world)
     got = leased(world.client, world.worker, run_id)
-    assert "gitlab-docs" not in {item["name"] for item in got["leases"]}  # bound to the project, but not the charter's
+    assert "gitlab-docs" not in {item["name"] for item in got["leases"]}
     reason = {item["repo"]: item["reason"] for item in got["missing"]}["lumen-kb-docs"]
     assert "for a reviewer (gitlab-harness) none covers it" in reason and "read_git_secrets" in reason
     written(world.client, owner, curator_charter(git_secret="gitlab-harness", read_git_secrets=["gitlab-docs"]))
-    got = leased(world.client, world.worker, run_id)  # the charter is read at each ask
+    got = leased(world.client, world.worker, run_id)
     lease = next(item for item in got["leases"] if item["name"] == "gitlab-docs")
     assert lease["value"] == docs and lease["url_prefix"] == GITLAB_KB
     assert "lumen-kb-docs" not in {item["repo"] for item in got["missing"]}
-
-
-# The pull request and the Judge
 
 
 def test_judge_the_pull_request_opens_and_the_judge_reads_the_change_and_its_hidden_checks(world):
@@ -896,7 +842,7 @@ def test_judge_the_pull_request_opens_and_the_judge_reads_the_change_and_its_hid
 
     spec = judge_run(world)
     assert spec["plan_id"] == PLAN_ID and spec["curator"]["role"] == "judge" and spec["curator"]["head_sha"] == HEAD
-    assert (spec["runtime"], spec["model"]) == ("claude-code", "sonnet")  # no sink for Codex in the project's policy
+    assert (spec["runtime"], spec["model"]) == ("claude-code", "sonnet")
     assert "You are the Judge of a change" in spec["prompt"] and VERIFY in spec["prompt"]
     assert HIDDEN[0] not in spec["prompt"]
     lease = next(
@@ -909,7 +855,7 @@ def test_judge_the_pull_request_opens_and_the_judge_reads_the_change_and_its_hid
     assert found.json()["protected_paths"] == ["curator.yaml", ".github/workflows/**"]
     assert set(found.json()) == set(JudgeInputs.model_fields)
     events = world.client.get(f"/v1/projects/{PROJECT}/runs/{spec['id']}/events", headers=world.headers["owner"])
-    assert HIDDEN[0] not in events.text  # the run's log never names a hidden check
+    assert HIDDEN[0] not in events.text
 
     response = verdict(world, spec["id"])
     assert response.status_code == 200, response.text
@@ -918,8 +864,6 @@ def test_judge_the_pull_request_opens_and_the_judge_reads_the_change_and_its_hid
 
 
 def queue_now(world, which: str):
-    """``changes.queue_builder`` or ``queue_judge`` called as the night shift calls them, past the schedule's own
-    gate (which waits while any run of the schedule is queued or held), so their own rule is what answers."""
     from evo_agents.hub.server.changes.service import shift as change_shift
     from evo_agents.hub.server.collect import Gate
     from evo_agents.hub.server.curator.repository.shift import due_schedules
@@ -954,14 +898,12 @@ def test_judge_and_its_builder_never_run_at_once(world):
     builder_id = builder(world)
     assert moved_on(world) == {"opened": 1}
     r, c = tables.runs, tables.curator_changes
-    # a run of the plan is active again (a lost Builder's next attempt): no Judge of the change while it is
     sql(world.db, update(r).values(state="queued", worker_id=None, finished_at=None).where(r.c.id == builder_id))
     assert queue_now(world, "judge") is None
     assert one_change(world)["state"] == "judge_pending"
     sql(world.db, update(r).values(state="cancelled", finished_at=func.now()).where(r.c.id == builder_id))
     judge_id = queue_now(world, "judge")
     assert judge_id is not None and one_change(world)["state"] == "judging"
-    # and no Builder of the plan while its judge run is active, should the change be planned again with a step to do
     sql(world.db, update(c).values(state="planned"))
     owner = world.headers["owner"]
     plan = world.client.get(f"/v1/projects/{PROJECT}/plans/{PLAN_ID}", headers=owner).json()
@@ -991,7 +933,6 @@ def test_judge_runs_codex_when_the_projects_policy_clears_it(world):
 
 
 def test_judge_a_run_that_ends_without_a_verdict_queues_another_then_leaves_the_change_open(world):
-    # its judge runs fail, and two failures in a row would trip the circuit breaker (tests/hub/test_curator_ledger.py)
     written(world.client, world.headers["owner"], curator_charter(circuit_breaker={"max_failed_in_a_row": 10}))
     accepted(world)
     builder(world)
@@ -1013,7 +954,7 @@ def test_judge_a_run_its_preflight_stopped_for_a_missing_tool_fails_no_change_an
     builder(world)
     moved_on(world)
     spec = judge_run(world)
-    assert inputs(world, spec["id"]).status_code == 200  # the worker reads what it checks before anything runs
+    assert inputs(world, spec["id"]).status_code == 200
     error = "hidden check 1 calls a program that is not on this worker's PATH: the change is not judged on this worker"
     stopped = world.client.post(
         f"/v1/worker/runs/{spec['id']}/state",
@@ -1028,11 +969,8 @@ def test_judge_a_run_its_preflight_stopped_for_a_missing_tool_fails_no_change_an
     n = tables.notifications
     rows = sql(world.db, select(n.c.details).where(n.c.run_id == spec["id"], n.c.notice_kind == "run_failed"))
     assert [details["error"] for (details,) in rows] == [error]
-    # missing_tool is an infra cause: the Judge's runtime waits its first backoff (15 minutes, jittered by 20%), and
-    # the next judge run, the half-open probe, on a worker that has the program, judges the change
     from datetime import timedelta
 
-    # the night's runs, the review and the Builder before the judge run, in the night the test fires at
     r = tables.runs
     sql(world.db, update(r).where(r.c.id != spec["id"]).values(finished_at=NIGHT - timedelta(minutes=5)))
     sql(
@@ -1056,17 +994,17 @@ def test_hidden_check_only_the_judge_run_reads_them(world):
     moved_on(world)
     spec = judge_run(world)
     other = taking(world.client, credential_worker(world.client, world.headers["other"], "other-mac"))
-    assert inputs(world, spec["id"], other).status_code == 404  # another worker's token
-    assert inputs(world, builder_id).status_code == 404  # a run of the Builder, not a judge run
+    assert inputs(world, spec["id"], other).status_code == 404
+    assert inputs(world, builder_id).status_code == 404
     machine = {**world.headers["owner"], "X-Evo-Worker-Protocol": "1"}
     assert world.client.get(f"/v1/worker/runs/{spec['id']}/judge", headers=machine).status_code == 403
     shown = world.client.get(path("charter"), headers=world.worker["headers"])
-    assert shown.status_code == 403  # a worker token reads no charter, its hidden checks least of all
+    assert shown.status_code == 403
     as_writer = world.client.get(path("charter"), headers=world.headers["other"]).json()
     assert as_writer["judge"]["hidden_checks"] is None
     assert inputs(world, spec["id"]).json()["hidden_checks"] == HIDDEN
     moved(world.client, world.worker, spec["id"], "running", "verifying", "done")
-    assert inputs(world, spec["id"]).status_code == 404  # once it ended
+    assert inputs(world, spec["id"]).status_code == 404
 
 
 def test_charter_forbidden_to_a_worker_token(world):
@@ -1075,7 +1013,7 @@ def test_charter_forbidden_to_a_worker_token(world):
             path("charter"), headers=world.worker["headers"], **({"json": curator_charter()} if method == "put" else {})
         )
         assert refused.status_code == 403, refused.text
-    assert put_charter(world.client, world.headers["other"], curator_charter()).status_code == 403  # a writer
+    assert put_charter(world.client, world.headers["other"], curator_charter()).status_code == 403
 
 
 def test_judge_the_mcp_tools_of_a_judge_run_are_the_code_graphs_alone(world):
@@ -1112,11 +1050,8 @@ def test_judge_the_mcp_tools_of_a_judge_run_are_the_code_graphs_alone(world):
     assert listed.status_code == 200, listed.text
     from evo_agents.hub.mcp.tools import JUDGE_TOOLS, TOOLS
 
-    names = [t["name"] for t in listed.json()["result"]["tools"]]  # what it may call, in the hub's order
+    names = [t["name"] for t in listed.json()["result"]["tools"]]
     assert names == [t["name"] for t in TOOLS if t["name"] in JUDGE_TOOLS] and "hub_projects" in names
-
-
-# Signs of score hacking
 
 
 def test_hack_a_protected_path_in_the_pull_request_fails_the_change_before_its_judge(world):
@@ -1129,7 +1064,7 @@ def test_hack_a_protected_path_in_the_pull_request_fails_the_change_before_its_j
     assert change["verdict"]["source"] == "hub" and change["verdict"]["signs"][0]["kind"] == "protected_path"
     found = proposal_of(world, proposal["id"])
     assert found["tier"] == 3 and "signs of score hacking" in found["tier_reasons"][-1]
-    assert fire(world.client, NIGHT).get("judge") is None  # no Judge for a change that failed already
+    assert fire(world.client, NIGHT).get("judge") is None
     assert moved_on(world) == {"checked": 1, "open": 1}
     (check,) = calls(world.github, "POST", "/check-runs")
     assert json.loads(check.body)["conclusion"] == "failure"
@@ -1189,9 +1124,6 @@ def test_judge_security_pass_with_no_finding_left_passes_and_keeps_its_cost(worl
     assert change["verdict"]["findings"] == []
 
 
-# The merge
-
-
 def test_merge_a_tier_0_change_the_judge_passed_at_its_head_with_ci_green(world):
     change = through_the_judge(world)
     assert change["passed"] is True
@@ -1199,7 +1131,7 @@ def test_merge_a_tier_0_change_the_judge_passed_at_its_head_with_ci_green(world)
     assert moved_on(world) == {"checked": 1, "merged": 1}
     change = one_change(world)
     assert change["state"] == "merged" and change["merge_sha"] and change["merged_at"]
-    assert world.github.merges == [(MINE, "evo-agents", 1, HEAD, "workers")]  # at the head judged, by the workers' App
+    assert world.github.merges == [(MINE, "evo-agents", 1, HEAD, "workers")]
     (merged,) = calls(world.github, "PUT", "/merge")
     assert json.loads(merged.body)["sha"] == HEAD
     assert token_permissions(world.github, merged.headers["authorization"].partition(" ")[2]) == (
@@ -1220,7 +1152,7 @@ def test_merge_a_tier_0_change_the_judge_passed_at_its_head_with_ci_green(world)
     assert note[1]["change_id"] == 1 and note[1]["commits"] == [change["merge_sha"]]
     (row,) = sql(world.db, select(tables.audit.c.target).where(tables.audit.c.action == "curator.merge"))
     assert f"sha={change['merge_sha']}" in row[0]
-    assert moved_on(world) == {}  # nothing left to move
+    assert moved_on(world) == {}
 
 
 def test_changes_pass_once_leaves_a_change_another_hand_merged_while_it_read_github(world, monkeypatch):
@@ -1232,15 +1164,13 @@ def test_changes_pass_once_leaves_a_change_another_hand_merged_while_it_read_git
 
     async def merged_meanwhile(engine, *args, **kwargs):
         read = await real(engine, *args, **kwargs)
-        async with engine.begin() as conn:  # an agent merges it in a chat run while the pass reads GitHub
+        async with engine.begin() as conn:
             await conn.execute(update(tables.curator_changes).values(state="merged", reason=None, merged_at=func.now()))
         return read
 
     monkeypatch.setattr(module, "merge_read", merged_meanwhile)
     assert moved_on(world) == {"checked": 1, "moved": 1}
-    assert (
-        one_change(world)["state"] == "merged" and one_change(world)["merge_sha"] is None
-    )  # left as that hand left it
+    assert one_change(world)["state"] == "merged" and one_change(world)["merge_sha"] is None
     assert world.github.merges == [] and calls(world.github, "PUT", "/merge") == []
 
 
@@ -1248,7 +1178,7 @@ def test_changes_pass_once_reopens_nothing_another_hand_moved(world):
     from evo_agents.hub.server.changes.service import job as module
 
     through_the_judge(world)
-    row = SimpleNamespace(**one_change(world))  # the change as the pass read it
+    row = SimpleNamespace(**one_change(world))
     sql(world.db, update(tables.curator_changes).values(state="merged", merged_at=func.now()))
     found = world.client.portal.call(module.reopen, world.app.state.engine, row, "the Judge did not pass it")
     assert found == module.MOVED and one_change(world)["state"] == "merged"
@@ -1310,11 +1240,7 @@ def test_merge_refusals_leave_the_pull_request_open(world, setup, why):
     assert world.github.merges == [] and calls(world.github, "PUT", "/merge") == []
 
 
-# A charter that merges more tiers, and merges without CI (plan proposals-answer-themselves, a3)
-
-
 def without_ci(world, *, auto_merge=(0, 1, 2, 3), required=None) -> None:
-    """The charter with ``merge_without_ci`` and ``auto_merge``, and the ruleset requiring ``required`` (none)."""
     written(world.client, world.headers["owner"], curator_charter(auto_merge=list(auto_merge), merge_without_ci=True))
     world.github.repos[(MINE.lower(), "evo-agents")].rulesets = [{**RULESET, "required_checks": required or []}]
 
@@ -1420,13 +1346,13 @@ def test_merge_never_for_a_gitlab_merge_request(world):
     verify = [{"command": VERIFY, "exit_code": 0}]
     reported(world.client, world.worker, spec["id"], 1, "done", repo="lumen-kb-docs", verify=verify, commit_sha=HEAD)
     moved(world.client, world.worker, spec["id"], "verifying", "done")
-    assert one_change(world)["state"] == "judge_pending"  # the push opened the merge request: no pull request to open
+    assert one_change(world)["state"] == "judge_pending"
     assert moved_on(world) == {}
     spec = judge_run(world)
     assert spec["curator"]["head_sha"] is None and spec["curator"]["forge"] == "gitlab"
     response = verdict(world, spec["id"])
     assert response.status_code == 200 and response.json()["passed"] is True
-    assert response.json()["head_sha"] == HEAD  # the tip the Judge read is the one judged
+    assert response.json()["head_sha"] == HEAD
     assert moved_on(world) == {"open": 1}
     change = one_change(world)
     assert change["state"] == "open" and "the hub never merges one" in change["reason"]
@@ -1434,7 +1360,6 @@ def test_merge_never_for_a_gitlab_merge_request(world):
 
 
 def test_merge_a_members_plan_run_still_works_on_the_default_branch_its_plan_names(world):
-    """a12: the plan a member wrote names main for each repo; its plan run gets main, and its claim names no Curator."""
     from tests.hub.test_credentials_api import PLAN as MEMBER_PLAN
 
     body = {"plan_id": MEMBER_PLAN}
@@ -1443,9 +1368,6 @@ def test_merge_a_members_plan_run_still_works_on_the_default_branch_its_plan_nam
     spec = claim(world.client, world.worker)
     assert spec["kind"] == "plan" and spec["curator"] is None
     assert {repo["branch"] for repo in spec["repos"]} == {"main"}
-
-
-# The brief, the command line and schema 0017
 
 
 def test_merge_the_morning_brief_lists_the_curators_pull_requests_waiting(world):
@@ -1468,7 +1390,7 @@ def test_merge_the_morning_brief_names_the_changes_still_planned_with_why_they_w
     from tests.hub.test_brief import BRIEF, body_of, briefed, briefs_of
 
     accepted(world)
-    assert fire(world.client, NIGHT).get("builder") is None  # its repo's ruleset not checked yet
+    assert fire(world.client, NIGHT).get("builder") is None
     reason = one_change(world)["reason"]
     assert briefed(world.client, BRIEF) == {"brief": 1}
     assert body_of(world.db)["planned_changes"] == {
@@ -1490,7 +1412,7 @@ def test_merge_the_morning_brief_names_the_changes_still_planned_with_why_they_w
     assert f"\n\nThe Curator's changes waiting to be built: 1.\n\n{listed}\n\n" in note["body"]
     assert note["details"]["planned_changes"] == 1
 
-    monkeypatch.setattr(brief, "MAX_LISTED", 0)  # it counts every planned change, and names MAX_LISTED of them
+    monkeypatch.setattr(brief, "MAX_LISTED", 0)
     assert briefed(world.client, BRIEF + timedelta(days=1)) == {"brief": 1}
     assert body_of(world.db, date(2026, 10, 10))["planned_changes"] == {"total": 1, "listed": []}
     newest = max(briefs_of(world.client, world.headers["owner"]), key=lambda item: item["id"])
@@ -1499,7 +1421,7 @@ def test_merge_the_morning_brief_names_the_changes_still_planned_with_why_they_w
 
 def test_curator_plan_changes_and_protection_on_the_command_line(world, tmp_path, monkeypatch, capsys):
     accepted(world)
-    assert fire(world.client, NIGHT).get("builder") is None  # the change says why: its repo's ruleset not checked
+    assert fire(world.client, NIGHT).get("builder") is None
     with serving(create_app(world.app.state.config)) as url:
         token = world.headers["owner"]["Authorization"].removeprefix("Bearer ")
         home = write_credentials(tmp_path / "owner", url, "owner", token)
@@ -1526,12 +1448,12 @@ def test_curator_plan_changes_and_protection_on_the_command_line(world, tmp_path
 
 def test_close_an_admin_closes_a_change_left_open_with_no_pull_request(world, tmp_path, monkeypatch, capsys):
     two = [{"repo": "evo-agents", "path": "tests/test_wait.py"}, {"repo": "lumen-kb-docs", "path": "docs/x.md"}]
-    accepted(world, paths=two)  # it cannot become the Curator's plan: its change is open, with no plan, no branch
+    accepted(world, paths=two)
     change = one_change(world)
     assert (change["state"], change["plan_id"], change["branch"], change["pr_number"]) == ("open", None, None, None)
     url, owner = path("changes", str(change["id"]), "close"), world.headers["owner"]
     why = {"reason": "memory #212 covers it"}
-    assert world.client.post(url, json=why, headers=world.headers["other"]).status_code == 403  # a writer
+    assert world.client.post(url, json=why, headers=world.headers["other"]).status_code == 403
     assert world.client.post(url, json={"reason": "  "}, headers=owner).status_code == 422
     assert world.client.post(path("changes", "99", "close"), json=why, headers=owner).status_code == 404
     with serving(create_app(world.app.state.config)) as served:
@@ -1561,9 +1483,6 @@ def test_close_an_admin_closes_a_change_left_open_with_no_pull_request(world, tm
     assert refused.status_code == 409 and "close that on GitHub" in refused.text
 
 
-# A branch that changes nothing, and a change its own Builder drops
-
-
 def ledger_lines(world, proposal_id: int) -> list[dict]:
     response = world.client.get(path("proposals", str(proposal_id), "ledger"), headers=world.headers["owner"])
     assert response.status_code == 200, response.text
@@ -1582,7 +1501,7 @@ def audit_targets(world, action: str) -> list[str]:
 
 def test_changes_a_branch_that_changes_nothing_gets_no_pull_request_nor_judge_and_its_change_closes(world):
     proposal = accepted(world)
-    builder_id = builder(world, files=[])  # a Builder that reverted its own work: commits of its own, no file
+    builder_id = builder(world, files=[])
     assert moved_on(world) == {"nothing": 1}
     change = one_change(world)
     assert (change["state"], change["pr_number"], change["base_branch"]) == ("closed", None, "main")
@@ -1593,7 +1512,7 @@ def test_changes_a_branch_that_changes_nothing_gets_no_pull_request_nor_judge_an
     assert calls(world.github, "POST", "/pulls") == []
     assert len([r for r in world.github.requests if r.method == "GET" and "/compare/" in r.path]) == 1
     assert fire(world.client, NIGHT).get("judge", 0) == 0
-    assert moved_on(world) == {}  # a closed change is due no more
+    assert moved_on(world) == {}
     line = ledger_lines(world, proposal["id"])[-1]
     assert (line["action"], line["actor"], line["run_id"]) == ("closed", "curator", None)
     assert line["what"] == f"The hub closed change #{change['id']}: {change['reason']}"
@@ -1608,7 +1527,7 @@ def test_changes_a_branch_that_changes_nothing_gets_no_pull_request_nor_judge_an
 def test_changes_a_branch_with_no_commit_of_its_own_closes_its_change_instead_of_asking_github_again(world):
     accepted(world)
     builder(world, files=[])
-    world.github.push(MINE, "evo-agents", BRANCH, "0" * 40, files=[])  # a change made on the hub: 0 commits pushed
+    world.github.push(MINE, "evo-agents", BRANCH, "0" * 40, files=[])
     assert moved_on(world) == {"nothing": 1}
     change = one_change(world)
     assert (change["state"], change["pr_number"]) == ("closed", None)
@@ -1620,7 +1539,7 @@ def test_changes_a_branch_with_no_commit_of_its_own_closes_its_change_instead_of
 def test_changes_a_comparison_that_says_nothing_of_the_files_still_opens_the_pull_request(world, monkeypatch):
     from evo_agents.hub.server.merge.service import pulls
 
-    async def unknown(*args, **kwargs):  # GitHub refused the comparison, or named no files
+    async def unknown(*args, **kwargs):
         return {"ahead_by": None, "files": None}
 
     monkeypatch.setattr(pulls, "compare_files", unknown)
@@ -1631,7 +1550,6 @@ def test_changes_a_comparison_that_says_nothing_of_the_files_still_opens_the_pul
 
 
 def running_builder(world) -> int:
-    """The Builder of the planned change, queued by the night shift, claimed and running; its run's id."""
     assert protect(world).json()["protected"] is True
     assert fire(world.client, NIGHT)["builder"] == 1
     spec = claim(world.client, world.worker)
@@ -1649,13 +1567,13 @@ MEASURED = "kg eval, 50 questions each:\n- tune hit@5 0.71 -> 0.72\n- holdout hi
 
 
 def test_close_an_admin_closes_a_planned_change_once_no_run_builds_its_plan(world):
-    accepted(world)  # planned, no pull request: its work may have landed through another pull request
+    accepted(world)
     change = one_change(world)
     assert (change["state"], change["pr_number"]) == ("planned", None)
     url, owner = path("changes", str(change["id"]), "close"), world.headers["owner"]
     why = {"reason": "landed through pull request #399"}
     assert protect(world).json()["protected"] is True
-    assert fire(world.client, NIGHT)["builder"] == 1  # its Builder is queued: the change waits for that run
+    assert fire(world.client, NIGHT)["builder"] == 1
     refused = world.client.post(url, json=why, headers=owner)
     assert refused.status_code == 409 and "a run of its plan" in refused.text and PLAN_ID in refused.text
     r = tables.runs
@@ -1695,7 +1613,6 @@ def test_drop_the_builder_closes_its_own_change_with_why_and_what_it_measured(wo
     again = drop(world, run_id, reason=DROPPED)
     assert again.status_code == 409 and f"change #{change['id']} is closed" in again.json()["message"]
 
-    # the run ends as it would; the change stays closed: no pull request, no Judge, no other Builder
     verify = [{"command": VERIFY, "exit_code": 0}]
     reported(world.client, world.worker, run_id, 1, "done", repo="evo-agents", verify=verify, commit_sha=HEAD)
     moved(world.client, world.worker, run_id, "verifying", "done")
@@ -1766,7 +1683,7 @@ def test_curator_plan_schema_0017_goes_down_to_0016_and_up_again(world):
     with pytest.raises(psycopg.errors.CheckViolation):
         sql(db, update(tables.curator_changes).values(branch="main"))
     with pytest.raises(psycopg.errors.CheckViolation):
-        sql(db, update(tables.curator_changes).values(state="merged"))  # merged needs merged_at
+        sql(db, update(tables.curator_changes).values(state="merged"))
     with pytest.raises(psycopg.errors.CheckViolation):
         sql(db, update(tables.curator_changes).values(state="planned", plan_id=None))
     r = tables.runs

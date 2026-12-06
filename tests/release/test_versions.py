@@ -1,11 +1,3 @@
-"""The release is named in three places: evo_agents/__init__.py and the plugin.json of evo-kg and evo-hub, which
-carry ``evo_agents.__version__`` and which scripts/bump_version.py moves in one go. The plugins pin no package: their
-MCP servers and hooks run ``evo-agents`` from the PATH, the CLI the machine installed, so .mcp.json and hooks.json name
-no version. Nothing else names the release: the marketplace entries leave the version to plugin.json, whose version
-wins over an entry's; web/package.json has none, since images.yml tags the hub-web image from the git tag; and the
-README, deploy/hub/.env.example and docs/hub.md say what the version is instead of naming one, so a release does not
-have to edit them."""
-
 import json
 import re
 import shutil
@@ -25,7 +17,6 @@ BUMP = ROOT / "scripts" / "bump_version.py"
 PIN = re.compile(r"evo-ak==([\w.+!-]+)")
 RELEASE = re.compile(r"\b\d+\.\d+\.\d+\b")
 SINK = "claude-code@anthropic"
-# Per plugin: the MCP server's command after `evo-agents`, the hook command after `evo-agents`, and how many hooks.
 EXPECTED = {
     "evo-kg": (["kg", "serve", "--sink", SINK], "kg hook ", 5),
     "evo-hub": (["hub", "mcp", "--sink", SINK], "hub hook ", 8),
@@ -57,7 +48,6 @@ def test_the_marketplace_lists_every_plugin_and_nothing_else():
 
 
 def mcp_server(name: str) -> list[str]:
-    """What a plugin's MCP server runs after ``evo-agents``, the CLI on the PATH."""
     servers = load(PLUGINS / name / ".mcp.json")["mcpServers"]
     assert list(servers) == [name] and set(servers[name]) - {"alwaysLoad"} == {"command", "args"}
     assert servers[name]["command"] == "evo-agents"
@@ -65,8 +55,6 @@ def mcp_server(name: str) -> list[str]:
 
 
 def test_only_the_kg_tools_load_upfront():
-    # Claude Code defers MCP tools behind ToolSearch; a session then spent a turn loading kg_search before its first
-    # search. evo-kg's seven tools load with the session, evo-hub's many stay deferred.
     assert load(PLUGINS / "evo-kg" / ".mcp.json")["mcpServers"]["evo-kg"]["alwaysLoad"] is True
     assert "alwaysLoad" not in load(PLUGINS / "evo-hub" / ".mcp.json")["mcpServers"]["evo-hub"]
 
@@ -78,8 +66,6 @@ def test_mcp_server_and_hooks_run_evo_agents_from_the_path(name):
     commands = hook_commands(name)
     assert len(commands) == count
     for line in commands:
-        # The exit status is dropped: an evo-agents that is missing, or older and refuses the subcommand with
-        # argparse's 2, which would block a PreToolUse or Stop hook (tests/hub/test_hooks.py runs it).
         assert re.fullmatch(rf"evo-agents {command}[\w -]+ \|\| true", line), line
 
 
@@ -106,7 +92,6 @@ def test_web_package_names_no_version():
 def test_hub_image_tag_examples_name_no_version():
     lines = (ROOT / "deploy" / "hub" / ".env.example").read_text(encoding="utf-8").splitlines()
     setting = next(i for i, line in enumerate(lines) if line.startswith("EVO_HUB_VERSION="))
-    # The dev stack builds its own images and tags them "local"; a release number here would shadow the real image.
     assert lines[setting] == "EVO_HUB_VERSION=local"
     comment = []
     for line in reversed(lines[:setting]):

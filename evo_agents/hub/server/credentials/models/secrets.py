@@ -23,12 +23,10 @@ from evo_agents.hub.server.credentials.models.shares import CredentialShare
 from evo_agents.hub.server.runs.models.placement import PoolName
 from evo_agents.hub.server.workers.models.workers import LINE, WORKER_NAME
 
-MAX_ENV_VAR_CHARS = 200  # as the secrets table accepts them
+MAX_ENV_VAR_CHARS = 200
 MAX_URL_PREFIX_CHARS = 2000
 MAX_USERNAME_CHARS = 200
-MAX_BINDINGS = 100  # projects, and workers, one secret names
-# https://host[:port][/path], host in lower case, no user, no trailing slash: what normalize_origin makes of an https
-# URL, and what the secrets table accepts
+MAX_BINDINGS = 100
 URL_PREFIX = re.compile(r"https://[a-z0-9._-]+(:[0-9]{1,5})?(/[^\s]*[^/\s])?")
 NO_KEY = (
     "this hub keeps no secrets: it needs {missing}, the key that seals them; ask its operator to set it "

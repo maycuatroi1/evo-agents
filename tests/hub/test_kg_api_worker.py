@@ -1,14 +1,3 @@
-"""The routes the worker on duty pushes a project's graph through (``evo_agents.hub.server.kg.routes.worker``), the projects
-the heartbeat names to it (``kg_duties``), the report it keeps on the worker (workers.kg_sync, schema 0053) and in the
-night's figures, against a real hub: Postgres, moto's S3 and the hub's build job in this process.
-
-Checked: only the worker that serves the project and that its night shift names reaches the routes, a machine token
-gets the guard's 403, and a worker uploads kg blobs alone and sends no config; the heartbeat answer names the duty
-projects only to a daemon that says kg_sync; the report shows on GET /v1/workers/{id} until a heartbeat sends none and
-in the night's figures with the sync that failed; and a member's laptop and the worker pushing one git source in turn,
-the laptop once from a stale clone, leave the hub's built corpus with the files of the newest commit alone, the
-worker's runs pushed as its owner with its token."""
-
 from __future__ import annotations
 
 from datetime import date
@@ -97,14 +86,12 @@ def hub(hub_db, s3, tmp_path):
         schedules = tables.schedules
         project_id = ids(hub_db, tables.projects, tables.projects.c.name, PROJECT)
         owner_id = ids(hub_db, tables.users, tables.users.c.login, OWNER)
-        # Two night shifts: the keeper's subqueries must correlate to their own schedule, or Postgres finds more than
-        # one row where it wants one and every heartbeat answers 500 (hub 0.54.5).
         for project in (project_id, ids(hub_db, tables.projects, tables.projects.c.name, OTHER)):
             live.sql(hub_db, insert(schedules).values(project_id=project, kind="night_shift", owner_id=owner_id))
         pools, workers = tables.worker_pools, tables.workers
         home = ids(hub_db, pools, pools.c.name, f"agent-{PROJECT}")
         live.sql(hub_db, update(workers).where(workers.c.id == duty["id"]).values(pool_id=home))
-        beat(client, duty)  # the keeper is the pool's node that is online
+        beat(client, duty)
         yield SimpleNamespace(
             client=client, db=hub_db, s3=s3, tmp=tmp_path, admin=admin, duty=duty, spare=spare, outsider=outsider,
             project_id=project_id, owner_id=owner_id, **members,
@@ -194,8 +181,6 @@ def test_kg_api_heartbeat_names_the_duty_projects_and_keeps_the_report(hub):
 
 
 class Stage:
-    """The git origins of the app and the harness, a laptop's clones and the worker's checkouts."""
-
     def __init__(self, tmp, monkeypatch):
         self.app = Upstream(tmp, "app", {"a.md": "# A\n\none\n", "b.md": "# B\n\none\n", "c.md": "# C\n\none\n"})
         self.harness = Upstream(tmp, "harness", {"harness.yaml": HARNESS, "knowledge.yaml": KNOWLEDGE})
@@ -208,7 +193,6 @@ class Stage:
 
 
 def built_files(hub) -> dict[str, str]:
-    """Run the queued builds, then ``app:file:<path>`` -> rev of what the hub's built corpus holds alive."""
     data_dir = hub.tmp / "jobs"
     run_jobs(hub.db, hub.s3, data_dir)
     builds = ok(hub.client.get(f"/v1/kg/{PROJECT}/builds", headers=hub.otto))["builds"]
@@ -226,17 +210,17 @@ def test_kg_api_worker_and_laptop_pushing_in_turn_leave_the_built_graph_at_the_n
     worker = KgSync(hub.tmp / "worker-home", InProcessHub(hub.client, hub.duty["headers"]))
 
     assert sync_source(stage.laptop, "app").ok
-    assert kg_push.Pusher(laptop, stage.laptop).push().ok  # C1 and the knowledge config, from the laptop
+    assert kg_push.Pusher(laptop, stage.laptop).push().ok
     assert built_files(hub) == stage.app.files()
 
-    stage.app.commit({"a.md": "# A\n\ntwo\n", "b.md": None, "d.md": "# D\n\none\n"}, T[1])  # C2
+    stage.app.commit({"a.md": "# A\n\ntwo\n", "b.md": None, "d.md": "# D\n\none\n"}, T[1])
     state = worker.look(PROJECT, stage.checkouts)
     assert state.error is None and state.sources["app"].status == "ok", state
     assert state.sources["app"].pushed == 1
     c2 = stage.app.files()
     assert built_files(hub) == c2
 
-    git(stage.laptop_app, "remote", "set-url", "origin", str(stage.app.origin) + "-gone")  # offline: stale C1
+    git(stage.laptop_app, "remote", "set-url", "origin", str(stage.app.origin) + "-gone")
     assert sync_source(stage.laptop, "app", force=True).ok
     assert kg_push.Pusher(laptop, stage.laptop).push().ok
     assert "app:file:b.md" in built_files(hub), "the laptop's stale run brought b back"
@@ -244,7 +228,7 @@ def test_kg_api_worker_and_laptop_pushing_in_turn_leave_the_built_graph_at_the_n
     assert state.sources["app"].pushed == 1, "the cursor the hub holds is the laptop's C1: the worker reads C2 again"
     assert built_files(hub) == c2, "the worker read C2 again: nothing of C1 is left"
 
-    i, a = tables.kg_ingests, tables.audit  # the worker's pushes went in as its owner, with its token
+    i, a = tables.kg_ingests, tables.audit
     pushers = {row[0] for row in live.sql(hub.db, select(i.c.pushed_by))}
     assert pushers == {hub.owner_id, ids(hub.db, tables.users, tables.users.c.login, LAPTOP)}
     tokens = {row[0] for row in live.sql(hub.db, select(a.c.token_id).where(a.c.action == "kg.ingest"))}

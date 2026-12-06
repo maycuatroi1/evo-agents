@@ -1,9 +1,3 @@
-/**
- * SHA-256 fed in pieces, for an archive too large to hold in memory: the hub names an upload by the hash of the whole
- * file, and `crypto.subtle.digest` takes only one buffer. FIPS 180-4, on 32-bit words; `hashFile` reads a File slice
- * by slice and yields to the page between slices, so a 20 GiB archive is hashed without freezing it.
- */
-
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
   0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
@@ -44,7 +38,6 @@ export class Sha256 {
     return this;
   }
 
-  /** The hex digest; the hash takes no more data after it. */
   hex(): string {
     const bits = this.length * 8;
     const tail = new Uint8Array(((this.filled + 9 + 63) >> 6) << 6);
@@ -97,10 +90,8 @@ export class Sha256 {
   }
 }
 
-/** How much of a file one step of `hashFile` reads. */
 export const HASH_SLICE = 4 * 1024 * 1024;
 
-/** The hex SHA-256 of `file`, read slice by slice; `onProgress` gets the bytes read so far. */
 export async function hashFile(file: Blob, onProgress: (read: number) => void, signal: AbortSignal): Promise<string> {
   const hash = new Sha256();
   for (let offset = 0; offset < file.size; offset += HASH_SLICE) {

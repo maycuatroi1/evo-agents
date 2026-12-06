@@ -5,13 +5,6 @@ import { cn } from "@/lib/utils";
 
 import type { Account } from "./queries";
 
-/**
- * The provider of an account: its logo in the brand's colour, and its name as text beside it. The logo says who the
- * account signs in to, never how it is doing: that stays with the state pill and the dot (web/DESIGN.md, Iconography).
- * Marks are Simple Icons paths (CC0), and OpenAI's the Lobe Icons one (MIT); Anthropic, OpenAI, Notion and GitHub are
- * near black in their brand and take the theme's text colour; Lark, whose mark is not drawn here, gets a lettered tile;
- * ssh and other, a Lucide key.
- */
 export type Provider = Account["provider"];
 
 type Mark = { kind: "path"; path: string; color?: string; evenodd?: true } | { kind: "tile"; letter: string; className: string } | { kind: "github" } | { kind: "key" };
@@ -39,7 +32,6 @@ const MARKS: Record<Provider, Mark> = {
   other: { kind: "key" },
 };
 
-/** The logo of a provider at 20 px; decorative, as the provider's name is text beside it. */
 export function ProviderLogo({ provider, className }: { provider: Provider; className?: string }) {
   const mark = MARKS[provider];
   const box = cn("inline-flex size-5 shrink-0 items-center justify-center", className);

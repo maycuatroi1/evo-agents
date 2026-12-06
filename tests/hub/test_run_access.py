@@ -1,19 +1,3 @@
-"""A run that runs as its owner (``evo_agents.hub.server.runs.service.access``): the owner lets the run's agent call the hub's
-API as them, through a token of the run's own (``evr_...``) that its worker is leased.
-
-The checks of step 1 of the plan owner-run-access, by criterion: the token acts as the owner, with the owner's grants
-on every project and hub admin when the owner is one, while a run not let keeps the leases it always got (a1, a10);
-it is refused secrets, tokens and signing in, workers, the run's own decision, the owner's autonomy and letting any run
-run as the owner, with 403 and why (a2); it lives while the run is held and its lease out, ends at once with the run,
-the lease, the grant, the worker or the owner's stop, a resumed run gets a new one, and the audit names each grant,
-stop and write, never the token (a3); and the API side of the choice: dispatch, plan run, rerun, the access route and
-the run's view (a4).
-
-Step 2 adds the worker and the command line: what the daemon puts into the agent's environment from the lease
-(``worker.credentials.run_access_env``), with which ``evo-agents hub ...`` acts as the owner on a worker with no login
-(a1), and ``hub run dispatch|plan --as-me`` and ``hub run access`` (a4). The command line runs in this process, its
-requests sent to the in-process hub (``through``)."""
-
 import asyncio
 import io
 import json
@@ -107,7 +91,7 @@ from tests.hub.test_runs import claim, expire, moved, report, state_of, steady
 
 app_key, config, client = (credentials_api.app_key, credentials_api.config, credentials_api.client)
 
-SECOND = "lumen-ops"  # another project, where the owner holds a grant too
+SECOND = "lumen-ops"
 HUB_URL = "https://hub.test"
 QUESTION = {
     "category": "architecture",
@@ -134,7 +118,6 @@ NOTE = {
 
 
 def hub_lease(answer: dict) -> dict | None:
-    """The lease of the run's own token in an answer of the credentials route, if there is one."""
     found = [lease for lease in answer["leases"] if lease["kind"] == HUB_KIND]
     assert len(found) <= 1, found
     return found[0] if found else None
@@ -165,7 +148,6 @@ def change(client, headers, run_id: int, as_me: bool):
 
 
 def audit_of(db, action: str) -> list[tuple]:
-    """(target, actor, project, token kind) of each audit row of ``action``, oldest first."""
     a, u, p, t = tables.audit, tables.users, tables.projects, tables.tokens
     return sql(
         db,
@@ -179,7 +161,6 @@ def audit_of(db, action: str) -> list[tuple]:
 
 
 def run_leases(db, run_id: int) -> list[tuple]:
-    """(provider, revoked, sealed, token revoked) of each run-access lease of the run, oldest first."""
     cl, t = tables.credential_leases, tables.tokens
     return sql(
         db,
@@ -191,7 +172,6 @@ def run_leases(db, run_id: int) -> list[tuple]:
 
 
 def second_project(client, hub) -> None:
-    """Project SECOND, registered by the admin, where the owner reads."""
     body = registration(DISPATCHED)
     body["harness"] = {**body["harness"], "name": SECOND}
     registered = client.put(f"/v1/projects/{SECOND}", json=body, headers=hub["admin"])
@@ -202,8 +182,6 @@ def second_project(client, hub) -> None:
 
 
 def claimable(client) -> None:
-    """The project's default agent with an account pool, unless it has one already: its runs are dispatched and
-    claimed only then (``pool_accounts``). Its account does not open with this hub's key: no run is leased it."""
     db = live.database_of(client)
     p, ap = tables.projects, tables.agent_profiles
     held = select(ap.c.account_pool_id).join_from(ap, p, p.c.id == ap.c.project_id)
@@ -212,9 +190,6 @@ def claimable(client) -> None:
 
 
 def account_pool(client, *names: str, pool: str = "main") -> str:
-    """Owner's accounts ``names`` in account pool ``pool`` of the project, made here and attached to the project's
-    default agent in place of the one ``claimable`` gave it: a run of the agent is leased the pool's accounts alone for a
-    model variable. The lease name of the first, ``@pool.<pool>:<name>``."""
     db = live.database_of(client)
     u, p, ap, m, s = tables.users, tables.projects, tables.account_pools, tables.account_pool_members, tables.secrets
     user_id = sql(db, select(u.c.id).where(u.c.login == OWNER))[0][0]
@@ -233,20 +208,14 @@ def account_pool(client, *names: str, pool: str = "main") -> str:
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The members of ``test_credentials_api.hub``, and the project's default agent with an account pool, which its
-    runs need; the workers of ``worker_of`` are ready nodes of its pool."""
     headers = credentials_api.members(client, github)
     claimable(client)
     return headers
 
 
 def as_me_run(client, hub, worker: dict, repo: str = "notes") -> tuple[int, str]:
-    """A run of the step on ``repo`` that runs as its owner, claimed by ``worker``, and its token."""
     run_id = step_run(client, hub["owner"], repo, worker, as_me=True)
     return run_id, run_token(client, worker, run_id)
-
-
-# a1, a10: the token is the owner; a run not let gets what it always got
 
 
 def test_a_run_dispatched_as_me_acts_as_owner_on_every_project(client, hub, hub_db):
@@ -265,30 +234,24 @@ def test_a_run_dispatched_as_me_acts_as_owner_on_every_project(client, hub, hub_
     assert lease["expires_at"] is None and lease["url_prefix"] is None and lease["username"] is None
     token = lease["value"]
     assert token.startswith("evr_") and len(token) == 47
-    # the daemon reads it with the shared model, whose repr leaves the value out
     read = Lease.from_json(lease)
     assert read.kind == HUB_KIND and token not in repr(read)
-    # a daemon that knows no kind hub puts env leases alone into the agent's environment, and never this variable
     assert env_name_refusal(read.env_var) is not None
 
     me = whoami(client, token)
     assert me.status_code == 200, me.text
     assert (me.json()["login"], me.json()["admin"], me.json()["token"]["kind"]) == (OWNER, False, "run")
     assert {grant["project"] for grant in me.json()["grants"]} == {PROJECT, SECOND}
-    # the owner's grants on every project, not the run's alone
     for project in (PROJECT, SECOND):
         plans = client.get(f"/v1/projects/{project}/plans", headers=as_run(token))
         assert plans.status_code == 200, plans.text
-    # it writes as the owner: a memory of the project, under the owner's name
     written = client.put("/v1/memories", params={"sink": "hub"}, json=NOTE, headers=as_run(token))
     assert written.status_code == 200, written.text
     m = tables.memories
     assert sql(hub_db, select(m.c.updated_by).where(m.c.id == written.json()["id"])) == sql(
         hub_db, select(tables.users.c.id).where(tables.users.c.login == OWNER)
     )
-    # but never a hub admin's routes, as the owner is none
     assert client.get("/v1/admin/users", headers=as_run(token)).status_code == 403
-    # asking again hands the same token back
     assert run_token(client, worker, run_id) == token
 
 
@@ -307,7 +270,7 @@ def test_a_run_of_a_hub_admin_acts_as_owner_with_the_admins_rights(client, hub, 
 def test_a_run_not_let_acts_as_owner_gets_the_leases_it_always_did(client, hub, hub_db):
     oauth = sample("oauth-")
     env_secret(client, hub["owner"], "claude-oauth", "CLAUDE_CODE_OAUTH_TOKEN", oauth)
-    account = account_pool(client, "claude-oauth")  # the model account comes from the account pool of the run's agent
+    account = account_pool(client, "claude-oauth")
     worker = worker_of(client, hub["owner"], "mac-mini", slots=2)
     plain = step_run(client, hub["owner"], "notes", worker)
     answer = leased(client, worker, plain)
@@ -316,7 +279,6 @@ def test_a_run_not_let_acts_as_owner_gets_the_leases_it_always_did(client, hub, 
     assert run_leases(hub_db, plain) == []
     cl = tables.credential_leases
     assert sql(hub_db, select(func.count()).select_from(cl).where(cl.c.token_id.is_not(None))) == [(0,)]
-    # the same run let afterwards: its next ask adds the lease of its token, and nothing else changes
     assert change(client, hub["owner"], plain, True).status_code == 200
     again = leased(client, worker, plain)
     assert set(by_name(again)) == {account, f"{RUN_ACCESS}:{OWNER}"}
@@ -327,15 +289,12 @@ def test_a_run_not_let_acts_as_owner_gets_the_leases_it_always_did(client, hub, 
     assert second[0].startswith(target) and " run-access=token:" in second[0]
 
 
-# a2: what the token never reaches
-
-
 REFUSED = [
     ("GET", "/v1/secrets"),
     ("PUT", "/v1/secrets/claude-oauth"),
-    ("PATCH", "/v1/secrets/claude-oauth"),  # its binding: a run never moves a secret to its own worker
+    ("PATCH", "/v1/secrets/claude-oauth"),
     ("GET", "/v1/secrets/claude-oauth/shares"),
-    ("POST", "/v1/secret-transfers"),  # a run never plants a secret of its own through a copy from another hub
+    ("POST", "/v1/secret-transfers"),
     ("POST", "/v1/secret-transfers/some-token"),
     ("POST", "/v1/secrets/claude-oauth/seal"),
     ("DELETE", "/v1/shares/1"),
@@ -368,8 +327,6 @@ REFUSED = [
     ("POST", "/v1/autonomy/stops/lift"),
     ("PUT", "/v1/org/ceilings"),
     ("PUT", f"/v1/projects/{PROJECT}/policy"),
-    # the fix round: grants and users, the org chart and agent profiles, runs and their messages, decisions and
-    # approvals, the Curator
     ("PUT", f"/v1/admin/projects/{PROJECT}/grants/{OTHER}"),
     ("DELETE", f"/v1/admin/projects/{PROJECT}/grants/{OTHER}"),
     ("DELETE", f"/v1/admin/users/{OTHER}/telegram"),
@@ -417,13 +374,10 @@ def test_a_runs_token_is_refused_secrets_tokens_workers_and_the_owners_autonomy(
         message = response.json()["message"]
         assert "a run's token (evr_...) acts as its owner but never reaches" in message, (method, url)
         assert token not in response.text
-    # the worker's routes take no run's token, before anything else
     refused = client.post("/v1/worker/claim", json={}, headers={**as_run(token), "X-Evo-Worker-Protocol": "1"})
     assert refused.status_code == 403 and "not a run's token" in refused.json()["message"]
-    # the token still works, and the owner still holds every secret and token refused it
     assert whoami(client, token).status_code == 200
     assert client.get("/v1/secrets", headers=hub["owner"]).status_code == 200
-    # reading the owner's autonomy is not changing it
     assert client.get("/v1/autonomy/settings", headers=as_run(token)).status_code == 200
     assert client.get(f"/v1/projects/{PROJECT}/policy", headers=as_run(token)).status_code == 200
 
@@ -431,7 +385,7 @@ def test_a_runs_token_is_refused_secrets_tokens_workers_and_the_owners_autonomy(
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("GET", "/v1/secrets/later/route"),  # a route added later under a group's prefix is refused with it
+        ("GET", "/v1/secrets/later/route"),
         ("GET", "/v1/secret-transfers/some-token/key"),
         ("POST", "/v1/workers/7/something-new"),
         ("GET", "/v1/auth/new-flow"),
@@ -454,16 +408,15 @@ def test_the_groups_refused_take_every_path_under_their_prefix(method, path):
         ("GET", "/v1/auth/whoami"),
         ("GET", "/v1/autonomy/settings"),
         ("GET", "/v1/projects/p/policy"),
-        ("GET", "/v1/projects/p/runs"),  # listing runs is not starting one
+        ("GET", "/v1/projects/p/runs"),
         ("GET", "/v1/projects/p/runs/9"),
         ("POST", "/v1/projects/p/runs/9/cancel"),
         ("GET", "/v1/projects/p/decisions/3"),
         ("GET", "/v1/org"),
         ("GET", "/v1/projects/p/agents"),
-        ("GET", "/v1/workersx"),  # a prefix is a path segment, not a string's start
+        ("GET", "/v1/workersx"),
         ("GET", "/v1/secretsfoo"),
         ("POST", "/v1/projects/p/runsx"),
-        # the owner's ordinary work in a deploy run of northwind: a chat's label, Telegram's webhook, the project's sinks
         ("PUT", "/v1/chats/3/label"),
         ("POST", "/v1/admin/telegram/webhook"),
         ("PUT", "/v1/projects/p"),
@@ -477,8 +430,6 @@ def test_paths_outside_the_groups_are_not_refused(method, path):
 
 
 def asked_decision(client, hub, worker: dict) -> tuple[int, str, int]:
-    """A plan run that runs as its owner, claimed and running on ``worker``, that asked QUESTION: (its id, its token,
-    the decision's id)."""
     response = client.post(
         f"/v1/projects/{PROJECT}/plan-runs",
         json={"plan_id": PLAN, "as_me": True},
@@ -495,7 +446,6 @@ def asked_decision(client, hub, worker: dict) -> tuple[int, str, int]:
 
 def test_a_runs_token_is_refused_answering_any_decision_its_own_or_another_runs(client, hub, hub_db):
     worker = worker_of(client, hub["owner"], "mac-mini", slots=3)
-    # another run of the owner's that runs as them: a step of another plan
     later = {**credentials_api.plan_body(), "id": "credentials-later"}
     pushed = client.put(f"/v1/projects/{PROJECT}/plans/credentials-later", json={"body": later}, headers=hub["owner"])
     assert pushed.status_code == 200, pushed.text
@@ -514,7 +464,6 @@ def test_a_runs_token_is_refused_answering_any_decision_its_own_or_another_runs(
         assert "(group decisions)" in refused.json()["message"]
     d = tables.decisions
     assert sql(hub_db, select(d.c.state).where(d.c.id == decision_id)) == [("open",)]
-    # it reads the decision as the owner does, and the owner answers it
     assert client.get(f"/v1/projects/{PROJECT}/decisions/{decision_id}", headers=as_run(token)).status_code == 200
     answered = client.post(url, json=answer, headers=hub["owner"])
     assert answered.status_code == 200 and answered.json()["state"] == "answered"
@@ -546,18 +495,13 @@ def test_a_runs_token_is_refused_starting_any_run_with_or_without_the_owners_acc
         (f"{PROJECT}/{PLAN}#4 run:{run_id} by=dispatch", OWNER, PROJECT, "machine"),
         (f"{PROJECT}/{PLAN}#2 run:{ended} by=dispatch", OWNER, PROJECT, "machine"),
     ]
-    # the owner's own sign-in still dispatches, and a dispatch's as_me from a run's token is refused by its route too
     assert client.post(f"/v1/projects/{PROJECT}/runs/{ended}/rerun", headers=hub["owner"]).status_code == 201
     with pytest.raises(HTTPException) as onward:
         run_access.refuse_onward(run_principal(hub_db, run_id), True)
     assert onward.value.status_code == 403 and onward.value.detail == run_access.ONWARD
 
 
-# The fix round of step 1: the rules of the form "the agent of a run never does X" take a run's token too
-
-
 def run_principal(db, run_id: int) -> Principal:
-    """The principal the live token of run ``run_id`` is, as ``security.authenticate`` makes it."""
     t, cl = tables.tokens, tables.credential_leases
     ((token_id, user_id),) = sql(
         db,
@@ -569,8 +513,6 @@ def run_principal(db, run_id: int) -> Principal:
 
 
 def owner_admin(client, hub) -> None:
-    """Owner becomes an admin of the project, which lets everyone's messages out (a chat may hold its agents), with
-    the agent @reviewer."""
     body = {**registration(DISPATCHED), "sinks": OPEN_SINKS}
     assert client.put(f"/v1/projects/{PROJECT}", json=body, headers=hub["admin"]).status_code == 200
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=hub["admin"])
@@ -634,7 +576,6 @@ RAISING = (
 
 
 def _outcome(call, user, access):
-    """What ``call`` does for ``user``: None when it lets them, else (status, message)."""
     try:
         made = call(user, access)
         if asyncio.iscoroutine(made):
@@ -659,11 +600,9 @@ def test_a_runs_token_is_refused_each_rule_the_agent_of_a_run_keeps_on_the_rest_
         refused = _outcome(call, run, admin)
         assert refused is not None and refused[0] == 403, (name, refused)
         assert "agent" in refused[1] or "admin role" in refused[1], (name, refused)
-    # the core plugins' own test (marketing's _no_agent, say) reads the run of the session
     session = core_plugin_api.caller(run)
     assert core_plugin_api.session_run(session) == run_id
     assert core_plugin_api.session_run(core_plugin_api.caller(member)) is None
-    # an invite's right to register a project is not the run's to use
     assert asyncio.run(invites.register_right(None, run)) is None
 
 
@@ -717,7 +656,7 @@ def test_a_runs_token_is_refused_handing_an_agent_work_in_a_chat_and_its_message
 
 def test_a_runs_token_is_refused_any_new_run_whatever_route_would_queue_it():
     assert run_access_rules.new_run_refusal() is None
-    run_access_rules.refuse_new_run()  # nothing while no run's token is being answered
+    run_access_rules.refuse_new_run()
     with run_access_rules.acting(7, frozenset({"agents"})):
         why = run_access_rules.new_run_refusal()
         assert why is not None and why.startswith(run_access_rules.NEW_RUN)
@@ -729,8 +668,8 @@ def test_a_runs_token_is_refused_any_new_run_whatever_route_would_queue_it():
         assert made == (None, why)
         with pytest.raises(HTTPException):
             asyncio.run(dispatch.insert_run(None, {"project_id": 1}))
-    assert run_access_rules.new_run_refusal() is None  # the request ended
-    with run_access_rules.acting(7, frozenset({"runs"})):  # the owner opened runs: no refusal of its own
+    assert run_access_rules.new_run_refusal() is None
+    with run_access_rules.acting(7, frozenset({"runs"})):
         assert run_access_rules.new_run_refusal() is None
         run_access_rules.refuse_new_run()
         with run_access_rules.release_dispatch():
@@ -738,7 +677,7 @@ def test_a_runs_token_is_refused_any_new_run_whatever_route_would_queue_it():
 
 
 def test_lifecycle_the_triage_rerun_of_a_run_that_ran_as_its_owner_does_not(client, hub, hub_db):
-    worker = chat_worker(client, hub["owner"], "mac-mini", slots=4, pool=PROJECT)  # a node of the default agent's
+    worker = chat_worker(client, hub["owner"], "mac-mini", slots=4, pool=PROJECT)
     run_id = step_run(client, hub["owner"], "lumen-kb-docs", worker, as_me=True)
     failed = report(client, worker, run_id, "failed", error="exec: ruff: not found", failure_cause="missing_tool")
     assert failed.status_code == 200, failed.text
@@ -758,7 +697,6 @@ def test_lifecycle_the_triage_rerun_of_a_run_that_ran_as_its_owner_does_not(clie
 
 
 def triage_agent_of(client, worker, run_id: int, hub_db) -> int:
-    """The chat run of the triage of ``run_id``, claimed and running on ``worker``."""
     t = tables.run_triage
     ((agent_run,),) = sql(hub_db, select(t.c.agent_run_id).where(t.c.run_id == run_id))
     for _ in range(4):
@@ -801,15 +739,12 @@ def test_lifecycle_an_open_run_stream_and_chat_stream_of_a_runs_token_stop_once_
 
     assert client.portal.call(first, runs_stream).id is not None, "the run's events stream while its token lives"
     assert client.portal.call(first, chats_stream) is not None
-    assert change(client, hub["owner"], run_id, False).status_code == 200  # the owner stops it: the token ends
+    assert change(client, hub["owner"], run_id, False).status_code == 200
     left = client.portal.call(rest, runs_stream)
     assert all(item.event != "end" for item in left) and len(left) < 50, "the run's stream stops, the run goes on"
     (ended,) = [item for item in client.portal.call(rest, chats_stream) if item.event == "end"]
     assert ended.data["reason"] == chat_events.STREAM_TOKEN_ENDED
     assert state_of(hub_db, run_id) == "running"
-
-
-# a3: the life of the token, and the audit
 
 
 def test_lifecycle_the_token_lives_while_the_run_is_held_and_ends_with_it(client, hub, hub_db):
@@ -824,20 +759,17 @@ def test_lifecycle_the_token_lives_while_the_run_is_held_and_ends_with_it(client
     )
     assert run_leases(hub_db, run_id) == [(RUN_ACCESS, True, False, True)]
 
-    # the worker gives back its leases: the token ends; asking again makes a new one
     second, token = as_me_run(client, hub, worker, "evo-agents")
     assert give_back(client, worker["headers"], second).status_code == 200
     assert whoami(client, token).status_code == 401
     fresh = run_token(client, worker, second)
     assert fresh != token and whoami(client, fresh).status_code == 200
 
-    # the owner stops it: at once, and the run's next ask gets no token
     stopped = change(client, hub["owner"], second, False)
     assert stopped.status_code == 200 and stopped.json()["as_owner"] is False
     assert whoami(client, fresh).status_code == 401
     assert hub_lease(leased(client, worker, second)) is None
 
-    # the owner revokes the token itself: the run stops running as them
     third, token = as_me_run(client, hub, worker, "lumen-kb-docs")
     t = tables.tokens
     (token_id,) = sql(hub_db, select(func.max(t.c.id)).where(t.c.kind == "run"))[0]
@@ -912,13 +844,11 @@ def test_audit_names_each_grant_stop_and_write_of_a_runs_token_and_never_its_val
     t = tables.tokens
     (token_id,) = sql(hub_db, select(t.c.id).where(t.c.kind == "run"))[0]
     run = f"{PROJECT}/{PLAN}#4 run:{run_id}"
-    # a write that passes, one the route refuses, and one the middleware refuses
     written = client.put("/v1/memories", params={"sink": "hub"}, json=NOTE, headers=as_run(token))
     assert written.status_code == 200, written.text
     goal = client.put(f"/v1/projects/{PROJECT}/goals/G-1", json=GOAL, headers=as_run(token))
     assert goal.status_code == 403, goal.text
     assert client.put("/v1/secrets/stolen", json={}, headers=as_run(token)).status_code == 403
-    # reads are not audited
     assert client.get(f"/v1/projects/{PROJECT}/runs/{run_id}", headers=as_run(token)).status_code == 200
     assert change(client, hub["owner"], run_id, False).status_code == 200
 
@@ -932,13 +862,9 @@ def test_audit_names_each_grant_stop_and_write_of_a_runs_token_and_never_its_val
     assert audit_of(hub_db, "run_access.revoke") == [(f"{run} by=access tokens=1", OWNER, PROJECT, "machine")]
     (lease_row,) = audit_of(hub_db, "credential.lease")
     assert lease_row[0].endswith(f" run-access=token:{token_id}")
-    # the token is in no table but its hash and its sealed lease (dropped once the lease ended), no event, no log
     assert token not in table_dump(hub_db)
     logged = caplog.text + "\n".join(f"{record.getMessage()} {vars(record)!r}" for record in caplog.records)
     assert token not in logged
-
-
-# a4, the API side: dispatch, plan run, rerun, the access route and the view
 
 
 def test_as_me_on_dispatch_plan_run_and_rerun_and_the_view_says_it(client, hub, hub_db):
@@ -966,7 +892,7 @@ def test_as_me_on_dispatch_plan_run_and_rerun_and_the_view_says_it(client, hub, 
     plan = client.post(f"/v1/projects/{PROJECT}/plan-runs", json={"plan_id": PLAN, "as_me": True}, headers=hub["owner"])
     assert plan.status_code == 201 and plan.json()["as_owner"] is True
     plain = client.post(f"/v1/projects/{PROJECT}/plan-runs", json={"plan_id": PLAN}, headers=hub["owner"])
-    assert plain.status_code == 409  # one plan run at a time: the first one is still queued
+    assert plain.status_code == 409
     listed = client.get(f"/v1/projects/{PROJECT}/runs", headers=hub["owner"])
     assert listed.status_code == 200
     assert {run["id"]: run["as_owner"] for run in listed.json()["runs"]}[plan.json()["id"]] is True
@@ -981,7 +907,7 @@ def test_access_only_the_owner_changes_it_and_only_on_a_run_that_has_not_ended(c
     assert change(client, hub["admin"], run_id, True).status_code == 403, "a hub admin is not the run's owner"
     granted = change(client, hub["owner"], run_id, True)
     assert granted.status_code == 200 and granted.json()["as_owner"] is True
-    assert change(client, hub["owner"], run_id, True).status_code == 200  # asked again: nothing changes
+    assert change(client, hub["owner"], run_id, True).status_code == 200
     assert len(audit_of(hub_db, "run_access.grant")) == 1
     assert audit_of(hub_db, "run_access.grant") == [
         (f"{PROJECT}/{PLAN}#4 run:{run_id} by=access", OWNER, PROJECT, "machine")
@@ -1004,7 +930,7 @@ def test_access_only_the_owner_changes_it_and_only_on_a_run_that_has_not_ended(c
         client.put(f"/v1/projects/{PROJECT}/runs/999999/access", json={"as_me": True}, headers=hub["owner"]).status_code
         == 404
     )
-    assert OTHER  # the other member sees the run but may not change it
+    assert OTHER
 
 
 def test_as_me_since_is_when_the_owner_let_the_run_and_the_next_attempt_keeps_it(client, hub, hub_db):
@@ -1026,15 +952,11 @@ def test_as_me_since_is_when_the_owner_let_the_run_and_the_next_attempt_keeps_it
     steady(hub_db, worker)
     retry = view(client, hub["owner"], claim(client, worker)["id"])
     assert (retry["attempt"], retry["as_owner"], retry["as_owner_since"]) == (2, True, let["as_owner_since"])
-    with pytest.raises(errors.CheckViolation):  # a run that does not run as its owner has no such time
+    with pytest.raises(errors.CheckViolation):
         sql(hub_db, update(tables.runs).values(as_owner=False).where(tables.runs.c.id == retry["id"]))
 
 
-# Step 2: the worker and the command line
-
-
 def through(client):
-    """``client._send`` that hands each request of the command line to the in-process hub at HUB_URL."""
 
     def send(method, url, headers, data, timeout):
         assert url.startswith(HUB_URL + "/"), url
@@ -1046,7 +968,6 @@ def through(client):
 
 
 def saved_login(directory: Path, login: str, token: str, url: str = HUB_URL) -> Path:
-    """A login directory as `hub login` leaves it."""
     directory.mkdir(parents=True, mode=0o700)
     (directory / "token").write_text(token + "\n", encoding="utf-8")
     (directory / "config.json").write_text(json.dumps({"url": url, "login": login}), encoding="utf-8")
@@ -1060,7 +981,6 @@ def token_of(headers: dict) -> str:
 
 
 def command(monkeypatch, capsys, env: dict[str, str], *args: str) -> SimpleNamespace:
-    """``evo-agents ARGS`` in this process with ``env`` added to its environment."""
     with monkeypatch.context() as patched:
         for name, value in env.items():
             patched.setenv(name, value)
@@ -1070,8 +990,6 @@ def command(monkeypatch, capsys, env: dict[str, str], *args: str) -> SimpleNames
 
 
 def agent_env(answer: dict) -> dict[str, str]:
-    """What the daemon puts into the agent's environment from the leases of ``answer``: the run's token of the hub
-    and the hub's URL (``run_access_env``; with no hub URL of the daemon, the lease's own)."""
     env, refusal = run_access_env([Lease.from_json(item) for item in answer["leases"]], None, guarded=False)
     assert refusal is None
     return env
@@ -1086,7 +1004,6 @@ def test_in_the_run_hub_commands_acts_as_owner_with_no_login_on_the_worker(
     run_id = step_run(client, hub["owner"], "notes", worker, as_me=True)
     env = agent_env(leased(client, worker, run_id))
     assert set(env) == {HUB_TOKEN_ENV, HUB_URL_ENV} and env[HUB_URL_ENV] == HUB_URL
-    # the worker's machine has no login of its own; the harness's EVO_HUB_HOME names another member's, on another hub
     monkeypatch.setenv("HOME", str(tmp_path / "worker-home"))
     other = saved_login(tmp_path / "hub-lumen", OTHER, "evh_" + "L" * 43, "https://hub.lumen.example")
     env = {**env, "EVO_HUB_HOME": str(other)}
@@ -1107,11 +1024,9 @@ def test_in_the_run_hub_commands_acts_as_owner_with_no_login_on_the_worker(
     refused = command(monkeypatch, capsys, env, "hub", "secret", "list")
     assert refused.code == 1 and "error: " in refused.err and env[HUB_TOKEN_ENV] not in refused.err
 
-    # the run ends: its token goes with it, and the command says the hub refused it
     assert report(client, worker, run_id, "failed", error="the agent gave up").status_code == 200
     ended = command(monkeypatch, capsys, env, "hub", "whoami")
     assert ended.code == 1 and "run's token is revoked, expired or unknown" in ended.err
-    # a run its owner did not let run as them: no variable, and the worker's own login, or none, as before
     plain = step_run(client, hub["owner"], "notes", worker)
     assert agent_env(leased(client, worker, plain)) == {}
     nobody = command(monkeypatch, capsys, {}, "hub", "whoami")
@@ -1155,7 +1070,6 @@ def test_as_me_and_access_from_the_command_line(client, hub, hub_db, tmp_path, m
     assert neither.value.code == 2
     assert "one of the arguments --as-me --revoke is required" in capsys.readouterr().err
 
-    # another member may not change it, and neither may the run's own token
     other = command(
         monkeypatch,
         capsys,
@@ -1185,16 +1099,12 @@ def test_as_me_and_access_from_the_command_line(client, hub, hub_db, tmp_path, m
     assert view(client, hub["owner"], run_id)["as_owner"] is True
 
 
-# Step 3: a run asks for the credential it lacks, and goes on with what its owner gives (a5)
-
-NEEDED = "NORTHWIND_DEPLOY_KEY"  # the variable the run asks for: the key of the service it deploys to
-NEEDED_SECRET = "northwind-deploy-key"  # the secret that keeps it when the agent proposes no name
+NEEDED = "NORTHWIND_DEPLOY_KEY"
+NEEDED_SECRET = "northwind-deploy-key"
 ANSWER_URL = "/v1/projects/{project}/decisions/{decision_id}/answer"
 
 
 def credential_run(client, hub, worker: dict, request: dict, **body) -> tuple[int, dict]:
-    """A plan run of the owner's, claimed and running on ``worker``, that asked for ``request`` and waits: (its id, the
-    decision)."""
     dispatched = client.post(f"/v1/projects/{PROJECT}/plan-runs", json={"plan_id": PLAN}, headers=hub["owner"])
     assert dispatched.status_code == 201, dispatched.text
     run_id = claim(client, worker)["id"]
@@ -1234,7 +1144,6 @@ def test_credential_request_asks_the_owner_with_the_hubs_options_and_refuses_wha
     assert "--secret" in next(option["description"] for option in asked["options"] if option["key"] == "value")
     shown = client.get(f"/v1/projects/{PROJECT}/decisions/{asked['id']}", headers=hub["other"])
     assert shown.status_code == 200 and shown.json()["credential_request"] == asked["credential_request"]
-    # a decision of any other kind shows none, as before
     plain = client.post(f"/v1/worker/runs/{run_id}/decisions", json=QUESTION, headers=worker["headers"])
     assert plain.status_code == 201 and plain.json()["credential_request"] is None
 
@@ -1272,7 +1181,7 @@ def test_credential_request_answered_with_a_pasted_value_leases_it_to_the_waitin
     assert NEEDED_SECRET not in by_name(leased(client, worker, run_id)), "nothing to lease before the answer"
     value = sample("deploy-key-")
 
-    answered = answer_of(client, hub["owner"], asked["id"], secret=value)  # the value stands for option value
+    answered = answer_of(client, hub["owner"], asked["id"], secret=value)
     assert answered.status_code == 200, answered.text
     decision = answered.json()
     assert (decision["state"], decision["answer_option"], decision["answered_by"]) == ("answered", "value", OWNER)
@@ -1288,14 +1197,12 @@ def test_credential_request_answered_with_a_pasted_value_leases_it_to_the_waitin
     ), "bound to the run's project, on the run's worker"
     (message,) = inbox_texts(client, worker, run_id)
     assert message.startswith(f"Answer to decision #{asked['id']} (credential)") and NEEDED_SECRET in message
-    # the run waits on its worker: its next ask of the leases gets the value
     lease = by_name(leased(client, worker, run_id))[NEEDED_SECRET]
     assert (lease["env_var"], lease["value"]) == (NEEDED, value)
     put = audit_of(hub_db, "secret.put")
     assert put == [(f"secret:{secret_ids_of(hub_db, NEEDED_SECRET)} decision:{asked['id']}", OWNER, None, "machine")]
     assert audit_of(hub_db, "decision.answer")[-1][0].endswith(f"decision:{asked['id']} run:{run_id} option=value")
     assert audit_of(hub_db, "run_access.grant") == [], "a value lets no run run as its owner"
-    # the value is nowhere but sealed: no decision, message, event, audit row or log line holds it
     assert value not in table_dump(hub_db)
     logged = caplog.text + "\n".join(f"{record.getMessage()} {vars(record)!r}" for record in caplog.records)
     assert value not in logged
@@ -1379,7 +1286,6 @@ def test_credential_request_answer_refusals_say_why_without_the_value(client, hu
     d = tables.decisions
     assert sql(hub_db, select(d.c.state).where(d.c.id == asked["id"])) == [("open",)]
     assert NEEDED_SECRET not in owners_secrets(client, hub) and value not in table_dump(hub_db)
-    # refusing gives nothing and needs no value
     refusal = answer_of(client, hub["owner"], asked["id"], option="refuse")
     assert refusal.status_code == 200 and refusal.json()["answer_text"] is None
     assert audit_of(hub_db, "secret.put")[-1][0].startswith("secret:") and len(audit_of(hub_db, "secret.put")) == 1

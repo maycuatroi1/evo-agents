@@ -1,30 +1,4 @@
-"""The gates of autonomy (plan autonomy-levels, criterion a6): before the hub merges, deploys or releases for a run, it
-reads the mode of the run's principal for the class of the act, the stricter of the run's snapshot and the value now
-(``autonomy.service.runs.recheck``), and acts on it.
-
-- auto: the hub acts.
-- notify: the hub acts, then tells the principal (``told``, the notice ``autonomy``).
-- ask: the hub opens a decision of category ``autonomy`` to the principal (to the person an intern reports to:
-  ``principals.asked_of``) and acts once the principal approves; it
-  waits while the decision is open, and leaves the act undone when the principal refuses. A decision cancelled with
-  its run is asked again.
-- deny: the hub leaves the act undone, with the reason.
-
-A K5 cell ``notify:ask_on_risk_paths`` asks when the merge touches a risk path. An ask that a project policy sets (a
-repo in mode off caps K5 at ask, prod_release manual caps K6 at ask: source ``policy:<project>/<repo>``) is left to the
-flows that already hold that policy, the merge queue that acts on repos in mode auto alone and the approval of a manual
-release; the gate acts as before. A run without a snapshot (a local run, one queued before schema 0113) acts as before
-too, and so does a principal at A5.
-
-A merge's act may carry its approval (``approval_heads``): the head of the request and the hash of its scope. The
-decision asked for it keeps them, and its answer holds for that head and scope alone: once a push moves the head or
-changes the scope, the gate asks again at the new head, and cancels the decision still open for the old one. A
-decision asked before schema 0184 has none and holds as it did.
-
-Every refusal names the class, the mode and its source, and writes the audit row ``autonomy.refused`` once for each
-act refused; the ask writes ``autonomy.asked``, the notice ``autonomy.notified``. Every verdict, whatever it is, goes
-to the ledger S1 (``autonomy.service.ledger``).
-"""
+"""The autonomy gates before the hub merges, deploys or releases for a run (``docs/autonomy.md``)."""
 
 from __future__ import annotations
 
@@ -55,14 +29,11 @@ from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
 APPROVE, REFUSE = "approve", "refuse"
 OPTIONS = [{"key": APPROVE, "label": "Approve: the hub acts"}, {"key": REFUSE, "label": "Refuse: leave it undone"}]
-AGAIN = ("cancelled", "expired")  # a decision in one of these is asked again
+AGAIN = ("cancelled", "expired")
 
 
 @dataclass(frozen=True)
 class Verdict:
-    """What a gate does: act or not; the mode it read (None for a run without a snapshot); why it does not act; whether
-    it waits for an answer; the principal and the project it tells."""
-
     act: bool
     mode: str | None = None
     reason: str | None = None
@@ -78,8 +49,6 @@ class Verdict:
 
 
 def mode_of(choice: Choice, klass: str, risk: bool) -> str:
-    """The mode a gate of ``klass`` acts on: an ask of a project policy acts as before, ``notify:ask_on_risk_paths``
-    asks on a risk path."""
     if choice.mode == ASK and choice.source.startswith(POLICY):
         return autonomy_levels.AUTO
     if klass == "K5" and choice.mode in ACTING and choice.condition == ASK_ON_RISK_PATHS and risk:
@@ -98,9 +67,6 @@ async def check(
     risk=False,
     approval: dict | None = None,
 ) -> Verdict:
-    """The verdict of the gate of ``klass`` on run ``run_id`` for the act ``what`` (a sentence: "merge !4 of api into
-    dev"), named ``key`` among the run's acts, at the head and scope of ``approval`` when it has one; a run of None
-    acts as before."""
     if run_id is None:
         return Verdict(True)
     found = await run_autonomy.recheck(conn, run_id, repo=repo)
@@ -122,7 +88,6 @@ async def check(
 
 
 async def _refuse(conn: AsyncConnection, said: Verdict, reason: str, key: str) -> Verdict:
-    """The refusal ``reason``, audited once for the act ``key``."""
     target = f"run:{said.run_id} {said.klass} {key} mode={said.mode}"
     if not await store.refused_before(conn, target):
         await audit.record(
@@ -139,8 +104,6 @@ async def _refuse(conn: AsyncConnection, said: Verdict, reason: str, key: str) -
 async def _ask(
     conn: AsyncConnection, said: Verdict, choice: Choice, key: str, what: str, approval: dict | None = None
 ) -> Verdict:
-    """Ask the principal, or read the answer of the decision asked before; one asked for another head or scope than
-    ``approval``'s is left behind, cancelled while open, and the question asked again."""
     found = await store.last_decision(conn, said.run_id, key)
     head, scope = (approval or {}).get("head"), (approval or {}).get("scope")
     if found is not None and approval is not None and not approval_heads.holds(found.approval, head, scope):
@@ -199,8 +162,6 @@ async def _open(
 
 
 async def told(conn: AsyncConnection, said: Verdict, key: str, title: str, body: str | None = None) -> None:
-    """Tell the principal of a class in notify what the hub did for the run (the notice ``autonomy``), and the person
-    they report to when they are an intern (``principals.told_to``), audited."""
     if not said.tells:
         return
     for user_id in await principals.told_to(conn, said.principal_id):  # pyright: ignore[reportArgumentType]
@@ -229,7 +190,6 @@ async def told(conn: AsyncConnection, said: Verdict, key: str, title: str, body:
 async def tell_after(
     conn: AsyncConnection, run_id: int | None, klass: str, *, key: str, title: str, repo=None, risk=False
 ) -> None:
-    """After the hub acted for run ``run_id``: tell its principal when ``klass`` is notify for them now."""
     if run_id is None:
         return
     found = await run_autonomy.recheck(conn, run_id, repo=repo)
@@ -240,8 +200,6 @@ async def tell_after(
 
 
 def pull_act(repo: str, number: int, base: str, head: str | None = None, scope: str | None = None) -> dict:
-    """The act of merging pull request ``number`` of ``repo`` on GitHub at ``head`` with ``scope``, as the gates name
-    it."""
     return {
         "key": f"merge {repo}#{number}",
         "what": f"merge pull request #{number} of {repo} into {base}",

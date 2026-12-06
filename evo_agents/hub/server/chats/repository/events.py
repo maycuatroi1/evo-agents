@@ -9,8 +9,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def events_of(conn: AsyncConnection, chat_id: int, after: int, limit: int) -> list:
-    """The events of chat ``chat_id`` after seq ``after``, at most ``limit``, oldest first: rows (seq, kind, body,
-    created_at)."""
     ce = tables.chat_events
     query = (
         select(ce.c.seq, ce.c.kind, ce.c.body, ce.c.created_at)

@@ -1,6 +1,3 @@
-"""Reading an uploaded archive entry by entry (evo_agents.kg.archive): unsafe paths refused per entry, links, devices
-and encrypted entries skipped, the limits, zip bombs, nesting, names in UTF-8 and cp437, and a fixed order."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -91,8 +88,6 @@ def test_unsafe_entries_are_refused_one_by_one_and_the_rest_is_read(tmp_path):
 
 
 def set_encrypted(data: bytes, name: str) -> bytes:
-    """``data``, a zip, with the encryption flag of entry ``name`` set in its local header and central directory,
-    which zipfile does not write itself."""
     out = bytearray(data)
     with zipfile.ZipFile(io.BytesIO(data)) as packed:
         local = packed.getinfo(name).header_offset
@@ -174,7 +169,7 @@ def test_nested_archives_open_to_depth_two_and_deeper_ones_are_skipped(tmp_path)
         "nested/first.zip/second.zip/two.txt": b"two",
     }
     assert skipped == Counter({"depth": 1})
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["upload.zip"]  # spooled archives are gone
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["upload.zip"]
 
 
 def test_a_nested_tar_inside_a_zip_and_a_corrupt_nested_archive(tmp_path):
@@ -196,14 +191,13 @@ def test_a_corrupt_upload_is_counted_and_yields_nothing(tmp_path):
 
 
 def patch_name(data: bytes, placeholder: bytes, raw: bytes) -> bytes:
-    """``data`` with every copy of the entry name ``placeholder`` replaced by ``raw`` of the same length."""
     assert len(placeholder) == len(raw)
     return data.replace(placeholder, raw)
 
 
 def test_a_name_without_the_utf8_flag_is_read_as_cp437_or_as_the_utf8_it_is(tmp_path):
     data = zip_bytes([("caf_.txt", b"cp437 name"), ("ok.txt", b"plain")], zipfile.ZIP_STORED)
-    data = patch_name(data, b"caf_.txt", b"caf\x82.txt")  # 0x82 is e acute in cp437
+    data = patch_name(data, b"caf_.txt", b"caf\x82.txt")
     found, _ = read_all(write(tmp_path, "cp437.zip", data))
     assert set(found) == {"café.txt", "ok.txt"}
 

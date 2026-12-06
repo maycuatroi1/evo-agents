@@ -96,7 +96,6 @@ class CanvasCreate(HubCommand):
 
 
 def test_card(args: argparse.Namespace) -> tuple[bool, dict | None]:
-    """(whether the change sets the test card, the card): ``--test-card JSON`` or ``--no-test-card``."""
     if args.no_test_card:
         return True, None
     if args.test_card is None:
@@ -111,14 +110,12 @@ def test_card(args: argparse.Namespace) -> tuple[bool, dict | None]:
 
 
 def listed(given: str | None) -> list[str] | None:
-    """The comma-separated list an option gives, each item trimmed; None when the option is left out."""
     if given is None:
         return None
     return [item.strip() for item in given.split(",") if item.strip()]
 
 
 def change_of(args: argparse.Namespace) -> dict:
-    """The one change the options of ``edit`` give."""
     change = {name: getattr(args, name) for name in ("cell", "text", "status", "confidence", "position", "delivery")}
     change |= {name: listed(getattr(args, name)) for name in ("use_cases", "signal_keys", "problems", "opportunities")}
     change = {name: value for name, value in change.items() if value is not None}

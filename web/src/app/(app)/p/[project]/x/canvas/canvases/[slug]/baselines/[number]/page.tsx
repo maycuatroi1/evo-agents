@@ -21,7 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("baseline", await names(params)) };
 }
 
-/** A baseline's review, the page the notice canvas_baseline links: its items and the decisions on them. */
 export default async function BaselineRoute({ params }: Props) {
   const { project, slug, number } = await names(params);
   const api = await serverApi();

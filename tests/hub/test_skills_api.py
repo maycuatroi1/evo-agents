@@ -1,11 +1,3 @@
-"""Skills as the web reads them: a web session lists global and project skills as a machine token does, sees every
-version with its SHA-256, size and source, and gets a presigned GET that a browser saves as ``<name>-v<n>.tar.gz``
-holding exactly the bytes the version records. Someone without a grant asking for a project bundle gets 403, the
-same whether the blob store is configured or not; a member of a hub without a blob store gets 503 naming what to set.
-
-Everything here needs the hub: it skips without EVO_HUB_TEST_DSN, and gets a database and a moto bucket of its own
-(``tests.hub.s3``) where it needs a blob store."""
-
 import hashlib
 from email.message import Message
 from pathlib import Path
@@ -61,7 +53,6 @@ def make_hub(hub_db, tmp_path, **store):
 
 
 def headers_of(hub_db, client) -> dict:
-    """``who[login]`` a machine token, ``who[login, "web"]`` a web session; project demo with GRANTS."""
     from evo_agents.hub.server.security import SESSION_COOKIE, WEB
 
     logins = (live.ADMIN, *GRANTS, "stranger")
@@ -77,7 +68,6 @@ def headers_of(hub_db, client) -> dict:
 
 
 def publish(client, who, login: str, data: bytes, name: str, project: str | None, source=None) -> dict:
-    """Upload, commit and publish ``data`` as the next version of skill ``name``, as `hub skills publish` does."""
     from tests.hub.s3 import put_presigned
 
     holder = {"project": project} if project else {}
@@ -116,7 +106,6 @@ def test_a_bundle_downloads_as_a_named_attachment_holding_the_recorded_sha256(hu
             client, who, live.ADMIN, pack(write_skill(tmp_path / "g", "house-style", "house")).data, "house-style", None
         )
 
-        # The web session of a reader sees the global skill and the project's, with every version and its source.
         listed = client.get("/v1/skills", headers=who["carol", "web"])
         assert listed.status_code == 200, listed.text
         assert [(s["scope"], s["project"], s["name"], s["version"]) for s in listed.json()] == [
@@ -133,8 +122,6 @@ def test_a_bundle_downloads_as_a_named_attachment_holding_the_recorded_sha256(hu
             ("agent-skills", "0123abcd"),
         ]
 
-        # The latest by default, any version by number: the bytes hash to what the ticket says, and the store
-        # answers as an attachment named for the skill and version.
         for version, bundle in ((None, second), (1, first), (2, second)):
             params = {} if version is None else {"version": version}
             ticket = client.get(
@@ -156,9 +143,8 @@ def test_a_bundle_downloads_as_a_named_attachment_holding_the_recorded_sha256(hu
         data, _ = download(
             client.get("/v1/skills/global/house-style/bundle", headers=who["stranger", "web"]).json()["url"]
         )
-        assert data.startswith(b"\x1f\x8b")  # every signed-in member reads a global skill
+        assert data.startswith(b"\x1f\x8b")
 
-        # Without a grant, the project's skills, their history and their bundles are a 403, whatever the credential.
         for credential in (who["stranger"], who["stranger", "web"], who[live.ADMIN, "web"]):
             for path in ("/v1/skills/projects/demo/team-notes/bundle", "/v1/skills/projects/demo/team-notes"):
                 refused = client.get(path, headers=credential)
@@ -171,7 +157,6 @@ def test_a_bundle_downloads_as_a_named_attachment_holding_the_recorded_sha256(hu
 def test_without_a_blob_store_a_stranger_still_gets_403_and_a_member_a_503_naming_what_to_set(hub_db, tmp_path):
     with make_hub(hub_db, tmp_path) as client:
         who = headers_of(hub_db, client)
-        # A version written straight into the database: without a blob store nothing can be published.
         from sqlalchemy import insert, select
 
         from evo_agents.hub.tables import core as tables
@@ -197,7 +182,6 @@ def test_without_a_blob_store_a_stranger_still_gets_403_and_a_member_a_503_namin
         assert unavailable.status_code == 503, unavailable.text
         assert unavailable.json()["error"] == "unavailable"
         assert "EVO_HUB_S3_" in unavailable.json()["message"] and "url" not in unavailable.json()
-        # The listing and the history need no blob store.
         history = client.get("/v1/skills/projects/demo/team-notes", headers=who["carol", "web"])
         assert history.status_code == 200 and history.json()["versions"][0]["sha256"] == "b" * 64
         health = client.get("/v1/health").json()
@@ -220,7 +204,6 @@ def test_a_presigned_get_names_its_attachment_only_with_a_safe_name():
 
 
 def pool_node(client, who, login: str, pool: str) -> dict:
-    """The worker headers of a node that joined pool ``pool`` of ``login``, made on project demo."""
     made = client.post("/v1/worker-pools", json={"name": pool, "projects": ["demo"]}, headers=who[login])
     assert made.status_code == 201, made.text
     issued = client.post(f"/v1/worker-pools/{pool}/tokens", json={}, headers=who[login])
@@ -255,14 +238,13 @@ def test_a_pool_node_reads_the_global_skills_of_its_owner_with_its_worker_token_
         node = pool_node(client, who, "alice", "ci")
         admins_node = pool_node(client, who, live.ADMIN, "ops")
 
-        # the global skills its owner reads, and no project skill: the node has no harness to write them into
         listed = client.get("/v1/worker/skills", headers=node)
         assert listed.status_code == 200, listed.text
         assert [(s["scope"], s["name"], s["version"], s["sha256"]) for s in listed.json()] == [
             ("global", "house-style", 1, house.sha256)
         ]
         names = [s["name"] for s in client.get("/v1/worker/skills", headers=admins_node).json()]
-        assert names == ["admin-only", "house-style"]  # the owner is a hub admin: the admins skills too
+        assert names == ["admin-only", "house-style"]
 
         ticket = client.get("/v1/worker/skills/global/house-style/bundle", params={"version": 1}, headers=node)
         assert ticket.status_code == 200, ticket.text
@@ -272,12 +254,10 @@ def test_a_pool_node_reads_the_global_skills_of_its_owner_with_its_worker_token_
         assert client.get("/v1/worker/skills/global/admin-only/bundle", headers=node).status_code == 404
         assert client.get("/v1/worker/skills/global/admin-only/bundle", headers=admins_node).status_code == 200
 
-        # skills alone: the owner's routes of skills, a project skill's bundle and the runs stay closed to it
         assert client.get("/v1/skills", headers=node).status_code == 403
         assert client.get("/v1/worker/skills/projects/demo/team-notes/bundle", headers=node).status_code == 404
         assert client.get("/v1/projects/demo/runs", headers=node).status_code == 403
 
-        # a worker outside a pool syncs nothing with its token
         code = client.post("/v1/workers/pairings", json={"name": "laptop", "projects": ["demo"]}, headers=who["alice"])
         assert code.status_code == 201, code.text
         host = {"hostname": "laptop", "os": "linux", "arch": "x86_64", "agent_version": "0.44.0"}
@@ -291,9 +271,6 @@ def test_a_pool_node_reads_the_global_skills_of_its_owner_with_its_worker_token_
 
 @needs_pg
 def test_an_app_session_of_a_writer_and_the_workspace_ops_token_publish_a_project_skill(hub_db, tmp_path, s3):
-    """The app publishes the skills of its project through the blob flow (plan creative-flow-skills-enterprise, step
-    1): with the Bearer session of a member it signed in who holds the writer role, and with the machine token of the
-    workspace's operations member; the session of a reader is refused as a reader's machine token is."""
     import secrets as random
 
     from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES
@@ -317,7 +294,7 @@ def test_an_app_session_of_a_writer_and_the_workspace_ops_token_publish_a_projec
         assert (published["created"], published["latest"]["version"]) == (True, 1)
         assert published["latest"]["published_by"] == "mai_lumen-studio"
         second = pack(write_skill(tmp_path / "v2", "launch-copy", "second"))
-        published = publish(client, who, "alice", second.data, "launch-copy", "demo")  # the ops member's token
+        published = publish(client, who, "alice", second.data, "launch-copy", "demo")
         assert (published["created"], published["latest"]["version"]) == (True, 2)
 
         third = pack(write_skill(tmp_path / "v3", "launch-copy", "third")).data

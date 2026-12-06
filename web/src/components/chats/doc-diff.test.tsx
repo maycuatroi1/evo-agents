@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -54,7 +53,6 @@ describe("DocDiff", () => {
     const after = BEFORE.map((line, index) => (index === 1 || index === 27 ? `${line}!` : line));
     renderVi(<DocDiff lines={diffLines(BEFORE.join("\n"), after.join("\n"))} />);
     const region = screen.getByRole("region", { name: doc.diffLabel });
-    // Changes at lines 2 and 28: context up to line 5 and from line 25, so lines 6..24 (19) are folded.
     expect(region.querySelectorAll("[data-kind]")).toHaveLength(32 - 19);
     const fold = screen.getByRole("button", { name: "⋯ 19 dòng không đổi" });
     fireEvent.click(fold);

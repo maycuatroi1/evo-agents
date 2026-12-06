@@ -1,47 +1,4 @@
-"""The tier a change of the Curator gets on the hub besides what its kind and its paths give (``evo_agents.hub.tiers``):
-what the project's knowledge graph knows of those paths, and what the pull request really does to knowledge.yaml.
-
-``graph_view`` reads ``kg_impact`` of some paths in the project's latest graph through the project's hub sink: the files
-their edits reach, and those it has no file for (``unmatched``). A proposal reads it as its review run's owner
-(``evo_agents.hub.server.proposals``); the job curator.changes and a judge run's verdict read it as the owner of the
-project's night shift (``impact_as_owner``), from the snapshot of the hub's tables (``GraphReader``).
-
-``unknown_paths`` says, of each path, why the graph cannot tell what editing it reaches, which ``tiers.tier_of`` makes
-at least tier 1: a path it has no file for; one the latest successful measure of the graph's health
-(``evo_agents.hub.server.kg.routes.health``, its sources' ``off``) found missing from the graph, older in it than on the
-default branch, or deleted from that branch, or a path of a source whose list of those the measure cut; and every path
-while the graph of a project that has one cannot be read. A project without a graph on the hub gets none of these: its
-tier stays what its kind and its paths give, as before the graph.
-
-``pull_facts`` gathers, for a pull request, what the graph says of the paths it changes and, for a change of kind
-``kg_source``, what it does to each knowledge.yaml at the root of its repo, read with the workers' App (contents: read)
-at the pull request's merge base and at its head and compared key by key (``knowledge_diff.classify``); a file it cannot
-read is kept as None, which the tier rules take as at least tier 1. ``retier`` gives the change's proposal its tier
-again from the paths its diff touches with those facts: it only ever raises it, with the reasons, and a path the
-charter protects still makes it tier 3. The pull request's knowledge.yaml facts stay on the change
-(curator_changes.knowledge, schema 0057): a judge run of the change reads them (``judge_knowledge``), runs the checks
-they name besides the plan's verify (``knowledge_diff.judge_checks``), and its verdict, whose paths give the tier again,
-is judged against them; on GitLab, where the hub reads no pull request, a knowledge.yaml of a change of kind
-``kg_source`` counts as not read.
-
-``pull_facts`` also reads what the diff breaks for each protected file, or one of ``tiers.HARD_PATHS``, the graph says
-it reaches (``read_api``, ``tier_of``'s ``api``): such a Python file of the pull request's repo at its head, and each
-Python file of the diff it imports from at the merge base and at the head (``api_surface.reached_api``). A reached file
-the hub cannot read that way (another repo's, a file GitHub refuses or does not hold, more than API_READS files to
-read) counts as breaking, tier 3; a reached file that is no Python uses no name of the diff. These facts are not kept:
-a judge run's verdict (``verdict_facts``) has the diff's paths and reads no file, so its reached files stay at most
-tier 2 there, and the job reads them again from GitHub before it merges (``evo_agents.hub.server.changes.service.job``).
-
-``retier`` also gives the tier the change merges with: tier 0 when its kind is one of ``tiers.REPLAY_KINDS``, the
-diff edits a harness alone (``replay.harness_only``) and its replays won at the head of its pull request
-(``replay_verdict``, ``replay.verdict``), unless a rule made it tier 3 (``tiers.replay_tier``); the proposal keeps the
-tier its rules gave. A change made tier 3 by harness files the charter lists in ``evolve.evolvable_paths`` alone
-(``tiers.Tier.evolvable``) merges at tier 0 too when that diff edits a harness alone, the Judge passed it (``judged``:
-the change is judged and passed, or ``judged`` says the verdict being recorded passed) and its replays won.
-``merge_tier`` is what the job takes a judged change at before it reads GitHub again: its proposal's tier, or 0 when
-its replays won (for a tier 3 proposal, only when the Judge passed it and its paths are evolvable ones alone), with why
-it waits for its owner otherwise.
-"""
+"""The tier a Curator change gets from the knowledge graph and from what its pull request does to knowledge.yaml."""
 
 from __future__ import annotations
 
@@ -65,21 +22,15 @@ from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)
 
-GRAPH_DEPTH = 2  # hops of kg_impact a change's paths are followed
-CACHE = "tiers"  # the directory of the hub's kg data (``kg_root``) the job's graphs are fetched into
+GRAPH_DEPTH = 2
+CACHE = "tiers"
 UNREADABLE = "of the project could not be read now"
-VERDICT_GRAPH_WAIT = 15.0  # seconds a judge's verdict waits for the graph, well inside the worker's 30 s timeout
-API_READS = 40  # Python files of a diff read at both ends for the API rule; with more, the reached files count unread
-
-
-# What the graph says
+VERDICT_GRAPH_WAIT_SECONDS = 15.0  # well inside the worker's 30 s request timeout
+API_READS = 40
 
 
 @dataclass(frozen=True)
 class GraphView:
-    """What the project's knowledge graph says of some paths: those it has no file for, and the files their edits
-    reach."""
-
     unmatched: frozenset[str]
     impacted: frozenset[tuple[str, str]]
 
@@ -98,9 +49,6 @@ def _view(result: dict) -> GraphView | None:
 
 
 async def graph_view(request, owner: Principal, access: ProjectAccess, targets: list[str]) -> GraphView | None:
-    """``kg_impact`` of ``targets`` (``repo:path`` each) in the project's latest graph, read as ``owner`` through the
-    project's hub sink with no audience, as every member of the project reads what the review keeps; None when there
-    is no target, or the project has no graph or it cannot be read now."""
     if not targets:
         return None
     from evo_agents.hub.server import kg  # its routes import the plans and runs modules
@@ -119,9 +67,6 @@ async def graph_view(request, owner: Principal, access: ProjectAccess, targets: 
 
 @dataclass(frozen=True)
 class GraphReader:
-    """Whether a job reads graphs, from the snapshot of the hub's tables: a hub with a data directory does; nothing
-    without one."""
-
     blobs: object | None = None
     data_dir: Path | None = None
 
@@ -139,11 +84,6 @@ async def impact_as_owner(
     owner_id: int | None = None,
     wait: float | None = None,
 ) -> GraphView | None:
-    """``kg_impact`` of ``targets`` in the project's latest graph, read as the owner of its night shift (or as member
-    ``owner_id``, as the merge queue reads it) through its hub sink, from the snapshot of the hub's tables; None without
-    a target, a night shift, a graph or a data directory (``reader``), or when the graph cannot be read. In the api the
-    snapshot is the one its coordinator keeps (``kg_snapshots.shared``). With ``wait``, a snapshot still loading after
-    that many seconds makes it None too; its load goes on, for the next read."""
     if not targets or reader.data_dir is None:
         return None
     from evo_agents.hub.kg.serve import snapshots as kg_snapshots
@@ -183,7 +123,6 @@ async def _has_graph(conn: AsyncConnection, project_id: int) -> bool:
 
 
 async def _measured_off(conn: AsyncConnection, project_id: int, paths: list[tuple[str, str]]) -> dict:
-    """{(repo, path): why} of the paths the latest successful measure of the graph found off the default branch."""
     row = await store.latest_measure(conn, project_id)
     body = row.body if row is not None and isinstance(row.body, dict) else {}
     found: dict[tuple[str, str], str] = {}
@@ -212,8 +151,6 @@ async def _measured_off(conn: AsyncConnection, project_id: int, paths: list[tupl
 async def unknown_paths(
     conn: AsyncConnection, project_id: int, paths: list[tuple[str, str]], graph: GraphView | None
 ) -> dict[tuple[str, str], str]:
-    """Why the knowledge graph cannot tell what editing each of ``paths`` reaches, for ``tiers.tier_of``'s
-    ``unknown`` (see the module's docstring); ``graph`` is what ``graph_view`` read of them."""
     if not paths:
         return {}
     if graph is None:
@@ -224,16 +161,8 @@ async def unknown_paths(
     return found
 
 
-# What a pull request does to knowledge.yaml
-
-
 @dataclass(frozen=True)
 class PullFacts:
-    """What the hub read of a change's diff: the paths it touches, the files the graph says they reach, why it cannot
-    tell for some, for a change of kind kg_source each knowledge.yaml it changes (``repo:path`` ->
-    ``KnowledgeDiff.to_json()``, None when it could not be read; None for another kind), and ``api``, of each protected
-    file reached, the names the diff breaks there (``read_api``; None when the hub read no file of the diff)."""
-
     paths: tuple[str, ...] = ()
     impacted: tuple[tuple[str, str], ...] = ()
     unknown: dict = field(default_factory=dict)
@@ -242,8 +171,6 @@ class PullFacts:
 
 
 def named_paths(repo: str, paths: list[str]) -> list[tuple[str, str]]:
-    """(repo, path) of each of ``paths`` a diff of ``repo`` touches, sorted and each once; one that is no repo path
-    is named so, which the tier rules take as code."""
     named = set()
     for path in paths:
         normal = tiers.normalize_path(path)
@@ -254,8 +181,6 @@ def named_paths(repo: str, paths: list[str]) -> list[tuple[str, str]]:
 async def _graph_facts(
     engine: AsyncEngine, change, named: list[tuple[str, str]], reader: GraphReader, wait: float | None = None
 ) -> tuple:
-    """(the files the graph says ``named`` reach, why it cannot tell for some, the proposal's kind, the charter's
-    protected globs); ``wait``, as ``impact_as_owner`` takes it."""
     targets = [f"{repo}:{path}" for repo, path in named]
     graph = await impact_as_owner(engine, change.project_id, targets, reader, wait=wait)
     async with engine.begin() as conn:
@@ -267,8 +192,6 @@ async def _graph_facts(
 
 
 async def read_knowledge(app, target, repo: str, named: list[tuple[str, str]], *, base: str | None, head: str) -> dict:
-    """{``repo:path``: what the pull request does to it, or None when it cannot be read} of each knowledge.yaml at a
-    root of ``named``, read at the merge base of ``base`` (the pull request's base commit) and ``head``."""
     from evo_agents.hub.server.merge.service import pulls
 
     wanted = [path for name, path in named if name == repo and path in tiers.KNOWLEDGE_PATHS]
@@ -296,12 +219,7 @@ async def read_knowledge(app, target, repo: str, named: list[tuple[str, str]], *
         return dict.fromkeys((f"{repo}:{path}" for path in wanted), None)
 
 
-# What a pull request breaks for the protected files it reaches
-
-
 def reached_files(named: list[tuple[str, str]], impacted, protected: list[str]) -> list[tuple[str, str]]:
-    """Of ``impacted``, the Python files the API rule reads: protected, or one of HARD_PATHS, and not in ``named``,
-    the diff's own paths, which their own rules give tier 3."""
     edited = set(named)
     return [
         (repo, path)
@@ -313,7 +231,6 @@ def reached_files(named: list[tuple[str, str]], impacted, protected: list[str]) 
 
 
 def _users(source: str | None, edited: list[str]) -> list[str] | None:
-    """The Python files of ``edited`` whose module ``source`` uses at all; None for a source missing or no Python."""
     if source is None:
         return None
     try:
@@ -329,15 +246,12 @@ def _users(source: str | None, edited: list[str]) -> list[str] | None:
 async def read_api(
     app, target, repo: str, paths: list[str], reached: list[tuple[str, str]], *, base: str | None, head: str
 ) -> dict:
-    """{(repo, path): the names the diff breaks there, or None when they cannot be read} of each of ``reached``, the
-    protected Python files the diff of ``paths`` (``repo``'s) reaches: such a file read at ``head``, and each Python
-    file of the diff it uses read at the merge base of ``base`` and ``head`` and at ``head``."""
     from evo_agents.hub.server.merge.service import pulls
 
     found: dict = dict.fromkeys(reached)
     here = [path for name, path in reached if name == repo]
     edited = sorted({path for path in paths if api_surface.module_of(path) is not None})
-    if not edited:  # a diff of no Python file breaks no name
+    if not edited:
         return {key: [] for key in reached}
     if not here:
         return found
@@ -371,8 +285,6 @@ async def read_api(
 async def pull_facts(
     engine: AsyncEngine, app, change, target, paths: list[str], pull: dict, reader: GraphReader
 ) -> PullFacts:
-    """What the graph says of ``paths``, those pull request ``pull`` (as GitHub answers it) of ``change`` changes, and
-    for a change of kind kg_source what it does to knowledge.yaml (see the module's docstring)."""
     named = named_paths(change.repo, paths)
     impacted, unknown, kind, protected = await _graph_facts(engine, change, named, reader)
     base, head = (pull.get("base") or {}).get("sha"), (pull.get("head") or {}).get("sha") or change.head_sha
@@ -385,19 +297,13 @@ async def pull_facts(
 
 
 async def verdict_facts(engine: AsyncEngine, change, paths: list[str], reader: GraphReader) -> PullFacts:
-    """``pull_facts`` of the paths a judge run's diff touches: knowledge.yaml as the pull request showed it when it
-    opened (the change's ``knowledge``), nothing of it on GitLab; no file read for the API rule (``api`` None). The
-    graph is waited for VERDICT_GRAPH_WAIT seconds at most: a snapshot loading for minutes (after the api restarts,
-    or a new build of a large graph) timed the worker's post out at 30 s five times, and the verdict was lost. Past
-    that the graph counts unreadable, which raises the tier (``tiers.tier_of``), never lowers it."""
     named = named_paths(change.repo, paths)
-    impacted, unknown, kind, _ = await _graph_facts(engine, change, named, reader, wait=VERDICT_GRAPH_WAIT)
+    impacted, unknown, kind, _ = await _graph_facts(engine, change, named, reader, wait=VERDICT_GRAPH_WAIT_SECONDS)
     stored = change.knowledge if isinstance(change.knowledge, dict) else {}
     return PullFacts(tuple(paths), impacted, unknown, stored if kind == tiers.KNOWLEDGE_KIND else None)
 
 
 def _knowledge_others(knowledge: dict | None) -> dict | None:
-    """``tier_of``'s ``knowledge`` of ``PullFacts.knowledge``: what each file changes besides the sources' keys."""
     if knowledge is None:
         return None
     found = {}
@@ -410,10 +316,6 @@ def _knowledge_others(knowledge: dict | None) -> dict | None:
 
 
 async def retier(conn: AsyncConnection, change, facts: PullFacts, charter: dict, *, judged: bool | None = None) -> int:
-    """The tier of the change's proposal again, from ``facts`` of the diff it really has (its paths first), with the
-    charter's protected and evolvable paths (``tiers.tier_of``): raised when they give a higher one, with the reasons,
-    never lowered. The tier the change has now: that one, or 0 when its replays won (``_replayed``); ``judged``,
-    whether the Judge passed it (None: the change says, judged and passed)."""
     row = await store.locked_tier(conn, change.proposal_id)
     protected = [item for item in charter.get("protected_paths") or [] if isinstance(item, str)]
     try:
@@ -448,12 +350,7 @@ async def retier(conn: AsyncConnection, change, facts: PullFacts, charter: dict,
     return await replayed(found.tier, evolvable=found.evolvable)
 
 
-# Replays that won
-
-
 async def replay_verdict(conn: AsyncConnection, change_id: int, head_sha: str | None) -> dict:
-    """``replay.verdict`` of change ``change_id``'s replays at ``head_sha``, with ``replays``, how many it has in
-    all."""
     rows = await store.replay_rows(conn, change_id)
     return {**replay.verdict(rows, head_sha), "replays": len(rows)}
 
@@ -469,9 +366,6 @@ async def _replayed(
     evolvable: bool = False,
     judged: bool = False,
 ) -> int:
-    """The tier the change merges with, its rules giving it ``tier`` and its diff touching ``paths``
-    (``tiers.replay_tier``); a fix proposal's (``fix``, the change it fixes) keeps ``tier``, and a tier 3 one too
-    unless evolvable paths alone gave it (``evolvable``) and the Judge passed it (``judged``)."""
     lowerable = tier != 3 or (evolvable and judged)
     if fix is not None or tier == 0 or not lowerable or kind not in tiers.REPLAY_KINDS:
         return tier
@@ -488,9 +382,6 @@ async def _replayed(
 
 
 async def _evolvable(conn: AsyncConnection, change, row) -> bool:
-    """Whether evolvable harness paths alone make tier 3 the change whose proposal is ``row``: its tier lowered to 0 by
-    a ``retier`` the Judge's pass let lower it, or the proposal's paths under the charter now
-    (``tiers.Tier.evolvable``). The paths its pull request really changes decide before the merge (``retier``)."""
     if change.tier == 0:
         return True
     charter = await store.charter_body(conn, change.project_id)
@@ -501,10 +392,6 @@ async def _evolvable(conn: AsyncConnection, change, row) -> bool:
 
 
 async def merge_tier(conn: AsyncConnection, change) -> tuple[int, str]:
-    """(the tier the job takes judged ``change`` at before it reads GitHub again, why it waits for its owner): its
-    proposal's tier, or 0 when the change's replays won at its head, its files then read again (``retier``); a fix
-    proposal's never 0 by its replays, a tier 3 one only when the Judge passed it and evolvable paths alone made it
-    tier 3 (``_evolvable``)."""
     row = await store.merge_proposal(conn, change.proposal_id)
     why = f"tier {row.tier} waits for its owner to merge it"
     if row.fix_of is not None or row.tier == 0 or row.kind not in tiers.REPLAY_KINDS:
@@ -517,11 +404,7 @@ async def merge_tier(conn: AsyncConnection, change) -> tuple[int, str]:
     return row.tier, f"{why}; its replays did not win: {found['reason']}" if found["replays"] else why
 
 
-# The Judge's checks of knowledge.yaml
-
-
 def knowledge_sources(knowledge) -> list[str]:
-    """The sources a change's knowledge.yaml facts say it edits, in their order, each once."""
     sources: list[str] = []
     for value in (knowledge or {}).values() if isinstance(knowledge, dict) else ():
         diff = knowledge_diff.KnowledgeDiff.from_json(value)
@@ -530,16 +413,12 @@ def knowledge_sources(knowledge) -> list[str]:
 
 
 def judge_checks(change) -> list[str]:
-    """The checks a judge run of ``change`` runs besides the plan's verify: none unless its pull request changed a
-    knowledge.yaml under kind kg_source (its ``knowledge``)."""
     if not isinstance(change.knowledge, dict) or not change.knowledge:
         return []
     return knowledge_diff.judge_checks(knowledge_sources(change.knowledge))
 
 
 def judge_knowledge(change) -> dict | None:
-    """What a judge run of ``change`` reads of knowledge.yaml (``JudgeInputs.knowledge``): the files, the sources to
-    sync on trial and the checks' names; None for a change whose pull request changed none under kind kg_source."""
     checks = judge_checks(change)
     if not checks:
         return None

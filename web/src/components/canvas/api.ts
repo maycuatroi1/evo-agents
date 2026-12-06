@@ -5,12 +5,6 @@ import { csrfHeaders } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * The reads and writes of the core plugin canvas (evo_agents.hub.server.canvas.routes, under /v1/x/canvas/{project}/),
- * as TanStack Query options the server (prefetch) and the browser share, and the writes the browser makes with the
- * session's X-Evo-CSRF header. Every key sits under the project's plugin keys, so one invalidation of a canvas reloads
- * its claims, proposals and baselines.
- */
 type Schemas = components["schemas"];
 export type CanvasSummary = Schemas["CanvasSummary"];
 export type CanvasDetail = Schemas["CanvasDetail"];
@@ -45,7 +39,6 @@ export type ItemDecision = CanvasDecisionIn["decision"];
 export type Verdict = NonNullable<CanvasJudging["verdict"]>;
 
 export const PLUGIN = "canvas";
-/** The plugin's page in the project's menu (its manifest's PAGES): the canvases, with everything else under it. */
 export const PAGE = "canvases";
 
 export const canvasKeys = {
@@ -66,7 +59,6 @@ export const canvasesQuery = (api: ApiSource, project: string) =>
     queryFn: ({ signal }) => call(api().GET("/v1/x/canvas/{project}/canvases", { params: { path: { project } }, signal })),
   });
 
-/** A canvas whole: its nine cells in order, each with its claims by place; archived claims too with `archived`. */
 export const canvasQuery = (api: ApiSource, project: string, slug: string, archived = false) =>
   queryOptions({
     queryKey: canvasKeys.detail(project, slug, archived),
@@ -79,7 +71,6 @@ export const canvasQuery = (api: ApiSource, project: string, slug: string, archi
       ),
   });
 
-/** A claim whole: every rev with what it changed and who wrote it, and its evidence with whether each piece is real. */
 export const claimQuery = (api: ApiSource, project: string, slug: string, ref: string) =>
   queryOptions({
     queryKey: canvasKeys.claim(project, slug, ref),
@@ -87,7 +78,6 @@ export const claimQuery = (api: ApiSource, project: string, slug: string, ref: s
       call(api().GET("/v1/x/canvas/{project}/canvases/{slug}/claims/{ref}", { params: { path: { project, slug, ref } }, signal })),
   });
 
-/** What changed in a claim from rev `base` to rev `head`, field by field. */
 export const claimDiffQuery = (api: ApiSource, project: string, slug: string, ref: string, base: number, head: number) =>
   queryOptions({
     queryKey: [...canvasKeys.claim(project, slug, ref), "diff", base, head] as const,
@@ -100,7 +90,6 @@ export const claimDiffQuery = (api: ApiSource, project: string, slug: string, re
       ),
   });
 
-/** What @strategist's judging runs read of a claim and the verdict on each, the newest first. */
 export const judgingsQuery = (api: ApiSource, project: string, slug: string, ref: string) =>
   queryOptions({
     queryKey: canvasKeys.judgings(project, slug, ref),
@@ -110,7 +99,6 @@ export const judgingsQuery = (api: ApiSource, project: string, slug: string, ref
       ),
   });
 
-/** The proposals that wait for a writer: new claims and changes an agent or the value check proposed. */
 export const proposalsQuery = (api: ApiSource, project: string, slug: string) =>
   queryOptions({
     queryKey: canvasKeys.proposals(project, slug),
@@ -134,8 +122,6 @@ export const baselineQuery = (api: ApiSource, project: string, slug: string, num
       ),
   });
 
-// Writes, each with the session's CSRF header
-
 export async function createCanvas(api: ApiClient, project: string, body: CanvasIn) {
   const headers = await csrfHeaders(api);
   return call(api.POST("/v1/x/canvas/{project}/canvases", { params: { path: { project } }, body, headers }));
@@ -145,14 +131,12 @@ export async function exportCanvas(api: ApiClient, project: string, slug: string
   return call(api.GET("/v1/x/canvas/{project}/canvases/{slug}/export", { params: { path: { project, slug } } }));
 }
 
-/** Apply `changes` in one go, each claim at the rev it was read at; a 409 names the claims changed since. */
 export async function editClaims(api: ApiClient, project: string, slug: string, changes: CanvasChange[], reason: string) {
   const headers = await csrfHeaders(api);
   const body = { changes, reason };
   return call(api.POST("/v1/x/canvas/{project}/canvases/{slug}/edit", { params: { path: { project, slug } }, body, headers }));
 }
 
-/** Take back `rev`, the claim's current one, by writing the content of the rev before it as a new rev. */
 export async function undoClaim(api: ApiClient, project: string, slug: string, claim: string, rev: number, reason: string) {
   const headers = await csrfHeaders(api);
   const body = { revs: [{ claim, rev }], reason };
@@ -190,7 +174,6 @@ export async function rejectProposal(api: ApiClient, project: string, slug: stri
   return call(api.POST("/v1/x/canvas/{project}/canvases/{slug}/proposals/{proposal_id}/reject", { params, body: { reason }, headers }));
 }
 
-/** Open a baseline of one claim at once, for another writer to decide (push-now). */
 export async function openBaseline(api: ApiClient, project: string, slug: string, claim: string) {
   const headers = await csrfHeaders(api);
   return call(api.POST("/v1/x/canvas/{project}/canvases/{slug}/baselines", { params: { path: { project, slug } }, body: { claim }, headers }));

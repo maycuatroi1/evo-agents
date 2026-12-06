@@ -1,22 +1,3 @@
-"""The worker daemon updates its install to the tag nightly while idle, unless its version is locked (criteria a2,
-a3 and a4 of the auto-update-nightly plan), in this process against the in-memory hub of ``tests.worker.fake_hub``
-and the ``uv`` of ``tests.worker.fake_uv``, without Postgres.
-
-- What the daemon reads of its install, of its service manager and of the tag, and the two locks of the daemons of
-  one install.
-- The update: staged first, then over the install, each started and its commit checked; a failure leaves the install
-  as it was, or puts its copy back, with a uv that updates an environment in place (0.6.13) and with one that deletes
-  and builds it again (0.12.24); when the copy cannot go back, the old version is installed again. uv runs with a
-  cache of the updates' own, which keeps no build or checkout of evo-ak once an update ends.
-- The daemon: an idle, unlocked daemon under a service manager installs nightly and exits ``EXIT_UPDATED``; a locked
-  one, one that has not heard the lock, one run by hand, one that holds a run or one whose systemd service still has
-  processes a run's line may need (``detached``, read from /proc, the cgroup tree and the worker's records) does not;
-  those of a parked line move out into a scope of their own and the daemon updates, those of a line that ended an
-  hour ago no longer hold it back, and the scopes of lines that ended are stopped; a failed update is reported
-  and tried again later while runs go on; a hub that answers 426 gets an update first when the lock kept in
-  config.json says unlocked; two daemons of one install update once, after both are idle, and both restart.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -59,9 +40,6 @@ NIGHTLY_REQUIREMENT = "evo-ak[worker] @ git+https://github.com/maycuatroi1/evo-a
 
 
 class Fake:
-    """A uv tool install of evo-ak at OLD, the fake uv that installs over it, and where nightly points. With
-    ``recreates`` the fake uv deletes the environment and its command before each install, as uv 0.12.24 does."""
-
     def __init__(self, tmp: Path, *, recreates: bool = False):
         self.tmp = tmp
         self.tools, self.bin = tmp / "uv-tools", tmp / "uv-bin"
@@ -72,7 +50,7 @@ class Fake:
         self.recreates = recreates
         self.lookups = 0
         self.lookup_error: str | None = None
-        self.now = 0.0  # the clock of the updaters that take ``clock=fake.clock``
+        self.now = 0.0
         self.steps([])
 
     def steps(self, steps: list[str]) -> None:
@@ -80,7 +58,6 @@ class Fake:
         self.scenario.write_text(json.dumps(scenario), encoding="utf-8")
 
     def point(self, commit: str) -> None:
-        """Move nightly to ``commit``, for the lookup and for the fake uv."""
         scenario = json.loads(self.scenario.read_text(encoding="utf-8"))
         self.nightly = commit
         self.scenario.write_text(json.dumps({**scenario, "nightly": commit}), encoding="utf-8")
@@ -89,7 +66,6 @@ class Fake:
         return self.now
 
     def later(self) -> None:
-        """Past the next read of the tag and the next try of a failed update."""
         self.now += 10_000.0
 
     def env(self) -> dict[str, str]:
@@ -102,7 +78,6 @@ class Fake:
         return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
 
     def calls(self) -> list[dict]:
-        """The ``uv tool install`` calls."""
         return [call for call in self.all_calls() if call["argv"][:2] == ["tool", "install"]]
 
     def install(self):
@@ -112,7 +87,6 @@ class Fake:
         return Installer(self.install(), str(self.uv), self.tmp / "staging", self.env(), **options)
 
     async def probe(self) -> bool:
-        """Whether the install starts, as the update checks it."""
         problem, _ = await self.installer().check(self.prefix, self.bin / "evo-agents")
         return problem is None
 
@@ -129,7 +103,7 @@ class Fake:
         install = self.install()
         peers = Peers(self.tmp / "installs" / "one", home.root)
         installer = Installer(install, str(self.uv), peers.staging, self.env())
-        options = {"idle_wait": 10.0, "live": dict, **options}  # no process of this machine holds it back
+        options = {"idle_wait": 10.0, "live": dict, **options}
         return SelfUpdate(
             install, supervision=supervision, peers=peers, installer=installer, lookup=self.lookup, **options
         )
@@ -142,8 +116,6 @@ def fake(tmp_path) -> Fake:
 
 @pytest.fixture(params=[False, True], ids=["uv-in-place", "uv-recreates"])
 def any_uv(request, tmp_path) -> Fake:
-    """The install, under a uv that updates an environment in place (0.6.13) and under one that deletes it and builds
-    it again on every install (0.12.24)."""
     return Fake(tmp_path, recreates=request.param)
 
 
@@ -169,9 +141,6 @@ async def ended(task: asyncio.Task, timeout: float = 30.0) -> int:
 
 
 def run_daemon(machine, body, *, updater, settings=UNLOCKED, stored_lock=None, outdated=False, worker_id=1):  # noqa: F811
-    """``await body(hub, daemon, task)`` with the daemon of ``machine`` running ``updater(home)`` against a fake hub
-    whose heartbeat answers carry ``settings``; the daemon is stopped as SIGTERM does when ``body`` leaves it
-    running. Returns its exit status."""
 
     async def go() -> int:
         hub = FakeHub(PROJECT)
@@ -211,7 +180,6 @@ def run_daemon(machine, body, *, updater, settings=UNLOCKED, stored_lock=None, o
 
 
 def waiting_step(machine, tmp_path, key: str = "1") -> tuple[Path, Path]:  # noqa: F811
-    """A scenario for step ``key`` whose agent touches a file, then waits for another: (started, release)."""
     started, release = tmp_path / f"started-{key}", tmp_path / f"release-{key}"
     machine.scenarios(
         {
@@ -224,9 +192,6 @@ def waiting_step(machine, tmp_path, key: str = "1") -> tuple[Path, Path]:  # noq
         }
     )
     return started, release
-
-
-# What the daemon reads of its install
 
 
 def test_a_uv_tool_install_of_nightly_from_git_can_be_updated(fake):
@@ -309,9 +274,6 @@ def test_uv_is_found_off_the_service_path_where_installers_put_it(tmp_path, monk
     assert find_uv("/nonexistent") == str(found)
 
 
-# What the daemon reads of its service manager
-
-
 def test_a_launchd_job_that_keeps_the_daemon_alive_may_update(tmp_path):
     agents = tmp_path / "LaunchAgents"
     agents.mkdir()
@@ -356,9 +318,6 @@ def test_a_systemd_unit_that_restarts_on_failure_may_update(tmp_path):
     assert detect(env, platform="linux", cgroup=cgroup, run=run("Restart=always\n")).manager == "systemd"
 
 
-# Where nightly points
-
-
 def test_the_tag_is_read_from_git_ls_remote_and_from_the_api_when_git_fails():
     annotated = f"{'d' * 40}\trefs/tags/nightly\n{NEW}\trefs/tags/nightly^{{}}\n"
     assert parse_ls_remote(annotated) == NEW
@@ -389,9 +348,6 @@ def test_the_tag_is_read_from_git_ls_remote_and_from_the_api_when_git_fails():
 
     with pytest.raises(LookupError, match="Could not resolve host.*GitHub API: network is unreachable"):
         asyncio.run(nightly_commit(env, runner=broken_git, fetch=offline))
-
-
-# The daemons of one install
 
 
 def test_a_claim_and_an_update_of_one_install_never_overlap(tmp_path):
@@ -434,8 +390,6 @@ def test_only_the_daemons_that_run_count_as_peers(tmp_path):
 
 @pytest.mark.parametrize("worked", [True, False], ids=["update-worked", "copy-put-back"])
 def test_a_daemon_whose_install_changes_during_an_update_restarts_only_once_the_gate_opens(fake, tmp_path, worked):
-    """With a uv that deletes the environment first, the other daemons of the install see it change in the middle of
-    the update: they wait for the updater, whose copy may yet go back, instead of restarting on half an install."""
     homes = [WorkerHome(tmp_path / name) for name in ("worker-a", "worker-b")]
     for home in homes:
         home.ensure()
@@ -444,17 +398,17 @@ def test_a_daemon_whose_install_changes_during_an_update_restarts_only_once_the_
     fake.point(OLD)
     try:
         assert a.peers.close_gate()
-        shutil.rmtree(fake.prefix)  # uv 0.12.24 in the middle of the update
+        shutil.rmtree(fake.prefix)
         assert asyncio.run(b.turn(held=0, orphans=0, worker="b")) is False
         assert (b.state, b.reason) == ("waiting", "another daemon of this install is updating it")
         assert not b.may_claim()
         if worked:
             write_install(fake.tools, fake.bin, version="0.23.0", commit=NEW)
             assert asyncio.run(b.turn(held=0, orphans=0, worker="b")) is False, "the updater has not exited yet"
-            a.close()  # the updater exits 75, and the kernel drops its locks
+            a.close()
             assert asyncio.run(b.turn(held=0, orphans=0, worker="b")) is True, "b restarts on the new install"
         else:
-            write_install(fake.tools, fake.bin, version="0.22.0", commit=OLD)  # the copy went back
+            write_install(fake.tools, fake.bin, version="0.22.0", commit=OLD)
             a.peers.open_gate()
             assert asyncio.run(b.turn(held=0, orphans=0, worker="b")) is False
             assert b.state == "current" and b.may_claim(), "b goes on with the install it started on"
@@ -464,9 +418,6 @@ def test_a_daemon_whose_install_changes_during_an_update_restarts_only_once_the_
 
 
 def _proc(tmp: Path, cgroup_line: str, processes: dict[int, tuple], *, boot=1_000.0):
-    """A /proc and a cgroup tree in ``tmp``: this process in the cgroup of ``cgroup_line``, the pids of
-    ``processes`` in it, each with its environment, its start in seconds after ``boot`` and its parent (0 when the
-    tuple names none)."""
     proc, cgroups = tmp / "proc", tmp / "cgroup"
     (proc / "self").mkdir(parents=True)
     (proc / "self" / "cgroup").write_text(cgroup_line + "\n", encoding="utf-8")
@@ -491,12 +442,12 @@ SERVICE = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/evo-agents
 def test_the_processes_of_runs_in_the_daemons_service_are_counted_by_run(tmp_path):
     boot, now = 1_000.0, 1_000.0 + 2 * detached.MAX_AGE
     processes = {
-        10: ({"EVO_WORKER_HOME": "/w"}, detached.MAX_AGE * 2 - 5),  # the daemon itself
-        11: ({"EVO_RUN_ID": "1609", "PATH": "/bin"}, detached.MAX_AGE * 2 - 60),  # setsid nohup ./run-entities.sh
+        10: ({"EVO_WORKER_HOME": "/w"}, detached.MAX_AGE * 2 - 5),
+        11: ({"EVO_RUN_ID": "1609", "PATH": "/bin"}, detached.MAX_AGE * 2 - 60),
         12: ({"EVO_RUN_ID": "1609"}, detached.MAX_AGE * 2 - 59),
         13: ({"EVO_RUN_ID": "1610"}, detached.MAX_AGE * 2 - 30),
-        14: ({"EVO_RUN_ID": "1500"}, 10.0),  # a process left more than a day ago no longer counts
-        15: ({"HOME": "/home/evo"}, detached.MAX_AGE * 2 - 30),  # no run named
+        14: ({"EVO_RUN_ID": "1500"}, 10.0),
+        15: ({"HOME": "/home/evo"}, detached.MAX_AGE * 2 - 30),
     }
     proc, cgroups = _proc(tmp_path, SERVICE, processes, boot=boot)
     assert detached.live_runs(proc, cgroups, now=lambda: now, me=10) == {1609: [11, 12], 1610: [13]}
@@ -505,8 +456,8 @@ def test_the_processes_of_runs_in_the_daemons_service_are_counted_by_run(tmp_pat
 @pytest.mark.parametrize(
     "line",
     [
-        "0::/user.slice/user-1000.slice/session-3.scope",  # a terminal: the daemon runs by hand
-        "0::/",  # a container's root
+        "0::/user.slice/user-1000.slice/session-3.scope",
+        "0::/",
     ],
     ids=["session", "root"],
 )
@@ -524,12 +475,10 @@ def test_the_v1_systemd_hierarchy_wins_over_the_unified_one(tmp_path):
 
 
 def test_a_daemon_whose_service_runs_a_parked_runs_job_waits_and_holds_its_peers_back(fake, tmp_path):
-    """A plan run parked on a wait for a job it started with setsid nohup: its daemon holds no run, but its exit
-    would have systemd kill the job, so neither it nor another daemon of the install updates until the job ends."""
     homes = [WorkerHome(tmp_path / name) for name in ("worker-a", "worker-b")]
     for home in homes:
         home.ensure()
-    locks = [PidLock(home.pid_path) for home in homes]  # both daemons run
+    locks = [PidLock(home.pid_path) for home in homes]
     assert all(lock.acquire() for lock in locks)
     alive = {1609: [11, 12]}
     a, b = fake.updater(homes[0], live=lambda: alive), fake.updater(homes[1])
@@ -560,7 +509,7 @@ def test_a_daemon_whose_install_changed_restarts_once_the_parked_runs_processes_
     b = fake.updater(home, live=lambda: alive)
     b.hear_lock(False)
     try:
-        write_install(fake.tools, fake.bin, version="0.23.0", commit=NEW)  # another daemon of the install updated it
+        write_install(fake.tools, fake.bin, version="0.23.0", commit=NEW)
         assert asyncio.run(b.turn(held=0, orphans=0, worker="b")) is False
         assert (b.state, b.reason) == ("waiting", "the install was updated: it restarts on it once its runs end")
         alive.clear()
@@ -570,20 +519,19 @@ def test_a_daemon_whose_install_changed_restarts_once_the_parked_runs_processes_
 
 
 def test_the_processes_that_descend_from_a_runs_job_in_the_service_count_for_that_run(tmp_path):
-    """A Postgres a run started with setsid nohup: its backends show no environment, and count for its run."""
     processes = {
-        10: ({"EVO_WORKER_HOME": "/w"}, 900.0, 1),  # the daemon itself
-        20: ({"EVO_RUN_ID": "1773"}, 900.0, 1),  # postgres, reparented to the user manager
-        21: ({}, 901.0, 20),  # its backends
+        10: ({"EVO_WORKER_HOME": "/w"}, 900.0, 1),
+        20: ({"EVO_RUN_ID": "1773"}, 900.0, 1),
+        21: ({}, 901.0, 20),
         22: ({}, 901.0, 20),
-        30: ({}, 902.0, 10),  # a child of the daemon that names no run
-        31: ({}, 902.0, 999),  # a parent outside the service
+        30: ({}, 902.0, 10),
+        31: ({}, 902.0, 999),
     }
     proc, cgroups = _proc(tmp_path, SERVICE, processes)
     assert detached.live_runs(proc, cgroups, now=lambda: 2_000.0, me=10) == {1773: [20, 21, 22]}
 
 
-T = 1_800_000_000.0  # the wall clock of the tests of lines
+T = 1_800_000_000.0
 
 
 def _at(seconds_before: float) -> str:
@@ -591,8 +539,6 @@ def _at(seconds_before: float) -> str:
 
 
 def _line_records(home: WorkerHome, last_state: str, ended_before: float) -> None:
-    """The line of run 1773 on longvan: parked, resumed by 1806, parked, resumed by 1828, whose attempt ended
-    ``ended_before`` seconds ago in ``last_state``."""
     home.save_run({"id": 1773, "kind": "plan", "state": "parked", "finished_at": _at(7200), "resumed_by": 1806})
     home.save_run({"id": 1806, "kind": "plan", "state": "parked", "finished_at": _at(3600), "resumed_by": 1828})
     home.save_run({"id": 1828, "kind": "plan", "state": last_state, "finished_at": _at(ended_before)})
@@ -629,9 +575,6 @@ def test_the_processes_of_a_line_hold_the_update_back_for_a_bounded_time(line, h
 
 
 class FakeScopes:
-    """The scopes of runs of a user manager, over the processes ``alive`` of a daemon's service; ``refuse``: why each
-    move fails."""
-
     def __init__(self, alive: dict[int, list[int]], refuse: str | None = None):
         self.alive, self.refuse = alive, refuse
         self.scopes: dict[str, int] = {}
@@ -655,14 +598,11 @@ class FakeScopes:
         del self.scopes[name]
 
 
-LONGVAN = {1773: [406706, 406708, 413330, 413331, 417487, 417489]}  # bash, python3, postgres, next-server
+LONGVAN = {1773: [406706, 406708, 413330, 413331, 417487, 417489]}
 SAID_LONGVAN = "6 process(es) of run(s) #1773, which it no longer holds, live in its service: an exit kills them"
 
 
 def test_the_processes_of_a_parked_line_move_out_of_the_service_and_the_daemon_updates(fake, tmp_path, caplog):
-    """longvan, 2026-11-05: run 1773 left a proxy, a Postgres and a next-server in the daemon's service, and its line
-    went on parked in 1806 and 1828. The daemon as it was waits on them until they are a day old; with the line read
-    from its records and the scopes of its user manager, it moves them out of its service and updates."""
     caplog.set_level(logging.INFO, logger="evo_agents.worker")
     home = WorkerHome(tmp_path / "worker-evo-agents")
     home.ensure()
@@ -681,7 +621,7 @@ def test_the_processes_of_a_parked_line_move_out_of_the_service_and_the_daemon_u
     try:
         assert asyncio.run(after.turn(held=0, orphans=0, worker="a")) is True, "it installed nightly"
         assert scopes.scopes == {"evo-agents-run-1773-406706.scope": 1773} and alive == {}
-        assert [call["argv"][:2] for call in fake.calls()] == [["tool", "install"]] * 2  # staging, then the install
+        assert [call["argv"][:2] for call in fake.calls()] == [["tool", "install"]] * 2
         assert records(
             caplog, "self-update: moved the processes of a parked run out of its service; an exit no longer kills them"
         )
@@ -724,8 +664,6 @@ def test_a_move_the_user_manager_refuses_keeps_the_daemon_waiting_and_says_why(f
     ("ended_before", "waits"), [(600.0, True), (2 * 3600.0, False)], ids=["ended-10-minutes-ago", "ended-2-hours-ago"]
 )
 def test_the_processes_of_a_line_that_ended_hold_the_update_back_an_hour_at_most(fake, tmp_path, ended_before, waits):
-    """Run 1828 ended the line: its processes stay in the service, where the next exit kills them, and hold the update
-    back for LINE_GRACE after that end; those of a run the worker has no record of hold nothing back."""
     home = WorkerHome(tmp_path / "worker")
     home.ensure()
     _line_records(home, "done", ended_before)
@@ -755,10 +693,10 @@ def test_the_scopes_of_lines_that_no_longer_need_them_are_stopped(fake, tmp_path
     scopes = FakeScopes({})
     names = {1773: "evo-agents-run-1773-20.scope", 1500: "evo-agents-run-1500-5.scope"}
     names |= {1501: "evo-agents-run-1501-6.scope", 1400: "evo-agents-run-1400-7.scope"}
-    names |= {900: "evo-agents-run-900-8.scope"}  # a run of another daemon of the slice
+    names |= {900: "evo-agents-run-900-8.scope"}
     scopes.scopes = {name: run_id for run_id, name in names.items()}
     b = fake.updater(home, records=home.load_run, scopes=scopes, wall=lambda: T)
-    b.hear_lock(True)  # locked: it stops scopes all the same
+    b.hear_lock(True)
     try:
         asyncio.run(b.turn(held=1, orphans=0, worker="b"))
         assert sorted(scopes.stopped) == [names[1400], names[1500]]
@@ -823,9 +761,9 @@ def test_a_call_the_user_manager_refuses_says_why(tmp_path):
 @pytest.mark.parametrize(
     "line",
     [
-        "0::/system.slice/evo-agents-worker.service",  # a system service: its manager needs root
-        "0::/user.slice/user-1000.slice/session-3.scope",  # run by hand
-        "0::/user.slice/user-1000.slice/user@1000.service/evo-agents-worker.service",  # in no slice
+        "0::/system.slice/evo-agents-worker.service",
+        "0::/user.slice/user-1000.slice/session-3.scope",
+        "0::/user.slice/user-1000.slice/user@1000.service/evo-agents-worker.service",
     ],
     ids=["system", "session", "no-slice"],
 )
@@ -837,9 +775,6 @@ def test_a_daemon_outside_a_user_managers_service_in_a_slice_moves_nothing(tmp_p
 def test_a_daemon_without_busctl_moves_nothing(tmp_path):
     proc, cgroups = _proc(tmp_path, USER_SERVICE, {})
     assert detached.Scopes.here({"PATH": str(tmp_path / "nowhere")}, proc, cgroups) is None
-
-
-# The update
 
 
 def test_an_update_installs_nightly_in_staging_then_over_the_install(any_uv):
@@ -879,8 +814,6 @@ def test_an_update_that_fails_in_staging_leaves_the_install_untouched(any_uv, st
 
 @pytest.mark.parametrize("step", ["fail", "broken", "wipe"])
 def test_an_update_that_fails_over_the_install_puts_its_copy_back_without_uv(any_uv, step):
-    """Criterion a4 whatever uv does to the environment: here every uv call after the failed one fails as well (no
-    network), and the install still starts, as it was, from the copy made before uv went over it."""
     fake = any_uv
     fake.steps(["ok", step, "fail", "fail"])
     (fake.prefix / "marker").write_text("of the old environment", encoding="utf-8")
@@ -964,7 +897,7 @@ def test_an_update_that_cannot_put_anything_back_keeps_the_copy_and_stops_updati
 def test_an_update_uses_a_uv_cache_of_its_own_that_keeps_no_build_or_checkout_of_evo_ak(fake, step):
     fake.steps(["ok", step])
     cache = fake.tmp / "uv-cache"
-    for commit in (OLD, NEWER):  # left by the updates of earlier days
+    for commit in (OLD, NEWER):
         (cache / "git-v0" / "checkouts" / "0a1b2c3d" / commit[:7]).mkdir(parents=True)
     outcome = asyncio.run(fake.installer().update(fake.lookup))
     assert outcome.ok is (step == "ok") and fake.install().commit == (NEW if step == "ok" else OLD)
@@ -985,9 +918,6 @@ def test_an_install_that_cannot_be_copied_is_not_updated(any_uv):
     assert len(fake.calls()) == 1, "staged only: uv never went over the install"
     assert (fake.prefix / "uv-receipt.toml").read_bytes() == receipt and fake.install().commit == OLD
     assert fake.starts()
-
-
-# The daemon
 
 
 def test_an_idle_unlocked_daemon_installs_nightly_and_exits_for_its_manager_to_restart_it(machine, fake, caplog):  # noqa: F811
@@ -1015,9 +945,6 @@ def test_an_idle_unlocked_daemon_installs_nightly_and_exits_for_its_manager_to_r
     ids=["no-extras", "graphify-only"],
 )
 def test_a_daemon_whose_receipt_lacks_the_worker_extra_installs_nightly_with_it(machine, fake, listed, wanted):  # noqa: F811
-    """evo-ak installed again without the worker extra under a running daemon leaves a receipt that lists none (seen
-    2026-10-22): the daemon's update installs it anyway, with the receipt's other extras, and so does the requirement
-    that would put the old version back."""
     fake.prefix = write_install(fake.tools, fake.bin, version="0.22.0", commit=OLD, extras=listed)
     assert fake.install().extras == listed
     assert fake.installer().previous() == f"{wanted} @ git+https://github.com/maycuatroi1/evo-agents@{OLD}"
@@ -1165,8 +1092,6 @@ def test_a_tag_that_cannot_be_read_is_reported_and_read_again(machine, fake):  #
 
 
 def test_a_read_that_succeeds_again_clears_the_error_the_heartbeat_carries(machine, fake):  # noqa: F811
-    """The web shows a failed update while self_update.error is set: a daemon that reads the tag again and runs its
-    commit says current, with no error."""
     fake.point(OLD)
     fake.lookup_error = "cannot read where nightly points: GitHub API: HTTP Error 403: rate limit exceeded"
 
@@ -1221,7 +1146,7 @@ def test_two_daemons_of_one_install_update_it_once_both_are_idle_and_both_restar
             adapters = {"claude-code": fake_adapter.FakeAdapter}
             updater = fake.updater(home, clock=fake.clock)
             daemons.append(Daemon(home, config, TOKEN, adapters=adapters, env=machine.env, self_update=updater))
-        run_b = hubs[1].queue_step_run(PLAN, "1", "alpha", "feat/alpha")  # before b starts, so b claims it
+        run_b = hubs[1].queue_step_run(PLAN, "1", "alpha", "feat/alpha")
         tasks = [asyncio.create_task(daemon.run()) for daemon in daemons]
         try:
             await wait_for(started.exists, "b's agent to start")

@@ -1,12 +1,3 @@
-"""The lens product of the Curator's review (``review.PRODUCT``), as criterion a9 of plan loop-engine names it: the
-review run reads the project's signals, the claims of its canvases and its goals, writes proposals of claims through
-``canvas__propose`` of the plugin canvas and proposals of a change of the autonomy policy through ``builder__propose``
-of kind policy, and changes no claim, baseline, goal or policy itself. The lens takes its turn with the other lenses;
-only a review run whose night looks through it proposes, and a project without the plugin canvas proposes no claim.
-And schema 0094. The agent on the worker is a stand-in: the test calls the tools with the worker's token and the run,
-as its MCP client would. The product of the canvas, Northwind Pantry, is made up.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -42,8 +33,6 @@ PROPOSALS = f"/v1/x/builder/{PROJECT}/proposals"
 
 
 def held(review, lenses: list[str]) -> dict:  # noqa: F811
-    """The review run of ``review``'s night, its night's lenses set to ``lenses`` before its worker claims it (the
-    prompt is built at the claim), running: its spec."""
     assert collected(review.client, NIGHT)["review"] == 1
     cf = tables.curator_figures
     ((row_id, figures),) = sql(review.db, select(cf.c.id, cf.c.figures).where(cf.c.run_id.is_not(None)))
@@ -67,8 +56,6 @@ def open_sinks(review) -> None:  # noqa: F811
 
 @pytest.fixture
 def product(review):  # noqa: F811
-    """review's project read through open sinks, with the plugins canvas and builder enabled, owner's canvas of
-    Northwind Pantry with one claim, and the signal key pantry.reorder_rate with one value."""
     client, headers = review.client, review.headers
     open_sinks(review)
     enable(client, headers["owner"], "canvas")
@@ -87,9 +74,6 @@ def canvas_proposals(db) -> list[tuple]:
 
 def claim_count(db) -> int:
     return sql(db, select(func.count()).select_from(tables.canvas.claims))[0][0]
-
-
-# The night's figures and the prompt
 
 
 def test_product_lens_figures_hold_goals_signals_and_canvases_and_the_prompt_says_what_it_proposes(product):
@@ -120,7 +104,7 @@ def test_product_lens_figures_hold_goals_signals_and_canvases_and_the_prompt_say
         "builder__propose of kind policy",
     ):
         assert words in prompt, words
-    assert prompt.index('"product"') < prompt.index('"tools"')  # the lens's figure first on its night
+    assert prompt.index('"product"') < prompt.index('"tools"')
     assert "propose no claim tonight" not in prompt and "propose no change of its autonomy policy" not in prompt
 
 
@@ -144,9 +128,6 @@ def test_product_lens_prompt_is_absent_on_a_night_of_other_lenses(product):
     assert "# The lens product" not in spec["prompt"] and "builder__propose" not in spec["prompt"]
 
 
-# Claims
-
-
 def test_product_lens_proposes_claims_through_canvas_and_changes_none(product):
     run_id = held(product, PRODUCT_NIGHT)["id"]
     client, db, agent = product.client, product.db, agent_of(product.worker, run_id)
@@ -168,7 +149,6 @@ def test_product_lens_proposes_claims_through_canvas_and_changes_none(product):
         ("change", "open", "agent", run_id, None),
     ]
     assert claim_count(db) == claims
-    # it never writes a claim, adds evidence, nor proposes one as validated
     edited, error = tool(client, agent, "canvas__edit", canvas=SLUG, changes=[change], reason="x")
     assert error and "only the agent of a chat run of @strategist" in edited
     added, error = tool(
@@ -207,9 +187,6 @@ def test_product_lens_review_run_of_another_night_proposes_nothing(product):
     assert canvas_proposals(db) == [] and sql(db, select(tables.builder_proposals.c.id)) == []
 
 
-# The policy
-
-
 def test_product_lens_proposes_a_change_of_the_policy_that_an_admin_decides(product):
     run_id = held(product, PRODUCT_NIGHT)["id"]
     client, db, agent, headers = product.client, product.db, agent_of(product.worker, run_id), product.headers
@@ -233,14 +210,12 @@ def test_product_lens_proposes_a_change_of_the_policy_that_an_admin_decides(prod
     n = tables.notifications
     links = sql(db, select(n.c.link, n.c.title).where(n.c.notice_kind == "builder_proposal"))
     assert links == [(f"/p/{PROJECT}/runs/{run_id}", f"The Curator proposes a change of policy in {PROJECT}")]
-    # no other kind, and never a goal
     for kind, extra in (
         ("goal", {"set": {"statement": "Sell more"}}),
         ("features", {"target": {"layer": "project"}, "set": {"chat": False}}),
     ):
         text, error = tool(client, agent, "builder__propose", kind=kind, summary="x", **extra)
         assert error and "proposes a change of the autonomy policy alone" in text
-    # the run never answers it; an admin does, and the hub writes the policy's next revision
     refused = client.post(f"{PROPOSALS}/{proposal_id}/answer", json={"answer": "approve"}, headers=agent)
     assert refused.status_code in (403, 404)
     shown = client.get(f"{PROPOSALS}/{proposal_id}", headers=headers["owner"]).json()
@@ -268,9 +243,6 @@ def test_product_lens_proposes_for_a_night_shift_owner_who_still_writes(product)
     new = {"cell": "solution", "text": "A weekly reminder to reorder", "test_card": CARD}
     text, error = tool(client, agent, "canvas__propose", canvas=SLUG, proposals=[new], reason="x", synthetic=False)
     assert error and canvas_proposals(product.db) == []
-
-
-# Schema 0094
 
 
 def test_product_lens_schema_0092_takes_the_lens_and_going_back_deletes_what_it_wrote(review):  # noqa: F811

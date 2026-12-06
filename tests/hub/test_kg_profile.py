@@ -1,5 +1,3 @@
-"""``hub kg profile``: the profile out of kg_status, and what it says when the hub withholds it."""
-
 import json
 from types import SimpleNamespace
 

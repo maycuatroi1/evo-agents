@@ -1,7 +1,4 @@
-"""The events of a group chat as its members read them (``chats.routes.events`` has the design): the page of events
-after a seq, with the messages they carry as their reader sees them, and the streams of the api process, woken by
-CHANNEL (``chats.repository.store``).
-"""
+"""The events of a group chat as its members read them."""
 
 from __future__ import annotations
 
@@ -39,14 +36,11 @@ from evo_agents.hub.server.security import Principal, still_live
 
 
 class ChatStreams(RunStreams):
-    """The streams open in this api process, by chat, woken by CHANNEL on the process's one LISTEN."""
-
     def __init__(self, listener: Listener):
         super().__init__(listener, CHANNEL)
 
 
 def _people(rows) -> set[str]:
-    """The logins of the people the reaction and member events of ``rows`` name."""
     found = set()
     for row in rows:
         named = row.body.get("by") if row.kind in REACTION_EVENTS else row.body.get("member")
@@ -78,9 +72,6 @@ def _event(row, chat_id: int, messages: dict, avatars: dict[str, str | None]) ->
 async def events_after(
     conn: AsyncConnection, chat: ChatAccess, user: Principal, after: int, limit: int
 ) -> tuple[list[ChatEvent], int, list[ChatProgress] | None]:
-    """(the events of the chat after seq ``after``, at most ``limit`` read, that its reader ``user`` may see; the seq
-    of the last event read, ``after`` when none was; the chat's progress, read for the messages among them, None when
-    there was none)."""
     rows = await store.events_of(conn, chat.chat_id, after, limit)
     about = {row.body["message_id"] for row in rows if row.kind in MESSAGE_EVENTS + REACTION_EVENTS}
     found = await message_rows(conn, chat.chat_id, sorted(about))
@@ -102,8 +93,6 @@ async def events_after(
 async def chat_events(
     engine: AsyncEngine, user: Principal, chat_id: int, after: int, limit: int, *, progress: bool
 ) -> ChatEvents:
-    """The events of chat ``chat_id`` after ``after`` that ``user`` reads, at most ``limit``; with ``progress``, the
-    progress of the agents' runs on their way under the messages they took, as ``user`` may read them."""
     async with UnitOfWork(engine) as conn:
         chat = await chat_access(conn, user, chat_id)
         events, last, found = await events_after(conn, chat, user, after, limit)
@@ -116,8 +105,6 @@ async def chat_events(
 async def look(
     conn: AsyncConnection, user: Principal, chat_id: int, seen: int, limit: int, *, progress: bool
 ) -> tuple[list[ChatEvent], int, list[ChatProgress] | None]:
-    """A look of a stream of chat ``chat_id`` for ``user`` (``events_after`` from ``seen``), with the chat's progress
-    when asked for it; the refusals of ``chat_access`` once ``user`` may no longer read it."""
     chat = await chat_access(conn, user, chat_id)
     events, last, now = await events_after(conn, chat, user, seen, limit)
     if progress and now is None:
@@ -126,10 +113,6 @@ async def look(
 
 
 class ChatLooks:
-    """The looks of one stream of chat ``chat_id`` for ``user``, each one short transaction of its own. Each reads one
-    snapshot (REPEATABLE READ): under read committed, a reader who left between the check of access and the read of
-    the events would get the event of their leaving before the end."""
-
     def __init__(self, engine: AsyncEngine, user: Principal, chat_id: int, *, progress: bool):
         self.engine = engine.execution_options(isolation_level="REPEATABLE READ")
         self.user = user
@@ -137,8 +120,6 @@ class ChatLooks:
         self.progress = progress
 
     async def after(self, seen: int) -> tuple[str | None, list[ChatEvent], int, list[ChatProgress] | None]:
-        """(why the stream ends, None while ``user`` still reads the chat with a live token; the events after
-        ``seen``, at most STREAM_BATCH read; the seq of the last one read; the chat's progress when asked for)."""
         async with UnitOfWork(self.engine) as conn:
             try:
                 if not await still_live(conn, self.user):

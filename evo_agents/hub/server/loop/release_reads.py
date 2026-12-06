@@ -1,24 +1,4 @@
-"""Whether the change of a deliver reached the release branch of each repo (plan delivered-means-verified, criterion
-a2; the tick's step after ``github_merges``, before ``reconcile``).
-
-A repo whose policy sets ``release_branch`` to a branch other than its target branch (``verification.releases``)
-merges into the one and releases from the other, so a deliver done there is not delivered yet. For each deliver done
-that a ``delivering`` use case waits on (``srs_ledger.held``), each such repo not read in the branch yet is looked up,
-at most MAX_READS repos a tick, the oldest deliver first:
-
-- the merge: the newest row of the merge queue of the deliver's plan in the repo with its commit (``after_sha``, into
-  its ``target_branch``), else what ``github_merges.settled`` reads of the pull requests of the run's branch on GitHub
-  (``pulls.branch_pulls``, with the workers' App) or of the merge requests updated since the run was queued on GitLab
-  (with the project's forge secret);
-- the branch: a merge into the release branch itself is in it; else GitHub compares the release branch with the merge
-  commit (``pulls.compare_status``, behind or identical when the branch holds it), GitLab reads their merge base
-  (``merge_base``, the commit itself when the branch holds it).
-
-What it read goes in the deliver's ``detail["release"]``: for each repo the branch, the pull request (or merge
-request), the merge commit and ``in``. A repo with no merge found, a forge failing or refusing, or an App not installed
-leaves it waiting and the next tick reads it again; a repo read in its branch is not read again. The forges are called
-outside any transaction.
-"""
+"""Reads on the forge whether a done deliver's merge reached the release branch of each repo."""
 
 from __future__ import annotations
 
@@ -46,27 +26,24 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-MAX_READS = 10  # repos a tick looks up on their forge
-HELD = ("behind", "identical")  # how GitHub compares a commit the base branch holds with it
+MAX_READS = 10
+HELD = ("behind", "identical")
 
 
 @dataclass(frozen=True)
 class Reach:
-    """A repo of a done deliver whose release branch the Loop looks for its change in."""
-
     deliver_id: int
     plan_id: str | None
     repo: str
     release: str
-    branch: str | None  # the branch the plan run worked in
-    since: datetime | None  # when the deliver's run was queued
-    target: Target | None  # owner/name on GitHub; None elsewhere
+    branch: str | None
+    since: datetime | None
+    target: Target | None
     origin: str | None
-    queued: tuple | None  # (target_branch, after_sha, iid) of the queue's newest merge of it
+    queued: tuple | None
 
 
 async def wanted(conn: AsyncConnection, project_id: int) -> list[Reach]:
-    """The repos to look up for the done delivers ``delivering`` use cases of project ``project_id`` wait on."""
     delivers = {
         target.id: target
         for _, _, target in await srs_ledger.held(conn, project_id)
@@ -177,7 +154,6 @@ async def read_all(
     sealer: Sealer | None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> list[tuple[Reach, dict]]:
-    """What the forges say of each of ``found``; a repo no forge answers for is left out."""
     read: list[tuple[Reach, dict]] = []
     for reach in found:
         where = {"item_id": reach.deliver_id, "repo": reach.repo, "release_branch": reach.release}
@@ -205,7 +181,6 @@ async def read_all(
 
 
 async def write(conn: AsyncConnection, read: Sequence[tuple[Reach, dict]]) -> int:
-    """Put what was read in the delivers' ``detail["release"]``; how many repos."""
     i = tables.loop_items
     for reach, got in read:
         query = select(i.c.detail).where(i.c.id == reach.deliver_id).with_for_update()
@@ -224,8 +199,6 @@ async def settle(
     sealer: Sealer | None = None,
     gitlab_transport: httpx.AsyncBaseTransport | None = None,
 ) -> int:
-    """Read on their forges whether the changes of project ``project_id``'s done delivers reached their release
-    branches (see the module); how many repos were read."""
     if app is None and sealer is None:
         return 0
     async with engine.connect() as conn:

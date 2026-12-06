@@ -32,11 +32,8 @@ from evo_agents.hub.server.project_registry.repository import project_admin as r
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
-# Reading
-
 
 async def view_of(conn: AsyncConnection, project: str) -> ProjectAdminView:
-    """The view of ``project``; 404 when the hub has none."""
     project_id, ladder = await grants.project_ladder(conn, project)
     state = await state_of(conn, project_id)
     rows = await repository.grants_of(conn, project_id)
@@ -55,7 +52,6 @@ async def show_project(engine: AsyncEngine, project: str) -> ProjectAdminView:
 
 
 async def set_self_managed(engine: AsyncEngine, user: Principal, project: str, body: SelfManagedIn) -> ProjectAdminView:
-    """Turn the project's self-managed state on with the GitHub owners hub admins trust, or off."""
     owners = normalized(body.trusted_owners)
     if body.enabled and not owners:
         raise HTTPException(422, "a self-managed project names at least one trusted GitHub owner")
@@ -80,13 +76,9 @@ async def set_self_managed(engine: AsyncEngine, user: Principal, project: str, b
         return await view_of(conn, project)
 
 
-# What a project's admin may do
-
-
 async def own_project(
     conn: AsyncConnection, user: Principal, project: str, doing: str
 ) -> tuple[ProjectAccess, SelfManaged]:
-    """The access of ``user`` to a self-managed project they are an admin of; 403 otherwise."""
     access = await project_access(conn, user, project)
     if user.acts_for_run is not None:
         raise HTTPException(403, f"{doing} is for an admin of project {project}, never for the agent of a run")
@@ -107,7 +99,6 @@ def rank(access: ProjectAccess, level: str) -> int:
 
 
 def within(access: ProjectAccess, role: str, max_level: str, doing: str) -> None:
-    """403 when the role or the max level is above what the admin holds themselves."""
     if not holds(access.role, role):
         raise HTTPException(403, f"{doing}: role {role} is above your own, {access.role}")
     if access.max_level is None or rank(access, max_level) > rank(access, access.max_level):
@@ -117,15 +108,12 @@ def within(access: ProjectAccess, role: str, max_level: str, doing: str) -> None
 
 
 async def not_above(conn: AsyncConnection, access: ProjectAccess, login: str, doing: str) -> None:
-    """403 when ``login`` holds a grant above the admin's own: the admin cannot change or take back what they could not
-    give."""
     held = await repository.held_grant(conn, access.project_id, login)
     if held is not None:
         within(access, held.role, held.max_level, doing)
 
 
 async def show_own_project(engine: AsyncEngine, user: Principal, project: str) -> ProjectAdminView:
-    """The self-managed state, trusted owners, ladder and grants of a project, for its admins and hub admins."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if not user.admin or access.role is not None:
@@ -136,8 +124,6 @@ async def show_own_project(engine: AsyncEngine, user: Principal, project: str) -
 async def put_grant(
     engine: AsyncEngine, user: Principal, project: str, login: str, body: GrantRequest
 ) -> tuple[Grant, list[int]]:
-    """Give ``login`` a role on the project, or change the one it has, up to the admin's own role and max level; the
-    grant and the runs whose leases were taken (``admin.revoke_taken``)."""
     doing = f"giving {login} a grant on project {project}"
     async with UnitOfWork(engine) as conn:
         access, _ = await own_project(conn, user, project, doing)
@@ -147,8 +133,6 @@ async def put_grant(
 
 
 async def delete_grant(engine: AsyncEngine, user: Principal, project: str, login: str) -> list[int]:
-    """Take back the grant of ``login`` on the project, if it is not above the admin's own role and max level; the runs
-    whose leases were taken (``admin.revoke_taken``)."""
     doing = f"taking back the grant of {login} on project {project}"
     async with UnitOfWork(engine) as conn:
         access, _ = await own_project(conn, user, project, doing)
@@ -159,7 +143,6 @@ async def delete_grant(engine: AsyncEngine, user: Principal, project: str, login
 async def make_invite(
     engine: AsyncEngine, config: HubConfig, user: Principal, project: str, body: ProjectInviteIn
 ) -> InviteCreated:
-    """Make a one-time link that joins the project with a role and max level up to the admin's own."""
     doing = f"making an invite link to project {project}"
     async with UnitOfWork(engine) as conn:
         access, _ = await own_project(conn, user, project, doing)
@@ -169,11 +152,7 @@ async def make_invite(
     return invites.created(config, invite, token)
 
 
-# Plugins
-
-
 def signer_of(repo: str, signer: str | None) -> str:
-    """The signer for ``repo``: a workflow of that same repository, its ci.yml by default; 422 for any other."""
     named = own_signer(repo, signer)
     if named is None:
         raise HTTPException(
@@ -188,9 +167,6 @@ def signer_of(repo: str, signer: str | None) -> str:
 async def install_asked(
     engine: AsyncEngine, user: Principal, project: str, body: ProjectInstallIn
 ) -> tuple[GitHubInstallIn, ProjectScope]:
-    """What installing, or upgrading, the plugin of the release of a trusted owner's repository for this project alone
-    asks of ``market.service.install.install_github``, and the project it installs into; 403 or 422 before anything
-    is fetched."""
     doing = f"installing a plugin from {body.repo}"
     async with UnitOfWork(engine) as conn:
         access, state = await own_project(conn, user, project, doing)
@@ -206,7 +182,6 @@ async def install_asked(
 
 
 async def remove(engine: AsyncEngine, hub_version: str, user: Principal, project: str, name: str) -> Plugin:
-    """Remove the installed version of a plugin this project installed; every version stays in the store."""
     doing = f"removing plugin {name}"
     async with UnitOfWork(engine) as conn:
         access, _ = await own_project(conn, user, project, doing)

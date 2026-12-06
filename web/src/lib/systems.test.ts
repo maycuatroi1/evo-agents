@@ -48,7 +48,6 @@ describe("joins", () => {
       { kind: "interacts", from: "billing", to: "triage" },
     ]);
     expect(joins(spec(), "triage", "docs")).toEqual([{ kind: "uses_kg", from: "triage", to: "docs" }]);
-    // A drag from the graph to the agent is the agent using the graph.
     expect(joins(spec(), "docs", "billing")).toEqual([{ kind: "uses_kg", from: "billing", to: "docs" }]);
     expect(joins(spec(), "boss", "billing")).toEqual([
       { kind: "orchestrates", from: "boss", to: "billing" },

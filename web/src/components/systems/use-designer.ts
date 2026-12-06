@@ -23,7 +23,6 @@ import {
 } from "@/lib/systems";
 import { putSystem, REVISION_CONFLICT, systemKeys, systemQuery, validateSystem } from "@/lib/systems-queries";
 
-/** How long the draft rests before the hub checks it. */
 const CHECK_AFTER_MS = 400;
 
 export type Selection = { node: string } | { edge: number } | null;
@@ -33,12 +32,6 @@ function isProblem(value: unknown): value is SystemProblem {
   return typeof value === "object" && value !== null && "level" in value && "message" in value;
 }
 
-/**
- * The state of the designer: the draft with what it can undo, the revision it was opened on (and saves against), the
- * problems the hub finds in it, checked a moment after each change, and the save. A save that meets a revision written
- * meanwhile keeps the draft and says so (`conflict`): Load latest drops the draft for the hub's system, Keep mine saves
- * it over that revision on the next Save. The system read again while the draft has no change replaces it.
- */
 export function useDesigner(project: string, system: SystemOut) {
   const queryClient = useQueryClient();
   const [base, setBase] = useState(() => ({ revision: system.revision, spec: specOf(system.spec) }));
@@ -52,15 +45,11 @@ export function useDesigner(project: string, system: SystemOut) {
   const dirty = !sameSpec(spec, base.spec);
   const agents = useQuery(agentsQuery(browserApi, project));
 
-  /** The newest version of each profile of the project, against which a pinned node is outdated. */
   const latest = useMemo(
     () => new Map((agents.data ?? []).filter((agent) => agent.deleted_at === null).map((agent) => [agent.handle, agent.version])),
     [agents.data],
   );
 
-  // The hub's system, read again (after a save elsewhere, or Load latest), replaces a draft with no change. A rename
-  // from the page's title (nothing else changed) moves a draft with changes onto the new revision, with the new name.
-  // Adjusted while rendering, as React advises for state that follows a prop, rather than in an effect.
   const [seen, setSeen] = useState(system.revision);
   if (system.revision !== seen) {
     setSeen(system.revision);
@@ -130,13 +119,8 @@ export function useDesigner(project: string, system: SystemOut) {
     [project, system.slug, queryClient],
   );
 
-  /** Write the draft as the next revision, against the revision the designer opened on. */
   const saveDraft = useCallback(() => write(history.present, base.revision), [write, history.present, base.revision]);
 
-  /**
-   * Pin `version` of node `id`'s profile: an upgrade, or the version a save of its config just made. A draft with no
-   * other change is saved at once as the next revision; otherwise the pin waits in the draft for Save.
-   */
   const pin = useCallback(
     (id: string, version: number): Promise<boolean> => {
       const clean = !dirty && conflict === null;
@@ -147,7 +131,6 @@ export function useDesigner(project: string, system: SystemOut) {
     [dirty, conflict, history.present, base.revision, change, write],
   );
 
-  /** Drop the draft for the system as the hub holds it now. */
   const loadLatest = useCallback(async () => {
     const held = await queryClient.fetchQuery({ ...systemQuery(browserApi, project, system.slug), staleTime: 0 });
     const next = specOf(held.spec);
@@ -160,7 +143,6 @@ export function useDesigner(project: string, system: SystemOut) {
     setSave({ status: "idle" });
   }, [queryClient, project, system.slug]);
 
-  /** Keep the draft and save it over the revision written meanwhile on the next Save. */
   const keepMine = useCallback(() => {
     if (conflict?.revision == null) return;
     const revision = conflict.revision;

@@ -1,14 +1,9 @@
-"""The rule of a plan run's prompt that says how its agent records a step, and runs the step's verify once.
-
-The verify runs as a job of the worker (``evo-agents worker step KEY verify``, ``evo_agents.worker.verify_jobs``), which
-outlives the agent's turn; ``done`` with the same commands reuses its result while the worktree stays as it is.
-"""
+"""The rule of a plan run prompt that says how its agent records a step, and runs the step verify once."""
 
 from __future__ import annotations
 
 
 def record_rule(key: str, which: str) -> str:
-    """How the agent of a plan run records step ``key`` (KEY: any), its verify run once as a job of the worker."""
     return (
         f"- Record progress only with `evo-agents worker step`: `evo-agents worker step {key} in_progress --repo REPO` "
         f"when you start {which}, and `evo-agents worker step {key} done --repo REPO --evidence TEXT --verify COMMAND` "

@@ -1,16 +1,5 @@
-"""The guard of private names in a member's Claude Code session (core plugin guard, ``docs/guard.md``).
-
-- ``take``, at SessionStart: the hub's policy (GET /v1/guard/policy) kept in ``<hub dir>/guard-policy.json``; a hub
-  without the plugin answers 404 and the file is removed, so nothing is guarded.
-- ``evo-agents hub hook pre-tool-use`` (PreToolUse of Bash): a command that commits, pushes or writes text with ``gh``
-  (``pr``, ``issue``, ``release``, ``api``) to a guarded repo is denied when its text, a file it names for a message
-  or a body, or for a push the commits it sends, holds a private name. The reason names each name as the session
-  wrote it, so the agent rewrites it with a fictional one. For a repo that declares ``language: en`` the command, the
-  files it names and the messages a push sends are denied for Vietnamese diacritics the same way, and what ``gh``
-  writes for a bare ``@handle`` of an agent of the hub, which GitHub would send to the GitHub user of that login. A
-  command the hook cannot read for a repo goes on: the hook guards what it can see and never blocks a session for its
-  own failure.
-"""
+"""The guard of private names in a member's Claude Code session (core plugin guard, docs/guard.md): the policy
+taken at SessionStart and the PreToolUse check of what a Bash command commits, pushes or writes with gh."""
 
 from __future__ import annotations
 
@@ -40,13 +29,11 @@ def policy_path() -> Path:
 
 
 def take(hub: Hub) -> str | None:
-    """Keep the hub's policy on this machine; a line for the session when the hub answered one this release cannot
-    read, else None. A hub that does not answer leaves the policy kept here, which goes on applying."""
     path = policy_path()
     try:
         data = hub.call("GET", paths.GUARD_POLICY)
     except HubError as exc:
-        if exc.status == 404:  # a hub without the guard plugin's route
+        if exc.status == 404:
             path.unlink(missing_ok=True)
         return None
     try:
@@ -62,7 +49,6 @@ def _unquote(value: str) -> str:
 
 
 def _where(command: str, cwd: str) -> str:
-    """The directory the command's git or gh runs in: the last ``cd`` before it, or ``git -C``, from ``cwd``."""
     found = cwd
     for match in CD.finditer(command):
         found = os.path.join(found, os.path.expanduser(_unquote(match["dir"])))
@@ -85,7 +71,6 @@ def _files(command: str, where: str) -> list[str]:
 
 
 def _push_source(rest: str) -> str:
-    """The commit a ``git push`` sends: the source of its first refspec after the remote, else HEAD."""
     try:
         words = [w for w in shlex.split(rest) if not w.startswith("-")]
     except ValueError:
@@ -96,19 +81,18 @@ def _push_source(rest: str) -> str:
 
 
 def check_command(policy: Policy, command: str, cwd: str) -> str | None:
-    """The reason to deny ``command``, or None to let it run."""
     committing, pushing, writing = COMMIT.search(command), PUSH.search(command), GH.search(command)
     if not (committing or pushing or writing):
         return None
     where = _where(command, cwd)
     named = REPO_FLAG.search(command) if writing else None
     url = named["repo"] if named and policy.guards(named["repo"]) else None
-    if url is None and (committing or pushing or not named):  # gh without --repo writes to the checkout's repo
+    if url is None and (committing or pushing or not named):
         url = guard_check.guarded_remote(policy, where)
     if url is None:
         return None
     texts = [command, *_files(command, where)]
-    said = list(texts)  # what the language a repo declares applies to: the command, its files, the messages pushed
+    said = list(texts)
     try:
         if pushing:
             words = pushing["rest"].split()
@@ -128,7 +112,6 @@ def check_command(policy: Policy, command: str, cwd: str) -> str | None:
 
 
 def reason_to_deny(payload: dict) -> str | None:
-    """Why the PreToolUse hook of Bash denies the call ``payload`` names; None lets it run."""
     tool_input = payload.get("tool_input") or {}
     command = tool_input.get("command") if payload.get("tool_name") == "Bash" else None
     policy = guard_check.load(policy_path()) if isinstance(command, str) else None

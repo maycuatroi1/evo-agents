@@ -4,17 +4,10 @@ import { Area, AreaChart, Dot, ReferenceLine, YAxis } from "recharts";
 
 import { type ChartConfig, ChartContainer } from "@/components/ui/chart";
 
-/** The strip's sparkline: 22 px high, the width of its cell. */
 export const SPARKLINE_HEIGHT = 22;
 
 const CONFIG = { value: { label: "value", color: "var(--chart-1)" } } satisfies ChartConfig;
 
-/**
- * A count over time in a metric cell, drawn by Recharts through shadcn's chart (web/DESIGN.md, Charts): the main measure
- * in `chart-1` over a `brand-soft` area, a `chart-grid` baseline at zero and a dot on the latest value. It is drawn for
- * the eye only; the cell names every value in words (`MetricStrip`), so the chart is hidden from assistive technology
- * and takes no focus. Loaded on demand by the strip (`next/dynamic`), so Recharts is not in a page's first load.
- */
 export default function Sparkline({ values }: { values: readonly number[] }) {
   const data = values.map((value, index) => ({ index, value }));
   const last = data.length - 1;

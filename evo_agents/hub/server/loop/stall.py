@@ -1,28 +1,4 @@
-"""Triage and the person, when a work item of the Loop does not get on (plan loop-engine, criterion a7; the report's
-section Triage).
-
-The engine counts a failure of a work item (``rules.failure``): its run failed or was lost for good, stopped on its
-caps, ended without what it was for (an author run with no plan, a plan run with steps not done, a task run with no
-version in review), or a merge request of its plan was reverted. A person cancelling the run cancels the work item. A
-work item that waits for a person for another reason (a review of its SRS version, the settle chat of an open finding
-of level decide, an author's question, a plan run's decision, a merge request held) is ``waiting_human`` and never a
-failure. The first failure queues it again; this module does the rest, in a step of each tick after the engine's:
-
-- the second failure (``watching``, ``triage``): the hub tells the triage thread the work item's last run opened (an
-  author or a plan run that failed has one, ``triage.tell_thread``) about the work item, its failed runs and its chain;
-  a run without one (a task run, a run done without what it was for) gets a thread in the project's triage chat with
-  the project's default agent asked (``triage.asking_thread``). The third hand-out waits for that thread's chat run to
-  end, at most ``model.TRIAGE_WAIT_MINUTES`` (``rules.triaged``); a project whose triage is off has none to wait for.
-- from the third failure on (``waiting_human``, ``loop_decision``): a decision of category loop on the work item's last
-  run, asked of the person that run stands for (the run_as of a task run's agent type, the owner of loop.worker for an
-  author or a plan run), with three options. The hub does the one chosen (``answer_loop``), as it does a release's:
-  ``retry`` queues the work item again with its failures counted from 0, ``drop`` cancels it (``dropped``), ``manual``
-  cancels it and leaves its chain to a person (``manual``).
-
-Each writes its ledger row (``triaged``, ``asked``) and keeps what it did in the work item's detail (``triage``,
-``decision``) with the failure it answers (its count and the work item's attempts), so a tick does it once per
-failure. Nothing here calls a model.
-"""
+"""Triage at a work item's second failure and a decision of a person from its third."""
 
 from __future__ import annotations
 
@@ -60,9 +36,7 @@ OPTIONS = (
     ("drop", "Drop it", "the work item is cancelled; its chain stays as it is"),
     ("manual", "Leave it to a person", "the work item is cancelled and a person does the work by hand"),
 )
-ANSWERED = {"drop": "dropped", "manual": "manual"}  # the reason a cancelling answer leaves
-# The option the hub recommends at the third failure, and why (``decision_asks``): nothing more is spent on a run that
-# keeps failing, and the work is not lost.
+ANSWERED = {"drop": "dropped", "manual": "manual"}
 RECOMMENDED = "manual"
 REASON = (
     "It failed {failures} times: unless its triage thread found and fixed the cause, another run is likely to fail "
@@ -81,14 +55,12 @@ async def _project(conn: AsyncConnection, project_id: int) -> str:
 
 
 async def _failures(conn: AsyncConnection, item_id: int) -> list[dict]:
-    """The details of the work item's ``failed`` ledger rows, oldest first."""
     e = tables.loop_item_events
     query = select(e.c.detail).where(e.c.item_id == item_id, e.c.kind == "failed").order_by(e.c.id)
     return [dict(detail or {}) for (detail,) in await conn.execute(query)]
 
 
 async def last_run(conn: AsyncConnection, item: ItemView) -> int | None:
-    """The newest run of the work item: the newest that goes on from the last run handed out for it."""
     if not item.runs:
         return None
     chains = await run_chains(conn, [max(item.runs)])
@@ -96,7 +68,6 @@ async def last_run(conn: AsyncConnection, item: ItemView) -> int | None:
 
 
 async def _stands_for(conn: AsyncConnection, run_id: int | None, goal_id: int | None) -> int | None:
-    """Who run ``run_id`` stands for (its dispatcher); the goal's owner without a run."""
     if run_id is not None:
         return await conn.scalar(select(tables.runs.c.dispatched_by).where(tables.runs.c.id == run_id))
     from evo_agents.hub.server.loop.runs_of import goal_owner
@@ -130,7 +101,6 @@ def _facts(item: ItemView, view: View, project: str, failed: list[dict]) -> list
 
 
 async def _keep(conn: AsyncConnection, item: ItemView, state: str, reason: str, key: str, kept: dict) -> bool:
-    """Keep ``kept`` as the work item's detail ``key`` while it is still in ``state`` for ``reason``."""
     i = tables.loop_items
     values = {"detail": i.c.detail.op("||")(literal({key: kept}, JSONB)), "updated_at": func.now()}
     query = update(i).where(i.c.id == item.id, i.c.state == state, i.c.reason == reason).values(values)
@@ -143,7 +113,6 @@ async def _ledger(conn: AsyncConnection, item_id: int, kind: str, state: str, re
 
 
 async def _triage(conn: AsyncConnection, project_id: int, project: str, item: ItemView, view: View) -> bool:
-    """The triage of work item ``item`` at its second failure (see the module)."""
     from evo_agents.hub.server.triage.service import (
         threads as triage,  # it reads runs through the routes that import this
     )
@@ -178,7 +147,6 @@ def _options() -> list[dict]:
 
 
 async def _ask(conn: AsyncConnection, project_id: int, project: str, item: ItemView, view: View) -> bool:
-    """The decision of category loop at the work item's third failure (see the module); False without a run."""
     from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
     run_id = await last_run(conn, item)
@@ -215,7 +183,6 @@ async def _ask(conn: AsyncConnection, project_id: int, project: str, item: ItemV
 
 
 def _round(item: ItemView) -> dict:
-    """What tells this failure of the work item from an earlier one with the same count (a retry counts from 0)."""
     return {"failures": item.failures, "attempts": item.attempts}
 
 
@@ -225,8 +192,6 @@ def _due(item: ItemView, key: str) -> bool:
 
 
 async def handle(conn: AsyncConnection, project_id: int, view: View) -> Counter:
-    """Open the triage and ask the decisions the work items of ``view`` are due (see the module), in the tick's
-    transaction: how many of each."""
     report: Counter = Counter()
     project = None
     for item in view.items:
@@ -244,9 +209,6 @@ async def handle(conn: AsyncConnection, project_id: int, view: View) -> Counter:
 
 
 async def answer_loop(conn: AsyncConnection, user, decision_id: int, option: str, text: str | None = None) -> None:
-    """Do what the answer ``option`` of decision ``decision_id`` of category loop chose, for the work item that asked
-    it while it still waits for it; a work item that moved on since takes nothing. A build that waits on the
-    criteria its plan leaves out takes the answer with the words ``text`` (``acceptance_gate.answer``)."""
     if await acceptance_gate.answer(conn, user, decision_id, option, text):
         return
     i = tables.loop_items

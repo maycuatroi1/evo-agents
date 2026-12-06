@@ -1,8 +1,3 @@
-"""The daemon's doctor report (``evo_agents.worker.doctor.report``): what it sends of the doctor's findings (code,
-severity and the detail redacted, nothing else), when (at start, then every ``every`` seconds until the daemon stops),
-and that neither a hub without the route (404) nor a check that raises ends the loop. The hub is a fake object that
-records each body; the examined machine is a function of the test."""
-
 from __future__ import annotations
 
 import asyncio
@@ -24,8 +19,6 @@ def a_report(*findings: doctor.Finding) -> doctor.Report:
 
 
 class FakeHub:
-    """Records each doctor body; answers with ``fail`` (an exception) when set."""
-
     def __init__(self, fail: Exception | None = None):
         self.bodies: list[dict] = []
         self.fail = fail

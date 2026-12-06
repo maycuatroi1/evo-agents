@@ -2,11 +2,9 @@ import type { CheckoutInfo } from "./model";
 
 // The worker page's Checkouts card alone: kept out of model.ts, which the shell and Home share with every page.
 
-/** A checkout as the worker's page lists it: the repository without its project, and where it is when that says more. */
 export type CheckoutRow = CheckoutInfo & { repo: string; where: string | null };
 export type CheckoutGroup = { project: string | null; rows: CheckoutRow[] };
 
-/** The directory every path sits in, when they are single paths and share one; null otherwise. */
 function commonParent(paths: (string | null)[]): string | null {
   if (paths.length < 2) return null;
   let parent: string | null = null;
@@ -22,11 +20,6 @@ function commonParent(paths: (string | null)[]): string | null {
   return parent;
 }
 
-/**
- * Checkouts by project: a heartbeat names them `project/repo`, a name without a slash goes in a group of its own,
- * first. When every path sits in one directory, `base` names it once and a row keeps only the directory's name, and
- * only where it differs from the repository's.
- */
 export function groupCheckouts(checkouts: CheckoutInfo[]): { base: string | null; groups: CheckoutGroup[] } {
   const base = commonParent(checkouts.map((checkout) => checkout.path));
   const groups = new Map<string | null, CheckoutRow[]>();
@@ -47,7 +40,6 @@ export function groupCheckouts(checkouts: CheckoutInfo[]): { base: string | null
   return { base, groups: [...ordered.filter((group) => group.project === null), ...ordered.filter((group) => group.project !== null)] };
 }
 
-/** The first `limit` rows of the groups, in order; each group keeps its whole count in `total`. */
 export function firstCheckouts(groups: CheckoutGroup[], limit: number): (CheckoutGroup & { total: number })[] {
   const shown: (CheckoutGroup & { total: number })[] = [];
   let left = limit;

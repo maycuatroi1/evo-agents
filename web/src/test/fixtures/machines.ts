@@ -1,6 +1,5 @@
 import type { Machine, MachineDetail, Machines, Worker } from "@/components/workers/queries";
 
-/** A machine as GET /v1/machines gives it: healthy and idle, 16 cores, 32 GB of memory, 231 GB of disk. */
 export function machine(overrides: Partial<Machine> = {}): Machine {
   return {
     key: "m-0123456789abcdef",
@@ -21,7 +20,6 @@ export function machine(overrides: Partial<Machine> = {}): Machine {
   };
 }
 
-/** `machines.NEEDS_YOU` of the hub: the states a person acts on. */
 const NEEDS_YOU = ["offline_long", "offline", "no_runs_disk", "held_memory", "not_ready", "disk_low_soon"];
 
 export function machines(list: Machine[], needs: Partial<Machines["needs_you"]> = {}): Machines {
@@ -35,7 +33,6 @@ export function machines(list: Machine[], needs: Partial<Machines["needs_you"]> 
   };
 }
 
-/** A worker on a machine, online and idle. */
 export function machineWorker(overrides: Partial<Worker> = {}): Worker {
   return {
     id: 1,
@@ -76,7 +73,6 @@ export function machineWorker(overrides: Partial<Worker> = {}): Worker {
 
 type Sample = MachineDetail["samples"][number];
 
-/** A bucket of samples as GET /v1/machines/{key} gives it, `minutesAgo` before 2026-12-01T10:00Z. */
 export function machineSample(minutesAgo: number, overrides: Partial<Sample> = {}): Sample {
   return {
     at: new Date(Date.parse("2026-12-01T10:00:00Z") - minutesAgo * 60_000).toISOString(),
@@ -94,10 +90,6 @@ export function machineSample(minutesAgo: number, overrides: Partial<Sample> = {
   };
 }
 
-/**
- * One machine as GET /v1/machines/{key} gives it over 24 hours: `machine()` with its workers, samples every 5 minutes
- * and a heartbeat whose 96 bars all received, the last minute at 10:00.
- */
 export function machineDetail(overrides: Partial<MachineDetail> = {}): MachineDetail {
   const until = Date.parse("2026-12-01T10:01:00Z");
   const since = until - 24 * 3_600_000;

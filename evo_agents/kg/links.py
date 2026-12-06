@@ -1,32 +1,4 @@
-"""Edges the graph may lack, guessed by a graph model and only ever proposed (model M3, ``evo-agents kg links``).
-
-The model is a knowledge graph embedding, DistMult (Yang et al., 2015): each node and each relation is a vector, and
-an edge (h, r, t) is likely when the sum of their elementwise product is high. It trains on CPU with numpy alone (the
-``links`` extra) on the ``parsed`` edges of one build, which a source states, never on ``resolved`` ones, which matched
-a name and can be wrong. Negatives are the true edge with its head or its tail swapped for another node of the same
-kind, weighed by how likely the model finds them (self-adversarial sampling). RotatE (Sun et al., 2019), each node a
-vector of complex numbers and each relation a rotation of them, is the other model ``--model`` takes: on the graphs of
-bench/results/m3-links.json it reached the same precision with lower recall and AUC, in about twice the time.
-
-What it scores (``candidates``), each a ``Candidate`` with the reason it came up:
-
-- ``ambiguous``: a name of an item that matched several nodes, or a ``resolved`` edge whose target shares its name
-  with nodes of its kind: every such node is a candidate target of the same relation;
-- ``dangling``: a name of an item that matched nothing: the files with its base name and the symbols with its last
-  part are candidates (``mentions``);
-- ``doc``: a Document and the DOC_TOP code files of its repo the model ranks highest that it has no edge to
-  (``mentions``), only when asked (``--docs``): no name backs them, no hidden edge measures them, and on the
-  evo-agents graph the 427 it proposed included test fakes and migrations a reader would not tie to the document;
-- ``test``: a test file with no edge to the code file of its stem (``verifies``).
-
-A candidate is proposed when its probability (the sigmoid of its score) reaches the threshold an evaluation chose
-for a precision (``evaluate``): one in ten parsed edges is hidden from training, another share chooses the threshold,
-and each hidden edge is paired with one false edge whose target is a node of its kind, of the same name when there is
-one. A name with several candidates proposes its best only, and only when it leads the next by MARGIN.
-
-Nothing here writes to a graph. ``evo-agents kg links propose`` lists the proposals; with ``--hub`` it sends each to
-the hub as a proposal (the MCP tool ``kg_propose``), which changes nothing until a writer or the Curator accepts it.
-"""
+"""Edges the graph may lack, guessed by a knowledge graph embedding (``evo-agents kg links``) and only ever proposed."""
 
 from __future__ import annotations
 
@@ -42,23 +14,23 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from evo_agents.kg.snapshot.core import SnapshotView
 
-MODELS = ("distmult", "rotate")  # the first is the default
-DIM = 64  # complex dimensions of RotatE, real ones of DistMult
-GAMMA = 6.0  # RotatE's margin
+MODELS = ("distmult", "rotate")
+DIM = 64
+GAMMA = 6.0
 EPOCHS = 20
 BATCH = 1024
-NEGATIVES = 16  # negatives per positive in training
+NEGATIVES = 16
 LR = 0.02
-ADV = 1.0  # temperature of self-adversarial sampling
-L2 = 1e-6  # DistMult's weight decay
+ADV = 1.0
+L2 = 1e-6
 SEED = 20261103
-HIDE = 0.10  # parsed edges hidden for the test
-CHOOSE = 0.05  # parsed edges hidden to choose the threshold
-PRECISION = 0.85  # the precision the threshold is chosen for on its share: a margin over the 0.8 the test must reach
-MARGIN = 0.1  # how far a name's best candidate leads its next to be proposed
-MAX_TRAIN = 600_000  # parsed edges a model trains on at most (a sample past it, by the seed)
-MAX_PER_NAME = 25  # candidate targets of one name
-DOC_TOP = 3  # code files a document is scored against, the model's best it has no edge to
+HIDE = 0.10
+CHOOSE = 0.05
+PRECISION = 0.85
+MARGIN = 0.1
+MAX_TRAIN = 600_000
+MAX_PER_NAME = 25
+DOC_TOP = 3
 TEST_NAME = re.compile(r"(^|/)(test_(?P<a>[^/]+)\.py|(?P<b>[^/]+)_test\.(py|go)|(?P<c>[^/]+)\.(test|spec)\.[jt]sx?)$")
 CODE_KINDS = ("File",)
 DOC_KINDS = ("Document",)
@@ -76,14 +48,8 @@ def _numpy():
     return np
 
 
-# -- the graph -------------------------------------------------------------------------------------------------------
-
-
 @dataclass
 class LinkGraph:
-    """The live nodes and edges of one build, by index: each node's id, kind, name and path; the ``parsed`` edges the
-    model learns from (h, r, t); and every edge of any status, as (h, t) pairs and as (h, r) -> {t}."""
-
     ids: list[str] = field(default_factory=list)
     kinds: list[str] = field(default_factory=list)
     names: list[str] = field(default_factory=list)
@@ -131,10 +97,8 @@ class LinkGraph:
 
 
 def read(view: SnapshotView) -> LinkGraph:
-    """The live nodes and edges of a build the view's reader sees (``SnapshotView.sees``), nodes by id and edges by
-    (src, rel, dst); ``b`` is the view's one build."""
     g = LinkGraph()
-    for n in view.snap.nodes:  # by id
+    for n in view.snap.nodes:
         if view.sees(n):
             path = view.read(n)["props"].get("path")
             g.add_node(n["id"], n["kind"], n["name"], path if isinstance(path, str) else None)
@@ -144,12 +108,7 @@ def read(view: SnapshotView) -> LinkGraph:
     return g
 
 
-# -- the model -------------------------------------------------------------------------------------------------------
-
-
 class Model:
-    """RotatE or DistMult over the nodes and relations of one LinkGraph, trained with Adam on numpy arrays."""
-
     def __init__(self, kind: str, nodes: int, rels: int, dim: int = DIM, seed: int = SEED, gamma: float = GAMMA):
         if kind not in MODELS:
             raise LinksError(f"unknown model {kind!r}: one of {', '.join(MODELS)}")
@@ -170,7 +129,6 @@ class Model:
         self._v = {k: np.zeros_like(v) for k, v in self.params.items()}
         self._step = 0
 
-    # scores and their gradients, for arrays of indices of one shape
     def score(self, h, r, t):
         return self._score(h, r, t)[0]
 
@@ -188,14 +146,13 @@ class Model:
         return self.gamma - mod.sum(-1), (cos, sin, hre, him, are, aim, dre, dim_, mod)
 
     def _grads(self, h, r, t, coef, cache) -> dict[str, list]:
-        """Gradients of sum(coef * score) by parameter, as (indices, rows) to add."""
         c = coef[..., None]
         if self.kind == "distmult":
             eh, er, et = cache
             return {"e": [(h, c * er * et), (t, c * eh * er)], "r": [(r, c * eh * et)]}
         cos, sin, hre, him, are, aim, dre, dim_, mod = cache
-        ure, uim = dre / mod, dim_ / mod  # d|d|/d(dre, dim)
-        g_are, g_aim = -c * ure, -c * uim  # d score / d a
+        ure, uim = dre / mod, dim_ / mod
+        g_are, g_aim = -c * ure, -c * uim
         return {
             "re": [(h, g_are * cos + g_aim * sin), (t, c * ure)],
             "im": [(h, -g_are * sin + g_aim * cos), (t, c * uim)],
@@ -212,7 +169,7 @@ class Model:
             uniq, inv = np.unique(idx, return_inverse=True)
             g = np.zeros((len(uniq), rows.shape[1]))
             np.add.at(g, inv, rows)
-            g = -g  # ascend the log-likelihood
+            g = -g
             if self.kind == "distmult":
                 g += L2 * self.params[name][uniq]
             m, v = self._m[name], self._v[name]
@@ -234,8 +191,6 @@ class Model:
         seed: int = SEED,
         deadline: float | None = None,
     ) -> dict:
-        """Train on ``triples`` (an (n, 3) int array); a negative swaps the head or the tail for a node of its kind.
-        Stops at ``deadline`` (time.monotonic) when given. Returns how it went."""
         np = _numpy()
         rng = np.random.default_rng(seed)
         kind_of = {k: i for i, k in enumerate(sorted(set(kinds)))}
@@ -261,7 +216,7 @@ class Model:
                 sig_p, sig_n = _sigmoid(ps), _sigmoid(ns)
                 total += float(-(np.log(sig_p + 1e-12)).sum() - (weight * np.log(1 - sig_n + 1e-12)).sum(1).sum())
                 count += len(part)
-                grads = self._grads(h, r, t, 1 - sig_p, pc)  # d log sig(s) / d s
+                grads = self._grads(h, r, t, 1 - sig_p, pc)
                 for name, rows in self._grads(nh, nr, nt, -weight * sig_n, nc).items():
                     grads[name] = grads[name] + rows
                 self._adam(grads, lr)
@@ -282,7 +237,6 @@ def _sigmoid(x):
 
 
 def _same_kind(rng, pools, kinds, k: int):
-    """For each kind of ``kinds``, k nodes drawn from the pool of that kind."""
     np = _numpy()
     out = np.empty((len(kinds), k), dtype=np.int64)
     for kind in np.unique(kinds):
@@ -292,13 +246,7 @@ def _same_kind(rng, pools, kinds, k: int):
     return out
 
 
-# -- evaluation: hidden edges and the threshold ---------------------------------------------------------------------
-
-
 def split(g: LinkGraph, seed: int = SEED, hide: float = HIDE, choose: float = CHOOSE):
-    """The parsed edges in three: to train on, to choose the threshold by, and hidden for the test. A hidden edge
-    whose head or tail would be left with no training edge stays in training (the model cannot place a node it never
-    saw), so the parts are of about ``hide`` and ``choose``."""
     np = _numpy()
     rng = np.random.default_rng(seed)
     triples = np.array(g.parsed, dtype=np.int64).reshape(-1, 3)
@@ -318,9 +266,6 @@ def split(g: LinkGraph, seed: int = SEED, hide: float = HIDE, choose: float = CH
 
 
 def false_edges(g: LinkGraph, edges, seed: int = SEED):
-    """One false edge per edge of ``edges``: the same head and relation, a tail of the true tail's kind that no edge
-    of the graph links from the head by that relation, of the true tail's name when such a node exists (as an
-    ambiguous name would offer), else any. Returns the array and how many share the true tail's name."""
     np = _numpy()
     rng = np.random.default_rng(seed + 1)
     by_kind = {k: np.array(v) for k, v in g.by_kind().items()}
@@ -349,8 +294,6 @@ def false_edges(g: LinkGraph, edges, seed: int = SEED):
 
 
 def threshold_for(pos, neg, precision: float = PRECISION) -> float | None:
-    """The lowest probability at which the edges at or above it reach ``precision`` (true ones over all), None when
-    no threshold does."""
     np = _numpy()
     scores = np.concatenate([pos, neg])
     truth = np.concatenate([np.ones(len(pos)), np.zeros(len(neg))])
@@ -367,7 +310,6 @@ def threshold_for(pos, neg, precision: float = PRECISION) -> float | None:
 
 
 def at(pos, neg, threshold: float | None) -> dict:
-    """Precision, recall and counts at ``threshold``, and the area under the ROC curve."""
     auc = _auc(pos, neg)
     if threshold is None:
         return {"precision": None, "recall": 0.0, "proposed": 0, "true": 0, "auc": auc}
@@ -401,8 +343,6 @@ def evaluate(
     max_train: int = MAX_TRAIN,
     deadline: float | None = None,
 ) -> tuple[Model, dict]:
-    """Train on the parsed edges but the hidden ones, choose the threshold on one share of them for ``precision``,
-    and score the other share (``split``); the model and the numbers."""
     np = _numpy()
     train, chosen, test = split(g, seed)
     if len(train) > max_train:
@@ -439,14 +379,8 @@ def evaluate(
     }
 
 
-# -- candidates and proposals ---------------------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Candidate:
-    """An edge to score: (src, rel, dst) by id, why it came up, and the name or path it is for (one group of rivals
-    per (src, rel, name))."""
-
     src: str
     rel: str
     dst: str
@@ -481,7 +415,6 @@ def _lang(path: str | None) -> str:
 
 
 def _path(g: LinkGraph, i: int) -> str | None:
-    """A node's path, or for a symbol the path its id names (``repo:path::name``)."""
     if g.paths[i]:
         return g.paths[i]
     nid = g.ids[i]
@@ -489,8 +422,6 @@ def _path(g: LinkGraph, i: int) -> str | None:
 
 
 def _plausible(g: LinkGraph, h: int, rel: str, t: int) -> bool:
-    """Whether a candidate is worth a reviewer's time: a test is a target only of a test, and a call stays within
-    one language. The graph model scores central nodes high whatever their kind, so it cannot tell these apart."""
     src, dst = _path(g, h), _path(g, t)
     if _is_test(dst) and not _is_test(src):
         return False
@@ -498,9 +429,6 @@ def _plausible(g: LinkGraph, h: int, rel: str, t: int) -> bool:
 
 
 class _Names:
-    """The nodes of a LinkGraph by base name (files and documents), by name and last name part (symbols), by stem
-    (code files that are not tests)."""
-
     def __init__(self, g: LinkGraph):
         self.base: dict[str, list[int]] = defaultdict(list)
         self.symbol: dict[str, list[int]] = defaultdict(list)
@@ -529,11 +457,10 @@ class _Names:
         return found[:MAX_PER_NAME]
 
 
-Pair = tuple[int, str, int, str, str]  # head, relation, tail, why, the name that suggests it
+Pair = tuple[int, str, int, str, str]
 
 
 def _review_pairs(g: LinkGraph, names: _Names, review: list[dict]) -> Iterator[Pair]:
-    """The targets the samples of ``dangling_mention`` and ``ambiguous_match`` review items name."""
     for item in review:
         rule = item.get("rule")
         if rule not in ("dangling_mention", "ambiguous_match"):
@@ -549,7 +476,6 @@ def _review_pairs(g: LinkGraph, names: _Names, review: list[dict]) -> Iterator[P
 
 
 def _rival_pairs(g: LinkGraph) -> Iterator[Pair]:
-    """For each resolved edge to a symbol, the other symbols of its name, when a few share it."""
     by_kind_name: dict[tuple[str, str], list[int]] = defaultdict(list)
     for i, (kind, name) in enumerate(zip(g.kinds, g.names, strict=True)):
         if kind == "Symbol" and name:
@@ -562,7 +488,6 @@ def _rival_pairs(g: LinkGraph) -> Iterator[Pair]:
 
 
 def _test_pairs(g: LinkGraph, names: _Names) -> Iterator[Pair]:
-    """Each test file to the code files of its stem it has no edge to."""
     for h, kind in enumerate(g.kinds):
         stem = _test_stem(g.paths[h]) if kind == "File" else None
         if not stem:
@@ -580,10 +505,6 @@ def candidates(
     docs: bool = False,
     tests: bool = True,
 ):
-    """The candidate edges of the graph (see the module): of the review items ``review`` (``dangling_mention`` and
-    ``ambiguous_match``, as ``evo-agents hub kg review --json`` lists them, or as a build with clusters stores them),
-    of resolved edges to a name several nodes share, of documents to code files (with ``docs`` and ``model``, which
-    picks them; off by default, as no hidden edge measures them) and of tests to code files."""
     names = _Names(g)
     out: list[Candidate] = []
     seen: set[tuple[str, str, str]] = set()
@@ -594,7 +515,7 @@ def candidates(
             return
         r = g.rel_index.get(rel)
         if r is not None and t in g.known.get((h, r), ()):
-            return  # the graph has it
+            return
         seen.add(key)
         out.append(Candidate(g.ids[h], rel, g.ids[t], why, name))
 
@@ -612,13 +533,10 @@ def candidates(
 
 
 def repo_of(nid: str) -> str:
-    """The repo a node id names first (``repo:file:path``, ``repo:path::name``); bench graphs hold one repo."""
     return nid.split(":", 1)[0]
 
 
 def _doc_targets(g: LinkGraph, model: Model) -> list[tuple[int, int]]:
-    """For each Document, the DOC_TOP code files of its repo the model scores highest by ``mentions`` among those
-    it has no edge to: what the document most likely speaks of without naming."""
     np = _numpy()
     r = g.rel_index["mentions"]
     files: dict[str, list[int]] = defaultdict(list)
@@ -644,7 +562,6 @@ def _doc_targets(g: LinkGraph, model: Model) -> list[tuple[int, int]]:
 
 
 def score(model: Model, g: LinkGraph, found: list[Candidate]):
-    """Each candidate's probability, in order."""
     np = _numpy()
     keep = [c for c in found if c.rel in g.rel_index]
     if not keep:
@@ -656,8 +573,6 @@ def score(model: Model, g: LinkGraph, found: list[Candidate]):
 
 
 def proposals(scored: list[tuple[Candidate, float]], threshold: float, margin: float = MARGIN) -> list[dict]:
-    """Of each group of rivals (one source, relation and name), the best candidate, when it reaches ``threshold``
-    and leads the next by ``margin``; as decisions the hub takes (kind link), best first."""
     groups: dict[tuple[str, str, str], list[tuple[Candidate, float]]] = defaultdict(list)
     for c, p in scored:
         groups[(c.src, c.rel, c.name)].append((c, p))

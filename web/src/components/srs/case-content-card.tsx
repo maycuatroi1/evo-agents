@@ -13,7 +13,6 @@ import { Rule, StepsTable, useCodes } from "./item-body";
 import { itemHref } from "./links";
 import { StepCard } from "./step-card";
 
-/** The Activity Flow and the business rules, folded under one line that counts them and says when they changed. */
 function StepsAndRules({ view }: { view: CaseView }) {
   const t = useTranslations("srs.caseReview.content");
   const shown = shownCase(view)!;
@@ -49,11 +48,6 @@ function StepsAndRules({ view }: { view: CaseView }) {
   );
 }
 
-/**
- * Step 1, what the use case says: its fields in plain words (who uses it, what they want, the context, when it starts,
- * what is needed first, when it is done), each change of this version marked word by word, then its steps and business
- * rules folded under one line. A use case new in this version, or one it drops, says so once instead.
- */
 export function CaseContentCard({ view }: { view: CaseView }) {
   const t = useTranslations("srs.caseReview");
   const shown = shownCase(view)!;

@@ -11,19 +11,16 @@ from evo_agents.hub.tables import core as tables
 
 
 async def count(conn: AsyncConnection, claim_id: int) -> int:
-    """How many pieces of evidence claim ``claim_id`` holds, withdrawn ones included."""
     e = tables.canvas.evidence
     return int(await conn.scalar(select(func.count()).select_from(e).where(e.c.claim_id == claim_id)) or 0)
 
 
 async def add(conn: AsyncConnection, values: dict) -> int:
-    """Keep a piece of evidence of the columns ``values``; its id."""
     e = tables.canvas.evidence
     return int(await conn.scalar(insert(e).values(**values).returning(e.c.id)) or 0)
 
 
 async def lock(conn: AsyncConnection, claim_id: int, evidence_id: int) -> None:
-    """Take the row lock of evidence ``evidence_id`` of claim ``claim_id``, when it has one."""
     e = tables.canvas.evidence
     await conn.execute(select(e.c.id).where(e.c.id == evidence_id, e.c.claim_id == claim_id).with_for_update())
 

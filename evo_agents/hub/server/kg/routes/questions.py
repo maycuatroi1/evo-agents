@@ -1,19 +1,4 @@
-"""The run that writes a project's starter questions before its kg_init run measures them (plan kg-upload-archive,
-criterion a6); ``evo_agents.hub.kg.runs.questions`` holds the rules without the database.
-
-- ``phase``, called by a kg_init run still ``queued`` (``evo_agents.hub.server.kg.routes.init``): when the project needs
-  questions (``kg_questions.needs_questions``), count what the agents' sink reads of the latest graph; with a document
-  to read, queue a review run with lens kg_questions on the project's default agent pool under the kg_init run's caps,
-  and wait for it to end, or for ``kg_questions.WAIT``; with none, skip it and say why in the kg_init run's notes. What
-  the questions run was asked and did is ``body["questions"]`` of the kg_init run, which ``hub kg init --status``
-  shows; ``questions_run_id`` names the review run.
-- POST /v1/kg/{project}/init/{run_id}/questions (``evo-agents hub kg init --questions FILE``): the agent of the
-  questions run, or a writer, sends the questions. The hub checks every answer against the graph as the agents' sink
-  reads it (``kg_questions.check``) and keeps them as the next version of the project's eval set; 422 with the problems,
-  none of which names an item, otherwise.
-
-Logs name the project and the runs, and count; never an item, a path or a question.
-"""
+"""The run that writes a project's starter questions before its kg_init run measures them."""
 
 from __future__ import annotations
 
@@ -32,9 +17,6 @@ from evo_agents.hub.server.security import CurrentUser
 log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})
-
-
-# The route
 
 
 @router.post(

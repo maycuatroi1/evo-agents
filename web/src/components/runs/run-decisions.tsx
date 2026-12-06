@@ -24,13 +24,6 @@ import {
 } from "./queries";
 import { runDecisionsQuery } from "./decision-queries";
 
-/**
- * A plan run's open decisions on its page, at the top of the side column (above the log below the xl breakpoint): the
- * kit's DecisionCard, the same as the Inbox's sheet, with the answer form for the run's owner and the question, context
- * and options for anyone else. The open decisions are read every 5 seconds while the run is active. A decision answered
- * here, or found answered when the hub refused an answer with 409, stays with its answer until the visitor leaves, so the
- * answer and where it went remain on screen after the run moves on. `onTakeOver` shows the page's Terminal tab.
- */
 export function RunDecisions({
   run,
   owner,
@@ -58,14 +51,11 @@ export function RunDecisions({
 
   const kept = new Set(settledHere.map((decision) => decision.id));
   const open = active ? (decisions.data?.decisions ?? []).filter((decision) => !kept.has(decision.id)) : [];
-  // In the order the agent asked them; those answered here after them.
   const shown = [...[...open].sort((a, b) => a.id - b.id), ...settledHere];
   if (shown.length === 0 && !(active && waitingState)) return null;
 
   const since = run.state === "waiting" ? run.waiting_since : run.state === "parked" ? run.parked_at : null;
   const when = since ? format.dateTime(new Date(since), { dateStyle: "medium", timeStyle: "short" }) : "none";
-  // A run whose every open decision is a wait asks nobody anything: no amber count, no link to the Inbox, and a note
-  // that it holds no worker and goes on by itself (web/DESIGN.md, The wait panel).
   const waits = onlyWaits(open);
   const asks = open.filter((decision) => !isWait(decision));
   const why = waits
@@ -124,7 +114,6 @@ export function RunDecisions({
           ))}
         </ol>
       ) : decisions.isSuccess ? null : (
-        // Read again every 5 seconds; a decision answered meanwhile leaves the list empty, and the note above suffices.
         <p className="text-sm text-muted-foreground" data-testid="run-decisions-loading">
           {decisions.isError ? t("failed") : t("loading")}
         </p>
@@ -133,11 +122,6 @@ export function RunDecisions({
   );
 }
 
-/**
- * One decision of the column: as the run's open decisions list it, and once answered here (or found answered after a
- * 409), as the hub holds it now, so whether the agent got the answer shows when it does. One component either way, so
- * the card keeps its place.
- */
 function LiveDecision({
   decision,
   settledHere,
@@ -165,19 +149,11 @@ function LiveDecision({
 }
 
 export type ChatDecisions = {
-  /** The decisions of the chat's runs, in the order asked. */
   list: Decision[];
-  /** How many of them wait for an answer. */
   open: number;
-  /** A decision as an answer here (or a 409) left it, until the list says it is no longer open. */
   keep: (decision: Decision) => void;
 };
 
-/**
- * The decisions of an author run's chat (docs/workers.md, The chat of an author run): those of the run and of each run
- * the chat goes over (a parked run and the run that resumes it), read as often as the chat while it has not ended. The
- * answers are the decisions' own: the chat leaves them out of its messages.
- */
 export function useChatDecisions(run: Pick<Run, "id" | "project">, chat: RunChat | undefined): ChatDecisions {
   const ids = useMemo(() => [...new Set([run.id, ...(chat ? [chat.run_id, ...chat.messages.map((message) => message.run_id)] : [])])].sort((a, b) => a - b), [run.id, chat]);
   const live = chat !== undefined && chat.status !== "ended";
@@ -193,12 +169,6 @@ export function useChatDecisions(run: Pick<Run, "id" | "project">, chat: RunChat
   return { list, open: list.filter((decision) => decision.state === "open").length, keep };
 }
 
-/**
- * One decision in an author run's chat, under the agent's message that ended the turn which asked it: the kit's
- * DecisionCard as a plan run's side column shows it, the answer form for the run's owner (the agent's pick chosen) and
- * the question, context and options for anyone else; once answered, the compact block with the answer. Its anchor is
- * what the trace's "Asked you" opens.
- */
 export function ChatDecision({ decision, onSettled }: { decision: Decision; onSettled: (decision: Decision) => void }) {
   return (
     <div

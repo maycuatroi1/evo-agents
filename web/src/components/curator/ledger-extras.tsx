@@ -10,12 +10,6 @@ import { releaseOf, replayOf } from "./ledger-model";
 import type { LedgerLine } from "./queries";
 import { verdictOf } from "./replay-model";
 
-/**
- * The parts of a ledger line the Curator's replays added (ledger.tsx): the verdict of the replays a merge of the hub
- * rests on, or that an outcome kept beside its figures, as arm b against arm a on the holdout tasks; and a skill
- * release, which global skill the hub published from the merge and which version stays, or published again.
- */
-
 export function LineReplay({ line }: { line: LedgerLine }) {
   const t = useTranslations("curator.ledger.replay");
   const format = useInsightFormat();

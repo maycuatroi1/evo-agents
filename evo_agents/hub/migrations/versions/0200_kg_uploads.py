@@ -1,24 +1,4 @@
-"""Archives a writer uploads as sources of a project's graph.
-
-Revision ID: 0200
-Revises: 0199
-Create Date: 2026-11-04
-
-kg_uploads is new (plan kg-upload-archive, step 1): one row for each archive (.zip, .tar, .tar.gz, .tgz) a writer sends
-with ``evo-agents hub kg upload`` (``evo_agents.hub.server.kg_uploads``). The bytes go to the blob store as an S3
-multipart upload under ``object_key``; the row holds the project, the source the archive becomes, its label (by names,
-as the hub stores a pushed run's), who sent it, its name, size, SHA-256 and part size, the store's multipart id while
-parts are coming, and its state: uploading, extracting once every part is in, then extracted or failed. ``report`` is
-what reading it found (files read, files skipped by reason) and ``build_id`` the build that follows. One upload of the
-same archive (project, sender, SHA-256, source) is in flight at a time (``kg_uploads_resume_key``), so a second call
-resumes the first. The table starts empty. No other table changes.
-
-The states below are copies of ``evo_agents.hub.tables_kg.UPLOAD_STATES`` as of this revision, never imports, so a later
-change to them takes a new revision.
-
-Going back drops the table. The archives it named stay in the blob store under ``kg-archives/``; the cleanup job aborts
-their unfinished multipart uploads.
-"""
+"""Archives a writer uploads as sources of a project's graph."""
 
 import sqlalchemy as sa
 from alembic import op

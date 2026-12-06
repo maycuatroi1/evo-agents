@@ -1,28 +1,5 @@
-"""Audit log of one project: one JSON line per source sync and per build, appended to
-``<kg home>/<project>/audit.jsonl``, a file of mode 0600 in the 0700 project directory.
-
-A line holds identifiers, times, counts and versions, never item content, titles, URIs or error text: the
-audit log says what ran, when and how it ended, the corpus log what it read. The shape is flat, close to an
-OpenLineage RunEvent, and stable: keys keep their meaning, and a key that does not apply is null. ``v`` is the
-shape version::
-
-    sync   v, event="sync", run_id, project, source, status, started_at, finished_at, trigger, evo_agents,
-           connector, connector_version, items, tombstones, removals, rejected, errors, issues, held, redactions
-    build  v, event="build", build_id, project, status, started_at, finished_at, trigger, evo_agents,
-           content_hash, items, units, nodes, edges, errors, issues, verified, rebuilt_from, exception
-    prune  v, event="prune", project, started_at, finished_at, trigger, evo_agents, periods, logs, log_bytes,
-           rewritten, dropped, blobs, blob_bytes, runs, history, builds, memo, size_before, size_after
-           (what a pass of the retention of a kg home deleted, by count and bytes; written before the hub held it)
-
-``status`` is ok or failed. ``trigger`` is schedule when EVO_KG_TRIGGER=schedule, which the LaunchAgent sets,
-and manual otherwise. ``errors`` and ``issues`` are counts; ``held`` counts the removals a guard held back.
-``redactions`` maps the id of each item the connector redacted secrets from (the git connector does,
-``evo_agents.kg.redact``) to the number of each kind it replaced, ``{"repo:file:compose.yml": {"password": 2}}``,
-and is empty when it replaced none: the only place a line names an item, and never with a value.
-A build that failed before writing has a null build_id and content_hash; one that raised names the
-exception type in ``exception``; ``verified`` is null unless the build was verified. Appending never fails
-the run it records: an OSError becomes a warning on stderr.
-"""
+"""The audit log of a project: one flat JSON line per source sync, build and prune, holding ids, times, counts and
+versions, never item content."""
 
 from __future__ import annotations
 
@@ -51,7 +28,6 @@ def trigger() -> str:
 
 
 def append(root: Path, line: dict) -> None:
-    """Append one line to the audit log under the project directory ``root`` with a single write."""
     path = audit_path(root)
     data = (json.dumps(line, ensure_ascii=False) + "\n").encode("utf-8")
     try:
@@ -103,7 +79,6 @@ def record_sync(
 
 
 def record_build(root: Path, report: BuildReport, *, started: str, finished: str, exception: str | None = None) -> None:
-    # Per-source counts are complete, where report.issues keeps only the first 50 messages.
     sources = report.coverage.get("sources", [])
     append(
         root,
@@ -125,7 +100,7 @@ def record_build(root: Path, report: BuildReport, *, started: str, finished: str
             "errors": len(report.errors),
             "issues": sum(s["issues"] for s in sources),
             "verified": None if report.verify is None else bool(report.verify.get("match")),
-            "rebuilt_from": None,  # the older store schema a build replaced, when builds wrote a graph file
+            "rebuilt_from": None,
             "exception": exception,
         },
     )

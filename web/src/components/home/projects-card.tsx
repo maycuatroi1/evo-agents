@@ -15,14 +15,6 @@ import { NEW_PROJECT_HREF } from "@/lib/kg/routes";
 import type { OverviewProject } from "./model";
 import { CARD_LINK, CountPill, HomeCard } from "./parts";
 
-/**
- * Home's Projects card: each project of the visitor's grants, their role, its active plans and repos, its open
- * decisions, and where its Curator stands: running, on duty, idle or paused, and the proposals that wait for an answer.
- * Its action, New project from data, makes a project from an uploaded archive; the hub says there whether the visitor
- * may create one (a hub admin, or an unused register right).
- */
-
-/** The Curator of a project in one line: its state's icon and word, then what waits, each a link to its page. */
 function CuratorLine({ project }: { project: OverviewProject }) {
   const t = useTranslations("home.projects");
   const text = useStatusText("curator");

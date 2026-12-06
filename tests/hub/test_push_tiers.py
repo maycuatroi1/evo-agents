@@ -1,13 +1,3 @@
-"""The tiers of notifications and the quiet hours of members (plan hub-mobile-phase-0, criterion a3): which
-notifications are pushed by default (a decision asked of the member, a run_failed of a run they dispatched, a release
-that went wrong, merge_paused) and which are brief, a kind added later included; a tier the member chose for a kind,
-which holds for every notification of it; the settings that read and set them, with the quiet hours, the time zone
-(the hub's web time zone until the member chooses one) and the time of the summary push; quiet hours that hold a push
-until they end, a decision's too, whenever its run parks; and the Inbox and the bell, which get every
-notification whatever its tier.
-
-The push service is the fake of tests/hub/test_push.py."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -80,7 +70,6 @@ def project_id(db) -> int:
 
 
 def notified(client, **fields) -> int:
-    """A notification stored through ``NOTIFIER.notify``, as the hub's own senders store theirs; its id."""
 
     async def store():
         async with client.app.state.engine.begin() as conn:
@@ -90,7 +79,6 @@ def notified(client, **fields) -> int:
 
 
 def pushes_of(db) -> dict[str, list[str]]:
-    """The title of each notification and the states of its deliveries to devices."""
     query = (
         select(STORED.c.title, DELIVERIES.c.state)
         .join_from(DELIVERIES, STORED, STORED.c.id == DELIVERIES.c.notification_id)
@@ -104,7 +92,6 @@ def pushes_of(db) -> dict[str, list[str]]:
 
 
 def device_rows(db) -> list[tuple]:
-    """(state, attempts, seconds until next_at, last_error) of each delivery to a device, oldest first."""
     wait = extract("epoch", DELIVERIES.c.next_at - func.now())
     query = (
         select(DELIVERIES.c.state, DELIVERIES.c.attempts, wait, DELIVERIES.c.last_error)
@@ -115,7 +102,6 @@ def device_rows(db) -> list[tuple]:
 
 
 def due_now(db) -> None:
-    """Time passes: every pending delivery to a device is due."""
     sql(db, update(DELIVERIES).values(next_at=func.now()).where(DELIVERIES.c.device_id.is_not(None)))
 
 
@@ -124,27 +110,21 @@ def hhmm(moment: datetime) -> str:
 
 
 def quiet_now(client, headers, *, zone: str = "UTC", offset: timedelta = timedelta(0), ends_in: float = 3) -> None:
-    """Quiet hours from an hour ago until ``ends_in`` hours from now, in ``zone`` (``offset`` ahead of UTC now)."""
     local = datetime.now(UTC) + offset
     hours = {"start": hhmm(local - timedelta(hours=1)), "end": hhmm(local + timedelta(hours=ends_in))}
     chosen(client, headers, quiet_hours=hours, time_zone=zone)
 
 
 def quiet_later(client, headers) -> None:
-    """Quiet hours that start in five hours, in UTC: now is outside them."""
     now = datetime.now(UTC)
     hours = {"start": hhmm(now + timedelta(hours=5)), "end": hhmm(now + timedelta(hours=6))}
     chosen(client, headers, quiet_hours=hours, time_zone="UTC")
-
-
-# The settings
 
 
 def test_settings_show_every_kind_with_the_hubs_tier_no_quiet_hours_and_the_hubs_time_zone(client, hub):
     shown = settings(client, hub["owner"])
     assert {"kind": "run_outputs", "on": True} in shown["notices"] and shown["hide_details"] is False
     tiers = tiers_of(shown)
-    # the hub's kinds, then those the core plugins installed here contribute
     assert list(tiers)[: len(runs.NOTICE_KINDS) + 2] == ["decision", "proposal", *runs.NOTICE_KINDS]
     assert list(tiers) == list(push_tiers.all_kinds())
     assert {kind for kind, (tier, _) in tiers.items() if tier == INTERRUPT} == DEFAULT_INTERRUPTS
@@ -242,9 +222,6 @@ def test_a_put_of_no_setting_or_a_wrong_one_gets_422_and_changes_nothing(client,
     assert settings(client, hub["owner"]) == before
 
 
-# What is pushed
-
-
 def test_the_hubs_tiers_push_a_decision_asked_of_the_member_their_failed_run_a_failed_release_and_merge_paused(
     client, hub, hub_db, service
 ):
@@ -302,7 +279,6 @@ def test_a_tier_the_member_chose_holds_for_every_notification_of_its_kind_and_th
     deliver(client)
     assert set(pushes_of(hub_db)) == {"Plan done", "A copy of the question"}
     counted = client.get("/v1/me/notifications/count", headers=hub["owner"]).json()
-    # the bell counts what is not pushed too; plan_finished only reports, so it is read already (a4), pushed or not
     assert (counted["open_decisions"], counted["unread"]) == (1, 2)
 
     chosen(client, hub["owner"], tiers=[{"kind": "decision", "tier": None}])
@@ -328,9 +304,6 @@ def test_the_hubs_tier_is_brief_for_every_other_kind_a_kind_added_later_and_the_
     for kind in ("proposal", "plan_finished", "push_default_branch", "curator_brief", "run_outputs"):
         assert push_tiers.default_tier(Facts(kind)) == BRIEF
     assert set(push_tiers.KINDS) == {"decision", "proposal", *runs.NOTICE_KINDS}
-
-
-# Quiet hours
 
 
 def test_quiet_hours_hold_a_push_until_they_end_and_it_goes_once_they_have(client, hub, hub_db, service):
@@ -359,14 +332,13 @@ def test_quiet_hours_are_the_members_time_zones(client, hub, hub_db, service):
     assert notice(client, worker, run["id"], kind="run_failed", title="Held in Tokyo").status_code == 201
     deliver(client)
     assert pushes_of(hub_db) == {"Held in Tokyo": ["pending"]} and service.pushes == []
-    quiet_now(client, hub["owner"], zone="UTC", offset=tokyo)  # the same hours, in UTC: nine hours away from now
+    quiet_now(client, hub["owner"], zone="UTC", offset=tokyo)
     due_now(hub_db)
     deliver(client)
     assert pushes_of(hub_db) == {"Held in Tokyo": ["delivered"]}
 
 
 def test_quiet_hours_hold_a_decision_until_they_end_when_its_run_parks_in_minutes(hub_db, tmp_path, github, service):
-    # the run parks long before the quiet hours end, and the answer resumes it then: nothing is lost by waiting
     with make_client(hub_db, tmp_path, github, vapid_private_key=VAPID_KEY, decision_wait_seconds=60) as client:
         headers = members(client, github)
         push(client, headers["owner"], plan_body())

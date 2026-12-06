@@ -1,14 +1,4 @@
-"""Signing in from the CLI, signing out, and who the caller is.
-
-GET /v1/auth/config gives the CLI the public client id it needs for GitHub's device flow, which runs between the
-CLI and GitHub alone. POST /v1/auth/github takes the GitHub token the flow ends with, asks GitHub whose it is and
-answers with a new machine token of the hub; the GitHub token is never stored or logged and is gone when the
-request ends. When the client secret is configured, GitHub must first confirm that the token was issued to this
-hub's OAuth App, so a token of another app or a personal token cannot sign anyone in.
-
-A sign-in finds the user by GitHub id, so a login renamed on GitHub keeps its grants, and otherwise claims a row an
-admin granted to that login before its first sign-in. Every sign-in and sign-out adds an audit row.
-"""
+"""Signing in from the CLI, signing out, and who the caller is."""
 
 from __future__ import annotations
 

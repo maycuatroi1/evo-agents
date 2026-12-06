@@ -13,13 +13,6 @@ import { useNewTabLabel } from "./links";
 import { parseStepReport, shellLines, type StepReport } from "./step-report";
 import { TermBlock } from "./trace-term";
 
-/**
- * A step's report in the Trace, in place of its text (step-report.ts reads it): the result as a state, the step, and the
- * branch and commits as names, links to the forge when the run's repo on that branch has a web page. Under them the
- * files outside the step's scope and a stash when there are any, then the decisions and the notes, as Markdown through
- * `prose` (Markdown is another feature's part, so the trace hands it in). The files and the verify are folded rows like
- * a tool call's; the verify starts open when the step failed.
- */
 export type StepReportCardProps = { report: StepReport; prose: (text: string) => ReactNode; web: RepoWeb | null };
 
 export function StepReportCard({ report, prose, web }: StepReportCardProps) {
@@ -161,7 +154,6 @@ function Part({ label, icon, children }: { label: string; icon?: ReactNode; chil
   );
 }
 
-/** A folded row of the card, like a tool call's: a chevron, an icon, a title and a one-line summary. */
 function Fold({
   icon: Icon,
   title,
@@ -201,13 +193,11 @@ function Fold({
 
 export type StepReportMessageProps = {
   text: string;
-  /** Markdown of the words around the report, and of the whole message when it holds none after all. */
   message: (text: string) => ReactNode;
   prose: (text: string) => ReactNode;
   webOf: (branch: string | null) => RepoWeb | null;
 };
 
-/** An agent's message that holds a step's report: the words before it, the card, the words after it. */
 export function StepReportMessage({ text, message, prose, webOf }: StepReportMessageProps) {
   const found = useMemo(() => parseStepReport(text), [text]);
   if (!found) return message(text);

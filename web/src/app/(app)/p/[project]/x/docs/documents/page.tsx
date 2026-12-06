@@ -18,7 +18,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("documents", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** The documents of a project the feature docs is on in; the layout has checked it is. */
 export default async function DocsDocumentsRoute({ params }: Props) {
   const project = await projectParam(params);
   const plugin = await requirePlugin("docs", project, "documents");

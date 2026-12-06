@@ -17,16 +17,8 @@ import { ChatStart } from "./chat-start";
 import type { UseUnder } from "./chat-view";
 import { useChatFailure } from "./hooks";
 
-/**
- * The thread loads once a chat has messages: a page that starts on the agent's start screen does not carry the chat's
- * code (its list, its threads, its documents) in its first load.
- */
 const ChatView = dynamic(() => import("./chat-view").then((module) => module.ChatView), { ssr: false, loading: () => <FrameLoading /> });
 
-/**
- * Whether the frame shows the agent's start screen or its direct chat: the start while the visitor has no direct chat
- * with the agent, or one without a message; the chat once it has one, or once a message was sent from the start here.
- */
 export function frameOf(chatId: number | null, opened: boolean, messages: number | undefined): "start" | "chat" | "loading" {
   if (chatId === null) return "start";
   if (opened) return "chat";
@@ -34,19 +26,6 @@ export function frameOf(chatId: number | null, opened: boolean, messages: number
   return messages === 0 ? "start" : "chat";
 }
 
-/**
- * A chat with one agent among several (web/DESIGN.md, Chat home): the agent's start screen (its face, its composer in
- * the middle, its starters) under the agent picker's bar until the visitor's direct chat with it has a message, then
- * that chat (`ChatView`: its messages, live, its threads and their interactive answers, its composer). The chat's own
- * head names the agent, so the bar goes: the name there opens the picker, and `actions` stand before Details. The bar
- * stays while the chat cannot be read, so another agent can still be chosen.
- * Without `picker`, the frame names no picker (Home's rail has it) and its bar over the start holds only `back`, the
- * control that shows the rail again under 768 px, and `actions`.
- * The first message opens the direct chat (PUT /v1/chats/direct/{handle}) and sends; looking at an agent opens
- * nothing. The caller holds which agent is chosen (`handle`) and hears a pick (`onPick`); `useUnder` and
- * `agentPanels` go to the chat as on its own page. Home uses it, and so may any page that puts a chat with an agent in
- * a frame of its own.
- */
 export function AgentChat({
   agents,
   handle,
@@ -105,7 +84,6 @@ export function AgentChat({
     setError(null);
     onPick(next);
   };
-  // The chat's head names the agent: the bar over it would say it twice.
   const barFrame = frame === "start" || page.isError;
   const bar = barFrame && (picker || actions !== undefined || back !== undefined);
 

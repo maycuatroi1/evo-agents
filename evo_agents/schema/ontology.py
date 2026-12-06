@@ -1,9 +1,4 @@
-"""Hub schema (definition D4) and per-project ontology extensions.
-
-A project's ``ontology.yaml`` may only add: new node kinds, new relations, new properties. It may not
-redefine a hub kind or relation, or declare two existing things equal; that keeps every extension
-conservative, so queries written against the hub schema mean the same thing in every project.
-"""
+"""Hub schema (definition D4) and per-project ontology extensions (docs/kg.md, Ontology rules)."""
 
 from __future__ import annotations
 
@@ -56,25 +51,24 @@ HUB_RELATIONS = {
     "member_of": ("Symbol", "Symbol"),
     "imports": ("File", "File"),
     "calls": ("Symbol", "Symbol"),
-    "inherits": ("Symbol", "Symbol"),  # a class to a class or interface it extends, implements or mixes in
-    "overrides": ("Symbol", "Symbol"),  # a method to the method of the same name up its class's chain
+    "inherits": ("Symbol", "Symbol"),
+    "overrides": ("Symbol", "Symbol"),
     "mentions": ("*", "*"),
     "implements": ("*", "*"),
     "verifies": ("*", "*"),
     "schedules": ("*", "*"),
-    "changes": ("Commit", "*"),  # a commit to a file or document it changed (a merge: against its first parent)
-    "merged_as": ("PullRequest", "Commit"),  # a merged pull request to the commit that merged it
-    "measured_by": ("Claim", "SignalKey"),  # a claim of a Lean Canvas to a signal key that measures it
-    "addresses": ("*", "Problem"),  # a plan, a claim or a goal to a problem of the hub it answers
-    "evidences": ("*", "Problem"),  # a line of evidence of the hub to the problem it shows hurts
-    "answers": ("Opportunity", "Problem"),  # an opportunity of the hub to a problem of its own project it answers
-    "refers_to": ("*", "*"),  # an entity a model stated to the one Symbol or File its name names (kg.entities.links)
-    "implemented_by": ("*", "*"),  # an entity an agent mapped to the Directory, File or Symbol implementing it
-    "synonym_of": ("*", "*"),  # two entities of one kind whose names are near in meaning (kg.entities.links)
-    "merged_from": ("*", "*"),  # an entity to the document whose entity a model merged into it (kg.entities.merge)
-    "has_column": ("Table", "Column"),  # a table or a view to each of its columns (the sql connector)
-    "references": ("Column", "Column"),  # a column to the column its declared foreign key names (the sql connector)
-    # a table to the code that defines it: the File, and the Symbol of the class when a class does; a range of two kinds
+    "changes": ("Commit", "*"),
+    "merged_as": ("PullRequest", "Commit"),
+    "measured_by": ("Claim", "SignalKey"),
+    "addresses": ("*", "Problem"),
+    "evidences": ("*", "Problem"),
+    "answers": ("Opportunity", "Problem"),
+    "refers_to": ("*", "*"),
+    "implemented_by": ("*", "*"),
+    "synonym_of": ("*", "*"),
+    "merged_from": ("*", "*"),
+    "has_column": ("Table", "Column"),
+    "references": ("Column", "Column"),
     "defined_by": ("Table", "File|Symbol"),
 }
 
@@ -108,14 +102,11 @@ def node_kind_for_item(item_kind: str) -> str:
 
 
 def entry_name(entry) -> str | None:
-    """An ontology entry is a bare name or a mapping with ``name``."""
     name = entry.get("name") if isinstance(entry, dict) else entry
     return name if isinstance(name, str) and name else None
 
 
 CARDINALITIES = ("one_to_one", "many_to_one", "one_to_many", "many_to_many")
-# the rule keys an entry may carry (``evo_agents.kg.ontology_rules`` checks a graph against them); a hub kind or
-# relation may be named in a mapping that carries only its own refinements, never a new domain or range
 RELATION_RULES = ("cardinality", "acyclic")
 KIND_RULES = ("keys", "required_props")
 
@@ -125,9 +116,6 @@ def _names(value) -> bool:
 
 
 def _rule_issues(where: str, entry: dict) -> list[Issue]:
-    """What is wrong with the rule keys of one mapping entry: ``domain`` and ``range`` lists of kinds, ``cardinality``
-    one of CARDINALITIES, ``acyclic`` a boolean, ``keys`` a list of property names or of lists of them (a composite
-    key), ``required_props`` a list of property names."""
     issues = []
     for key in ("domain", "range", "required_props"):
         if key in entry and not _names(entry[key]):
@@ -143,7 +131,6 @@ def _rule_issues(where: str, entry: dict) -> list[Issue]:
 
 
 def _refines_hub(entry, rules: tuple[str, ...]) -> bool:
-    """Whether ``entry`` names a hub kind or relation only to add rules to it: a mapping of ``name`` and rule keys."""
     return isinstance(entry, dict) and len(entry) > 1 and set(entry) <= {"name", *rules}
 
 
@@ -182,7 +169,6 @@ def known_kinds(ontology: dict | None) -> set[str]:
 
 
 def known_relations(ontology: dict | None) -> set[str]:
-    """The hub relations and those the project ontology adds: what an edge a person declares may be."""
     rels = set(HUB_RELATIONS)
     entries = (ontology or {}).get("relations") or []
     if isinstance(entries, list):

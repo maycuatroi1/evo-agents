@@ -1,37 +1,3 @@
-"""Chat runs on the worker, without Postgres: the daemon in this process with the fake runtime, the in-memory hub, and
-the two checkouts (alpha and beta) of ``tests.worker.test_plan_runs`` (``evo_agents.worker.runner.chat``).
-
-The checks steps 6 of the plan agent-profiles-group-chat names on the worker (criteria a8 and a9): the daemon says it
-runs chat runs; a chat run's agent works in EVO_RUN_KIND chat in a writable worktree of each repo of its project on the
-branch chat/<run>; the last message of its turn goes to the hub as its reply in the thread, and a message that came
-while it worked starts another turn in the same session; at its end the daemon commits what the agent left and pushes
-the branch of each repo it changed, never a default branch, never forced, and tells the hub of each push for the draft
-pull request; the next run of the session goes on in the worktrees and the session of the one before; Claude Code
-gets the prompt verbatim and no question tool; and the agent's commands in chats (``evo-agents worker chat
-post|react|create|mention``) work inside a chat run, a plan run too, and refuse outside one.
-
-Criterion a2 of the chat-runs-start-fast plan: a push origin refuses at the end of a chat run fails the run, with git's
-words in its error (the hub says it in the thread), cause push_declined for a hook that declined it (the hub then goes
-on in the session at the next message, ``tests.hub.test_chat_runs``) and the usage of its turns, and leaves the commit
-on chat/<first run> in the worktree, which the next run of the session goes on in and pushes. What that next run asks
-of the origins before its agent starts is in ``tests.worker.test_preflight``.
-
-Criterion a4: the daemon says it does ``runs.LAZY_CHAT_REPOS``; in a chat run that starts without the repo it needs,
-the agent runs ``evo-agents worker repo open REPO``, and the daemon asks the fake hub to add it to the run, takes the
-leases again, fetches the checkout and makes the worktree on chat/<first run>, notes it in the run's events and record,
-and the command prints the path, the same path when the repo is open already. A repo the worker has no checkout of, one
-the project does not list, and the command outside a chat run (a task run among them, which still prepares every repo
-it names) are refused with one ``error:`` line and exit status 1. At the end only the repo opened is pushed and linked,
-and the run that goes on in the session has its worktree alone, fetched, and opens another one in the same
-directory. The socket's side, and that a guarded run's agent gets no credential from a repo opened, are in
-``tests.worker.test_credentials``.
-
-Runs 8238, 8645 and 8813 of the hub: an agent that left its work on a branch of its own failed the run with
-branch_mismatch, and the work stayed on the worker. The push takes it on the run's branch when it holds every commit of
-that branch, goes back to the run's branch when the agent only looked at commits origin has, and gives the agent one
-more turn to bring work apart from the run's branch onto it, failing the run with branch_mismatch only when it is still
-apart."""
-
 from __future__ import annotations
 
 import shlex
@@ -100,14 +66,13 @@ def test_a_chat_run_answers_in_the_thread_and_pushes_the_branch_of_each_repo_it_
         assert machine.origin_rev("alpha", "refs/heads/main") == machine.seeds["alpha"], "never a default branch"
         assert pulls(hub) == [(run_id, "alpha", branch, head)]
         assert any("The hub linked" in text for text in hub.texts(run_id))
-        # the worktrees stay on the branch, for the next run of the session
         assert git("symbolic-ref", "--short", "HEAD", cwd=machine.directory(run_id) / "alpha") == branch
 
     with_daemon(machine, body)
 
 
 def test_a_chat_run_moved_onto_another_branch_names_it_as_the_base_and_leaves_its_venv_link_out(machine):  # noqa: F811
-    seed = machine.tmp / "seed" / "alpha"  # origin gets develop, a commit ahead of main
+    seed = machine.tmp / "seed" / "alpha"
     git("checkout", "--quiet", "-b", "develop", cwd=seed)
     (seed / "develop.txt").write_text("develop\n", encoding="utf-8")
     git("add", "develop.txt", cwd=seed)
@@ -215,7 +180,7 @@ def test_a_chat_run_whose_session_went_with_the_worktrees_of_the_run_before_star
         assert await hub.wait_state(first, "done", "failed", timeout=WAIT) == "done", hub.texts(first)
         await wait_for(lambda: not daemon.runs, "the first run to let go of its slot")
         session = machine.home.load_run(first)["session_id"]
-        shutil.rmtree(machine.directory(first))  # the cleanup took its worktrees and the session's record with them
+        shutil.rmtree(machine.directory(first))
         (machine.tmp / "sessions" / session).unlink()
         later = hub.queue_chat_run(["alpha"], resume_of=first, session_id=session, branch=f"chat/{first}")
         hub.thread_reply(later, "owner wrote in the thread (message #13):\nreview it, please")
@@ -231,9 +196,6 @@ def test_a_chat_run_whose_session_went_with_the_worktrees_of_the_run_before_star
 
 
 def test_chat_run_adopts_lost_attempt(machine):  # noqa: F811
-    """Criterion a4 of hub-ideas-from-orca: the next attempt of a chat run the hub lost mid-turn on this worker goes on
-    in the lost attempt's session and worktrees, on chat/<first run> again with the agent's edits kept, its agent told
-    to read the thread before it answers again, and its setup notes say resuming in place of starting."""
     machine.env["EVO_FAKE_SESSIONS"] = str(machine.tmp / "sessions")
     reached, go = machine.tmp / "reached", machine.tmp / "go"
     machine.scenarios(
@@ -256,7 +218,7 @@ def test_chat_run_adopts_lost_attempt(machine):  # noqa: F811
         first = hub.queue_chat_run(["alpha"])
         await wait_for(reached.exists, "the agent of the first attempt to start writing")
         await wait_for(lambda: hub.runs[first].get("session_id"), "the first attempt to report its session")
-        hub.lose(first)  # its worker stopped extending the lease
+        hub.lose(first)
         await wait_for(lambda: first not in daemon.runs, "the lost attempt to end on the worker")
         lost = {"run_id": first, "session_id": hub.runs[first]["session_id"]}
         second = hub.queue_chat_run(
@@ -310,7 +272,6 @@ def test_a_push_origin_refuses_fails_the_chat_run_and_the_next_run_of_its_sessio
         await wait_for(lambda: not daemon.runs, "the first run to let go of its slot")
         branch = f"chat/{first}"
         worktree = machine.directory(first) / "alpha"
-        # the commit stays on the session's branch in the worktree, which origin has not got
         found.update(
             error=hub.runs[first]["error"],
             cause=hub.runs[first].get("failure_cause"),
@@ -637,13 +598,12 @@ def opened_repos(hub) -> list[tuple[int, str]]:
 
 
 def setup_steps(hub, run_id: int) -> list[tuple]:
-    """The steps of the setup of run ``run_id`` its notes name, with the repo of each, in order."""
     notes = [event["body"] for event in hub.runs[run_id]["events"] if event["kind"] == "system"]
     return [(note[chat_runs.SETUP_FIELD], note.get("repo")) for note in notes if chat_runs.SETUP_FIELD in note]
 
 
 def test_a_chat_runs_agent_opens_the_repo_it_needs_and_the_session_goes_on_with_it_alone(machine, tmp_path):  # noqa: F811
-    three = Machine(tmp_path / "three", ("alpha", "beta", "gamma"))  # gamma: a checkout the project does not list
+    three = Machine(tmp_path / "three", ("alpha", "beta", "gamma"))
     three.scenarios(
         {
             "chat": [
@@ -666,9 +626,9 @@ def test_a_chat_runs_agent_opens_the_repo_it_needs_and_the_session_goes_on_with_
     found = {}
 
     async def body(hub, daemon):
-        hub.project_repos = ["alpha", "beta", "delta"]  # delta: a repo of the project this worker has no checkout of
+        hub.project_repos = ["alpha", "beta", "delta"]
         first = hub.queue_chat_run([])
-        hub.runs[first]["spec"]["repos"] = None  # a project without a harness, as the hub hands it (SQL NULL)
+        hub.runs[first]["spec"]["repos"] = None
         assert await hub.wait_state(first, "done", "failed", timeout=WAIT) == "done", hub.texts(first)
         assert runs.LAZY_CHAT_REPOS in hub.last_heartbeat["features"]
         found.update(
@@ -691,7 +651,6 @@ def test_a_chat_runs_agent_opens_the_repo_it_needs_and_the_session_goes_on_with_
     assert empty["stdout"] == "", "the run started with no worktree"
     assert beta["exit"] == 0 and beta["stdout"] == f"{directory / 'beta'}\n", beta
     assert again["exit"] == 0 and again["stdout"] == beta["stdout"], "a repo open already: the same path"
-    # stdout is the path alone; stderr says how a shell of the agent takes the run's credential for the repo
     assert f'eval "$(evo-agents worker env --run {first})"' in beta["stderr"], beta
     assert delta["exit"] == 1 and delta["stdout"] == ""
     no_checkout = (
@@ -711,28 +670,25 @@ def test_a_chat_runs_agent_opens_the_repo_it_needs_and_the_session_goes_on_with_
     assert any(text.startswith("The agent asked to open delta, which the run did not: worker mac") for text in texts)
     refused = f"The agent asked to open gamma, which the run did not: project {PROJECT} has no repo gamma"
     assert any(text.startswith(refused) for text in texts), texts
-    # each step of the run's setup, and each repo the agent asked for, is a note that names it (chat_runs.SETUP_FIELD)
     assert setup_steps(hub, first) == [
         ("claimed", None),
         ("checking", None),
         ("starting", None),
-        *[("opening", "beta"), ("opening", "beta"), ("working", "beta")],  # asked, fetched, opened
-        *[("opening", "delta"), ("working", "delta"), ("opening", "gamma"), ("working", "gamma")],  # refused
+        *[("opening", "beta"), ("opening", "beta"), ("working", "beta")],
+        *[("opening", "delta"), ("working", "delta"), ("opening", "gamma"), ("working", "gamma")],
     ]
     assert setup_steps(hub, later) == [
         ("claimed", None),
         ("checking", None),
-        ("opening", "beta"),  # the fetch of the worktree it goes on in
+        ("opening", "beta"),
         ("starting", None),
         *[("opening", "alpha"), ("opening", "alpha"), ("working", "alpha")],
     ]
-    # only beta was pushed, on the session's branch, and linked in the thread
     head = three.origin_rev("beta", f"refs/heads/{branch}")
     assert head is not None and three.origin("beta", "log", "--format=%s", "-1", branch).startswith(f"run #{first}: ")
     assert three.origin_rev("alpha", f"refs/heads/{branch}") is None
     assert three.origin_rev("gamma", f"refs/heads/{branch}") is None
     assert [item for item in pulls(hub) if item[0] == first] == [(first, "beta", branch, head)]
-    # the next turn of the session: the worktree of beta alone, fetched, then alpha opened in the same directory
     resumed, alpha = [e for e in three.commands() if e["run"] == later]
     assert resumed["stdout"].splitlines() == ["beta", "two"]
     assert alpha["exit"] == 0 and alpha["stdout"] == f"{directory / 'alpha'}\n", alpha
@@ -766,8 +722,6 @@ def test_repo_open_refuses_outside_a_chat_run_and_a_task_run_still_prepares_ever
 
 
 def test_the_agent_of_a_chat_run_in_a_chat_whose_label_is_lowered_gets_its_level_and_rule_verbatim(machine):  # noqa: F811
-    """Criterion a3 of chat-bridges: the hub's prompt of a run in a chat set to public, below the default internal of
-    the project, names the level and the rule, and the worker gives it to the agent as it came."""
     machine.scenarios({"chat": [{"say": "Noted."}]})
     trigger = {"id": 5, "author": "owner", "body": "@reviewer what broke?", "created_at": "2026-10-27T09:00:00Z"}
     prompt = chat_runs.build_chat_prompt(
@@ -794,8 +748,6 @@ def test_the_agent_of_a_chat_run_in_a_chat_whose_label_is_lowered_gets_its_level
 
 
 def test_the_prompt_of_a_chat_run_says_when_and_how_to_answer_interactive_and_whether_cdns_load():
-    """Criterion a5 of chat-interactive-answers: the rules say when a page beats text, how to send it, the bridge,
-    that the text stands alone, and, by whether the chat is restricted, whether libraries load from the CDNs, pinned."""
     trigger = {
         "id": 5,
         "author": "owner",
@@ -848,9 +800,6 @@ COMMIT = "git -C alpha add {file} && git -C alpha commit -q -m {file}"
 
 @pytest.mark.parametrize("start", ["run-branch", "default-branch"])
 def test_a_chat_run_whose_agent_moved_to_a_branch_of_its_own_pushes_that_work_on_the_run_branch(machine, start):  # noqa: F811
-    """The agent made a branch of its own off the run's branch (run 8645), or off the default branch the run's branch
-    was merged into (runs 8238 and 8813), and left its work there, committed and not; the run's branch moves on to it,
-    and the push takes it there, never under the agent's name for it."""
     if start == "run-branch":
         steps = [
             {"write": {"alpha/one.txt": "one\n"}},
@@ -864,7 +813,7 @@ def test_a_chat_run_whose_agent_moved_to_a_branch_of_its_own_pushes_that_work_on
                 *steps,
                 {"write": {"alpha/two.txt": "two\n"}},
                 {"sh": COMMIT.format(file="two.txt")},
-                {"write": {"alpha/three.txt": "three\n"}},  # left for the worker to commit, as in run 8238
+                {"write": {"alpha/three.txt": "three\n"}},
                 {"say": "Fixed it on fix/own."},
             ]
         }
@@ -889,8 +838,6 @@ def test_a_chat_run_whose_agent_moved_to_a_branch_of_its_own_pushes_that_work_on
 
 
 def test_a_chat_run_whose_agent_left_its_branch_for_commits_origin_has_still_pushes_its_own(machine):  # noqa: F811
-    """The agent committed on the run's branch, then checked out the default branch to look at it: the worktree goes
-    back to the run's branch, whose commit is pushed, where the worker once pushed nothing."""
     machine.scenarios(
         {
             "chat": [
@@ -917,9 +864,6 @@ def test_a_chat_run_whose_agent_left_its_branch_for_commits_origin_has_still_pus
 def test_a_chat_run_whose_agent_left_work_apart_from_the_run_branch_gets_one_turn_to_bring_it_back(  # noqa: F811
     machine, brings_back
 ):
-    """The agent committed on the run's branch, then on a branch it made off the default branch: no push takes both
-    without forcing, so the agent gets one more turn in its session, naming the worktree. Brought back, the run's
-    branch is pushed with both; left apart, the run fails with branch_mismatch and pushes nothing."""
     second = [{"sh": "git -C alpha checkout -q - && git -C alpha merge -q --no-edit side"}] if brings_back else []
     machine.scenarios(
         {

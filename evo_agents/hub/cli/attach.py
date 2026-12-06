@@ -1,10 +1,4 @@
-"""``--attach FILE`` of ``evo-agents hub run send`` and ``evo-agents hub chat send``: upload each file to the hub before
-the message (``evo_agents.hub.attachments``), and name the files a message carries when the CLI prints it.
-
-``upload`` checks every file here first, so a message with one missing or too large file uploads none; then it posts
-each file's bytes, streamed, to ``{target}/attachments?name=`` and returns the ids the message names. Standard
-library only, like the rest of the client.
-"""
+"""``--attach FILE`` of ``hub run send`` and ``hub chat send``: upload files before the message names them."""
 
 from __future__ import annotations
 
@@ -19,8 +13,6 @@ ATTACH_HELP += f"{attachments.MAX_PER_MESSAGE} files; with a file, TEXT may be l
 
 
 def checked(paths: list[str]) -> list[Path]:
-    """``paths`` as files to upload; ValueError naming the first that is missing, too large or badly named, or when
-    there are more than a message takes."""
     if len(paths) > attachments.MAX_PER_MESSAGE:
         raise ValueError(f"{len(paths)} files, over the {attachments.MAX_PER_MESSAGE} a message takes")
     files = []
@@ -37,8 +29,6 @@ def checked(paths: list[str]) -> list[Path]:
 
 
 def upload(hub, target: str, files: list[Path]) -> list[int]:
-    """Upload ``files`` (``checked``) to ``target``, ``/v1/projects/{p}/runs/{id}`` or ``/v1/chats/{id}``; their
-    ids, in order."""
     ids = []
     for path in files:
         found = hub.upload(f"{target}/attachments?name={quote(path.name, safe='')}", path, guess_media_type(path.name))
@@ -47,5 +37,4 @@ def upload(hub, target: str, files: list[Path]) -> list[int]:
 
 
 def describe(files: list[dict] | None) -> str:
-    """``files`` as one line: each name with its size; empty for none."""
     return "; ".join(f"{f['name']} ({f['size']} bytes)" for f in files or [])

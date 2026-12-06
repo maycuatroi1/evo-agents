@@ -15,7 +15,6 @@ function leaves(tree: Tree, prefix = ""): Map<string, string> {
   return found;
 }
 
-// A select branch (`1 {Cluster}`, `other {...}`) is text, not a placeholder.
 const placeholders = (text: string) => [...text.matchAll(/(?<!\b(?:\d+|other)\s*)\{(\w+)\s*[,}]/g)].map((match) => match[1]).sort();
 
 describe("messages", () => {

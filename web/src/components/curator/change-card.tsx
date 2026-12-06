@@ -17,18 +17,6 @@ import type { RepoInfo } from "./model";
 import { TEXT_LINK } from "./parts";
 import type { Change } from "./queries";
 
-/**
- * What accepting a proposal of tier 0 to 2 made, as the hub holds it (`Proposal.change`, docs/curator.md): the Curator's
- * plan, as a link to its page; its repo and branch, the branch a link to the forge when the repo's origin gives one; its
- * pull request once the hub opened it; when it last moved; and the reason the hub kept while the change waits or stays
- * open. The page puts it in a card whose head carries the change's state.
- */
-
-/**
- * A fact of the change: its term over its value while the card is narrow (the page's side column, two cards side by
- * side from md, a phone), side by side once the card is 24rem wide (the Inbox's sheet), so a plan id or a branch keeps
- * the width it needs.
- */
 function Fact({ label, children, testId }: { label: ReactNode; children: ReactNode; testId: string }) {
   return (
     <>
@@ -40,12 +28,10 @@ function Fact({ label, children, testId }: { label: ReactNode; children: ReactNo
   );
 }
 
-/** A plan's page, as plans/links.ts makes it (a folder this one does not import). */
 function planPage(project: string, plan: string): Route {
   return projectHref(project, `plans/${encodeURIComponent(plan)}`);
 }
 
-/** Why the change stands where it is: in `attention` when it is left open for a person, on `surface-sunken` otherwise. */
 function ReasonNote({ change }: { change: Change }) {
   const t = useTranslations("curator.proposal.change");
   if (!change.reason) return null;

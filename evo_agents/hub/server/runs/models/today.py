@@ -14,16 +14,16 @@ from evo_agents.hub.server.base.models import StrictModel
 
 MAX_ITEMS = 8
 MAX_NEEDS_YOU = 20
-MAX_PROPOSALS = 200  # the open proposals of the window one answer reads, before their labels are checked
-DEFAULT_WINDOW = timedelta(hours=24)  # the window of a member who has no seen mark yet
-MAX_WINDOW = timedelta(days=7)  # a seen mark older than this counts from this long ago
-METRIC_DAYS = timedelta(days=7)  # a problem's metric now is compared with its value this long ago
+MAX_PROPOSALS = 200
+DEFAULT_WINDOW = timedelta(hours=24)
+MAX_WINDOW = timedelta(days=7)
+METRIC_DAYS = timedelta(days=7)
 ITEM_KINDS = ("release", "step_done", "run_failed", "run_parked", "problem", "cost", "proposal", "report")
-FAILED = ("failed", "lost")  # a run of these ends is a run_failed item
+FAILED = ("failed", "lost")
 TITLE_CHARS = 160
 BODY_CHARS = 300
-DONE_IDS = '$.steps[*] ? (@.status == "done").id'  # the ids of a plan body's steps that are done, as a JSON path
-SEEN, NO_MARK, OLD_MARK = "since you last looked", "in the last 24 hours", "in the last 7 days"  # the window, in words
+DONE_IDS = '$.steps[*] ? (@.status == "done").id'
+SEEN, NO_MARK, OLD_MARK = "since you last looked", "in the last 24 hours", "in the last 7 days"
 
 
 class TodayDecision(BaseModel):
@@ -89,7 +89,5 @@ class TodaySeen(BaseModel):
 
 @dataclass(frozen=True)
 class Found:
-    """An item, with what its cost item spent (0 for any other)."""
-
     item: TodayItem
     cost_usd: float = 0.0

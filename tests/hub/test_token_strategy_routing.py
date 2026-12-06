@@ -1,9 +1,3 @@
-"""The Token strategy at a run's claim (plan token-and-quota-economy, criterion a3): the hub rates the run with no
-model call, escalates the next run of a step that failed, takes the overflow's gateway model by the strategy from a
-pool of native and provider accounts and leases the run the matching key, keeps its decision in ``runs.routing``, and
-gives a step's difficulty and model to its handoff. The rules alone are in
-``tests/worker/test_model_router_escalation.py``."""
-
 from __future__ import annotations
 
 import pytest
@@ -49,7 +43,7 @@ def test_token_strategy_policy_is_off_by_default_and_checks_its_keys():
 def test_token_strategy_hub_rates_the_run_and_escalates_the_next_run_of_a_failed_step(client, hub, hub_db):
     put_policy(client, hub, routing())
     worker = new_daemon(client, hub_db, hub["owner"])
-    docs = dispatched(client, hub["owner"], [4], runtime="claude-code")[0]  # step 4: "the docs"
+    docs = dispatched(client, hub["owner"], [4], runtime="claude-code")[0]
     spec = claim(client, worker)
     assert spec["id"] == docs["id"]
     assert (spec["routing"]["difficulty"], spec["routing"]["source"]) == ("easy", "rule")
@@ -68,7 +62,7 @@ def test_token_strategy_hub_rates_the_run_and_escalates_the_next_run_of_a_failed
 
 
 def test_token_strategy_mixed_pool_leases_a_gateway_key_or_the_native_accounts_by_the_model(client, hub, hub_db):
-    provider_account(client, hub["owner"])  # the default agent's pool: a native account and a provider account
+    provider_account(client, hub["owner"])
     put_policy(client, hub, routing(strategy="cost-first", overflow={"easy": MODEL, "medium": MODEL}))
     worker = new_daemon(client, hub_db, hub["owner"])
 
@@ -84,7 +78,7 @@ def test_token_strategy_mixed_pool_leases_a_gateway_key_or_the_native_accounts_b
     assert "gateway" in kinds
     moved(client, worker, cheap["id"], "cancelled")
 
-    hard = dispatched(client, hub["owner"], [2], runtime="claude-code")[0]  # a prescribed step: hard, the ladder
+    hard = dispatched(client, hub["owner"], [2], runtime="claude-code")[0]
     spec = claim(client, worker)
     assert (spec["id"], spec["routing"]["branch"], spec["routing"]["ladder"]["hard"]) == (hard["id"], "ladder", "opus")
     assert of_run(hub_db, hard["id"], "gateway_provider") == [(None,)]
@@ -98,7 +92,7 @@ def test_token_strategy_overflow_the_worker_cannot_run_falls_back_to_the_ladder(
 
     provider_account(client, hub["owner"])
     put_policy(client, hub, routing(strategy="cost-first", overflow={"easy": MODEL}))
-    old = add_worker(client, hub["owner"], "old-daemon")  # a daemon from before gateway runs
+    old = add_worker(client, hub["owner"], "old-daemon")
     run = dispatched(client, hub["owner"], [4], runtime="claude-code")[0]
     spec = claim(client, old)
     assert (spec["id"], spec["routing"]["branch"], spec["routing"]["ladder"]["easy"]) == (run["id"], "ladder", "haiku")

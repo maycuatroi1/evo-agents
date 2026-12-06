@@ -23,14 +23,13 @@ from evo_agents.hub.server.security import MACHINE, Principal, holds
 
 log = logging.getLogger(__name__)
 
-CLOSE = "curator.close"  # an admin closed a change with no pull request: "<project> change:<id> proposal:<id>"
+CLOSE = "curator.close"
 MAX_LIST = 200
-DROPPABLE = ("planned", "pr_pending")  # a change its Builder may drop: no pull request yet, no Judge
-CLOSABLE = ("open", *DROPPABLE)  # a change an admin may close by hand, when it has no pull request
+DROPPABLE = ("planned", "pr_pending")
+CLOSABLE = ("open", *DROPPABLE)
 
 
 async def list_changes(engine: AsyncEngine, user: Principal, project: str) -> ChangeList:
-    """The project's Curator changes, newest first, with the plans the caller may read."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         need_reader(access)
@@ -38,7 +37,7 @@ async def list_changes(engine: AsyncEngine, user: Principal, project: str) -> Ch
         from evo_agents.hub.server.runs.service.views import visible_plans
 
         readable = set(await visible_plans(conn, access, None))
-        through = plan_service.read_sink(access, None) or ""  # no hub sink: no sink lets it through
+        through = plan_service.read_sink(access, None) or ""
         shown = [
             Change(**{key: value for key, value in row._mapping.items() if key != "proposal_label"})
             for row in rows
@@ -49,8 +48,6 @@ async def list_changes(engine: AsyncEngine, user: Principal, project: str) -> Ch
 
 
 async def close_change(engine: AsyncEngine, user: Principal, project: str, change_id: int, body: ChangeClose) -> Change:
-    """Close a change with no pull request, saying why: one left open, or one planned whose plan no run builds or judges
-    now (its work landed through another pull request, say); the admins of the project alone may."""
     why = reason_line(body.reason)
     if why is None:
         raise HTTPException(422, "say why the change is closed: the reason is empty")
@@ -110,8 +107,6 @@ async def close_change(engine: AsyncEngine, user: Principal, project: str, chang
 
 
 async def drop_change(engine: AsyncEngine, user: Principal, run_id: int, body: ChangeDrop) -> Change:
-    """Close the change whose plan the plan run ``run_id`` of the worker of ``user`` builds, before its pull request
-    opens, saying why, for the member who dispatched the run, an admin of the project."""
     from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 
     why = reason_line(body.reason)

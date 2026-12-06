@@ -1,14 +1,4 @@
-"""Queueing a command run (``evo_agents.hub.command_runs``): the shell command line of a cron job, which a worker of its
-owner, or one shared with them, runs with the machine's shell and no agent.
-
-``queue_command_run`` inserts the run for the owner through ``dispatch.insert_run``, so it takes the project's default
-profile, its principal and autonomy snapshot as any run of the owner, and an archived project or a stop of autonomy
-refuses it. The run asks for no runtime and no model, has one attempt and no budget, and the claim gives it to a
-daemon that says it runs command runs (``claim_rules``); a worker set to take only runs dispatched from the web takes
-it only when its ``via`` is ``web``. The run is of the project's default agent, so only a node of that agent's pool
-claims it (``agent_placement.claim_gate``). ``command_workers`` counts the workers that could take one now, for the
-caller to refuse a job no worker runs.
-"""
+"""Queueing a command run: a cron job's shell command line, run by a worker with no agent."""
 
 from __future__ import annotations
 
@@ -31,12 +21,6 @@ async def queue_command_run(
     title: str | None = None,
     **columns,
 ) -> int:
-    """Queue a command run of ``command`` for ``owner_id`` in project ``project_id``, in a worktree of ``repo`` at its
-    default branch, or in an empty directory when None; its id. ValueError when the command or the timeout is not
-    one a command run takes (``command_runs.command_problem``, ``timeout_problem``). ``via`` is its dispatched_via:
-    ``machine`` by default, which a worker of ``dispatch_from = web`` never takes (``schedule`` names a schedule of the
-    Curator, runs_schedule_check); ``columns`` are more columns of runs for the caller to set, such as the cron job
-    the run fires for."""
     problem = command_runs.command_problem(command) or command_runs.timeout_problem(timeout_min)
     if problem is not None:
         raise ValueError(problem)
@@ -57,15 +41,10 @@ async def queue_command_run(
     }
     if repo:  # none leaves the column NULL: a Python None would be JSON null, which runs_repos_check refuses
         values["repos"] = [{"repo": repo}]
-    return await dispatch.insert_run(conn, values)  # its principal: the owner, bounded over its repo
+    return await dispatch.insert_run(conn, values)
 
 
 async def command_workers(conn: AsyncConnection, project_id: int, owner_id: int, via: str = "machine") -> list[str]:
-    """The names of the workers that could take a command run of ``owner_id`` in project ``project_id`` dispatched
-    through ``via``: the nodes of the pool of the project's default agent, whose run it is (``agent_placement``), that
-    serve the project (``worker_fit.workers_of``) and whose daemon says it runs command runs (``worker_fit.takes_kind``),
-    a worker set to take runs dispatched from the web alone only when ``via`` is ``web``. None when that agent has no
-    pool: the claim gives its runs to no worker."""
     home = await agent_placement.default_home(conn, project_id)
     if home is None:
         return []

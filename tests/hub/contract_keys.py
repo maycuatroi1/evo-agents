@@ -11,8 +11,6 @@ def _commands() -> dict:
 
 
 def assert_json_keys(command: str, data, *options: str) -> None:
-    """Fail unless ``data``, printed by ``command`` (``"hub plan list"``) with --json and ``options``, has the
-    shape and the keys of the contract."""
     output = _commands()[command]["json"]
     for option in options:
         output = output["with"][option]

@@ -1,14 +1,4 @@
-"""The tables of the core plugin guard (0192), which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as its
-own attributes (``tables.guard_terms``, ``tables.guard_targets``): queries name them there.
-
-guard_terms holds the private names of a project, which no public repo may carry: the term as an admin wrote it, its
-words as ``evo_agents.private_names`` reads them (unique in the project), a note and who added it. guard_targets holds
-the repos a project publishes, as ``host/owner/repo`` patterns (unique in the project), each with the language its
-text must be in, or none (0295). The hub hands every worker and member the union of both over the projects that
-enable the plugin, the terms hashed (``evo_agents.core_plugins.guard``).
-
-Their CHECK constraints are the migration's alone.
-"""
+"""Tables of the core plugin guard: private terms and the public repos they must not reach."""
 
 from __future__ import annotations
 
@@ -47,5 +37,4 @@ def _list(metadata: MetaData, name: str, value: str) -> Table:
 
 
 def guard_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(guard_terms, guard_targets), added to ``metadata``."""
     return _list(metadata, "guard_terms", "term"), _list(metadata, "guard_targets", "pattern")

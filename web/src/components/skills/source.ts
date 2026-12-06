@@ -1,9 +1,3 @@
-/**
- * The GitHub page of the commit a skill version was published from. The hub records `source_repo` as the
- * publisher typed it: `owner/repo`, a GitHub URL, or only a repo's name (`agent-skills`), which names a repo of the
- * project when its origin is on GitHub. Anything else gets no link: a wrong link is worse than none.
- */
-
 export type RepoOrigin = { name: string; origin?: string | null };
 
 const OWNER = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})";
@@ -17,7 +11,6 @@ const COMMIT = /^[0-9a-f]{7,64}$/;
 
 export type GitHubRepo = { owner: string; repo: string };
 
-/** owner/repo of a GitHub origin or slug; null for anything else, another host included. */
 export function githubRepo(text: string | null | undefined): GitHubRepo | null {
   const value = text?.trim();
   if (!value) return null;

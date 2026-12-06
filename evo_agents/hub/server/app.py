@@ -1,27 +1,4 @@
-"""The hub's FastAPI application.
-
-The lifespan migrates the database (under the advisory lock, see ``migrate``), opens the connection pool and the
-SQLAlchemy engine on it (``evo_agents.hub.db``), the GitHub client, the blob store client and the job queue the api
-defers to, and closes them on shutdown, the engine before the pool; a database that cannot be reached or migrated stops
-the start instead of serving errors. An R2 outage does not: health reports it and the blob routes answer 503. Every
-request gets an id and one access log line without its query string, which can carry OAuth codes. Every path under /v1
-needs a credential except the few ``security.PUBLIC_PATHS`` lists and the files of plugins' pages, which check a
-ticket of their own (``security.PUBLIC_PREFIXES``), and the routes of a feature a hub admin turned off
-answer 404 (``FeatureGate``, ``evo_agents.hub.server.hub_admin.service.settings``). The OpenAPI document is served at /v1/openapi.json
-for the web client's generated types. /mcp is the MCP endpoint (``evo_agents.hub.server.mcp.core``): its SDK app is mounted,
-so the lifespan runs its session manager. The only websockets are the two ends of a run's web terminal
-(``evo_agents.hub.server.runs.routes.terminal``) and of the live view of its browser (``evo_agents.hub.server.browser.service.view``),
-which check their own credential. ``app.state.sealer`` seals the members' secrets
-(``evo_agents.hub.server.credentials.models.sealing``); it is None without EVO_HUB_SECRETS_KEY, and the routes that write secrets answer
-503. As it starts, the hub records the core plugins of its image that projects enable, and turns off an installed plugin
-that no longer runs on its release and tells the hub admins (``evo_agents.hub.server.plugins.service.store``). The routes of
-plugins are included when the app is made (``evo_agents.hub.server.plugins.service.extension``): the core plugins' own, Telegram's
-among them, then the proxy to isolated plugins' backends under /v1/x. ``app.state.github_app`` is the hub's GitHub App
-(``evo_agents.hub.server.forge.client.github_app``), which makes and revokes the runs' GitHub tokens; the lifespan opens it, None
-without EVO_HUB_GITHUB_APP_*, and a private key that does not open stops the start. ``app.state.curator_app`` is the
-Curator's own App, evo-agents-curator, the same way with EVO_HUB_CURATOR_APP_*: the runs of the Curator get their tokens
-from it alone, and the hub checks rulesets with it.
-"""
+"""The hub's FastAPI application: its lifespan, middleware and routes."""
 
 from __future__ import annotations
 
@@ -50,7 +27,7 @@ from evo_agents.hub.plugin.calls import PluginHostClient
 from evo_agents.hub.server import errors, readiness, routers, security
 from evo_agents.hub.server.credentials.models.sealing import CURRENT as sealer
 from evo_agents.hub.server.cron.service.fire import (
-    cron_pass as cron_pass,  # handed down to the hub worker, as those below
+    cron_pass as cron_pass,
 )
 from evo_agents.hub.server.forge.client.github import GitHub
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
@@ -59,10 +36,6 @@ from evo_agents.hub.server.hub_admin.service.settings import FeatureGate
 from evo_agents.hub.server.hub_runtime.core import take_turn as hub_turn  # noqa: F401
 from evo_agents.hub.server.kg.repository.entity_key import find as entity_key  # noqa: F401
 from evo_agents.hub.server.kg.service import held_reads
-
-# The hub worker runs the tick of a project's Loop, the release pass and the upkeep of agents' memories, but
-# evo_agents.hub.worker imports no server module beyond its job list (docs/structure.md, section Package boundaries):
-# the hub worker command takes them from here and hands them down.
 from evo_agents.hub.server.loop.tick import tick as loop_tick  # noqa: F401
 from evo_agents.hub.server.memories.service.upkeep import upkeep as memory_upkeep  # noqa: F401
 from evo_agents.hub.server.plugins.routes.bridge import bridge_gate
@@ -75,18 +48,14 @@ from evo_agents.plugins.signing import default_sigstore
 
 log = logging.getLogger(__name__)
 
-STALL_LOG_SECONDS = 1.0  # the event loop late by this much or more on a tick of ``_watch_loop`` is logged
-QUIET_PATHS = frozenset(
-    {"/v1/health", "/v1/health/live", "/v1/health/ready"}
-)  # polled by probes: access lines at debug level
+STALL_LOG_SECONDS = 1.0
+QUIET_PATHS = frozenset({"/v1/health", "/v1/health/live", "/v1/health/ready"})
 GZIP_SKIP_PREFIXES = ("/mcp", "/v1/gateway", "/v1/blobs")
 GZIP_EXCLUDED_TYPES = (*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/octet-stream")
 _REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 
 class ApiGZip:
-    """GZip responses of at least 1,000 bytes on the hub's JSON and UI routes, leaving streaming and binary paths untouched."""
-
     def __init__(self, app):
         self.app = app
         self._gzip = GZipMiddleware(app, minimum_size=1000, compresslevel=6, exclude_content_types=GZIP_EXCLUDED_TYPES)
@@ -100,11 +69,6 @@ class ApiGZip:
 
 
 class RequestContext:
-    """Pure ASGI middleware: an X-Request-ID for every request (the caller's when well formed), echoed in
-    the response and in error bodies, and one access log line per request. It names the request's method and path
-    as the ``holder`` of the pooled connections it takes (``evo_agents.hub.db.TimedPool``), and the app's sealer as the
-    one of the request (``sealing.CURRENT``)."""
-
     def __init__(self, app):
         self.app = app
 
@@ -115,8 +79,8 @@ class RequestContext:
         given = dict(scope["headers"]).get(b"x-request-id", b"").decode("latin-1")
         request_id = given if _REQUEST_ID.fullmatch(given) else uuid.uuid4().hex
         started = time.perf_counter()
-        scope.setdefault("state", {}).update(request_id=request_id, started=started)  # started: kg call timing
-        status = 500  # what the client gets if the app fails before starting a response
+        scope.setdefault("state", {}).update(request_id=request_id, started=started)
+        status = 500
         held_by = holder.set(f"{scope['method']} {scope['path']}")
         sealing = sealer.set(getattr(getattr(scope.get("app"), "state", None), "sealer", None))
 
@@ -147,7 +111,6 @@ class RequestContext:
 
 
 def create_app(config: HubConfig) -> FastAPI:
-    """The hub over the Postgres at ``config.dsn``. Nothing connects until the lifespan starts."""
     app = FastAPI(
         title="evo-agents hub",
         version=__version__,
@@ -155,7 +118,7 @@ def create_app(config: HubConfig) -> FastAPI:
         docs_url=None,
         redoc_url=None,
         lifespan=_lifespan(config),
-        dependencies=[Depends(bridge_gate)],  # a plugin's page, through the web's bridge, gets what it was granted
+        dependencies=[Depends(bridge_gate)],
     )
     app.state.config = config
     app.add_middleware(FeatureGate)  # added first, so it runs after Authenticate and sees the caller
@@ -170,16 +133,13 @@ def create_app(config: HubConfig) -> FastAPI:
     _run_state(app, config)
     from evo_agents.hub.server.plugins.routes import extension as plugin_routes
 
-    # The routes of the core plugins (Telegram's, at the paths it had), then those of isolated plugins under /v1/x.
     app.state.core_plugins = plugin_routes.include(app)
 
     _include(app, routers.LATE)
     _websocket_state(app)
     from evo_agents.hub.server.credentials.models.sealing import Sealer
 
-    app.state.sealer = Sealer.from_config(config)  # None without EVO_HUB_SECRETS_KEY: the secret routes answer 503
-    # The release plugins are checked against (a test starts a hub of another one), the checker of the Sigstore
-    # signatures of their bundles, and the client to the plugin host that runs the backends of isolated plugins.
+    app.state.sealer = Sealer.from_config(config)
     app.state.hub_version, app.state.plugin_sigstore, app.state.plugin_host = (
         __version__,
         default_sigstore(),
@@ -189,7 +149,6 @@ def create_app(config: HubConfig) -> FastAPI:
 
 
 def _lifespan(config: HubConfig):
-    """The lifespan of the app: it opens what the hub serves with, runs the MCP session manager, and closes it all."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -204,8 +163,6 @@ def _lifespan(config: HubConfig):
 
 
 async def _open(app: FastAPI, config: HubConfig):
-    """Migrate, open the pool, the engine and the clients on ``app.state``, and return the pool; a failure stops the
-    start."""
     target = redact_dsn(config.dsn)
     log.info(
         "hub starting",
@@ -219,7 +176,7 @@ async def _open(app: FastAPI, config: HubConfig):
     )
     github_app = curator_app = pool = None
     try:
-        github_app = GitHubApp.from_config(config)  # a private key that does not open stops the start
+        github_app = GitHubApp.from_config(config)
         curator_app = GitHubApp.from_config(config, curator=True)
         config.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         result = await asyncio.to_thread(migrate, config.dsn)
@@ -234,21 +191,16 @@ async def _open(app: FastAPI, config: HubConfig):
                 await opened.aclose()
         raise
     app.state.pool, app.state.engine = pool, make_engine(pool)  # the engine is disposed of before the pool closes
-    # the workers' heartbeats and claims take their connections from a pool of their own (``db.HEARTBEAT_PATHS``)
     app.state.heartbeat_pool, app.state.heartbeat_engine = heartbeat_pool, make_engine(heartbeat_pool)
     app.state.github = GitHub(config)
-    app.state.github_app = github_app  # None without EVO_HUB_GITHUB_APP_*: no GitHub token is leased
-    app.state.curator_app = curator_app  # None without EVO_HUB_CURATOR_APP_*: no token for a run of the Curator
+    app.state.github_app = github_app
+    app.state.curator_app = curator_app
     app.state.blobs = BlobStore.from_config(config)
     app.state.jobs = await JobQueue.open(pool)
-    app.state.kg_handles = Handles()  # kg_more continuations, per user and project
-    app.state.kg_snapshots.serve(app.state.engine)  # what a core plugin's graph read uses too (kg_snapshots.held_for)
-    # the project searched most, so the first kg call after a deploy finds it held. /v1/health/ready answers 503 until
-    # the warm ends (``readiness``)
+    app.state.kg_handles = Handles()
+    app.state.kg_snapshots.serve(app.state.engine)
     warm = app.state.kg_snapshots.warm()
-    pacing.free_aside(
-        kg_snapshots.requests_waiting
-    )  # a snapshot replaced or dropped is freed in a thread, a part at a time, not on the loop
+    pacing.free_aside(kg_snapshots.requests_waiting)
     pacing.serve_switching()  # a kg read beside a busy thread gets the GIL back within 1 ms, not 5
     if app.state.blobs is None:
         log.warning(
@@ -256,8 +208,8 @@ async def _open(app: FastAPI, config: HubConfig):
             extra={"missing": config.blob_store_missing()},
         )
     await _check_plugins(app, config)
-    await security.bind_admins(app.state.engine, config.admins)  # EVO_HUB_ADMINS to the accounts that hold them
-    app.state.gateway_run = await gateway_sync.start(app, config)  # off without EVO_HUB_GATEWAY_SECRET
+    await security.bind_admins(app.state.engine, config.admins)
+    app.state.gateway_run = await gateway_sync.start(app, config)
     app.state.loop_watch = asyncio.get_running_loop().create_task(_watch_loop(), name="loop-watch")
     app.state.readiness.open(app.state.kg_snapshots, warm, kg_snapshots.WARM_DEADLINE)
     log.info(
@@ -282,10 +234,6 @@ async def _open(app: FastAPI, config: HubConfig):
 
 
 def serve(config) -> None:
-    """Run the api under uvicorn with ``config`` (a ``uvicorn.Config``), as ``uvicorn.run`` does, exiting 3 when it
-    does not start. At SIGTERM the waiting claims of workers end without a run before uvicorn stops listening
-    (``RunWakeups.drain``): no run is leased in a process that stops, and the workers claim again from the api that
-    takes over."""
     import sys
 
     import uvicorn
@@ -307,12 +255,10 @@ def serve(config) -> None:
     server = Server(config)
     server.run()
     if not server.started:
-        sys.exit(3)  # uvicorn.run's STARTUP_FAILURE
+        sys.exit(3)
 
 
 async def _watch_loop(tick: float = 0.5) -> None:
-    """Log ``event loop stalled`` when a sleep of ``tick`` ends STALL_LOG_SECONDS or more late: the loop ran something
-    that did not give it back, and every request, the pool's waiters among them, waited meanwhile."""
     loop = asyncio.get_running_loop()
     while True:
         started = loop.time()
@@ -323,8 +269,7 @@ async def _watch_loop(tick: float = 0.5) -> None:
 
 
 async def _close(app: FastAPI, pool) -> None:
-    """Close what ``_open`` opened, the engine before the pool."""
-    await app.state.readiness.close()  # /v1/health/ready answers 503 from here on
+    await app.state.readiness.close()
     app.state.loop_watch.cancel()
     await app.state.terminals.close_all()
     await app.state.browser_views.close_all()
@@ -346,55 +291,44 @@ async def _close(app: FastAPI, pool) -> None:
 
 
 def _include(app: FastAPI, groups) -> None:
-    """Include the routers of each group of ``routers``, in its order."""
     for group in groups:
         for router in group():
             app.include_router(router)
 
 
 def _run_state(app: FastAPI, config: HubConfig) -> None:
-    """The listener of the process and what waits on it: the claims of runs, the event streams, the snapshots of
-    graphs, the cache, and the limits on pairing codes."""
     from evo_agents.hub.server import listen
     from evo_agents.hub.server.chats.service.events import ChatStreams
     from evo_agents.hub.server.runs.service.claims import RunWakeups
     from evo_agents.hub.server.runs.service.streams import RunStreams
     from evo_agents.hub.server.workers.service.codes import RefusalLimit
 
-    # the process's one LISTEN, or queue on the event bus, opened by the first claim or stream
     app.state.listener = listen.Listener(config.dsn, config.broker_url)
-    app.state.run_wakeups = RunWakeups(app.state.listener)  # the claims waiting for a queued run
-    # the event streams of runs, and of group chats
+    app.state.run_wakeups = RunWakeups(app.state.listener)
     app.state.run_streams, app.state.chat_streams = (
         RunStreams(app.state.listener),
         ChatStreams(app.state.listener),
     )
-    app.state.trace_streams = system_trace_views.TraceStreams(app.state.listener)  # the live traces of systems
-    # the in-RAM graphs of the projects, swapped on each build's notice on kg_graph
+    app.state.trace_streams = system_trace_views.TraceStreams(app.state.listener)
     app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(
         listener=app.state.listener, warm_bytes=config.kg_warm_bytes
     )
-    app.state.readiness = readiness.Readiness()  # what /v1/health/ready answers: starting, ready, draining
-    # the cache, on Redis with EVO_HUB_REDIS_URL, else this process's; dropped by the listener's wake-ups
+    app.state.readiness = readiness.Readiness()
     app.state.cache = cache.Cache(config.redis_url, listener=app.state.listener)
-    # what each request (its features, ``hub_admin.service.settings.FeatureGate``) and each kg_* call read first, in memory
     app.state.held_reads = app.state.kg_held_reads = held_reads.held(app.state.listener)
-    app.state.join_refusals = RefusalLimit()  # refused pairing codes per client address, this process only
-    app.state.join_limit = cache.Window(app.state.cache, "join", app.state.join_refusals)  # ...or shared on Redis
+    app.state.join_refusals = RefusalLimit()
+    app.state.join_limit = cache.Window(app.state.cache, "join", app.state.join_refusals)
 
 
 def _websocket_state(app: FastAPI) -> None:
-    """The registry of what each websocket has open in this process."""
     from evo_agents.hub.server.browser.service.view import BrowserViews
     from evo_agents.hub.server.runs.routes import terminal
 
-    app.state.terminals = terminal.Terminals()  # the web terminals open in this process, one per run
-    app.state.browser_views = BrowserViews()  # the live views of runs' browsers, one channel per run
+    app.state.terminals = terminal.Terminals()
+    app.state.browser_views = BrowserViews()
 
 
 async def _check_plugins(app: FastAPI, config: HubConfig) -> None:
-    """Record the core plugins of the image in the store, then turn off the installed plugins that do not run on this
-    release (``plugin_store``); a failure is logged and the hub serves on."""
     from evo_agents.hub.server.plugins.service.startup import disable_incompatible, register_core_plugins
 
     try:
@@ -404,8 +338,7 @@ async def _check_plugins(app: FastAPI, config: HubConfig) -> None:
         log.exception("cannot check the installed plugins against this release; the hub serves on")
 
 
-# What a Sentry event's request may not carry: the body (a pairing code, a GitHub token) and the query string (the
-# OAuth code and state of a web sign-in, whose first parameter has no "?" before it for the log filter to see).
+# Sentry may not carry the body (pairing codes, GitHub tokens) or the query string (OAuth code and state).
 REQUEST_LEFT_OUT = ("data", "query_string")
 
 
@@ -418,9 +351,6 @@ def _scrub_event(event, hint):
 
 
 def init_sentry(config: HubConfig) -> bool:
-    """Report errors to Sentry when EVO_HUB_SENTRY_DSN is set; otherwise do nothing. Events carry no PII, no
-    local variables (a frame can hold the DSN), no request body or query string, and pass through the same secret
-    filter as the logs."""
     if not config.sentry_dsn:
         return False
     import sentry_sdk

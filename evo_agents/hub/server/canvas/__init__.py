@@ -1,89 +1,20 @@
-"""The core plugin canvas: a living Lean Canvas for each product of a project, whose claims carry a status, a test
-card, evidence and every rev (criterion a2 of plan living-lean-canvas; ``docs/plugins.md``, Core plugins).
-
-A canvas has the nine cells of a Lean Canvas (problem, customer segments, unique value proposition, solution,
-channels, revenue streams, cost structure, key metrics, unfair advantage). A cell holds claims, each with a code unique
-in the project and never given again (``CL-3``), a text, a status (assumption, testing, validated, invalidated,
-retired), a confidence, a test card (hypothesis, test, metric, threshold and how a value check compares a signal, and
-a deadline), evidence (its kind, which way it points, a link, the day it was taken, whether it is synthetic) and the
-provenance of each rev (a person, an agent or the hub, the member it was for, the run with its runtime and model, the
-chat message that asked for it, and why).
-
-Every change of a claim is a rev. An edit names the rev each claim was read at and is refused whole (409, with both
-contents, who changed it and the diff) when one changed since; an undo writes the content of the rev before the
-claim's current rev as a new rev. A claim goes to validated only with real evidence that supports it: not synthetic,
-of a kind other than doc and simulation, not withdrawn, added by a person or confirmed by a writer; never by an agent.
-A run no member commanded only proposes: a writer accepts or rejects each proposal, and one made at a rev its claim
-is no longer at goes stale.
-
-The routes are under /v1/x/canvas/<project>/ (``server``) for members with a grant on a project that enabled the
-plugin: readers read, writers make canvases, edit, undo, add, withdraw and confirm evidence, accept and reject
-proposals, ask @strategist for a brainstorm and import, admins give a canvas a label of its own and archive it.
-``evo-agents hub canvas list|show|create|edit|undo|evidence|proposal|brainstorm|export|import`` is their client; a
-canvas exports as ``evo-canvas/1`` JSON and imports back keeping its claims' codes. The tables are the hub's
-(``evo_agents.hub.tables.areas.canvas``, migrations 0073 and 0075 to 0078), every row of a canvas carrying its label, the
-project's by default. The hub's web shows them on the plugin's native pages (``PAGES``): the canvases in the
-project's menu, and under them a canvas's grid of nine cells, a claim's page and a baseline's review.
-
-The plugin contributes the agent type ``strategist`` (criterion a5): the profile @strategist with the pack
-``canvas/strategist`` (``packs/strategist``: its instructions and the skills lean-canvas, canvas-editing and
-evidence-judging), which a project's writers mention in a group chat, and whose chat runs go to a worker of the member the project enabled the
-type under (``chat_runs: run_as``). Its agent reads canvases and signals, edits claims at the rev it read, undoes a
-command, proposes claims and adds evidence with the plugin's tools on the hub's /mcp (``agent``, ``tools``), and reads
-the SRS documents with srs__read and srs__search when the project enabled srs. A member's command in chat applies at
-once as the member's; a brainstorm is a task run (``brainstorm``) that only proposes.
-
-The value check (criterion a4) is the plugin's job ``value_check``, hourly and at once on a batch of the project's
-signals (``value_check``): each claim's test card against the signals of the key it names, deterministically, as
-evidence the hub writes and proposals of a change of status, never the change itself (``checks``); feedback and
-evidence that is no number go before @strategist in a judging run, a task run whose one tool, ``canvas__judge``,
-records a verdict with why on each item (``judging``).
-
-A claim links the use cases of the plugin srs that realize it and the signal keys that measure it (criterion a7): a
-link an edit adds names a use case of the project's SRS (by code or alias, kept as the SRS's code) or a key of its
-registry of signals (``links``). The plugin's source of the knowledge graph (``kg``) gives each canvas as a document
-whose claims are Claim nodes (``claim:CL-3``), each implemented by its use cases and measured by its signal keys, so
-kg_path goes from a claim to its use cases and the tasks and plan steps that implement them; a mention of ``CL-3``
-anywhere in the project links to the claim. A change of a claim queues a build of the project's graph.
-
-Baselines (criterion a6) make a claim's status take effect: the plugin's job ``baseline`` (``schedule``), every 15
-minutes, proposes each canvas's baseline once a week at the time of its config's ``baseline`` (16:00 on Friday by
-default, in ``baseline.timezone``, else the time zone of the project's Curator charter, else UTC): every change of
-status since the status in effect, every status the value check proposes, every test card past its deadline without
-real evidence (to extend or retire), and the new claims (``baselines``). The project's writers get the notice
-canvas_baseline in their Inbox, which Telegram forwards, and decide each item on the web (``decisions``), never the one
-who changed the status (unless the config's ``self_approval`` is on), nor a run; once every item has a decision, the
-baseline is approved with a snapshot that never changes. A writer may also open a baseline of one claim at once, for
-another to approve (or themselves, with ``self_approval`` on). Every rev emits the event
-``canvas.claim``, every approval ``canvas.baseline``, for plugins granted canvas:read and for the hub's events
-(``events``).
-
-The hub imports this package for the manifest only. Its modules lie in layers (the contract hub-canvas-layers):
-``routes`` is the API, ``agent`` answers @strategist's MCP tools, ``kg`` is the source of the knowledge graph, and
-``value_check`` and ``schedule`` are the jobs; each calls ``service``, which checks and decides (``reads`` and
-``acting`` who may do what, ``writes`` keeps, ``links`` checks what a claim links, ``proposals``, ``baselines`` and
-``decisions``, ``checks`` and ``judging`` of the value check, ``commands`` and ``brainstorm`` of @strategist,
-``transfer`` exports and imports, ``notices`` and ``events``); ``repository`` holds every SQL statement
-(``claims.ClaimStore`` the base_rev write of a claim); ``models`` holds a claim's content (``content``), the rules
-of its status (``rules``), the rows and values (``rows``, ``writing``, ``judged``, ``baseline_rows``), the API's
-models (``api``, ``baselines``) and the MCP tools (``tools``).
-"""
+"""The hub feature canvas: a living Lean Canvas for each product of a project (``docs/canvas-plugin.md``)."""
 
 from evo_agents.hub.server.canvas.models.tools import STRATEGIST_INSTRUCTIONS, TOOLS
 
 SERVER = "evo_agents.hub.server.canvas.routes"
 KG = "evo_agents.hub.server.canvas.kg"
 VALUE_CHECK = "evo_agents.hub.server.canvas.value_check"
-VALUE_CHECK_JOB = "value_check"  # also the job the hub runs on a batch of signals (plugin_jobs.SIGNAL_JOB)
-VALUE_CHECK_CRON = "11 * * * *"  # hourly, besides each batch
+VALUE_CHECK_JOB = "value_check"
+VALUE_CHECK_CRON = "11 * * * *"
 BASELINE = "evo_agents.hub.server.canvas.schedule"
 BASELINE_JOB = "baseline"
-BASELINE_CRON = "*/15 * * * *"  # proposes each canvas's weekly baseline once its time in its zone has come
-STRATEGIST = "strategist"  # acting.STRATEGIST
+BASELINE_CRON = "*/15 * * * *"
+STRATEGIST = "strategist"
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 BASELINE_DEFAULT = {"weekday": "friday", "time": "16:00"}
-TIME_OF_DAY = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"  # evo_agents.hub.curator.core.TIME_OF_DAY
-TIME_ZONE = r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"  # evo_agents.hub.curator.core.TIME_ZONE
+TIME_OF_DAY = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
+TIME_ZONE = r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"
 CONFIG = {
     "type": "object",
     "properties": {
@@ -130,9 +61,6 @@ TABLES = (
     ("canvas_baseline_items", "What a baseline asks of each claim, and the decision a writer made of it"),
 )
 
-# The native pages of the hub's web (web/src/app/(app)/p/[project]/x/canvas, web/src/components/canvas): the canvases,
-# with a canvas's grid of nine cells, a claim's page and a baseline's review under it, in the Business cycle of the
-# project's menu.
 PAGES = {
     "canvases": {
         "title": "Lean Canvas",

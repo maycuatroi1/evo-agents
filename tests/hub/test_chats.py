@@ -1,13 +1,3 @@
-"""Group chats on the hub (``evo_agents.hub.server.chats.service.chats``, ``chats.service.members``, ``chats.repository.store``), as criteria
-a6 and a7 of the plan agent-profiles-group-chat name them: a member creates a chat with people and agents; only members
-read it and write to it; adding an agent of a project needs the writer role on it, and adding a person needs a grant
-that clears the label of every project with an agent in the chat; messages have threads; mentions are read once and kept
-with the message (a person by login, an agent by handle, a project's name naming its default agent); a person mentioned
-or added gets a notice, which names the chat and links to it only in a restricted chat; reactions are one row per
-message, person or agent and emoji, counted by emoji; the reactions of a run's agent follow the run by rule; and a
-message without a mention of an agent makes no run and asks no model. The stream and the command line are in
-``tests.hub.test_chat_stream``; the runs mentions make in ``tests.hub.test_chat_runs``."""
-
 from functools import partial
 
 import pytest
@@ -35,7 +25,6 @@ from tests.hub.test_run_stream import members as stream_members
 from tests.hub.test_runs import OTHER, OWNER, PROJECT, READER, STRANGER, audit_rows
 
 ADMIN_GRANT = {"role": "admin", "max_level": "internal"}
-# Hub sinks cleared for internal anywhere: the project is not restricted (``telegram.restricted``), its notices whole.
 OPEN_SINKS = [
     {"id": "claude-code@anthropic", "kind": "agent-session", "clearance": {"level": "internal", "location": "any"}},
     {"id": "hub", "kind": "hub", "clearance": {"level": "internal", "location": "any"}},
@@ -52,9 +41,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """Project evo-agents (label internal, not restricted) with owner as its admin, someone-else a writer, reader and
-    public-reader readers up to internal and up to public; the agent @reviewer of the project; the headers of each
-    member, of a stranger and of a hub admin without a grant."""
     headers = stream_members(client, github)
     opened = client.put(f"/v1/projects/{PROJECT}", json=registration(OPEN_SINKS), headers=headers["admin"])
     assert opened.status_code == 200, opened.text
@@ -121,16 +107,12 @@ def principal(db, login: str) -> Principal:
 
 
 def on_hub(client, work):
-    """Run ``work(conn)`` in one transaction of the hub's engine, on its event loop."""
 
     async def run(engine):
         async with engine.begin() as conn:
             return await work(conn)
 
     return client.portal.call(partial(run, client.app.state.engine))
-
-
-# Creating and reading
 
 
 def test_a_member_creates_a_chat_with_people_and_agents_and_only_members_read_it(client, hub, hub_db):
@@ -149,7 +131,7 @@ def test_a_member_creates_a_chat_with_people_and_agents_and_only_members_read_it
         assert [(c["id"], c["people"], c["agents"]) for c in listed] == [
             (chat["id"], [OWNER, OTHER], ["reviewer", PROJECT])
         ]
-    for who in ("reader", "stranger", "admin"):  # not in it: a chat that does not exist, whoever they are
+    for who in ("reader", "stranger", "admin"):
         for path in ("", "/messages"):
             refused = client.get(f"/v1/chats/{chat['id']}{path}", headers=hub[who])
             assert refused.status_code == 404 and "that you are a member of" in refused.json()["message"]
@@ -160,7 +142,7 @@ def test_a_member_creates_a_chat_with_people_and_agents_and_only_members_read_it
 
 
 def test_adding_an_agent_to_a_chat_needs_the_writer_role_on_its_project(client, hub):
-    chat = created(client, hub["reader"], people=[OWNER])  # a reader of the project makes a chat of people
+    chat = created(client, hub["reader"], people=[OWNER])
     refused = client.put(f"/v1/chats/{chat['id']}/agents/reviewer", headers=hub["reader"])
     assert refused.status_code == 403 and "needs the writer role on project evo-agents" in refused.json()["message"]
     assert create(client, hub["reader"], agents=["reviewer"]).status_code == 403
@@ -168,13 +150,12 @@ def test_adding_an_agent_to_a_chat_needs_the_writer_role_on_its_project(client, 
     assert unknown.status_code == 404
     added = client.put(f"/v1/chats/{chat['id']}/agents/reviewer", headers=hub["owner"])
     assert added.status_code == 200 and [a["handle"] for a in added.json()["agents"]] == ["reviewer"]
-    again = client.put(f"/v1/chats/{chat['id']}/agents/reviewer", headers=hub["owner"])  # in it already: no change
+    again = client.put(f"/v1/chats/{chat['id']}/agents/reviewer", headers=hub["owner"])
     assert again.status_code == 200 and len(again.json()["agents"]) == 1
     agent(client, hub["owner"], "retired")
     assert client.delete(f"/v1/projects/{PROJECT}/agents/retired", headers=hub["owner"]).status_code == 200
     deleted = client.put(f"/v1/chats/{chat['id']}/agents/retired", headers=hub["owner"])
     assert deleted.status_code == 409 and "takes no new work" in deleted.json()["message"]
-    # an agent of a project the caller holds no grant on is one that does not exist
     second = client.put("/v1/projects/second", json=registration(), headers=hub["admin"])
     assert second.status_code == 200, second.text
     assert client.put("/v1/admin/projects/second/grants/reader", json=ADMIN_GRANT, headers=hub["admin"]).status_code
@@ -188,7 +169,6 @@ def user_id(db, login: str) -> int:
 
 
 def shares(db, chat_id: int) -> list[tuple[str, str]]:
-    """(person, who shared it) of each share of chat ``chat_id``, by person."""
     s, u, by = tables.chat_label_shares, tables.users, tables.users.alias("by")
     query = select(u.c.login, by.c.login).join_from(s, u, u.c.id == s.c.user_id).join(by, by.c.id == s.c.shared_by)
     return sorted(sql(db, query.where(s.c.chat_id == chat_id)))
@@ -196,7 +176,7 @@ def shares(db, chat_id: int) -> list[tuple[str, str]]:
 
 def test_a_writer_shares_the_chats_label_with_the_people_they_add(client, hub, hub_db):
     chat = created(client, hub["owner"], agents=["reviewer"])
-    for login in (STRANGER, PUBLIC_READER):  # no grant, and a grant below the label: the writer shares it with both
+    for login in (STRANGER, PUBLIC_READER):
         added = client.put(f"/v1/chats/{chat['id']}/people/{login}", headers=hub["owner"])
         assert added.status_code == 200, added.text
     assert shares(hub_db, chat["id"]) == [(PUBLIC_READER, OWNER), (STRANGER, OWNER)]
@@ -209,21 +189,18 @@ def test_a_writer_shares_the_chats_label_with_the_people_they_add(client, hub, h
         assert [m["id"] for m in page(client, hub[who], chat["id"])["messages"]] == [said["id"]]
     nobody = client.put(f"/v1/chats/{chat['id']}/people/nobody-at-all", headers=hub["owner"])
     assert nobody.status_code == 404 and "nobody signed in to this hub" in nobody.json()["message"]
-    added = client.put(f"/v1/chats/{chat['id']}/people/{READER}", headers=hub["owner"])  # cleared by a grant: no share
+    added = client.put(f"/v1/chats/{chat['id']}/people/{READER}", headers=hub["owner"])
     assert added.status_code == 200 and READER not in dict(shares(hub_db, chat["id"]))
-    # a person cleared by a share alone shares nothing, nor does a reader: someone without a grant they add is refused
     for headers in (hub["stranger"], hub["reader"]):
         refused = client.put(f"/v1/chats/{chat['id']}/people/{ADMIN}", headers=headers)
         assert refused.status_code == 409 and f"{ADMIN} (no grant on project evo-agents)" in refused.json()["message"]
         assert "A writer on the project" in refused.json()["message"]
-    # a share goes with its person: the stranger left, and only a writer brings them back
     assert client.delete(f"/v1/chats/{chat['id']}/people/{STRANGER}", headers=hub["stranger"]).status_code == 204
     assert STRANGER not in dict(shares(hub_db, chat["id"]))
     assert client.put(f"/v1/chats/{chat['id']}/people/{STRANGER}", headers=hub["reader"]).status_code == 409
     assert client.put(f"/v1/chats/{chat['id']}/people/{OTHER}", headers=hub["owner"]).status_code == 200
     assert client.put(f"/v1/chats/{chat['id']}/people/{STRANGER}", headers=hub["other"]).status_code == 200
     assert (STRANGER, OTHER) in shares(hub_db, chat["id"])
-    # the creator of a chat shares it with the people it starts with
     started = created(client, hub["owner"], people=[STRANGER], agents=["reviewer"])
     assert shares(hub_db, started["id"]) == [(STRANGER, OWNER)]
     shared = [(t, who) for a, t, who, project in audit_rows(hub_db, "chat") if a == "chat.share" and project == PROJECT]
@@ -231,7 +208,6 @@ def test_a_writer_shares_the_chats_label_with_the_people_they_add(client, hub, h
         (f"chat:{chat['id']} shared:{STRANGER}", OWNER),
         (f"chat:{chat['id']} shared:{PUBLIC_READER}", OWNER),
     ]
-    # a person and an agent of the same name cannot be in one chat: @name would name either
     agent(client, hub["owner"], READER)
     clash = client.put(f"/v1/chats/{chat['id']}/agents/{READER}", headers=hub["owner"])
     assert clash.status_code == 409 and "would name either" in clash.json()["message"]
@@ -241,16 +217,14 @@ def test_a_writer_adds_the_agent_to_a_chat_of_people_outside_the_project(client,
     people = created(client, hub["owner"], people=[STRANGER, OTHER])
     added = client.put(f"/v1/chats/{people['id']}/agents/reviewer", headers=hub["owner"])
     assert added.status_code == 200 and [a["handle"] for a in added.json()["agents"]] == ["reviewer"], added.text
-    assert shares(hub_db, people["id"]) == [(STRANGER, OWNER)]  # someone-else clears it by their grant
+    assert shares(hub_db, people["id"]) == [(STRANGER, OWNER)]
     assert client.get(f"/v1/chats/{people['id']}", headers=hub["stranger"]).status_code == 200
     said = sent(client, hub["owner"], people["id"], "for everyone here")
     assert [m["id"] for m in page(client, hub["stranger"], people["id"])["messages"]] == [said["id"]]
-    # the agent left: its project's shares go, and an agent added back is shared again by whoever adds it
     assert client.delete(f"/v1/chats/{people['id']}/agents/reviewer", headers=hub["stranger"]).status_code == 204
     assert shares(hub_db, people["id"]) == []
     assert client.put(f"/v1/chats/{people['id']}/agents/reviewer", headers=hub["other"]).status_code == 200
     assert shares(hub_db, people["id"]) == [(STRANGER, OTHER)]
-    # a writer whose own grant does not clear the label shares nothing: they are refused, naming who
     low = {"role": "writer", "max_level": "public"}
     assert client.put(f"/v1/admin/projects/{PROJECT}/grants/{OTHER}", json=low, headers=hub["admin"]).status_code == 200
     second = created(client, hub["other"], people=[STRANGER])
@@ -258,7 +232,6 @@ def test_a_writer_adds_the_agent_to_a_chat_of_people_outside_the_project(client,
     assert raised.status_code == 409 and f"{STRANGER} (no grant on project evo-agents)" in raised.json()["message"]
     assert f"{OTHER} (a grant on project evo-agents up to public" in raised.json()["message"]
     assert shares(hub_db, second["id"]) == []
-    # fail closed: the writer who shared it no longer clears the label, so whom they shared it with is refused
     for refused in (
         client.get(f"/v1/chats/{people['id']}", headers=hub["stranger"]),
         send(client, hub["stranger"], people["id"], "still here?"),
@@ -294,7 +267,6 @@ def test_chat_messages_carry_the_label_they_were_sent_under(client, hub):
     before = sent(client, hub["owner"], chat["id"], "internal work")
     assert before["label"] == chat["label"] and before["label"][0]["projects"] == [PROJECT]
     assert client.delete(f"/v1/chats/{chat['id']}/agents/reviewer", headers=hub["owner"]).status_code == 204
-    # with no agent the chat holds no project's work, and someone without a grant may join it
     assert client.put(f"/v1/chats/{chat['id']}/people/{STRANGER}", headers=hub["owner"]).status_code == 200
     after = sent(client, hub["owner"], chat["id"], "nothing internal")
     assert after["label"] == []
@@ -313,7 +285,7 @@ def test_chat_members_leave_and_only_the_creator_takes_others_out(client, hub, h
     assert client.delete(f"/v1/chats/{chat['id']}/people/{READER}", headers=hub["owner"]).status_code == 204
     assert client.delete(f"/v1/chats/{chat['id']}/agents/reviewer", headers=hub["owner"]).status_code == 204
     assert client.delete(f"/v1/chats/{chat['id']}/agents/reviewer", headers=hub["owner"]).status_code == 404
-    back = client.put(f"/v1/chats/{chat['id']}/people/{OTHER}", headers=hub["owner"])  # one who left comes back
+    back = client.put(f"/v1/chats/{chat['id']}/people/{OTHER}", headers=hub["owner"])
     assert back.status_code == 200 and [p["login"] for p in back.json()["people"]] == [OWNER, OTHER]
     assert ("chat.remove", f"chat:{chat['id']} person:{OTHER}", OTHER, None) in audit_rows(hub_db, "chat")
 
@@ -326,24 +298,18 @@ def candidates(client, headers, *agents) -> dict:
 
 def test_chat_candidates_are_the_people_one_shares_a_project_or_a_chat_with(client, hub):
     shared = candidates(client, hub["owner"])
-    assert list(shared) == [PUBLIC_READER, READER, OTHER]  # by login; the caller, the admin and the stranger left out
+    assert list(shared) == [PUBLIC_READER, READER, OTHER]
     assert all(p["why"] is None and p["avatar_url"].startswith(chats.GITHUB_AVATARS) for p in shared.values())
-    # the agents given say who could not be in the chat, in the words of the hub's refusal; unknown handles count not
     picked = candidates(client, hub["reader"], "reviewer", "no-such-agent", "Not A Handle")
     assert {login: p["why"] for login, p in picked.items() if p["why"]} == {
         PUBLIC_READER: "a grant on project evo-agents up to public, below its label internal"
     }
-    # a writer whose grant clears the label shares it with whom they add: nobody is held back for its project
     assert all(p["why"] is None for p in candidates(client, hub["owner"], "reviewer").values())
-    # a chat adds its people; the stranger, sharing no project, sees the owner and no agent of evo-agents
     created(client, hub["owner"], people=[STRANGER])
     assert candidates(client, hub["owner"], "reviewer")[STRANGER]["why"] is None
     assert {login: p["why"] for login, p in candidates(client, hub["stranger"], "reviewer").items()} == {OWNER: None}
     too_many = client.get("/v1/chats/people", params={"agents": [f"a{n}" for n in range(11)]}, headers=hub["owner"])
     assert too_many.status_code == 422
-
-
-# Messages, threads and mentions
 
 
 def test_chat_threads_put_every_reply_in_the_thread_of_the_first_message(client, hub):
@@ -388,7 +354,6 @@ def test_a_mention_in_a_chat_bridged_to_a_group_is_the_notice_chat_mention_bridg
 
 
 def with_account_pool(db, handle: str) -> None:
-    """Agent ``handle`` of the project given an account pool of owner's, unless it has one already."""
     ap, p = tables.agent_profiles, tables.projects
     project_id = select(p.c.id).where(p.c.name == PROJECT).scalar_subquery()
     (pool_id,) = sql(db, select(ap.c.account_pool_id).where(ap.c.project_id == project_id, ap.c.handle == handle))[0]
@@ -407,7 +372,6 @@ def test_chat_mentions_are_read_once_and_kept_with_the_message(client, hub, hub_
         ("reviewer", "handle", None, "reviewer"),
         (PROJECT, "project", None, PROJECT),
     ]
-    # the agents get the work: a run of each, which waits in the queue for a node of the agent's pool
     assert [(m["run_id"] is not None, m["refusal"]) for m in message["mentions"]] == [
         (False, None),
         (True, None),
@@ -419,7 +383,6 @@ def test_chat_mentions_are_read_once_and_kept_with_the_message(client, hub, hub_
     cm = tables.chat_mentions
     kept = sql(hub_db, select(cm.c.ordinal, cm.c.name).where(cm.c.message_id == message["id"]).order_by(cm.c.ordinal))
     assert kept == [(0, OTHER), (1, "reviewer"), (2, PROJECT)]
-    # an agent the sender can see but the chat does not hold, or one deleted since, reaches no one; the hub says so
     agent(client, hub["owner"], "auditor")
     agent(client, hub["owner"], "retired")
     assert client.put(f"/v1/chats/{chat['id']}/agents/retired", headers=hub["owner"]).status_code == 200
@@ -442,7 +405,7 @@ def test_a_person_mentioned_in_a_chat_or_added_to_one_gets_a_notice(client, hub)
     assert [(n["notice_kind"], n["title"], n["link"]) for n in added] == [
         ("chat_added", f"{OWNER} added you to Release talk", f"/chats/{chat['id']}")
     ]
-    assert notices(client, hub["owner"]) == []  # the creator is told nothing
+    assert notices(client, hub["owner"]) == []
     message = sent(client, hub["owner"], chat["id"], "@someone-else can you check the release notes? @owner too")
     mentioned = notices(client, hub["other"])[0]
     assert (mentioned["notice_kind"], mentioned["title"], mentioned["project"]) == (
@@ -452,7 +415,7 @@ def test_a_person_mentioned_in_a_chat_or_added_to_one_gets_a_notice(client, hub)
     )
     assert mentioned["body"] == message["body"]
     assert mentioned["link"] == f"/chats/{chat['id']}?message={message['id']}"
-    assert notices(client, hub["owner"]) == []  # mentioning oneself tells nobody
+    assert notices(client, hub["owner"]) == []
 
 
 def test_chat_notices_of_a_restricted_project_name_the_chat_and_link_only(client, hub):
@@ -488,9 +451,6 @@ def test_chat_read_marks_count_the_unread_messages_of_others(client, hub):
     assert [c["unread"] for c in client.get("/v1/chats", headers=hub["other"]).json()] == [0]
 
 
-# Reactions
-
-
 def test_chat_reactions_are_one_row_per_person_and_emoji_counted_by_emoji(client, hub, hub_db):
     chat = created(client, hub["owner"], people=[OTHER])
     message = sent(client, hub["owner"], chat["id"], "Ship it?")
@@ -517,7 +477,7 @@ def test_chat_reactions_are_one_row_per_person_and_emoji_counted_by_emoji(client
         assert react(client, hub["other"], chat["id"], message["id"], chr(code)).status_code == 200
     full = react(client, hub["other"], chat["id"], message["id"], "\U0001f680")
     assert full.status_code == 409 and "different emoji" in full.json()["message"]
-    assert react(client, hub["other"], chat["id"], message["id"], THUMBS).status_code == 200  # one already there
+    assert react(client, hub["other"], chat["id"], message["id"], THUMBS).status_code == 200
 
 
 def test_chat_status_reactions_of_an_agent_follow_its_run_by_rule(client, hub):
@@ -536,13 +496,13 @@ def test_chat_status_reactions_of_an_agent_follow_its_run_by_rule(client, hub):
 
     assert mark("leased") == EYES
     assert shown() == [(EYES, ["reviewer"])]
-    assert mark("leased") is None  # a lost run tried again keeps its eyes
+    assert mark("leased") is None
     assert mark("running") is None and mark("waiting") is None
     assert mark("done") == CHECK
-    assert shown() == [(CHECK, ["reviewer"])]  # the check mark takes the eyes off
+    assert shown() == [(CHECK, ["reviewer"])]
     assert mark("leased") == EYES and mark("failed") == CROSS
     assert shown() == [(CHECK, ["reviewer"]), (CROSS, ["reviewer"])]
-    assert mark("cancelled") == chats.STOP  # a cancelled run gets the neutral stop sign
+    assert mark("cancelled") == chats.STOP
 
 
 def profile_id_of(client, handle: str) -> int:
@@ -589,9 +549,6 @@ def test_a_soft_deleted_agent_keeps_its_name_and_avatar_on_old_chat_messages(cli
     assert [(a["handle"], a["name"], a["deleted"]) for a in shown["agents"]] == [("painter", "Painter", True)]
 
 
-# No mention, no model
-
-
 def test_chat_no_mention_message_makes_no_run_and_asks_no_model(client, hub, hub_db):
     chat = created(client, hub["owner"], people=[OTHER, READER], agents=["reviewer", PROJECT])
     runs_before, events_before = counted(hub_db, tables.runs), counted(hub_db, tables.run_events)
@@ -601,13 +558,9 @@ def test_chat_no_mention_message_makes_no_run_and_asks_no_model(client, hub, hub
     assert counted(hub_db, tables.runs) == runs_before == 0
     assert counted(hub_db, tables.run_events) == events_before == 0
     assert counted(hub_db, tables.chat_messages) == 3
-    # a mention hands its agent the work: owner has no worker for it, so the hub says why in the thread, and no run
     mentioned = sent(client, hub["owner"], chat["id"], "@reviewer what do you think?")
     assert [(m["via"], m["run_id"]) for m in mentioned["mentions"]] == [("handle", None)]
     assert counted(hub_db, tables.runs) == 0 and counted(hub_db, tables.chat_messages) == 5
-
-
-# The level of a chat's label (criterion a2 of chat-bridges)
 
 
 def set_label(client, headers, chat_id: int, level: str | None):
@@ -631,13 +584,11 @@ def test_a_project_admin_sets_a_chats_label_level_new_messages_carry_it_and_old_
     assert [i["level"] for i in after["label"]] == ["public"]
     kept = {m["id"]: m["label"][0]["level"] for m in page(client, hub["owner"], chat["id"])["messages"]}
     assert kept == {before["id"]: "internal", after["id"]: "public"}
-    assert set_label(client, hub["owner"], chat["id"], "public").json()["label_level"] == "public"  # no change
+    assert set_label(client, hub["owner"], chat["id"], "public").json()["label_level"] == "public"
 
-    # who may be in the chat reads the new label: someone cleared for public alone may join now
     joined = client.put(f"/v1/chats/{chat['id']}/people/{PUBLIC_READER}", headers=hub["owner"])
     assert joined.status_code == 200, joined.text
     assert [m["id"] for m in page(client, hub["public"], chat["id"])["messages"]] == [after["id"]]
-    # unsetting would raise the label past them: refused, naming who
     raised = set_label(client, hub["owner"], chat["id"], None)
     assert raised.status_code == 409 and PUBLIC_READER in raised.json()["message"], raised.text
     assert client.delete(f"/v1/chats/{chat['id']}/people/{PUBLIC_READER}", headers=hub["owner"]).status_code == 204
@@ -694,7 +645,6 @@ def test_a_chats_label_level_needs_an_admin_of_every_project_and_sits_at_or_belo
     assert lowered.status_code == 200, lowered.text
     assert {i["projects"][0]: i["level"] for i in lowered.json()["label"]} == {"lumen": "internal", PROJECT: "internal"}
 
-    # another agent of a project the level lowers keeps it; a project that joins later keeps its default
     agent(client, hub["owner"], "fixer")
     added = client.put(f"/v1/chats/{chat['id']}/agents/fixer", headers=hub["owner"])
     assert added.status_code == 200 and added.json()["label_level"] == "internal", added.text

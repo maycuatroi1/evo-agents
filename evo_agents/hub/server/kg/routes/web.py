@@ -1,37 +1,4 @@
-"""Read-only routes of a project's knowledge graph for the hub's web pages.
-
-- GET /v1/kg/{project}/graph: the build the reads answer from, how many visible nodes of each kind it holds, and the
-  commit each git source the member can see read, with how far it was behind its remote's default branch.
-- GET /v1/kg/{project}/nodes?q=&kind=&limit=: search, as kg_search.
-- GET /v1/kg/{project}/node?id=: one node with its label, evidence (source, revision, span, uri) and its visible
-  neighbours by edge type, as kg_node.
-- GET /v1/kg/{project}/neighbourhood?id=&hops=&limit=&group=&open=: the nodes and edges the graph view draws, at
-  most 2 steps from the node and at most 150 nodes, saying when it left nodes out. The node's direct neighbours come in
-  groups by edge type, direction and kind; with ``group``, each group shows at most that many, those with the most
-  visible edges first, except the groups ``open`` names, and the second step goes on from those alone.
-- GET /v1/kg/{project}/shape: the graph's shape, how many visible edges join each (source kind, edge type, target
-  kind); an edge counts only when it and both its nodes are visible.
-- GET /v1/kg/{project}/entity-graph?limit=: the entities the entities step stated that the most visible documents
-  mention (150 by default, at most 1,000) and the visible relations between them (``evo_agents.kg.views.entities``).
-- GET /v1/kg/{project}/entity-graph/around?id=&depth=&limit=: the entities within 1 to 3 relations of one. Both
-  count each entity's code (``code``) and with ``code=true`` add the visible Directories, Files and Symbols the
-  entities shown point to (``code_nodes``, ``code_edges``, at most 500).
-- GET /v1/kg/{project}/entity?id= and /relation?id=: one entity or relation with the documents it was read from,
-  each with the model's quote, its line and a link to the document; an entity also with its code (``code``), each
-  code node with the reason it is linked, its confidence and its link at the commit its source read.
-
-The build status the pages show comes from GET /v1/kg/{project}/builds (``evo_agents.hub.server.kg``). Nothing here
-writes, queues a build or goes through /mcp.
-
-Every route needs a grant on the project, as the kg_* tools do (404 for a project the caller cannot see, 403 for a
-hub admin without a grant), and reads with the grant's max level alone (``ProjectRules.grant_label``, the label of
-the hub's one grant-only read rule, ``visible_by_grant`` in ``evo_agents.hub.access``): the web shows the member's
-own data in their browser, so no sink's clearance applies. The grant holds the member's audience as the database gives
-it at this read (``evo_agents.hub.server.kg.service.audience``), so the chats they are in now. Visibility itself is the tools'
-one filter (``evo_agents.hub.kg.serve.web``). A node that is missing, a node above the member's level and a node of a chat
-they are not in all answer 404; the counts by kind are of visible nodes, and the nodes and edges of ``graph`` leave out
-those of an audience the member does not hold.
-"""
+"""Read-only routes of a project's graph for the hub's web pages, read with the grant alone."""
 
 from __future__ import annotations
 
@@ -191,9 +158,6 @@ class GraphShape(BaseModel):
     shape: list[ShapeRow] = Field(description="visible edges by source kind, edge type and target kind, most first")
 
 
-# Reading
-
-
 def _hidden(project: str) -> HTTPException:
     return HTTPException(404, f"no node with that id is visible to you in project {project}")
 
@@ -324,8 +288,6 @@ async def show_neighbourhood(
         truncated=data["truncated"],
     )
 
-
-# The entity graph (``evo_agents.kg.views.entities``)
 
 EntityId = Annotated[str, Query(alias="id", min_length=1, max_length=1000, description="an entity's id or alias")]
 EntityLimit = Annotated[

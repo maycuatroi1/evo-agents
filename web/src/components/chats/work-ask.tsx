@@ -15,11 +15,6 @@ import { useOpenThread } from "./open-thread";
 
 const CARD = "flex w-full max-w-[46rem] min-w-0 flex-col gap-2 rounded-md border bg-card px-3 py-2.5 shadow-raised";
 
-/**
- * A sub-task's state: its run's as a run's pill, refused or failed before a run in `danger`, anything else as written.
- * A done run whose agent recorded an outcome against its brief (`evo-agents worker agent answer`) shows Met or Not met
- * beside it; any other state of the run wins, and a done run that recorded none shows as before.
- */
 export function AskStatus({ status, outcome = null }: { status: string; outcome?: WorkAsk["outcome"] }) {
   const t = useTranslations("chats.work.ask");
   if (status === "done" && outcome) {
@@ -42,11 +37,6 @@ export function AskStatus({ status, outcome = null }: { status: string; outcome?
   return <OtherStatusBadge raw={status} data-testid="work-ask-status" />;
 }
 
-/**
- * The card of a sub-task on a work chat's main line, under the question that starts the thread of the agent asked
- * (web/DESIGN.md, Work card): who asked whom, its state, the goal of its brief, what the agent last answered in its
- * thread, and Open thread, which opens that thread beside the chat.
- */
 export function WorkAskCard({ ask, answer, chat }: { ask: WorkAsk; answer: GroupMessage | null; chat: Pick<Chat, "agents" | "people"> }) {
   const t = useTranslations("chats.work.ask");
   const openThread = useOpenThread();
@@ -86,11 +76,6 @@ export function WorkAskCard({ ask, answer, chat }: { ask: WorkAsk; answer: Group
   );
 }
 
-/**
- * An exception the Orchestrator took up, under the hub's message that opened its thread (web/DESIGN.md, Work card):
- * the rule that opened it, and what the Orchestrator decided (answer, reassign, ask the owner) with its words, or that
- * it is still deciding.
- */
 export function WorkExceptionCard({ decision }: { decision: WorkDecision }) {
   const t = useTranslations("chats.work.exception");
   const id = useId();

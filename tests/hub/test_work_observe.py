@@ -1,10 +1,3 @@
-"""What the Observe of an agent system reads of its work (``evo_agents.hub.server.systems.service.observe``; plan work-chats,
-step 4): ``work set`` moves the trace so its system's trace stream sends it again, a trace carries its timeline by
-agent (each run cut into queued, running, parked and waiting, and the decisions that ask a person), and the numbers of
-the system's work over a window count what is open, needs a person, failed and is done, the time to close and the
-cost.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -93,7 +86,7 @@ def test_a_trace_carries_its_timeline_by_agent_with_the_decisions_that_ask_a_per
         "asked_of": owner_id,
     }
     (decision_id,) = rows(hub_db, insert(d).values(**question).returning(d.c.id))[0]
-    sql(hub_db, insert(d).values(**{**question, "asked_of": None}).returning(d.c.id))  # asks nobody: no mark
+    sql(hub_db, insert(d).values(**{**question, "asked_of": None}).returning(d.c.id))
 
     timeline = client.get(f"{traces_path()}/{trace_id}", headers=hub["owner"]).json()["timeline"]
     lanes = {lane["run_id"]: lane for lane in timeline["runs"]}

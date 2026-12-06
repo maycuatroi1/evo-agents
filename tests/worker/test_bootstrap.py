@@ -1,9 +1,3 @@
-"""``deploy/worker/bootstrap.sh`` and ``evo-agents worker pool user-data``, step 5 of the worker-pools plan (criterion
-a6): the script parses (and passes shellcheck when the machine has it), the package ships the same file, the user-data
-is the script with the hub and the join token written in, and a run as a plain user installs in its home, joins with
-the token from the environment and installs the service, then a second run on the same machine joins nothing again.
-The installers are stubs on PATH here, so nothing is downloaded and nothing outside a temporary home changes."""
-
 import json
 import os
 import re
@@ -19,7 +13,7 @@ from evo_agents.worker.pool_boot import JOIN_TOKEN_ENV, bootstrap_script, render
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "deploy" / "worker" / "bootstrap.sh"
 URL = "https://hub.example.org"
-TOKEN = "evj_test'odd$token"  # a quote and a dollar, which the user-data must keep as they are
+TOKEN = "evj_test'odd$token"
 STUBS = ("uv", "node", "npm", "corepack", "pnpm", "claude", "codex", "opencode", "loginctl", "systemctl")
 EVO_AGENTS_STUB = """#!/bin/bash
 echo "evo-agents $*" >> "$HOME/calls.log"
@@ -57,8 +51,8 @@ def test_the_script_installs_every_library_chromium_needs():
 
 def test_user_data_is_the_script_with_the_hub_and_the_token_written_in():
     data = render_user_data(URL, TOKEN)
-    assert data.startswith("#!/bin/bash\n")  # cloud-init runs user-data that starts with #! as a script
-    assert data.count(TOKEN) == 0  # quoted, never bare
+    assert data.startswith("#!/bin/bash\n")
+    assert data.count(TOKEN) == 0
     printed = subprocess.run(
         [
             "bash",
@@ -77,7 +71,6 @@ def test_user_data_is_the_script_with_the_hub_and_the_token_written_in():
 
 @pytest.fixture
 def machine(tmp_path):
-    """A home whose ~/.local/bin has stubs of every installer and of evo-agents, which log their calls."""
     home = tmp_path / "home"
     bin_dir = home / ".local" / "bin"
     bin_dir.mkdir(parents=True)
@@ -113,10 +106,10 @@ def test_user_data_as_a_plain_user_joins_once_and_a_second_run_changes_nothing(m
     assert "uv python install 3.12" in calls
     assert f"evo-agents worker join --url {URL}" in calls
     assert "evo-agents worker service install" in calls
-    assert (home / "seen-token").read_text(encoding="utf-8") == TOKEN  # from the environment, not the command line
+    assert (home / "seen-token").read_text(encoding="utf-8") == TOKEN
     assert not any("evj_" in call for call in calls)
     assert TOKEN not in first.stdout + first.stderr
-    assert not any(call.startswith(("npm install", "uv tool install")) for call in calls)  # all there already
+    assert not any(call.startswith(("npm install", "uv tool install")) for call in calls)
 
     second = _run(data, env)
     assert second.returncode == 0, second.stderr
@@ -133,7 +126,6 @@ def test_a_machine_that_is_not_a_worker_needs_the_hub_and_a_token(machine):
     assert result.returncode == 1
     assert "EVO_JOIN_TOKEN" in result.stderr
     assert _calls(home) == []
-    # a worker already: a run without the token installs what is missing and keeps its worker
     (home / ".evo" / "worker").mkdir(parents=True)
     (home / ".evo" / "worker" / "config.json").write_text("{}", encoding="utf-8")
     (home / ".evo" / "worker" / "token").write_text("evw_x\n", encoding="utf-8")

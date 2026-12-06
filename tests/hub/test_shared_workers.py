@@ -1,11 +1,3 @@
-"""Shared workers (docs/workers.md, Shared workers): a worker its owner shares takes the runs of every member who holds
-writer on a project it serves, one member's runs at a time; only its owner shares it, the members it is shared with see
-it but change nothing, and the run stays its dispatcher's: their grant, their candidates, their worker names.
-
-In the pools of the agents (plan agent-dedicated-pools) that holds of the runs of no agent (ones from before agents) on
-a worker of no pool, which these tests make so: a node of an agent's pool takes every run of its agent, whoever owns
-the node and whoever dispatched the run, and a dispatch names no worker (``tests.hub.test_agent_pool_placement``)."""
-
 import pytest
 
 from tests.hub import live, pg
@@ -43,7 +35,6 @@ def share(client, headers, worker: dict, shared: bool = True):
 
 
 def shared_worker(client, hub, name: str = "lab", slots: int = 2, pool: str | None = None) -> dict:
-    """A worker of owner's that its owner shares: of no pool (``pool`` None) unless told otherwise."""
     worker = add_worker(client, hub["owner"], name, slots=slots, pool=pool)
     response = share(client, hub["owner"], worker)
     assert response.status_code == 200 and response.json()["shared"] is True, response.text
@@ -79,13 +70,13 @@ def test_a_shared_worker_runs_one_member_s_runs_at_a_time(client, hub, hub_db):
     (mine,) = dispatched(client, hub["owner"], [5])
     agentless(hub_db, theirs["id"])
     agentless(hub_db, mine["id"])
-    assert claim(client, lab)["id"] == theirs["id"]  # the oldest run first
-    assert claim(client, lab) is None  # a free slot, but the run it holds is another member's
+    assert claim(client, lab)["id"] == theirs["id"]
+    assert claim(client, lab) is None
     moved(client, lab, theirs["id"], "running", "failed", error="it stopped")
     assert claim(client, lab)["id"] == mine["id"]
     (again,) = dispatched(client, hub["owner"], [2])
     agentless(hub_db, again["id"])
-    assert claim(client, lab)["id"] == again["id"]  # the owner's two runs side by side
+    assert claim(client, lab)["id"] == again["id"]
 
 
 def test_a_shared_worker_takes_no_run_of_a_member_without_writer_nor_any_once_its_owner_lost_writer(
@@ -98,7 +89,7 @@ def test_a_shared_worker_takes_no_run_of_a_member_without_writer_nor_any_once_it
     assert claim(client, lab) is None
     grant(client, hub, OTHER, WRITER)
     grant(client, hub, OWNER, READ_ONLY)
-    assert claim(client, lab) is None  # its owner no longer writes to the project: it serves it no more
+    assert claim(client, lab) is None
     grant(client, hub, OWNER, WRITER)
     assert claim(client, lab)["id"] == theirs["id"]
 
@@ -136,7 +127,7 @@ def test_only_its_owner_shares_a_worker_and_the_members_it_is_shared_with_only_s
     assert (seen["owner"], seen["shared"], seen["projects"], seen["kg_sync"]) == (OWNER, True, [PROJECT], None)
     assert client.get(path, headers=hub["other"]).json()["projects"] == [PROJECT]
     assert client.get(path, headers=hub["owner"]).json()["projects"] == sorted([PROJECT, BETA])
-    assert listed("reader") == [] and listed("stranger") == []  # no writer on a project it serves
+    assert listed("reader") == [] and listed("stranger") == []
     assert client.get(path, headers=hub["reader"]).status_code == 404
     for action in ("drain", "revoke"):
         assert client.post(f"{path}/{action}", headers=hub["other"]).status_code == 404
@@ -146,7 +137,7 @@ def test_only_its_owner_shares_a_worker_and_the_members_it_is_shared_with_only_s
 
 
 def test_the_candidates_of_a_member_s_failed_run_list_the_worker_shared_with_them(client, hub):
-    lab = shared_worker(client, hub, pool=PROJECT)  # a node of the pool of the project's default agent
+    lab = shared_worker(client, hub, pool=PROJECT)
     (run,) = dispatched(client, hub["other"], [4])
     assert claim(client, lab)["id"] == run["id"]
     moved(client, lab, run["id"], "running", "failed", error="it stopped")
@@ -175,7 +166,7 @@ def test_the_command_line_names_a_shared_worker_by_its_name_or_owner_and_name():
             assert (method, path) == ("GET", "/v1/workers")
             return rows
 
-    assert worker_id(Hub(), "me", "lab") == 1  # one's own first
+    assert worker_id(Hub(), "me", "lab") == 1
     assert worker_id(Hub(), "me", "ann/lab") == 2
     assert worker_id(Hub(), "me", "box") == 5
     assert worker_id(Hub(), "me", "7") == 7

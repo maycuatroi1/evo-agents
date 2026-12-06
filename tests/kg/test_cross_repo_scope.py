@@ -1,8 +1,3 @@
-"""Python module names alone must not connect independent repo sources.
-
-Each source may have its own dependency environment. Explicit bindings carry cross-repo dependencies instead.
-"""
-
 import json
 import os
 import subprocess

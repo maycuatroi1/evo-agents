@@ -1,12 +1,4 @@
-"""The head and the scope of a pull request as gh reads them now (plan super-board-parity-2, criterion a3), for a merge
-approval bound to them (``evo_agents.hub.approval_heads``).
-
-``evo-agents worker ask --category merge --pull N`` binds the decision it asks to the pull request's head and scope
-(``read``); the autonomy hook reads them again when the agent runs ``EVO_DECISION=<id> gh pr merge N`` (``of_command``),
-and the hub opens the gate only when they are the same. gh runs in the run's directory with the agent's environment,
-so it reads the pull request the agent means, with the agent's token; a pull request gh cannot read gives None, which
-opens no bound approval.
-"""
+"""The head and scope of a pull request as gh reads them, for a merge approval bound to them."""
 
 from __future__ import annotations
 
@@ -20,7 +12,7 @@ from pathlib import Path
 from evo_agents.hub import approval_heads
 from evo_agents.worker.guards.command_classes import API_MERGE, option_of, simple_commands
 
-GH_TIMEOUT = 15.0  # seconds gh may take to read a pull request
+GH_TIMEOUT_SECONDS = 15.0
 FIELDS = "number,headRefOid,files,body,url"
 URL = re.compile(r"github\.com/([^/]+)/([^/]+)/pull/(\d+)")
 VALUED = frozenset({"--repo", "-R", "--subject", "-t", "--body", "-b", "--body-file", "-F", "--match-head-commit"})
@@ -28,9 +20,6 @@ VALUED |= {"--author-email", "-A"}
 
 
 def read(ref: str | None, repo: str | None, cwd: Path, env: Mapping[str, str] | None = None) -> dict | None:
-    """The approval (``approval_heads.approval``) of pull request ``ref`` (a number, a URL or a branch; the current
-    branch's when None) of ``repo`` (the run's origin when None): its head and the hash of its scope. None when gh does
-    not read it."""
     args = ["gh", "pr", "view", *([ref] if ref else []), "--json", FIELDS, *(["--repo", repo] if repo else [])]
     try:
         done = subprocess.run(
@@ -39,7 +28,7 @@ def read(ref: str | None, repo: str | None, cwd: Path, env: Mapping[str, str] | 
             env={**(env if env is not None else os.environ), "GH_PROMPT_DISABLED": "1"},
             capture_output=True,
             text=True,
-            timeout=GH_TIMEOUT,
+            timeout=GH_TIMEOUT_SECONDS,
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
@@ -54,7 +43,6 @@ def read(ref: str | None, repo: str | None, cwd: Path, env: Mapping[str, str] | 
 
 
 def of_view(pull) -> dict | None:
-    """The approval of a pull request as ``gh pr view --json`` gives it; None for one without a head."""
     if not isinstance(pull, Mapping) or not isinstance(pull.get("headRefOid"), str):
         return None
     head = pull["headRefOid"]
@@ -68,8 +56,6 @@ def of_view(pull) -> dict | None:
 
 
 def merge_target(command: str) -> tuple[str | None, str | None] | None:
-    """The pull request and the repo of the first ``gh pr merge`` of ``command``: (its number, URL or branch, or None
-    for the current branch's; its ``--repo``); None when it has none."""
     for words in simple_commands(command):
         if os.path.basename(words[0]) != "gh" or words[1:3] != ["pr", "merge"]:
             continue
@@ -90,8 +76,6 @@ def merge_target(command: str) -> tuple[str | None, str | None] | None:
 
 
 def of_command(command: str, cwd: Path, env: Mapping[str, str] | None = None) -> dict | None:
-    """The approval of the pull request the ``gh pr merge`` of ``command`` merges, as gh reads it now; None for a
-    command without one (``glab mr merge``, a push) or a pull request gh does not read."""
     target = merge_target(command)
     if target is None:
         return None
@@ -102,10 +86,6 @@ PIN_FIELDS = ("-f", "-F", "--field", "--raw-field")
 
 
 def merge_ref(command: str) -> dict | None:
-    """The pull request the first merge command of ``command`` (``gh pr merge``, or ``gh api`` of
-    ``repos/OWNER/NAME/pulls/N/merge``) merges, and the head the command pins: ``how`` (``pr`` or ``api``), ``ref``
-    (number, URL or branch; None for the current branch's), ``repo`` (its ``--repo``, or the endpoint's owner/name)
-    and ``pin`` (``--match-head-commit``, or the ``sha`` field of the API call; None when it pins none)."""
     for words in simple_commands(command):
         if os.path.basename(words[0]) != "gh":
             continue
@@ -127,9 +107,6 @@ def merge_ref(command: str) -> dict | None:
 
 
 def facts_of_command(command: str, cwd: Path, env: Mapping[str, str] | None = None) -> dict | None:
-    """What the hub's merge gate needs of the merge command ``command``: ``repo`` (owner/name, lower case), ``number``,
-    ``head`` (the pull request's head as gh reads it now) and ``pin`` (the head the command pins, or None), with
-    ``how``; None when the command merges no pull request on GitHub or gh does not read the pull request."""
     ref = merge_ref(command)
     if ref is None:
         return None
@@ -142,7 +119,7 @@ def facts_of_command(command: str, cwd: Path, env: Mapping[str, str] | None = No
             env={**(env if env is not None else os.environ), "GH_PROMPT_DISABLED": "1"},
             capture_output=True,
             text=True,
-            timeout=GH_TIMEOUT,
+            timeout=GH_TIMEOUT_SECONDS,
             check=False,
         )
         pull = json.loads(done.stdout) if done.returncode == 0 else None

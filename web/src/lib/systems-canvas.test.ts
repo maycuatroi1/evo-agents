@@ -14,7 +14,6 @@ describe("bends", () => {
     const bends = bendsOf(lines);
     expect(bends.get("e0")).toBe(0);
     expect(bends.get("e3")).toBe(0);
-    // Opposite directions: the same signed bend lies on opposite sides, since each line's left is its own.
     expect(Math.abs(bends.get("e1")!)).toBe(BEND_STEP / 2);
     expect(bends.get("e1")).toBe(bends.get("e2"));
   });

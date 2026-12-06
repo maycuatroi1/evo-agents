@@ -1,7 +1,3 @@
-"""The licence of a paid plugin (evo_agents.plugins.license) and the money of an order (evo_agents.hub.payments):
-a licence a seller signed reads offline with the keys a market lists for it, and refuses what was changed, another
-key, another hub or plugin; a month's revenue splits 80/20 to the cent (plan plugin-market, criterion a7)."""
-
 from __future__ import annotations
 
 import base64
@@ -51,7 +47,7 @@ def test_a_license_refuses_another_key_a_changed_payload_another_hub_or_plugin_a
     with pytest.raises(lic.LicenseError) as refused:
         lic.read_license(lic.sign_license(granted(key="ed25519:0000000000000000"), SEED), keys)
     assert refused.value.reason == "unknown_key"
-    with pytest.raises(lic.LicenseError) as refused:  # signed with another key under northwind's key id
+    with pytest.raises(lic.LicenseError) as refused:
         lic.read_license(lic.sign_license(granted(), OTHER_SEED), keys)
     assert refused.value.reason == "invalid"
     payload, signature = token.split(".")
@@ -114,5 +110,5 @@ def test_a_bank_transfer_hands_the_buyer_the_instructions_with_the_order_number_
     assert made.reference == "ORD-2026-0001" and made.provider == "manual"
     assert made.instructions == "IBAN DE00 1234\nNorthwind GmbH\nAmount: 99.00 USD. Reference: ORD-2026-0001."
     assert made.stored() == {"provider": "manual", "reference": "ORD-2026-0001"}
-    assert seller.status(made.stored()) == "open"  # no gateway: a seller admin marks it paid
+    assert seller.status(made.stored()) == "open"
     assert payments.provider(None).instructions == payments.DEFAULT_INSTRUCTIONS

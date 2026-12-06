@@ -1,17 +1,4 @@
-"""When a run's owner let it run as them (``evo_agents.hub.server.run_access``): runs.as_owner_since.
-
-Revision ID: 0168
-Revises: 0167
-Create Date: 2026-10-27
-
-runs gains ``as_owner_since``, the time its owner let it call the hub's API as them: when it was queued for a run
-dispatched or rerun so, when the owner said so later (PUT .../runs/{id}/access, or the answer to a credential request),
-and the time of the run before it for the run that resumes a parked run and the next attempt of a lost one. It is NULL
-while the run does not run as its owner, which a check keeps: a run that stops running as them loses it. A run of 0167
-that runs as its owner gets the time it was queued, the closest the hub knows.
-
-Going back drops the column: the hub of 0167 says only whether a run runs as its owner.
-"""
+"""When a run's owner let it run as them (``evo_agents.hub.server.run_access``): runs.as_owner_since."""
 
 import sqlalchemy as sa
 from alembic import op

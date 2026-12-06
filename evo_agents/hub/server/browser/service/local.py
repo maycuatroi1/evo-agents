@@ -30,7 +30,6 @@ from evo_agents.hub.server.security import Principal, holds
 
 
 def _need(access: ProjectAccess, owner: str) -> None:
-    """403 unless the member holds the role the identity of ``owner`` asks of them to log it in."""
     needed = "admin" if owner == "agent" else "writer"
     if not holds(access.role, needed):
         held = access.role or "no grant"
@@ -63,7 +62,6 @@ def _refuse(row, worker_id: int, session: int | None) -> None:
 
 
 async def _create(conn: AsyncConnection, user: Principal, access: ProjectAccess, body: LocalLoginAsk, worker):
-    """Create the identity ``body`` names, held by ``worker``; its row."""
     if not body.domains:
         raise Unprocessable(
             f"project {body.project} has no browser identity {body.name} of that owner: say its sites "
@@ -81,12 +79,11 @@ async def _create(conn: AsyncConnection, user: Principal, access: ProjectAccess,
     may_create(access, body.owner)
     identity_id = await insert_identity(conn, user, access, create, worker.id)
     row = await identities_repository.row(conn, identity_id)
-    assert row is not None  # inserted just now
+    assert row is not None
     return row
 
 
 async def _opened(conn: AsyncConnection, user: Principal, body: LocalLoginAsk):
-    """(row, created) of the identity ``body`` names, the lease audited."""
     worker = await worker_of(conn, user)
     access = await project_access(conn, user, body.project)
     if (body.owner == "agent") != (body.agent is not None):
@@ -104,8 +101,6 @@ async def _opened(conn: AsyncConnection, user: Principal, body: LocalLoginAsk):
 
 
 async def open_local_login(request: Request, user: Principal, body: LocalLoginAsk) -> LocalLogin:
-    """The identity, with its profile, for a login on this worker's own machine; created, held by this worker, when it
-    does not exist yet."""
     engine = request.app.state.engine
     async with engine.begin() as conn:
         row, created = await _opened(conn, user, body)
@@ -132,7 +127,6 @@ async def open_local_login(request: Request, user: Principal, body: LocalLoginAs
 async def save_local_profile(
     request: Request, user: Principal, identity_id: int, base_version: int, chromium_version: str | None
 ) -> BrowserProfileSaved:
-    """Seal the profile a login on the worker's machine leaves as the identity's next version."""
     state = request.app.state
     archive = await request.body()
     async with state.engine.begin() as conn:

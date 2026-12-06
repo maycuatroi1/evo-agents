@@ -21,7 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("document", await documentParams(params)) };
 }
 
-/** A document at the version asked (`v`), the latest by default. */
 export default async function DocsDocumentRoute({ params, searchParams }: Props) {
   const { project, slug } = await documentParams(params);
   const version = versionParam((await searchParams).v);

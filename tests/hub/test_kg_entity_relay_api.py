@@ -1,7 +1,3 @@
-"""The routes of the entities step's requests and answers on the hub (``evo_agents.hub.server.kg.routes.entities``): a writer
-reads the requests of the latest build, only the agent of a run posts answers, the hub keeps those to a request as a
-blob it holds and queues a build."""
-
 from types import SimpleNamespace
 
 import pytest
@@ -43,7 +39,6 @@ def hub(hub_db, tmp_path, s3):
 
 
 def deferred_build(hub, tmp_path) -> str:
-    """A succeeded build of alpha that deferred REQUEST, its requests in the blob store; their hash."""
     path, sha, _, _ = relay.write_requests(tmp_path, [REQUEST])
     hub.app.state.blobs.put_file(sha, path)
     (project_id,) = sql(hub.db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0]

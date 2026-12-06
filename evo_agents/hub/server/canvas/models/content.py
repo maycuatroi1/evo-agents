@@ -1,19 +1,4 @@
-"""What a claim holds at one rev (``Content``), how a change of it is checked, how two revs compare (``diff``), the
-claim's code (``CL-<n>``), and the refusal every module of the plugin raises (``CanvasError``).
-
-A rev keeps the whole content of its claim, so an undo writes the content of the rev before it and a diff compares two
-contents field by field, the fields of the test card each on its own. A test card holds the four fields of a Test Card
-(hypothesis, test, metric, threshold) and how a value check compares a signal with it deterministically (aggregate,
-window_days, comparator, min_samples, tenant), with a deadline. Every field of it may be left out; a claim goes to
-testing only with a hypothesis, a test and a deadline (``evo_agents.hub.server.canvas.models.rules``).
-
-A claim also links the use cases of the plugin srs that realize it, by code (``use_cases``), the keys of the
-project's registry of signals that measure it (``signal_keys``), and the problems of the project it answers, by code
-P-<number> (``problems``, plan problem-oriented-hub), and the opportunities of the project it links, by code O-<number>
-(``opportunities``, plan opportunity-intake): each a set, kept sorted, at most MAX_LINKS. Here they are checked
-for their shape alone; ``links`` checks a link a write adds against the project's SRS, registry, problems and opportunities, and names
-a use case by its code as the SRS holds it. A rev written before links existed reads as linking nothing.
-"""
+"""What a claim holds at one rev (``Content``), how a change is checked, how two revs compare, and ``CanvasError``."""
 
 from __future__ import annotations
 
@@ -34,24 +19,24 @@ from evo_agents.hub.tables.areas.canvas import (
 )
 from evo_agents.hub.tables.areas.srs import MAX_CODE_CHARS, code_key
 
-CODE = re.compile(r"^(?:CL-)?([1-9][0-9]{0,8})$", re.IGNORECASE)  # CL-3, cl-3 or 3
-METRIC = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,5}$")  # a signal key, as the registry of signals names one
-FEEDBACK = "feedback"  # the metric of a test card that counts feedback judged to support the claim
+CODE = re.compile(r"^(?:CL-)?([1-9][0-9]{0,8})$", re.IGNORECASE)
+METRIC = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,5}$")
+FEEDBACK = "feedback"
 AGGREGATES = ("last", "mean", "sum", "count", "p50", "p90")
 COMPARATORS = (">=", ">", "<=", "<")
-MAX_CARD_TEXT_CHARS = 2_000  # of a test card's hypothesis and test
+MAX_CARD_TEXT_CHARS = 2_000
 MAX_TENANT_CHARS = 100
 MAX_SAMPLES = 1_000_000
 MAX_WINDOW_DAYS = 90
-MAX_LINKS = 20  # use cases a claim links, signal keys, problems, and opportunities
+MAX_LINKS = 20
 LINKS = (
     "use_cases",
     "signal_keys",
     "problems",
     "opportunities",
-)  # the fields of a claim's content that link it, each a sorted tuple
-PROBLEM = re.compile(problem_model.REF)  # a problem's code, P-<number>
-OPPORTUNITY = re.compile(opportunity_model.REF)  # an opportunity's code, O-<number>
+)
+PROBLEM = re.compile(problem_model.REF)
+OPPORTUNITY = re.compile(opportunity_model.REF)
 FIELDS = (
     "cell",
     "position",
@@ -62,7 +47,7 @@ FIELDS = (
     "test_card",
     "archived",
     *LINKS,
-)  # of a claim's content
+)
 CARD_FIELDS = (
     "hypothesis",
     "test",
@@ -78,9 +63,6 @@ CARD_FIELDS = (
 
 
 class CanvasError(Exception):
-    """Why the hub refuses a request about canvases, with the HTTP status a route answers and any detail (the claims
-    of a conflict, the problems of an import); nothing was written."""
-
     def __init__(self, status: int, message: str, detail: list | None = None):
         super().__init__(message)
         self.status = status
@@ -89,12 +71,10 @@ class CanvasError(Exception):
 
 
 def code(number: int) -> str:
-    """The code a claim is shown and named by: CL-<number>."""
     return f"CL-{number}"
 
 
 def number_of(ref: str) -> int:
-    """The number ``ref`` (CL-3, or 3) names; 422 when it names none."""
     matched = CODE.match(ref.strip())
     if matched is None:
         raise CanvasError(422, f"{ref!r} names no claim: a claim is named CL-<number>, as CL-3")
@@ -103,21 +83,18 @@ def number_of(ref: str) -> int:
 
 @dataclass(frozen=True)
 class Content:
-    """A claim at one rev: its cell, its place in the cell, its text, status, confidence, test card, and whether it is
-    archived."""
-
     cell: str
     position: int
     text: str
     status: str = "assumption"
     confidence: str = "medium"
-    delivery: str = DEFAULT_DELIVERY  # code: the build path; action: a task of the plugin tasks (plan problem-intake)
+    delivery: str = DEFAULT_DELIVERY
     test_card: dict | None = None
     archived: bool = False
     use_cases: tuple[str, ...] = ()
     signal_keys: tuple[str, ...] = ()
     problems: tuple[str, ...] = ()
-    opportunities: tuple[str, ...] = ()  # plan opportunity-intake
+    opportunities: tuple[str, ...] = ()
 
     def as_json(self) -> dict:
         return {**asdict(self), **{name: list(getattr(self, name)) for name in LINKS}}
@@ -168,7 +145,6 @@ def _deadline(value) -> str:
 
 
 def _links(name: str, value, one) -> tuple[str, ...]:
-    """The links ``value`` gives, each checked by ``one``, without repeats (as ``code_key`` compares them), sorted."""
     if not isinstance(value, list | tuple) or len(value) > MAX_LINKS:
         raise CanvasError(422, f"{name} takes a list of at most {MAX_LINKS}")
     found: dict[str, str] = {}
@@ -209,17 +185,14 @@ def _opportunity(value) -> str:
 
 
 def checked_use_cases(value) -> tuple[str, ...]:
-    """The use case codes ``value`` gives, each with its whitespace runs as one space, sorted, without repeats."""
     return _links("use_cases", value, _use_case)
 
 
 def checked_signal_keys(value) -> tuple[str, ...]:
-    """The signal keys ``value`` gives, sorted, without repeats."""
     return _links("signal_keys", value, _signal_key)
 
 
 def checked_problems(value) -> tuple[str, ...]:
-    """The problem codes ``value`` gives, by number, without repeats."""
     if not isinstance(value, list | tuple) or len(value) > MAX_LINKS:
         raise CanvasError(422, f"problems takes a list of at most {MAX_LINKS}")
     found = {_problem(item) for item in value}
@@ -227,14 +200,13 @@ def checked_problems(value) -> tuple[str, ...]:
 
 
 def checked_opportunities(value) -> tuple[str, ...]:
-    """The opportunity codes ``value`` gives, by number, without repeats."""
     if not isinstance(value, list | tuple) or len(value) > MAX_LINKS:
         raise CanvasError(422, f"opportunities takes a list of at most {MAX_LINKS}")
     found = {_opportunity(item) for item in value}
     return tuple(sorted(found, key=opportunity_model.number_of))
 
 
-CARD_CHECKS = {  # field of a test card -> what checks it and gives the value kept
+CARD_CHECKS = {
     "hypothesis": lambda v: _text("test_card.hypothesis", v, MAX_CARD_TEXT_CHARS),
     "test": lambda v: _text("test_card.test", v, MAX_CARD_TEXT_CHARS),
     "metric": _metric,
@@ -249,7 +221,6 @@ CARD_CHECKS = {  # field of a test card -> what checks it and gives the value ke
 
 
 def checked_card(value) -> dict | None:
-    """The test card ``value`` gives, its fields checked and in their order; None for none, or one with no field."""
     if value is None:
         return None
     if not isinstance(value, dict):
@@ -263,7 +234,7 @@ def checked_card(value) -> dict | None:
     return card or None
 
 
-CHECKS = {  # field of a claim -> what checks it and gives the value kept
+CHECKS = {
     "cell": lambda v: _choice("cell", v, CELLS),
     "position": lambda v: _integer("position", v, 0, 1_000_000),
     "text": lambda v: _text("text", v, MAX_TEXT_CHARS),
@@ -279,7 +250,6 @@ CHECKS = {  # field of a claim -> what checks it and gives the value kept
 
 
 def changed(content: Content, values: dict) -> Content:
-    """``content`` with the fields ``values`` sets, each checked; 422 for a field a claim does not have."""
     unknown = sorted(set(values) - set(FIELDS))
     if unknown:
         raise CanvasError(422, f"a claim has no field {', '.join(unknown)}; its fields are {', '.join(FIELDS)}")
@@ -290,7 +260,7 @@ def changed(content: Content, values: dict) -> Content:
                 raise CanvasError(422, "archived takes true or false")
             checked[name] = value
         elif name in LINKS:
-            checked[name] = CHECKS[name](value or [])  # null or [] links nothing
+            checked[name] = CHECKS[name](value or [])
         elif name == "test_card" or value is not None:
             checked[name] = CHECKS[name](value)
         else:
@@ -309,8 +279,6 @@ def _flat(content: Content | None) -> dict:
 
 
 def diff(before: Content | None, after: Content | None) -> list[dict]:
-    """The fields that differ from ``before`` to ``after``, a test card's field by field (``test_card.deadline``),
-    each as ``{field, before, after}``; every field of ``after`` when there is no ``before``."""
     old, new = _flat(before), _flat(after)
     names = [name for name in (*FIELDS, *(f"test_card.{n}" for n in CARD_FIELDS)) if name != "test_card"]
     return [

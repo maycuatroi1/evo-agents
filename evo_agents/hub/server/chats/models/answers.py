@@ -16,9 +16,6 @@ DELETED = "@{name} was deleted: it takes no new work"
 
 @dataclass(frozen=True)
 class Answer:
-    """The interactive answer ``output_id``, carried by message ``message_id`` that agent ``profile_id`` wrote, in the
-    thread of ``root_id``."""
-
     output_id: int
     message_id: int
     root_id: int

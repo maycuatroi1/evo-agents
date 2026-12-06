@@ -13,7 +13,6 @@ import { githubCommitUrl, githubRepoUrl, githubTagUrl, outcomeTone, shortCommit 
 import { FullTime, Panel, PanelLine, PathList, Relative } from "./parts";
 import type { ReleaseCheck, ReleaseSchedule, ReleaseStatus } from "./queries";
 
-/** The schedule as the hub keeps it: the repo, when it checks, what it ships, its paths and its owner. */
 export function ScheduleCard({ status, schedule }: { status: ReleaseStatus; schedule: ReleaseSchedule }) {
   const t = useTranslations("releases.schedule");
   const repo = schedule.github_repo ?? schedule.repo;
@@ -58,7 +57,6 @@ export function ScheduleCard({ status, schedule }: { status: ReleaseStatus; sche
   );
 }
 
-/** Who made a check: the daily job, or an admin's Run now. */
 function useTrigger() {
   const t = useTranslations("releases.check");
   const day = useDay();
@@ -68,7 +66,6 @@ function useTrigger() {
   );
 }
 
-/** The newest check: what it found, in its tone when a person is needed or it failed, what it read and why. */
 export function LastCheckCard({ status, schedule }: { status: ReleaseStatus; schedule: ReleaseSchedule }) {
   const t = useTranslations("releases.check");
   const tOutcome = useTranslations("releases.outcome");
@@ -125,7 +122,6 @@ export function LastCheckCard({ status, schedule }: { status: ReleaseStatus; sch
   );
 }
 
-/** The checks before the newest, newest first: when, who made it, what it found and why. */
 export function ChecksTable({ project, checks }: { project: string; checks: ReleaseCheck[] }) {
   const t = useTranslations("releases.checks");
   const tOutcome = useTranslations("releases.outcome");

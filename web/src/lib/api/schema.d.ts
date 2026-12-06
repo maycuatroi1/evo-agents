@@ -54600,6 +54600,11 @@ export interface components {
              * @description why, for the Decision: line
              */
             reason: string;
+            /**
+             * Fixed
+             * @description the commit on the run's branch that fixes the code a verify failed on (cause verify_failed)
+             */
+            fixed?: string | null;
         };
         /** TriageThread */
         TriageThread: {

@@ -27,16 +27,16 @@ async def list_tokens(engine: AsyncEngine, user: Principal, include_inactive: bo
 
 
 async def revoke(engine: AsyncEngine, state, user: Principal, token_id: int) -> None:
-    """Revoke token ``token_id`` of ``user``, and the worker it is the token of; 404 for no such unrevoked token.
-    ``state`` is the app's state, whose leases of the worker end too."""
     async with UnitOfWork(engine) as conn:
-        worker = await lock_worker_of_token(conn, token_id, user.user_id)  # before the token's row
+        worker = await lock_worker_of_token(
+            conn, token_id, user.user_id
+        )  # lock order: the worker before the token's row
         if not await revoke_token(conn, token_id, user.user_id):
             raise HTTPException(404, f"you have no unrevoked token {token_id}: see `evo-agents hub token list`")
         target = audit.token_target(token_id)
         action = audit.TOKEN_REVOKE
         await audit.record(conn, actor_id=user.user_id, token_id=user.token_id, action=action, target=target)
-        await run_access.token_revoked(conn, user, token_id)  # a run's token: the run no longer runs as you
+        await run_access.token_revoked(conn, user, token_id)
         released = await workers.end_worker(conn, user, *worker, token_id) if worker else 0
     if worker:
         log.info("worker revoked", extra={"worker_id": worker[0], "by": user.login, "runs_released": released})

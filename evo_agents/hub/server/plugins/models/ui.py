@@ -10,7 +10,7 @@ from fastapi import Path
 
 from evo_agents.hub.server.plugins.models.store import PLUGIN_NAME
 
-MAX_CACHED_BYTES = 64 * 1024 * 1024  # the pages of every bundle kept in memory, together
+MAX_CACHED_BYTES = 64 * 1024 * 1024
 UI_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",

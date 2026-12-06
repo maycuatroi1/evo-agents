@@ -1,7 +1,3 @@
-"""Browser identities of an agent profile and the login on the worker's own machine (plan agent-browser, step 9): an
-admin makes them for a profile, the first is its default, a run under the profile gets the default and its worker, the
-profile's delete retires them, and a worker's owner signs one in without a run."""
-
 import base64
 import secrets
 
@@ -49,16 +45,16 @@ def test_browser_identity_of_an_agent_is_an_admins_and_the_first_is_the_default(
     assert not HIDDEN & set(first.json())
     second = agent_identity(client, headers["owner"], "northwind-2")
     assert second.json()["agent_default"] is False
-    assert agent_identity(client, headers["owner"], "northwind").status_code == 409  # a name per profile
+    assert agent_identity(client, headers["owner"], "northwind").status_code == 409
     assert agent_identity(client, headers["owner"], "x", "nobody").status_code == 404
-    assert agent_identity(client, headers["other"], "y").status_code == 403  # not an admin
+    assert agent_identity(client, headers["other"], "y").status_code == 403
     mixed = client.post(
         PATH, json={"name": "z", "domains": ["a.example"], "worker": "box", "owner": "agent"}, headers=headers["owner"]
     )
-    assert mixed.status_code == 422  # agent owner with no agent
+    assert mixed.status_code == 422
 
     shown = client.get(PATH, headers=headers["other"]).json()
-    assert all(i["owner"] != "agent" for i in shown)  # only admins see them
+    assert all(i["owner"] != "agent" for i in shown)
     moved = client.post(f"{PATH}/{second.json()['id']}/default", headers=headers["owner"])
     assert moved.status_code == 200 and moved.json()["agent_default"] is True
     listing = {
@@ -71,7 +67,6 @@ def test_browser_identity_of_an_agent_is_an_admins_and_the_first_is_the_default(
 
 
 def scout(stored) -> None:
-    """The agent @scout, with an account pool, whose pool box is a node of: the worker of its identities."""
     agent(stored.client, stored.headers["owner"], "scout")
     claimable(stored.client, "scout")
     join_pool(stored.client, stored.box, "scout")
@@ -85,7 +80,7 @@ def test_browser_dispatch_under_a_profile_gets_its_default_identity_and_its_work
     assert (run["browser"], run["browser_identities"]) == (True, [identity["id"]])
     assert of_run(db, run["id"], "pinned_worker_id") == [(stored.box["id"],)]
     named = dispatch(client, headers["owner"], [5], identities=["northwind"])
-    assert named.status_code == 422  # a dispatcher cannot name an agent's identity
+    assert named.status_code == 422
     plain = dispatched(client, headers["owner"], [5])
     assert plain[0]["browser_identities"] == []
 
@@ -135,7 +130,7 @@ def test_browser_identity_local_login_makes_the_identity_on_the_worker_and_saves
     assert stale.status_code == 409
     set_identity(db, body["identity_id"], held_by_run=None)
     assert local(client, box, name="northwind", owner="agent", agent="scout").status_code in (403, 404)
-    assert local(client, box, name="fresh").status_code == 422  # a new one needs domains
+    assert local(client, box, name="fresh").status_code == 422
 
 
 def test_browser_identity_local_login_is_refused_for_an_identity_a_run_holds(stored, tmp_path):
@@ -148,4 +143,4 @@ def test_browser_identity_local_login_is_refused_for_an_identity_a_run_holds(sto
     headers = {**box["headers"], "Content-Type": "application/octet-stream"}
     saved = client.put(path, params={"base_version": 0}, content=profile_archive(tmp_path, "x"), headers=headers)
     assert saved.status_code == 409
-    assert send  # the run's own route stays the one for a run
+    assert send

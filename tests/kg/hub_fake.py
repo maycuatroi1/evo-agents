@@ -1,9 +1,5 @@
 """An in-memory hub of the kg routes, member's and worker's, for the tests of ``kg sync`` and the worker's sync against
-the hub (``evo_agents.hub.kg.client.sync``): the runs it ingested are merged into a corpus as the hub's build merges them,
-at once, so the state of a source it answers (GET .../sources/{s}/state) is that of a hub whose every run is built.
-Its facts are those ``evo_agents.hub.kg.store.source_state`` gives: the newest run and the newest ok one, the cursor of the
-newest run that sent one, the lineage of the highest (epoch, run id), the live items, and the held removals of each
-scope of the newest ok run that listed it."""
+the hub (``evo_agents.hub.kg.client.sync``)."""
 
 from __future__ import annotations
 
@@ -22,16 +18,11 @@ from evo_agents.kg.corpus import Corpus
 
 
 def records_of(path: Path) -> list[dict]:
-    """The records of a run log the store holds under its hash, with no suffix to say it is gzip."""
     with gzip.open(path, "rt", encoding="utf-8") as handle:
         return [json.loads(line) for line in handle if line.strip()]
 
 
 class KgHub:
-    """The kg routes of the hub, member's and worker's, in memory: the runs it ingested are merged into ``corpus`` as
-    the hub's build merges them. Presigned PUTs go through ``put`` (patched in for ``kg_push.put_presigned``), and the
-    presigned GET of a log is a file URL of the store."""
-
     url = "https://hub.test"
 
     def __init__(self, root: Path, project: str = "demo"):
@@ -46,9 +37,9 @@ class KgHub:
         self.calls: list[tuple[str, str]] = []
         self.on_duty = True
         self.builds = 0
-        self.unread = 0  # runs pushed before migration 0252 that no build has read: a build reads them
-        self.max_items = 200_000  # MAX_ITEMS of the state
-        self.inits = 0  # kg_init runs asked
+        self.unread = 0
+        self.max_items = 200_000
+        self.inits = 0
 
     def put(self, url: str, path: Path) -> None:
         upload_id = url.removeprefix("fake://")
@@ -152,7 +143,6 @@ class KgHub:
         return {"run_id": run_id, "status": "ingested", "created": True, "build": None, "queued": False}
 
     def state(self, source: str, scope: str | None = None, items: bool = True) -> dict:
-        """GET .../sources/{source}/state, as ``evo_agents.hub.kg.store.source_state.source_state`` answers it."""
         runs = sorted((run_id, run) for run_id, run in self.ingested.items() if run["source"] == source)
 
         def info(found):
@@ -191,21 +181,16 @@ class KgHub:
         }
 
     def files(self) -> dict[str, str]:
-        """``app:file:<path>`` -> rev of every file item the hub's merged state holds alive."""
         return {r.item_id: r.rev for r in self.corpus.items("app") if r.item_id.startswith("app:file:")}
 
     def pushes(self) -> int:
         return sum(1 for method, path in self.calls if method == "POST" and path.endswith("/runs"))
 
     def close(self) -> None:
-        """Closes the corpus's SQLite connection: Windows keeps an open database's file locked."""
         self.corpus.close()
 
 
 class KgHubs:
-    """A hub of several projects, each a ``KgHub``, that lists them all (GET /v1/projects) as projects the caller
-    pushes to: the writer role and a hub sink."""
-
     url = "https://hub.test"
 
     def __init__(self, root: Path, names: list[str]):

@@ -1,6 +1,5 @@
 """The job of the night shift: ``fire_schedules`` (the job hub.fire_schedules) and the gate it and the other jobs of the
-night queue their runs through (``gate_of``). The package's docstring says what the job does; ``repository.shift``
-reads the schedules due."""
+night queue their runs through (``gate_of``); docs/curator.md, The night shift, says what the job does."""
 
 from __future__ import annotations
 
@@ -34,7 +33,6 @@ log = logging.getLogger(__name__)
 
 
 async def owner_access(conn: AsyncConnection, owner_id: int, login: str, project: str) -> ProjectAccess | None:
-    """The access of the schedule's owner to the project, as a request of theirs would get it; None without one."""
     member = Principal(user_id=owner_id, login=login, admin=False, token_id=0, kind=MACHINE, token_hash="")
     try:
         return await project_access(conn, member, project)
@@ -48,8 +46,6 @@ def _ready(body: dict) -> bool:
 
 
 async def _next_plan(conn: AsyncConnection, access: ProjectAccess, charter: dict, duty: Duty):
-    """(plan held, its repos) of the first plan of the charter's night_plans the owner may read, with a ready step,
-    no active run, and repos a worker on duty has; the plan's dispatch lock is taken. (None, why) when there is none."""
     runtime = charter["builder"]["runtime"]
     skipped = []
     for plan_id in charter["night_plans"]:
@@ -80,8 +76,6 @@ async def _next_plan(conn: AsyncConnection, access: ProjectAccess, charter: dict
 
 
 async def _queue(conn: AsyncConnection, due, night: date, duty: Duty, plan, budget: dict) -> int:
-    """Queue the plan run of ``plan`` (held, repos) for schedule ``due`` and ``night``, placed on ``duty``, with
-    ``budget``; its id. The insert's IntegrityError goes on to the caller, whose transaction stays usable."""
     held, repos = plan
     builder = due.body["builder"]
     values = {
@@ -135,9 +129,6 @@ async def writer_access(conn: AsyncConnection, due) -> ProjectAccess | None:
 
 
 async def _outside_window(conn: AsyncConnection, due, *, quiet: bool, any_hour: bool, beside: bool) -> str:
-    """Outside the window of ``due``, the night's queued runs cancelled: the word ``gate_of`` stops on, or "" when the
-    gate may still open (``beside``, or ``any_hour`` with the Curator's changes waiting). ``quiet`` is the charter's
-    quiet hours, which hold the changes too."""
     if quiet:
         why = f"the Curator of {due.project} keeps its quiet hours"
         cancelled = await cancel_queued(conn, [due.id], why, changes_too=False)
@@ -150,21 +141,8 @@ async def _outside_window(conn: AsyncConnection, due, *, quiet: bool, any_hour: 
 
 
 async def gate_of(conn: AsyncConnection, due, *, figures_first=False, any_hour=False, beside=False, on_demand=False):
-    """(word, gate) for schedule ``due`` now, in the caller's transaction, under the schedule's row lock it takes: a
-    ``collect.Gate`` when the night shift may queue a run now, else None and the word for the job's summary. Paused,
-    the schedule's queued runs are cancelled; outside its window, those of the night alone (``shift_hours``), and with
-    ``any_hour`` (the job hub.fire_schedules) the gate is for the Curator's changes, ``inside`` false; ``beside``
-    (``build_now``) opens it though another run of the schedule is in flight. With
-    ``figures_first`` (the job curator.collect), the night's figures are counted as soon as the window is open, before
-    a run of the schedule held now ends. With ``on_demand`` (a KG optimize run asked for, ``kg_optimize``) the window
-    is not asked and nothing is cancelled.
-
-    With the charter's pacing, the window is the hours outside ``pacing.quiet_hours``, the night is the period, and
-    quiet hours hold the Curator's changes too (``quiet``) but for ``beside``; besides the caps of a night, a run goes
-    only while the period's cost is on the even-spend line (``pace``, ``curator.on_pace``) and a node of the pool on
-    duty holds no member's run (``taken``), unless ``beside`` or ``on_demand``, which a member asked for."""
-    from evo_agents.hub.server.collect import Gate, ensure_figures  # it queues runs through this module
-    from evo_agents.hub.server.outcomes import check_circuit  # it pauses through this module
+    from evo_agents.hub.server.collect import Gate, ensure_figures
+    from evo_agents.hub.server.outcomes import check_circuit
 
     found = await store.lock_schedule(conn, due.id)
     if found is None:
@@ -214,8 +192,6 @@ async def gate_of(conn: AsyncConnection, due, *, figures_first=False, any_hour=F
 
 
 async def project_gate(conn: AsyncConnection, project_id: int):
-    """(the project's night_shift schedule, the word, the gate) for a Builder a member asks for now: ``gate_of`` at
-    any hour and beside the schedule's other runs; (None, "none", None) for a project without one."""
     due = await store.due_of_project(conn, project_id)
     if due is None:
         return None, "none", None
@@ -224,24 +200,21 @@ async def project_gate(conn: AsyncConnection, project_id: int):
 
 
 async def _fire(conn: AsyncConnection, due, *, curator_app: bool) -> str:
-    """What schedule ``due`` does now, in the caller's transaction; a word for the job's summary. A dependency failing
-    of an infra cause holds off the kinds of run that use it alone (``infra_breaker``): ``infra`` when that left
-    nothing to queue."""
-    from evo_agents.hub.server.changes.service.shift import (  # it queues runs through this module
+    from evo_agents.hub.server.changes.service.shift import (
         queue_builder,
         queue_judge,
     )
-    from evo_agents.hub.server.collect import queue_review  # it queues runs through this module
-    from evo_agents.hub.server.evolve.service.runs import queue_evolve  # it queues runs through this module
-    from evo_agents.hub.server.history.service.runs import queue_history  # it queues runs through this module
-    from evo_agents.hub.server.probes.service.runs import queue_probe  # it queues runs through this module
-    from evo_agents.hub.server.replays.service import queue_replay  # it queues runs through this module
+    from evo_agents.hub.server.collect import queue_review
+    from evo_agents.hub.server.evolve.service.runs import queue_evolve
+    from evo_agents.hub.server.history.service.runs import queue_history
+    from evo_agents.hub.server.probes.service.runs import queue_probe
+    from evo_agents.hub.server.replays.service import queue_replay
 
     word, gate = await gate_of(conn, due, any_hour=True)
     if gate is None:
         return word
     infra = await infra_of(conn, due, due.now)
-    if infra.hub is not None:  # every kind of run uses the hub
+    if infra.hub is not None:
         return "infra"
     gate = replace(gate, avoid=infra.avoid)
     body, held = due.body, bool(infra.avoid)
@@ -255,16 +228,15 @@ async def _fire(conn: AsyncConnection, due, *, curator_app: bool) -> str:
         return "builder"
     if not infra.holds(body, "replay") and await queue_replay(conn, due, gate) is not None:
         return "replay"
-    if not gate.inside:  # the night's plans wait for the window
+    if not gate.inside:
         return "infra" if held else "outside"
     night, duty, budget = gate.night, gate.duty, gate.budget
     plan, why = (None, "held off") if infra.holds(body, "plan") else await _next_plan(conn, gate.access, body, duty)
     if plan is None:
-        # the probes queue after every other kind of the night
         if not infra.holds(body, "probe") and await queue_probe(conn, due, gate) is not None:
             return "probe"
         if not infra.holds(body, "evolve") and await queue_evolve(conn, due, gate) is not None:
-            return "evolve"  # the run of an evolution an owner started, which waited for the gate
+            return "evolve"
         if held:
             log.info(
                 "night shift holds off a failing dependency",
@@ -275,7 +247,7 @@ async def _fire(conn: AsyncConnection, due, *, curator_app: bool) -> str:
         return "no_plan"
     try:
         run_id = await _queue(conn, due, night, duty, plan, budget)
-    except IntegrityError:  # a dispatch of the plan got in first, though the plan's lock is held: try next minute
+    except IntegrityError:  # another dispatch of the plan won the race: try next minute
         return "no_plan"
     log.info(
         "night shift queued a run",
@@ -285,8 +257,6 @@ async def _fire(conn: AsyncConnection, due, *, curator_app: bool) -> str:
 
 
 async def fire_schedules(engine: AsyncEngine, *, curator_app: bool, now: datetime | None = None) -> dict:
-    """One pass of ``hub.fire_schedules`` over each night_shift schedule, in a transaction of its own, at ``now`` (the
-    database's now when None), ``curator_app`` whether this hub has the Curator's App; how many ended each outcome."""
     async with engine.begin() as conn:
         due = await store.all_due(conn, now)
     outcomes: Counter = Counter()
@@ -294,7 +264,7 @@ async def fire_schedules(engine: AsyncEngine, *, curator_app: bool, now: datetim
         try:
             async with engine.begin() as conn:
                 outcomes[await _fire(conn, row, curator_app=curator_app)] += 1
-        except Exception:  # one schedule failing leaves the others their turn
+        except Exception:
             log.exception("a schedule failed", extra={"project": row.project, "schedule_id": row.id})
             outcomes["failed"] += 1
     return dict(sorted(outcomes.items()))

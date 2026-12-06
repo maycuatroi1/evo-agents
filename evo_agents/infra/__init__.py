@@ -1,10 +1,5 @@
-"""The infrastructure every package of evo-agents shares: git run in a directory, files replaced whole and JSON files,
-retry policies, locks on files, process groups, ISO times and text cut to a length (docs/structure.md, section Shared
-infrastructure).
-
-Standard library only, and it imports no other package of evo_agents, so the CLI, the worker, the hub, the
-knowledge graph and the plugins use it alike.
-"""
+"""The infrastructure every package of evo-agents shares, on the standard library alone (docs/structure.md, Shared
+infrastructure)."""
 
 from evo_agents.infra.files import PRIVATE, PRIVATE_DIR, JsonFile, fsync_dir, replace, write_atomic, write_private
 from evo_agents.infra.git import Git, GitError, GitFailed, GitResult, GitTimeout, GitUnavailable

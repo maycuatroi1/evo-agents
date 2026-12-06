@@ -9,8 +9,6 @@ import { cn } from "@/lib/utils";
 import { type LogLine, splitMatches } from "./log-model";
 import type { RunEventKind } from "./queries";
 
-/** The rows of a run's Raw log (run-log.tsx): every line drawn, or past VIRTUAL_THRESHOLD only the rows in view. */
-
 const KIND_TONE: Record<RunEventKind, string> = {
   agent_message_chunk: "text-term-agent",
   agent_thought_chunk: "text-term-agent",
@@ -24,7 +22,6 @@ const KIND_TONE: Record<RunEventKind, string> = {
   usage_update: "text-term-muted",
 };
 
-/** A row's height before it is measured: one line of 12.5 px text at 1.6. */
 const ROW_ESTIMATE = 22;
 
 function textTone(line: LogLine): string {
@@ -61,7 +58,6 @@ const LogRow = memo(function LogRow({ line, query, time, kind, notes }: { line: 
       data-kind={line.kind}
       data-testid="log-line"
     >
-      {/* 11ch holds the longest time of either locale, "12:42:05 AM", on one line in the mono log. */}
       <time dateTime={line.at} className="whitespace-nowrap text-term-muted tabular-nums">
         {time}
       </time>
@@ -113,11 +109,9 @@ export function VirtualRows({
   lines: readonly LogLine[];
   query: string;
   scrollRef: RefObject<HTMLDivElement | null>;
-  /** Where the card finds the virtualizer, to scroll to the newest line. */
   virtualRef: RefObject<Virtual | null>;
 }) {
   const rowProps = useRowProps();
-  // The app does not use the React Compiler, which this rule is about; the virtualizer re-renders through its own state.
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLLIElement>({
     count: lines.length,

@@ -23,7 +23,7 @@ import type { SrsItem } from "./api";
 import { kgNodeId } from "./model";
 import { planStepOf, shortChange, type TraceRef, traceOf } from "./trace-model";
 
-const STEPS_READ = 8; // plan steps whose own edges are read for their commits
+const STEPS_READ = 8;
 const STEP_STATES: ReadonlySet<string> = new Set<StepStatus>(["pending", "in_progress", "blocked", "done"]);
 
 function Group({ icon: Icon, title, empty, children, count }: { icon: typeof Ticket; title: string; empty: string; children: ReactNode; count: number }) {
@@ -60,7 +60,6 @@ function StepLine({ project, step }: { project: string; step: TraceRef }) {
   );
 }
 
-/** A task's page when the project shows the plugin tasks, else the Ticket's node in the knowledge graph. */
 function ticketHref(project: string, id: string, tasksOn: boolean) {
   const ref = tasksOn ? ticketRef(id) : null;
   return ref ? taskHref(project, ref) : nodeHref(project, id);
@@ -132,12 +131,6 @@ function TraceBody({ project, focus, tasksOn }: { project: string; focus: string
   );
 }
 
-/**
- * The trace of a use case or a requirement as the project's knowledge graph holds it (plan srs-tasks-plugins, step 4):
- * its tasks, their plan steps, the commits and pull requests those name, and its tests. The graph reads approved
- * versions only, at its next build; the card says which build it read, and so when it has none or lacks the item. A
- * task opens its page while the project shows the plugin tasks (`tasksOn`), its node in the graph otherwise.
- */
 export function TraceCard({ project, item, tasksOn }: { project: string; item: SrsItem; tasksOn: boolean }) {
   const t = useTranslations("srs.trace");
   const focus = kgNodeId(item);

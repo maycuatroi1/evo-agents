@@ -82,6 +82,13 @@ the Loop: it reads them from their tables when it reconciles a work item, so it 
 `srs.version.approved` and `tasks.status` (`docs/plugins.md`). `plan.step` is in `hub_events` for the waits of plan
 runs (`docs/notifications.md`, A wait); it only brings the next tick sooner.
 
+`hub_events` (`evo_agents/hub/hub_events.py`) is only ever added to. `record` writes a row in the transaction that made
+the event, so an event exists exactly when what it tells of was committed. A cursor is the id of the last row read, and
+two transactions may take ids in one order and commit in the other, so `record` first takes a transaction-level
+advisory lock of the project: the events of one project are written one transaction after the other and their ids grow
+in the order they become visible. A payload carries ids and states, never a text a project's labels may keep from a
+reader.
+
 | # | Change | When | What the Loop does | Key |
 | --- | --- | --- | --- | --- |
 | 1 | a goal's new revision (the clock) | the goal is active, has a metric, and its target is not met (no signal in the window counts as not met), and it has no brainstorm unfinished | a `brainstorm` | `brainstorm:<goal>:r<revision>` |
@@ -501,6 +508,10 @@ evo-agents hub loop resume --project demo     # an admin resets the breaker that
 work item with its chain, the stages from the problem and the goal to the release, and its ledger; `GET .../loop/goals`
 each goal's metric now against its target with its work items by state; `POST .../loop/resume` the admin's reset, `POST .../loop/adopt` the adoption of a plan and
 `GET .../goals/{ref}/baseline` with `POST .../baseline/fix` and `.../baseline/confirm` the baseline of a goal (section SRS là nguồn).
+`POST .../loop/items/{id}/state` (`evo-agents hub loop item ITEM --state STATE`) lets a writer unstick a work item:
+`queued` hands it out again at the next tick (its ended run let go), `done` closes it as delivered, `cancelled` closes
+it with reason `person`. A finished work item, or one whose run is in flight, answers 409 (cancel the run and the
+engine moves the work item); the move goes into its ledger with who made it and is audited as `loop.item_state`.
 Reading needs a grant on the project; each ancestor shows as its own route shows it, and one the reader may not read is
 named in `hidden`. The web has the pages Problems (`/p/{p}/problems`, a problem's page with the chains that go from
 it), Goals (`/p/{p}/goals`), Loop (`/p/{p}/loop`, by state or by chain, each chain's rail starting from its problem)

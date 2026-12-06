@@ -1,24 +1,4 @@
-"""``evo-agents hub project copy``: copy a project from the hub this machine signs in to onto another hub.
-
-The copy is composed from the read routes of the source and the write routes of the target, the ones the other
-commands use: no route of its own. It signs in to the target with the login this machine saved for exactly that URL
-(``target_hub``), so the token of one hub never goes to another. What it copies, in this order, as each depends on the
-ones before it:
-
-- the project, registered on the target with the same name, levels, locations, sinks, repos and harness when the
-  target has none (a hub admin of the target may);
-- its agent profiles but the default one, then its agent systems, the versions their agent nodes pin left out so the
-  target pins its own;
-- its plans (the same body, so the same digest), its problems (by code), its memories (shared and each agent's);
-- its skills (the latest version of each, its bundle downloaded from the source and published on the target);
-- its cron jobs, paused on the target so they do not fire on both hubs; resume them where the project now lives;
-- the names and kinds of the caller's own secrets bound to the project, never a value: each missing one is listed with
-  the ``hub secret set`` that gives it a value on the target.
-
-Each item is ``copied`` (``to copy`` with ``--dry-run``), ``skipped`` when the target holds the same already,
-``different`` when the target holds another version, which is left as it is, ``refused`` with the hub's reason, or
-``value to set`` for a secret. Nothing is overwritten or deleted on the target, so a second run copies nothing.
-"""
+"""``evo-agents hub project copy``: copy a project onto another hub, overwriting nothing there."""
 
 from __future__ import annotations
 
@@ -66,15 +46,10 @@ class Item:
 
 
 class Problems(ProjectResource):
-    """The problems of a project: /v1/projects/{p}/problems (Gateway)."""
-
     collection = "problems"
 
 
 class Agents(ProjectResource):
-    """The agent profiles of a project: /v1/projects/{p}/agents (Gateway). ``hub agent`` has its own, whose module
-    imports the session commands, which import ``hub project``."""
-
     collection = "agents"
 
     def list(self, deleted: bool) -> list[dict]:
@@ -85,9 +60,6 @@ class Agents(ProjectResource):
 
 
 def target_hub(url: str, source: Hub) -> Hub:
-    """The hub at ``url`` with the login this machine saved for exactly that URL: the environment's when its URL is
-    that one, else the first of ``login_dirs`` that holds it. NotSignedIn naming the login command when there is none;
-    HubError when ``url`` is the source hub itself."""
     wanted = check_url(url, "--to")
     if wanted == source.url:
         raise HubError(f"--to {wanted} is the hub the project is copied from; name another hub")
@@ -105,13 +77,10 @@ def target_hub(url: str, source: Hub) -> Hub:
 
 
 def hub_sink(project: dict) -> str | None:
-    """The sink of kind hub of ``project``, which a copy reads its memories through: the copy hands them to another
-    hub, not to the Claude Code sessions a machine token reads for by default."""
     return next((sink["id"] for sink in project.get("sinks") or () if sink.get("kind") == "hub"), None)
 
 
 def without_pins(spec: dict) -> dict:
-    """``spec`` with the version each of its nodes pins left out: the target pins its own profiles' versions."""
     nodes = spec.get("nodes")
     if not isinstance(nodes, list):
         return spec
@@ -120,14 +89,12 @@ def without_pins(spec: dict) -> dict:
 
 
 def agent_body(agent: dict) -> dict:
-    """What an agent profile is, as POST .../agents takes it: its packs by plugin, name and the version pinned."""
     body = {key: agent.get(key) for key in AGENT_KEYS}
     body["packs"] = [{"plugin": p["plugin"], "name": p["name"], "version": p["version"]} for p in agent["packs"]]
     return body
 
 
 def secret_command(secret: dict, project: str, url: str) -> str:
-    """The ``hub secret set`` that gives secret ``secret`` its value on the hub at ``url``."""
     flags = [f"--kind {secret['kind']}"]
     for key, flag in (("env_var", "--env-var"), ("url_prefix", "--url-prefix"), ("username", "--username")):
         if secret.get(key):
@@ -138,17 +105,14 @@ def secret_command(secret: dict, project: str, url: str) -> str:
 
 
 class ProjectCopier:
-    """One copy of project ``project`` from ``source`` to ``target``, two clients whose ``call(method, path, body)``
-    reach each hub; with ``dry_run`` it reads both and writes nothing."""
-
     def __init__(self, source, target, project: str, dry_run: bool):
         self.source = source
         self.target = target
         self.project = project
         self.dry_run = dry_run
         self.items: list[Item] = []
-        self.absent = False  # the target has no such project, and a dry run does not register it
-        self.sinks: dict[int, str | None] = {}  # id of a hub: the sink of kind hub its memories are read through
+        self.absent = False
+        self.sinks: dict[int, str | None] = {}
 
     def run(self) -> list[Item]:
         if not self.copy_project():
@@ -163,10 +127,7 @@ class ProjectCopier:
         self.copy_secrets()
         return self.items
 
-    # The steps
-
     def copy_project(self) -> bool:
-        """Whether the copy goes on: the target holds the project, registers it now, or a dry run would."""
         held = self.source.call("GET", paths.project(self.project))
         try:
             found = self.target.call("GET", paths.project(self.project))
@@ -192,15 +153,12 @@ class ProjectCopier:
         return self.write("project", self.project, lambda: self.register(body, held))
 
     def register(self, body: dict, held: dict) -> None:
-        """Register the project on the target and grant the caller there the role it holds on the source: a hub
-        admin holds no grant on a project it registers, and writes nothing into it without one."""
         self.target.call("PUT", paths.project(self.project), body)
         login = self.target.call("GET", paths.WHOAMI)["login"]
         grant = {"role": held.get("role") or "admin", "max_level": held.get("max_level") or held["levels"][-1]}
         HubAdmin(self.target).grant(self.project, login, grant)
 
     def copy_agents(self) -> list[str]:
-        """Copy the profiles; the handles of the source's live profiles, whose memories are copied too."""
         mine = [a for a in Agents(self.source, self.project).list(False) if not a["is_default"] and not a["deleted_at"]]
         theirs = {a["handle"]: a for a in self.listed(lambda: Agents(self.target, self.project).list(True))}
         for agent in mine:
@@ -310,7 +268,6 @@ class ProjectCopier:
             self.one("cron job", name, body, held and {key: held[key] for key in CRON_KEYS}, write, "paused")
 
     def copy_secrets(self) -> None:
-        """List the caller's secrets bound to the project: their name and kind, never a value, which no route gives."""
         theirs = {s["name"]: s for s in Secrets(self.target).list()}
         for secret in Secrets(self.source).list():
             if self.project not in secret["projects"]:
@@ -324,13 +281,10 @@ class ProjectCopier:
                 "secret", secret["name"], SKIPPED if same else DIFFERENT, "" if same else "its kind or target differ"
             )
 
-    # Helpers
-
     def add(self, kind: str, key: str, status: str, note: str = "") -> None:
         self.items.append(Item(kind, key, status, note))
 
     def listed(self, read: Callable[[], Iterable[dict]]) -> list[dict]:
-        """What the target holds; nothing when a dry run found no project there."""
         return [] if self.absent else list(read() or [])
 
     def write(self, kind: str, key: str, write: Callable[[], object], note: str = "") -> bool:
@@ -343,7 +297,6 @@ class ProjectCopier:
         return True
 
     def one(self, kind: str, key: str, wanted, held, write: Callable[[], object], note: str = "") -> None:
-        """Copy one item the target does not hold (``held`` None or empty), else say whether it holds the same."""
         if held:
             self.add(kind, key, SKIPPED if held == wanted else DIFFERENT)
         elif self.dry_run:
@@ -373,8 +326,7 @@ class ProjectCopier:
         return [s for s in listed if s["scope"] == "project" and s["project"] == self.project]
 
     def publish(self, skill: dict) -> None:
-        """Download the latest bundle of ``skill`` from the source, check it, and publish it on the target."""
-        from evo_agents.hub.skill_sync import get_bundle, publish_bundle  # what only a copied skill needs
+        from evo_agents.hub.skill_sync import get_bundle, publish_bundle
         from evo_agents.hub.skills import Bundle, BundleError, read_bundle
 
         ticket = self.source.call("GET", Skills(self.source).skill(self.project, skill["name"]) + "/bundle")
@@ -392,7 +344,6 @@ class ProjectCopier:
 
 
 def copy_json(project: str, source: str, target: str, dry_run: bool, items: list[Item]) -> dict:
-    """The ``--json`` output of ``hub project copy``."""
     items_json = [asdict(item) for item in items]
     return {"project": project, "source": source, "target": target, "dry_run": dry_run, "items": items_json}
 

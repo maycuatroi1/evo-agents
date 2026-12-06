@@ -1,12 +1,3 @@
-"""The plugin market on the hub (plan plugin-market, criteria a5 and a6): a hub admin adds a market, a GitHub repo
-holding ``market.json``; every member reads its plugins with their publisher, permissions, version, price and status;
-a hub admin installs a free one from its GitHub release, trusting its publisher's signer once asked, and upgrades it on
-a new release; a project admin asks the hub admins for one. Then the publishers hub admins trust.
-
-Everything here needs the hub: it skips without EVO_HUB_TEST_DSN. GitHub is ``MarketGitHub`` below, an
-``httpx.MockTransport`` the hub reads markets and releases through (``app.state.market_transport``); Sigstore is
-``tests.plugins.samples.FakeSigstore``; the blob store a moto bucket (``tests.hub.s3``)."""
-
 from __future__ import annotations
 
 import base64
@@ -27,17 +18,10 @@ pytest.importorskip("cryptography")
 
 MARKET = "northwind/market"
 PROJECT = "demo"
-# evo is the core publisher (the image's), acme an operator's publisher; lumen is trusted by nobody yet.
 PUBLISHERS = f"{ed25519_publishers(publisher='evo')},{ed25519_publishers()}"
 
 
 class MarketGitHub:
-    """GitHub's contents and releases API for the markets and plugin repos of a test, and its asset storage.
-
-    ``files[(repo, path)]`` is a JSON file of a repo's default branch, answered with an ETag and a 304 for it;
-    ``releases[repo]`` lists a repo's releases, the latest last (``tests.plugins.market_samples.lumen_release``).
-    ``calls`` records (method, path, Authorization header) of each request."""
-
     def __init__(self):
         self.files: dict[tuple[str, str], dict] = {(MARKET, "market.json"): market_index()}
         self.releases: dict[str, list[dict]] = {}
@@ -115,7 +99,6 @@ def make_app(hub_db, tmp_path, s3, github: MarketGitHub, **changes):
 
 @contextmanager
 def started(hub_db, tmp_path, s3, **changes):
-    """A hub reading ``MarketGitHub``, with its admin, alice (a member) and bob; ``changes`` go to its config."""
     from fastapi.testclient import TestClient
 
     github = MarketGitHub()
@@ -178,9 +161,6 @@ def grant(hub, login: str, role: str) -> None:
     assert response.status_code == 200, response.text
 
 
-# Reading markets
-
-
 @needs_pg
 def test_market_lists_the_plugins_of_a_source_with_their_status_and_filters(hub):
     source = add_market(hub)
@@ -225,14 +205,14 @@ def test_market_lists_the_plugins_of_a_source_with_their_status_and_filters(hub)
     assert detail.json()["trusted"] is False and detail.json()["may_trust"] is True
     assert detail.json()["homepage"] == f"https://github.com/{LUMEN_REPO}" and detail.json()["license"] == "Apache-2.0"
     crm = hub.client.get(f"/v1/market/{source['id']}/crm", headers=hub.who["alice"]).json()
-    assert crm["may_trust"] is False  # evo is this hub's core publisher
+    assert crm["may_trust"] is False
     missing = hub.client.get(f"/v1/market/{source['id']}/nothing", headers=hub.who["alice"])
     assert missing.status_code == 404 and "lists no plugin nothing" in missing.json()["message"]
     assert hub.client.get("/v1/market").status_code == 401
 
 
 def test_market_status_of_a_core_plugin_in_the_image_and_of_an_upgrade():
-    pytest.importorskip("fastapi")  # evo_agents.hub.server.market is a router of the hub-server extra
+    pytest.importorskip("fastapi")
     from evo_agents.hub.server.market.service.market import status_of
 
     crm = market_index()["plugins"][2]
@@ -245,7 +225,6 @@ def test_market_status_of_a_core_plugin_in_the_image_and_of_an_upgrade():
     held = {"image": False, "installed_version": "1.0.0", "publisher": "lumen"}
     assert status_of(notes, {"tag": "v1.2.0", "version": "1.2.0"}, held) == ("upgrade", "1.0.0")
     assert status_of(notes, {"tag": "v1.0.0", "version": "1.0.0"}, held) == ("installed", "1.0.0")
-    # A plugin of that name by another publisher is not this entry installed.
     assert status_of(notes, {"version": "1.0.0"}, {**held, "publisher": "acme"}) == ("not_installed", None)
     assert status_of(notes, {"tag": "v1.0.0", "error": "no bundle"}, None) == ("unavailable", None)
 
@@ -258,7 +237,7 @@ def test_market_refresh_reads_an_unchanged_index_and_release_once(hub):
     assert refreshed.status_code == 200, refreshed.text
     contents = [call for call in hub.github.calls if "/contents/" in call[1]]
     assert len(contents) == 2
-    assert hub.github.asset_downloads() == ["lumen-notes-1.0.0.tar.gz"]  # the tag did not change
+    assert hub.github.asset_downloads() == ["lumen-notes-1.0.0.tar.gz"]
 
     hub.github.releases[LUMEN_REPO].append(lumen_release(hub.tmp / "v2", "1.1.0"))
     index = market_index(title="Northwind plugins")
@@ -318,7 +297,6 @@ def test_market_sources_are_for_hub_admins_and_the_default_one_stays(hub_db, tmp
             "market.source.remove market:lumen-labs/market",
         ]
         assert hub.client.delete("/v1/market/sources/999", headers=hub.who[live.ADMIN]).status_code == 404
-    # The operator empties the variable: the default market goes with its next read.
     with started(hub_db, tmp_path, s3, market_default_source=None) as hub:
         assert hub.client.get("/v1/market/sources", headers=hub.who[live.ADMIN]).json()["sources"] == []
 
@@ -342,9 +320,6 @@ def test_market_private_source_token_is_sealed_and_sent_to_github_only(hub_db, t
         assert sent == {f"Bearer {token}"}
         listed_sources = hub.client.get("/v1/market/sources", headers=hub.who[live.ADMIN]).text
         assert token not in listed_sources
-
-
-# Installing
 
 
 @needs_pg
@@ -372,7 +347,7 @@ def test_market_install_asks_before_trusting_a_publisher_then_installs_and_upgra
     hub.github.releases[LUMEN_REPO].append(lumen_release(hub.tmp / "v2", "1.1.0"))
     hub.client.post(f"/v1/market/sources/{source}/refresh", headers=hub.who[live.ADMIN])
     assert by_id(listed(hub))["lumen-notes"]["status"] == "upgrade"
-    upgraded = install(hub, source)  # the signer is trusted now: no question
+    upgraded = install(hub, source)
     assert upgraded.status_code == 200, upgraded.text
     assert upgraded.json()["upgraded"] is True and upgraded.json()["trusted_publisher"] is False
     assert upgraded.json()["plugin"]["installed_version"] == "1.1.0"
@@ -437,9 +412,6 @@ def test_market_install_from_a_github_release(hub):
     assert missing.status_code == 422 and "has no release" in missing.json()["message"]
 
 
-# Asking
-
-
 @needs_pg
 def test_market_request_of_a_project_admin_notifies_the_hub_admins(hub):
     from sqlalchemy import select
@@ -476,16 +448,12 @@ def test_market_request_of_a_project_admin_notifies_the_hub_admins(hub):
     assert notice[2] == f"/market/{source}/lumen-notes"
     assert notice[3] == {"source": source, "plugin": "lumen-notes", "project": PROJECT}
     assert f"market.request {PROJECT}/market:{source}/lumen-notes" in actions(hub.db)
-    # The hub admin holds no grant on the project, and reads the notice in the Inbox all the same.
     inbox = hub.client.get("/v1/me/notifications", headers=hub.who[live.ADMIN]).json()["notifications"]
     assert [item["title"] for item in inbox if item["notice_kind"] == "market_install_request"] == [notice[1]]
 
     install(hub, source, trust_publisher=True)
     r = tables.market_install_requests
     assert live.sql(hub.db, select(r.c.state)) == [("installed",)]
-
-
-# Publishers
 
 
 @needs_pg

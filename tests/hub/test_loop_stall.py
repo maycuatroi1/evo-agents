@@ -1,15 +1,3 @@
-"""Triage and the person when a work item of the Loop does not get on (``evo_agents.hub.server.loop.stall``,
-``rules.failure``, ``rules.triaged``, the answer of a decision of category loop), as criterion a7 of plan loop-engine
-names it, on the hub with Postgres.
-
-A failure queues the work item again; the second opens its triage (the thread its failed run opened, or a thread of the
-project's triage chat with the default agent asked) and the next hand-out waits for that thread's chat run, an hour at
-most; the third asks the person its last run stands for, in a decision of category loop whose answer the hub does. A
-work item waiting for the review of its SRS version, or for the settle chat of an open finding of level decide, waits
-for a person and fails nothing. The chain is ``tests.hub.test_loop_tick``'s; the runs end as their reports would leave
-them.
-"""
-
 from __future__ import annotations
 
 from dataclasses import replace
@@ -50,7 +38,7 @@ from tests.hub.test_loop_tick import (  # noqa: F401 (client, hub and loop_core 
 )
 from tests.hub.test_runs import PROJECT, add_worker, audit_rows, claim, moved, report
 
-app_key = credentials_api.app_key  # a fixture
+app_key = credentials_api.app_key
 BRAINSTORM = "brainstorm:G-1:r1"
 BUILD = "build:srs:demo-shop:1:UC ORD-1"
 
@@ -60,7 +48,6 @@ def ticked(client, db) -> dict:
 
 
 def ended(db, run_id: int, worker: dict, state: str = "failed") -> None:
-    """Run ``run_id`` ended ``state`` on ``worker``, as its reports would leave it."""
     r = tables.runs
     values = {"state": state, "worker_id": worker["id"], "runtime": "claude-code", "leased_at": func.now()}
     values |= {"finished_at": func.now(), **({"error": "the agent stopped"} if state == "failed" else {})}
@@ -77,9 +64,8 @@ def answer(client, headers, decision_id: int, option: str):
 
 
 def fail_twice(client, db, worker: dict) -> dict:
-    """The brainstorm's run fails, it is handed out again, and that run fails: its triage opens."""
     ended(db, item(db, BRAINSTORM)["run_id"], worker)
-    assert ticked(client, db)["dispatched"] == 1  # the first failure: queued again, and handed out at once
+    assert ticked(client, db)["dispatched"] == 1
     ended(db, item(db, BRAINSTORM)["run_id"], worker)
     assert ticked(client, db)["triaged"] == 1
     return item(db, BRAINSTORM)
@@ -87,13 +73,12 @@ def fail_twice(client, db, worker: dict) -> dict:
 
 def test_loop_stall_a_task_run_failing_is_tried_again_then_triaged_then_its_person_decides(client, hub, hub_db):
     enable_strategist(client, hub)
-    with_accounts(client, PROJECT, OWNER)  # the default agent, which a triage thread asks, has an account pool
-    studio = chat_worker(client, hub["owner"], "studio", slots=3, pool=PROJECT)  # where the thread's agent runs
+    with_accounts(client, PROJECT, OWNER)
+    studio = chat_worker(client, hub["owner"], "studio", slots=3, pool=PROJECT)
     policy(client, hub, {"enabled": True})
     assert ticked(client, hub_db)["dispatched"] == 1
     first = item(hub_db, BRAINSTORM)["run_id"]
 
-    # failed twice: the work item watches its triage, a thread of the project's triage chat asking the default agent
     triaged = fail_twice(client, hub_db, studio)
     assert (triaged["state"], triaged["reason"], triaged["failures"], triaged["attempts"]) == (
         "watching",
@@ -109,13 +94,11 @@ def test_loop_stall_a_task_run_failing_is_tried_again_then_triaged_then_its_pers
     assert f"- run #{first}: the run ended failed" in body and body.rstrip().split("\n")[-1].startswith("@")
     assert kinds_of(hub_db, BRAINSTORM) == ["created", "dispatched", "failed", "dispatched", "failed", "triaged"]
 
-    # the third hand-out waits for the thread's chat run, which ends
     assert "dispatched" not in ticked(client, hub_db)
     ended(hub_db, triage["run_id"], studio, "done")
     assert ticked(client, hub_db)["dispatched"] == 1
     assert item(hub_db, BRAINSTORM)["state"] == "running"
 
-    # the third failure asks owner, the run_as of @strategist, in a decision of category loop on the last run
     last = item(hub_db, BRAINSTORM)["run_id"]
     ended(hub_db, last, studio)
     assert ticked(client, hub_db)["asked"] == 1
@@ -124,14 +107,12 @@ def test_loop_stall_a_task_run_failing_is_tried_again_then_triaged_then_its_pers
     d, n = tables.decisions, tables.notifications
     ((decision_id, run_id, category, options),) = sql(hub_db, select(d.c.id, d.c.run_id, d.c.category, d.c.options))
     assert (run_id, category, [option["key"] for option in options]) == (last, "loop", ["retry", "drop", "manual"])
-    # the hub recommends leaving it to a person, and says why: nothing more is spent on a run that keeps failing
     shown = client.get(f"/v1/projects/{PROJECT}/decisions/{decision_id}", headers=hub["owner"]).json()
     assert shown["recommended"] == "manual" and shown["recommended_reason"].startswith("It failed 3 times")
     assert asked["detail"]["decision"] == {"id": decision_id, "failures": 3, "attempts": 3, "run_id": last}
     assert sql(hub_db, select(n.c.kind).where(n.c.decision_id == decision_id)) == [("decision",)]
     assert "dispatched" not in ticked(client, hub_db), "it waits for the answer"
 
-    # only owner answers; the hub does it: retry queues it again with its failures from 0
     assert answer(client, hub["chi"], decision_id, "retry").status_code == 403
     answered = answer(client, hub["owner"], decision_id, "retry")
     assert answered.status_code == 200 and answered.json()["state"] == "answered", answered.text
@@ -144,7 +125,6 @@ def test_loop_stall_a_task_run_failing_is_tried_again_then_triaged_then_its_pers
     assert ticked(client, hub_db)["dispatched"] == 1
     assert answer(client, hub["owner"], decision_id, "drop").status_code == 409, "answered already"
 
-    # three failures more and the answer manual: the work item cancelled, its chain left to a person
     triage = fail_twice(client, hub_db, studio)["detail"]["triage"]
     ended(hub_db, triage["run_id"], studio, "done")
     ticked(client, hub_db)
@@ -164,7 +144,7 @@ def test_loop_stall_an_author_run_that_failed_twice_tells_its_own_triage_thread_
     harness_listed(client, hub)
     studio = add_worker(client, hub["owner"], "studio", slots=3, checkouts=AUTHOR_CHECKOUTS)
     heartbeat(client, studio, KINDS)
-    with_accounts(client, PROJECT, OWNER)  # the default agent's runs are claimed while its account pool has one
+    with_accounts(client, PROJECT, OWNER)
     policy(client, hub, {"enabled": True})
     queued(hub_db, "build", BUILD, use_case="UC ORD-1", srs_version=1)
     runs_failed = []
@@ -179,7 +159,7 @@ def test_loop_stall_an_author_run_that_failed_twice_tells_its_own_triage_thread_
         ((agent_run,),) = sql(hub_db, select(t.c.agent_run_id).where(t.c.run_id == run_id))
         runs_failed.append((run_id, agent_run))
         if len(runs_failed) == 1:
-            ended(hub_db, agent_run, studio, "done")  # the first thread's agent is done; the next claim is the run's
+            ended(hub_db, agent_run, studio, "done")
     assert ticked(client, hub_db)["triaged"] == 1
     (_, _), (second, second_agent) = runs_failed
     triaged = item(hub_db, BUILD)

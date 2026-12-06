@@ -1,17 +1,4 @@
-"""The tasks of a project an isolated plugin keeps with its token (``docs/plugins.md``, section Permissions), granted
-``tasks:write`` in a project that has the feature tasks on (``service.tasks``):
-
-- POST /v1/plugin-api/projects/{p}/board/tasks: a new task under ``key``, a key of the plugin's own, with its type,
-  title, Markdown description, status, people and links (SRS items by code, runs, plan steps, pull requests); 409
-  when a task of the project has that key already, which the answer names.
-- GET .../board/tasks?key=K: the task the plugin made under key K, a list of one, or empty.
-- PATCH .../board/tasks/{ref}: change a task the plugin made, as a member's PATCH changes one (its status, fields,
-  people and links); 404 for a task of the project the plugin did not make.
-- POST .../board/tasks/{ref}/comments: comment on a task the plugin made.
-
-The prefix ``board`` keeps them apart from GET .../tasks/{task}, a task run the plugin handed (``task_dispatch``). A
-refusal is the hub's error body; nothing is written.
-"""
+"""The tasks of a project an isolated plugin keeps with its token, granted ``tasks:write``."""
 
 from __future__ import annotations
 
@@ -36,8 +23,6 @@ router = APIRouter(prefix="/v1/plugin-api", tags=["plugin api"], responses={401:
 
 
 async def _answer(request: Request, work: Awaitable):
-    """What ``work``, a call of ``service.tasks`` in a transaction of its own, answers; a refusal of the feature tasks
-    as the hub's error body, nothing written."""
     try:
         return await work
     except TasksError as exc:

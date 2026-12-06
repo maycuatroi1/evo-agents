@@ -36,7 +36,6 @@ const STEPS = [
   { id: "srs-step-decide", key: "decide" },
 ] as const;
 
-/** The four steps of the review as links to their cards, so a first-time reviewer sees the way through at once. */
 function StepStrip() {
   const t = useTranslations("srs.caseReview");
   return (
@@ -57,7 +56,6 @@ function StepStrip() {
   );
 }
 
-/** The four cards once the page knows the use case, the viewer and @ba's findings. */
 function CaseBody({ view, caseKey }: { view: CaseView; caseKey: string }) {
   const t = useTranslations("srs.caseReview");
   const format = useFormatter();
@@ -66,7 +64,6 @@ function CaseBody({ view, caseKey }: { view: CaseView; caseKey: string }) {
   const viewer = useSrsViewer(project);
   const login = viewer?.login ?? null;
   const config = useQuery({ ...srsConfigQuery(browserApi, project), retry: false });
-  // While @ba checks the version, its findings are read again until it ends, and once more as it ends.
   const reviewing = reviewHolds(version.review_run);
   const findings = useQuery({ ...srsOpenFindingsQuery(browserApi, project, slug), retry: false, refetchInterval: reviewing ? QUEUE_REFRESH_MS : false });
   const { refetch: refetchFindings } = findings;
@@ -151,7 +148,6 @@ function CaseBody({ view, caseKey }: { view: CaseView; caseKey: string }) {
   );
 }
 
-/** Reads the version under review and the version approved last, then finds the use case in either. */
 function CaseAt({ project, latest, version, caseKey }: { project: string; latest: SrsDocument; version: SrsVersion; caseKey: string }) {
   const t = useTranslations("srs.caseReview");
   const slug = latest.slug;
@@ -192,13 +188,6 @@ function CaseAt({ project, latest, version, caseKey }: { project: string; latest
   );
 }
 
-/**
- * The review of one use case of a version (/p/{project}/x/srs/documents/{slug}/versions/{number}/cases/{key}), written
- * for a reviewer who has never used the hub: back to the queue, the use case's title, who asks for the review and
- * which version is in use, the four steps, then a card per step: what the use case says (its changes marked), what
- * changed this time, what @ba noted (points to settle by picking a choice), and the decision. While @ba checks the
- * version, the page reads it again every 15 s.
- */
 export function CaseReviewPage({ project, slug, number, caseKey, initialError }: { project: string; slug: string; number: number; caseKey: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("srs.caseReview");
   const state = useHubQuery(

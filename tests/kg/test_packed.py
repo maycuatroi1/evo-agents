@@ -1,7 +1,3 @@
-"""What a build holds between its stages, and for how long (``evo_agents.kg.packed``): the facts of every item packed,
-not as objects, and a model a hub build loaded only for itself dropped after it. Both had a build of some 25,000 items
-past a kg worker's memory cap."""
-
 from dataclasses import replace
 
 import pytest
@@ -19,7 +15,6 @@ from tests.kg.test_hybrid import FAKE, Words, with_garage  # noqa: E402
 
 
 def rows_of(project) -> StoreRows:
-    """The rows of the project's latest build, without vectors."""
     return replace(built.rows_of(project), vectors=(), vector_info=None)
 
 

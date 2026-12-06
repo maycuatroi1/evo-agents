@@ -16,13 +16,10 @@ from evo_agents.hub.tables.areas.push import DEFAULT_DIGEST_AT, OFF
 
 
 async def now(conn: AsyncConnection) -> datetime:
-    """The database's now."""
     return (await conn.execute(select(func.now()))).scalar_one()
 
 
 def _candidates(at: datetime):
-    """The members who may get a summary push at ``at`` (``digests.service.today``): their id, login, time zone,
-    digest_at and the local day of their last summary push."""
     u, p, t, d = tables.users, tables.notification_preferences, tables.today_marks, tables.push_devices
     away = literal(at, DateTime(timezone=True)) - AWAY
     device = exists().where(d.c.user_id == u.c.id, push_repository.device_live(d))
@@ -51,13 +48,11 @@ async def candidates(conn: AsyncConnection, at: datetime) -> list:
 
 
 async def local_time(conn: AsyncConnection, zone: str, at: datetime) -> datetime:
-    """The local time at ``at`` in ``zone``, which Postgres knows."""
     moment = literal(at, DateTime(timezone=True))
     return (await conn.execute(select(func.timezone(zone, moment)))).scalar_one()
 
 
 async def claim(conn: AsyncConnection, user_id: int, day: date) -> bool:
-    """Take local day ``day`` for member ``user_id``'s summary push; False when it was taken already."""
     t = tables.today_marks
     claimed = pg_insert(t).values(user_id=user_id, digest_on=day)
     claimed = claimed.on_conflict_do_update(
@@ -69,8 +64,6 @@ async def claim(conn: AsyncConnection, user_id: int, day: date) -> bool:
 
 
 async def pushed(conn: AsyncConnection, user_id: int, body: str, details: dict) -> int:
-    """The notification of a summary push to member ``user_id``, read already, and a delivery on each of their devices
-    that reaches them; its id."""
     n = tables.notifications
     stored = insert(n).values(
         user_id=user_id,

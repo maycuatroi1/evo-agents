@@ -1,14 +1,3 @@
-"""Plans on the hub and their read-only copies in git.
-
-The checks step 5 of the plan names: the three completed plans of evo-agents-harness (copied into fixtures/plans,
-internal names redacted) are imported and exported again with identical digests; when two clients edit one step,
-the second gets a 409, retries, and no update is lost; a copy edited by hand fails ``harness validate`` with the
-message naming both ways back. Around them: every refusal writes nothing, audit rows and logs carry no plan
-content, copies are written atomically, and ``export --commit`` commits the copies and nothing else.
-
-Rendering, the item update and export against an in-memory hub run without Postgres; everything that needs the
-hub skips without EVO_HUB_TEST_DSN."""
-
 import copy
 import json
 import logging
@@ -46,7 +35,7 @@ COMPLETED = sorted((FIXTURES / "completed").glob("*.yaml"))
 PROJECT = "evo-agents"
 LEVELS = ["public", "internal", "customer", "secret"]
 REPOS = ["evo-agents", "northwind-harness", "evo-cli", "agent-skills", "fabrikam-lms-harness"]
-MARKER = "Zebra-Quokka-Plan-Content"  # in plan bodies only: must never reach an audit row or a log line
+MARKER = "Zebra-Quokka-Plan-Content"
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 
@@ -72,9 +61,6 @@ def draft(plan_id: str = "rollout", steps: int = 3) -> dict:
     }
 
 
-# Copies: written the same way every time, read back as the plan
-
-
 def test_the_fixtures_are_the_three_completed_plans_of_the_harness():
     assert [p.stem for p in COMPLETED] == ["fabrikam-lms-migration", "kg-assertion-layer", "kg-prototype"]
     for path in COMPLETED:
@@ -96,7 +82,7 @@ def test_a_copy_reads_back_as_the_plan_whatever_its_key_order(path):
     assert data["hub"] == {"project": PROJECT, "revision": 3, "digest": digest}
     assert list(data)[:2] == ["id", "goal"] and list(data)[-1] == "hub"
     assert plan_digest(data) == digest
-    assert render(reversed_keys(body), PROJECT, 3, digest) == text  # jsonb keeps no order; the copy needs none
+    assert render(reversed_keys(body), PROJECT, 3, digest) == text
 
 
 AWKWARD = [
@@ -160,15 +146,12 @@ def test_a_body_that_cannot_be_written_back_is_refused(monkeypatch):
         render({**draft(), "id": "../escape"}, PROJECT, 1, plan_digest(draft()))
 
 
-# The item update of evo harness step, completion and the checks on a body
-
-
 def test_update_item_sets_keys_as_evo_harness_step_does():
     body = draft()
     before = copy.deepcopy(body)
     updates = {"status": "done", "done_at": "2026-10-04", "evidence": "evo-agents@abc1234: 12 tests pass"}
     changed, old = update_item(body, "steps", step_index(body, "2"), updates)
-    assert body == before  # the input is left alone
+    assert body == before
     assert changed["steps"][1] == {**before["steps"][1], **updates}
     assert changed["steps"][0] == before["steps"][0] and changed["tech_debt"] == before["tech_debt"]
     assert old == {"status": "pending", "done_at": None, "evidence": None}
@@ -178,7 +161,7 @@ def test_update_item_sets_keys_as_evo_harness_step_does():
         "tech_debt[0]: status open -> fixed"
     )
     ordered = {"id": "o", "steps": [{"order": 1.5, "what": "a"}, {"what": "b"}]}
-    assert (step_index(ordered, 1.5), step_index(ordered, "1")) == (0, 1)  # order, else the position
+    assert (step_index(ordered, 1.5), step_index(ordered, "1")) == (0, 1)
 
 
 @pytest.mark.parametrize(
@@ -290,12 +273,7 @@ def test_a_revision_summary_names_paths_never_values():
     assert "secret" not in summary and summarize(None, new) == "created"
 
 
-# Export against an in-memory hub
-
-
 class MemoryHub:
-    """The plan reads of a hub, in memory: what export calls."""
-
     url = "https://hub.test"
 
     def __init__(self, project: str = "demo"):
@@ -362,10 +340,10 @@ def test_export_writes_copies_moves_completed_plans_and_leaves_other_files(tmp_p
     first = export(hub, root)
     assert [(p["plan_id"], p["status"]) for p in first.plans] == [("kept", "written"), ("moved", "written")]
 
-    hub.add(moved, "completed", 2)  # completed on the hub since
-    write(root / "plans/active/draft.yaml", as_yaml(draft("draft")))  # a draft not pushed yet
-    write(root / "plans/completed/kept.yaml", as_yaml(kept))  # not a copy, in the wrong area: left alone
-    write(root / "plans/active/hidden.yaml", render(hidden, "demo", 1, plan_digest(hidden)))  # not shown any more
+    hub.add(moved, "completed", 2)
+    write(root / "plans/active/draft.yaml", as_yaml(draft("draft")))
+    write(root / "plans/completed/kept.yaml", as_yaml(kept))
+    write(root / "plans/active/hidden.yaml", render(hidden, "demo", 1, plan_digest(hidden)))
     result = export(hub, root)
     assert not (root / "plans/active/moved.yaml").exists() and result.removed == ["plans/active/moved.yaml"]
     assert read_plan(root / "plans/completed/moved.yaml").hub == {
@@ -405,7 +383,6 @@ def test_export_fetches_only_plans_whose_copy_is_out_of_date(tmp_path):
 
 @pytest.fixture
 def renders(monkeypatch) -> list[str]:
-    """The plan ids ``mirror.render`` is called for while the test runs."""
     called: list[str] = []
     real = mirror.render
 
@@ -467,9 +444,9 @@ def test_export_for_the_hook_rewrites_a_copy_whose_revision_or_digest_moved(tmp_
     for name in ("same-body", "new-body", "header"):
         hub.add(draft(name))
     export(hub, root)
-    hub.add(draft("same-body"), revision=2)  # a new revision, the digest as it was
-    hub.add({**draft("new-body"), "goal": "changed on the hub"}, revision=2)  # a new revision and digest
-    header = root / "plans/active/header.yaml"  # an intact body under the first line of another revision
+    hub.add(draft("same-body"), revision=2)
+    hub.add({**draft("new-body"), "goal": "changed on the hub"}, revision=2)
+    header = root / "plans/active/header.yaml"
     header.write_text(header.read_text(encoding="utf-8").replace("revision 1.", "revision 7.", 1), encoding="utf-8")
     renders.clear()
     result = export(hub, root, keep_edited=True)
@@ -514,7 +491,7 @@ def test_a_failed_write_leaves_the_old_copy_whole(tmp_path, monkeypatch):
     with pytest.raises(HubError, match="the file is as it was"):
         export(hub, root)
     assert copy_path.read_bytes() == original
-    assert sorted(p.name for p in copy_path.parent.iterdir()) == ["a.yaml"]  # no temporary file left
+    assert sorted(p.name for p in copy_path.parent.iterdir()) == ["a.yaml"]
 
 
 def test_export_refuses_a_plan_id_that_is_no_file_name(tmp_path):
@@ -533,7 +510,6 @@ def git(root: Path, *args: str) -> str:
 
 @pytest.fixture
 def home(tmp_path, monkeypatch) -> Path:
-    """A home of its own, so git reads no global configuration (signing, hooks) of the person running the tests."""
     path = tmp_path / "home"
     path.mkdir()
     monkeypatch.setenv("HOME", str(path))
@@ -557,7 +533,7 @@ def test_export_commit_commits_the_copies_and_nothing_else(home, tmp_path):
     git(root, "add", "README.md")
     write(root / "notes.txt", "untracked\n")
     write(root / "plans/active/draft.yaml", as_yaml(draft("draft")))
-    write(root / "plans/active/b.yaml", as_yaml(draft("b")))  # b is completed on the hub; this is no copy of it
+    write(root / "plans/active/b.yaml", as_yaml(draft("b")))
     hub = MemoryHub()
     hub.add(draft("a"))
     hub.add(draft("b"), "completed", 3)
@@ -569,7 +545,7 @@ def test_export_commit_commits_the_copies_and_nothing_else(home, tmp_path):
         "plans/completed/b.yaml",
     ]
     assert git(root, "log", "-1", "--format=%s").strip() == "Hub plans of demo: copies of a r1, b r3"
-    assert git(root, "diff", "--cached", "--name-only").split() == ["README.md"]  # still staged, not committed
+    assert git(root, "diff", "--cached", "--name-only").split() == ["README.md"]
     untracked = git(root, "ls-files", "--others", "--exclude-standard").split()
     assert untracked == ["notes.txt", "plans/active/b.yaml", "plans/active/draft.yaml"]
     (root / "plans/active/b.yaml").unlink()
@@ -577,7 +553,7 @@ def test_export_commit_commits_the_copies_and_nothing_else(home, tmp_path):
     head = result.commit
     assert export(hub, root, commit=True).commit is None and git(root, "rev-parse", "HEAD").strip() == head
 
-    hub.add(draft("a"), "completed", 2)  # a moved: the commit removes its old copy and adds the new one
+    hub.add(draft("a"), "completed", 2)
     moved = export(hub, root, commit=True)
     assert git(root, "show", "--name-status", "--no-renames", "--format=", moved.commit).split() == [
         "D",
@@ -610,18 +586,13 @@ def test_export_commit_outside_git_writes_the_copies_then_says_so(home, tmp_path
     assert (root / "plans/active/a.yaml").is_file()
 
 
-# The hub, in process
-
-
 class AppHub:
-    """``evo_agents.hub.client.Hub`` over the in-process app, so the client's operations run unchanged."""
-
     url = "http://testserver"
 
     def __init__(self, client, token: str, before=None):
         self.client = client
         self.headers = live.bearer(token)
-        self.before = before  # called with (method, path) before each request, to interleave another client
+        self.before = before
 
     def call(self, method: str, path: str, body=None):
         if self.before is not None:
@@ -659,7 +630,6 @@ def registration(sinks=None) -> dict:
 
 
 def origin_of(name: str) -> str:
-    """The origin registration() lists for repo ``name``: a run is dispatched only on a repo with one."""
     return f"https://git.example.org/evo/{name}.git"
 
 
@@ -668,8 +638,6 @@ GRANTS |= {"public-reader": ("reader", "public"), "public-writer": ("writer", "p
 
 
 def setup_project(client, github, sinks=None) -> dict:
-    """The project registered by a hub admin, and a hub per login: writers alice and bob, readers up to internal
-    and up to public, a writer up to public, a stranger, and the admin itself (no grant)."""
     logins = ["admin", *GRANTS, "stranger"]
     tokens = {
         name: live.sign_in(client, github, live.ADMIN if name == "admin" else name, number)["token"]
@@ -704,7 +672,6 @@ def put(hub: AppHub, body: dict, **fields):
 
 
 def checkout(tmp_path: Path) -> Path:
-    """A harness of project evo-agents holding copies of the three completed plans, as a person has it."""
     return make_harness(tmp_path / "ws" / "evo-agents-harness", PROJECT, COMPLETED)
 
 
@@ -718,7 +685,7 @@ def test_import_of_the_three_completed_plans_then_export_gives_identical_digests
     assert [(p["plan_id"], p["status"], p["revision"]) for p in imported.plans] == [
         (name, "created", 1) for name in sorted(sources)
     ]
-    again = import_plans(hubs["alice"], root)  # idempotent by digest
+    again = import_plans(hubs["alice"], root)
     assert {p["status"] for p in again.plans} == {"unchanged"} and counts(hub_db)["plan_revisions"] == 3
 
     listed = hubs["reader"].call("GET", plan_url())
@@ -768,7 +735,7 @@ def test_two_clients_editing_one_step_the_second_gets_409_retries_and_nothing_is
     assert conflict["error"] == "revision_conflict" and "request_id" in conflict
     assert "at revision 2 on the hub, not 1" in conflict["message"]
     assert conflict["current"]["revision"] == 2 and conflict["current"]["body"]["steps"][1]["status"] == "done"
-    assert counts(hub_db)["plan_revisions"] == 2  # the refused write left nothing
+    assert counts(hub_db)["plan_revisions"] == 2
 
     retried = client.patch(
         plan_url("rollout"),
@@ -777,7 +744,7 @@ def test_two_clients_editing_one_step_the_second_gets_409_retries_and_nothing_is
     )
     assert retried.status_code == 200 and retried.json()["revision"] == 3
     step = alice.call("GET", plan_url("rollout"))["body"]["steps"][1]
-    assert step == {**draft()["steps"][1], **done, **evidence}  # both updates are there
+    assert step == {**draft()["steps"][1], **done, **evidence}
 
     history = alice.call("GET", plan_url("rollout", "revisions"))
     assert [(r["revision"], r["actor"], r["summary"]) for r in history] == [
@@ -815,10 +782,10 @@ def test_the_client_retries_a_conflicting_patch_unless_it_would_undo_the_other_w
         patch_item(bob, PROJECT, "rollout", "steps", {"note": "bob's second note"}, step=3)
     assert clash.value.status == 409
     held = alice.call("GET", plan_url("rollout"))
-    assert held["revision"] == 4 and held["body"]["steps"][2]["note"] == "alice's note"  # not overwritten
+    assert held["revision"] == 4 and held["body"]["steps"][2]["note"] == "alice's note"
 
     bob.before = None
-    with pytest.raises(HubError) as pinned:  # with --if-revision the client never retries
+    with pytest.raises(HubError) as pinned:
         patch_item(bob, PROJECT, "rollout", "steps", {"note": "x"}, step=3, if_revision=1)
     assert pinned.value.code == "revision_conflict"
 
@@ -865,7 +832,7 @@ def test_writes_need_the_writer_role_and_a_label_the_hub_sink_clears(client, git
     hubs = setup_project(client, github)
     before = counts(hub_db)
     assert put(hubs["reader"], draft()).status_code == 403
-    assert put(hubs["admin"], draft()).status_code == 403  # a hub admin without a grant manages, never writes
+    assert put(hubs["admin"], draft()).status_code == 403
     assert put(hubs["stranger"], draft()).status_code == 404
     above = put(hubs["alice"], draft(), label={"level": "customer"})
     assert above.status_code == 422 and "not cleared by hub sink 'hub'" in above.json()["message"]
@@ -876,7 +843,6 @@ def test_writes_need_the_writer_role_and_a_label_the_hub_sink_clears(client, git
     assert plan["label"] == {"level": "internal", "location": "any", "integrity": "U", "projects": [PROJECT]}
     patch = {"section": "steps", "step": 1, "updates": {"status": "done"}, "if_revision": 1}
     assert client.patch(plan_url("rollout"), json=patch, headers=hubs["reader"].headers).status_code == 403
-    # A writer whose grant stops at public cannot see an internal plan, so cannot change it either.
     assert client.patch(plan_url("rollout"), json=patch, headers=hubs["public-writer"].headers).status_code == 404
 
 
@@ -905,10 +871,10 @@ def test_reads_follow_the_label_rule_and_hide_what_they_refuse(client, github, h
         "no-such-plan", "X"
     )
     assert client.get(plan_url("internal-plan", "revisions"), headers=hubs["public-reader"].headers).status_code == 404
-    assert client.get(plan_url(), headers=hubs["admin"].headers).status_code == 403  # no grant: nothing to read
+    assert client.get(plan_url(), headers=hubs["admin"].headers).status_code == 403
     assert client.get(plan_url(), headers=hubs["stranger"].headers).status_code == 404
     sink = {**hubs["reader"].headers, "X-Evo-Sink": "no-such-sink"}
-    assert client.get(plan_url(), headers=sink).json() == []  # an undeclared sink lets nothing through
+    assert client.get(plan_url(), headers=sink).json() == []
 
     first = hubs["reader"].call("GET", plan_url("public-plan", "revisions", "1"))
     assert first["body"] == draft("public-plan") and first["label"]["level"] == "public"
@@ -938,7 +904,7 @@ def test_put_replaces_only_the_revision_it_names(client, github, hub_db):
     created = put(alice, draft()).json()
     assert (created["created"], created["changed"], created["revision"]) == (True, True, 1)
 
-    same = put(alice, reversed_keys(draft()))  # the same plan again, keys in another order: nothing to do
+    same = put(alice, reversed_keys(draft()))
     assert same.status_code == 200 and (same.json()["changed"], same.json()["revision"]) == (False, 1)
     before = counts(hub_db)
 
@@ -954,7 +920,7 @@ def test_put_replaces_only_the_revision_it_names(client, github, hub_db):
     assert counts(hub_db) == before
 
     replaced = put(alice, {**changed, "hub": {"project": PROJECT, "revision": 1, "digest": "sha256:" + "0" * 64}})
-    assert replaced.status_code == 409  # the hub key of a copy is not an if_revision
+    assert replaced.status_code == 409
     replaced = put(alice, changed, if_revision=1)
     assert replaced.status_code == 200 and replaced.json()["revision"] == 2
     assert alice.call("GET", plan_url("rollout", "revisions"))[0]["summary"] == "changed goal"
@@ -983,7 +949,7 @@ def test_a_patch_the_plan_cannot_take_is_422_and_writes_nothing(client, github, 
     assert response.status_code == 422 and message in response.json()["message"], response.text
     assert counts(hub_db) == before
     no_revision = client.patch(plan_url("rollout"), json=patch, headers=hubs["alice"].headers)
-    assert no_revision.status_code == 422  # every patch names the revision it was made against
+    assert no_revision.status_code == 422
 
 
 @needs_pg
@@ -998,7 +964,7 @@ def test_complete_needs_every_step_done_and_moves_the_plan_once(client, github, 
     assert (refused.value.status, refused.value.code) == (409, "conflict") and counts(hub_db) == before
 
     closed = patch_item(alice, PROJECT, "rollout", "steps", {"status": "done"}, step=2)
-    assert (closed["area"], closed["revision"]) == ("completed", 4)  # the write that closes the last step completes it
+    assert (closed["area"], closed["revision"]) == ("completed", 4)
     stale = client.post(plan_url("rollout", "complete"), json={"if_revision": 1}, headers=alice.headers)
     assert stale.status_code == 409 and stale.json()["error"] == "revision_conflict"
     done = complete_plan(alice, PROJECT, "rollout")
@@ -1006,7 +972,6 @@ def test_complete_needs_every_step_done_and_moves_the_plan_once(client, github, 
     again = client.post(plan_url("rollout", "complete"), headers=alice.headers)
     assert again.status_code == 200 and again.json()["changed"] is False and again.json()["revision"] == 4
     assert alice.call("GET", plan_url("rollout", "revisions"))[0]["summary"] == "completed: moved from active"
-    # A completed plan still takes item updates, as a debt fixed after the plan closed.
     fixed = patch_item(alice, PROJECT, "rollout", "tech_debt", {"status": "fixed", "fixed_at": "2026-10-05"}, index=0)
     assert (fixed["area"], fixed["revision"]) == ("completed", 5)
 
@@ -1034,12 +999,11 @@ def test_abandon_and_reopen_move_the_plan_and_keep_step_statuses(client, github,
     alice = hubs["alice"]
     assert put(alice, draft(steps=2)).status_code == 200
     patch_item(alice, PROJECT, "rollout", "steps", {"status": "descoped", "descoped_at": "2026-10-18"}, step=1)
-    done = complete_plan.__module__  # complete still needs every step closed
+    done = complete_plan.__module__
     with pytest.raises(HubError, match="steps that are not done: 2"):
         complete_plan(alice, PROJECT, "rollout")
     patch_item(alice, PROJECT, "rollout", "steps", {"status": "descoped"}, step=2)
     assert complete_plan(alice, PROJECT, "rollout")["area"] == "completed" and done
-    # abandon a completed plan too, then it is stable
     gone = abandon_plan(alice, PROJECT, "rollout", "dropped for good")
     assert (gone["area"], gone["changed"], gone["body"]["status"]) == ("completed", True, "abandoned")
     assert gone["body"]["abandoned_reason"] == "dropped for good" and gone["body"]["abandoned_at"]
@@ -1110,7 +1074,7 @@ def test_put_file_creates_or_replaces_then_rewrites_the_file_as_the_copy(client,
 
     path.write_text(path.read_text().replace("do part 2", "do part two"), encoding="utf-8")
     with pytest.raises(HubError) as stale:
-        put_file(hubs["alice"], path)  # the file is a copy of revision 1, but put never guesses the revision
+        put_file(hubs["alice"], path)
     assert stale.value.code == "revision_conflict" and "do part two" in path.read_text()
     replaced = put_file(hubs["alice"], path, if_revision=1)
     assert replaced["revision"] == 2 and read_plan(path).hub["revision"] == 2
@@ -1130,10 +1094,10 @@ def test_a_copy_writes_the_problems_of_a_plan_after_its_goal_and_validate_takes_
     digest = plan_digest(body)
     text = render(reversed_keys(body), PROJECT, 4, digest)
     data = parse_yaml(text)
-    assert list(data)[:5] == ["id", "title", "goal", "problems", "repos"]  # the order of plan.schema.json
+    assert list(data)[:5] == ["id", "title", "goal", "problems", "repos"]
     assert "\nproblems: [P-2, P-10]\n" in text and data["problems"] == ["P-2", "P-10"]
     assert plan_digest(data) == digest
-    assert "problems" not in render(draft(), PROJECT, 1, plan_digest(draft()))  # a plan without any: as before
+    assert "problems" not in render(draft(), PROJECT, 1, plan_digest(draft()))
     root = make_harness(tmp_path / "evo-agents-harness", PROJECT)
     write(root / "plans/active/rollout.yaml", text)
     assert [str(i) for r in validate_harness(root) for i in r.issues] == []
@@ -1172,22 +1136,22 @@ def test_a_plan_names_problems_of_its_project_and_a_write_naming_none_warns(clie
 
     plain = put(alice, draft("other"))
     assert plain.status_code == 200, plain.text
-    assert {"path": "problems", "message": NO_PROBLEMS} in plain.json()["warnings"]  # stored, with a warning
+    assert {"path": "problems", "message": NO_PROBLEMS} in plain.json()["warnings"]
     again = put(alice, draft("other"))
     assert (
         again.json()["changed"] is False
         and {"path": "problems", "message": NO_PROBLEMS} not in again.json()["warnings"]
-    )  # no revision, no warning
+    )
     named = put(alice, {**draft("other"), "problems": ["P-1"]}, if_revision=1)
     assert named.status_code == 200 and named.json()["warnings"] == [], named.text
     dropped = put(alice, draft("other"), if_revision=2)
-    assert {"path": "problems", "message": NO_PROBLEMS} in dropped.json()["warnings"]  # a revision naming none
+    assert {"path": "problems", "message": NO_PROBLEMS} in dropped.json()["warnings"]
 
     listed = {p["plan_id"]: p["problems"] for p in alice.client.get(plan_url(), headers=alice.headers).json()}
     assert listed == {"other": [], "rollout": ["P-1"]}
     step = {"section": "steps", "step": 1, "updates": {"status": "done"}, "if_revision": 1}
     marked = alice.client.patch(plan_url("rollout"), json=step, headers=alice.headers)
-    assert marked.status_code == 200, marked.text  # a code held already is not looked up again
+    assert marked.status_code == 200, marked.text
 
     night = put(alice, {**draft("night-shift", steps=2), "title": "Night shift", "problems": ["P-1"]})
     assert night.status_code == 200, night.text
@@ -1197,15 +1161,11 @@ def test_a_plan_names_problems_of_its_project_and_a_write_naming_none_warns(clie
         ("rollout", "active", None, 1, 3),
     ]
     low = alice.client.get(f"/v1/projects/{PROJECT}/problems/P-1", headers=hubs["public-reader"].headers).json()
-    assert low["plans"] == []  # the plans carry the project's label, internal, above this reader's grant
+    assert low["plans"] == []
     assert_json_keys("hub problem show", shown)
 
 
-# The CLI against `hub serve`, and real concurrency
-
-
 def signed_in(home: Path, url: str, login: str, token: str) -> Path:
-    """A home whose ~/.evo/hub holds a hub token, as `hub login` leaves it."""
     directory = home / ".evo" / "hub"
     directory.mkdir(parents=True, mode=0o700)
     (directory / "token").write_text(token + "\n", encoding="utf-8")
@@ -1229,8 +1189,8 @@ def ok(result: subprocess.CompletedProcess) -> subprocess.CompletedProcess:
 @needs_pg
 def test_the_cli_imports_exports_commits_and_restores_a_hand_edited_copy(hub_db, tmp_path, home):
     root = make_harness(home / "ws" / "evo-agents-harness", PROJECT, COMPLETED)
-    git_repo(root)  # the plans as people wrote them, committed
-    with live.running_hub(hub_db, tmp_path, EVO_HUB_ADMINS=live.ADMIN) as hub:  # migrated once it answers
+    git_repo(root)
+    with live.running_hub(hub_db, tmp_path, EVO_HUB_ADMINS=live.ADMIN) as hub:
         signed_in(home, hub.url, live.ADMIN, live.insert_token(hub_db, live.ADMIN))
         ok(evo(["hub", "project", "register", str(root)], home))
         ok(evo(["hub", "admin", "grant", live.ADMIN, PROJECT, "--role", "writer", "--max-level", "internal"], home))
@@ -1246,7 +1206,6 @@ def test_the_cli_imports_exports_commits_and_restores_a_hand_edited_copy(hub_db,
         assert git(root, "diff", "--cached", "--name-only").split() == ["README.md"]
         assert ok(evo(["harness", "validate", str(root)], home)).stdout.endswith("0 with errors\n")
 
-        # Edited by hand: validate names both ways back; export restores the hub's copy byte for byte.
         target = root / "plans/completed/kg-prototype.yaml"
         target.write_text(target.read_text().replace("Khung package, CLI và CI", "Khung package"), encoding="utf-8")
         failed = evo(["harness", "validate", str(root)], home)
@@ -1261,8 +1220,6 @@ def test_the_cli_imports_exports_commits_and_restores_a_hand_edited_copy(hub_db,
         assert git(root, "status", "--porcelain", "--", "plans").strip() == ""
         ok(evo(["harness", "validate", str(root)], home))
 
-        # A new plan: put from a draft naming a problem, steps marked through the hub, completed, its copy moved and
-        # committed.
         said = [f"--{name}={text}" for name, text in PROBLEM.items()]
         assert "problem P-1 of project" in ok(evo(["hub", "problem", "set", *said], home, cwd=root)).stdout
         draft_path = write(root / "plans/active/rollout.yaml", as_yaml({**draft(steps=2), "problems": ["P-1"]}))
@@ -1289,7 +1246,7 @@ def test_the_cli_imports_exports_commits_and_restores_a_hand_edited_copy(hub_db,
         ]
         shown = ok(evo(["hub", "plan", "show", "rollout"], home, cwd=root)).stdout
         assert shown == (root / "plans/completed/rollout.yaml").read_text(encoding="utf-8")
-        assert "\nproblems: [P-1]\n" in shown  # the plan's problems, in the order of plan.schema.json
+        assert "\nproblems: [P-1]\n" in shown
         ok(evo(["harness", "validate", str(root)], home))
         answered = ok(evo(["hub", "problem", "show", "P-1"], home, cwd=root)).stdout
         assert "Plans:\n  rollout (completed, 2/2 steps done)\n" in answered
@@ -1318,8 +1275,6 @@ def test_concurrent_writers_over_http_lose_no_update(hub_db, tmp_path):
         hubs = {login: Hub(server.url, tokens[login]) for login in writers}
         hubs[writers[0]].call("PUT", plan_url("rollout"), {"body": draft(steps=6)})
 
-        # Six writers each set the note of their own step; two more both change step 6, one its status, one its
-        # evidence. Every write starts from the same revision, so most of them meet a conflict and retry.
         jobs = [(login, n + 1, {"note": f"note of {login}"}) for n, login in enumerate(writers[:6])]
         jobs += [(writers[6], 6, {"status": "done"}), (writers[7], 6, {"evidence": "evo-agents@abc1234"})]
         barrier = threading.Barrier(len(jobs))
@@ -1346,5 +1301,5 @@ def test_concurrent_writers_over_http_lose_no_update(hub_db, tmp_path):
         revisions = hubs[writers[0]].call("GET", plan_url("rollout", "revisions"))
         assert [r["revision"] for r in revisions] == list(range(1 + len(jobs), 0, -1))
     log = server.log()
-    assert '"status": 409' in log  # writers did meet conflicts and retried
+    assert '"status": 409' in log
     assert '"status": 500' not in log and '"level": "error"' not in log

@@ -7,7 +7,6 @@ import { homeRail, inThisWeek, railTitle } from "./home-rail";
 type Summary = components["schemas"]["ChatSummary"];
 type Brief = components["schemas"]["WorkBrief"];
 
-// Thursday 2026-11-26, 10:00 in Ho Chi Minh City (UTC+7).
 const NOW = Date.parse("2026-11-26T03:00:00Z");
 const ZONE = "Asia/Ho_Chi_Minh";
 const DAY = 86_400_000;
@@ -65,7 +64,6 @@ describe("homeRail", () => {
       },
       NOW - 40 * DAY,
     );
-    // Marked handled: the hub reads its outcome as null, and left stays.
     const handled = task(
       {
         status: "done",
@@ -105,7 +103,6 @@ describe("homeRail", () => {
 
 describe("inThisWeek", () => {
   it("starts the week on Monday by the viewer's calendar", () => {
-    // Monday 2026-11-23 00:30 in Ho Chi Minh City is Sunday 17:30 UTC.
     expect(inThisWeek(Date.parse("2026-11-22T17:30:00Z"), NOW, ZONE)).toBe(true);
     expect(inThisWeek(Date.parse("2026-11-22T17:30:00Z"), NOW, "UTC")).toBe(false);
     expect(inThisWeek(Date.parse("2026-11-22T16:30:00Z"), NOW, ZONE)).toBe(false);

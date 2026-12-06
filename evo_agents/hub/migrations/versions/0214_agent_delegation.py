@@ -1,17 +1,4 @@
-"""A chat run that another agent's run asked for: runs.spawned_by_run_id and runs.spawned_wait_id.
-
-Revision ID: 0214
-Revises: 0213
-Create Date: 2026-11-06
-
-The agent of a chat run asks an agent of another project with `evo-agents worker agent ask` (plan chat-first-home,
-step 2; ``evo_agents.hub.server.agent_asks``). The hub queues the run of the agent asked and names the asking run in
-``spawned_by_run_id``, and the wait the asking run parks on in ``spawned_wait_id``: when the run asked ends, the hub
-answers that wait with its answer, or with why it failed, and the asking run goes on. Both are NULL for any other run.
-A run deleted, or a decision, leaves NULL behind.
-
-Going back drops both columns.
-"""
+"""A chat run that another agent's run asked for: runs.spawned_by_run_id and runs.spawned_wait_id."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -1,13 +1,4 @@
-"""Where a run's repos come from: the origin and the path of each, for the dispatch that checks a run can reach them,
-the leases of a run (``credentials``) and the worker that clones a repo it has no checkout of.
-
-A repo's origin is the one the run's project registers for it (project_repos). A repo the project does not list, or
-lists without an origin, takes the origin another project registers for a repo of that name, among the projects the
-run's owner holds a grant on, when they all agree on it (compared as ``credentials.normalize_origin`` writes it): a plan
-of one project may work in the harness or a repo of another (a plan of a web shop that registers its hostnames in the
-harness of the team that runs its servers). Two projects that name different origins for it give none, as does a repo no project registers.
-The path is the one the project that gave the origin registers, relative to its workspace, so the worker places a
-clone of it where ``evo-agents hub registry pull`` would."""
+"""Where a run's repos come from: the origin and the workspace path of each."""
 
 from __future__ import annotations
 
@@ -24,15 +15,13 @@ from evo_agents.hub.tables import core as tables
 @dataclass(frozen=True)
 class RepoOrigin:
     origin: str
-    path: str | None  # as the project registered it: relative to its workspace, ~/..., or absolute
-    project: str  # the project that registered it: the run's, or the other one the owner holds a grant on
+    path: str | None
+    project: str
 
 
 async def repo_origins(
     conn: AsyncConnection, project_id: int, owner_id: int, names: Iterable[str]
 ) -> dict[str, RepoOrigin]:
-    """The origin of each of ``names`` that has one (see the module's docstring), for a run of project ``project_id``
-    dispatched by ``owner_id``; a repo without one is left out."""
     wanted = list(dict.fromkeys(name for name in names if isinstance(name, str) and name))
     if not wanted:
         return {}

@@ -1,14 +1,3 @@
-// Builds the UI kit of isolated plugin pages, version 1 (docs/plugins.md, Pages): evo-ui.css, which the hub serves at
-// /v1/plugin-ui/kit/1/evo-ui.css from evo_agents/hub/server/static/plugin-kit/1/. It carries the hub's tokens as
-// web/src/app/globals.css declares them (the light set of :root, the dark one of .dark under html.dark, which
-// evo-ui.js sets after the viewer's theme; the fonts, radii, shadows and motion of @theme), a base and the component
-// classes evo-* in the hub's shadcn style, sized for a 375 px screen. A page of a plugin links it and evo-ui.js, so it
-// looks like the hub without any code of the hub's web for it.
-//
-//   pnpm build:plugin-kit            writes the file
-//
-// scripts/build-plugin-kit.test.mjs checks that the file in the repo is what this script makes of globals.css now, so
-// a token changed without a rebuild fails the tests.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -27,7 +16,6 @@ function stripComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
-/** The top-level blocks of `css` as [prelude, body]; a nested block stays inside its parent's body. */
 function topBlocks(css) {
   const blocks = [];
   let depth = 0;
@@ -45,13 +33,12 @@ function topBlocks(css) {
         start = i + 1;
       }
     } else if (char === ";" && depth === 0) {
-      start = i + 1; // an @import
+      start = i + 1;
     }
   }
   return blocks;
 }
 
-/** The custom properties a block declares itself, in order, without those of the blocks nested in it. */
 function declarations(body) {
   let flat = "";
   let depth = 0;
@@ -70,7 +57,6 @@ function declarations(body) {
   return found;
 }
 
-/** The tokens of globals.css: `light` (:root), `dark` (.dark) and `theme` (what a page needs of @theme). */
 export function readTokens(globalsCss) {
   const blocks = topBlocks(stripComments(globalsCss));
   const of = (prelude) => {
@@ -89,8 +75,6 @@ export function readTokens(globalsCss) {
 
 const block = (selector, entries) => `${selector} {\n${entries.map(([name, value]) => `  ${name}: ${value};`).join("\n")}\n}\n`;
 
-// What the kit adds to the hub's tokens: its spacing steps (Tailwind's 0.25rem scale, as the web uses it) and the
-// control heights of the kit, 32 px and 44 px under 768 px.
 const KIT_TOKENS = [
   ["--space-1", "4px"],
   ["--space-2", "8px"],
@@ -639,7 +623,6 @@ select.evo-input {
 }
 `;
 
-/** evo-ui.css as globals.css `globalsCss` makes it. */
 export function buildPluginKitCss(globalsCss) {
   const { light, dark, theme } = readTokens(globalsCss);
   const head =

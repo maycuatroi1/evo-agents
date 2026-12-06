@@ -11,21 +11,16 @@ from evo_agents.hub.tables import core as tables
 
 
 def doctor_fresh(doctor_at):
-    """Whether a report taken at ``doctor_at`` (a column) is fresh enough to narrow its worker, or to let a node of a
-    pool take runs, as a condition: no older than ``runs.DOCTOR_FRESH_SECONDS``."""
     return doctor_at >= func.now() - func.make_interval(0, 0, 0, 0, 0, 0, runs.DOCTOR_FRESH_SECONDS)
 
 
 async def worker_of_token(conn: AsyncConnection, token_id: int):
-    """(id, owner_id, name, doctor_high, revoked_at) of the worker whose token is ``token_id``, its row locked; None
-    for none."""
     w = tables.workers
     query = select(w.c.id, w.c.owner_id, w.c.name, w.c.doctor_high, w.c.revoked_at).where(w.c.token_id == token_id)
     return (await conn.execute(query.with_for_update())).one_or_none()
 
 
 async def keep_report(conn: AsyncConnection, worker_id: int, high: int, medium: int, findings: list[dict]):
-    """Keep the report on the worker's row; when the hub took it."""
     w = tables.workers
     taken = await conn.execute(
         update(w)
@@ -44,8 +39,6 @@ async def narrowed_and_shared(conn: AsyncConnection, worker_id: int) -> bool:
 
 
 async def codex_login_peers(conn: AsyncConnection, worker_id: int, owner_id: int) -> list[str]:
-    """The names of the other live workers of ``owner_id`` whose last heartbeat reported the same Codex login
-    fingerprint (``runtimes.codex.login``) as worker ``worker_id``; [] when it reported none."""
     w = tables.workers
     query = select(w.c.id, w.c.name, w.c.runtimes).where(w.c.owner_id == owner_id, w.c.revoked_at.is_(None))
     logins = {}

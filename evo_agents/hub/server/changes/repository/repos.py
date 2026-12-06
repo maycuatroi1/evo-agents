@@ -12,7 +12,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def seam_edges(conn: AsyncConnection, project_id: int) -> list:
-    """(owner, consumer) of each Seam of the knowledge graph's main branch of the project, as node ids, in order."""
     e = tables.kg_edges
     owned, consumed = e.alias("owned"), e.alias("consumed")
     query = (
@@ -36,8 +35,6 @@ async def seam_edges(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def record_repos(conn: AsyncConnection, project_id: int, change_id: int, rows: list[dict], branch: str) -> None:
-    """A row of curator_change_repos for each of ``rows`` (``service.repos.repo_rows``), on GitHub, waiting for its
-    pull request."""
     cr = tables.curator_change_repos
     values = [
         {"project_id": project_id, "change_id": change_id, "branch": branch, "forge": GITHUB.name, **row}
@@ -47,8 +44,6 @@ async def record_repos(conn: AsyncConnection, project_id: int, change_id: int, r
 
 
 async def repos_of(conn: AsyncConnection, change_id: int) -> list:
-    """The rows of change ``change_id``'s repos in plan order, each with its repo's origin; none for a change in one
-    repo."""
     cr, pr = tables.curator_change_repos, tables.project_repos
     query = (
         select(cr, pr.c.origin)
@@ -65,21 +60,18 @@ async def set_row(conn: AsyncConnection, row_id: int, **values) -> None:
 
 
 async def judging_row(conn: AsyncConnection, change_id: int, judge_run_id: int):
-    """The row of change ``change_id`` judge run ``judge_run_id`` judges now, or None."""
     cr = tables.curator_change_repos
     query = select(cr).where(cr.c.change_id == change_id, cr.c.judge_run_id == judge_run_id, cr.c.state == "judging")
     return (await conn.execute(query)).first()
 
 
 async def next_to_judge(conn: AsyncConnection, change_id: int):
-    """The first repo of change ``change_id`` in plan order that waits for its Judge; None for a change in one repo."""
     cr = tables.curator_change_repos
     query = select(cr).where(cr.c.change_id == change_id, cr.c.state == "judge_pending").order_by(cr.c.position)
     return (await conn.execute(query.limit(1))).first()
 
 
 async def judge_left(conn: AsyncConnection, change_id: int, run_id: int, state: str, why: str | None) -> None:
-    """The repo judge run ``run_id`` judged ended without a verdict: it waits for a Judge again, or is left ``open``."""
     cr = tables.curator_change_repos
     await conn.execute(
         update(cr)
@@ -89,6 +81,5 @@ async def judge_left(conn: AsyncConnection, change_id: int, run_id: int, state: 
 
 
 async def set_judged_reason(conn: AsyncConnection, change_id: int, why: str | None) -> None:
-    """Set ``why`` as the reason of change ``change_id`` while it is judged."""
     c = tables.curator_changes
     await conn.execute(update(c).values(reason=why).where(c.c.id == change_id, c.c.state == "judged"))

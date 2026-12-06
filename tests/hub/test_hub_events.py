@@ -1,14 +1,3 @@
-"""The hub's events (``evo_agents.hub.hub_events``) and the three plugin events of plan living-lean-canvas
-(``evo_agents.hub.plugin.events``), as criterion a6 names them.
-
-A rev of a claim emits canvas.claim, an approved baseline canvas.baseline, a batch of signals signal.posted, each in
-the transaction that made it: to the plugins granted canvas:read or signals:read that take them, at least once, as the
-events before them, and into hub_events, which is only added to and which the Loop reads by cursor per project. The
-four events before keep their names and the keys of their payloads, and all but plan.step stay out of hub_events
-(``test_plan_step_status``). A project's events are written one transaction after the other, so their ids grow in the
-order they become visible. The product, Northwind Pantry, is made up.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -71,7 +60,7 @@ def test_hub_events_keep_each_rev_and_batch_of_a_project_in_order_read_by_cursor
     push(client, hub["other"], {"key": NUMBER_KEY, "value": 0.4}, {"key": NUMBER_KEY, "value": 0.6})
     service = bearer(ingest_key(client, hub["owner"])["token"])
     push(client, service, {"key": NUMBER_KEY, "value": 0.5, "tenant": "northwind", "external_id": "kb-1"})
-    push(client, service, {"key": NUMBER_KEY, "value": 0.5, "tenant": "northwind", "external_id": "kb-1"})  # a repeat
+    push(client, service, {"key": NUMBER_KEY, "value": 0.5, "tenant": "northwind", "external_id": "kb-1"})
     chat = client.post("/v1/chats", json={"title": "Talk", "people": [], "agents": ["reviewer"]}, headers=hub["owner"])
     assert chat.status_code == 201, chat.text
     said = client.post(f"/v1/chats/{chat.json()['id']}/messages", json={"body": "hello"}, headers=hub["owner"])
@@ -116,11 +105,9 @@ def test_hub_events_keep_each_rev_and_batch_of_a_project_in_order_read_by_cursor
         1,
     )
     text = json.dumps([payload for _, _, payload in found])
-    # a measured value would show as a JSON number; a timestamp such as 15:43:00.471832 holds "0.4" too
     value = re.search(r"(?<![\d.:])0\.4(?!\d)", text)
     assert "Corner shops" not in text and value is None and "hello" not in text, "ids and states, never a text"
 
-    # the Loop reads one project's events past its cursor, oldest first
     app, pid = client.app, project_id(hub_db)
 
     async def read(cursor: int, limit: int = 1000):
@@ -146,7 +133,7 @@ def test_hub_events_of_one_project_are_written_one_transaction_after_the_other(c
         await second.begin()
         later = asyncio.create_task(hub_events.record(second, hub_events.SIGNALS, pid, {"v": 1}))
         await asyncio.sleep(0.3)
-        waited = not later.done()  # the project's lock holds the second until the first commits
+        waited = not later.done()
         await first.commit()
         await first.close()
         later_id = await asyncio.wait_for(later, 5)
@@ -157,11 +144,11 @@ def test_hub_events_of_one_project_are_written_one_transaction_after_the_other(c
     earlier, waited, later = client.portal.call(race)
     assert waited and later > earlier
     with pytest.raises(ValueError):
-        asyncio.run(hub_events.record(None, "run.state", pid, {}))  # the old events stay out of hub_events
+        asyncio.run(hub_events.record(None, "run.state", pid, {}))
 
 
 def test_plugin_events_of_canvas_and_signals_reach_only_plugins_granted_their_permission(client, hub, hub_db):
-    install(hub_db, sample_manifest(permissions=CANVAS_AND_SIGNALS))  # takes every kind its grant lets it read
+    install(hub_db, sample_manifest(permissions=CANVAS_AND_SIGNALS))
     runs_only = sample_manifest(
         id="runs-only",
         permissions=["runs:read"],
@@ -196,19 +183,14 @@ def test_plugin_events_of_canvas_and_signals_reach_only_plugins_granted_their_pe
     }
 
 
-# The operations events (plan hub-steward, criterion a1)
-
-
 @pytest.fixture
 def ops_client(hub_db, tmp_path, github):
-    """test_decisions' ``client``: a hub of test_runs' members, apart from this module's canvas and signals."""
     with TestClient(create_app(live.hub_config(hub_db, tmp_path, github)), base_url="https://hub.test") as made:
         yield made
 
 
 @pytest.fixture
 def ops_hub(ops_client, github) -> dict:
-    """test_decisions' ``hub``: the project, its members, and the plan fleet pushed by owner."""
     headers = runs_members(ops_client, github)
     push_plan(ops_client, headers["owner"], plan_body())
     return headers
@@ -238,7 +220,6 @@ def test_ops_events_tell_of_a_decision_asked_a_run_parked_failed_and_lost_with_i
     assert recover(client)["lost"] == 1
 
     events = ops(hub_db)
-    # the failed run's escalation to the lead finds no node that takes a chat run: mention.refused
     assert [kind for kind, _ in events] == [
         "decision.opened",
         "run.parked",
@@ -248,7 +229,7 @@ def test_ops_events_tell_of_a_decision_asked_a_run_parked_failed_and_lost_with_i
     ]
     asked, parked, failed, refused, lost = (payload for _, payload in events)
     assert set(refused) == {"v", "state", "profile_id", "handle", "reason", "chat_id", "message_id"}
-    assert refused["state"] == "refused" and refused["reason"] == "no_chat_kind"  # a code, never the refusal's text
+    assert refused["state"] == "refused" and refused["reason"] == "no_chat_kind"
     assert asked == {
         "v": 1,
         "decision_id": found["id"],

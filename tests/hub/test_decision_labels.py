@@ -1,9 +1,3 @@
-"""A decision's label (``worker ask --label``, decisions.label): the agent gives a level of its project's ladder at most
-the run's maximum, the hub refuses any other, and every view shows the effective label, its own or the project's
-default label. ``docs/notifications.md`` (Decisions on channels) is the design; the channels' side is
-``tests/plugins/test_decision_channels.py``.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -32,7 +26,6 @@ def test_a_decision_asked_with_a_label_keeps_it_and_every_view_shows_it(client, 
     worker, run = started(client, hub)
     found = asked(client, worker, run["id"], label="internal")
     assert (found["label"], found["label_given"]) == ("internal", True)
-    # no channel is linked: one entry not sent for each kind the installed core plugins contribute, none without them
     not_linked = [(d["channel"], d["state"], d["reason"]) for d in found["channel_deliveries"]]
     assert not_linked == [
         (kind, "not_sent", f"{found['asked_of']} has not linked {kind}") for kind in contributed_kinds()
@@ -55,7 +48,7 @@ def test_a_label_the_ladder_lacks_or_above_the_runs_maximum_gets_422_and_asks_no
     unknown = ask(client, worker, run["id"], label="top-secret")
     assert unknown.status_code == 422
     assert "is not a level of project" in unknown.json()["message"]
-    above = ask(client, worker, run["id"], label="customer")  # the owner's grant reaches internal
+    above = ask(client, worker, run["id"], label="customer")
     assert above.status_code == 422
     assert "above what the run reaches" in above.json()["message"]
     assert ask(client, worker, run["id"], label="").status_code == 422

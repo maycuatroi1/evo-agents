@@ -108,7 +108,7 @@ class SrsImport(HubCommand):
             value = getattr(args, name)
             if value:
                 body["document" if name == "doc" else name] = value
-        if args.doc and (args.slug or args.title):  # after the file is read, as the command always did
+        if args.doc and (args.slug or args.title):
             raise UsageError("--slug and --title name a new document; --doc imports the next version of one")
         return answer(ctx, Documents.of(ctx).import_(body), preview_view)
 

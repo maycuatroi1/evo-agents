@@ -1,10 +1,3 @@
-"""Who a decision and a notice go to, and the card of a claim (``evo_agents.hub.server.principals``), as criterion a12
-of plan autonomy-levels names them: schema 0115 gives decisions asked_of and the categories merge, credential and
-access; a decision of a run whose principal is an intern goes to the person they report to, and after 24 hours to the
-leads of their unit too; an intern never answers a decision of their own run; a notice of a class in notify reaches
-the principal and an intern's mentor; the claim's prompt opens with the run's card. The card itself:
-test_autonomy_level_card."""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -41,12 +34,10 @@ from tests.hub.test_plan_runs import dispatched_plan, fleet_worker
 from tests.hub.test_runs import OTHER, OWNER, PROJECT, WRITER, claim, dispatched, moved, set_run
 
 COHORT = "intern-2026"
-LEAD, LEAD_ID = "lab-lead", 611  # a lead of the unit, writer of the project, no admin
+LEAD, LEAD_ID = "lab-lead", 611
 
 
 def interns(client, hub) -> None:
-    """Unit lab with owner and the admin its leads, the admin a writer of the project too, and someone-else an intern
-    of its cohort who reports to owner."""
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{ADMIN}", json=WRITER, headers=hub["admin"])
     assert granted.status_code == 200, granted.text
     org(client, hub["admin"], "POST", "/org/units", {"slug": "lab", "parent": "root", "kind": "team"}, 201)
@@ -59,7 +50,6 @@ def interns(client, hub) -> None:
 
 
 def intern_run(client, hub) -> tuple[dict, dict, dict]:
-    """A plan run the intern dispatched, claimed by their worker and running; its claim."""
     worker = daemon(client, fleet_worker(client, hub["other"], "intern-box"))
     run = dispatched_plan(client, hub["other"], runtime="any")
     spec = claim(client, worker)
@@ -97,7 +87,6 @@ def test_autonomy_level_routing_of_an_interns_decision_to_their_mentor_and_after
     client, hub, hub_db, github
 ):
     interns(client, hub)
-    # a lead of the unit who is no admin: a hub admin answers any decision of the project as an admin (admin_acts)
     lead = bearer(live.sign_in(client, github, LEAD, LEAD_ID)["token"])
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{LEAD}", json=WRITER, headers=hub["admin"])
     assert granted.status_code == 200, granted.text
@@ -107,13 +96,11 @@ def test_autonomy_level_routing_of_an_interns_decision_to_their_mentor_and_after
     assert (found["owner"], found["asked_of"]) == (OTHER, OWNER)
     assert [body.endswith(f"asked of {OWNER}.") for body in notified(client, hub["owner"], found["id"])] == [True]
     assert notified(client, hub["other"], found["id"]) == [], "the intern is not asked"
-    # the intern does not answer a K5 decision of their own run, nor a lead who is no admin before a day has gone by
     refused = answer(client, hub["other"], found["id"], option="postgres")
     assert refused.status_code == 403 and f"only {OWNER}, whom it is asked of" in refused.text
     assert answer(client, lead, found["id"], option="postgres").status_code == 403
     engine = client.app.state.engine
     assert client.portal.call(principals.escalate, engine) == 0
-    # a day later the hourly job tells the other leads of the unit, once, and they may answer
     d = tables.decisions
     later = update(d).where(d.c.id == found["id"]).values(asked_at=func.now() - timedelta(hours=25))
     sql(hub_db, later)
@@ -134,7 +121,6 @@ def test_autonomy_level_routing_card_of_the_claim_opens_the_prompt_of_an_interns
     assert spec["prompt"].startswith(card["card"] + "\n\n") and card["card"].startswith(autonomy_card.HEADING)
     assert f"Principal: {OTHER}, intern in unit {COHORT}, reports to {OWNER}" in card["card"]
     assert "merge" in card["categories"] and "merging, deploying and releasing are the agent's" not in spec["prompt"]
-    # a member's step run: the card at A5 is short
     worker = fleet_worker(client, hub["owner"], "owner-box")
     run = dispatched(client, hub["owner"], [2])[0]
     owned = claim(client, worker)
@@ -143,8 +129,6 @@ def test_autonomy_level_routing_card_of_the_claim_opens_the_prompt_of_an_interns
 
 
 def test_autonomy_level_routing_of_a_members_decision_to_the_principal_in_a_new_category(client, hub):
-    # A5 leaves credentials to the agent, and the hub refuses its question with 409; K8 ask restricts the run, which
-    # only a daemon that says autonomy claims.
     pref(client, hub["owner"], classes={"K8": "ask"})
     worker = fleet_worker(client, hub["owner"], "owner-box")
     body = {"runtimes": worker["runtimes"], "checkouts": worker["checkouts"], "free_slots": 1, "features": FEATURES}
@@ -181,7 +165,6 @@ def test_autonomy_level_routing_of_a_decision_of_a_run_the_hub_makes_to_the_spon
     project_id = sql(hub_db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
     profile_id = sql(hub_db, select(profile.c.id).where(profile.c.project_id == project_id))[0][0]
     set_run(hub_db, run["id"], profile_id=profile_id)
-    # a step run stands for a run the hub makes (review, release): their rows take more than this test needs
     monkeypatch.setattr(run_autonomy, "HUB_KINDS", ("step",))
     asked_of = lambda: on_db(hub_db, lambda conn: principals.asked_of(conn, run["id"]))  # noqa: E731
     assert asked_of() == user_id(hub_db, OWNER), "an agent without a seat: its principal"

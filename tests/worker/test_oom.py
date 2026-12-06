@@ -1,5 +1,3 @@
-"""The commands of a run's agent go before its CLI when the machine runs out of memory (evo_agents/worker/oom.py)."""
-
 from __future__ import annotations
 
 import os

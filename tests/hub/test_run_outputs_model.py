@@ -1,7 +1,3 @@
-"""The rules of the outputs of runs both sides share (``evo_agents.hub.outputs``): names, media types, how the hub serves
-each type (HTML and SVG never with the hub's origin), the names a download is offered under, and the byte ranges of a
-Range header. Standard library only, no Postgres."""
-
 from __future__ import annotations
 
 import pytest

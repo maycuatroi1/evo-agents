@@ -1,7 +1,4 @@
-"""The requests and answers of the history of a project: the batches of the night's history run and what its worker
-reports (``HistoryBatch``, ``HistoryReport``), where the run stands and the clusters (``HistoryStatus``,
-``FacetClusterList``), the sessions and runs, the hits of a search and the lines of a transcript (``HistorySessions``,
-``HistorySearch``, ``TranscriptLines``), with the limits they take."""
+"""The request and response models of a project's history: history run batches, clusters, sessions, search."""
 
 from __future__ import annotations
 
@@ -13,28 +10,23 @@ from pydantic import BaseModel, Field, PrivateAttr, model_validator
 from evo_agents.hub.curator import history
 from evo_agents.hub.server.base.models import StrictModel
 
-# The night's history run
-CANDIDATES = history.BATCH_ITEMS * 4  # waiting items one batch looks at, the latest first
+CANDIDATES = history.BATCH_ITEMS * 4
 MAX_RUNS_LISTED = 10
 MAX_REPORTED = 50
-LONG_WAIT = timedelta(days=7)  # an item the model gave no facet MAX_ATTEMPTS times waits this long
+LONG_WAIT = timedelta(days=7)
 
-# Reading the whole history
 SOURCES = ("transcript", "run", "chat")
-AGENT_SOURCES = ("transcript", "run")  # what the agent of a run other than the Reviewer searches (see the package)
+AGENT_SOURCES = ("transcript", "run")
 KINDS = ("session", "run")
-SCAN_ROWS = 5000  # facets one list examines
-SCAN_HITS = 200  # hits each source answers before they are merged
+SCAN_ROWS = 5000
+SCAN_HITS = 200
 MAX_LIMIT = 100
 MAX_SEARCH = 50
-MAX_AROUND = 100  # lines before and after the one asked for
+MAX_AROUND = 100
 QUERY_CHARS = 500
 
 Item = Annotated[str, Field(pattern=history.ITEM.pattern, description="session:ID or run:ID")]
 GroupKey = Annotated[str, Field(pattern=history.KEY.pattern, description="<task_type>/<failure mode or none>")]
-
-
-# The night's history run
 
 
 class HistoryNext(StrictModel):
@@ -110,9 +102,6 @@ class HistoryReported(BaseModel):
     waiting: int = Field(description="the items without a facet of the model now")
 
 
-# Where the history run stands, and the clusters
-
-
 class LlmCoverage(BaseModel):
     version: int
     items: int = Field(description="sessions and runs the model reads, as the reader may read them")
@@ -169,9 +158,6 @@ class FacetClusterList(BaseModel):
     counted_at: datetime | None
 
 
-# The sessions and runs, a search, the lines of a transcript
-
-
 class HistorySessionItem(BaseModel):
     kind: Literal[KINDS]  # pyright: ignore[reportInvalidTypeForm]
     session_id: str | None = Field(description="a session's id; for a run, the session its agent ran in, if known")
@@ -218,11 +204,9 @@ class HistoryHit(BaseModel):
     chat: str | None = Field(description="the chat's title")
     login: str | None = Field(description="the member whose session or run it is, or the chat message's author")
     runtime: str | None
-    _gate: tuple | None = PrivateAttr(default=None)  # what tells whether a sink may read it (``gated``); not served
+    _gate: tuple | None = PrivateAttr(default=None)
 
     def gated(self, gate: tuple) -> HistoryHit:
-        """The hit with what tells whether a sink may read it: ("label", a label as stored), ("chat", the label of a
-        chat message) or ("run", kind, plan id, dispatcher)."""
         self._gate = gate
         return self
 

@@ -1,19 +1,4 @@
-"""``evo-agents hub kg answer``: ask a file of questions of a project's graph and write what agents answered.
-
-``answer --project P --questions Q.jsonl [--out answers.jsonl] [--batch N]`` reads one JSON object a line, each with
-``id`` and ``question`` (at most 5,000), and sends them to the hub (POST /v1/kg/{project}/answers, the writer role,
-``evo_agents.hub.server.kg.routes.answers``), which asks them in batches of N (50 by default), each batch a Claude Code run
-on the project's KG pool that reads the graph with the kg_* tools. It then follows the job every POLL_SECONDS,
-printing a line each time its counts change and the page that shows it, and once it ends writes ``--out`` in the
-file's order: each line ``id``, ``question``, ``answer``, ``evidence``, ``model``, ``input_tokens``, ``output_tokens``,
-and ``error`` for a question with no answer. Exit 1 when the job failed. The same file sent again asks only the
-questions no agent answered. ``--no-wait`` returns once the hub kept the file; ``--job J`` in place of ``--questions``
-follows job J and writes its answers. ``--status`` lists the project's jobs: questions, answered, errors, state.
-``--job J --stop`` stops a running job: its run is cancelled and its questions without an answer get an error.
-``--job J --reply FILE`` is the agent's: it sends the answers of its batch (``{"id", "answer", "evidence"}`` or
-``{"id", "error"}`` a line). ``--json`` prints the hub's answer. The routes are those of
-``evo_agents.hub.api.kg.AnswerJobs``. Standard library only.
-"""
+"""``evo-agents hub kg answer``: ask a file of questions of a project's graph and write the agents' answers."""
 
 from __future__ import annotations
 
@@ -51,12 +36,11 @@ JOB = (
     "ended_at",
     "again",
 )
-WRITTEN = ("out", "written")  # the file written and its lines, null with --no-wait
-POLL_SECONDS = 15.0  # between two reads of the job while it runs
+WRITTEN = ("out", "written")
+POLL_SECONDS = 15.0
 
 
 def read_lines(path: Path) -> list:
-    """The JSON objects of the lines of ``path``, blank lines skipped; exits naming a line that is not JSON."""
     found = []
     with open(path, encoding="utf-8") as handle:
         for n, line in enumerate(handle, start=1):
@@ -70,7 +54,6 @@ def read_lines(path: Path) -> list:
 
 
 def progress_line(job: dict) -> str:
-    """The line printed for ``job``, as the hub answers it."""
     counts = (
         f"{job['answered']} answered, {job['errors']} errors, {job['asking']} asking, {job['pending']} pending "
         f"of {job['questions']}"
@@ -91,8 +74,6 @@ def follow(
     poll: float | None = None,
     sleep: Callable[[float], Any] | None = None,
 ) -> dict:
-    """Read job ``job_id`` until it ends, calling ``say`` with each line that changed; its end. A read the hub did
-    not answer (``client.transient``: a redeploy, a proxy's 502) is read again, not an end."""
     return kg_routes.follow(
         lambda: jobs.get(job_id),
         progress_line,
@@ -105,7 +86,6 @@ def follow(
 
 
 def write_answers(path: Path, lines: list[dict]) -> None:
-    """Write ``lines`` to ``path`` as JSON lines, whole or not at all."""
     temporary = path.with_name(f".{path.name}.part")
     with open(temporary, "w", encoding="utf-8") as handle:
         for line in lines:
@@ -122,8 +102,6 @@ def _job_lines(job: dict) -> list[str]:
 
 
 class KgAnswer(HubCommand):
-    """Streams while it follows a job: the page and the job's lines are printed as they come."""
-
     name = "answer"
     help = "ask a file of questions of the graph and write the agents' answers"
     arguments = (
@@ -161,7 +139,7 @@ class KgAnswer(HubCommand):
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args
-        jobs = AnswerJobs(ctx.hub, args.project)  # signed in first, as before
+        jobs = AnswerJobs(ctx.hub, args.project)
         if args.status:
             return self.status(jobs, args)
         if args.reply:
@@ -193,14 +171,12 @@ class KgAnswer(HubCommand):
 
     @staticmethod
     def said(ctx: HubContext) -> Callable[[str], None]:
-        """Where a line of progress goes: stderr under --json, else stdout as it comes."""
         if ctx.args.json:
             return lambda line: print(line, file=sys.stderr)
         return lambda line: print(line, file=ctx.out, flush=True)
 
     @staticmethod
     def ask(jobs: AnswerJobs, args) -> tuple[dict, dict]:
-        """(the job the hub keeps for the file of --questions, {id as sent: id of the file})."""
         path = Path(args.questions)
         if not path.is_file():
             sys.exit(f"no file {args.questions}")

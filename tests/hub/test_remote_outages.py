@@ -1,12 +1,3 @@
-"""Outages of a Git remote on the hub (``evo_agents.hub.server.runs.service.remote_outages``), step 4 of plan
-runs-survive-bad-machines.
-
-The incident replayed: the TLS certificate of the remote of a project's repo expired, and eleven runs on three workers,
-older daemons, failed with cause ``checkout``. The hub reads each as ``remote_unavailable``, opens one outage of the
-host, tells the owner once, opens no triage chat, ends each run ``lost`` with its next attempt queued, and holds those
-in the queue, saying why; a worker probes the remote, and once a probe reaches it the outage ends and a held run is
-claimed. A failure that is not a certificate's opens an outage only once a second machine fails to reach the host."""
-
 import pytest
 
 from tests.hub import pg
@@ -24,7 +15,7 @@ from tests.hub.test_queued_candidates import by_name, candidates
 from tests.hub.test_runs import PROJECT, add_worker, beat, claim, client, hub, report  # noqa: F401
 from tests.hub.test_triage import count
 
-HOST = "git.example.org"  # the host of the origin of repo evo-agents (test_plans.origin_of)
+HOST = "git.example.org"
 ORIGIN = origin_of("evo-agents")
 TLS = f"git fetch failed (128): fatal: unable to access '{ORIGIN}/': SSL certificate problem: certificate has expired"
 DNS = f"git fetch failed (128): fatal: unable to access '{ORIGIN}/': Could not resolve host: {HOST}"
@@ -60,7 +51,6 @@ def outages(db) -> list[tuple]:
 
 
 def on_machine(db, worker: dict, machine: str) -> None:
-    """``worker`` on a machine of its own: every test worker has the same hostname."""
     w = tables.workers
     sql(db, update(w).values(machine=machine).where(w.c.id == worker["id"]))
 
@@ -81,7 +71,7 @@ def test_an_expired_certificate_on_eleven_runs_is_one_outage_one_notice_no_triag
                 held[run["id"]] = worker
     assert sorted(held) == sorted(run_ids)
 
-    for run_id, worker in held.items():  # older daemons: the line of git, cause checkout
+    for run_id, worker in held.items():
         failed(client, worker, run_id, TLS)
 
     ((outage_id, host, kind, ended_at, notified_at),) = outages(hub_db)
@@ -99,15 +89,14 @@ def test_an_expired_certificate_on_eleven_runs_is_one_outage_one_notice_no_triag
     queued = sql(hub_db, select(r.c.id).where(r.c.parent_run_id.in_(run_ids), r.c.state == "queued"))
     assert len(queued) == STEPS
 
-    for worker in workers:  # held: no worker claims a run of the remote, lost runs or not
+    for worker in workers:
         assert claim(client, worker) is None
     reasons = by_name(candidates(client, hub["owner"], queued[0][0]))["mini-0"]["reasons"]
     assert any(f"remote {HOST}" in reason and f"outage #{outage_id}" in reason for reason in reasons), reasons
 
-    # an older daemon is never asked to probe; one of feature remote_probes is, once in REMOTE_PROBE_SECONDS
     assert "remote_probes" not in beat(client, workers[0])
     answer = beat(client, workers[0], features=[runs.REMOTE_PROBES])
-    (probe,) = answer["remote_probes"]  # the origin of a repo of the project on the host: any one of them
+    (probe,) = answer["remote_probes"]
     assert (probe["id"], probe["host"]) == (outage_id, HOST) and probe["origin"].startswith(f"https://{HOST}/")
     assert "remote_probes" not in beat(client, workers[1], features=[runs.REMOTE_PROBES])
 
@@ -130,14 +119,14 @@ def test_a_dns_failure_opens_an_outage_only_once_a_second_machine_fails_to_reach
 
     one = claim(client, first)["id"]
     failed(client, first, one, DNS)
-    assert outages(hub_db) == []  # one machine: maybe its own network
+    assert outages(hub_db) == []
     r = tables.runs
     assert len(sql(hub_db, select(r.c.id).where(r.c.parent_run_id == one, r.c.state == "queued"))) == 1
     assert sql(hub_db, select(r.c.state, r.c.failure_cause).where(r.c.id == one)) == [("lost", "remote_unavailable")]
 
-    again = claim(client, first)["id"]  # no outage: the runs of the host are claimed as before
+    again = claim(client, first)["id"]
     failed(client, first, again, DNS, cause="remote_unavailable")
-    assert outages(hub_db) == []  # the same machine again
+    assert outages(hub_db) == []
 
     other = claim(client, second)["id"]
     failed(client, second, other, DNS)

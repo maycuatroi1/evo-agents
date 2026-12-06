@@ -23,20 +23,20 @@ def build_index(facts_by_item: dict[str, list[dict]], identifiers: list[dict]) -
         "plan": {},
         "step": {},
         "url": {},
-        "pr": {},  # "<repo>#57" and "<owner>/<repo>#57" -> the pull request
-        "commit": defaultdict(list),  # the first 7 characters of a SHA -> the commits read that start with them
+        "pr": {},
+        "commit": defaultdict(list),
         "path": defaultdict(list),
         "dir": defaultdict(list),
         "module": defaultdict(list),
-        "modsuffix": defaultdict(list),  # "core.log" -> modules ending with it, "src.core.log": a src/ layout
+        "modsuffix": defaultdict(list),
         "symbol": defaultdict(list),
         "symname": defaultdict(list),
-        "def": {},  # "<file item>::<qualname>" -> the symbol it defines there
-        "pkgdef": defaultdict(list),  # "<package>::<qualname>" -> the symbols there, "jvm:com.acme.a::A.f"
-        "tsconfig": {},  # "<repo>:<dir>" -> baseUrl and paths of the tsconfig.json there
-        "scip": {},  # a SCIP symbol string -> the Symbol node its index defines
-        "tabledef": defaultdict(list),  # a table's name in lower case -> the places code defines a table of it
-        "classes": {},  # class symbol -> (its file item, its qualname)
+        "def": {},
+        "pkgdef": defaultdict(list),
+        "tsconfig": {},
+        "scip": {},
+        "tabledef": defaultdict(list),
+        "classes": {},
     }
     with_bases: list[dict] = []
     typed: list[dict] = []
@@ -59,7 +59,7 @@ def build_index(facts_by_item: dict[str, list[dict]], identifiers: list[dict]) -
     index["dirsuffix"] = {"/".join(d.split("/")[i:]) for d in index["dir"] for i in range(d.count("/") + 1)}
     index["read_repos"] = {e["repo"] for entries in index["path"].values() for e in entries if e.get("repo")}
     index["past"] = _past_paths(index["commit"])
-    # Once per build, not once per item: a project with thousands of known URLs spent most of a link run here.
+    # Once per build, not per item: with thousands of known URLs this dominated a link run.
     index["url_prefix"] = {url_prefix(u) for u in index["url"]}
     index["identifiers"] = [
         {"kind": i["kind"], "pattern": i["pattern"], **({"aliases": i["aliases"]} if i.get("aliases") else {})}
@@ -72,9 +72,6 @@ def build_index(facts_by_item: dict[str, list[dict]], identifiers: list[dict]) -
 
 
 def _return_types(index: dict, functions: list[dict]) -> None:
-    """``index["returns"]``: function -> the class its return annotation names; ``index["returns_items"]``:
-    function -> the class of each item of the tuple it returns (None for an item that names none). Each is
-    resolved in the function's own file, as a base is."""
     contexts: dict[tuple, Linker] = {}
     returns: dict[str, str] = {}
     items: dict[str, tuple] = {}
@@ -95,13 +92,9 @@ def _return_types(index: dict, functions: list[dict]) -> None:
 
 
 def _overriders(index: dict, methods: list[dict], classes: list[dict]) -> None:
-    """Set ``index["overriders"]``: method -> ``[method, class]`` of each method that overrides it, at any depth
-    below, what a call of it may run (``self.m()`` in a base reaches the ``m`` of each subclass); and
-    ``index["implements"]``: class -> the ``typing.Protocol`` classes it implements the way Python checks one, by
-    defining every method the protocol does. A method of a protocol is overridden by those classes' methods."""
     direct: dict[str, set[str]] = defaultdict(set)
     owner_of: dict[str, str] = {}
-    members: dict[str, dict[str, str]] = defaultdict(dict)  # class -> its methods by name
+    members: dict[str, dict[str, str]] = defaultdict(dict)
     for f in methods:
         owner, _, name = f["qualname"].rpartition(".")
         cls = index["def"].get(f"{f['file']}::{owner}")
@@ -142,7 +135,6 @@ def _overriders(index: dict, methods: list[dict], classes: list[dict]) -> None:
 
 
 def _learn(index: dict, f: dict) -> None:
-    """Add one ``ident`` fact to the index."""
     kind = f["type"]
     if kind in ("repo", "seam", "plan", "step", "url", "pr"):
         index[kind].setdefault(f["key"], f["node"])
@@ -151,7 +143,7 @@ def _learn(index: dict, f: dict) -> None:
         index["commit"][f["key"][:7]].append(entry)
     elif kind == "path":
         index["path"][f["key"]].append({"node": f["node"], "repo": f.get("repo"), "source": f["source"]})
-    elif kind == "dir":  # every item under a directory names it: keep one entry per node
+    elif kind == "dir":
         entry = {"node": f["node"], "repo": f.get("repo")}
         if entry not in index["dir"][f["key"]]:
             index["dir"][f["key"]].append(entry)
@@ -166,7 +158,7 @@ def _learn(index: dict, f: dict) -> None:
         index["tabledef"][f["key"]].append({k: f.get(k) for k in ("file", "node", "path", "repo", "form", "schema")})
     elif kind == "scip":
         index["scip"].setdefault(f["key"], f["node"])
-    elif kind == "alias":  # a module-level name bound to a def of its file
+    elif kind == "alias":
         index["def"].setdefault(f["key"], f["node"])
     elif kind == "tsconfig":
         index["tsconfig"].setdefault(f["key"], {"base": f["base"], "paths": f["paths"]})
@@ -190,9 +182,6 @@ def _learn_symbol(index: dict, f: dict) -> None:
 
 
 def _package_roots(paths: dict, tsconfigs: dict) -> dict[str, list[str]]:
-    """Repo -> the directories a path written short is read from: each top-level Python package (a directory with
-    an ``__init__.py`` whose parent has none), and each directory a tsconfig's ``baseUrl`` or ``paths`` map onto
-    (``web/src`` for ``"@/*": ["./src/*"]``). ``hub/server/runs.py`` in prose means ``evo_agents/hub/server/runs.py``."""
     inits: dict[str, set[str]] = defaultdict(set)
     for key, entries in paths.items():
         if posixpath.basename(key) == "__init__.py":
@@ -212,8 +201,6 @@ def _package_roots(paths: dict, tsconfigs: dict) -> dict[str, list[str]]:
 
 
 def _path_suffixes(paths: dict) -> dict[str, list[dict]]:
-    """Every trailing run of two segments or more of a file's path, to the files ending with it: ``worker/cli.py``
-    -> ``evo_agents/worker/cli.py``. A bare file name is too weak to name one file."""
     out: dict[str, list[dict]] = defaultdict(list)
     for key, entries in paths.items():
         segments = key.split("/")
@@ -223,8 +210,6 @@ def _path_suffixes(paths: dict) -> dict[str, list[dict]]:
 
 
 def _past_paths(commits: dict[str, list[dict]]) -> set[str]:
-    """Every path a commit read changed, and each trailing run of two segments or more of it: the files the history
-    knows, written as a dated item may write them (``hub/server/runs.py``)."""
     out: set[str] = set()
     for entries in commits.values():
         for e in entries:
@@ -235,8 +220,6 @@ def _past_paths(commits: dict[str, list[dict]]) -> set[str]:
 
 
 def _go_suffixes(packages: set[str]) -> dict[str, list[dict]]:
-    """Every trailing run of segments of a Go package directory, to the directories ending with it. A Go
-    import path ends with its package's directory below the module root, which the corpus does not record."""
     out: dict[str, list[dict]] = defaultdict(list)
     for key in sorted(packages):
         if not key.startswith("go:") or key == "go:":

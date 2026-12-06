@@ -1,31 +1,4 @@
-"""@ba's own review of a version that enters review (criterion a7 of plan srs-tasks-plugins, criterion a6 of plan
-srs-conflicts-and-tasks).
-
-Every time a version of a document goes to review, in every round, from a member's submit or from @ba's proposal, and
-the project enabled the agent type ``ba`` (which names the member its runs go under, ``run_as``), the plugin hands @ba
-the review as a task run on a worker of that member (``task_dispatch.hand_own_task``). The task (``review_task``) and
-the skill srs-review of @ba's pack tell it to:
-
-- check the version against the template and write what is missing or wrong as comments with ``srs__comment``, which
-  are advice: approving the version reads none of them;
-- compare each use case the version changes with every use case of every document of the project, drafts included
-  (``srs__search`` reads the latest version of each), and with the project's knowledge graph (``kg_search``,
-  ``kg_context``, which the hub's /mcp offers the agent of a task run), going through actors, systems, repositories,
-  seams, terms and business rules, each searched in Vietnamese and in English;
-- record each conflict as a finding with the sources that show it (``srs__finding``, ``findings``); a conflict with
-  no source is not recorded, and the hub refuses a source it cannot look up;
-- settle a finding from the graph first when a Decision line of a plan, an approved SRS item or a newer document
-  answers it: resolved with that source and no member, so no chat is needed for it;
-- go over every open finding of the document (``srs__read`` lists them, and the task names them) and resolve those the
-  version settles, citing the version as the source.
-
-The run is kept as the review of the version's round (srs_versions.review_run_id, which a submit clears): approving
-the version waits until it ends (``findings.approval_hold``). A use case sent to review on its own gets the same review
-narrowed to it (``case_entered``, ``case_task``), kept on its revision (srs_use_case_revisions.review_run_id): approving
-that use case waits until it ends, and its findings name the use case or a business rule under it. When the type is not enabled, is turned off, its run_as
-no longer holds writer, or its runs spent the type's cap of the last 24 hours, the version goes to review all the
-same, without @ba's review: the log says why, and the round has no review run for approval to wait on.
-"""
+"""@ba's own review of a version, or a use case, that enters review, as a task run."""
 
 from __future__ import annotations
 
@@ -44,8 +17,8 @@ from evo_agents.hub.server.srs.service.use_case_reviews import CaseState, case_n
 
 log = logging.getLogger(__name__)
 
-MAX_COMMENTS = 20  # what one review writes at most
-NAMED_FINDINGS = 50  # the open findings a task names by id; srs__read lists them all
+MAX_COMMENTS = 20
+NAMED_FINDINGS = 50
 CHECKLIST = (
     "the actors",
     "the systems",
@@ -65,7 +38,6 @@ def _open_text(open_ids: Sequence[int]) -> str:
 
 
 def review_task(project: str, doc: DocumentRow, version: VersionRow, open_ids: Sequence[int] = ()) -> str:
-    """The task of @ba's review of ``version`` of ``doc`` in ``project``, whose open findings are ``open_ids``."""
     number, slug = version.number, doc.slug
     again = (
         f", again (round {version.round}): it was sent back and submitted once more, and the other documents and "
@@ -125,8 +97,6 @@ def review_task(project: str, doc: DocumentRow, version: VersionRow, open_ids: S
 
 
 async def review_entered(conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, version: VersionRow):
-    """Hand @ba the review of ``version`` of ``doc``, which entered review now (in any round), in the caller's
-    transaction; the task run, or None when there is none to start (see the module)."""
     if version.state != "in_review":
         return None
     again = f", round {version.round}" if version.round > 1 else ""
@@ -146,8 +116,6 @@ async def review_entered(conn: AsyncConnection, access: ProjectAccess, doc: Docu
 def case_task(
     project: str, doc: DocumentRow, version: VersionRow, case: CaseState, author: str, open_ids: Sequence[int] = ()
 ) -> str:
-    """The task of @ba's review of use case ``case`` of ``doc`` in ``project``, sent to review on its own from version
-    ``version`` by ``author``, whose open findings are ``open_ids``."""
     number, slug, code, name = version.number, doc.slug, case.code or case.key, case_name(case)
     again = f", round {case.round}: it was sent back and sent once more" if case.round > 1 else ""
     if case.released:
@@ -194,8 +162,6 @@ async def case_entered(
     revision: revisions.Revision,
     author: str,
 ):
-    """Hand @ba the review of use case ``case``, whose ``revision`` was sent to review on its own from ``version`` of
-    ``doc``, in the caller's transaction; the task run, or None when there is none to start."""
     again = f", round {case.round}" if case.round > 1 else ""
     title = f"@{BA} reviews {case_name(case)} of {doc.slug}{again}"
     open_ids = [row.id for row in await findings.findings(conn, doc, findings.OPEN)]

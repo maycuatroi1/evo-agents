@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from evo_agents.hub import chats
 
-STREAM_BATCH = 200  # events a stream reads at a time
+STREAM_BATCH = 200
 MAX_EVENTS_PAGE = 500
-MESSAGE_EVENTS = ("message", chats.MESSAGE_CHANGED)  # each carries its message as it reads now
+MESSAGE_EVENTS = ("message", chats.MESSAGE_CHANGED)
 REACTION_EVENTS = ("reaction_added", "reaction_removed")
 MEMBER_EVENTS = ("member_added", "member_removed")
 STREAM_TOKEN_ENDED = "the run's token that opened this stream is revoked or its run is no longer held"

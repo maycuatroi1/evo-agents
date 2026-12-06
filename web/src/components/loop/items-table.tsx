@@ -14,17 +14,11 @@ import { ItemStateBadge, KindIcon, useItemTitle, useWaitingText } from "./badges
 
 const NARROW_HIDDEN = { goal: "hidden sm:table-cell", attempts: "hidden lg:table-cell", updated: "hidden md:table-cell" };
 
-/** A work item's tries: "2 runs, 1 failed", or nothing before its first run. */
 export function useTries(): (item: Pick<LoopItem, "attempts" | "failures">) => string | null {
   const t = useTranslations("loop.items");
   return (item) => (item.attempts === 0 ? null : t("tries", { attempts: item.attempts, failures: item.failures }));
 }
 
-/**
- * Work items as one table: each opens its chain, with its kind, why it waits (or why it ended), its goal, its state,
- * its tries and its last change. Under 768 px each is a row of a list: its title, its state, why it waits. `items`
- * come in the order to show them; the table sorts by a column only when asked.
- */
 export function ItemsTable({
   project,
   items,
@@ -35,7 +29,6 @@ export function ItemsTable({
   project: string;
   items: LoopItem[];
   caption: string;
-  /** The goal column, left out on a goal's own page. */
   withGoal?: boolean;
   testId?: string;
 }) {

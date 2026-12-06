@@ -4,7 +4,6 @@ import { READING_COLUMN } from "./message-item";
 
 export const CARD = "flex min-h-0 flex-col overflow-hidden rounded-md border bg-card shadow-raised";
 
-/** A chat while its first page loads: a head, three messages and the composer, as grey shapes. */
 export function ChatLoading() {
   return (
     <div className={`${CARD} h-full w-full`} data-testid="chat-loading">

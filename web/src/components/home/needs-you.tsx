@@ -16,16 +16,10 @@ import { cn } from "@/lib/utils";
 import { decisionHref, decisionsForYou, type Overview, type OverviewDecision } from "./model";
 import { CARD_LINK, HomeCard, Relative, Row, useDuration } from "./parts";
 
-// The decision sheet carries the answer form and the Markdown of the agent's context: it loads the first time a
-// decision is opened, and the Answer button asks for it as soon as the pointer or focus reaches it.
 const loadSheet = () => import("@/components/inbox/decision-sheet");
 export const LazyDecisionSheet = dynamic(() => loadSheet().then((module) => module.DecisionSheet), { ssr: false });
 const preloadSheet = () => void loadSheet();
 
-/**
- * Where a decision comes from: the project, its plan and step; or, for an author run's (it has no plan), the run's title
- * as the overview lists it among the active runs.
- */
 function useWhere(overview: Overview) {
   const t = useTranslations("home.needs");
   return (item: OverviewDecision) => {
@@ -39,7 +33,6 @@ function useWhere(overview: Overview) {
   };
 }
 
-/** "parks in 23 h 54 min" while the run waits, "parked 3 hours ago" once it has. */
 function ParkTiming({ decision }: { decision: OverviewDecision }) {
   const t = useTranslations("home.needs");
   const duration = useDuration();

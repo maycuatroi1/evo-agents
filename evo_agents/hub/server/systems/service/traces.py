@@ -1,26 +1,4 @@
-"""Traces of agent systems (``evo_agents.hub.tables.areas.traces``; ``docs/hub.md``, Agent systems): which system a chat
-run belongs to, the trace and spans its runs write, the brief of an ask, and the budget of a trace.
-
-A person's message to the entry agent of a system, in any chat (a direct chat on Home included), opens a trace: the
-run it hands is the trace's first ``invoke_agent`` span (``join``). A run goes into the trace of the run whose message
-woke it: an agent's mention or the question of an ask (``agent_asks``) is a message of the asking run, so the tree of
-a trace is the tree of ``spawned_by_run_id`` and of mentions. A run that goes on in a session (a parked run resumed,
-an inbox untaken, a reply in the thread) is a span of the same trace, under the same parent, marked as a resume. A run
-whose node the spec lacks is an external node (``system_context.external_node``) and its edge is off design; so is
-any edge the spec has no interacts edge for, with the reason the ask gave or none for a mention.
-
-The system of a run (``of_run``) is its trace's, at the revision the trace started under; for a run in no trace, the
-system whose entry agent it is, else the latest system of a trace in its chat that has its profile, else the first
-system of the project that has it (``system_for``). ``system_for`` also gives the version of a profile a new session
-pins (``chats.service.runs._pinned``).
-
-``execute_tool`` spans record what a run does through the hub: an ask (with the brief fields present), a mention, a
-forward, a query of a knowledge graph (``gen_ai.data_source.id``), and a refusal. Each write notifies CHANNEL with
-the system's id, which wakes the trace streams of that system (``routes.traces``); so does ``touch``, for a move
-of the trace's work that writes no span. Tokens and cost are not
-copied into spans: ``run_numbers`` reads them from run_spend when a trace is shown, and ``usage`` sums them over the
-trace's runs and the runs their tree spawned, for the budget (``budget_problem``).
-"""
+"""Traces of agent systems: which system a chat run belongs to, its spans, the brief of an ask and the budget."""
 
 from __future__ import annotations
 
@@ -41,20 +19,16 @@ from evo_agents.kg.sessions import READ_META
 
 log = logging.getLogger(__name__)
 
-CHANNEL = "evo_system_traces"  # notified with a system's id when a span of one of its traces is written
-ENDED_OK = ("done",)  # the end states of a run whose span is ok; the others are errors
-MAX_RESUMES = 50  # how far back the brief of a session is looked for
-KG_RESULTS = "evo.kg.results"  # the attribute of a kg span: how many results the query read (record_kg)
-# a ref of a brief that names a plan (plans.PLAN_ID), or one of its steps: plan:<id>/step:<key>, as the KG names a step
+CHANNEL = "evo_system_traces"
+ENDED_OK = ("done",)
+MAX_RESUMES = 50
+KG_RESULTS = "evo.kg.results"
 PLAN_REF = re.compile(r"plan:([a-z0-9][a-z0-9-]{0,99})(?:/step:([A-Za-z0-9][A-Za-z0-9._-]{0,99}))?")
-STEP_REF = re.compile(r"step:([A-Za-z0-9][A-Za-z0-9._-]{0,99})")  # a step of the one plan the other refs name
+STEP_REF = re.compile(r"step:([A-Za-z0-9][A-Za-z0-9._-]{0,99})")
 
 
 @dataclass(frozen=True)
 class Membership:
-    """A run in a system: its trace and span (None for a run in no trace), its agent and node (None: the spec lacks
-    it)."""
-
     system: SystemRef
     handle: str
     node: str | None
@@ -85,8 +59,6 @@ async def notify(conn: AsyncConnection, system_id: int | None) -> None:
 
 
 async def touch(conn: AsyncConnection, trace_id: int) -> None:
-    """Mark trace ``trace_id`` as moved without a span written (its work set, its card changed), so the trace streams
-    of its system send it again."""
     await notify(conn, await rows.touch(conn, trace_id))
 
 
@@ -104,9 +76,6 @@ async def _trace_system(conn: AsyncConnection, trace_id: int) -> SystemRef:
 async def system_for(
     conn: AsyncConnection, project_id: int, profile_id: int, handle: str, chat_id: int | None
 ) -> SystemRef | None:
-    """The system profile ``profile_id`` (``handle``, of project ``project_id``) runs in outside a trace: the one it is
-    the entry agent of; else the latest system of a trace of chat ``chat_id`` whose spec has it; else the first system
-    of the project that has it; None for none."""
     found = await _entry_system(conn, profile_id)
     if found is not None:
         return found
@@ -129,8 +98,6 @@ async def _span_of(conn: AsyncConnection, run_id: int | None) -> _Span | None:
 
 
 async def of_run(conn: AsyncConnection, run_id: int) -> Membership | None:
-    """The system run ``run_id`` is a run of, and its trace and span when it has one; None for a run of no agent of a
-    system."""
     row = await rows.run_row(conn, run_id)
     if row is None:
         return None
@@ -145,8 +112,6 @@ async def of_run(conn: AsyncConnection, run_id: int) -> Membership | None:
 
 
 async def pinned_for(conn: AsyncConnection, profile_id: int, handle: str, project_id: int, message_id: int | None):
-    """The system a new session of profile ``profile_id``, woken by message ``message_id``, runs in: the trace's of
-    the run that wrote the message when its spec has the profile, else ``system_for``; None for none."""
     row = None
     if message_id is not None:
         row = await rows.message_run(conn, message_id)
@@ -159,14 +124,10 @@ async def pinned_for(conn: AsyncConnection, profile_id: int, handle: str, projec
 
 
 def pinned_version(spec: dict, handle: str) -> int | None:
-    """The version of agent ``handle`` the spec pins; None when it pins none."""
     for found in system_spec.pins(spec):
         if found["profile"] == handle and found.get("version"):
             return int(found["version"])
     return None
-
-
-# Joining a trace
 
 
 async def _open(
@@ -185,8 +146,6 @@ async def _open(
 
 
 async def join(conn: AsyncConnection, run_id: int, *, previous_id: int | None = None) -> int | None:
-    """Put chat run ``run_id``, just queued, in its trace (see the module's docstring), ``previous_id`` the run it goes
-    on from; the trace's id, None when it is in none. A run in a trace already is left as it is."""
     if await _span_of(conn, run_id) is not None:
         return None
     row = await rows.run_row(conn, run_id)
@@ -212,7 +171,7 @@ async def join(conn: AsyncConnection, run_id: int, *, previous_id: int | None = 
     elif (
         message is not None
         and message.author_user_id is not None
-        and message.copied_from_id is None  # a copy from a work chat goes on in its trace (``work_chats``)
+        and message.copied_from_id is None
         and (entry := await _entry_system(conn, row.profile_id))
     ):
         held = entry
@@ -265,7 +224,7 @@ async def join(conn: AsyncConnection, run_id: int, *, previous_id: int | None = 
     log.info("run joined a trace", extra={"run_id": run_id, "trace_id": trace_id, "off_design": off})
     if RESUME not in attributes:
         from evo_agents.hub.server.orchestrator.service import (
-            threads as orchestrator,  # it opens threads through chat_runs, which joins runs here
+            threads as orchestrator,
         )
 
         await orchestrator.check_loop(conn, run_id)
@@ -273,13 +232,11 @@ async def join(conn: AsyncConnection, run_id: int, *, previous_id: int | None = 
 
 
 async def mark_reason(conn: AsyncConnection, run_id: int, reason: str | None) -> None:
-    """Record ``reason`` on the off-design edge into run ``run_id``'s span."""
     if reason:
         await rows.mark_reason(conn, run_id, reason)
 
 
 async def end_run(conn: AsyncConnection, run_id: int, state: str) -> None:
-    """End the invoke_agent span of run ``run_id``, which ended in ``state``."""
     trace_id = await rows.end_span(conn, run_id, "ok" if state in ENDED_OK else "error")
     if trace_id is not None:
         await notify(conn, await rows.touch(conn, trace_id))
@@ -297,8 +254,6 @@ async def record_tool(
     message_id: int | None = None,
     attributes: dict | None = None,
 ) -> int | None:
-    """An execute_tool span of tool ``tool`` under the span of ``membership``'s run, toward agent ``to_handle`` when it
-    names one; its id, None for a run in no trace."""
     if membership.trace_id is None:
         return None
     to_node = None
@@ -332,7 +287,7 @@ async def record_tool(
     await notify(conn, membership.system.id)
     if status == "refused" and reason is not None and reason.startswith(system_context.BUDGET_REFUSAL):
         from evo_agents.hub.server.orchestrator.service import (
-            threads as orchestrator,  # it opens threads through chat_runs, which joins runs here
+            threads as orchestrator,
         )
 
         await orchestrator.on_budget(conn, membership, span_id, reason)
@@ -347,9 +302,6 @@ async def record_mention(
     why: str | None,
     message_id: int | None,
 ) -> None:
-    """The mention span of a mention of agent ``to_handle`` by the run of ``found`` that handed run ``child`` (None,
-    refused with ``why``): off design when the spec has no interacts edge for it, with no reason; nothing for a run in
-    no trace."""
     if found is None or found.trace_id is None:
         return
     off = not system_context.on_design(found.spec, found.node, system_context.node_of(found.spec, to_handle))
@@ -366,31 +318,18 @@ async def record_mention(
     )
 
 
-# The budget
-
-
 async def usage(conn: AsyncConnection, trace_id: int) -> tuple[int, float]:
-    """(runs, USD) of trace ``trace_id``: its runs and every run their tree spawned (``spawned_by_run_id``), and what
-    they cost (run_spend, the reported cost else the estimate)."""
     return await rows.usage(conn, trace_id)
 
 
 async def budget_problem(conn: AsyncConnection, membership: Membership | None) -> str | None:
-    """Why the trace of ``membership`` takes no new ask or mention (``system_context.budget_problem``); None while it
-    does, or for a run in no trace."""
     if membership is None or membership.trace_id is None:
         return None
     count, usd = await usage(conn, membership.trace_id)
     return system_context.budget_problem(membership.spec, count, usd)
 
 
-# The plan of a trace
-
-
 async def plan_traces(conn: AsyncConnection, project_id: int, plan_id: str | None = None) -> dict[str, PlanTrace]:
-    """The trace a system dispatch of each plan of the project opened that has a run active (its ``invoke_agent``
-    spans name its runs), with its latest active run, by plan id; ``plan_id``'s alone when given. A plan whose every
-    trace has no run active is not in it. A chat run names no plan, so the plan's own runs never show these."""
     return {
         row.plan_id: PlanTrace(id=row.id, system=row.system_slug, run_id=row.run_id, state=row.state)
         for row in await rows.plan_traces(conn, project_id, plan_id)
@@ -398,10 +337,6 @@ async def plan_traces(conn: AsyncConnection, project_id: int, plan_id: str | Non
 
 
 async def take_plan(conn: AsyncConnection, run_id: int, plan_id: str) -> int | None:
-    """Give the trace of run ``run_id`` plan ``plan_id`` of its project, at the plan's revision now, when the trace has
-    no plan yet: a brief that refs the plan, or a step of it the run marked, says the trace works on it, so a stalled
-    plan sees its runs (``ops_stalls``). The trace's id when it took the plan; None for a run in no trace, a trace
-    that has a plan already, and a plan the project lacks."""
     span = await _span_of(conn, run_id)
     if span is None:
         return None
@@ -418,7 +353,6 @@ def _refs(brief: dict | None) -> list[str]:
 
 
 def ref_plans(brief: dict) -> list[str]:
-    """The plans the refs of a brief name, ``plan:<id>`` or ``plan:<id>/step:<key>``, in their order."""
     found = []
     for ref in _refs(brief):
         matched = PLAN_REF.fullmatch(ref)
@@ -428,9 +362,6 @@ def ref_plans(brief: dict) -> list[str]:
 
 
 def ref_steps(brief: dict | None) -> frozenset[tuple[str, str]]:
-    """The plan steps the refs of a brief name, as (plan, step): ``plan:<id>/step:<key>``, and ``step:<key>`` beside
-    the one plan the other refs name. An ask that names a step gets a session of that step (``work_chats``) and is
-    rated at least as hard as it (``token_strategy``)."""
     steps, bare = set(), []
     for ref in _refs(brief):
         if matched := PLAN_REF.fullmatch(ref):
@@ -445,10 +376,6 @@ def ref_steps(brief: dict | None) -> frozenset[tuple[str, str]]:
 
 
 async def plan_work(conn: AsyncConnection, run_id: int) -> list[tuple[int, str, str | None]]:
-    """The plan steps chat run ``run_id`` works on, as (project, plan, step): the steps the brief of its session names
-    (``ref_steps``), of the project of its trace, else of its own; else, for a run of the coordinator's session of a
-    trace that holds a plan (a plan handed to a system, ``plan_systems``), (the trace's project, the plan, None): every
-    open step of it. [] for a run that works on none."""
     row = await rows.plan_work(conn, run_id)
     if row is None:
         return []
@@ -462,12 +389,7 @@ async def plan_work(conn: AsyncConnection, run_id: int) -> list[tuple[int, str, 
     return []
 
 
-# Briefs
-
-
 async def save_brief(conn: AsyncConnection, run_id: int, asked_by: int, brief: dict) -> None:
-    """Keep the brief an ask by run ``asked_by`` gave run ``run_id``; nothing for an empty one. A brief whose refs name
-    a plan (``plan:<id>``) gives the run's trace that plan when it has none (``take_plan``)."""
     found = system_context.clean_brief(brief)
     found.pop("reason", None)
     if not found:
@@ -478,15 +400,13 @@ async def save_brief(conn: AsyncConnection, run_id: int, asked_by: int, brief: d
             break
     if found.get("goal"):
         from evo_agents.hub.server.orchestrator.service import (
-            threads as orchestrator,  # it opens threads through chat_runs, which joins runs here
+            threads as orchestrator,
         )
 
         await orchestrator.check_loop(conn, run_id)
 
 
 async def brief_of(conn: AsyncConnection, run_id: int) -> tuple[dict, str | None, int | None] | None:
-    """(the brief, the asking agent's handle, the asking run) of the session of run ``run_id``: the brief of the run
-    an ask made, which the runs that go on in its session keep; None for none."""
     current = run_id
     for _ in range(MAX_RESUMES):
         row = await rows.brief(conn, current)
@@ -501,13 +421,7 @@ async def brief_of(conn: AsyncConnection, run_id: int) -> tuple[dict, str | None
     return None
 
 
-# The default knowledge graph
-
-
 async def prompt_parts(conn: AsyncConnection, run_id: int) -> tuple[list[str], list[str]]:
-    """(the System section, the brief block) of the prompt of chat run ``run_id``: its place in the agent system it
-    runs in (``system_context.system_lines``), and the brief of the ask that made its session
-    (``system_context.brief_lines``); [] for each it lacks."""
     found = await of_run(conn, run_id)
     place = None if found is None else system_context.place_of(found.system.slug, found.spec, found.handle)
     briefed = await brief_of(conn, run_id)
@@ -516,10 +430,6 @@ async def prompt_parts(conn: AsyncConnection, run_id: int) -> tuple[list[str], l
 
 
 async def default_graph(conn: AsyncConnection, run_id: int, project_id: int) -> tuple[str, frozenset[str]] | None:
-    """(a name, the sources) the kg tools of run ``run_id`` read when a call names no graph: the union of the named
-    graphs its agent uses in its system (uses_kg), named after the graph when it is one, so that its spans count for
-    its kg node, and ``system:<slug>`` for several; None for a run of no system, of another project, with no such edge,
-    or when one of them is ``default`` (every source)."""
     from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 
     found = await of_run(conn, run_id)
@@ -535,8 +445,6 @@ async def default_graph(conn: AsyncConnection, run_id: int, project_id: int) -> 
 
 
 def results_read(result) -> int | None:
-    """How many results a kg tool's ``result`` (an MCP result) says it read, from its text's READ_META; None when it
-    says none, as an error or kg_status."""
     for block in (result.get("content") or []) if isinstance(result, dict) else []:
         meta = block.get("_meta") if isinstance(block, dict) else None
         read = meta.get(READ_META) if isinstance(meta, dict) else None
@@ -547,9 +455,6 @@ def results_read(result) -> int | None:
 
 
 async def record_kg(conn: AsyncConnection, run_id: int, tool: str, graph: str | None, result=None) -> None:
-    """An execute_tool span of a kg tool call of run ``run_id`` in a trace, the graph it read as its data source and,
-    when ``result`` says it, how many results it read (``evo.kg.results``: 0 is a query that came back empty, which
-    the Curator's lens agent_system counts)."""
     found = await of_run(conn, run_id)
     if found is None or found.trace_id is None:
         return
@@ -559,9 +464,5 @@ async def record_kg(conn: AsyncConnection, run_id: int, tool: str, graph: str | 
     await record_tool(conn, found, tool, attributes=attributes)
 
 
-# Reading
-
-
 async def run_numbers(conn: AsyncConnection, run_ids: list[int]) -> dict[int, dict]:
-    """{run: {input_tokens, output_tokens, usd, state, model}} of chat runs ``run_ids``, from run_spend and runs."""
     return await rows.run_numbers(conn, run_ids)

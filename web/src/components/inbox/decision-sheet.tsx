@@ -22,7 +22,6 @@ function sameTarget(a: DecisionTarget | null, b: DecisionTarget | null): boolean
   return a?.id === b?.id && a?.project === b?.project && a?.parksAt === b?.parksAt;
 }
 
-/** The sheet's content: the kit's DecisionCard edge to edge, or why it is not there. */
 function SheetBody({
   target,
   headingRef,
@@ -65,17 +64,6 @@ function SheetBody({
   );
 }
 
-/**
- * The sheet that answers a decision without leaving the page: from the Inbox's list (`/inbox?decision=ID`) and from
- * Home's Needs you. It slides in from the right, the whole width of a phone and 576 px from the sm breakpoint, over a
- * page that stays where it was. Its top bar names the decision and closes it; below is the kit's DecisionCard, edge to
- * edge, its answer form's footer kept in view at the foot. Esc, the close button or a click outside call `onClose`;
- * focus then goes back to what held it when the sheet opened, or, when that is gone or the sheet opened from the URL,
- * to what `returnFocus` names.
- *
- * With `screen` (the Inbox), under 768 px the sheet is the kit's MobileDecision instead: a screen of its own, as tall as
- * what the phone shows, with Back to Inbox in its top bar and the answer's buttons in a bar at its foot.
- */
 export function DecisionSheet({
   target,
   onClose,

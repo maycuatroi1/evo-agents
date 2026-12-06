@@ -1,11 +1,5 @@
-"""Whether a step about to run touches files another run of the same plan and repo is editing now. Pure functions over
-JSON values, standard library only; the hub's claim (``evo_agents.hub.server.runs.service.overlap``) feeds them.
-
-A step names the paths it works on in its ``what`` and ``note`` (``step_paths``): a word with a known file extension, or
-a directory ending in a slash. The files a running run edited come from its ``tool_call`` events, read as
-``evo_agents.hub.sessions.facets.core`` reads them (``edited_paths``). A path of a step meets an edited file when the file ends with
-it at a directory boundary (the events hold absolute paths of the worker's worktree) or, for a directory, lies in it.
-"""
+"""Whether a step about to run touches files another run of the same plan and repo is editing now.
+Pure functions over JSON values (docs/workers.md, Step runs that edit the same files)."""
 
 from __future__ import annotations
 
@@ -24,8 +18,6 @@ MAX_SHOWN = 10
 
 
 def step_paths(*texts: object) -> list[str]:
-    """The paths the texts of a step (its what and note) name, in order, each once: files with a known extension, and
-    directories written with a trailing slash. A URL's path is no path of the repo."""
     found: dict[str, None] = {}
     for text in texts:
         if not isinstance(text, str):
@@ -40,12 +32,10 @@ def step_paths(*texts: object) -> list[str]:
 
 
 def edited_paths(runtime: str | None, events: Iterable) -> list[str]:
-    """The files the edit tools wrote in a run, from its events in seq order."""
     return list(facet_readers.run_facet(runtime, events).get("files_edited") or [])
 
 
 def meets(path: str, edited: str) -> bool:
-    """Whether the step's ``path`` names the file ``edited`` (or a directory it lies in)."""
     edited = edited.replace("\\", "/")
     if path.endswith("/"):
         return f"/{path}" in f"/{edited}" or edited.startswith(path)
@@ -53,7 +43,6 @@ def meets(path: str, edited: str) -> bool:
 
 
 def overlapping(paths: Iterable[str], edited: Iterable[str]) -> list[str]:
-    """The files of ``edited`` that a path of ``paths`` names, in order, at most MAX_SHOWN."""
     paths = list(paths)
     hit = [file for file in edited if any(meets(path, file) for path in paths)]
     return hit[:MAX_SHOWN]

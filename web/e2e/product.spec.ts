@@ -6,12 +6,6 @@ import type enMessages from "../messages/en.json";
 import { expect, test } from "./support/fixtures";
 import { newAccount } from "./support/hub";
 
-/**
- * The public product page: what a visitor without a session gets at `/` (and at /about, its address to share), what
- * crawlers may read, and that every other page still sends that visitor to the sign-in page. A member gets Home at `/`.
- * Local stack only: a deployed hub has the page once a release with it is deployed there.
- */
-/** The page's copy in a locale, read as a file: Playwright loads the specs as ES modules, where JSON needs an attribute. */
 function productCopy(locale: "en" | "vi"): (typeof enMessages)["product"] {
   const file = new URL(`../messages/${locale}.json`, import.meta.url);
   return (JSON.parse(readFileSync(file, "utf8")) as typeof enMessages).product;
@@ -21,7 +15,6 @@ const PRODUCT = productCopy("en");
 const PRODUCT_VI = productCopy("vi");
 const OTHER_PAGES = ["/admin", "/inbox", "/p/some-project", "/p/some-project/plans", "/about/more", "/no/such/page"];
 
-/** The paths of /v1 requests the browser makes while the page loads and settles. */
 async function apiCalls(page: Page, path: string): Promise<string[]> {
   const calls: string[] = [];
   page.on("request", (request) => {
@@ -76,7 +69,6 @@ test.describe("signed out", () => {
     await expect(page).toHaveTitle(PRODUCT.meta.title);
     expect(await meta(page, 'meta[name="robots"]')).toBe("index, follow");
     expect(await meta(page, 'meta[name="description"]')).toBe(PRODUCT.meta.description);
-    // Next.js writes the root URL without its trailing slash; parsed, it is the same URL.
     const canonical = await page.locator('head link[rel="canonical"]').getAttribute("href");
     expect(canonical).not.toBeNull();
     expect(new URL(canonical!).href).toBe(`${origin}/`);

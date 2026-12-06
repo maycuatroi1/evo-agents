@@ -11,17 +11,11 @@ import type { WorkCard } from "@/lib/work";
 import { agentCount } from "./task-model";
 import { useWorkTime, WorkStatusPill } from "./work-look";
 
-/**
- * The card of a task in the direct chat on Home (web/DESIGN.md, Chat home), where the hub's message that carries its
- * work card sits: its state, its title, what is left, how many agents work on it, its time and cost, and Open task,
- * which opens the task in Home's main pane. What the coordinator said meanwhile is the task's, not the chat's.
- */
 export function TaskCard({ work, onOpen }: { work: WorkCard; onOpen: (chatId: number) => void }) {
   const t = useTranslations("chatHome.task");
   const money = useMoney();
   const time = useWorkTime();
   const id = useId();
-  // Before its first hand-off the work has no chat of its own yet: the card says how it goes, and opens nothing.
   const chatId = work.work_chat_id;
   return (
     <section

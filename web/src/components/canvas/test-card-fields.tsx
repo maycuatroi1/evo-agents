@@ -12,7 +12,6 @@ import { AGGREGATES, type ClaimForm, COMPARATORS, FEEDBACK, LIMITS, type SignalK
 
 const FIELD = "flex min-w-0 flex-col gap-1.5";
 
-/** A field's error under it, for what testing needs. */
 function Lacking({ id, text }: { id: string; text: string }) {
   return (
     <p id={id} className="text-xs font-medium text-danger">
@@ -21,12 +20,6 @@ function Lacking({ id, text }: { id: string; text: string }) {
   );
 }
 
-/**
- * The test card of a claim (Strategyzer's Test Card): what we believe, how we test it, the signal key we measure and
- * the threshold that makes it right, and how the value check compares a signal with it (an aggregate over a window of
- * days, at least so many samples, of one tenant), with the deadline by which we expect to know. A metric of feedback
- * counts the feedback @strategist judges to support the claim, so it takes no aggregate.
- */
 export function TestCardFields({
   form,
   onChange,

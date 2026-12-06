@@ -1,8 +1,4 @@
-"""``hub srs ac list|record|clear|waive``: the acceptance criteria of a document's use cases, ac1 and up from each one's
-expectation in a version, and their results. ``record`` keeps a result, passed or failed, with at least one piece of
-evidence (``--evidence``, repeatable: a URL, ``file=ID`` a file uploaded to the hub, ``output=ID`` an output of a run of
-the project) and the environment it was checked on; ``clear`` makes a criterion unchecked again and ``waive``, a
-writer's, says with ``--reason`` that it needs no result. A criterion whose words change is unchecked again."""
+"""``evo-agents hub srs ac``: the acceptance criteria of a document's use cases and their results."""
 
 from __future__ import annotations
 
@@ -19,7 +15,6 @@ VERSION = Arg("--version", type=int, metavar="N", help="the version whose criter
 
 
 def evidence(given: str) -> dict:
-    """One ``--evidence``: ``KIND=REF`` with KIND one of url, file, output; a bare http(s) URL is a url."""
     kind, sep, ref = given.partition("=")
     if sep and kind in EVIDENCE_KINDS and ref:
         return {"kind": kind, "ref": ref}

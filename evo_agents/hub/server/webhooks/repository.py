@@ -37,51 +37,43 @@ def _listed(project_id: int):
 
 
 async def webhooks_of(conn: AsyncConnection, project_id: int) -> list:
-    """Project ``project_id``'s webhooks, each with its counts of deliveries pending and failed."""
     return list((await conn.execute(_listed(project_id))).all())
 
 
 async def webhook_of(conn: AsyncConnection, project_id: int, webhook_id: int):
-    """Webhook ``webhook_id`` of project ``project_id`` as ``webhooks_of`` lists it, or None."""
     h = tables.project_webhooks
     return (await conn.execute(_listed(project_id).where(h.c.id == webhook_id))).first()
 
 
 async def count(conn: AsyncConnection, project_id: int) -> int:
-    """How many webhooks project ``project_id`` has."""
     h = tables.project_webhooks
     held = select(func.count()).select_from(h).where(h.c.project_id == project_id)
     return (await conn.execute(held)).scalar_one()
 
 
 async def add(conn: AsyncConnection, values: dict) -> int:
-    """A new webhook of ``values``; its id."""
     h = tables.project_webhooks
     return (await conn.execute(insert(h).values(**values).returning(h.c.id))).scalar_one()
 
 
 async def seal(conn: AsyncConnection, webhook_id: int, sealed: dict, *, touch: bool = False) -> None:
-    """Webhook ``webhook_id``'s secret sealed as ``sealed``; ``touch`` moves its updated_at."""
     h = tables.project_webhooks
     values = {"sealed_secret": sealed, **({"updated_at": func.now()} if touch else {})}
     await conn.execute(update(h).values(**values).where(h.c.id == webhook_id))
 
 
 async def change(conn: AsyncConnection, project_id: int, webhook_id: int, values: dict) -> None:
-    """Webhook ``webhook_id`` of project ``project_id`` changed to ``values``."""
     h = tables.project_webhooks
     mine = (h.c.id == webhook_id, h.c.project_id == project_id)
     await conn.execute(update(h).values(**values, updated_at=func.now()).where(*mine))
 
 
 async def remove(conn: AsyncConnection, project_id: int, webhook_id: int) -> None:
-    """Webhook ``webhook_id`` of project ``project_id`` deleted, its outbox with it."""
     h = tables.project_webhooks
     await conn.execute(delete(h).where(h.c.id == webhook_id, h.c.project_id == project_id))
 
 
 async def deliveries(conn: AsyncConnection, webhook_id: int) -> list:
-    """Webhook ``webhook_id``'s latest deliveries, newest first, MAX_DELIVERIES_SHOWN at most."""
     d = tables.webhook_deliveries
     query = (
         select(*(d.c[name] for name in WebhookDelivery.model_fields))
@@ -93,7 +85,6 @@ async def deliveries(conn: AsyncConnection, webhook_id: int) -> list:
 
 
 async def claim(conn: AsyncConnection):
-    """One due delivery, moved CLAIM_SECONDS ahead, with its webhook and project; None when none is due."""
     d, h, p = tables.webhook_deliveries, tables.project_webhooks, tables.projects
     due = (
         select(d.c.id)
@@ -128,13 +119,11 @@ async def claim(conn: AsyncConnection):
 
 
 async def settle(conn: AsyncConnection, delivery_id: int, values: dict) -> None:
-    """A try of delivery ``delivery_id`` written with ``values``, while it is still pending."""
     d = tables.webhook_deliveries
     await conn.execute(update(d).values(**values).where(d.c.id == delivery_id, d.c.state == "pending"))
 
 
 async def purge(conn: AsyncConnection, keep_days: int) -> None:
-    """The deliveries no longer pending that are older than ``keep_days`` deleted."""
     d = tables.webhook_deliveries
     old = func.now() - timedelta(days=keep_days)
     await conn.execute(delete(d).where(d.c.state != "pending", d.c.created_at < old))

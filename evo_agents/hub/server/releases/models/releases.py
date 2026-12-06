@@ -13,12 +13,12 @@ from evo_agents.hub.releases import core as releases
 from evo_agents.hub.releases import runs as release_runs
 from evo_agents.hub.server.base.models import StrictModel
 
-SET = "release.set"  # an admin set the schedule: "<project> repo=<repo> at=<HH:MM> <time zone>"
-PAUSE = "release.pause"  # "<project>", the queued runs it cancelled and the cycle it closed in the log line
+SET = "release.set"
+PAUSE = "release.pause"
 RESUME = "release.resume"
-RUN = "release.run"  # an admin checked now: "<project> check:<id>"
-ENDED = tuple(state for state in releases.CYCLE_STATES if state not in releases.UNFINISHED)  # published, closed
-SHOWN_CYCLES = 20  # the ended cycles one page of GET .../releases/cycles lists by default
+RUN = "release.run"
+ENDED = tuple(state for state in releases.CYCLE_STATES if state not in releases.UNFINISHED)
+SHOWN_CYCLES = 20
 MAX_CYCLES = 100
 MAX_CYCLES_OFFSET = 10_000
 

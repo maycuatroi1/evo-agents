@@ -1,18 +1,11 @@
-"""The MCP tools of the plugin canvas as its manifest declares them (``TOOLS``, a table of
-``evo_agents.hub.server.base.tools.Tool``, each answered by a function of ``AGENT``), and the profile of @strategist,
-the agent type that calls them (``STRATEGIST_INSTRUCTIONS``). Plain data that imports only the table, so reading the
-manifest loads neither the hub nor SQLAlchemy; the names below are copies of ``evo_agents.hub.tables.areas.canvas`` and
-``evo_agents.hub.server.canvas.models.content``, which ``tests.hub.test_strategist_agent`` holds them to.
-
-The schemas leave out what @strategist never does: no tool takes the status validated, a new claim takes no status
-(it starts as an assumption), and evidence an agent adds is of kind interview, market, doc or simulation only. The hub
-checks the same in code (``agent``, ``rules``), so a schema is a help to the agent, never the guard.
+"""The canvas's MCP tools as its manifest declares them, and @strategist's instructions, as plain data
+so reading the manifest loads neither the hub nor SQLAlchemy; tests.hub.test_strategist_agent holds its copied names.
 """
 
 from evo_agents.hub.server.base.tools import Tool, Tools
 
-AGENT = "evo_agents.hub.server.canvas.agent"  # the module whose functions answer the tools
-CELLS = (  # evo_agents.hub.tables.areas.canvas.CELLS
+AGENT = "evo_agents.hub.server.canvas.agent"
+CELLS = (
     "problem",
     "customer_segments",
     "unique_value_proposition",
@@ -23,26 +16,26 @@ CELLS = (  # evo_agents.hub.tables.areas.canvas.CELLS
     "key_metrics",
     "unfair_advantage",
 )
-AGENT_STATUSES = ("assumption", "testing", "invalidated", "retired")  # tables.areas.canvas.STATUSES without validated
-CONFIDENCES = ("low", "medium", "high")  # tables.areas.canvas.CONFIDENCES
-DELIVERIES = ("code", "action")  # tables.areas.canvas.DELIVERIES
-DIRECTIONS = ("supports", "contradicts", "neutral")  # tables.areas.canvas.DIRECTIONS
-AGENT_EVIDENCE_KINDS = ("interview", "market", "doc", "simulation")  # what an agent adds, a writer confirms
-AGGREGATES = ("last", "mean", "sum", "count", "p50", "p90")  # content.AGGREGATES
-COMPARATORS = (">=", ">", "<=", "<")  # content.COMPARATORS
-MAX_TEXT_CHARS = 2_000  # tables.areas.canvas.MAX_TEXT_CHARS, and content.MAX_CARD_TEXT_CHARS
-MAX_REASON_CHARS = 1_000  # tables.areas.canvas.MAX_REASON_CHARS
-MAX_SUMMARY_CHARS = 4_000  # tables.areas.canvas.MAX_SUMMARY_CHARS
-MAX_URL_CHARS = 2_000  # tables.areas.canvas.MAX_URL_CHARS
-MAX_CHANGES = 100  # writing.MAX_CHANGES
-MAX_PROPOSED = 50  # writing.MAX_PROPOSED
-VERDICTS = ("supports", "contradicts", "irrelevant")  # tables.areas.canvas.VERDICTS
-MAX_JUDGED = 50  # judged.MAX_ITEMS
-MAX_SIGNAL_DAYS = 400  # the hub keeps signals 400 days by default (EVO_HUB_SIGNAL_DAYS)
-MAX_LINKS = 20  # content.MAX_LINKS
-MAX_CODE_CHARS = 100  # tables.areas.srs.MAX_CODE_CHARS
-PROBLEM_REF = "^P-[1-9][0-9]{0,8}$"  # evo_agents.hub.problems.REF
-OPPORTUNITY_REF = "^O-[1-9][0-9]{0,8}$"  # evo_agents.hub.opportunities.REF
+AGENT_STATUSES = ("assumption", "testing", "invalidated", "retired")
+CONFIDENCES = ("low", "medium", "high")
+DELIVERIES = ("code", "action")
+DIRECTIONS = ("supports", "contradicts", "neutral")
+AGENT_EVIDENCE_KINDS = ("interview", "market", "doc", "simulation")
+AGGREGATES = ("last", "mean", "sum", "count", "p50", "p90")
+COMPARATORS = (">=", ">", "<=", "<")
+MAX_TEXT_CHARS = 2_000
+MAX_REASON_CHARS = 1_000
+MAX_SUMMARY_CHARS = 4_000
+MAX_URL_CHARS = 2_000
+MAX_CHANGES = 100
+MAX_PROPOSED = 50
+VERDICTS = ("supports", "contradicts", "irrelevant")
+MAX_JUDGED = 50
+MAX_SIGNAL_DAYS = 400
+MAX_LINKS = 20
+MAX_CODE_CHARS = 100
+PROBLEM_REF = "^P-[1-9][0-9]{0,8}$"
+OPPORTUNITY_REF = "^O-[1-9][0-9]{0,8}$"
 
 STRATEGIST_INSTRUCTIONS = (
     "You are @strategist, the agent of this project's Lean Canvases on the evo-agents hub. You read the canvases and "

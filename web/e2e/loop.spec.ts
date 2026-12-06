@@ -9,14 +9,6 @@ import { open } from "./support/plans";
 import { submitVersion } from "./support/srs";
 import { toast } from "./support/toast";
 
-/**
- * The pages of a project's Loop (plan loop-engine, criteria a10 and a8), against the real API with the work items the
- * Loop's tick would leave (e2e/loop_seed.py): the Goals page lists each goal's metric against its target and its open
- * work items, and a goal's page its work items by state; the Loop page shows whether the Loop is on, its breaker, its
- * work items by state and by chain and why each waits, and an admin turns it off and on and resets its breaker; a work
- * item's page shows its chain from the goal to the claim, use case, task, plan, merge request and release; the
- * Decisions page gathers the three gates and what the Loop's chain waits on. A reader reads and turns nothing.
- */
 test.skip(isDeployed, "seeds the Loop through the local stack");
 
 function main(page: Page) {
@@ -76,7 +68,6 @@ test("an admin reads the Loop by state and by chain, opens a chain, resets the b
   await expect(queued.getByTestId("item-state")).toHaveText("Queued");
   await expectNoSeriousViolations(page, "the Loop as an admin");
 
-  // By state, then by chain: the use case of CL-1 with the builds and deliveries that came of it.
   await main(page).getByTestId("loop-states").locator('[data-facet-value="waiting_human"]').click();
   await expect(page).toHaveURL(/state=waiting_human/);
   await expect(table.locator("tbody tr")).toHaveCount(2);
@@ -90,7 +81,6 @@ test("an admin reads the Loop by state and by chain, opens a chain, resets the b
   await expect(claim.getByTestId("chain-item")).toHaveCount(7);
   await expect(claim.locator(`[data-testid="chain-item"][data-item-id="${seeded.items.deliver}"]`)).toHaveAttribute("data-depth", "2");
 
-  // A chain from the goal to the release; G-1 answers no problem, so the chain's first stage is not reached.
   await claim.locator(`[data-testid="chain-item"][data-item-id="${seeded.items.build}"]`).getByTestId("chain-item-link").click();
   await expect(page).toHaveURL(new RegExp(`${itemPath(project, seeded.items.build)}$`));
   const rail = main(page).getByTestId("chain-rail");
@@ -107,13 +97,11 @@ test("an admin reads the Loop by state and by chain, opens a chain, resets the b
   await expect(main(page).getByTestId("chain-items").locator('[aria-current="true"]')).toHaveAttribute("data-item-id", String(seeded.items.build));
   await expectNoSeriousViolations(page, "a work item's chain");
 
-  // The held delivery waits for a person, on the Decisions page.
   await open(page, itemPath(project, seeded.items.held));
   await expect(main(page).getByTestId("chain-waiting")).toContainText("1 merge request held for a person");
   await expect(main(page).getByTestId("chain-rail").locator('[data-stage="plan"]')).toContainText(HELD_PLAN);
   await expect(main(page).getByTestId("chain-rail").locator('[data-stage="release"]')).toHaveAttribute("data-reached", "false");
 
-  // The breaker reset, then the Loop turned off (its unfinished work items cancelled) and on again.
   await open(page, loopPath(project));
   await main(page).getByTestId("loop-breaker-reset").click();
   await page.getByTestId("loop-breaker-dialog").getByRole("button", { name: "Reset breaker" }).click();
@@ -167,7 +155,6 @@ test("the Decisions page gathers the three gates and the Loop's exceptions, and 
   await expect(main(page).getByTestId("board-summary").getByTestId("summary-policy")).toHaveAttribute("data-value", "1");
   await expectNoSeriousViolations(page, "the Decisions page as a reader");
 
-  // Its link opens the Loop, which a reader reads: no switch, no reset.
   await breaker.getByTestId("board-item-open").click();
   await expect(page).toHaveURL(new RegExp(`${loopPath(project)}$`));
   await expect(main(page).getByTestId("loop-read-only")).toBeVisible();
@@ -202,12 +189,10 @@ test("the Decisions page reads each claim proposal by goal and run, opens one on
   await expect(opening).toHaveAttribute("href", `/p/${project}/x/canvas/canvases/${CANVAS_SLUG}#proposal-${first}`);
   await expectNoSeriousViolations(page, "the Decisions page with claim proposals");
 
-  // Open lands on the proposal on its canvas.
   await opening.click();
   await expect(main(page).locator(`[data-testid="proposal"][data-proposal="${first}"]`)).toHaveAttribute("data-anchored", "true");
   await expect(main(page).locator(`[data-testid="proposal"][data-proposal="${second}"]`)).not.toHaveAttribute("data-anchored", "true");
 
-  // A writer rejects the goal's proposals in one go, with one reason.
   await open(page, decidePath(project));
   await group.getByTestId("proposal-group-reject").click();
   await expect(page.getByTestId("proposals-reject-confirm")).toBeDisabled();

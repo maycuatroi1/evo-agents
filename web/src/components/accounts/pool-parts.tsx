@@ -26,7 +26,6 @@ import { QuotaRefresh } from "./quota-refresh";
 const LOGOS = new Set<string>(["claude", "anthropic", "openai", "gitlab", "github", "notion", "lark", "ssh"]);
 const logoOf = (provider: string): Provider => (LOGOS.has(provider) ? (provider as Provider) : "other");
 
-/** A percent field of a pool's quota-pacing, small enough to sit beside the strategy. */
 function PercentInput({ label, value, problem, onChange, testId }: { label: string; value: string; problem: boolean; onChange: (value: string) => void; testId: string }) {
   const id = useId();
   return (
@@ -48,10 +47,6 @@ function PercentInput({ label, value, problem, onChange, testId }: { label: stri
   );
 }
 
-/**
- * How the pool picks among its accounts: its strategy and, under quota-pacing, the weekly reserve and the five-hour
- * ceiling. Save shows once something changed and sends only that.
- */
 export function PoolPolicyEditor({ project, pool }: { project: string; pool: AccountPool }) {
   const t = useTranslations("accounts.groups.pools.policy");
   const tPolicy = useTranslations("accounts.policies");
@@ -125,11 +120,6 @@ export function PoolPolicyEditor({ project, pool }: { project: string; pool: Acc
   );
 }
 
-/**
- * One account of a pool: its logo, name, owning agent and pause, Remove, then its usage bars when the hub kept a
- * report (a weekly budget's among them) or it is a Z.ai account, whose quota Refresh reads again: the visitor's own
- * or an agent's of the project.
- */
 export function PoolAccountItem({
   project,
   pool,

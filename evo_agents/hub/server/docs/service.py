@@ -1,17 +1,4 @@
-"""The checks and decisions of the feature docs (``evo_agents.hub.server.docs``): who reads and writes the documents
-of a project, which of them a reader sees, and what a save writes; the repository reads and writes the tables.
-
-A document carries a label (the project's default, or one an admin gave it when creating it), and every version and
-image of it is read under that label: through the sink X-Evo-Sink names, else the project's hub sink, as plans are
-read (``ProjectAccess.visible``). A document the member cannot see answers the 404 of one that does not exist.
-
-``save`` writes the next version of a document, creating it at version 1 when the project has none of that slug,
-through ``repository.DocumentStore`` (a ``VersionedStore``: the row lock, ``base_version`` and a save that changes
-nothing are its). A version's body is Markdown or, with format ``html``, a page of its own that shows no image of the
-project (it embeds its images). Every image a version names must be an image of the project (``docs_images``),
-uploaded before. A save that writes a version queues a build of the project's knowledge graph when it has one on the
-hub (``repository.kg_documents`` is what the build reads).
-"""
+"""Who reads and writes a project's documents, and what a save writes."""
 
 from __future__ import annotations
 
@@ -44,20 +31,17 @@ from evo_agents.hub.server.security import Principal, holds
 
 
 def sink_of(access: ProjectAccess, sink: str | None) -> str | None:
-    """The sink a read goes through: the one named, else the project's hub sink."""
     if sink:
         return sink
     return access.rules.hub_sink.sink if access.rules.hub_sink else None
 
 
 def visible(access: ProjectAccess, sink: str | None, label) -> bool:
-    """Whether a document of ``label`` is read through ``sink`` (see ``sink_of``) with ``access``."""
     through = sink_of(access, sink)
     return through is not None and access.visible(label, through)
 
 
 def reader(access: ProjectAccess) -> None:
-    """Reading needs a grant on the project (a hub admin without one gets this far only)."""
     if access.role is None:
         raise DocsError(403, f"reading the documents of project {access.name} needs a grant on it")
 
@@ -72,30 +56,22 @@ def missing(project: str, slug: str) -> DocsError:
 
 
 def cdn_allowed(access: ProjectAccess) -> bool:
-    """Whether an HTML page of the project may load libraries from the CDNs of ``outputs.INTERACTIVE_POLICY``: the rule
-    of an interactive answer in a chat (``telegram.restricted``), read on the project's hub sink. A project whose hub
-    sink is cleared at or above the level customer, or that has none, gets no CDN."""
     sink, rules = access.rules.hub_sink, access.rules
     if sink is None:
         return False
     try:
         clearance = {"level": rules.levels[sink.level], "location": rules.locations[sink.location]}
-    except (IndexError, TypeError):  # a sink the ladder does not hold: fail closed, as telegram.restricted does
+    except (IndexError, TypeError):  # a sink the ladder does not hold: fail closed
         return False
     return not telegram.restricted(clearance, rules.levels, rules.locations)
 
 
-# Reading
-
-
 async def documents(conn: AsyncConnection, access: ProjectAccess, sink: str | None) -> list[DocumentRow]:
-    """The documents of the project the member sees, by title."""
     reader(access)
     return [row for row in await repository.documents(conn, access.project_id) if visible(access, sink, row.label)]
 
 
 async def document(conn: AsyncConnection, access: ProjectAccess, slug: str, sink: str | None) -> DocumentRow:
-    """Document ``slug`` as the member sees it; 404 when there is none or they cannot see it."""
     reader(access)
     found = await repository.find(conn, access.project_id, slug)
     if found is None or not visible(access, sink, found.label):
@@ -104,7 +80,6 @@ async def document(conn: AsyncConnection, access: ProjectAccess, slug: str, sink
 
 
 async def version(conn: AsyncConnection, doc: DocumentRow, number: int | None = None) -> VersionRow:
-    """Version ``number`` of ``doc`` (its latest when None) whole: its body and images; 404 when it has none such."""
     wanted = number if number is not None else doc.latest_version
     found = await repository.version(conn, doc.id, wanted)
     if found is None:
@@ -113,7 +88,6 @@ async def version(conn: AsyncConnection, doc: DocumentRow, number: int | None = 
 
 
 async def listed(conn: AsyncConnection, user: Principal, project: str, sink: str | None) -> list[DocsDocumentSummary]:
-    """The documents of the project the caller sees, by title, each with its latest version."""
     access = await project_access(conn, user, project)
     return [summary_model(row) for row in await documents(conn, access, sink)]
 
@@ -121,7 +95,6 @@ async def listed(conn: AsyncConnection, user: Principal, project: str, sink: str
 async def shown(
     conn: AsyncConnection, user: Principal, project: str, slug: str, number: int | None, sink: str | None
 ) -> DocsDocument:
-    """A document with every version, the newest first, and one version whole: the latest, or ``number``."""
     access = await project_access(conn, user, project)
     doc = await document(conn, access, slug, sink)
     detail = detail_model(project, slug, await version(conn, doc, number))
@@ -132,7 +105,6 @@ async def shown(
 async def versions_of(
     conn: AsyncConnection, user: Principal, project: str, slug: str, sink: str | None
 ) -> list[DocsVersion]:
-    """Every version of a document, the newest first."""
     access = await project_access(conn, user, project)
     doc = await document(conn, access, slug, sink)
     return [version_model(row) for row in await repository.versions(conn, doc.id)]
@@ -141,7 +113,6 @@ async def versions_of(
 async def image_shown(
     conn: AsyncConnection, user: Principal, project: str, slug: str, sha256: str, sink: str | None
 ) -> tuple[str, int]:
-    """The media type and size of an image a version of the document shows; 404 when none shows it."""
     access = await project_access(conn, user, project)
     doc = await document(conn, access, slug, sink)
     found = await repository.shows_image(conn, doc.id, sha256)
@@ -153,7 +124,6 @@ async def image_shown(
 async def page(
     conn: AsyncConnection, user: Principal, project: str, slug: str, number: int | None, sink: str | None
 ) -> tuple[str, bool]:
-    """An HTML version's page and whether it may load from the CDNs; 404 for a Markdown version."""
     access = await project_access(conn, user, project)
     doc = await document(conn, access, slug, sink)
     row = await version(conn, doc, number)
@@ -163,7 +133,6 @@ async def page(
 
 
 def uploader(user: Principal, project: str) -> Callable[[AsyncConnection], Awaitable[int]]:
-    """The test of who may upload an image of the project's documents (``images.upload``): the project's id."""
 
     async def check(conn: AsyncConnection) -> int:
         access = await project_access(conn, user, project)
@@ -173,12 +142,7 @@ def uploader(user: Principal, project: str) -> Callable[[AsyncConnection], Await
     return check
 
 
-# Saving
-
-
 class DocumentSave(repository.DocumentStore):
-    """A save of a member: the document it writes is one they see, and an existing one takes no label."""
-
     def __init__(self, access: ProjectAccess, sink: str | None, label: dict | None):
         super().__init__(access.project_id, access.name)
         self.access, self.sink, self.label = access, sink, label
@@ -193,7 +157,6 @@ class DocumentSave(repository.DocumentStore):
 
 
 def _new_label(access: ProjectAccess, label: dict | None) -> dict:
-    """The label a new document carries: the project's, or ``label`` an admin gives it, which the writer reads."""
     if label is not None and not holds(access.role, "admin"):
         raise DocsError(403, f"only an admin of project {access.name} sets the label of a document")
     stored = access.push_label(label)
@@ -207,7 +170,6 @@ def _new_label(access: ProjectAccess, label: dict | None) -> dict:
 
 
 async def _project_images(conn: AsyncConnection, access: ProjectAccess, wanted: dict[str, str]) -> None:
-    """422 naming every image of ``wanted`` ({name: sha256}) that is no image of the project."""
     held = await repository.project_images(conn, access.project_id, set(wanted.values()))
     lacking = sorted(name for name, sha256 in wanted.items() if sha256 not in held)
     if lacking:
@@ -219,8 +181,6 @@ async def _project_images(conn: AsyncConnection, access: ProjectAccess, wanted: 
 
 
 async def _graph_changed(conn: AsyncConnection, access: ProjectAccess) -> None:
-    """Queue a build of the project's knowledge graph, whose source ``plugin.docs`` gives the latest version of each
-    document (``evo_agents.hub.server.docs.kg``), in the save's transaction."""
     await queue_if_configured(JobQueue.in_transaction(), conn, access.project_id, access.name)
 
 
@@ -236,8 +196,6 @@ async def save(
     label: dict | None = None,
     sink: str | None = None,
 ) -> Saved:
-    """Save ``content`` ({title, body, format, summary}) showing ``images`` ({name: sha256}) as the next version of
-    document ``slug``, created when the project has none of that slug (see the module)."""
     writer(access, "saving a document")
     content = {"format": "markdown", **content}
     if content["format"] == "html" and images:
@@ -264,7 +222,6 @@ async def save(
 async def saved(
     conn: AsyncConnection, user: Principal, project: str, slug: str, body: DocsSave, sink: str | None
 ) -> DocsSaved:
-    """A member's save of the next version of a document, or of its version 1 (``save``)."""
     access = await project_access(conn, user, project)
     content = {"title": body.title, "body": body.body, "format": body.format, "summary": body.summary.strip()}
     images = {image.name: image.sha256 for image in body.images}

@@ -1,12 +1,4 @@
-"""The tool of the feature docs on the hub's /mcp: ``docs__read``, which reads the documents of the project.
-
-The hub lists it in a session whose project has the feature on, and checks its arguments against the manifest's
-schema first. It reads for a person: the agent of a chat run for the person who mentioned the agent (the origin of the
-chain, ``chats.models.runs.ChatRun.dispatcher_id``), the agent of any other run for the member who dispatched it, anyone else
-for themselves. A document is read when that person sees it through the session's sink and, when the run's worker is
-another member's, when that member does too: what the tool answers reaches the machine the agent runs on. A refusal is
-the tool's error text.
-"""
+"""The ``docs__read`` tool of the hub's /mcp."""
 
 from __future__ import annotations
 
@@ -31,9 +23,6 @@ def _text(text: str, *, error: bool = False) -> dict:
 
 @dataclass(frozen=True)
 class Reader:
-    """The person the tool reads for, their access, the session's sink, and the access of the member whose worker
-    runs the agent when another."""
-
     access: ProjectAccess
     login: str
     sink: str | None
@@ -58,7 +47,6 @@ async def _access(conn: AsyncConnection, person: Principal, project: str) -> Pro
 
 
 async def reader(conn: AsyncConnection, params: dict, context: CoreContext) -> Reader:
-    """Who the tool of ``params`` reads for (see the module)."""
     if context.run_id is None:
         login = (params.get("caller") or {}).get("login") or ""
         user_id = await repository.user_id_of(conn, login)
@@ -104,9 +92,8 @@ async def _document(conn: AsyncConnection, who: Reader, slug: str, number: int |
 
 
 async def read(params: dict, context: CoreContext) -> dict:
-    """``docs__read``: the documents of the project, or one version of one: its Markdown, or an HTML page's source."""
     arguments = params.get("arguments") or {}
-    assert context.engine is not None  # the hub hands a tool its engine
+    assert context.engine is not None
     try:
         async with UnitOfWork(context.engine) as conn:
             who = await reader(conn, params, context)

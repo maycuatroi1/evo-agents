@@ -1,20 +1,3 @@
-"""The conflicts @ba finds in a BA document, and the gate of approval (``evo_agents.hub.server.srs.service.findings``), as
-criteria a4 and a5 of plan srs-conflicts-and-tasks name them.
-
-The agent of a run of @ba records a finding with srs__finding, and only with sources the hub looks up first: a code an
-item of the project holds (here one of a second document), a node id or a path of the project's knowledge graph on the
-hub as the run reads it. A finding without a source, or with one the hub cannot find, writes nothing. The agent
-resolves (by a member in chat, or from the graph by sources), waives and reopens findings, the last at most 24 hours
-after they were settled. Readers read the findings; an admin of the project waives an open one, and another writer or
-the agent of a run gets 403. A version is not approved while its document has an open finding of level decide, whose
-id and chat link the 409 names, nor while @ba's review of its round is queued or running; info and advisory findings,
-a review run that failed or was cancelled, a round without one, and a request for changes are never held.
-
-The graph lookup is the hub's ``kg.unknown_refs``: one test reads it as it is on a project without a graph, the others
-replace it with a graph of a few nodes and paths (``graph``); ``tests.hub.test_srs_tasks_plugin_kg`` reads a built one.
-The stack is ``tests.hub.test_ba_agent``'s.
-"""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -69,8 +52,6 @@ CHAT = f"/p/{PROJECT}/chats/7#m-12"
 
 @pytest.fixture
 def graph(monkeypatch) -> list[tuple]:
-    """The project's graph on the hub holds NODES and PATHS (a path alone names one of them too); each lookup's
-    project, ids and paths."""
     asked = []
 
     async def unknown_refs(state, user, project, sink, ids, paths):
@@ -84,7 +65,6 @@ def graph(monkeypatch) -> list[tuple]:
 
 
 def billing(client, headers) -> None:
-    """A second document of the project, billing, whose codes are BIL and RFD where demo-shop's are ORD and RET."""
     text = SAMPLE.read_text(encoding="utf-8").replace("ORD", "BIL").replace("RET", "RFD")
     for old, new in (("CBR 1", "CBR 3"), ("CBR 2", "CBR 4"), ("SEC-01", "SEC-02"), ("PERF-01", "PERF-02")):
         text = text.replace(old, new)
@@ -93,8 +73,6 @@ def billing(client, headers) -> None:
 
 
 def reviewing(client, hub) -> tuple[dict, int, dict]:
-    """@ba on, demo-shop imported by chi and sent to review, @ba's review run running on owner's studio: (the
-    studio, the run, the agent's headers)."""
     enable_ba(client, hub)
     studio = owners_worker(client, hub)
     imported(client, hub["chi"])
@@ -104,7 +82,6 @@ def reviewing(client, hub) -> tuple[dict, int, dict]:
 
 
 def recorded(client, agent, **arguments) -> int:
-    """The id of the finding the agent records; a contradiction of level decide about BR ORD2-1 unless told."""
     found = {"kind": "contradiction", "level": "decide", "item": "BR ORD2-1", "summary": "Retries differ"} | arguments
     found.setdefault("sources", [{"kind": "code", "ref": "BR BIL2-1", "note": "5 retries in 30 minutes"}])
     found = {name: value for name, value in found.items() if value is not None}
@@ -114,14 +91,12 @@ def recorded(client, agent, **arguments) -> int:
 
 
 def ba_in_chat(client, hub, studio: dict) -> dict:
-    """The headers of the agent of a chat run of @ba, which someone-else mentioned and owner's studio runs."""
     chat = created(client, hub["other"], "SRS", people=[OWNER, CHI], agents=("ba",))
     mention(client, hub["other"], chat["id"], "@ba settle the retries with us")
     return agent_of(studio, running(client, studio, "chat")["id"])
 
 
 def findings(client, headers, status: str | None = None) -> list[dict]:
-    """The findings of demo-shop, each source without the note it does not have."""
     listed = client.get(FINDINGS, params={"status": status} if status else None, headers=headers)
     assert listed.status_code == 200, listed.text
     found = listed.json()
@@ -133,9 +108,6 @@ def findings(client, headers, status: str | None = None) -> list[dict]:
 
 def settle(client, agent, action: str, finding: int, **arguments) -> tuple[str, bool]:
     return tool(client, agent, "srs__finding", action=action, document="demo-shop", finding=finding, **arguments)
-
-
-# Recording a finding
 
 
 def test_srs_finding_is_recorded_by_ba_only_with_sources_the_hub_finds(client, hub, hub_db, graph):
@@ -177,7 +149,6 @@ def test_srs_finding_is_recorded_by_ba_only_with_sources_the_hub_finds(client, h
         "BR ORD2-1",
         "open",
     )
-    # a code names the document whose item holds it, for the reader's link to that item
     assert (found["sources"], found["run_id"], found["settled_by"], found["resolution"]) == (
         [{**sources[0], "document": "billing"}, *sources[1:]],
         run_id,
@@ -187,15 +158,12 @@ def test_srs_finding_is_recorded_by_ba_only_with_sources_the_hub_finds(client, h
     assert graph[-1] == (PROJECT, ["usecase:UC BIL-1"], ["docs/billing.md"])
     f, d = tables.srs.findings, tables.srs.documents
     assert sql(hub_db, select(f.c.label)) == sql(hub_db, select(d.c.label).where(d.c.slug == "demo-shop"))
-    # once billing is labelled above the reader's grant, its code no longer tells them its slug
     ((label,),) = sql(hub_db, select(d.c.label).where(d.c.slug == "billing"))
     sql(hub_db, update(d).where(d.c.slug == "billing").values(label={**label, "level": "customer"}))
     assert findings(client, hub["reader"])[0]["sources"] == sources
     sql(hub_db, update(d).where(d.c.slug == "billing").values(label=label))
-    # the whole document, on the version given
     whole = recorded(client, agent, item=None, level="info", kind="overlap", version=1)
     assert findings(client, hub["reader"])[-1]["item"] is None and whole == found["id"] + 1
-    # another agent's run, on a node of its own pool, and a member's own session, record nothing
     with_accounts(client, "reviewer", OWNER)
     desk = chat_worker(client, hub["owner"], "desk", pool="reviewer")
     chat = created(client, hub["owner"], "SRS", people=[OTHER], agents=("ba", "reviewer"))
@@ -226,9 +194,6 @@ def test_srs_finding_with_a_node_or_a_path_is_refused_while_the_project_has_no_g
     assert findings(client, hub["reader"]) == []
 
 
-# Settling a finding
-
-
 def test_srs_finding_is_resolved_waived_and_reopened_by_ba_within_24_hours(client, hub, hub_db, graph):
     billing(client, hub["chi"])
     _, _, agent = reviewing(client, hub)
@@ -243,7 +208,6 @@ def test_srs_finding_is_resolved_waived_and_reopened_by_ba_within_24_hours(clien
     text, error = settle(client, agent, "reopen", first, resolution="no")
     assert error and "srs__finding reopen takes no resolution" in text, text
     assert [f["status"] for f in findings(client, hub["reader"])] == ["open", "open"]
-    # by a member in chat
     text, error = settle(
         client, agent, "resolve", first, resolution="Three retries, as billing", settled_by=OTHER, chat_link=CHAT
     )
@@ -258,7 +222,6 @@ def test_srs_finding_is_resolved_waived_and_reopened_by_ba_within_24_hours(clien
     assert done["settled_at"] is not None
     text, error = settle(client, agent, "resolve", first, resolution="again", settled_by=CHI)
     assert error and f"finding {first} of demo-shop is resolved: only an open finding is settled" in text, text
-    # reopened, it keeps its chat and nothing else of the settling
     text, error = settle(client, agent, "reopen", first)
     assert not error and f"Finding {first} of demo-shop is open again" in text, text
     again = findings(client, hub["reader"])[0]
@@ -269,7 +232,6 @@ def test_srs_finding_is_resolved_waived_and_reopened_by_ba_within_24_hours(clien
         None,
     )
     assert again["chat_link"] == CHAT
-    # from the graph: a later version of the document, or a node
     retries = item(client, hub["chi"], "BR ORD2-1")
     saved(client, hub["other"], 1, {"key": retries["key"], "body": "A failed payment can be retried 5 times."})
     text, error = settle(
@@ -282,7 +244,6 @@ def test_srs_finding_is_resolved_waived_and_reopened_by_ba_within_24_hours(clien
     assert "Settled by: version 2; node plan:rollout/step:1" in text, text
     settled = findings(client, hub["reader"])[0]
     assert (settled["settled_by"], settled["resolution_sources"]) == (None, sources)
-    # waived by @ba, then too old to reopen
     text, error = settle(client, agent, "waive", second, resolution="Not a conflict: two names of one rule")
     assert not error and "Waived: Not a conflict: two names of one rule" in text, text
     f = tables.srs.findings
@@ -314,7 +275,6 @@ def test_srs_findings_are_read_by_readers_and_only_an_admin_waives_an_open_one(c
     assert again.status_code == 409 and "only an open finding is settled" in again.json()["message"], again.text
     missing = client.post(f"{FINDINGS}/999999/waive", json={"reason": "x"}, headers=hub["owner"])
     assert missing.status_code == 404, missing.text
-    # an archived document takes no finding, and no waiver
     second = recorded(client, agent, level="advisory")
     assert client.post(f"{DOC}/archive", headers=hub["owner"]).status_code == 200
     text, error = tool(
@@ -335,9 +295,6 @@ def test_srs_findings_are_read_by_readers_and_only_an_admin_waives_an_open_one(c
     assert all(f["run_id"] == run_id for f in findings(client, hub["reader"]))
 
 
-# The gate of approval
-
-
 def test_srs_approval_gate_holds_a_version_while_a_decide_finding_is_open_and_names_each(client, hub, graph):
     billing(client, hub["chi"])
     studio, run_id, agent = reviewing(client, hub)
@@ -352,13 +309,11 @@ def test_srs_approval_gate_holds_a_version_while_a_decide_finding_is_open_and_na
     assert f"#{info} " not in message and f"#{advisory} " not in message
     assert f"`evo-agents hub srs waive demo-shop FINDING --project {PROJECT} --reason TEXT`" in message
     assert [entry["finding"] for entry in held.json()["detail"]] == [decide]
-    # a request for changes is never held, and the finding follows the document into the next round
     returned = review(client, hub["other"], 1, "request_changes", body="Settle the retries first")
     assert returned.status_code == 200 and returned.json()["state"] == "draft", returned.text
     submitted(client, hub["chi"], 1)
     moved(client, studio, running(client, studio, "task")["id"], "verifying", "done", summary="Round 2, the same.")
     assert review(client, hub["other"], 1).status_code == 409
-    # settled in chat and reopened, the 409 names the chat
     chat = ba_in_chat(client, hub, studio)
     settle(client, chat, "resolve", decide, resolution="Three retries", settled_by=CHI, chat_link=CHAT)
     settle(client, chat, "reopen", decide)
@@ -369,12 +324,11 @@ def test_srs_approval_gate_holds_a_version_while_a_decide_finding_is_open_and_na
     settle(client, chat, "resolve", decide, resolution="Three retries", settled_by=CHI, chat_link=CHAT)
     approved = review(client, hub["other"], 1)
     assert approved.status_code == 200 and approved.json()["state"] == "approved", approved.text
-    # reopened after the approval, it holds the next one (question 2 of the checkpoint)
     text, error = settle(client, chat, "reopen", decide)
     assert not error, text
     retries = item(client, hub["chi"], "BR ORD2-1")
     saved(client, hub["chi"], 1, {"key": retries["key"], "body": "A failed payment can be retried 3 times."})
-    assert client.delete(TYPE, headers=hub["owner"]).status_code == 200  # no review run for version 2
+    assert client.delete(TYPE, headers=hub["owner"]).status_code == 200
     submitted(client, hub["chi"], 2)
     held = review(client, hub["other"], 2)
     assert held.status_code == 409 and f"#{decide} (contradiction" in held.json()["message"], held.text
@@ -384,7 +338,6 @@ def test_srs_approval_gate_holds_a_version_while_a_decide_finding_is_open_and_na
 
 
 def review_run(client, headers, number: int) -> dict | None:
-    """The review run of version ``number`` of demo-shop as a member reads the version: its id and state."""
     found = client.get(f"{DOC}/versions/{number}", headers=headers)
     assert found.status_code == 200, found.text
     return found.json()["review_run"]
@@ -399,7 +352,6 @@ def test_srs_approval_gate_waits_for_the_review_run_of_the_round_unless_it_faile
     moved(client, studio, run_id, "failed", error="the model was down")
     assert review_run(client, hub["reader"], 1) == {"id": run_id, "state": "failed"}
     assert review(client, hub["other"], 1).json()["state"] == "approved", "a failed review holds nothing"
-    # version 2: its first round's run is queued; a request for changes goes through, and the next round has its own
     cart = item(client, hub["chi"], "BR ORD1-1")
     saved(client, hub["chi"], 1, {"key": cart["key"], "body": "- A cart holds at most 40 lines."})
     submitted(client, hub["chi"], 2)
@@ -421,7 +373,6 @@ def test_srs_approval_gate_waits_for_the_review_run_of_the_round_unless_it_faile
     for _ in (second, again):
         moved(client, studio, running(client, studio, "task")["id"], "verifying", "done", summary="Nothing found.")
     assert review(client, hub["other"], 2).json()["state"] == "approved", "round 2's review ended"
-    # version 3: its review run is cancelled
     stock = item(client, hub["chi"], "BR ORD1-2")
     saved(client, hub["chi"], 2, {"key": stock["key"], "body": "- Placing the order holds its stock for 20 minutes."})
     submitted(client, hub["chi"], 3)
@@ -430,7 +381,6 @@ def test_srs_approval_gate_waits_for_the_review_run_of_the_round_unless_it_faile
     assert control(client, hub["owner"], third, "cancel").status_code == 200
     assert sql(hub_db, select(r.c.state).where(r.c.id == third)) == [("cancelled",)]
     assert review(client, hub["other"], 3).json()["state"] == "approved", "a cancelled review holds nothing"
-    # without @ba, a round has no review run
     assert client.delete(TYPE, headers=hub["owner"]).status_code == 200
     saved(client, hub["chi"], 3, {"key": stock["key"], "body": "- Placing the order holds its stock for 25 minutes."})
     assert submitted(client, hub["chi"], 4)["review_run"] is None

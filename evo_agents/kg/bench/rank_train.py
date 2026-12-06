@@ -1,29 +1,5 @@
 """Training the learned order of kg_search's first results (``evo_agents.kg.rank.core``, model M1) from labels:
-`kg rank train`.
-
-A label is a question, the graph it is asked of, the files that answer it and, when known, their lines. Four kinds,
-none from a repo of the bench's holdout or test part (``tasks.repo_split``):
-
-- ``bench``: the tune part of the code benches (their issues, gold files and gold lines; ContextBench's
-  /workspace/<repo>/ paths read as the repo's own);
-- ``git``: the history of the tune repos after the commit each graph was built at, so the graph never holds the commit
-  it is asked about: a commit's subject and body is the question, the files it changed that the graph holds are the
-  answer and the lines its hunks replaced are the answer's lines. Commits of a bot, with fewer than ``min_words``
-  words, changing more than ``max_files`` files once lock files and generated files are left out, or changing a file
-  that changed since the graph's commit (its lines would not be the graph's) are not labels (the thresholds were chosen
-  on the tune part; docs/kg-bench.md);
-- ``plan``: a `kg eval-questions` set of a local project (its plans' steps, each to the files its commits changed),
-  the questions of its tune split only (``evaluate.split_of``), so the project's holdout stays unseen;
-- ``click``: a project's kg_search labels as the hub keeps them (``evo_agents.hub.kg.store.labels``, one JSON object per
-  line), each clicked file weighed by the inverse propensity of its rank (``evo_agents.kg.asked.propensities``).
-
-Each label is asked the way kg_search asks it with the model on (the text search, then ``locate``), and each node the
-model orders (``rank.node_rows``) becomes a row graded by ``grade``: 0 outside the answer, 1 in an answering file but
-off its lines (or in an answering file of a label without lines), 2 to 5 as more of the node's lines are answer
-lines. The model learns from numbers only, so it holds no text of the repos or projects it learned from. ``fit``
-trains LightGBM's LambdaMART on the rows, picking the number of trees by cross-validation over repos;
-``evaluate_cv`` scores the model's first ``rank.SLOTS`` nodes against locate's on the bench labels of held-out repos.
-"""
+`kg rank train` (docs/kg-bench.md, "Learned ranking")."""
 
 from __future__ import annotations
 
@@ -53,41 +29,39 @@ from evo_agents.kg.eval.core import load_questions, split_of
 from evo_agents.kg.rank import core as rank
 from evo_agents.kg.rank import locate
 
-TUNED_SETS = ("swe-explore", "contextbench", "mulocbench")  # the sets with a tune part (LocBench has none)
-SEARCH_LIMITS = {"swe-explore": 5}  # kg_search's limit in the bench, which sets how many text matches it reads
+TUNED_SETS = ("swe-explore", "contextbench", "mulocbench")
+SEARCH_LIMITS = {"swe-explore": 5}
 DEFAULT_LIMIT = 10
-PER_GRAPH = 40  # the commits after each graph's own commit taken as labels, the nearest first
-WEIGHTS = {"bench": 1.0, "git": 1.0, "plan": 0.5, "click": 1.0}  # git at 1: chosen on tune (docs/kg-bench.md)
+PER_GRAPH = 40
+WEIGHTS = {"bench": 1.0, "git": 1.0, "plan": 0.5, "click": 1.0}
 WORKSPACE = re.compile(r"^/workspace/[^/]+/")
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+")
-GRADES = (0.1, 0.3, 0.6)  # the shares of a node's lines that are answer lines past which its grade rises
+GRADES = (0.1, 0.3, 0.6)
 
 
 @dataclass
 class Label:
-    source: str  # bench, git, plan or click
-    set: str  # the bench set, or the project
+    source: str
+    set: str
     repo: str
     query: str
-    gold: frozenset[str]  # paths of the answering files, as the graph's File nodes hold them
+    gold: frozenset[str]
     weight: float = 1.0
     limit: int = DEFAULT_LIMIT
-    task: Task | None = None  # the bench task whose graph it is asked of
-    project: str | None = None  # else the local project
-    lines: tuple[tuple[str, int, int], ...] = ()  # (path, first, last) of the answer, when known
+    task: Task | None = None
+    project: str | None = None
+    lines: tuple[tuple[str, int, int], ...] = ()
 
 
 @dataclass
 class Group:
-    """The rows of one label: the features of the nodes the model orders and the grade of each (``grade``)."""
-
     source: str
     set: str
     repo: str
     weight: float
     rows: list[list[float]]
     labels: list[int]
-    gold: int  # answering files, found in the rows or not
+    gold: int
 
     def to_json(self) -> dict:
         return {
@@ -106,16 +80,12 @@ class Group:
         return cls(d["source"], d["set"], d["repo"], d["weight"], rows, d["labels"], d["gold"])
 
 
-# -- the labels --------------------------------------------------------------------------------------------------------
-
-
 def _gold_of(task: Task) -> frozenset[str]:
     paths = set(task.files) | {p for p, _, _ in task.lines}
     return frozenset(WORKSPACE.sub("", p) for p in paths if p)
 
 
 def bench_labels(cache: Path, sets: Iterable[str] = TUNED_SETS) -> list[Label]:
-    """The tune tasks of ``sets`` whose graph is built."""
     lay = graphs.layout(cache)
     out = []
     for bench in sets:
@@ -143,8 +113,6 @@ def bench_labels(cache: Path, sets: Iterable[str] = TUNED_SETS) -> list[Label]:
 
 
 def commits_after(clone: Path, commit: str) -> list[dict]:
-    """The commits of the clone's default branch that descend from ``commit``, oldest first: sha, author, message
-    and the files each changed."""
     out = (
         Git(clone, encoding=None).read(
             "log",
@@ -175,8 +143,6 @@ def commits_after(clone: Path, commit: str) -> list[dict]:
 
 
 def hunks(clone: Path, commit: str, base: str, files: Iterable[str]) -> tuple[tuple[str, int, int], ...] | None:
-    """(path, first, last) of the lines of ``files`` that ``commit`` replaced, as they read at ``base`` (an insertion
-    marks the two lines around it); None when one of the files changed between ``base`` and the commit's parent."""
     files = sorted(files)
     parent = f"{commit}^"
     same = Git(clone).run("diff", "--quiet", base, parent, "--", *files, check=False, binary=True).returncode
@@ -203,7 +169,6 @@ def git_labels(
     max_files: int = MAX_FILES,
     held_of=None,
 ) -> list[Label]:
-    """Labels from the commits after each tune graph's commit (one graph per repo and commit), a commit once per repo."""
     lay = graphs.layout(cache)
     seen: dict[str, set[str]] = defaultdict(set)
     out = []
@@ -238,7 +203,6 @@ def git_labels(
 
 
 def _held(lay, task: Task) -> set[str]:
-    """The paths of the File nodes of a task's graph (``rows_file``)."""
     from evo_agents.kg.bench import rows_file
 
     out = set()
@@ -250,7 +214,6 @@ def _held(lay, task: Task) -> set[str]:
 
 
 def plan_labels(path: Path, project: str) -> list[Label]:
-    """The tune questions of a `kg eval-questions` set of ``project``."""
     out = []
     for q in load_questions(path):
         if split_of(q.id) != EVAL_TUNE:
@@ -262,8 +225,6 @@ def plan_labels(path: Path, project: str) -> list[Label]:
 
 
 def click_labels(path: Path, project: str) -> list[Label]:
-    """The searches of ``project``'s hub labels (JSON lines: query, results, clicks) that led to a file, each weighed
-    by the mean inverse propensity of its clicks' ranks (``asked.propensities``)."""
     raw = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
     labels = [
         asked.Label(
@@ -292,12 +253,7 @@ def click_labels(path: Path, project: str) -> list[Label]:
     return out
 
 
-# -- the rows ------------------------------------------------------------------------------------------------------
-
-
 def grade(path: str | None, first: int | None, last: int | None, label: Label, answer: dict[str, set[int]]) -> int:
-    """The grade of a node of ``path`` over ``first``..``last`` (see the module); ``answer`` is the label's lines by
-    path."""
     if not path or path not in label.gold:
         return 0
     if not label.lines or first is None or last is None:
@@ -305,7 +261,7 @@ def grade(path: str | None, first: int | None, last: int | None, label: Label, a
     want = answer.get(path)
     if not want:
         return 1
-    last = min(last, first + 499)  # the bench reads at most 500 lines of a result
+    last = min(last, first + 499)
     hit = sum(1 for x in range(first, last + 1) if x in want)
     if not hit:
         return 1
@@ -314,8 +270,6 @@ def grade(path: str | None, first: int | None, last: int | None, label: Label, a
 
 
 def group_of(store, label: Label, params=locate.DEFAULT, length=None) -> Group | None:
-    """The rows of ``label`` asked of ``store`` the way kg_search asks it with the model on; None when the search
-    finds nothing. ``length`` (path -> lines) gives a whole file's lines."""
     from evo_agents.kg.eval.core import node_file, node_span
 
     limit = label.limit
@@ -347,7 +301,6 @@ def group_of(store, label: Label, params=locate.DEFAULT, length=None) -> Group |
 
 
 def collect(cache: Path, labels: list[Label], out: Path, *, progress=None) -> Counter:
-    """Ask each label and append its group to ``out`` (JSON lines); the labels of a graph are asked together."""
     from evo_agents.kg.bench import rows_file, run
     from evo_agents.kg.project import resolve_project
 
@@ -366,7 +319,7 @@ def collect(cache: Path, labels: list[Label], out: Path, *, progress=None) -> Co
                     with graphs.bench_home(lay.home):
                         store = run.session_of(graphs.project_of(lay, task), "graph").store()
                 else:
-                    project = resolve_project(name)  # a build in memory of the corpus on this machine
+                    project = resolve_project(name)
                     store = run.session_of(project, "graph", snap=rows_file.local_snapshot(project)).store()
             except Exception as exc:  # noqa: BLE001 - one graph that cannot be read leaves its labels out
                 stats["graph_error"] += len(group)
@@ -378,7 +331,7 @@ def collect(cache: Path, labels: list[Label], out: Path, *, progress=None) -> Co
                 from evo_agents.kg.eval.core import length_reader
 
                 bench_task = group[0].task
-                assert bench_task is not None  # a bench graph's labels carry their task
+                assert bench_task is not None
                 clone = lay.clone(bench_task.repo)
                 read = length_reader({clone.name: clone}, bench_task.commit, {}, None)
 
@@ -401,9 +354,6 @@ def collect(cache: Path, labels: list[Label], out: Path, *, progress=None) -> Co
 
 def read_groups(path: Path) -> list[Group]:
     return [Group.from_json(json.loads(line)) for line in path.read_text(encoding="utf-8").splitlines() if line]
-
-
-# -- the model -------------------------------------------------------------------------------------------------------
 
 
 PARAMS = {
@@ -446,14 +396,12 @@ def _dataset(groups: list[Group]):
 
 
 def fit(groups: list[Group], rounds: int, params: dict | None = None):
-    """A LambdaMART booster of ``rounds`` trees on the groups that hold an answer."""
     import lightgbm
 
     return lightgbm.train({**PARAMS, **(params or {})}, _dataset(groups), num_boost_round=rounds)
 
 
 def folds(groups: list[Group], k: int = 5, seed: int = 7) -> list[set[str]]:
-    """``k`` sets of repos, each about the same number of groups: a repo's labels stay on one side of a fold."""
     sizes = Counter(g.repo.lower() for g in groups)
     repos = sorted(sizes)
     random.Random(seed).shuffle(repos)
@@ -467,8 +415,6 @@ def folds(groups: list[Group], k: int = 5, seed: int = 7) -> list[set[str]]:
 
 
 def slot_metrics(group: Group, order: list[int]) -> dict:
-    """Of the first ``rank.SLOTS`` rows of a group in ``order``: their mean grade, and whether one of them lies on
-    answer lines (grade 2 or more) or in an answering file."""
     head = [group.labels[i] for i in order[: rank.SLOTS]]
     return {
         "grade": sum(head) / len(head) if head else 0.0,
@@ -478,7 +424,6 @@ def slot_metrics(group: Group, order: list[int]) -> dict:
 
 
 def placed_order(group: Group) -> list[int]:
-    """The rows of a group in locate's own order (``rank.NODE_FEATURES``' placed)."""
     col = rank.FEATURES.index("placed")
     return sorted(range(len(group.rows)), key=lambda i: (group.rows[i][col], i))
 
@@ -490,8 +435,6 @@ def evaluate_cv(
     k: int = 5,
     sources: Iterable[str] = ("bench",),
 ) -> dict:
-    """Per bench set and number of trees, the mean ``slot_metrics`` of the held-out repos' groups of ``sources``, with
-    the model and with locate's order (``base``), over ``k`` folds by repo."""
     import numpy
 
     rounds = sorted(set(rounds))
@@ -519,7 +462,6 @@ def evaluate_cv(
 
 
 def best_rounds(cv: dict, rounds: Iterable[int], metric: str = "grade") -> int:
-    """The number of trees whose mean ``metric`` over the sets of ``cv`` is highest, the fewest on a tie."""
     rounds = sorted(set(rounds))
     names = [n for n in cv if all(str(r) in cv[n] for r in rounds)]
     if not names:
@@ -528,7 +470,6 @@ def best_rounds(cv: dict, rounds: Iterable[int], metric: str = "grade") -> int:
 
 
 def importance(booster) -> list[tuple[str, float, int]]:
-    """(feature, share of the total gain, splits) of each feature, the largest gain first."""
     gain = booster.feature_importance(importance_type="gain")
     split = booster.feature_importance(importance_type="split")
     total = float(sum(gain)) or 1.0
@@ -537,12 +478,10 @@ def importance(booster) -> list[tuple[str, float, int]]:
 
 
 def save(booster, path: Path) -> int:
-    """Write the model as LightGBM's text, which names the features and holds numbers only; returns its bytes."""
     text = booster.model_to_string()
     path.write_text(text, encoding="utf-8")
     return len(text.encode())
 
 
 def tune_only(labels: list[Label]) -> list[Label]:
-    """``labels`` without any of a bench repo outside the tune part: the guard of the module's first paragraph."""
     return [lb for lb in labels if lb.source not in ("bench", "git") or repo_split(lb.repo) == TUNE]

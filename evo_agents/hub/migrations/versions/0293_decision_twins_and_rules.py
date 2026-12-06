@@ -1,25 +1,5 @@
-"""Decisions that ask what an open one asks already, the answer rules of a project, and the work item of the Loop
-that waits because its use cases are out of the project's scope.
-
-Revision ID: 0293
-Revises: 0292
-Create Date: 2026-12-04
-
-Plan decisions-without-owner-waits, step 2. decisions gains merged_into, the open decision of the same project that
-asks the same thing, whose answer this one takes (NULL: it asks its person itself), and rule_id, the answer rule that
-answered it or that its answer set. decision_rules holds each rule a person set while answering: the project, the category, the question it
-was set on, the option chosen (its key and label) and the words given, the decision it was set on, who set it and when,
-and who dropped it and when. Every row this revision finds keeps NULL in both new columns: no decision was merged into
-another or answered by a rule before it.
-
-loop_items.reason and loop_item_events.reason take ``out_of_scope``: a build of the Loop that waits because the repo of
-its use cases is no repo of the project, or an answer rule closed it. The kinds, states and other reasons of 0291
-stand, so every row of the older revision still satisfies the new checks. The names below are copies of 0291's, never
-imports.
-
-Going back gives the work items and ledger rows of reason out_of_scope the reason manual, puts 0291's checks back,
-drops both columns and the table.
-"""
+"""Decisions that ask what an open one asks already, the answer rules of a project, and the work item of the Loop that
+waits because its use cases are out of the project's scope."""
 
 import sqlalchemy as sa
 from alembic import op

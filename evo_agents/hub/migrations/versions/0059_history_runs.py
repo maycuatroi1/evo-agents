@@ -1,32 +1,4 @@
-"""The night's history run: a facet a cheap model writes of each session and run, and the clusters they fall into.
-
-Revision ID: 0059
-Revises: 0058
-Create Date: 2026-10-20
-
-``evo_agents.hub.history`` describes the design and ``evo_agents.hub.server.history`` the routes and the night shift's
-part; the values below are copies of their constants and of ``evo_agents.hub.runs`` as of this revision, never
-imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core
-expressions, as ``evo_agents.hub.tables_sessions`` describes the tables.
-
-session_facets gains the facet of the model of each row (``llm``, NULL while none was written): its version
-(``llm_version``, 0 while none), the fingerprint of the content it was written from (``llm_fingerprint``), when and by
-which history run (``llm_at``, ``llm_run_id``, set to NULL when the run goes), and a failed attempt's count, error and
-the moment the next may come (``llm_attempts``, ``llm_error``, ``llm_retry_at``).
-
-history_runs holds one row per history run: the SHA-256 of the key its claim handed the daemon, and how many facets
-it wrote, how many items it gave none, how many it read of content that changed since, and how many groups it named.
-
-facet_clusters holds the groups of a project's facets, one per kind of task and first failure mode (``key``): the
-name and description the model gave it, the group it said it is the same as (``merged_into``), and as the hub last
-counted it, its sessions and runs, the members whose they are and its latest sessions (``examples``).
-
-runs.kind takes ``history``: a run of the Curator on no plan and no repo (its repos NULL), which only the night shift
-queues (``runs_history_schedule_check``), one active at a time per project (``runs_active_history_key``).
-
-Going back drops the two tables and the columns, deletes the history runs and puts back the checks of 0058, which is
-the schema that schema 0058 runs on.
-"""
+"""The night's history run: a facet a cheap model writes of each session and run, and the clusters they fall into."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -38,16 +10,16 @@ branch_labels = None
 depends_on = None
 
 KINDS_0058 = ("step", "plan", "review", "judge", "author", "chat", "local", "task", "replay")
-KINDS = (*KINDS_0058, "history")  # evo_agents.hub.runs.SHOWN_KINDS
+KINDS = (*KINDS_0058, "history")
 NO_PLAN_0058 = ("review", "chat", "task")
 NO_PLAN = (*NO_PLAN_0058, "history")
-ANY_REPOS_0058 = ("chat", "local", "task")  # the kinds whose repos may be NULL: a project may have no repo
+ANY_REPOS_0058 = ("chat", "local", "task")
 ANY_REPOS = (*ANY_REPOS_0058, "history")
 ACTIVE = ("queued", "leased", "running", "interactive", "verifying", "waiting", "review", "parked")
-KEY = r"^[a-z]+/(FM-[1-3]\.[1-6]|none)$"  # evo_agents.hub.history.KEY
-MAX_ERROR = 2000  # evo_agents.hub.history.MAX_ERROR_CHARS
-MAX_NAME_CHARS = 80  # evo_agents.hub.history.MAX_NAME_CHARS
-MAX_DESCRIPTION_CHARS = 500  # evo_agents.hub.history.MAX_DESCRIPTION_CHARS
+KEY = r"^[a-z]+/(FM-[1-3]\.[1-6]|none)$"
+MAX_ERROR = 2000
+MAX_NAME_CHARS = 80
+MAX_DESCRIPTION_CHARS = 500
 LLM_COLUMNS = (
     "llm",
     "llm_version",

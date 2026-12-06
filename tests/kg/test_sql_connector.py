@@ -1,5 +1,3 @@
-"""The builtin connector sql: the schema of a database as Database, DatabaseSchema, Table and Column nodes."""
-
 import sqlite3
 import sys
 from pathlib import Path
@@ -41,7 +39,7 @@ def test_the_fixture_passes_conformance_and_no_item_holds_a_row(tmp_path):
     items = [m for m in messages(source) if m["type"] == "item"]
     assert {m["kind"] for m in items} == {"sql_database", "sql_schema", "sql_table"}
     text = repr(items)
-    assert "lumenops.example" not in text and "1037" not in text  # values of rows never leave the database
+    assert "lumenops.example" not in text and "1037" not in text
     view = next(m for m in items if m["id"] == TABLE + "billing_open_invoice")
     assert view["props"]["table_type"] == "view" and "LEFT JOIN billing_payment" in view["body"]["text"]
 
@@ -65,7 +63,6 @@ def test_a_build_makes_tables_columns_and_declared_foreign_keys_and_a_dropped_ta
     edges = {(e["src"], e["rel"], e["dst"]) for e in built.edges_of(project)}
     assert (TABLE + "billing_invoice", "has_column", COLUMN + "billing_invoice/customer_id") in edges
     assert (COLUMN + "billing_invoice/customer_id", "references", COLUMN + "crm_customer/id") in edges
-    # a foreign key written without its columns references the primary key; the undeclared one is no edge
     assert (COLUMN + "billing_invoice/tax_rate_id", "references", COLUMN + "billing_tax_rate/id") in edges
     assert not [e for e in edges if e[0] == COLUMN + "billing_payment/invoice_ref" and e[1] == "references"]
 
@@ -80,8 +77,6 @@ def test_a_build_makes_tables_columns_and_declared_foreign_keys_and_a_dropped_ta
 
 
 class Recorded:
-    """A DB-API connection answering each catalog query with the rows MySQL 8.0.46 gave it."""
-
     def __init__(self, rows):
         self.rows = rows
         self.sql = None
@@ -146,7 +141,7 @@ def test_infer_joins_proposes_only_the_undeclared_key_with_its_ratios_and_no_val
     config = {"dsn": f"sqlite:///{db}", "infer_joins": True}
     source = {"id": "shop", "connector": "sql", "config": config, "label": {"level": "internal"}}
     report = run_conformance(source)
-    assert report.ok, report.to_json()  # determinism among them: two runs give the same items
+    assert report.ok, report.to_json()
     found = messages(source)
     edges = [e for m in found if m["type"] == "item" for e in (m["props"].get("graph") or {}).get("edges", [])]
     proposed = [e for e in edges if e.get("status") == "proposed"]
@@ -156,7 +151,7 @@ def test_infer_joins_proposes_only_the_undeclared_key_with_its_ratios_and_no_val
     assert proposed[0]["props"] == {"inferred": "values", "containment": 1.0, "decoy": 0.0}
     payment = next(m for m in found if m.get("id") == TABLE + "billing_payment")
     assert "may reference main.billing_invoice(id) (inferred: containment 1.0, decoy 0.0)" in payment["body"]["text"]
-    assert "attempts" not in repr(proposed)  # the decoy: its values shifted by one fall in the ids as much as not
+    assert "attempts" not in repr(proposed)
     text = repr([m for m in found if m["type"] in ("item", "log")])
     assert "lumenops.example" not in text and "1037" not in text and "1013" not in text
     off = [m for m in messages({**source, "config": {"dsn": config["dsn"]}}) if m["type"] == "item"]
@@ -186,8 +181,6 @@ def test_an_inferred_key_is_built_as_a_proposed_edge(tmp_path, kg_env):
 
 
 class Strict:
-    """A connection whose engine will not compare an integer with text, as Postgres; an error quotes a value."""
-
     def __init__(self):
         self.sql, self.rolled = [], 0
 
@@ -228,7 +221,7 @@ def test_a_join_retries_cast_to_text_and_an_error_on_a_pair_is_counted_never_sho
     pk = Table("public", "invoice", "table", columns=[Column("id", "integer", False, 1)], primary_key=("id",))
     catalog = assemble("postgres", "shop", [], [], [], [])
     catalog.tables = [a, pk]
-    report = infer(Strict(), catalog)  # the sample's query fails
+    report = infer(Strict(), catalog)
     assert (report.tried, report.failed, report.found) == (1, 1, [])
 
 

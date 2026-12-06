@@ -1,6 +1,3 @@
-"""Curation: the decisions writers took on the hub, as the next build applies them at the binding stage and as the
-kg tools then show the graph (``evo_agents.kg.pipeline.curation``, ``evo_agents.hub.kg.sources.decisions``)."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -36,8 +33,6 @@ def row(number: int, kind: str, src: str, rel: str | None = None, dst: str | Non
 
 
 def curated(tmp_path, home, rows: list):
-    """The demo project built with the hub's source of the decisions ``rows``: (project, the build as a reader of every
-    audience reads it, build, report)."""
     project = make_project(tmp_path, home)
     sync_project(project)
     path = project.harness.root / "knowledge.yaml"
@@ -57,21 +52,18 @@ DECISIONS = [
     row(2, "link", SERVER_PY, "verifies", SEARCH_PY),
     row(3, "deprecate", RANK, reason="ranking moved to the index"),
     row(4, "deprecate", HANDLE, "calls", SEARCH, reason="the server calls the index now"),
-    row(5, "link", SERVER_PY, "implements", "usecase:KB-02"),  # an identifier's node, by its id
+    row(5, "link", SERVER_PY, "implements", "usecase:KB-02"),
 ]
 
 
 def test_curation_merges_links_and_deprecates_at_the_binding_stage(tmp_path, kg_env):
     _project, view, b, report = curated(tmp_path, kg_env, DECISIONS)
-    # A merge is a same_as: the smallest id stays and the other is its alias.
     assert view.node(OLD) is None and view.alias_of(OLD) == GUIDE
     assert OLD in view.node(GUIDE)["aliases"]
-    # A link is a declared edge that names its decision.
     added = next(e for e in view.edges_of(SERVER_PY, direction="out") if e["rel"] == "verifies")
     assert added["dst"] == SEARCH_PY and added["status"] == "declared" and added["props"] == {"decision": 2}
     implements = [e for e in view.edges_of(SERVER_PY, direction="out") if e["rel"] == "implements"]
     assert [(e["dst"], e["props"]) for e in implements] == [("usecase:KB-02", {"decision": 5})]
-    # A deprecation marks the node or edge it names, with its reason and decision; neither leaves the graph.
     assert view.node(RANK)["props"]["deprecated"] == {"reason": "ranking moved to the index", "decision": 3}
     calls = next(e for e in view.edges_of(HANDLE, direction="out") if e["rel"] == "calls")
     assert calls["id"] == edge_id(HANDLE, "calls", SEARCH)
@@ -85,9 +77,9 @@ def test_curation_orphans_are_skipped_and_never_break_the_build(tmp_path, kg_env
         row(1, "merge", gone, dst=GUIDE),
         row(2, "link", gone, "verifies", SEARCH_PY),
         row(3, "deprecate", gone),
-        row(4, "deprecate", HANDLE, "imports", SEARCH),  # no such edge
+        row(4, "deprecate", HANDLE, "imports", SEARCH),
         row(5, "deprecate", RANK),
-        row(6, "link", SERVER_PY, "implements", "usecase:KB-99"),  # no such requirement: the link makes none
+        row(6, "link", SERVER_PY, "implements", "usecase:KB-99"),
     ]
     _project, view, b, report = curated(tmp_path, kg_env, rows)
     assert view.node(gone) is None and view.alias_of(gone) is None
@@ -116,12 +108,11 @@ def test_deprecated_parts_are_left_out_of_search_context_path_and_impact_unless_
         assert not found.get("isError"), found
         return found["content"][0]["text"]
 
-    shown = "::rank_results]"  # the node's id as the tools print it, not the query they echo
+    shown = "::rank_results]"
     assert shown not in text("kg_search", {"query": "rank_results"})
     assert shown in text("kg_search", {"query": "rank_results", "deprecated": True})
     assert shown not in text("kg_context", {"ids": [SEARCH], "hops": 1})
     assert shown in text("kg_context", {"ids": [SEARCH], "hops": 1, "deprecated": True})
-    # kg_impact does not walk the deprecated call from Server.handle to search.
     assert "Server.handle" not in text("kg_impact", {"id": SEARCH, "depth": 1})
     assert "Server.handle" in text("kg_impact", {"id": SEARCH, "depth": 1, "deprecated": True})
     hidden = session.call("kg_path", {"from": HANDLE, "to": RANK})
@@ -131,9 +122,9 @@ def test_deprecated_parts_are_left_out_of_search_context_path_and_impact_unless_
 
 def test_search_leaves_deprecated_nodes_out_before_it_cuts_the_list(tmp_path, kg_env):
     _project, view, b, _report = curated(tmp_path, kg_env, DECISIONS)
-    assert view.search("rank_results", limit=1)[0] == RANK  # its name: first, deprecated or not
+    assert view.search("rank_results", limit=1)[0] == RANK
     kept = view.search("rank_results", limit=1, deprecated=False)
-    assert kept and RANK not in kept  # the room it took goes to the next node
+    assert kept and RANK not in kept
 
 
 def test_kg_node_states_the_deprecation_and_its_reason(tmp_path, kg_env):

@@ -24,7 +24,7 @@ from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)
 
-DEFAULT_TIMEOUT = 30  # minutes a command may run
+DEFAULT_TIMEOUT_MINUTES = 30
 MAX_TIMEOUT = 240
 MAX_PROMPT = 20_000
 MAX_COMMAND = 4_000
@@ -32,14 +32,9 @@ COST_WINDOW = timedelta(hours=24)
 
 
 class RevisionConflict(Exception):
-    """A write that names a revision the job is not at: 409 ``revision_conflict``, with the job as the hub holds it."""
-
     def __init__(self, message: str, current: CronJobOut):
         super().__init__(message)
         self.message, self.current = message, current
-
-
-# Who may
 
 
 def _reader(access: ProjectAccess) -> None:
@@ -53,7 +48,7 @@ def _writer(access: ProjectAccess, doing: str) -> None:
         raise Forbidden(f"{doing} a cron job of project {access.name} needs the writer role on it; you hold {held}")
 
 
-writer = _writer  # what an agent's offer of a job checks of who creates it (``offers``)
+writer = _writer
 
 
 def can_change(access: ProjectAccess, user: Principal, job: cron_store.Job) -> bool:
@@ -78,9 +73,6 @@ def _not_found(access: ProjectAccess, name: str) -> NotFound:
     )
 
 
-# Out
-
-
 def _fire(row: dict | None) -> CronFireOut | None:
     return None if row is None else CronFireOut(**{k: v for k, v in row.items() if k != "job_id"})
 
@@ -101,7 +93,7 @@ def _out(access, user, job: cron_store.Job, last: dict | None, cost: float) -> C
         name=job.name,
         cron=job.cron,
         timezone=job.timezone,
-        kind=job.kind,  # type: ignore[arg-type]  # the table's check holds it to KINDS
+        kind=job.kind,  # type: ignore[arg-type]
         agent=job.agent,
         chat_id=job.chat_id,
         prompt=job.prompt,
@@ -127,7 +119,6 @@ def _out(access, user, job: cron_store.Job, last: dict | None, cost: float) -> C
 
 
 async def _costs(conn, job_ids: list[int]) -> dict[int, float]:
-    """job id -> what the runs of its fires cost in the last COST_WINDOW."""
     if not job_ids:
         return {}
     return await store.costs(conn, job_ids, datetime.now(UTC) - COST_WINDOW)
@@ -141,9 +132,6 @@ async def _shown(conn, access, user, job: cron_store.Job) -> CronJobOut:
 
 async def _record(conn, user: Principal, access: ProjectAccess, action: str, job_name: str, revision: int) -> None:
     await Auditor.of(conn, user, access).record(action, f"{access.name} cron={job_name} revision={revision}")
-
-
-# What a job starts
 
 
 def _blank(value: str | None) -> str | None:
@@ -198,7 +186,7 @@ async def _command_work(conn, access: ProjectAccess, body: CronJobPut) -> dict:
         raise Unprocessable("a job of kind command needs command, the shell command line it runs")
     if len(command) > MAX_COMMAND:
         raise Unprocessable(f"the command is {len(command)} characters; a job takes at most {MAX_COMMAND}")
-    timeout = DEFAULT_TIMEOUT if body.timeout_minutes is None else body.timeout_minutes
+    timeout = DEFAULT_TIMEOUT_MINUTES if body.timeout_minutes is None else body.timeout_minutes
     if not 1 <= timeout <= MAX_TIMEOUT:
         raise Unprocessable(f"timeout_minutes is {timeout}: a command runs 1 to {MAX_TIMEOUT} minutes")
     repo = _blank(body.repo)
@@ -211,8 +199,6 @@ async def _command_work(conn, access: ProjectAccess, body: CronJobPut) -> dict:
 
 
 async def checked(conn, access: ProjectAccess, user: Principal, body: CronJobPut) -> dict:
-    """The columns a write of ``body`` stores: cron, timezone, kind and every column of ``cron_store.WORK``; 422 with
-    the reason when the hub does not take it."""
     try:
         expr = cron.check(body.cron, body.timezone, body.kind)
     except cron.CronRefused as exc:
@@ -231,11 +217,7 @@ def _same(job: cron_store.Job, fields: dict) -> bool:
     return held == fields
 
 
-# Reading
-
-
 async def listed(conn: AsyncConnection, user: Principal, project: str) -> list[CronJobOut]:
-    """The cron jobs of the project, by name, with their next fire, last fire and cost in 24 hours."""
     access = await project_access(conn, user, project)
     _reader(access)
     jobs = await cron_store.listed(conn, access.project_id)
@@ -260,18 +242,12 @@ async def one(conn: AsyncConnection, user: Principal, project: str, name: str) -
 
 
 async def fires(conn: AsyncConnection, user: Principal, project: str, name: str, limit: int) -> list[CronFireOut]:
-    """The fires of the job, the latest due first."""
     _, job = await _readable(conn, user, project, name)
     found = await cron_store.fires(conn, job.id, limit)
     return [fire for fire in map(_fire, found) if fire is not None]
 
 
-# Changing
-
-
 async def put(engine: AsyncEngine, user: Principal, project: str, name: str, body: CronJobPut) -> CronJobWritten:
-    """Create the job, owned by ``user``, or store what it starts as its next revision; RevisionConflict when
-    ``body.if_revision`` is not its revision."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         _writer(access, "changing")
@@ -300,13 +276,12 @@ async def put(engine: AsyncEngine, user: Principal, project: str, name: str, bod
         action = audit.CRON_CREATE if held is None else audit.CRON_UPDATE
         await _record(conn, user, access, action, name, revision)
         written = await cron_store.one(conn, access.project_id, name)
-        assert written is not None  # written in this transaction
+        assert written is not None
         out = await _shown(conn, access, user, written)
         return CronJobWritten(**out.model_dump(), created=held is None, changed=True)
 
 
 async def _managed(conn: AsyncConnection, user: Principal, project: str, name: str, doing: str):
-    """(access, job), the job locked, once ``user`` may manage it."""
     access = await project_access(conn, user, project)
     job = await cron_store.one(conn, access.project_id, name, lock=True)
     if job is None:
@@ -350,18 +325,16 @@ async def resume(engine: AsyncEngine, user: Principal, project: str, name: str) 
 
 
 async def fire_now(engine: AsyncEngine, user: Principal, project: str, name: str) -> dict:
-    """Add a fire due at this moment; the fire's row."""
     async with UnitOfWork(engine) as conn:
         access, job = await _managed(conn, user, project, name, "firing")
         fire = await cron_store.add_fire(conn, job.id, datetime.now(UTC), manual=True, actor_id=user.user_id)
-        if fire is None:  # the same microsecond as a fire before: a double press
+        if fire is None:
             raise Conflict(f"cron job {name} was fired at this moment already")
         await _record(conn, user, access, audit.CRON_RUN, name, job.revision)
         return fire
 
 
 def fired(project: str, name: str, fire: dict) -> CronFireOut:
-    """What run now answers once its fire is written."""
     log.info("cron job fired now", extra={"project": project, "cron_job": name, "fire": fire["id"]})
     out = _fire(fire)
     assert out is not None
@@ -374,7 +347,6 @@ def stored(project: str, name: str, written: CronJobWritten) -> None:
 
 
 async def delete(engine: AsyncEngine, user: Principal, project: str, name: str) -> None:
-    """Delete the job with its fires; its runs stay."""
     async with UnitOfWork(engine) as conn:
         access, job = await _managed(conn, user, project, name, "deleting")
         await cron_store.remove(conn, job.id)

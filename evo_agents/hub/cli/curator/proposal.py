@@ -1,10 +1,4 @@
-"""``evo-agents hub curator proposal list|show|accept|reject|defer|plan``: the proposals of a project's review runs.
-
-``list`` filters by ``--state`` and ``--tier`` (each repeats), ``--lens`` and ``--run``; ``show ID`` prints one with
-its tier's reasons, its evidence, its draft plan and the change accepting it made. ``accept``, ``reject`` and
-``defer`` answer it (:class:`ProposalAnswer` builds the body), and ``plan ID`` makes an accepted proposal of a planned
-tier that has no change yet the Curator's plan.
-"""
+"""``evo-agents hub curator proposal``: the proposals of a project's review runs."""
 
 from __future__ import annotations
 
@@ -24,8 +18,6 @@ DAYS = Arg("--days", type=int, choices=range(DEFER_DAYS[0], DEFER_DAYS[1] + 1), 
 
 @dataclass(frozen=True)
 class ProposalAnswer:
-    """An answer to a proposal: its action, the note and, for defer, the days."""
-
     action: str
     note: str | None = None
     days: int | None = None
@@ -51,7 +43,6 @@ def _change_lines(change: dict) -> list[tuple[str, str]]:
 
 
 def _facts(proposal: dict) -> list[tuple[str, str]]:
-    """(label, value) of what ``proposal show`` lists under the title."""
     lines = [
         ("tier", str(proposal["tier"])),
         ("state", proposal["state"] + (f" (repeats #{proposal['duplicate_of']})" if proposal["duplicate_of"] else "")),
@@ -75,7 +66,6 @@ def _facts(proposal: dict) -> list[tuple[str, str]]:
 
 
 def proposal_lines(proposal: dict) -> list[str]:
-    """The proposal as ``proposal show`` prints it."""
     lines = [f"Proposal #{proposal['id']} of {proposal['project']}: {proposal['title']}", *labelled(_facts(proposal))]
     lines.append("  why this tier:")
     lines += [f"    {reason}" for reason in proposal["tier_reasons"]]
@@ -143,7 +133,6 @@ class ProposalShow(HubCommand):
 
 
 def answered(ctx: HubContext, answer: ProposalAnswer) -> Result:
-    """Give ``answer`` to the proposal ``ctx.args.id`` and say where it stands now."""
     proposal = Proposals.of(ctx).answer(ctx.args.id, answer.body())
     until = f" until {when(proposal['deferred_until'])} UTC" if proposal.get("deferred_until") else ""
     said = f"Proposal #{proposal['id']} of {ctx.project} is {proposal['state']}{until}: {proposal['title']}"
@@ -181,7 +170,6 @@ class ProposalDefer(HubCommand):
 
 
 def planned_lines(change: dict, project: str) -> list[str]:
-    """What ``proposal plan`` says of the change it made."""
     if change["plan_id"]:
         return [
             f"Proposal #{change['proposal_id']} of {project} is the Curator's plan {change['plan_id']}, on "

@@ -1,20 +1,4 @@
-"""The reviews of single use cases of a BA document: srs_use_case_reviews.
-
-Revision ID: 0098
-Revises: 0097
-Create Date: 2026-10-22
-
-The names below are copies of ``evo_agents.hub.tables_srs`` as of this revision, never imports, so a later change to
-it takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-srs_use_case_reviews holds each approval or request for changes a writer gave one use case of a version in review (plan
-srs-use-case-review): the version it was given on, the item (the use case's identity across versions), the reviewer, the
-role it counts for, the decision and a note. A later review of the same reviewer on the same use case replaces the
-earlier one when the reviews are counted, and the earlier one stays: no uniqueness here. Which reviews count for a
-later version is decided when they are read (``evo_agents.core_plugins.srs.use_case_reviews``), never stored.
-
-Going back drops the table.
-"""
+"""The reviews of single use cases of a BA document: srs_use_case_reviews."""
 
 import sqlalchemy as sa
 from alembic import op

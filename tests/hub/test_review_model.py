@@ -1,6 +1,3 @@
-"""The model of the Curator's review, without a database: the tier rules (``evo_agents.hub.tiers``), the lenses, the
-evidence, the causes the night's figures name and the prompt of a review run (``evo_agents.hub.curator.review``)."""
-
 import json
 import re
 import typing
@@ -19,9 +16,6 @@ LABELED = Path(__file__).parent / "fixtures" / "corrections.jsonl"
 PROTECTED = ["curator.yaml", ".github/workflows/**", "evo-agents:evo_agents/hub/tiers.py"]
 
 
-# The tier rules
-
-
 def test_a_change_kind_is_a_key_of_the_tier_rules():
     assert typing.get_args(tiers.ChangeKind) == tuple(tiers.CHANGE_KINDS)
 
@@ -36,7 +30,7 @@ def test_a_lens_is_a_key_of_the_lenses():
         ("docs", [("evo-agents", "docs/hub.md")], 0),
         ("docs", [("evo-agents", "README.md"), ("evo-agents", "tests/hub/test_x.py")], 0),
         ("test_add", [("evo-agents", "tests/hub/test_new.py")], 0),
-        ("docs", [("evo-agents", "evo_agents/hub/runs/core.py")], 1),  # code raises a doc change
+        ("docs", [("evo-agents", "evo_agents/hub/runs/core.py")], 1),
         ("memory", [], 0),
         ("fix", [("evo-agents", "evo_agents/hub/runs/core.py")], 1),
         ("fix", [("evo-agents", "evo_agents/hub/migrations/versions/0099_x.py")], 2),
@@ -44,11 +38,11 @@ def test_a_lens_is_a_key_of_the_lenses():
         ("feature", [("evo-agents", "docs/x.md")], 2),
         ("global_config", [], 2),
         ("docs", [("evo-agents", "curator.yaml")], 3),
-        ("docs", [("other", "curator.yaml")], 3),  # a glob without a repo protects every repo
+        ("docs", [("other", "curator.yaml")], 3),
         ("fix", [("evo-agents", ".github/workflows/ci.yml")], 3),
         ("fix", [("evo-agents", ".github/workflows/nested/deeper.yml")], 3),
         ("fix", [("evo-agents", "evo_agents/hub/tiers.py")], 3),
-        ("fix", [("other", "evo_agents/hub/tiers.py")], 1),  # repo:glob protects that repo alone
+        ("fix", [("other", "evo_agents/hub/tiers.py")], 1),
         ("fix", [("evo-agents", "conftest.py")], 3),
         ("fix", [("evo-agents", "tests/hub/conftest.py")], 3),
         ("fix", [("evo-agents", "plans/active/x.yaml")], 3),
@@ -89,7 +83,7 @@ def test_a_path_the_knowledge_graph_says_a_change_reaches_counts_when_it_is_prot
     assert plain.tier == 1
     target = ("evo-agents", "evo_agents/hub/tiers.py")
     reached = tiers.tier_of("fix", paths, PROTECTED, impacted=[target])
-    assert reached.tier == 2  # before the pull request's diff: at least tier 2, no more
+    assert reached.tier == 2
     assert "reaches evo-agents:evo_agents/hub/tiers.py in the knowledge graph" in reached.reasons[-1]
     broken = tiers.tier_of(
         "fix", paths, PROTECTED, impacted=[target], api={target: ["evo_agents.hub.curator.review.LENSES"]}
@@ -153,9 +147,6 @@ def test_a_proposal_like_a_rejected_one_is_dropped_unless_its_evidence_doubles()
     assert tiers.REJECTED_DAYS == 30 and tiers.EVIDENCE_FACTOR == 2
     assert tiers.drops(1, 1) and tiers.drops(3, 2) and tiers.drops(1, 0)
     assert not tiers.drops(2, 1) and not tiers.drops(4, 2)
-
-
-# Lenses, evidence and causes
 
 
 def test_the_lenses_of_the_nights_take_turns_and_each_comes_round():
@@ -290,8 +281,6 @@ def test_the_runs_that_failed_are_named_by_cause(error, state, cause):
     assert review.failure_cause(error, state) == cause
 
 
-# The errors of runs #9 and #16 of evo-agents, as their workers ended them: git without a credential to give, and a push
-# the remote refused because its branch had moved on (git's hint, folded on one line as the worker folds it).
 RUN_9 = (
     "git fetch in /home/evo/github/evo-agents-harness failed: git fetch failed (128): fatal: could not read Username "
     "for 'https://github.com': terminal prompts disabled"
@@ -366,21 +355,16 @@ def test_a_correction_of_the_person_is_told_from_a_request():
 
 
 def test_correction_detector_on_labeled_set():
-    """Criterion a5: recall and precision of at least 0.8 on a labelled set of at least 60 turns of people, Vietnamese
-    and English, with and without diacritics, at least 30 of them corrections; fictional names only."""
     rows = [json.loads(line) for line in LABELED.read_text(encoding="utf-8").splitlines() if line.strip()]
     corrections = [row for row in rows if row["correction"]]
     assert len(rows) >= 60 and len(corrections) >= 30
     folded = [row for row in rows if corrections_model.fold(row["text"]) == row["text"].lower()]
-    assert any(not row["text"].isascii() for row in rows) and len(folded) >= 20  # with and without diacritics
+    assert any(not row["text"].isascii() for row in rows) and len(folded) >= 20
     found = [row for row in rows if review.is_correction(row["text"])]
     hits = sum(row["correction"] for row in found)
     recall, precision = hits / len(corrections), hits / len(found)
     assert recall >= 0.8 and precision >= 0.8, (recall, precision)
     assert corrections_model.fold("  Đừng   SỬA ") == "dung sua"
-
-
-# The prompt
 
 
 FIGURES = {
@@ -423,7 +407,7 @@ def test_the_commands_the_prompt_of_a_review_run_names_are_in_the_contract():
         "playbook add",
         "playbook helpful",
         "playbook retire",
-    }  # harmful is named beside helpful, in the same sentence
+    }
     assert {text: check_command(commands(), text) for text in found} == {text: [] for text in found}
 
 
@@ -434,8 +418,6 @@ def test_a_prompt_with_figures_too_long_for_it_is_cut():
 
 
 def test_the_review_prompt_says_which_tier_of_the_skill_figures_has_data():
-    """Through tool_errors and skills_memory the Reviewer reads the skill figures in three tiers: called, snags, work
-    done; the prompt names the tiers that have no data instead of letting a zero read as a measure."""
     empty = review.skill_tiers({"sessions": {"digests": 3, "with_skills": 0}})
     assert [line.split(":")[0] for line in empty] == ["- Called", "- Snags", "- Work done"]
     assert all("no data" in line for line in empty)

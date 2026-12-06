@@ -7,11 +7,6 @@ import { notify, notifyFailure } from "@/components/feedback/toast";
 import { browserApi } from "@/lib/api/browser";
 import { type NotificationSettings, type NotificationSettingsIn, notificationKeys, putNotificationSettings } from "@/lib/notification-queries";
 
-/**
- * A change of the member's notification settings that applies as soon as it is made (a switch, a tier): the hub's
- * answer replaces the settings the page holds, and a toast says what changed or why the hub refused it. While it is
- * on its way, `pending` names what it sets, so the control shows the value it is sending.
- */
 export function useSettingsWrite<V>({
   body,
   saved,

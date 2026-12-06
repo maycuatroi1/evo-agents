@@ -1,14 +1,4 @@
-"""A review run (kind ``review``, ``ReviewRun``): the Curator's Reviewer of one night of a project.
-
-Its worktrees are detached at the commit origin's default branch has (``RunDirectory.prepare_detached``), the worker
-counts the open items of reports and the learned skills waiting for review in them (``figures``) into
-``.evo-run/worktree-figures.json``, the agent records findings and proposals with ``evo-agents worker
-finding|propose``, and the run ends done with the agent's summary: nothing is committed or pushed
-(``gitops.check_push`` refuses a review run), and the run's GitHub token reads only. A review run asks no decision and
-never parks: a park means the hub no longer holds it for this worker. A review with no repo (a KG run of a project fed
-by uploads alone) takes its leases too, though it has no origin to check: its model login may be one of them (the
-shared KG pool's owner's, ``evo_agents.hub.server.credentials.service.share_leases.kg_pool_logins``).
-"""
+"""A review run (kind ``review``): the Curator's Reviewer of one night of a project."""
 
 from __future__ import annotations
 
@@ -29,17 +19,13 @@ from evo_agents.worker.runner.kind import RunKind
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-WORKTREE_FIGURES = "worktree-figures.json"  # in .evo-run/ of a review run's directory
+WORKTREE_FIGURES = "worktree-figures.json"
 
 
 class ReviewRun(RunKind):
-    """A review run: a worktree of each of its repos (none for the KG init of a project with no repo), detached at the commit origin's default branch has, the agent
-    reading in their directory and writing findings and proposals through ``evo-agents worker finding|propose``, and
-    nothing committed or pushed at its end."""
-
     traits = run_kinds.KINDS["review"]
     chat = False
-    uploads_diff = False  # it changes nothing
+    uploads_diff = False
 
     def __init__(self, run: Run):
         self.run = run
@@ -59,9 +45,9 @@ class ReviewRun(RunKind):
         cls = run.agent.runtime_class()
         run.agent.check_interactive(cls)
         names = [entry.get("repo") for entry in repos]
-        await access.take_credentials(run, names)  # with no repo too: a KG run's model login is a lease of it
+        await access.take_credentials(run, names)
         run.check()
-        if names:  # with none, the KG run of a project fed by uploads alone: the agent reads the hub's graph only
+        if names:
             await access.check(run, names, path=access.run_path(run))
             run.check()
         await self.directory.prepare_detached(repos)
@@ -75,8 +61,6 @@ class ReviewRun(RunKind):
         await run.reports.end("done", summary=run.summary, usage=run.outcome.usage if run.outcome else None)
 
     async def count_figures(self) -> None:
-        """Count what lives in the worktrees' files (``figures.scan``) into .evo-run/worktree-figures.json, and say
-        how much in the run's log."""
         run = self.run
         worktrees = {name: workspace.worktree for name, workspace in self.directory.workspaces.items()}
         try:
@@ -95,8 +79,6 @@ class ReviewRun(RunKind):
         )
 
     def prompt(self) -> str:
-        """The run's prompt, with where each repo's worktree is when a folder is not named as its repo, and the file
-        of the worktrees' figures."""
         prompt = self.run.spec.get("prompt") or ""
         moved = self.directory.moved()
         extra = [

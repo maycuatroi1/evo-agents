@@ -5,12 +5,6 @@ import { csrfHeaders } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * The hub's own settings as hub admins change them (evo_agents.hub.server.hub_admin.service.settings): the branding and the layers
- * of features, the hub's and each project's. Each is a layer of fields with versions; a write sets and unsets fields
- * and makes the next version, a rollback copies an older one, and `if_version` turns a change made meanwhile into a
- * 409 rather than writing over it.
- */
 type Schemas = components["schemas"];
 export type SettingsLayer = Schemas["SettingsLayer"];
 export type SettingsWrite = Schemas["SettingsWrite"];
@@ -36,7 +30,6 @@ export const brandingVersionsQuery = (api: ApiSource) =>
     queryFn: ({ signal }) => call(api().GET("/v1/admin/branding/versions", { signal })),
   });
 
-/** The hub's own layer of features (`project` null) or a project's. */
 export const featureLayerQuery = (api: ApiSource, project: string | null) =>
   queryOptions({
     queryKey: hubSettingsKeys.features(project),

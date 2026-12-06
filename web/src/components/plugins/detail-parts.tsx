@@ -9,7 +9,6 @@ import { When } from "@/components/data/when";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Plugin } from "@/lib/plugin-queries";
 
-/** The extension points a manifest may contribute to, in the order the pages name them (docs/plugins.md). */
 const POINTS = [
   "pages",
   "routes",
@@ -25,7 +24,6 @@ const POINTS = [
   "kg_connectors",
 ] as const;
 
-/** One fact of a description list: its label and its value, side by side from `sm`. */
 export function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
@@ -35,7 +33,6 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-/** What a plugin adds, a tag per extension point with how many: "2 routes", "1 page". */
 export function ContributionTags({ contributes }: { contributes: Record<string, unknown[]> | undefined }) {
   const t = useTranslations("plugins.points");
   const found = POINTS.filter((point) => (contributes?.[point]?.length ?? 0) > 0);
@@ -51,7 +48,6 @@ export function ContributionTags({ contributes }: { contributes: Record<string, 
   );
 }
 
-/** Who installed the plugin and when, when it came to the store, and when the hub turned it off. */
 export function DetailCard({ plugin }: { plugin: Plugin }) {
   const t = useTranslations("plugins.detail");
   return (

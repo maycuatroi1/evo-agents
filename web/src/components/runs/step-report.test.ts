@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { parseStepReport, shellLines } from "./step-report";
 import { holdsStepReport } from "./step-report-start";
 
-// The shape of run #46's step 1 report, cut down.
 const REPORT = [
   "step: 1",
   "result: pass",

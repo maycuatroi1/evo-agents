@@ -1,15 +1,3 @@
-"""Provider accounts: a member's and an agent's API keys of model providers (``evo_agents.hub.server.accounts.service.provider_accounts``
-and ``agent_provider_accounts``), plan model-providers, criterion a2.
-
-A member adds, edits, rotates the key of, pauses, resumes and deletes one through the API and the CLI; the key is
-sealed under the owner, name and kind provider and never comes back in a route, a log record, an audit row or an
-error; an edit needs no key, a new key keeps the id; an env secret of the member serves as the key, copied and sealed
-again while it stays and is still an account; Test connection and Fetch models call the endpoint with the key from
-the hub, pinned to the address it checked, and answer the model count and a sanitized error; only public https base
-URLs are kept and called, checked when written and again at the call; /v1/secrets neither lists, writes nor deletes a
-provider account; a share of one is of class api_key; an agent's provider accounts are written by a project admin.
-The endpoint is httpx.MockTransport and the resolver a dict, both set on the app's state."""
-
 import io
 import logging
 import secrets
@@ -54,14 +42,10 @@ MODELS = {"data": [{"id": "openai/gpt-x"}, {"id": "anthropic/claude-y"}, {"id": 
 
 
 def sample(prefix: str = "sk-or-v1-") -> str:
-    """A key drawn for this test, so that finding it anywhere cannot be a coincidence."""
     return prefix + secrets.token_hex(16)
 
 
 class Endpoint:
-    """The provider's API as the hub reaches it: GET /models answers the models to ``good`` and 401 to any other key,
-    echoing the key it got, as some providers do."""
-
     def __init__(self) -> None:
         self.good: set[str] = set()
         self.seen: list[httpx.Request] = []
@@ -102,7 +86,6 @@ def client(hub_db, tmp_path, github, endpoint):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The members of ``tests.hub.test_runs``, the owner an admin of the project, and the agent @auditor."""
     headers = members(client, github)
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=headers["admin"])
     assert granted.status_code == 200, granted.text
@@ -130,7 +113,6 @@ def written(client, headers, name: str, body: dict) -> dict:
 
 
 def stored(db, name: str) -> tuple:
-    """(id, owner_id, profile_id, kind, sealed, nonce, key_id, deleted_at) of the secret ``name``, newest first."""
     s = tables.secrets
     query = select(s.c.id, s.c.owner_id, s.c.profile_id, s.c.kind, s.c.sealed, s.c.nonce, s.c.key_id, s.c.deleted_at)
     return sql(db, query.where(s.c.name == name).order_by(s.c.id.desc()))[0]
@@ -147,7 +129,6 @@ def audit_rows(db) -> list[tuple]:
 
 
 def nowhere(client, db, headers, caplog, *values: str) -> None:
-    """None of ``values`` in an answer of the reading routes, a log record, the audit or a table but sealed."""
     answers = [client.get(path(), headers=headers).text, client.get("/v1/secrets", headers=headers).text]
     dump = table_dump(db)
     for value in values:
@@ -155,9 +136,6 @@ def nowhere(client, db, headers, caplog, *values: str) -> None:
         assert value not in caplog.text
         assert value not in str(audit_rows(db))
         assert value not in dump
-
-
-# The member's routes
 
 
 def test_provider_account_is_added_edited_rotated_paused_resumed_and_deleted_without_its_key_shown(
@@ -179,12 +157,10 @@ def test_provider_account_is_added_edited_rotated_paused_resumed_and_deleted_wit
     row = stored(hub_db, "openrouter-main")
     secret_id, owner_id = row[0], row[1]
     assert row[3] == "provider" and opened(row, secret_aad(owner_id, "openrouter-main", "provider")) == key
-    # the call went to the address checked, with the host name in Host and in TLS
     (seen,) = endpoint.seen
     assert seen.url.host == PUBLIC and seen.headers["host"] == "openrouter.ai"
     assert seen.extensions["sni_hostname"] == "openrouter.ai"
 
-    # an edit needs no key: the key and the id stay
     changed = client.patch(
         path("openrouter-main"), json={"models": ["x/y"], "weight": 3, "priority": 2}, headers=hub["owner"]
     )
@@ -192,7 +168,6 @@ def test_provider_account_is_added_edited_rotated_paused_resumed_and_deleted_wit
     assert (changed.json()["models"], changed.json()["weight"], changed.json()["priority"]) == (["x/y"], 3, 2)
     assert stored(hub_db, "openrouter-main")[:7] == row[:7]
 
-    # a key change keeps the id, so weight and priority go on
     rotated_answer = client.patch(path("openrouter-main"), json={"value": rotated}, headers=hub["owner"])
     assert rotated_answer.status_code == 200, rotated_answer.text
     assert (rotated_answer.json()["weight"], rotated_answer.json()["priority"]) == (3, 2)
@@ -235,12 +210,11 @@ def test_provider_account_takes_its_key_from_an_env_secret_that_stays_and_still_
     assert opened(copy, secret_aad(copy[1], "glm-main", "provider")) == key
     assert opened(original, secret_aad(original[1], "zhipu-glm", "env")) == key and original[7] is None
     names = [s["name"] for s in client.get("/v1/secrets", headers=hub["owner"]).json()]
-    assert "zhipu-glm" in names and "glm-main" not in names  # the provider account is not a secret of these routes
+    assert "zhipu-glm" in names and "glm-main" not in names
     accounts = client.get("/v1/accounts", headers=hub["owner"])
     listed = {a["name"]: (a["env_var"], a["gateway"] is not None) for a in accounts.json()}
-    assert accounts.status_code == 200  # the env secret stays an account; the copy is a provider's
+    assert accounts.status_code == 200
     assert (listed["zhipu-glm"], listed["glm-main"]) == (("ZHIPU_API_KEY", False), ("gateway:glm", True))
-    # another member's secret, or a missing one, is not found; both or neither key is 422
     assert client.put(path("x"), json=account(from_secret="zhipu-glm"), headers=hub["other"]).status_code == 404
     both = client.put(path("x"), json=account(sample(), from_secret="zhipu-glm"), headers=hub["owner"])
     assert both.status_code == 422
@@ -339,7 +313,6 @@ def test_provider_account_probe_answers_the_model_count_and_a_sanitized_error(cl
     assert wrong not in bad.text and bad.json()["error"].startswith("HTTP 401")
     refused = client.put(path("w"), json=account(wrong, models_from="endpoint"), headers=hub["owner"])
     assert refused.status_code == 422 and wrong not in refused.text
-    # an endpoint without GET /models gets the smallest request of its format with the model named
     endpoint.models_path = False
     written(client, hub["owner"], "nolist", account(key, models=["m-1"]))
     tried = client.post(path("nolist", "/probe"), json={}, headers=hub["owner"])
@@ -379,9 +352,6 @@ def test_provider_account_base_url_rules_without_the_network():
     assert public_endpoint.host_refusal("api.openai.com") is None
 
 
-# An agent's provider accounts
-
-
 def test_agent_provider_account_is_written_by_a_project_admin_and_sealed_for_its_profile(client, hub, hub_db):
     box = add_worker(client, hub["owner"], "box")
     base = f"/v1/projects/{PROJECT}/agents/auditor/provider-accounts"
@@ -410,13 +380,9 @@ def test_agent_provider_account_is_written_by_a_project_admin_and_sealed_for_its
     assert stored(hub_db, "or")[7] is not None and client.get(base, headers=hub["owner"]).json() == []
 
 
-# The command line
-
-
 def test_provider_account_cli_adds_lists_sets_pauses_and_deletes_without_printing_the_key(
     client, hub, hub_db, tmp_path, monkeypatch, capsys
 ):
-    """The CLI against the app in this process: ``Hub`` calls go through the TestClient's transport."""
     from evo_agents.hub import client as hub_client
 
     home = write_credentials(tmp_path / "owner", "https://hub.test", OWNER, hub["owner"]["Authorization"][7:])

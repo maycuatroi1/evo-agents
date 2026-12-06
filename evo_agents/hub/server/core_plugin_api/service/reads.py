@@ -1,8 +1,4 @@
-"""The hub's data as a core plugin reads it (API 1.3): members, runs, grants, plans and their steps, decisions,
-signals, goals, canvas claims, tasks and SRS. Each read names a project that enables the plugin (404 otherwise, with
-the words of ``plugin_config``) and returns frozen values, newest first where an order matters. The rows carry their
-sensitivity label: what a reader may see of them is the plugin's to check, with ``project_access`` and ``restricted``,
-as the hub's routes do. Private to ``core_plugin_api``."""
+"""The hub's data as a core plugin reads it (API 1.3), for a project that enables the plugin."""
 
 from __future__ import annotations
 
@@ -60,9 +56,6 @@ async def enabled_project(conn: AsyncConnection, plugin: Plugin, project: str) -
     return project_id
 
 
-# Members, runs, grants
-
-
 async def read_users(conn: AsyncConnection, plugin: Plugin, *, ids: Iterable[int] = (), logins: Iterable[str] = ()):
     """The members of the hub with id in ``ids`` or login in ``logins``, by id; those that do not exist are left
     out."""
@@ -108,9 +101,6 @@ async def read_grants(conn: AsyncConnection, plugin: Plugin, project: str) -> tu
     project_id = await enabled_project(conn, plugin, project)
     rows = await rows_of.grants(conn, project_id)
     return tuple(GrantRef(r.login, r.user_id, r.role, r.max_level, r.granted_at) for r in rows)
-
-
-# Plans and decisions
 
 
 def _plan(row) -> PlanRef:
@@ -194,9 +184,6 @@ async def read_decisions(
     )
 
 
-# Signals, goals, canvas claims
-
-
 async def read_signals(
     conn: AsyncConnection,
     plugin: Plugin,
@@ -266,9 +253,6 @@ async def read_claims(
     )
 
 
-# Tasks
-
-
 async def read_tasks(
     conn: AsyncConnection,
     plugin: Plugin,
@@ -316,9 +300,6 @@ async def read_task_links(
         return ()
     rows = await rows_of.task_links(conn, project_id, ids)
     return tuple(TaskLinkRef(r.task_id, r.kind, r.srs_item_id, r.plan_id, r.step_id, r.run_id, r.url) for r in rows)
-
-
-# SRS
 
 
 async def _document(conn: AsyncConnection, project_id: int, project: str, slug: str) -> int:

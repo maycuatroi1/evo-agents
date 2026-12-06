@@ -1,9 +1,3 @@
-"""The api frees the snapshot a build replaced, whatever read it (``evo_agents.hub.kg.serve.snapshots``). A load freezes the
-objects of the requests running meanwhile with the snapshot it makes (``kg_snapshots.uncollected``): a reference cycle
-among them is never collected, and one that holds a snapshot keeps the whole graph. A view of a snapshot that searched
-was such a cycle (view, its ranker, the view): the hub's api grew by a graph at each build until the host ran out of
-memory."""
-
 from __future__ import annotations
 
 import gc
@@ -23,7 +17,6 @@ BUILDS = 3
 
 
 def read_every_way(hub, query: str) -> None:
-    """The graph reads of the kg tools an agent calls, each through the api's snapshot."""
     first = tool_ok(hub, "kg_search", {"query": query})["structuredContent"]["results"][0]["id"]
     tool_ok(hub, "kg_context", {"query": query, "budget_tokens": 4000})
     tool_ok(hub, "kg_context", {"ids": [first]})
@@ -34,7 +27,7 @@ def read_every_way(hub, query: str) -> None:
 
 
 def loaded(hub, coordinator, pid: int, build_id: int) -> None:
-    for _ in range(100):  # a read that found the new build starts its load and waits a while for it
+    for _ in range(100):
         tool_ok(hub, "kg_status")
         if coordinator._held[pid].build_id == build_id:
             return
@@ -52,11 +45,11 @@ def test_the_snapshots_builds_replaced_are_freed_though_their_readers_were_froze
     coordinator = hub.client.app.state.kg_snapshots
     read_every_way(hub, "guide")
     gc.collect()
-    gc.disable()  # what a load froze no collection reaches: only reference counts free it
+    gc.disable()
     try:
         for i in range(BUILDS):
             read_every_way(hub, "guide")
-            gc.freeze()  # a load running while they read froze what they left
+            gc.freeze()
             docs.append(doc(f"release{i}", f"The release number {i}."))
             laptop.sync("docs", *docs)
             assert push(hub, laptop).ok

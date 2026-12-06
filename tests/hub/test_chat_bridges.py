@@ -1,11 +1,3 @@
-"""Sinks of kind channel (criterion a1 of the plan chat-bridges): a project's knowledge.yaml declares, per kind of
-channel of a plugin (``telegram`` say), the clearance of what of its chats may go out to a group of that channel; the
-hub stores it at register (``tests.hub.test_projects``) and ``chats.models.access.channel_allows`` reads it. Without such a
-sink for a kind, that channel gets nothing of the project's chats: it fails closed. The rule that a 1:1 private channel
-gets minimal messages (``telegram.restricted``) reads the hub sink alone, as before.
-
-The first tests need no Postgres; the last ones register projects (northwind and lumen, fake names) on the hub."""
-
 from __future__ import annotations
 
 import pytest
@@ -89,8 +81,6 @@ def test_channel_sink_reads_the_chat_level_and_leaves_the_restricted_rule_to_the
     assert other.label["level"] == "internal", "the level lowers only the projects it names"
 
 
-# On the hub
-
 if pg.DSN:
     from sqlalchemy import select
 
@@ -154,9 +144,6 @@ def test_channel_sink_absent_from_a_project_lets_none_of_its_chats_out(client, h
     assert on_hub(client, cleared) is False
 
 
-# Bridges (criterion a4): the sample core plugin northwind-chat bridges a group of Northwind Chat, which is no
-# Telegram, to a group chat of the hub, through the API alone.
-
 if pg.DSN:
     import base64
     from dataclasses import replace
@@ -188,7 +175,6 @@ def bridge_rows(db) -> list[tuple]:
 
 
 def channel_sink(db, clearance=SINK) -> None:
-    """The project's sink of kind channel ``northwind``: what of its chats may go out to a group of Northwind Chat."""
     sinks, p = tables.project_sinks, tables.projects
     ((project_id,),) = sql(db, select(p.c.id).where(p.c.name == PROJECT))
     found = sql(db, select(sinks.c.sink_id).where(sinks.c.project_id == project_id, sinks.c.sink_id == KIND))
@@ -201,8 +187,6 @@ def channel_sink(db, clearance=SINK) -> None:
 
 @pytest.fixture
 def bridged(northwind) -> SimpleNamespace:
-    """northwind's hub with a group chat of the owner and the project's agent, bridged to the group ROOM by a code
-    the owner made from a web session."""
     client, db, headers = northwind.client, northwind.db, northwind.headers
     channel_sink(db)
     chat = created(client, headers["owner"], title="Bridged", agents=[PROJECT])
@@ -222,24 +206,23 @@ def test_a_chat_admin_bridges_a_group_with_a_code_from_a_web_session_alone(north
     client, db, headers = northwind.client, northwind.db, northwind.headers
     channel_sink(db)
     chat = created(client, headers["owner"], title="Bridged", agents=[PROJECT])
-    assert bridge_code(client, chat["id"], headers["owner"]).status_code == 403  # a machine token
+    assert bridge_code(client, chat["id"], headers["owner"]).status_code == 403
     assert bridge_code(client, chat["id"], northwind.session.write, kind="matrix").status_code == 422
     alone = created(client, headers["owner"], title="No agents")
     assert bridge_code(client, alone["id"], northwind.session.write).status_code == 409
     theirs = core.web(client, db, OTHER)
-    assert bridge_code(client, chat["id"], theirs.write).status_code in (403, 404)  # not in the chat
+    assert bridge_code(client, chat["id"], theirs.write).status_code in (403, 404)
     made = bridge_code(client, chat["id"], northwind.session.write)
     assert made.status_code == 201, made.text
     code = made.json()["code"]
     assert core.said(client, text(f"/bridge {'x' * 32}", group_id=ROOM)) == "bridge_failed"
     assert core.said(client, text(f"/bridge {code}", group_id=ROOM)) == "bridged"
-    assert core.said(client, text(f"/bridge {code}", group_id="room-8")) == "bridge_failed"  # once
+    assert core.said(client, text(f"/bridge {code}", group_id="room-8")) == "bridge_failed"
     assert bridge_rows(db) == [(KIND, ROOM, None)]
     shown = client.get(f"/v1/chats/{chat['id']}", headers=headers["owner"]).json()
     assert [(b["kind"], b["external_id"], b["linked_by"]) for b in shown["bridges"]] == [(KIND, ROOM, OWNER)]
     actions = [row[0] for row in audit_rows(db, "chat")]
     assert "chat.bridge" in actions
-    # A group bridges one chat at a time.
     other = created(client, headers["owner"], title="Another", agents=[PROJECT])
     again = bridge_code(client, other["id"], northwind.session.write).json()["code"]
     assert core.said(client, text(f"/bridge {again}", group_id=ROOM)) == "refused"
@@ -249,7 +232,7 @@ def test_a_chat_admin_bridges_a_group_with_a_code_from_a_web_session_alone(north
 def test_a_bridged_groups_message_comes_in_as_the_linked_member_and_goes_back_to_no_one(bridged):
     client, fake, chat = bridged.client, bridged.fake, bridged.chat
     assert core.said(client, text("ship it", group_id=ROOM, message_id="n-1")) == "bridged_in"
-    assert core.said(client, text("ship it", group_id=ROOM, message_id="n-1")) == "bridged_in"  # idempotent
+    assert core.said(client, text("ship it", group_id=ROOM, message_id="n-1")) == "bridged_in"
     assert core.said(client, text("who am I", group_id=ROOM, user_id="u-999", message_id="n-2")) == "not_linked"
     messages = page(client, bridged.headers["owner"], chat["id"])["messages"]
     came = [m for m in messages if m["body"] == "ship it"]
@@ -267,18 +250,16 @@ def test_a_hub_message_goes_out_redacted_threaded_and_once_while_the_channel_sin
     answer = sent(client, headers["owner"], chat["id"], "token API_TOKEN=abc123secret here", reply_to=first)
     core.deliver_events(client)
     (line,) = out(fake)
-    kept = f"[secret:chat-{chat['id']}-{answer['id']}-1]"  # the value kept as the owner's secret (chat_secrets)
+    kept = f"[secret:chat-{chat['id']}-{answer['id']}-1]"
     assert line["text"] == f"{OWNER}: token API_TOKEN={kept} here" and line["reply_to"] == "n-1", line
     core.deliver_events(client)
     assert len(out(fake)) == 1, "once"
     shown = page(client, headers["owner"], chat["id"])["messages"]
     (mine,) = [item for item in shown if item["id"] == answer["id"]]
     assert mine["bridged_to"] == [{"bridge_id": bridged.bridge_id, "kind": KIND}] and mine["via"] is None
-    # A reply in the group to the message that went out threads under it on the hub.
     assert core.said(client, text("agreed", group_id=ROOM, message_id="n-3", reply_to=line["id"])) == "bridged_in"
     ((root,),) = sql(db, select(m.c.thread_root_id).where(m.c.body == "agreed"))
     assert root in (first, answer["id"])
-    # The project's channel sink lowered below the chat's level: nothing goes out (fail closed).
     channel_sink(db, {"level": "public", "location": "any"})
     sent(client, headers["owner"], chat["id"], "kept in")
     core.deliver_events(client)
@@ -295,13 +276,13 @@ def test_what_a_bridge_carries_queues_its_delivery_at_once_not_at_the_next_minut
     task = jobs.DELIVER_PLUGIN_EVENTS
     waiting = select(queued.c.task_name).where(
         queued.c.task_name == task, queued.c.queueing_lock == task, cast(queued.c.status, Text) == "todo"
-    )  # the passes a pass scheduled for later deliveries hold a lock of their own (jobs.at_lock)
+    )
     client, db, chat, headers = bridged.client, bridged.db, bridged.chat, bridged.headers
-    sql(db, delete(queued).where(queued.c.task_name == task))  # what the setup queued (a notification's channel)
+    sql(db, delete(queued).where(queued.c.task_name == task))
     assert sql(db, waiting) == []
     sent(client, headers["owner"], chat["id"], "one")
     sent(client, headers["owner"], chat["id"], "two")
-    assert len(sql(db, waiting)) == 1  # its queueing lock: one job waits, and it takes both
+    assert len(sql(db, waiting)) == 1
     core.deliver_events(client)
     assert [item["text"] for item in out(bridged.fake)][-2:] == [f"{OWNER}: one", f"{OWNER}: two"]
 
@@ -383,7 +364,6 @@ def test_a_chat_bridge_carries_out_the_files_a_member_attached_and_reads_them_un
 
         assert file_of(message_id) == png
         assert file_of(other["id"]) is None, "a file of another message"
-        # The project's channel sink lowered below the chat's level: neither the message nor its file goes out.
         channel_sink(db, {"level": "public", "location": "any"})
         assert file_of(message_id) is None
         assert core.on_hub(client, read) is None
@@ -401,7 +381,6 @@ def test_a_bridge_unlinks_from_the_cli_the_group_and_a_hub_admin(bridged):
     assert bridge_rows(db) == [(KIND, ROOM, "cli")]
     assert core.said(client, text("/unbridge", group_id=ROOM)) == "not_bridged"
     assert core.said(client, text("after", group_id=ROOM, message_id="n-9")) != "bridged_in"
-    # Bridged again, the group takes it off; bridged a third time, a hub admin does.
     for via in ("bot", "admin"):
         made = bridge_code(client, chat["id"], bridged.session.write).json()["code"]
         assert core.said(client, text(f"/bridge {made}", group_id=ROOM)) == "bridged"
@@ -418,7 +397,7 @@ def test_a_bridge_unlinks_from_the_cli_the_group_and_a_hub_admin(bridged):
     assert [row[2] for row in bridge_rows(db)] == ["cli", "bot", "admin"]
     a = tables.audit
     unbridged = sql(db, select(a.c.target).where(a.c.action == "chat.unbridge").order_by(a.c.id))
-    unbridged = [target for (target,) in unbridged]  # the group's own unlink names no actor
+    unbridged = [target for (target,) in unbridged]
     assert [target.rsplit(" ", 1)[1] for target in unbridged] == ["via=cli", "via=bot", "via=admin"]
 
 
@@ -430,7 +409,7 @@ def test_a_chat_admin_pauses_a_bridge_and_bounds_its_bot_turns_and_a_paused_brid
     assert client.patch(path, json={"bot_turns": 1001}, headers=headers["owner"]).status_code == 422
     assert client.patch(path, json={"state": "stopped"}, headers=headers["owner"]).status_code == 422
     theirs = client.patch(path, json={"state": "paused"}, headers=headers["other"])
-    assert theirs.status_code in (403, 404), theirs.text  # not in the chat
+    assert theirs.status_code in (403, 404), theirs.text
     paused = client.patch(path, json={"state": "paused", "bot_turns": 7}, headers=headers["owner"])
     assert paused.status_code == 200, paused.text
     ((shown,),) = [paused.json()["bridges"]]
@@ -439,9 +418,8 @@ def test_a_chat_admin_pauses_a_bridge_and_bounds_its_bot_turns_and_a_paused_brid
     assert sql(db, select(b.c.state["bot_turns"].as_integer(), b.c.paused_by.is_not(None))) == [(7, True)]
     sent(client, headers["owner"], chat["id"], "held back")
     core.deliver_events(client)
-    assert [item["text"] for item in out(bridged.fake)] == []  # paused: nothing goes out
-    assert core.said(client, text("still in", group_id=ROOM, message_id="n-1")) == "bridged_in"  # comes in
-    # The same change again changes nothing and is not audited; active again, what is sent goes out.
+    assert [item["text"] for item in out(bridged.fake)] == []
+    assert core.said(client, text("still in", group_id=ROOM, message_id="n-1")) == "bridged_in"
     assert client.patch(path, json={"state": "paused", "bot_turns": 7}, headers=headers["owner"]).status_code == 200
     active = client.patch(path, json={"state": "active", "bot_turns": 0}, headers=headers["owner"])
     assert active.status_code == 200 and active.json()["bridges"][0]["state"] == "active", active.text
@@ -540,9 +518,6 @@ def test_hub_chat_bridge_pauses_a_bridge_and_sets_its_bot_turns(bridged, monkeyp
 
 @on_pg
 def test_a_guest_of_a_bridged_group_comes_in_as_data_and_hands_no_one_work(bridged):
-    """bridge_guest (API 1.8): a sender who linked no account comes in by the name the plugin gives, threaded under the
-    agent's message it answers, yet mentions, hands work and notifies no one; once per group id, out to the chat's
-    other bridges but not back to its own group, and marked as data for a chat run."""
     from sqlalchemy import func
 
     from evo_agents.hub import chat_runs as rules
@@ -559,7 +534,7 @@ def test_a_guest_of_a_bridged_group_comes_in_as_data_and_hands_no_one_work(bridg
     made = bridge_code(client, chat["id"], bridged.session.write)
     assert core.said(client, text(f"/bridge {made.json()['code']}", group_id="room-8")) == "bridged"
 
-    async def answered(conn):  # the agent's message, gone out to the group as n-9
+    async def answered(conn):
         message_id, _ = await insert_message(
             conn, await hub_access(conn, chat["id"]), "done", thread_root_id=None, author_profile_id=profile_id
         )
@@ -567,7 +542,7 @@ def test_a_guest_of_a_bridged_group_comes_in_as_data_and_hands_no_one_work(bridg
         return message_id
 
     agents = core.on_hub(client, answered)
-    chat_worker(client, headers["owner"], "studio", pool=handle)  # a mention would make a run on it
+    chat_worker(client, headers["owner"], "studio", pool=handle)
     plugin = api.plugin("northwind_chat.server")
     counted = (
         select(func.count()).select_from(r).where(r.c.chat_id == chat["id"]),
@@ -600,7 +575,6 @@ def test_a_guest_of_a_bridged_group_comes_in_as_data_and_hands_no_one_work(bridg
     core.deliver_events(client)
     assert f"Ana Vale: @{handle} redo it" in [item["text"] for item in fake.to("room-8", EVERYONE)]
     assert f"@{handle} redo it" not in " ".join(item["text"] for item in out(fake)), "no echo to its own group"
-    # A person's mention starts a run; its snapshot quotes the guest as data, and its rules say what that means.
     sent(client, headers["owner"], chat["id"], f"@{handle} what does Ana Vale need?", reply_to=agents)
     ((run_id,),) = sql(db, select(r.c.id).where(r.c.chat_id == chat["id"]))
 

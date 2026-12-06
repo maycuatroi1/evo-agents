@@ -1,10 +1,3 @@
-"""``evo-agents hub task list|show|create|edit|import`` (``evo_agents.hub.cli.task``), as members run them against a
-hub that serves the core plugin tasks: the commands and their ``--json`` keys are in the contract (seam hub-cli-v1),
-a task is created with its people and links, shown with the status of its plan step, changed, and evo-tasks/1 JSON
-imports after a dry run (criterion a3 of plan srs-tasks-plugins).
-
-The parsing runs without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import io
@@ -73,8 +66,6 @@ if pg.DSN:
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github):
-    """The hub under uvicorn, its project with plugins tasks and srs enabled, the sample SRS and the plan rollout,
-    alice and bao writers, owner its admin, and a home signed in for each."""
     app = create_app(live.hub_config(hub_db, tmp_path, github))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as client:
         admin = live.bearer(live.sign_in(client, github, live.ADMIN, 302)["token"])
@@ -168,7 +159,7 @@ def test_hub_task_cli_blocks_and_unblocks_a_task_on_a_task_a_member_or_a_text(hu
     on_text = as_json(
         task(hub, monkeypatch, capsys, "alice", "block", "T-1", "--waiting-on", "the bank", *reason, "--json")
     )
-    assert (on_text["waiting_kind"], on_text["waiting_on"]) == ("text", "the bank")  # nobody of that login or ref
+    assert (on_text["waiting_kind"], on_text["waiting_on"]) == ("text", "the bank")
     forced = task(
         hub, monkeypatch, capsys, "alice", "block", "T-1", "--waiting-on", "alice", "--text", *reason, "--json"
     )

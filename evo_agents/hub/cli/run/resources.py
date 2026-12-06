@@ -1,14 +1,4 @@
-"""The routes of the hub ``evo-agents hub run`` asks, one gateway each (``evo_agents.hub.cli.base.ProjectResource``).
-
-- :class:`Runs`: GET and POST /v1/projects/{p}/runs, and every route below a run (its events and stream, chat,
-  leases, candidates, outputs, messages, access, priority and the owner's controls).
-- :class:`PlanRuns` and :class:`AuthorRuns`: POST /v1/projects/{p}/plan-runs and /v1/projects/{p}/author-runs.
-- :class:`SystemDispatch`: POST /v1/projects/{p}/plans/{id}/system-dispatch, a plan handed to an agent system.
-- :class:`Decisions`: the open decisions of the project, as ``hub run watch`` looks at them.
-
-A query that repeats a key (``state``, ``kind``, ``source``) is given as pairs, in the order the hub gets them.
-Standard library only, like the rest of the client.
-"""
+"""The gateways to the hub's run routes for ``evo-agents hub run``."""
 
 from __future__ import annotations
 
@@ -20,17 +10,13 @@ from evo_agents.hub.cli.base import ProjectResource
 
 
 class Runs(ProjectResource):
-    """The runs of a project and the routes below one run."""
-
     collection = "runs"
 
     def path_with(self, *parts: Any, pairs: Iterable[tuple[str, Any]] = ()) -> str:
-        """The path of ``parts`` with a query of ``pairs``, a key given as often as it comes."""
         query = urlencode(list(pairs))
         return self.path(*parts) + (f"?{query}" if query else "")
 
     def read(self, *parts: Any, pairs: Iterable[tuple[str, Any]] = ()) -> Any:
-        """GET the path of ``parts`` with a query of ``pairs``."""
         return self.hub.call("GET", self.path_with(*parts, pairs=pairs))
 
     def list(self, pairs: Iterable[tuple[str, Any]]) -> dict:
@@ -46,7 +32,6 @@ class Runs(ProjectResource):
         return self.read(run_id, "events", pairs=pairs)
 
     def stream_path(self, run_id: int, after: int | None = None) -> str:
-        """The path of the run's server-sent events, from after event ``after`` when given."""
         return self.path(run_id, "stream", after=after)
 
     def chat(self, run_id: int) -> dict:
@@ -77,13 +62,10 @@ class Runs(ProjectResource):
         return self.call("POST", run_id, "profile", body={"profile": handle})
 
     def control(self, run_id: int, action: str, body: dict | None = None) -> dict:
-        """One of the owner's controls: cancel, approve, takeover, handback, rerun or finish."""
         return self.call("POST", run_id, action, body=body)
 
 
 class PlanRuns(ProjectResource):
-    """POST /v1/projects/{p}/plan-runs: one run that does every step of a plan not done yet."""
-
     collection = "plan-runs"
 
     def queue(self, body: dict) -> dict:
@@ -91,8 +73,6 @@ class PlanRuns(ProjectResource):
 
 
 class AuthorRuns(ProjectResource):
-    """POST /v1/projects/{p}/author-runs: a plan written, or revised, from a request."""
-
     collection = "author-runs"
 
     def queue(self, body: dict) -> dict:
@@ -100,8 +80,6 @@ class AuthorRuns(ProjectResource):
 
 
 class SystemDispatch(ProjectResource):
-    """POST /v1/projects/{p}/plans/{id}/system-dispatch: a plan handed to the entry agent of an agent system."""
-
     collection = "plans"
 
     def hand(self, plan_id: str, system: str) -> dict:
@@ -109,8 +87,6 @@ class SystemDispatch(ProjectResource):
 
 
 class Decisions(ProjectResource):
-    """GET /v1/projects/{p}/decisions, as ``hub run watch`` reads it."""
-
     collection = "decisions"
 
     def open(self, limit: int) -> dict:

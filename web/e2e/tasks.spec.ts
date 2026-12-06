@@ -20,14 +20,6 @@ import {
 } from "./support/tasks";
 import { toast } from "./support/toast";
 
-/**
- * Criterion a6 of plan srs-tasks-plugins in the browser, against the real API: a project that enabled the core plugin
- * tasks has Tasks in its menu, the board of a sprint by status, the backlog by sprint and the visitor's own tasks; a
- * writer moves and assigns a task from the board (its menus, or dragging it), plans and closes sprints, and reads and
- * changes a task whole with its links to a use case, a plan step, a run and a pull request; an SRS use case's page
- * creates a task linked to it; JSON imports after the hub's dry run; a reader only reads; a project that has not
- * enabled it has no menu item, and its pages and API answer 404.
- */
 test.skip(isDeployed, "enables plugins and seeds tasks through the local stack");
 
 function main(page: Page) {
@@ -65,7 +57,6 @@ test("a writer starts a sprint, adds a task from its board, then moves it by its
   await new HubAdmin().grant(project, bao.login, "writer", "internal");
   await enableTasks(me, project);
 
-  // A sprint, started at once from the backlog's dialog.
   await page.goto(tasksPath(project, "backlog"));
   await main(page).getByTestId("sprint-new").click();
   const dialog = page.getByTestId("sprint-dialog");
@@ -78,7 +69,6 @@ test("a writer starts a sprint, adds a task from its board, then moves it by its
   await expect(main(page).getByTestId("backlog-sprint").first()).toContainText("Sprint 7");
   await expect(main(page).getByTestId("backlog-sprint").first().getByTestId("sprint-state")).toHaveText("Active");
 
-  // The board opens on it; a new task from there joins it.
   await main(page).getByTestId("tasks-tab-board").click();
   await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("Sprint 7");
   await main(page).getByTestId("tasks-new").click();
@@ -90,7 +80,6 @@ test("a writer starts a sprint, adds a task from its board, then moves it by its
   await expect(page).toHaveURL(taskPath(project, "T-1"));
   await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("Cancel an order before it is packed");
 
-  // Its menus on the board move it and assign it, at once and for the hub.
   await page.goto(tasksPath(project));
   await expect(boardColumn(page, "backlog").getByTestId("task-card")).toHaveCount(1);
   await taskCard(page, "T-1").getByTestId("task-status-select").selectOption("in_progress");
@@ -101,7 +90,6 @@ test("a writer starts a sprint, adds a task from its board, then moves it by its
   const held = await taskOf(me, project, "T-1");
   expect([held.status, held.assignees]).toEqual(["in_progress", [bao.login]]);
 
-  // Dragging a card to another column moves it too.
   await createTaskByApi(me, project, { title: "Test cases for the cancel window", status: "todo", sprint: "Sprint 7", priority: "high", assignees: [me.login] });
   await page.reload();
   await taskCard(page, "T-2").dragTo(boardColumn(page, "in_review"));
@@ -109,7 +97,6 @@ test("a writer starts a sprint, adds a task from its board, then moves it by its
   await expect(boardColumn(page, "in_review").getByTestId("task-card")).toHaveAttribute("data-task", "T-2");
   expect((await taskOf(me, project, "T-2")).status).toBe("in_review");
 
-  // Only mine keeps the visitor's own; My work lists them.
   await main(page).getByTestId("board-mine").click();
   await expect(main(page).getByTestId("task-card")).toHaveCount(1);
   await main(page).getByTestId("tasks-tab-mine").click();
@@ -172,7 +159,6 @@ test("a task's page links a use case, a plan step, a run and a pull request; a w
   await expect(links.getByTestId("task-links-runs")).toContainText(`#${run.id}`);
   await expect(links.getByTestId("task-links-pulls")).toContainText("example-org/api#7");
 
-  // Edit the description, add a business rule, drop the pull request, comment.
   await main(page).getByTestId("task-edit").click();
   await main(page).getByTestId("task-editor-body").fill("Customers place an order from the cart.\n\nThe cart is kept for a day.");
   await main(page).getByTestId("task-editor-save").click();
@@ -193,7 +179,6 @@ test("a task's page links a use case, a plan step, a run and a pull request; a w
   await expect(toast(page, "Comment added")).toBeVisible();
   await expect(main(page).getByTestId("task-comment")).toContainText("Is a day long enough?");
 
-  // Details change where they stand; the history says what happened.
   await main(page).getByTestId("task-priority").selectOption("high");
   await expect(toast(page, "T-1 is High now")).toBeVisible();
   await expect(main(page).getByTestId("task-head").locator("[data-priority]")).toHaveText("High");
@@ -204,7 +189,6 @@ test("a task's page links a use case, a plan step, a run and a pull request; a w
   await expect(history).toContainText("changed the description");
   await expect(history).toContainText("removed a pull request link");
 
-  // The use case opens on its page.
   await links.getByTestId("task-links-srs").getByRole("link", { name: USE_CASE.code }).click();
   await expect(page).toHaveURL(itemPath(project, USE_CASE.code));
 });
@@ -263,7 +247,6 @@ test("a writer blocks a task by hand and clears it; Blocked shows on the board, 
   await expect(line).toContainText(`set by ${me.login}`);
   await expect(main(page).getByTestId("task-head").getByTestId("task-blocked")).toBeVisible();
 
-  // A task that is not another task of the project is refused, and the form says so.
   await panel.getByTestId("task-blocker-reason-input").fill("Typo");
   await panel.getByTestId("task-blocker-value").fill("T-99");
   await panel.getByTestId("task-blocker-add").click();

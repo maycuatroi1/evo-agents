@@ -1,30 +1,4 @@
-"""The Token strategy at a run's claim (plan token-and-quota-economy, criterion a3): the hub rates the run's difficulty
-and gives it the model of the strategy before its credentials are leased (``evo_agents.hub.model.router`` has the
-rules), and keeps what it did on the run (``runs.routing``).
-
-``decide`` runs in the claim's transaction, once the run is leased, for a run of a routed kind and runtime that names no
-model and whose agent profile does not pin one, while the project's policy has routing on:
-
-- it rates the run: a step by its plan (``rate_step``), any other run by its request or chat message and the role of its
-  agent (``rate_prompt``), a chat run that works on plan steps at least as hard as the hardest of them (``with_steps``:
-  the coordinator of a plan handed to a system, its open steps; an ask that names a step, that step); a free prompt
-  the rules cannot rate is left to the worker's scorer, unless ``routing.scorer`` is ``off``;
-- a run whose run before it failed on easy or medium goes one level up: the run it retries or reruns, else the last run
-  of the same step and kind (the next dispatch of the step);
-- it reads the quota of the run's subscription: the env accounts of a model the run may be leased (its agent's account
-  pool, else its dispatcher's own), the most of a weekly window left among those not paused nor cooling down, a weekly
-  budget counting as one (``accounts.service.budgets``); none live: used up;
-- it takes the strategy's model for the difficulty (``model_router.choose``) and places it: a gateway model goes through
-  the gateway when the gateway serves its prefix, the worker's daemon runs gateway runs and the run may use an account
-  of the prefix (``gateway.service.accounts``), and sets ``runs.gateway_provider``, so the run's lease is a gateway key of the
-  run (``gateway.service.leases``); a runtime's own model is Claude Code's, so a run on another runtime keeps its own model.
-  A model the run cannot take falls back to the ladder's, and a model the profile's allowlist leaves out is not taken.
-
-A run the hub leaves to the scorer gets the strategy's model of each difficulty (``choices``), the medium one leased
-first; when the worker's report names another, ``reported`` moves the run's gateway prefix to that model's, and the
-worker takes its leases again before its agent starts. ``reported`` also keeps what the hub rated in every later report
-of the run, which carries the worker's own record. ``recommend`` gives a step's difficulty and model to its handoff.
-"""
+"""The Token strategy at a run's claim: rate the run's difficulty and pick the model for it."""
 
 from __future__ import annotations
 
@@ -47,8 +21,8 @@ from evo_agents.hub.server.runs.service.views import current_plan
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.hub.tables import core as tables
 
-MAX_RATED_CHARS = 20_000  # of a request or a chat message the rules read
-USED_UP = Quota(weekly_left=0.0, five_hour_used=1.0, known=True)  # every account of the subscription paused or cooling
+MAX_RATED_CHARS = 20_000
+USED_UP = Quota(weekly_left=0.0, five_hour_used=1.0, known=True)
 
 
 def _run_query(run_id: int):
@@ -102,9 +76,6 @@ def _asker(row) -> Asker:
     )
 
 
-# Rating
-
-
 def _step_of(plan: Mapping | None, step_key: str | None) -> dict | None:
     if not isinstance(plan, Mapping) or step_key is None:
         return None
@@ -116,7 +87,6 @@ def _step_of(plan: Mapping | None, step_key: str | None) -> dict | None:
 
 
 async def _text_of(conn: AsyncConnection, row) -> str:
-    """What the rules read of a run that is not a plan's step: its chat message, else its request."""
     if row.kind == "chat" and row.chat_message_id is not None:
         m = tables.chat_messages
         found = (await conn.execute(select(m.c.body).where(m.c.id == row.chat_message_id))).scalar_one_or_none()
@@ -131,9 +101,6 @@ def _role(row) -> str | None:
 
 
 async def _steps_worked(conn: AsyncConnection, row) -> list[tuple[str, Rating]]:
-    """(key, rating) of each plan step chat run ``row`` works on (``system_traces.plan_work``): the steps its ask
-    names, or every open step of the plan handed to the system whose coordinator it is; a plan or step the hub lacks
-    counts for none."""
     found, bodies = [], {}
     for project_id, plan_id, key in await system_traces.plan_work(conn, row.id):
         if (project_id, plan_id) not in bodies:
@@ -163,8 +130,6 @@ async def _rating(conn: AsyncConnection, row, plan: Mapping | None) -> Rating:
 
 
 async def _failed_before(conn: AsyncConnection, row) -> str | None:
-    """The difficulty of the run before run ``row`` when it failed: the run it retries, reruns or goes on from, else
-    the last run of the same step and kind; None when there is none, it did not fail, or it was not rated."""
     r = tables.runs
     earlier = [run_id for run_id in (row.parent_run_id, row.resume_of_run_id) if run_id is not None]
     if earlier:
@@ -187,12 +152,7 @@ async def _failed_before(conn: AsyncConnection, row) -> str | None:
     return level if level in model_router.LEVELS else None
 
 
-# The subscription's quota
-
-
 async def native_quota(conn: AsyncConnection, owner_id: int, pooled: bool, pool_id: int | None) -> Quota:
-    """What the subscription of a run has left (see the module): the env accounts of a model of account pool
-    ``pool_id`` for a run under an agent (``pooled``), else those of member ``owner_id``."""
     s, a, m = tables.secrets, tables.accounts, tables.account_pool_members
     if pooled and pool_id is None:
         return Quota()
@@ -227,11 +187,7 @@ async def _quota_of(conn: AsyncConnection, row) -> Quota:
     return await native_quota(conn, row.dispatched_by, row.profile_id is not None, row.account_pool_id)
 
 
-# Placing the model
-
-
 async def _gateway_refusal(conn: AsyncConnection, row, model: str, agent_version: str | None) -> tuple[str | None, str]:
-    """(the gateway prefix ``model`` goes through, or None, and why not)."""
     asker = _asker(row)
     prefix = await gateway_accounts.prefix_for(conn, asker, row.runtime, model)
     if prefix is None:
@@ -245,7 +201,6 @@ async def _gateway_refusal(conn: AsyncConnection, row, model: str, agent_version
 
 
 async def _placed(conn: AsyncConnection, row, model: str | None, agent_version: str | None):
-    """(model, gateway prefix, why the model was not taken) of ``model`` for run ``row``."""
     if model is None:
         return None, None, ""
     if model_router.is_gateway_model(model):
@@ -259,8 +214,6 @@ async def _placed(conn: AsyncConnection, row, model: str | None, agent_version: 
 
 
 async def _taken(conn: AsyncConnection, row, routing: Mapping, difficulty: str, choice: Choice, agent_version):
-    """(model, prefix, branch, reason) the run takes of ``choice``: the ladder's model when the run cannot take it, and
-    no model when it can take neither or its profile does not allow it."""
     model, prefix, why = await _placed(conn, row, choice.model, agent_version)
     branch, reason = choice.branch, choice.reason
     if model is None and why and choice.branch == model_router.OVERFLOW:
@@ -276,9 +229,6 @@ async def _taken(conn: AsyncConnection, row, routing: Mapping, difficulty: str, 
     return model, prefix, branch, reason
 
 
-# The decision
-
-
 async def _agent_version(conn: AsyncConnection, worker_id: int | None) -> str | None:
     if worker_id is None:
         return None
@@ -292,14 +242,13 @@ async def _routing_of(conn: AsyncConnection, row) -> dict | None:
     if model_router.pinned_by_profile(profiles.allowed(_permissions(row), "model")):
         return None
     from evo_agents.hub.server.autonomy.service.policies import (
-        effective_policy,  # it imports the Loop, which reads runs
+        effective_policy,
     )
 
     return model_router.routing_section(await effective_policy(conn, row.project_id))
 
 
 async def _pending(conn: AsyncConnection, row, routing: Mapping, prior: str | None, quota: Quota, version) -> dict:
-    """The record of a run the worker's scorer rates: the model of each difficulty, the medium one leased first."""
     floor = model_router.escalate(prior) if prior is not None else None
     choices, prefixes = {}, {}
     for level in model_router.LEVELS:
@@ -326,8 +275,6 @@ async def _pending(conn: AsyncConnection, row, routing: Mapping, prior: str | No
 
 
 async def decide(conn: AsyncConnection, run_id: int, plan: Mapping | None) -> dict | None:
-    """Rate leased run ``run_id`` of ``plan`` (the plan's body it was dispatched at) and give it the strategy's model,
-    as the module says: the routing its claim carries, None when it is not routed or takes no model of the strategy."""
     row = (await conn.execute(_run_query(run_id))).one()
     routing = await _routing_of(conn, row)
     if routing is None:
@@ -362,8 +309,6 @@ async def decide(conn: AsyncConnection, run_id: int, plan: Mapping | None) -> di
 
 
 def claim_of(found: Mapping) -> dict | None:
-    """The routing a claim carries of the hub's record ``found``: every rung the chosen model, or the choices while the
-    scorer rates the run; None when the run takes no model of the strategy."""
     hub = {key: found.get(key) for key in ("source", "reason", "strategy", "branch", "escalated_from")}
     if found.get("pending"):
         choices = found.get("choices") or {}
@@ -377,19 +322,14 @@ def claim_of(found: Mapping) -> dict | None:
     return {"scorer": found["scorer"], "ladder": ladder, "difficulty": found["difficulty"], **hub}
 
 
-# The worker's reports
-
-
 async def reported(conn: AsyncConnection, run_id: int, routing: dict) -> dict:
-    """``routing``, as the worker of run ``run_id`` reported it, with what the hub rated kept; when the hub left the
-    rating to the scorer and the worker took another of its choices, the run's gateway prefix becomes that model's."""
     r = tables.runs
     row = (await conn.execute(select(r.c.routing).where(r.c.id == run_id))).first()
     stored = row.routing if row is not None and isinstance(row.routing, Mapping) else None
-    if stored is None or "strategy" not in stored:  # the worker's own rating, as before the hub rated runs
+    if stored is None or "strategy" not in stored:
         return routing
     merged = {**{key: value for key, value in stored.items() if key in model_router.HUB_KEYS}, **routing}
-    for key in model_router.HUB_KEYS:  # a key the worker left null keeps the hub's
+    for key in model_router.HUB_KEYS:
         if routing.get(key) is None and stored.get(key) is not None:
             merged[key] = stored[key]
     held = stored.get("choices")
@@ -398,24 +338,19 @@ async def reported(conn: AsyncConnection, run_id: int, routing: dict) -> dict:
     if stored.get("pending"):
         merged["pending"] = False
     if stored.get("pending") and model in choices.values():
-        split = gateway_runs.split(model)  # a choice of a prefix the gateway serves went through it at the claim
+        split = gateway_runs.split(model)
         merged["gateway"] = split[0] if split is not None else None
         if merged["gateway"] != stored.get("gateway"):
             await conn.execute(update(r).values(gateway_provider=merged["gateway"]).where(r.c.id == run_id))
     return {key: value for key, value in merged.items() if key not in model_router.HUB_KEYS or value is not None}
 
 
-# The handoff
-
-
 async def recommend(conn: AsyncConnection, project_id: int, owner_id: int, plan: Mapping, step_key: str) -> dict:
-    """The difficulty of step ``step_key`` of ``plan`` and the model the project's Token strategy gives it now, for
-    its handoff (``plans.handoff``): the ladder's while routing is off; the quota is member ``owner_id``'s."""
     step = _step_of(plan, step_key)
     if step is None:
         return {"difficulty": None, "recommended_model": None, "routing_reason": None}
     rating = model_router.rate_step(step, plan)
-    level = rating.difficulty or model_router.FALLBACK  # the rules rate every step
+    level = rating.difficulty or model_router.FALLBACK
     from evo_agents.hub.server.autonomy.service.policies import effective_policy
 
     policy = await effective_policy(conn, project_id)

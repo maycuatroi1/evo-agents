@@ -1,19 +1,4 @@
-"""Threads of comments anchored to a passage of an item, the people told of an answer, and @ba asked to answer.
-
-- ``anchor``: whether the passage a thread is anchored to (its ``quote``) is still in its item in a version: the item's
-  text (title, fields, steps, body) and the quote compared once Markdown marks, table bars and runs of white space are
-  left out (``plain``). ``found`` when it is, ``changed`` when the words changed or the version has no such item; a
-  thread on a whole item, a version or the document has no anchor. The web finds the passage in what it draws, the
-  hub in the Markdown, so the two agree on what a reader selected.
-- ``threads``: the threads of a document as roots with their answers, oldest first, those of an item and the items under
-  it, or those open or resolved.
-- ``told``: after a comment, the notice ``srs_comment`` to everyone in its thread (the author of each comment but an
-  agent's, and the member who resolved it), the members it names (``@login``) and the author of the item's revision (a
-  use case's, or the version's for another item), never its own author; its link opens the thread on the item.
-- ``asked``: a comment of a member that names ``@ba`` hands @ba a task run that reads the thread (``srs__read`` with
-  ``thread``) and answers it in that thread (``srs__comment`` with ``parent_id``). The run keeps the comment
-  (``ask_run_id``). An agent's comment asks nothing, and no agent resolves or reopens a thread.
-"""
+"""Threads of comments anchored to a passage of an item, the people told of an answer, and @ba asked to answer."""
 
 from __future__ import annotations
 
@@ -37,13 +22,10 @@ from evo_agents.hub.server.srs.repository.store import PLUGIN, DocumentRow
 log = logging.getLogger(__name__)
 
 FOUND, CHANGED = "found", "changed"
-NOTICE = "srs_comment"  # evo_agents.hub.runs.core.NOTICE_KINDS: a comment reached a thread the member is in
+NOTICE = "srs_comment"
 ASKED = re.compile(rf"(?<![\w@./-])@{BA}\b", re.IGNORECASE)
 NAMED = re.compile(r"(?<![\w@./-])@([A-Za-z0-9][A-Za-z0-9_.-]{0,38})")
-QUOTED_CHARS = 160  # of a passage, in a notice and a task
-
-
-# Anchoring
+QUOTED_CHARS = 160
 
 
 def _text(value) -> Iterable[str]:
@@ -58,8 +40,6 @@ def _text(value) -> Iterable[str]:
 
 
 def plain(text: str) -> str:
-    """``text`` as words alone: links as their text, Markdown marks, table bars and headings marks left out, white space
-    as one space, case folded."""
     text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"<br\s*/?>", " ", text, flags=re.IGNORECASE)
     text = re.sub(r"[*_`|#>~]", " ", text)
@@ -67,13 +47,10 @@ def plain(text: str) -> str:
 
 
 def item_text(item: Item) -> str:
-    """Everything a reader sees of ``item`` on its own: its title, the values of its fields, its body."""
     return " ".join([item.title, *(text for name, value in item.fields.items() for text in _text(value)), item.body])
 
 
 def anchor(content: Document | None, key: str | None, quote: str | None) -> str | None:
-    """``found`` or ``changed`` for a passage ``quote`` of item ``key`` in ``content`` (see the module); None for no
-    passage."""
     if not quote or not key:
         return None
     item = next((one for one in content.items if one.key == key), None) if content is not None else None
@@ -81,9 +58,6 @@ def anchor(content: Document | None, key: str | None, quote: str | None) -> str 
         return CHANGED
     wanted = plain(quote)
     return FOUND if wanted and wanted in plain(item_text(item)) else CHANGED
-
-
-# Threads
 
 
 @dataclass
@@ -97,7 +71,6 @@ class Thread:
 
 
 def threads(rows: Sequence[CommentRow]) -> list[Thread]:
-    """The threads of ``rows``, by root, oldest first; an answer whose root is not among them is left out."""
     found = {row.id: Thread(row) for row in rows if row.parent_id is None}
     for row in rows:
         if row.parent_id is not None and row.parent_id in found:
@@ -106,7 +79,6 @@ def threads(rows: Sequence[CommentRow]) -> list[Thread]:
 
 
 def under(content: Document | None, key: str) -> set[str]:
-    """``key`` and the keys of the items under it in ``content``."""
     if content is None:
         return {key}
     at = next((index for index, item in enumerate(content.items) if item.key == key), None)
@@ -116,15 +88,11 @@ def under(content: Document | None, key: str) -> set[str]:
 
 
 def chosen(found: list[Thread], keys: set[str] | None, status: str | None) -> list[Thread]:
-    """The threads of ``found`` on an item of ``keys`` (every one when None), open or resolved as ``status`` asks."""
     return [
         thread
         for thread in found
         if (keys is None or thread.root.item in keys) and (status is None or (status == "open") == thread.open)
     ]
-
-
-# Who is told, and @ba asked
 
 
 def _clip(text: str, chars: int = QUOTED_CHARS) -> str:
@@ -133,14 +101,11 @@ def _clip(text: str, chars: int = QUOTED_CHARS) -> str:
 
 
 def thread_path(project: str, slug: str, item: str | None, thread_id: int) -> str:
-    """The thread on the hub's web: the document's contents at its item, the thread open beside it."""
     at = f"s={item}&" if item else ""
     return f"{store.document_path(project, slug)}?{at}c={thread_id}"
 
 
 async def _revision_author(conn: AsyncConnection, doc: DocumentRow, content: Document, key: str) -> int | None:
-    """The author of the revision the use case ``key`` sits under (itself, or the use case above a business rule) has
-    in the latest version; the latest version's author for an item under no use case."""
     above = next(
         (
             content.items[at].key
@@ -159,7 +124,6 @@ async def _revision_author(conn: AsyncConnection, doc: DocumentRow, content: Doc
 
 
 async def _members(conn: AsyncConnection, project_id: int, logins: Iterable[str]) -> set[int]:
-    """The ids of the members of project ``project_id`` among ``logins`` (case-insensitive)."""
     wanted = {login.lower() for login in logins}
     if not wanted:
         return set()
@@ -169,7 +133,6 @@ async def _members(conn: AsyncConnection, project_id: int, logins: Iterable[str]
 async def told(
     conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, thread: Thread, comment: CommentRow
 ) -> list[int]:
-    """Send ``srs_comment`` of ``comment`` (in ``thread``) to whom the module names; their ids."""
     content = (await store.snapshot(conn, await store.version(conn, doc))).doc if doc.latest_version else None
     people = {row.author_id for row in (thread.root, *thread.replies) if row.run_id is None and row.author_id}
     resolver = await comment_rows.resolver(conn, thread.root.id)
@@ -213,7 +176,6 @@ async def told(
 
 
 def ask_task(project: str, doc: DocumentRow, thread: Thread, comment: CommentRow) -> str:
-    """The task of @ba's run that answers ``thread`` of ``doc``, where ``comment`` named it."""
     about = thread.root.item_code or (f"item {thread.root.item}" if thread.root.item else "the whole document")
     passage = f' The thread is on this passage: "{_clip(thread.root.quote, 400)}".' if thread.root.quote else ""
     return "\n".join(
@@ -238,10 +200,9 @@ def ask_task(project: str, doc: DocumentRow, thread: Thread, comment: CommentRow
 async def asked(
     conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, thread: Thread, comment: CommentRow
 ) -> int | None:
-    """Hand @ba the answer of ``thread`` when ``comment``, a member's, names @ba; the task run, or None."""
     if comment.run_id is not None or not ASKED.search(comment.body):
         return None
-    # Imported here: task_dispatch's own imports go round a cycle when it is the first module of the server loaded.
+    # imported here: task_dispatch's imports go round a cycle when it is the first server module loaded
     from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 
     title = f"@{BA} answers a thread of {doc.slug} ({thread.root.item_code or doc.slug})"
@@ -256,7 +217,6 @@ async def asked(
 
 
 def thread_text(slug: str, thread: Thread, state: str | None, number: int | None) -> str:
-    """A thread as an agent reads it (``srs__read`` with ``thread``)."""
     root = thread.root
     about = root.item_code or root.item or "the whole document"
     lines = [f"Thread {root.id} of {slug}, on {about}, {'open' if thread.open else f'resolved by {root.resolved_by}'}."]

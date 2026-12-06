@@ -1,17 +1,4 @@
-"""The ``act`` work item of the engine ``rules/2`` (plan problem-intake, criterion a3): a claim of a solution whose
-delivery is ``action`` needs no plan and no build, so its work item hands out a task of the plugin tasks instead of a
-run.
-
-The task carries the problem, the goal, the claim and its test card (``description``). It is assigned to the member
-who created the claim while they hold a grant on the project, else the owner of its goal, else a member who may write
-in the project; it is due on the test card's deadline while that day has not passed. The work item stands as running
-with no run; ``rules2`` moves it from the task alone: done when the task is done, a failure (queued again, then
-triage, then a person, as for any kind) when the task is cancelled or past its due day.
-
-A task of an earlier attempt that is still open is the work item's task again, so a failure for being overdue does not
-make a second task; a cancelled one is not, and the next attempt makes a new one. The task is made through the tables,
-as the plugin srs makes its frame tasks: the hub layer does not import a core plugin.
-"""
+"""The ``act`` work item of ``rules/2``: a claim delivered by action gets a task of the plugin tasks, not a run."""
 
 from __future__ import annotations
 
@@ -35,8 +22,8 @@ from evo_agents.hub.tables.areas.tasks import MAX_TITLE_CHARS
 from evo_agents.hub.tasks import status as task_status
 from evo_agents.plugins import config as plugin_config
 
-TASKS = "tasks"  # the core plugin whose tasks an act becomes
-KEY = "act:{project}:{item}:a{attempt}"  # tasks_items.external_key of the task of one attempt
+TASKS = "tasks"
+KEY = "act:{project}:{item}:a{attempt}"
 CAUSE = "made by the Loop for an act work item"
 MAX_DESCRIPTION_BYTES = 20_000
 
@@ -46,8 +33,6 @@ def key_of(project_id: int, item_id: int, attempt: int) -> str:
 
 
 async def _config(conn: AsyncConnection, project_id: int):
-    """(prefix, first status, type, status -> group) of the plugin tasks in the project; None when it is off or its
-    config names no status."""
     plugin = await enabled_in(conn, TASKS, project_id)
     if plugin is None:
         return None
@@ -74,8 +59,6 @@ async def _holds(conn: AsyncConnection, project_id: int, user_id: int | None) ->
 
 
 async def assignee(conn: AsyncConnection, project_id: int, item: ItemView, created_by: int | None) -> int | None:
-    """Who the task goes to: the claim's creator, the goal's owner, or the member with a writer or admin grant who was
-    granted first; None when the project has none."""
     for user_id in (created_by, await goal_owner(conn, item.goal_id)):
         if await _holds(conn, project_id, user_id):
             return user_id
@@ -94,7 +77,6 @@ def _due(card: dict | None, today: date) -> date | None:
 
 
 async def _earlier(conn: AsyncConnection, project_id: int, item: ItemView, groups: dict):
-    """The newest task of an earlier attempt of ``item`` while it is open, else None."""
     t = tables.tasks.items
     query = (
         select(t.c.id, t.c.status)
@@ -109,8 +91,6 @@ async def _earlier(conn: AsyncConnection, project_id: int, item: ItemView, group
 
 
 async def description(conn: AsyncConnection, project: str, item: ItemView) -> tuple[str, str]:
-    """(the task's description, its title) for act ``item``: the problem and goal it answers, the claim and its test
-    card, with what members wrote marked as data."""
     goal, claim = await texts.goal_of(conn, item.goal_id), await texts._claim(conn, item.claim_id)
     ref = f"CL-{claim.number}" if claim is not None else "a claim"
     lines = [
@@ -172,8 +152,6 @@ async def _make(conn: AsyncConnection, project_id: int, item: ItemView, config, 
 
 
 async def hand_out(conn: AsyncConnection, project_id: int, item: ItemView, now: datetime) -> Handed:
-    """The task of act ``item``: an open task of an earlier attempt again, else a new one; the work item takes it as its
-    frame task and goes to running with no run. ``type_refused`` with why when the project cannot take one."""
     config = await _config(conn, project_id)
     if config is None:
         return Handed(

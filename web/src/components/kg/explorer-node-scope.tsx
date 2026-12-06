@@ -30,12 +30,6 @@ import { type NodeActions, NodeInspector } from "./explorer-inspector";
 import { ExpandedList } from "./explorer-rail";
 import { CanvasState, NotFound, type ScopeProps } from "./explorer-scopes";
 
-/**
- * The explorer at a node: the node and its direct neighbours (the most linked few of each group, "+N" for the rest),
- * and the neighbours of each node the reader expands, merged into one working set (lib/kg/explorer-working.ts). Each
- * expansion is a neighbourhood query of its own, cached by the node and the groups opened, so collapsing and expanding
- * again reads nothing twice. A node can be hidden; the node the view started from cannot.
- */
 export function NodeScope({ seed, project, hiddenKinds, layout, onLayout, search, shared, navigate }: ScopeProps & { seed: string }) {
   const t = useTranslations("kg.explorer");
   const format = useFormatter();

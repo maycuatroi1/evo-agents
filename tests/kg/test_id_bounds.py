@@ -1,7 +1,3 @@
-"""Bounds on the ids a build makes (``evo_agents.kg.id_bounds``): a heading slug is cut to ``MAX_SLUG`` characters, a
-record's long fragment anchors are shortened with a warning, and a node fact whose id no key of the hub's tables holds
-is left out with an issue, instead of failing the whole build in Postgres."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace

@@ -18,12 +18,6 @@ import { type PlanAction, type PlanFailure, type PlanTarget, writeEach, writePla
 
 const MAX_REASON = 2000;
 
-/**
- * Abandon or Close for one plan (the peek panel's menu) or for every plan ticked in the list. Abandon asks for one
- * reason, kept on each plan; Close asks nothing more, since each plan's steps are all done or descoped. The hub is asked
- * plan by plan through its own endpoints; the dialog then says how many it took, and stays open on the plans it
- * refused, each with the hub's words, so they can be tried again. `onFinished` gets the ids still refused.
- */
 export function PlanWriteDialog({
   project,
   action,

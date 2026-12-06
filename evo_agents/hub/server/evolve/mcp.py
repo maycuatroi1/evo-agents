@@ -31,9 +31,6 @@ def _evolution_line(view: EvolveView) -> str:
 
 
 async def mcp_answer(request: Request, project: str, user: Principal, arguments: dict, *, sink: str | None):
-    """(text, data) of the MCP tool curator_evolve: each evolution, or one with its select tasks, candidates, scores
-    and front. Its tasks are of the select split and probes alone, and never with their verify; no candidate's
-    components are in it."""
     async with request.app.state.engine.begin() as conn:
         access = await project_access(conn, user, project)
         need_reader(access)

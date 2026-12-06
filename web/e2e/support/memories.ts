@@ -4,11 +4,6 @@ import type { components } from "../../src/lib/api/schema";
 import { STACK_URL } from "./env";
 import { type Account, bearerClient, machineToken, type Registration, registration } from "./hub";
 
-/**
- * Memories seeded through the real API with a member's machine token, as `evo-agents hub memory push` writes them.
- * Writes go through the project's hub sink, which `memoryProject` clears up to secret, so a writer reads back what
- * it wrote at any level.
- */
 export type Memory = components["schemas"]["Memory"];
 export type MemoryType = "project" | "reference" | "user" | "feedback";
 
@@ -20,11 +15,9 @@ export type MemoryInput = {
   type?: MemoryType;
   level?: string;
   ifRevision?: number;
-  /** The handle of the project's agent whose memory it is (a non-default profile); a shared memory without it. */
   agent?: string;
 };
 
-/** A project whose hub sink clears every level, with two repos: memories at any label can be pushed to it. */
 export function memoryProject(): Registration {
   return registration({
     sinks: [
@@ -62,15 +55,10 @@ export async function putMemory(api: ApiClient, input: MemoryInput): Promise<Mem
   );
 }
 
-/** A memory file as Claude Code writes one: frontmatter with name, description and type, then the text. */
 export function memoryFile(title: string, description: string, text: string, type: MemoryType = "project"): string {
   return `---\nname: ${title}\ndescription: ${description}\nmetadata:\n  type: ${type}\n---\n${text}\n`;
 }
 
-/**
- * Mark an agent's memory as the daily upkeep would (hub_stack POST /memories/state): archived, stale, and read by a run
- * of the agent two hours ago.
- */
 export async function markAgentMemory(memoryId: number, state: { archived?: boolean; stale?: boolean; read?: boolean }): Promise<void> {
   const response = await fetch(`${STACK_URL}/memories/state`, {
     method: "POST",

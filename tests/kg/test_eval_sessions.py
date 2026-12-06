@@ -1,6 +1,3 @@
-"""``evo-agents kg eval-questions --from-sessions``: questions from the code searches agents made in a harness's Claude
-Code transcripts, answered by the files they opened next. Synthetic transcripts and repos only."""
-
 import itertools
 import json
 import sys
@@ -16,8 +13,6 @@ from evo_agents.kg.eval import sessions as ks
 from evo_agents.kg.project import load_project_at
 from tests.kg.projects import commit, git, write
 
-# The questions come from POSIX shell lines (cd ~/github/x && git grep ...) and the paths they name; a Windows
-# machine resolves those with backslashes, so the module is not read there.
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="reads POSIX shell lines and paths")
 
 NOW = datetime.now(UTC)
@@ -25,9 +20,6 @@ RECENT = (NOW - timedelta(days=1)).isoformat().replace("+00:00", "Z")
 OLD = (NOW - timedelta(days=400)).isoformat().replace("+00:00", "Z")
 SINCE = (NOW - timedelta(days=30)).timestamp()
 IDS = itertools.count(1)
-
-
-# -- the shell ------------------------------------------------------------------------------------------------------
 
 
 def test_simple_commands_split_on_operators_and_drop_redirects_and_heredocs():
@@ -75,13 +67,8 @@ def test_terms_keep_the_identifiers_of_a_pattern_and_drop_regex_syntax():
     ]
 
 
-# -- a harness, its sibling repos and their sessions ------------------------------------------------------------------
-
-
 @pytest.fixture
 def cluster(tmp_path, kg_env):
-    """northwind-harness with the sibling repos northwind-api (a source, on branch main, with a branch release the
-    source reads) and lumen-web (a source), tools (in harness.yaml, no source), and transcripts of its sessions."""
     api, web, tools = tmp_path / "northwind-api", tmp_path / "lumen-web", tmp_path / "tools"
     for path in ("app/billing.py", "app/invoice.py", "app/__init__.py", "uv.lock", "config.json"):
         write(api / path, f"# {path}\nclass BillingRun:\n    invoice_total = 0\n")
@@ -172,7 +159,7 @@ def test_repo_map_finds_a_repo_through_its_worktrees_but_not_the_harness(cluster
     tree = tmp_path / "elsewhere" / "api-tree"
     git(api, "worktree", "add", "-q", str(tree), "release")
     sources = ks.source_repos(project)
-    assert sorted(sources) == ["lumen-web", "northwind-api"]  # tools reads no source, the harness is no sibling
+    assert sorted(sources) == ["lumen-web", "northwind-api"]
     assert sources["northwind-api"][1] == ("release",)
     repos = ks.repo_map({name: checkout for name, (checkout, _) in sources.items()})
     assert repos.locate(f"{api}/app/billing.py") == ("northwind-api", "app/billing.py")
@@ -202,10 +189,10 @@ def test_a_search_names_one_repo_and_its_patterns(cluster, tmp_path):
     assert search(f"grep -rn --include '*.py' invoice_total {api}/app") == [("northwind-api", ["invoice_total"])]
     assert search(f"cd {api}-wt/fix && rg -t py BillingRun") == [("northwind-api", ["BillingRun"])]
     assert search("rg cartTotal src", cwd=web) == [("lumen-web", ["cartTotal"])]
-    assert search(f"grep -n invoice_total {api}/app/billing.py") == []  # not recursive: no search of the code
-    assert search(f"cd {api} && git log | rg BillingRun") == []  # rg filtering a pipe
-    assert search(f"rg BillingRun {api} {web}") == []  # two repos
-    assert search("grep -rn BillingRun .") == []  # the harness
+    assert search(f"grep -n invoice_total {api}/app/billing.py") == []
+    assert search(f"cd {api} && git log | rg BillingRun") == []
+    assert search(f"rg BillingRun {api} {web}") == []
+    assert search("grep -rn BillingRun .") == []
     assert search(f"cd {api} && git grep -f patterns.txt") == []
 
 
@@ -226,7 +213,7 @@ def test_the_files_a_call_opened(cluster, tmp_path):
         ("northwind-api", "app/invoice.py")
     ]
     assert opened(bash(f"git -C {api}/app show main:./billing.py", root)) == [("northwind-api", "app/billing.py")]
-    assert opened(bash("sed -n 1,20p app/billing.py; cat app/invoice.py", root)) == []  # the harness's files
+    assert opened(bash("sed -n 1,20p app/billing.py; cat app/invoice.py", root)) == []
     assert opened(bash(f'cd {api}/app && head -n 20 invoice.py && tail -5 ../app/billing.py && cat "$F"', root)) == [
         ("northwind-api", "app/invoice.py"),
         ("northwind-api", "app/billing.py"),
@@ -246,23 +233,22 @@ def test_questions_from_sessions_name_the_files_opened_after_each_search(cluster
         root,
         [
             bash(f"cd {api} && git grep -n 'class BillingRun\\|invoice_total' release -- app/", root),
-            bash("sed -n 1,40p app/billing.py", root),  # the harness's file: not an answer
+            bash("sed -n 1,40p app/billing.py", root),
             bash(f"cd {api} && git show release:app/release_only.py && cat uv.lock config.json app/scratch.py", root),
             read(f"{api}/app/invoice.py", root),
-            bash(f"cd {web} && rg -n 'refresh' src", root),  # no identifier
-            bash(f"cd {web} && rg -n 'cartTotal' src", root),  # nothing of lumen-web opened after it
+            bash(f"cd {web} && rg -n 'refresh' src", root),
+            bash(f"cd {web} && rg -n 'cartTotal' src", root),
             bash("echo one", root),
             bash("echo two", root),
             bash("echo three", root),
             bash("echo four", root),
             bash("echo five", root),
             bash("echo six", root),
-            read(f"{web}/src/cart.ts", root),  # the seventh call after: too late
-            bash(f"cd {api} && grep -rn BillingRun app", root, when=OLD),  # before the days asked
+            read(f"{web}/src/cart.ts", root),
+            bash(f"cd {api} && grep -rn BillingRun app", root, when=OLD),
             read(f"{api}/app/billing.py", root, when=OLD),
         ],
     )
-    # the same terms again, from a Claude Code worktree of the harness, with a subagent's transcript
     again = transcript(
         projects,
         worktree,
@@ -276,7 +262,6 @@ def test_questions_from_sessions_name_the_files_opened_after_each_search(cluster
     write(subagent, json.dumps(bash(f"cd {api}-wt/fix && rg 'InvoiceLine'", worktree)) + "\n")
     with subagent.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(read(f"{api}-wt/fix/app/invoice.py", worktree)) + "\n")
-    # another harness whose name only starts the same: left out by the directory its session ran in
     transcript(projects, tmp_path / "northwind-harness2", [bash(f"cd {api} && git grep FOREIGN_NAME", root)])
 
     found = ks.session_questions(project, [projects], since=SINCE, slug=slug)
@@ -285,14 +270,13 @@ def test_questions_from_sessions_name_the_files_opened_after_each_search(cluster
     assert sorted(by_text) == ["BillingRun invoice_total", "InvoiceLine"]
     billing = by_text["BillingRun invoice_total"]
     assert billing["files"] == [
-        "northwind-api:app/invoice.py",  # opened after both searches
-        "northwind-api:app/release_only.py",  # in the ref the source reads, not in the working tree
+        "northwind-api:app/invoice.py",
+        "northwind-api:app/release_only.py",
         "northwind-api:app/billing.py",
     ]
     assert billing["searches"] == 2 and billing["type"] == ev.SESSION_TYPE == "session"
     assert (billing["project"], billing["repo"]) == ("northwind", "northwind-api")
     assert by_text["InvoiceLine"]["files"] == ["northwind-api:app/invoice.py"]
-    # the id is the hash of the repo and the terms, whatever their case: the question keeps its part for good
     assert billing["id"] == ks.question_id("northwind-api", "billingrun INVOICE_TOTAL")
     assert billing["id"].startswith("session-") and len({q["id"] for q in found.questions}) == 2
     assert ks.session_questions(project, [projects], since=SINCE, slug=slug).questions == found.questions

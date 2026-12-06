@@ -38,7 +38,6 @@ from evo_agents.hub.server.shift_hours import cancel_queued
 
 
 def curator_state(paused: bool, active_run_id: int | None, in_window: bool) -> CuratorState:
-    """One of CURATOR_STATES: paused first, then a run in flight, then the window."""
     if paused:
         return "paused"
     if active_run_id is not None:
@@ -47,8 +46,6 @@ def curator_state(paused: bool, active_run_id: int | None, in_window: bool) -> C
 
 
 async def open_proposals(conn: AsyncConnection, accesses: list[ProjectAccess]) -> dict[int, int]:
-    """Per project of ``accesses``, its open proposals whose label the access reaches through the project's hub
-    sink, as GET .../curator/proposals reads them."""
     by_id = {access.project_id: access for access in accesses}
     if not by_id:
         return {}
@@ -61,8 +58,6 @@ async def open_proposals(conn: AsyncConnection, accesses: list[ProjectAccess]) -
 
 
 async def curator_overview(conn: AsyncConnection, accesses: list[ProjectAccess]) -> dict[int, CuratorOverview]:
-    """Where the Curator of each project of ``accesses`` that has a charter stands, in three statements built once
-    for all of them."""
     ids = [access.project_id for access in accesses]
     if not ids:
         return {}
@@ -87,7 +82,6 @@ async def curator_overview(conn: AsyncConnection, accesses: list[ProjectAccess])
 
 
 async def status_of(conn: AsyncConnection, access: ProjectAccess) -> CuratorStatus:
-    """The charter, the schedules and the night of the project's night shift."""
     row = await charters.charter_row(conn, access.project_id)
     found = await store.schedules_of(conn, access.project_id)
     schedules = [Schedule(**{name: item._mapping[name] for name in Schedule.model_fields}) for item in found]
@@ -151,9 +145,6 @@ async def _last_review(conn: AsyncConnection, project_id: int) -> ReviewRunSumma
     return ReviewRunSummary(**found)
 
 
-# The latest nights
-
-
 def _night_summary(night, row, cost, review_row, counted: bool) -> NightSummary:
     return NightSummary(
         night=night,
@@ -176,7 +167,6 @@ def _night_summary(night, row, cost, review_row, counted: bool) -> NightSummary:
 
 
 async def nights(engine: AsyncEngine, user: Principal, project: str, limit: int) -> NightList:
-    """The latest nights of the project's night shift, each with its runs, their cost and its review run."""
     async with UnitOfWork(engine) as conn:
         access = await read_access(conn, user, project)
         charter = await charters.charter_row(conn, access.project_id)
@@ -200,11 +190,7 @@ async def nights(engine: AsyncEngine, user: Principal, project: str, limit: int)
         )
 
 
-# Pausing
-
-
 async def _pausable(conn: AsyncConnection, user: Principal, project: str, doing: str):
-    """(access, ids of the project's schedules, locked) for an admin of the project or the owner of one of them."""
     access = await project_access(conn, user, project)
     reader(access)
     rows = await store.lock_schedules(conn, access.project_id)
@@ -218,8 +204,6 @@ async def _pausable(conn: AsyncConnection, user: Principal, project: str, doing:
 
 
 async def pause(engine: AsyncEngine, user: Principal, project: str) -> tuple[CuratorStatus, list[int]]:
-    """Pause every schedule of the project, and cancel the runs they queued that are still queued: where the night
-    shift stands then, and the ids of the runs cancelled."""
     async with UnitOfWork(engine) as conn:
         access, ids = await _pausable(conn, user, project, "pause")
         await store.pause(conn, ids, user.user_id)
@@ -229,7 +213,6 @@ async def pause(engine: AsyncEngine, user: Principal, project: str) -> tuple[Cur
 
 
 async def resume(engine: AsyncEngine, user: Principal, project: str) -> CuratorStatus:
-    """Let every schedule of the project run again."""
     async with UnitOfWork(engine) as conn:
         access, ids = await _pausable(conn, user, project, "resume")
         await store.resume(conn, ids)

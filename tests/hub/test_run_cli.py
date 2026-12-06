@@ -1,19 +1,3 @@
-"""``evo-agents hub run``: dispatch, list, show, logs (and --follow over the run's server-sent events), send and the
-owner's controls, against a hub under uvicorn, as a signed-in member runs them.
-
-The checks step 12 of the worker-fleet plan names: every command takes the id of a run and prints what the hub
-answered, ``--json`` with the keys the contract declares (seam hub-cli-v1); ``logs --follow`` reads the stream until
-its ``end`` event and does not open it again after that. Around them: the SSE parsing, reading on after a stream that
-broke off with Last-Event-ID, giving up after tries that bring nothing, the refusals the hub answers, and a command
-without a project or a sign-in.
-
-Step 9 of the plan-runs-and-decisions plan adds ``run plan`` (a plan run, its model and its timeout in hours), the
-KIND column of ``run list``, ``--model`` for ``run dispatch`` (only with a runtime named), ``hub decision list|show|
-answer`` and ``hub notifications [--unread] [--read all]``, each ``--json`` with the keys the contract declares.
-
-The SSE parsing, the reconnects (with a fake stream) and the usage errors run without Postgres; everything that needs
-the hub skips without EVO_HUB_TEST_DSN."""
-
 import io
 import json
 import os
@@ -44,7 +28,6 @@ AT = "2026-10-05T09:12:03.120000+07:00"
 
 
 def write_credentials(home: Path, url: str, login: str, token: str) -> Path:
-    """A home whose ~/.evo/hub holds a hub token, as `hub login` leaves it."""
     directory = home / ".evo" / "hub"
     directory.mkdir(parents=True, mode=0o700)
     (directory / "token").write_text(token + "\n", encoding="utf-8")
@@ -55,7 +38,6 @@ def write_credentials(home: Path, url: str, login: str, token: str) -> Path:
 
 
 def cli(monkeypatch, capsys, home: Path, *args: str, stdin: str | None = None) -> SimpleNamespace:
-    """``evo-agents ARGS`` in this process, as the member whose credentials ``home`` holds."""
     with monkeypatch.context() as patched:
         patched.setenv("HOME", str(home))
         if stdin is not None:
@@ -72,9 +54,6 @@ def ok(result: SimpleNamespace) -> SimpleNamespace:
 
 def as_json(result: SimpleNamespace):
     return json.loads(ok(result).out)
-
-
-# Candidates to run a failed run again
 
 
 CANDIDATES = {
@@ -181,9 +160,6 @@ def test_candidates_prints_the_workers_agents_and_accounts_with_why(monkeypatch,
     assert_json_keys("hub run candidates", CANDIDATES)
 
 
-# Reading server-sent events
-
-
 def test_sse_messages_reads_the_stream_as_the_standard_says():
     stream = [
         b": ping\n",
@@ -196,10 +172,10 @@ def test_sse_messages_reads_the_stream_as_the_standard_says():
         b"data: second line\r\n",
         b"retry: 1000\r\n",
         b"\r\n",
-        b"event: lonely\n",  # a message without data is dropped
+        b"event: lonely\n",
         b"\n",
-        b"id: 9\rdata: x\r\r",  # lone carriage returns end lines too
-        b"data: never finished\n",  # the stream ended before the blank line: dropped
+        b"id: 9\rdata: x\r\r",
+        b"data: never finished\n",
     ]
     assert list(sse_messages(stream)) == [
         ("message", '{"seq": 3}', "3"),
@@ -215,7 +191,7 @@ def test_an_event_is_one_line_with_seq_time_kind_and_text():
     assert format_event(reason).endswith("leased -> failed by worker: ruff found 3 problems")
     chunk = {"seq": 41, "at": AT, "kind": "agent_message_chunk", "body": {"text": "Two lines\nof text"}}
     assert format_event(chunk) == "   41 02:12:03 agent   Two lines\n                       of text"
-    acp = {**chunk, "body": {"content": {"type": "text", "text": "DONE"}}}  # as the runtime adapters send it
+    acp = {**chunk, "body": {"content": {"type": "text", "text": "DONE"}}}
     assert format_event(acp) == "   41 02:12:03 agent   DONE"
     message = {"seq": 5, "at": AT, "kind": "user_message", "body": {"text": "also run ruff", "from": "owner"}}
     assert format_event(message).endswith("message owner: also run ruff")
@@ -225,9 +201,6 @@ def test_an_event_is_one_line_with_seq_time_kind_and_text():
     line = format_event(raw)
     assert line.startswith('    7 --:--:-- output  {"type":"xxx') and line.endswith("...")
     assert len(line) == len("    7 --:--:-- output  ") + events.RAW_CHARS
-
-
-# Following a stream, against a fake one
 
 
 def sse(*messages: dict, end: dict | None = None) -> list[bytes]:
@@ -244,9 +217,6 @@ def chunk(seq: int, kind: str = "agent_message_chunk") -> dict:
 
 
 class FakeStreams:
-    """Stands for ``events.open_stream``: each opening takes the next of ``answers``, a list of lines or an
-    exception, and records the path and Last-Event-ID it was opened with."""
-
     def __init__(self, *answers):
         self.answers = list(answers)
         self.opened: list[tuple[str, int | None]] = []
@@ -278,7 +248,7 @@ def run_follow(streams: FakeStreams, after: int = 0, kinds=frozenset()):
 
 def test_follow_reads_on_after_the_last_event_and_stops_at_the_end_event():
     streams = FakeStreams(
-        sse(chunk(4), chunk(5)),  # closed by a proxy before the run ended
+        sse(chunk(4), chunk(5)),
         Unreachable("cannot reach https://hub.example.org: connection reset"),
         sse(chunk(6), end={"state": "done", "last_seq": 6}),
         AssertionError("opened again after the end event"),
@@ -315,7 +285,6 @@ def test_follow_counts_again_after_a_stream_that_brought_a_ping():
     refused = Unreachable("cannot reach https://hub.example.org: refused", refused=True)
     ping = [b": ping\n", b"\n"]
     tries = events.RECONNECTS
-    # the first opening and five more fail; the sixth brings a ping, then the stream breaks and four more fail
     streams = FakeStreams(
         *[refused] * tries, ping, *[refused] * (tries - 1), sse(end={"state": "cancelled", "last_seq": 0})
     )
@@ -339,9 +308,6 @@ def test_follow_never_retries_a_refusal(status):
 def test_follow_retries_a_proxy_that_answers_503():
     streams = FakeStreams(HubError("the hub answered HTTP 503", 503), sse(end={"state": "done", "last_seq": 9}))
     assert run_follow(streams)[0] == {"state": "done", "last_seq": 9}
-
-
-# Usage, without a hub
 
 
 def test_json_does_not_go_with_follow(monkeypatch, capsys, tmp_path):
@@ -399,8 +365,6 @@ HANDED = {
 
 
 class SystemHub:
-    """A hub that answers POST .../system-dispatch and records every call."""
-
     url = HUB_URL
 
     def __init__(self):
@@ -513,7 +477,7 @@ def test_hub_decision_shows_a_decision_without_a_plan_by_its_run_alone(monkeypat
     assert run_line.split(None, 1)[1] == "#40 (waiting), no plan"
     assert "None" not in shown and "null" not in shown
     assert "reversible" not in shown and "Why poll" not in shown and "Evidence" not in shown
-    assert "label" not in shown  # a hub before schema 0265
+    assert "label" not in shown
 
 
 def test_decision_show_prints_the_label_and_where_its_message_stands_on_each_channel(monkeypatch, capsys, tmp_path):
@@ -652,7 +616,6 @@ def test_answers_and_reads_that_say_nothing_are_usage_errors(monkeypatch, capsys
 
 
 def queued_attempt(**fields) -> dict:
-    """A run as GET .../runs/{id} answers it: the second attempt of step 2, queued, after run 12 was lost."""
     run = {key: None for key in RUN_KEYS}
     run.update(
         id=13,
@@ -684,7 +647,6 @@ def queued_attempt(**fields) -> dict:
 
 
 def show_offline(monkeypatch, capsys, tmp_path, run: dict) -> list[str]:
-    """``hub run show`` of ``run``, the hub's answer given rather than asked for: its output lines."""
 
     class Answering:
         url = HUB_URL
@@ -784,8 +746,6 @@ def test_show_of_a_judge_run_says_whose_judge_it_is_and_names_a_plan_only_when_i
         assert "plan" not in said and "Curator" not in said["kind"]
 
 
-# Against a hub
-
 if pg.DSN:
     import httpx
 
@@ -814,9 +774,6 @@ if pg.DSN:
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github):
-    """The hub under uvicorn with project evo-agents and plan rollout (``tests.hub.test_run_stream.members``), the
-    project's default agent with an account pool, which its runs need, and a home signed in to it for owner,
-    someone-else and reader."""
     app = create_app(live.hub_config(hub_db, tmp_path, github))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as client:
         headers = members(client, github)
@@ -938,7 +895,7 @@ def test_dispatch_list_and_show_print_what_the_hub_answered(hub, monkeypatch, ca
     assert [run["id"] for run in filtered["runs"]] == [queued[0]["id"]]
     assert as_json(runs_of(hub, monkeypatch, capsys, "reader", "list", "--search", "docs", "--json"))["total"] == 1
     mine = as_json(runs_of(hub, monkeypatch, capsys, "owner", "list", "--worker", "mac-mini", "--json"))
-    assert mine["total"] == 0  # none claimed yet
+    assert mine["total"] == 0
 
     table = ok(runs_of(hub, monkeypatch, capsys, "reader", "list", "--limit", "2"))
     lines = table.out.splitlines()
@@ -971,7 +928,6 @@ def test_dispatch_list_and_show_print_what_the_hub_answered(hub, monkeypatch, ca
 
 
 def started(hub, step_key: int = 2, **dispatch) -> tuple[dict, int]:
-    """A worker of owner and a run of ``step_key`` it claimed and started: its state events are seq 1 and 2."""
     worker = add_worker(hub.client, hub.headers["owner"], f"mac-{step_key}")
     run_id = dispatched(hub.client, hub.headers["owner"], [step_key], **dispatch)[0]["id"]
     assert claim(hub.client, worker)["id"] == run_id
@@ -982,7 +938,7 @@ def started(hub, step_key: int = 2, **dispatch) -> tuple[dict, int]:
 @needs_pg
 def test_logs_reads_every_page_of_events(hub, monkeypatch, capsys):
     worker, run_id = started(hub)
-    sent(hub, worker, run_id, *(event(n) for n in range(1, 4)))  # hub seqs 3 to 5
+    sent(hub, worker, run_id, *(event(n) for n in range(1, 4)))
 
     printed = ok(runs_of(hub, monkeypatch, capsys, "reader", "logs", str(run_id))).out.splitlines()
     assert [line.split()[0] for line in printed[:5]] == ["1", "2", "3", "4", "5"]
@@ -994,7 +950,7 @@ def test_logs_reads_every_page_of_events(hub, monkeypatch, capsys):
         "they come."
     )
 
-    monkeypatch.setattr(events, "EVENTS_PAGE", 2)  # three pages
+    monkeypatch.setattr(events, "EVENTS_PAGE", 2)
     page = as_json(runs_of(hub, monkeypatch, capsys, "reader", "logs", str(run_id), "--json"))
     assert_json_keys("hub run logs", page)
     assert (page["run_id"], page["state"], page["last_seq"], page["more"]) == (run_id, "running", 5, False)
@@ -1022,7 +978,6 @@ def test_logs_reads_every_page_of_events(hub, monkeypatch, capsys):
 
 
 def lines_of(stream) -> "queue.Queue[str | None]":
-    """The lines ``stream`` gives, in a queue a thread fills; None once it ends."""
     lines: queue.Queue = queue.Queue()
 
     def pump():
@@ -1042,7 +997,7 @@ def next_line(lines: "queue.Queue[str | None]", timeout: float = 10.0) -> str | 
 @needs_pg
 def test_logs_follow_prints_events_as_they_come_and_stops_at_the_end_of_the_run(hub):
     worker, run_id = started(hub, approval="auto")
-    sent(hub, worker, run_id, event(1, "before"))  # hub seq 3
+    sent(hub, worker, run_id, event(1, "before"))
     env = pg.clean_env(HOME=str(hub.homes["reader"]))
     command = [sys.executable, "-m", "evo_agents", "hub", "run", "logs", str(run_id), "-f", "--after", "1"]
     proc = subprocess.Popen(
@@ -1057,7 +1012,7 @@ def test_logs_follow_prints_events_as_they_come_and_stops_at_the_end_of_the_run(
         second = next_line(out)
         assert second.split()[0] == "3" and second.endswith("agent   before")
         sent_at = time.monotonic()
-        sent(hub, worker, run_id, event(2, "while it runs"))  # hub seq 4
+        sent(hub, worker, run_id, event(2, "while it runs"))
         live_line = next_line(out)
         assert time.monotonic() - sent_at < 2, "the followed event came late"
         assert live_line.split()[0] == "4" and live_line.endswith("agent   while it runs")
@@ -1075,7 +1030,7 @@ def test_logs_follow_prints_events_as_they_come_and_stops_at_the_end_of_the_run(
         ["state", "verifying", "->", "done"],
     ]
     assert rest[2:] == [f"Run #{run_id} ended done; its last event is 6."]
-    assert proc.stderr.read() == ""  # the stream ended with its end event: no reconnect, no note
+    assert proc.stderr.read() == ""
     proc.stderr.close()
     proc.stdout.close()
 
@@ -1157,9 +1112,6 @@ def test_the_owner_steers_and_ends_a_run_and_others_are_refused(hub, monkeypatch
     assert finished.code == 1 and "step 2 of plan rollout is not ready: " in finished.err
 
 
-# Plan runs, decisions and notifications
-
-
 def hub_of(hub, monkeypatch, capsys, who: str, *args: str) -> SimpleNamespace:
     return cli(monkeypatch, capsys, hub.homes[who], "hub", *args)
 
@@ -1169,7 +1121,6 @@ def decisions_of(hub, monkeypatch, capsys, who: str, *args: str, stdin: str | No
 
 
 def fields_of(out: str) -> dict:
-    """The ``  label  text`` lines of ``run show`` or ``decision show``, by their first word."""
     return {line.split()[0]: " ".join(line.split()[1:]) for line in out.splitlines() if line.startswith("  ")}
 
 
@@ -1378,8 +1329,6 @@ def test_the_owner_reads_and_answers_the_decisions_of_a_plan_run(hub, monkeypatc
     missing = decisions_of(hub, monkeypatch, capsys, "reader", "show", "999999")
     assert missing.code == 1 and missing.err.startswith(f"error: project {PROJECT} has no decision 999999")
 
-    # the owner's notifications: the decision, then a notice of a push, which only reports: read from the start,
-    # still listed (criterion a4 of plan hub-attention-runtime)
     pushed = notice(hub, worker, run_id)
     inbox = as_json(hub_of(hub, monkeypatch, capsys, "owner", "notifications", "--unread", "--json"))
     assert_json_keys("hub notifications", inbox)
@@ -1416,9 +1365,8 @@ def test_the_owner_reads_and_answers_the_decisions_of_a_plan_run(hub, monkeypatc
     assert [n["id"] for n in notices["notifications"]] == [pushed["id"]]
     marked = as_json(hub_of(hub, monkeypatch, capsys, "owner", "notifications", "--read", str(pushed["id"]), "--json"))
     assert_json_keys("hub notifications", marked, "--read")
-    assert marked == {"read": 0, "unread": 1}  # the notice of the push was read already
+    assert marked == {"read": 0, "unread": 1}
 
-    # answering: another member, an option the decision does not have, then the owner
     other = decisions_of(hub, monkeypatch, capsys, "other", "answer", number, "--option", "postgres")
     assert (
         other.code == 1
@@ -1462,7 +1410,7 @@ def test_the_owner_reads_and_answers_the_decisions_of_a_plan_run(hub, monkeypatc
     assert fields["text"] == ANSWER_TEXT
     assert fields["delivered"] == "not to the agent yet"
     left = ok(hub_of(hub, monkeypatch, capsys, "owner", "notifications", "--read", "all"))
-    assert left.out == "Marked 0 notification(s) read; 0 left unread.\n"  # answering read the decision's
+    assert left.out == "Marked 0 notification(s) read; 0 left unread.\n"
 
 
 def test_decision_show_says_words_without_an_option_are_a_free_answer_and_names_the_channel():
@@ -1484,7 +1432,6 @@ def test_decision_show_says_words_without_an_option_are_a_free_answer_and_names_
     assert lines["answered"].startswith("by lumen-owner through telegram at ")
     assert lines["option"] == "none: a free answer in words through telegram"
     assert lines["text"] == answered["answer_text"]
-    # An option from the web: no channel, and no free answer; a hub before schema 0259 sends no answered_via.
     lines = dict(_answer_lines(answered | {"answer_option": "postgres", "answered_via": None}))
     assert "through" not in lines["answered"] and lines["option"] == "postgres, Move to Postgres"
     del answered["answered_via"]
@@ -1493,9 +1440,6 @@ def test_decision_show_says_words_without_an_option_are_a_free_answer_and_names_
 
 @needs_pg
 def test_dispatch_plan_author_and_rerun_send_the_account_picked_by_hand(hub, monkeypatch, capsys):
-    """``--account`` goes in the body: a name that is no env secret of the caller's comes back refused, nothing
-    queued; ``rerun`` takes ``--account`` or ``--account-by-rule``, never both (``tests.hub.test_accounts_dispatch``
-    checks the accounts the runs take)."""
     from tests.hub.test_author_runs import CHECKOUTS, KINDS, beat
 
     push(hub.client, hub.headers["owner"], fleet_body())
@@ -1525,7 +1469,6 @@ def test_dispatch_plan_author_and_rerun_send_the_account_picked_by_hand(hub, mon
 @pytest.mark.parametrize("command", ["dispatch", "plan", "author", "rerun"])
 @pytest.mark.parametrize("flag", ["--worker", "--pool", "--label", "--tolerate"])
 def test_no_run_command_picks_the_machine(command, flag, monkeypatch, capsys):
-    """An agent in pool mode runs on its own pool: no flag names a worker, pool, label or taint."""
     args = {"dispatch": ["rollout", "1"], "plan": ["rollout"], "author": ["text"], "rerun": ["1"]}[command]
     with pytest.raises(SystemExit) as refused:
         main(["hub", "run", command, *args, flag, "x"])

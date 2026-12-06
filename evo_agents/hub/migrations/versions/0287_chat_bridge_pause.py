@@ -1,16 +1,4 @@
-"""A bridge of a group chat paused by a chat admin or a hub admin.
-
-Revision ID: 0287
-Revises: 0286
-Create Date: 2026-12-04
-
-Plan customer-hub-ops-from-cli, step 5. chat_bridges gains paused_at, when a chat admin or a hub admin paused the
-bridge (PATCH /v1/chats/{id}/bridges/{bridge_id}, ``evo_agents.hub.server.chats.service.bridges``), NULL while it is
-active, and paused_by, who did; both NULL on the rows this revision finds, so every bridge stays active. A paused
-bridge sends nothing of the chat out to its group.
-
-Going back drops both columns: every bridge is active again.
-"""
+"""A bridge of a group chat paused by a chat admin or a hub admin."""
 
 import sqlalchemy as sa
 from alembic import op

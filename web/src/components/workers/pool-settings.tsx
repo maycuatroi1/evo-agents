@@ -15,11 +15,6 @@ import { PoolFields } from "./pool-fields";
 import { type PoolErrors, type PoolField, type PoolForm, poolChanges, poolForm, readPoolForm } from "./pool-model";
 import { MAX_SLOTS, type Pool, type PoolUpdate, updatePool } from "./queries";
 
-/**
- * A pool's settings, saved with PATCH /v1/worker-pools/{name}: its nodes take them at their next heartbeat. The fields
- * show what the hub holds until the owner types; a save sends only the fields that differ, and what the hub refuses
- * stays at the form until the next try.
- */
 export function PoolSettings({ pool }: { pool: Pool }) {
   const t = useTranslations("workers.pools.settings");
   const ids = useId();
@@ -47,7 +42,7 @@ export function PoolSettings({ pool }: { pool: Pool }) {
     }
     const body = poolChanges(pool, read.pool);
     if (!body) {
-      setEdits(null); // what was typed is what the hub holds already
+      setEdits(null);
       return;
     }
     try {

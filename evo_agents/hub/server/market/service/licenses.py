@@ -1,25 +1,4 @@
-"""Buying a paid plugin from its seller (plan plugin-market, criterion a7): the buyer's side of
-``evo_agents.hub.server.seller``.
-
-- GET /v1/market/hub: the hub's stable id, ``hub_`` and 32 hex digits, made the first time it is asked for
-  (``hub_identity``); a seller's licence names it, and the seller serves the bundle to that hub alone;
-- POST /v1/market/{source}/{plugin}/buy (hub admins): order a paid plugin of a market for ``months`` months from the
-  seller the market lists for it, with a contact. The order carries the hub's id and address; the seller answers its
-  number, the total and how to pay it (a bank transfer), which the hub shows. The order's secret is sealed with the
-  hub's key (EVO_HUB_SECRETS_KEY, 503 without one). A signer the hub does not trust for the publisher yet is a 409
-  unless the admin confirms it (``trust_publisher``), as an install from a market is;
-- GET /v1/market/licenses (hub admins): the hub's orders and licences, never their secrets or tokens;
-- POST /v1/market/licenses/check (hub admins): check now what the job hub.market_licenses checks every hour.
-
-``check_licenses`` asks each seller about the hub's open orders. A paid one carries its licence, which the hub checks
-offline against the keys the market's index lists for the seller, for this hub and plugin, and keeps. A plugin a
-licence covers today is then downloaded from the seller with that licence, checked as any bundle is, and installed as
-the admin who ordered it; one turned off when its licence lapsed is turned on again. REMIND_DAYS before the last
-licence of an installed plugin ends, the hub admins get a notice ``market_license_expiring``; GRACE_DAYS after it ends
-the plugin is turned off on the whole hub, its config kept (``plugins.disabled_reason`` starting LAPSED), and a
-notice ``plugin_disabled`` says so; a renewal turns it on again. ``POST /v1/plugins/{name}/install`` refuses a bought
-plugin no licence covers. Every licence received or lapsed is audited.
-"""
+"""Buying a paid plugin from its seller and keeping its licences."""
 
 from __future__ import annotations
 
@@ -71,20 +50,12 @@ log = logging.getLogger(__name__)
 
 
 def today_utc() -> date:
-    """Today in UTC, as the licences count days; a test moves it."""
     return datetime.now(UTC).date()
 
 
-# The hub's id
-
-
 async def hub_identity(engine: AsyncEngine, public_url: str | None) -> HubIdentity:
-    """The hub's stable id, made the first time it is asked for, and its address."""
     async with UnitOfWork(engine) as conn:
         return HubIdentity(hub=await hub_id(conn), url=public_url)
-
-
-# Buying
 
 
 def _seller_of(index: dict, item: dict) -> dict:
@@ -134,7 +105,6 @@ def _purchase_model(row, today: date) -> Purchase:
 
 
 def sealer_of(request: Request) -> Sealer:
-    """The hub's sealer; 503 without EVO_HUB_SECRETS_KEY."""
     sealer = request.app.state.sealer
     if sealer is None:
         raise HTTPException(503, NO_SEALER)
@@ -142,7 +112,6 @@ def sealer_of(request: Request) -> Sealer:
 
 
 async def buy(request: Request, source: int, plugin: str, body: BuyIn, user: Principal) -> Bought:
-    """Order paid plugin ``plugin`` of market ``source`` from its seller, and keep the order with its secret sealed."""
     state = request.app.state
     sealer = sealer_of(request)
     async with state.engine.begin() as conn:
@@ -194,7 +163,6 @@ async def buy(request: Request, source: int, plugin: str, body: BuyIn, user: Pri
 
 
 async def purchases(engine: AsyncEngine) -> Purchases:
-    """The hub's orders of paid plugins and their licences, the newest first."""
     async with UnitOfWork(engine) as conn:
         hub = await hub_id(conn)
         rows = await repository.purchases(conn)
@@ -202,16 +170,11 @@ async def purchases(engine: AsyncEngine) -> Purchases:
         return Purchases(hub=hub, purchases=[_purchase_model(row, today) for row in rows])
 
 
-# Checking
-
-
 def covers(row, today: date) -> bool:
-    """Whether licence row ``row`` lets the plugin run ``today``: from its start to GRACE_DAYS after its end."""
     return row.valid_from is not None and row.valid_from <= today < row.valid_until + timedelta(days=lic.GRACE_DAYS)
 
 
 async def licence_problem(conn: AsyncConnection, plugin: str, today: date | None = None) -> str | None:
-    """Why the store cannot install plugin ``plugin``: the hub bought it and no licence covers today; None otherwise."""
     rows = await repository.paid_of(conn, plugin)
     if not rows:
         return None
@@ -222,7 +185,6 @@ async def licence_problem(conn: AsyncConnection, plugin: str, today: date | None
 
 
 async def _seller_keys(conn: AsyncConnection, row) -> dict[str, bytes]:
-    """The keys the markets' indexes list for the seller of purchase ``row``."""
     keys: dict[str, bytes] = {}
     for source in await source_rows(conn):
         for seller in (source.index or {}).get("sellers") or ():
@@ -232,7 +194,6 @@ async def _seller_keys(conn: AsyncConnection, row) -> dict[str, bytes]:
 
 
 def _download(client: SellerClient, row, token: str, hub: str, sigstore) -> CheckedRelease:
-    """The newest bundle of purchase ``row``'s plugin, from its seller, checked against its publisher and signer."""
     found, data = client.bundle(row.plugin, token, hub)
     try:
         manifest = read_bundle(data).manifest
@@ -251,7 +212,6 @@ async def _note(engine: AsyncEngine, purchase_id: int, error: str | None) -> Non
 
 
 async def _poll(hub: Installing, sealer: Sealer, transport, hub_ref: str, row, done: Checked) -> None:
-    """Ask the seller about open order ``row``; keep its licence once paid and checked."""
     try:
         secret = sealer.open_stored(row.secret, market_purchase_aad(row.seller_url, row.number))
     except Unsealable:
@@ -296,12 +256,11 @@ async def _poll(hub: Installing, sealer: Sealer, transport, hub_ref: str, row, d
 
 
 async def _install(hub: Installing, transport, hub_ref: str, row, done: Checked) -> None:
-    """Install, or turn on again, the plugin of licence row ``row``, which covers today."""
     async with hub.engine.begin() as conn:
         plugin = await find(conn, row.plugin, lock=True)
         if plugin is not None and plugin.installed_version is not None:
             if plugin.disabled_reason is None or not plugin.disabled_reason.startswith(LAPSED):
-                return  # running, or turned off for another reason that a hub admin settles
+                return
             placer = await _placer(conn, row)
             await set_installed(conn, placer, plugin, plugin.installed_version, upgrade=False)  # pyright: ignore[reportArgumentType]
             done.installed.append(row.plugin)
@@ -373,7 +332,6 @@ async def _lapse(conn: AsyncConnection, plugin, last, admins: list[int]) -> None
 
 
 async def _follow_up(hub: Installing, transport, hub_ref: str, today: date, done: Checked) -> None:
-    """Install what a licence covers, remind of what ends soon and turn off what lapsed, plugin by plugin."""
     async with hub.engine.begin() as conn:
         rows = await repository.paid(conn)
     by_plugin: dict[str, list] = {}
@@ -401,8 +359,6 @@ async def _follow_up(hub: Installing, transport, hub_ref: str, today: date, done
 async def check_licenses(
     hub: Installing, sealer: Sealer | None, *, transport=None, today: date | None = None
 ) -> Checked:
-    """Ask the sellers about the hub's open orders, keep the licences they issued, install what a licence covers,
-    remind the hub admins of a licence that ends soon, and turn off a plugin whose licence lapsed."""
     today = today or today_utc()
     done = Checked(checked=0, received=[], installed=[], reminded=[], lapsed=[], errors=[])
     async with hub.engine.begin() as conn:
@@ -422,7 +378,6 @@ async def check_licenses(
 
 
 async def check_now(request: Request) -> Checked:
-    """``check_licenses`` with what the request's app holds."""
     state = request.app.state
     return await check_licenses(
         Installing.of(request), sealer_of(request), transport=getattr(state, "seller_transport", None)

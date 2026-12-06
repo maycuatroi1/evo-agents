@@ -1,10 +1,4 @@
-"""Members' channels a hub admin links and unlinks, for a member who does not reach the hub's web: PUT
-/v1/admin/users/{login}/channels/{kind} links the member's channel of a kind a core plugin serves (a chat of theirs)
-with the config its plugin keeps, bound to no session of theirs, so it speaks for the member until it is unlinked or
-linked again, their own link from the web among them (``member_channels.admin_link``). DELETE unlinks a member's
-channel of a kind, whoever linked it and whatever its session. Both are K12 writes for a run's credential
-(``route_autonomy``) and audited as ``<kind>.link`` and ``<kind>.unlink`` with ``by=admin``.
-"""
+"""Members' channels a hub admin links and unlinks for a member who does not reach the web."""
 
 from __future__ import annotations
 
@@ -22,13 +16,11 @@ from evo_agents.hub.server.security import Principal
 
 
 def _served_kind(kind: str) -> None:
-    """404 unless a core plugin of this hub contributes channels of ``kind``: the hub's own (web, push) take no link."""
     if not any(item["name"] == kind for _, item in core_registry().contributions("channels")):
         raise HTTPException(404, f"no core plugin of this hub serves channels of kind {kind}")
 
 
 def _link_config(body: ChannelLink) -> tuple[dict, tuple[str, ...]]:
-    """The config and the unique keys of ``body`` as a link stores them; 422 for what a link may not hold."""
     try:
         config = member_channels.json_object(body.config, "a channel's config")
     except ValueError as exc:
@@ -45,7 +37,6 @@ def _link_config(body: ChannelLink) -> tuple[dict, tuple[str, ...]]:
 
 
 async def link(engine, user: Principal, login: str, kind: str, body: ChannelLink) -> ChannelLinked:
-    """Link the channel of ``kind`` of member ``login`` with ``body``'s config, as hub admin ``user``."""
     _served_kind(kind)
     config, unique = _link_config(body)
     async with engine.begin() as conn:
@@ -62,7 +53,6 @@ async def link(engine, user: Principal, login: str, kind: str, body: ChannelLink
 
 
 async def unlink(engine, user: Principal, login: str, kind: str) -> ChannelUnlinked:
-    """Unlink the channel of ``kind`` of member ``login``, as hub admin ``user``."""
     _served_kind(kind)
     async with engine.begin() as conn:
         found = await member_channels.user_named(conn, login)

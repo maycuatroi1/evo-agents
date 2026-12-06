@@ -37,7 +37,6 @@ def _init_columns():
 
 
 async def upload(conn: AsyncConnection, project_id: int, upload_id: int):
-    """Upload ``upload_id`` of the project (``upload_columns``); None for none."""
     u = tables.kg_uploads
     return (
         await conn.execute(select(*upload_columns()).where(u.c.id == upload_id, u.c.project_id == project_id))
@@ -45,7 +44,6 @@ async def upload(conn: AsyncConnection, project_id: int, upload_id: int):
 
 
 async def build(conn: AsyncConnection, project_id: int, build_id: int):
-    """Build ``build_id`` of the project; None for none."""
     b = tables.kg_builds
     return (
         await conn.execute(select(*_build_columns()).where(b.c.id == build_id, b.c.project_id == project_id))
@@ -53,7 +51,6 @@ async def build(conn: AsyncConnection, project_id: int, build_id: int):
 
 
 async def build_after(conn: AsyncConnection, project_id: int, build_id: int):
-    """The next build of the project after build ``build_id``; None for none."""
     b = tables.kg_builds
     return (
         await conn.execute(
@@ -63,7 +60,6 @@ async def build_after(conn: AsyncConnection, project_id: int, build_id: int):
 
 
 async def newest_init(conn: AsyncConnection, project_id: int, build_id: int):
-    """The newest kg_init run of the project on build ``build_id`` or later; None for none."""
     t = tables.kg_init_runs
     return (
         await conn.execute(
@@ -76,7 +72,6 @@ async def newest_init(conn: AsyncConnection, project_id: int, build_id: int):
 
 
 async def active_init(conn: AsyncConnection, project_id: int):
-    """A kg_init run of the project in flight; None for none."""
     t = tables.kg_init_runs
     return (
         await conn.execute(select(*_init_columns()).where(t.c.project_id == project_id, t.c.state.in_(INIT_ACTIVE)))
@@ -84,8 +79,6 @@ async def active_init(conn: AsyncConnection, project_id: int):
 
 
 async def earlier_init_bodies(conn: AsyncConnection, project_id: int, build_id: int, before: int, limit: int) -> list:
-    """The bodies of the ``limit`` newest kg_init runs of the project on build ``build_id`` or later before run
-    ``before``, newest first."""
     t = tables.kg_init_runs
     rows = await conn.execute(
         select(t.c.body)
@@ -97,7 +90,6 @@ async def earlier_init_bodies(conn: AsyncConnection, project_id: int, build_id: 
 
 
 async def mark_told(conn: AsyncConnection, upload_id: int) -> bool:
-    """Mark upload ``upload_id`` told; False when it was already."""
     u = tables.kg_uploads
     marked = await conn.execute(
         update(u).where(u.c.id == upload_id, u.c.told_at.is_(None)).values(told_at=func.now()).returning(u.c.id)
@@ -106,7 +98,6 @@ async def mark_told(conn: AsyncConnection, upload_id: int) -> bool:
 
 
 async def admins(conn: AsyncConnection, project_id: int) -> list[int]:
-    """The users with the admin role on the project."""
     g = tables.grants
     return list(
         (await conn.execute(select(g.c.user_id).where(g.c.project_id == project_id, g.c.role == "admin"))).scalars()
@@ -114,7 +105,6 @@ async def admins(conn: AsyncConnection, project_id: int) -> list[int]:
 
 
 async def untold(conn: AsyncConnection, limit: int) -> list:
-    """The first ``limit`` uploads past uploading that nobody was told of (``upload_columns`` and ``project``)."""
     u, p = tables.kg_uploads, tables.projects
     return list(
         (

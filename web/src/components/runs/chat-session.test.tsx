@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -79,7 +78,7 @@ function show(ui: ReactElement) {
 
 beforeEach(() => {
   api.seen = [];
-  api.turns = [THIRD, SECOND, FIRST]; // newest first, as the API lists them
+  api.turns = [THIRD, SECOND, FIRST];
 });
 
 describe("chat session turns", () => {
@@ -107,7 +106,7 @@ describe("chat session turns", () => {
     expect(toggle).not.toHaveAttribute("aria-controls");
 
     await userEvent.click(toggle);
-    expect(toggle).toHaveFocus(); // the same button, still where the keyboard left it
+    expect(toggle).toHaveFocus();
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     const turns = await screen.findByRole("list", { name: `Các lượt của phiên ${SESSION}` });
     expect(toggle).toHaveAttribute("aria-controls", turns.parentElement?.id);

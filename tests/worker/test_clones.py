@@ -1,9 +1,3 @@
-"""A run of a repo the worker has no checkout of (``evo_agents.worker.runner.clones``), with the daemon, the fake hub
-and the two bare origins of ``tests.worker.test_plan_runs``: the daemon clones the repo from the origin the hub's
-answer to the leases names, in the project's workspace, keeps it as its checkout (in its heartbeat and config.json),
-and the run goes on in it; a work tree already where the repo goes is taken as it is, nothing cloned; a repo nothing
-names an origin for fails the run with cause origin before the agent starts."""
-
 from __future__ import annotations
 
 import asyncio
@@ -23,9 +17,6 @@ from tests.worker.test_plan_runs import PLAN, PROJECT, Machine, git, machine, pl
 
 
 def run_with(machine: Machine, sources: list[dict], *, held: tuple[str, ...]) -> dict:
-    """Queue a plan run of alpha and beta on a daemon that holds a checkout of ``held`` alone, its project's workspace
-    the one the machine's checkouts are in, the hub naming ``sources`` as where the run's repos come from; the run's
-    end, its notes, and what the daemon and config.json then hold."""
     found: dict = {}
 
     async def go():

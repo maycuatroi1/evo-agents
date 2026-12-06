@@ -5,12 +5,6 @@ import { useTranslations } from "next-intl";
 
 import { Choice } from "./dispatch-fields";
 
-/**
- * "Run as me on the hub" in Dispatch and Run plan (docs/credentials.md, "A run that runs as its owner"): off by
- * default, a checkbox card that says what the run's agent gets, the owner's access on every project, and what it
- * never gets, their secrets, tokens and workers, and that it ends with the run. Once on, a warning says the risk:
- * what the agent reads may steer it with that access, and where to revoke it. The form sends `as_me` either way.
- */
 export function AsMeField({ checked, onChange, disabled = false }: { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   const t = useTranslations("runs.asMe");
   return (

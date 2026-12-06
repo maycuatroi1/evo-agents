@@ -17,36 +17,20 @@ import { Row, Who } from "./trace-row";
 import { TermBlock } from "./trace-term";
 import { useTraceOutputs } from "./use-run-outputs";
 
-/**
- * The rows of the kit's AgentTrace (agent-trace.tsx) that are not the agent's words or its tool calls: the plan as a
- * checklist, "Asked you" for a decision, a person's message, a move between states and a line of the hub's. A line of
- * the hub's that recorded files no tool call shows (the run's output folder) shows them as a strip.
- */
-
 export type TraceContext = {
   runId: number;
-  /** The run's project: where the files a person's message carries are read. */
   project?: string;
-  /** The login of the run's owner, whom the agent asks. */
   owner: string;
-  /** The visitor's login, to say "You". */
   viewer: string | null;
   describe: DescribeMove;
-  /** Decisions open now whose card is on this page, which "Asked you" links to; the others link to the Inbox. */
   openDecisions: ReadonlySet<number>;
-  /** An author run's: opens a decision's card in the Chat tab, where every decision of the run is. */
   showDecision?: (id: number) => void;
-  /** The agent is at work: the trace ends with the typing dots. */
   working: boolean;
-  /** The run may still write events. */
   active: boolean;
-  /** The web page of the run's repo on a branch, which a step report's branch and commits link to. */
   webOfBranch?: (branch: string | null) => RepoWeb | null;
-  /** Opens a subagent's profile (agent-profile.tsx), at one of its tabs; without it a delegation has no Open button. */
   openAgent?: (task: string) => void;
 };
 
-/** The files the hub's line at `seq` recorded that no tool call of the trace shows. */
 function RecordedFiles({ seq }: { seq: number }) {
   const t = useTranslations("outputs.strip");
   const outputs = useTraceOutputs();

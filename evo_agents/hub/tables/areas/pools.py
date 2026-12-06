@@ -1,25 +1,4 @@
-"""The tables of worker pools (0148), which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as its own
-attributes (``tables.worker_pools``, ``tables.worker_pool_projects``, ``tables.worker_join_tokens``): queries name them
-there.
-
-worker_pools holds each pool a member made for machines that join with a join token instead of a pairing code
-(``evo_agents.hub.server.workers.service.pools``): its owner, its name (unique among the owner's pools in any case), the slots,
-labels and taints every node takes, the codes of doctor findings the pool accepts (``evo_agents.worker.doctor.core``), the
-days a node stays offline before the hub revokes it (1 to 90), and when it was made and last changed.
-worker_pool_projects lists the projects the nodes of a pool serve. worker_join_tokens holds the join tokens of a pool:
-the hex SHA-256 of the ``evj_`` token, never the token, who made it, when it expires, how many machines it takes at
-most and how many joined with it, and when it was revoked.
-
-Since 0189 a pool may be an agent's: ``worker_pools.agent_id`` names the agent (``agent_profiles``) whose pool it is,
-NULL for a member's, and at most one pool names an agent (``worker_pools_agent_key``). An agent's pool is named
-``agent-<handle>`` and owned by the member who created the agent.
-
-Since 0205 ``worker_pools.kg_shared`` marks the shared KG pool a hub admin named (``evo_agents.hub.server.kg.repository.shared_pool``):
-at most one pool (``worker_pools_kg_shared_key``), a member's, never an agent's.
-
-Their CHECK constraints are the migration's alone. ``pool_tables`` also gives workers ``pool_id``, the pool a node joined, NULL for a worker paired or registered.
-``placement_columns`` gives workers ``taints`` and runs ``selector`` and ``tolerations`` (0149), which place a run.
-"""
+"""Tables of worker pools, their projects and join tokens."""
 
 from __future__ import annotations
 
@@ -55,7 +34,7 @@ def pools_table(metadata: MetaData) -> Table:
         id_column(),
         Column("owner_id", BigInteger, nullable=False),
         Column("name", Text, nullable=False),
-        Column("agent_id", BigInteger),  # since 0189: the agent whose pool it is, NULL for a member's
+        Column("agent_id", BigInteger),
         Column("slots", SmallInteger, nullable=False, server_default="1"),
         _texts("labels"),
         _texts("taints"),
@@ -63,10 +42,8 @@ def pools_table(metadata: MetaData) -> Table:
         Column("reap_after_days", SmallInteger, nullable=False, server_default="7"),
         stamp("created_at"),
         stamp("updated_at"),
-        Column(
-            "empty_notified_at", DateTime(timezone=True)
-        ),  # since 0190: the admins heard that no node was ready; cleared when one is
-        Column("kg_shared", Boolean, nullable=False, server_default=false()),  # since 0205: the shared KG pool
+        Column("empty_notified_at", DateTime(timezone=True)),
+        Column("kg_shared", Boolean, nullable=False, server_default=false()),
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="RESTRICT", name="worker_pools_owner_id_fkey"),
         ForeignKeyConstraint(
             ["agent_id"], ["agent_profiles.id"], ondelete="RESTRICT", name="worker_pools_agent_id_fkey"
@@ -123,8 +100,6 @@ def join_tokens_table(metadata: MetaData) -> Table:
 
 
 def pool_tables(metadata: MetaData, workers: Table) -> tuple[Table, Table, Table]:
-    """(worker_pools, worker_pool_projects, worker_join_tokens), added to ``metadata``, and the pool_id of
-    ``workers``."""
     pools = pools_table(metadata)
     workers.append_column(Column("pool_id", BigInteger))
     workers.append_constraint(
@@ -135,8 +110,6 @@ def pool_tables(metadata: MetaData, workers: Table) -> tuple[Table, Table, Table
 
 
 def placement_columns(workers: Table, runs: Table) -> None:
-    """The taints of ``workers`` and the selector and tolerations of ``runs`` (0149): the labels a run asks of the
-    worker that claims it and the taints it tolerates."""
     workers.append_column(_texts("taints"))
     runs.append_column(_texts("selector"))
     runs.append_column(_texts("tolerations"))

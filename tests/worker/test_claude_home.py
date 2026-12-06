@@ -1,7 +1,3 @@
-"""The Claude Code config dir of its own of a run under a profile that is not its project's default (the claim's
-``own_home``, ``evo_agents.worker.runtimes.claude_home``): where it lives, that it never goes in a commit, the login
-it gets, the hub's server, and the agent's environment."""
-
 from __future__ import annotations
 
 import asyncio
@@ -23,13 +19,12 @@ from evo_agents.worker.runtimes import claude_home, hub_tools
 from evo_agents.worker.runtimes.claude_code import subscription_login
 
 AXES = ("credential", "tool", "skill", "worker", "project", "model", "runtime")
-LATER = 4102444800000  # 2100-01-01 in ms: an access token that does not expire within the hour
+LATER = 4102444800000
 CREDENTIALS = {"claudeAiOauth": {"accessToken": "access-1", "refreshToken": "refresh-1", "expiresAt": LATER}}
 
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
-    """No test reaches Claude's token endpoint: a refresh a test does not hand its own ``post`` fails."""
 
     def refuse(body):
         raise claude_home.RefreshFailed("offline in tests")
@@ -45,7 +40,6 @@ def profile(**allow) -> dict:
 
 
 def owner(tmp_path: Path, credentials: dict | None = CREDENTIALS) -> dict[str, str]:
-    """The daemon's environment, whose HOME has the owner's Claude Code config dir (with ``credentials``)."""
     home = tmp_path / "owner"
     (home / ".claude").mkdir(parents=True)
     (home / ".claude" / "settings.json").write_text('{"hooks": {"Stop": []}}', encoding="utf-8")
@@ -70,8 +64,6 @@ class Notes(list):
 def agent(
     tmp_path: Path, env: dict[str, str], *, runtime: str = "claude-code", leased=(), gateway=None, **spec
 ) -> Agent:
-    """An agent of a run in ``tmp_path / "worktree"`` whose daemon's environment is ``env``; ``gateway`` its gateway
-    lease, if any, whose variables ``leased`` names."""
     worktree = tmp_path / "worktree"
     worktree.mkdir(exist_ok=True)
     run = SimpleNamespace(
@@ -113,7 +105,7 @@ def test_config_dir_lives_under_the_result_dir_and_is_never_committed(tmp_path):
     status = subprocess.run(
         ["git", "status", "--porcelain", "--untracked-files=all"], cwd=worktree, capture_output=True, text=True
     )
-    assert status.stdout == ""  # nothing of the dir shows, so nothing of it can be committed
+    assert status.stdout == ""
     assert mode(directory) == 0o700
 
 
@@ -123,8 +115,7 @@ def test_home_copies_the_owners_login_file_0600_without_its_refresh_token(tmp_pa
     copy = directory / ".credentials.json"
     assert mode(copy) == 0o600
     assert json.loads(copy.read_text()) == {"claudeAiOauth": {"accessToken": "access-1", "expiresAt": LATER}}
-    assert not (directory / "settings.json").exists()  # none of the owner's user settings
-    # Claude Code started with the run's dir finds the login there
+    assert not (directory / "settings.json").exists()
     assert subscription_login({"CLAUDE_CONFIG_DIR": str(directory)}, keychain=lambda: False) == str(copy)
 
 
@@ -162,7 +153,7 @@ def test_home_with_a_leased_token_copies_no_login(tmp_path):
     claude_home.prepare(directory, owner_env=env, leased=False, server=None, keychain=never)
     login = claude_home.prepare(directory, owner_env=env, leased=True, server=None, keychain=never)
     assert login == "the lease's CLAUDE_CODE_OAUTH_TOKEN"
-    assert not (directory / ".credentials.json").exists()  # the copy of an agent before a move to the lease
+    assert not (directory / ".credentials.json").exists()
 
 
 def test_home_without_any_login_has_none(tmp_path):
@@ -194,7 +185,7 @@ def test_own_home_agent_env_gets_a_config_dir_of_the_run_and_the_default_profile
     own = agent(tmp_path, env, own_home=True, profile=profile())
     assert own.env()["CLAUDE_CONFIG_DIR"] == str(tmp_path / "worktree" / ".evo-run" / "claude-config")
     default = agent(tmp_path, env, own_home=False, profile=profile())
-    assert default.env()["CLAUDE_CONFIG_DIR"] == "/owner/claude"  # unchanged: the owner's
+    assert default.env()["CLAUDE_CONFIG_DIR"] == "/owner/claude"
     old_hub = agent(tmp_path, env, profile=profile())
     assert old_hub.env() == default.env()
     codex = agent(tmp_path, env, runtime="codex", own_home=True, profile=profile())
@@ -215,7 +206,6 @@ def test_own_home_agent_writes_its_config_dir_and_says_where_its_login_comes_fro
     assert server["env"]["EVO_RUN_ID"] == "7"
     notes = [text for text, _ in own.run.note]
     assert len(notes) == 1 and "config dir of its own" in notes[0] and "a copy of" in notes[0]
-    # a curator run does not get the server twice from its adapter
     curator = SimpleNamespace(run={"curator": {"role": "reviewer"}}, env=context.env, worktree=context.worktree)
     curator.environment = context.environment
     assert hub_tools.claude_servers(curator) == {}
@@ -261,7 +251,7 @@ def test_pooled_agent_takes_the_leased_token_alone_and_copies_no_login_of_the_ow
         leased=("CLAUDE_CODE_OAUTH_TOKEN",),
     )
     env = own.env()
-    assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "leased-token"  # the pool's lease, not the daemon's own
+    assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "leased-token"
     assert "ANTHROPIC_API_KEY" not in env
     asyncio.run(own.prepare_home(own.context("go", None)))
     assert not (claude_home.config_dir(tmp_path / "worktree") / claude_home.CREDENTIALS_FILE).exists()
@@ -282,15 +272,12 @@ def test_pooled_agent_without_a_lease_never_falls_back_to_a_login_of_this_machin
     assert failed.value.fields["cause"] == "credentials"
     assert "account pool" in str(failed.value)
     assert not (claude_home.config_dir(tmp_path / "worktree") / claude_home.CREDENTIALS_FILE).exists()
-    plain = agent(
-        tmp_path / "p", owner(tmp_path / "p"), own_home=True, profile=profile()
-    )  # not pooled: copied as before
+    plain = agent(tmp_path / "p", owner(tmp_path / "p"), own_home=True, profile=profile())
     asyncio.run(plain.prepare_home(plain.context("go", None)))
     assert (claude_home.config_dir(tmp_path / "p" / "worktree") / claude_home.CREDENTIALS_FILE).exists()
 
 
 def owner_setup(env: dict[str, str]) -> Path:
-    """The owner's config dir of ``env`` with a setup: CLAUDE.md, a skill, an agent, a plugin, beside its settings."""
     owner = claude_home.owner_dir(env)
     (owner / "CLAUDE.md").write_text("# The owner's rules\n", encoding="utf-8")
     for folder, name in (("skills", "execute-plan/SKILL.md"), ("agents", "plan-step.md"), ("plugins", "x.json")):
@@ -313,7 +300,7 @@ def test_pooled_default_agent_links_the_owners_setup_and_never_its_login(tmp_pat
     )
     context = own.context("go", None)
     asyncio.run(own.prepare_home(context))
-    asyncio.run(own.prepare_home(context))  # again, as at each agent start
+    asyncio.run(own.prepare_home(context))
     directory = Path(context.env["CLAUDE_CONFIG_DIR"])
     assert directory == claude_home.config_dir(tmp_path / "worktree")
     linked = sorted(path.name for path in directory.iterdir() if path.is_symlink())
@@ -324,7 +311,6 @@ def test_pooled_default_agent_links_the_owners_setup_and_never_its_login(tmp_pat
     assert list(json.loads((directory / ".claude.json").read_text())["mcpServers"]) == [hub_tools.SERVER]
     notes = [text for text, _ in own.run.note]
     assert len(notes) == 1 and "links the owner's CLAUDE.md" in notes[0] and "CLAUDE_CODE_OAUTH_TOKEN" in notes[0]
-    # the same dir under another agent's run: the links go, what Claude Code wrote itself stays
     (directory / "projects").mkdir()
     assert claude_home.link_owner_setup(directory, env, keep=False) == []
     assert not any(path.is_symlink() for path in directory.iterdir()) and (directory / "projects").is_dir()
@@ -358,7 +344,7 @@ def test_own_home_codex_keeps_the_owners_home_and_says_so_once(tmp_path):
     assert default.run.note == []
 
 
-NOW = 1_800_000_000.0  # seconds
+NOW = 1_800_000_000.0
 
 
 def expiring_login(expires_in: float = 600.0, **extra) -> dict:
@@ -374,8 +360,6 @@ def expiring_login(expires_in: float = 600.0, **extra) -> dict:
 
 
 class Endpoint(list):
-    """Claude's token endpoint in a test: it records each request and answers ``answer``, or raises it."""
-
     def __init__(self, answer):
         super().__init__()
         self.answer = answer
@@ -424,7 +408,6 @@ def test_owner_login_expiring_within_the_hour_is_refreshed_once_and_written_back
     assert oauth["scopes"] == ["user:a", "user:b"] and oauth["subscriptionType"] == "max"
     assert mode(path) == 0o640
     assert [p.name for p in path.parent.iterdir() if p.name.endswith(".evo-part")] == []
-    # the next run finds it fresh and asks nothing
     assert claude_home.refresh_owner(env, tmp_path / "lock", endpoint, now=NOW) is False
     assert len(endpoint) == 1
 
@@ -445,7 +428,7 @@ def test_failed_refresh_raises_without_a_token_and_leaves_the_file(tmp_path):
         claude_home.refresh_owner(env, tmp_path / "lock", endpoint, now=NOW)
     assert "refresh-old" not in str(failed.value) and "access-old" not in str(failed.value)
     assert owner_file(env).read_text() == before
-    bad = Endpoint({"token_type": "Bearer"})  # no access token
+    bad = Endpoint({"token_type": "Bearer"})
     with pytest.raises(claude_home.RefreshFailed):
         claude_home.refresh_owner(env, tmp_path / "lock", bad, now=NOW)
     assert owner_file(env).read_text() == before
@@ -455,7 +438,7 @@ def test_failed_refresh_after_another_process_refreshed_the_file_goes_on(tmp_pat
     env = owner(tmp_path, expiring_login())
     fresh = expiring_login(expires_in=8 * 3600)
 
-    def spent(body):  # the owner's Claude Code refreshed first and spent the refresh token
+    def spent(body):
         owner_file(env).write_text(json.dumps(fresh))
         raise claude_home.RefreshFailed("HTTP 400 (invalid_grant)")
 
@@ -521,14 +504,14 @@ def test_prepare_copies_the_refreshed_login_without_its_refresh_token(tmp_path, 
 
 def test_own_home_agent_whose_owner_login_fails_to_refresh_fails_with_cause_credentials(tmp_path):
     expired = expiring_login()
-    expired["claudeAiOauth"]["expiresAt"] = 1  # long ago, whatever the clock says
+    expired["claudeAiOauth"]["expiresAt"] = 1
     own = agent(tmp_path, owner(tmp_path, expired), own_home=True, profile=profile())
     with pytest.raises(RunFailed) as failed:
         asyncio.run(own.prepare_home(own.context("go", None)))
     assert failed.value.fields["cause"] == "credentials"
     assert "was not refreshed" in str(failed.value) and "refresh-old" not in str(failed.value)
     assert own.run.note[-1][1] == {"cause": "credentials"}
-    assert (tmp_path / "home" / claude_home.REFRESH_LOCK).exists()  # the daemon's lock, in its home
+    assert (tmp_path / "home" / claude_home.REFRESH_LOCK).exists()
 
 
 def test_own_home_agent_gets_an_empty_gh_config_dir(tmp_path):
@@ -546,7 +529,7 @@ def test_mcp_config_names_the_servers_and_is_strict():
     server = {"type": "stdio", "command": "python3", "args": [], "env": {}}
     argv = claude_home.mcp_config({"evo-hub": server})
     assert argv[0] == "--mcp-config" and json.loads(argv[1]) == {"mcpServers": {"evo-hub": server}}
-    assert argv[-1] == "--strict-mcp-config"  # last, so the prompt after it is not read as a config
+    assert argv[-1] == "--strict-mcp-config"
     assert claude_home.mcp_config({}) == ["--strict-mcp-config"]
 
 
@@ -562,5 +545,5 @@ def test_carry_session_copies_a_transcript_only_the_owners_dir_has(tmp_path):
     assert carried.read_text() == '{"x": 1}\n'
     assert (directory / "projects" / "-run-dir" / "s1" / "subagents" / "a.jsonl").exists()
     carried.write_text("newer\n")
-    assert claude_home.carry_session(directory, env, "s1").read_text() == "newer\n"  # never overwritten
+    assert claude_home.carry_session(directory, env, "s1").read_text() == "newer\n"
     assert claude_home.carry_session(directory, env, "unknown") is None

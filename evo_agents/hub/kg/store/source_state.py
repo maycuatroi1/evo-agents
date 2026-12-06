@@ -1,31 +1,5 @@
-"""The state of one source of a project as the hub holds it, which ``kg sync`` reads instead of a corpus.sqlite (plan
-kg-centralized-on-hub, step 3): GET /v1/kg/{project}/sources/{source}/state, and the same under /v1/worker/kg for the
-worker on duty (``evo_agents.hub.server.kg``, ``kg_worker``).
-
-From the runs of the source in kg_ingests and what each log says of it (``evo_agents.hub.kg.protocol.RunFacts``):
-
-- ``last_run`` and ``last_ok``: the newest run, and the newest that ended ok, by run id (run ids are UUIDv7, so in the
-  order the runs started), with when they started and ended; a run whose log does not say when it ended (its run_end
-  has no ``finished_at``, as clients before this field write it) gives the time the hub received it. A sync asks ``last_ok`` whether a source is due and
-  whether a git source's last run read the commit it would read now.
-- ``cursor``: the cursor of the newest run that sent a state message, the one the next run of the source resumes from,
-  as the build's merge keeps the newest (``Corpus.record_cursor``).
-- ``lineage``: the lineage and epoch of the run whose (epoch, run id) is highest, as ``Corpus.adopt_lineage`` keeps
-  it: the next run that reads from the same place takes that epoch, one that reads from elsewhere starts a new one.
-- ``unread``: runs pushed before migration 0252 whose facts the next build has not filled in yet. While it is not 0,
-  the three above may miss what those runs say; a caller that needs them asks for a build and reads again. A build
-  reads every one of them: a run whose log it could not fetch or read is marked failed, so ``unread`` is 0 after the
-  first build that succeeds (``fill_run_facts``).
-- ``items``: the live items of the source in the latest build's corpus (kg_corpus_items of main), each id with its
-  rev and rev_time, which a sync derives the deletions of a complete listing from. Runs pushed since that build are
-  not in it yet; ``scope`` keeps the ids that start with it, and ``items=false`` leaves them out (``kg sync --due``
-  reads only ``last_ok``). ``unbuilt``: how many runs of the source the hub received
-  after the latest build of main started, which its items do not show yet (all of them when there is no build).
-- ``held``: the removals the deletion guard held back (migration 0253), which ``kg sync --accept-removals`` applies:
-  for each scope, those of the newest ok run that listed it completely (``kg_ingests.listed``). A run that lists a
-  scope completely works its removals out again, so one that holds none of it clears that scope's hold, as the run of
-  ``--accept-removals`` does for the scopes it applies; a run that does not list a scope leaves its hold as it is.
-"""
+"""The state of one source of a project as the hub holds it, which ``kg sync`` reads instead of a corpus
+(docs/hub.md, The state of a source)."""
 
 from __future__ import annotations
 
@@ -71,7 +45,7 @@ class Item(BaseModel):
 
 
 class Removal(BaseModel):
-    run_id: str  # the run that held them back
+    run_id: str
     scope: str
     reason: str
     ids: list[str]
@@ -86,20 +60,18 @@ class SourceState(BaseModel):
     cursor: Cursor | None
     lineage: Lineage | None
     items: list[Item]
-    items_cut: bool = False  # more than MAX_ITEMS items: only the first are listed
+    items_cut: bool = False
     unbuilt: int = 0
     held: list[Removal] = []
 
 
 def _stamp(at: dt.datetime) -> str:
-    """``at`` as ``evo_agents.kg.ids.utc_now`` writes a time."""
     return at.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 async def source_state(
     conn: AsyncConnection, project_id: int, source: str, scope: str | None = None, *, items: bool = True
 ) -> SourceState:
-    """The state of ``source`` of project ``project_id`` (see the module); without ``items``, its items left out."""
     ingests = tables.kg_ingests
     run_id = cast(ingests.c.run_id, Text).label("run_id")
     of_source = (ingests.c.project_id == project_id, ingests.c.source == source)
@@ -117,7 +89,7 @@ async def source_state(
     def run_info(row) -> RunInfo | None:
         if row is None:
             return None
-        finished = row[3] or (_stamp(row[4]) if row[1] is not None else None)  # a log written before finished_at
+        finished = row[3] or (_stamp(row[4]) if row[1] is not None else None)
         return RunInfo(run_id=row[0], status=row[1], started_at=row[2], finished_at=finished)
 
     last_run = run_info(await newest())
@@ -167,8 +139,6 @@ async def source_state(
 
 
 async def _items(conn: AsyncConnection, project_id: int, source: str, scope: str | None) -> list:
-    """The id, rev and rev_time of the live items of ``source`` in the latest build of main, those that start with
-    ``scope`` when given, in id order: MAX_ITEMS of them and one more, which says the list is cut."""
     corpus = tables.kg_corpus_items
     item_id = corpus.c.body["id"].astext
     query = select(item_id, corpus.c.body["rev"].astext, corpus.c.body["rev_time"].astext).where(
@@ -180,7 +150,6 @@ async def _items(conn: AsyncConnection, project_id: int, source: str, scope: str
 
 
 async def _held(conn: AsyncConnection, of_source: tuple) -> list[Removal]:
-    """The removals held back in each scope by the newest ok run that listed it completely."""
     ingests = tables.kg_ingests
     scope = func.jsonb_array_elements_text(ingests.c.listed).table_valued("value").lateral("scope")
     rows = await conn.execute(
@@ -196,7 +165,6 @@ async def _held(conn: AsyncConnection, of_source: tuple) -> list[Removal]:
 
 
 def _facts_of(logs: Path, run_ids: list[str]) -> dict[str, dict]:
-    """The kg_ingests columns of each run of ``run_ids`` whose log is under ``logs`` and reads."""
     found = {}
     for run_id in run_ids:
         path = logs / f"{run_id}.jsonl.gz"
@@ -209,13 +177,10 @@ def _facts_of(logs: Path, run_ids: list[str]) -> dict[str, dict]:
     return found
 
 
-UNREAD_LOG = RunFacts().columns()  # status failed and nothing else: what a run whose log no build can read gets
+UNREAD_LOG = RunFacts().columns()
 
 
 async def fill_run_facts(engine: AsyncEngine, logs: Path, project_id: int) -> int:
-    """Fill in the facts of the runs of project ``project_id`` pushed before migration 0252 (``kg_ingests.status``
-    null) from their logs under ``logs``, the build's cache, which has just fetched them, and mark failed those whose
-    log is not there or does not read; how many runs it read (``evo_agents.hub.kg.build.build.run_build``)."""
     ingests = tables.kg_ingests
     async with engine.connect() as conn:
         rows = await conn.execute(

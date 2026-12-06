@@ -1,22 +1,4 @@
-"""The tables of the Loop of a project (0093, plan loop-engine), which ``evo_agents.hub.tables.core`` adds to its metadata and
-exposes as its own attributes (``tables.loop_states``, ``tables.loop_items``, ``tables.loop_item_events``): queries
-name them there. They are the stable part of contract loop/1 (``evo_agents.hub.server.loop``): a later engine reads
-and writes the same rows.
-
-- loop_states: one row per project whose Loop was ever turned on: whether it is on now (the hub writes it with the
-  revision of the policy that sets ``loop.enabled``), when it was turned on last, the cursor (the id of the last row of
-  hub_events the Loop read), its breaker (armed or tripped, why, when, who reset it last and when) and when its last
-  tick ended.
-- loop_items: each work item of a project, only the Loop writes them: its kind and cycle, its key (unique in the
-  project, so the same delta never makes a second one), its ancestors (the goal, the claim, the SRS document, use case
-  and version, the frame task, the plan, the run in flight, the work item it came of), where it stands and why, what it
-  waits on (``detail``), how often a run was handed out for it and how often one failed, who it stands for, the engine
-  that made it, the event that made it, when it was made, changed and finished, and the problem its goal answered
-  when it was made (0136, plan problem-oriented-hub).
-- loop_item_events: what happened to each work item, only ever added to: made, ready, admitted, handed a run,
-  waiting, failed, triaged, asked, done, cancelled, or a result noted in its chain; the state and reason after it, the
-  run and the event of hub_events it came of.
-"""
+"""Tables of a project's Loop: its state, work items and their events (contract loop/1)."""
 
 from __future__ import annotations
 
@@ -38,7 +20,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from evo_agents.hub.tables.columns import fkey, stamp, when
 
-FINISHED = ("done", "cancelled")  # loop.model.FINISHED: the states a work item never leaves
+FINISHED = ("done", "cancelled")
 
 
 def _states(metadata: MetaData) -> Table:
@@ -93,8 +75,8 @@ def _items(metadata: MetaData) -> Table:
         stamp("created_at"),
         stamp("updated_at"),
         when("finished_at"),
-        Column("problem_id", BigInteger),  # 0136
-        Column("opportunity_id", BigInteger),  # 0145
+        Column("problem_id", BigInteger),
+        Column("opportunity_id", BigInteger),
         fkey(name, "project_id", "projects", ondelete="CASCADE"),
         fkey(name, "goal_id", "goals", ondelete="SET NULL"),
         fkey(name, "claim_id", "canvas_claims", ondelete="SET NULL"),
@@ -146,5 +128,4 @@ def _events(metadata: MetaData) -> Table:
 
 
 def loop_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """(loop_states, loop_items, loop_item_events), added to ``metadata``."""
     return _states(metadata), _items(metadata), _events(metadata)

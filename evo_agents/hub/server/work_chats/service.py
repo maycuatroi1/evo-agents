@@ -1,29 +1,4 @@
-"""The work chat of a trace of an agent system (``chats.WORK``; ``docs/hub.md``, Work chats): the one group chat where
-the agents of the system that the trace's work goes to answer, each in a thread of its own.
-
-The first hand-off of a trace opens it (``open_work``): an agent ask (``agent_asks``), an escalation or any other
-thread of the Orchestrator about a run of the trace (``orchestrator``), or the work the Orchestrator gives
-(``orchestrator_actions``). ``system_traces.work_chat_id`` names it; an advisory lock per trace, under which that
-column is read again, has concurrent hand-offs open one chat. Its creator is the person who opened the trace, with no
-notice; the coordinator (the system's entry agent) is put in it, and each agent the work goes to, as the hub's own
-flows put agents (``chats.service.members.put_agent``, sharing nothing). A trace with no hand-off has none.
-
-A hand-off (``hand_over``) puts the question as a message of the asking agent in the work chat: in the thread of the
-agent asked when it has one there, so its session, worktree and branch go on, else on the main line, where it opens
-that thread. An agent of another project than the system's, or one the chat cannot take (``chats.MAX_AGENTS``, or a
-label a member does not clear), gets the work in the direct chat of the person at the origin, as an ask outside a
-system does, and a line of the hub in the work chat names the agent, its project and the run. The coordinator asked
-answers in its one session, the thread of the trace's first message: the question goes on the main line and a copy of
-it into that thread.
-
-What the coordinator writes in that thread is copied onto the main line (``copy_out``), and a person's message on the
-main line that mentions no agent goes to the coordinator's session as a copy in that thread (``to_coordinator``); a
-copy names the message it copies (``chat_messages.copied_from_id``) and hands no work. The lines of the hub about a
-hand-off (asked, answered, refused, gave no answer, withheld, escalated) go to the work chat (``line_place``). A line
-that repeats a message of the work chat (the question an "asked" line shows, the answer an "answered" line shows) names
-it (``chat_messages.repeats_id``, the ``repeats`` of the chat API), so a page may fold it; a line in any other chat,
-and every line before revision 0270, names none.
-"""
+"""Opening a trace's work chat and handing work over in it."""
 
 from __future__ import annotations
 
@@ -58,9 +33,6 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Asker:
-    """Who hands work over: the agent and run that write the question, the person at the origin, the credential
-    kind and the hop of the work, and the priority of the run it asks for (runs.PRIORITIES)."""
-
     profile: Profile
     run_id: int
     origin: Principal
@@ -73,7 +45,6 @@ class Asker:
         return f"@{self.profile.handle}"
 
     def hand(self, chat: ChatAccess, message_id: int, root_id: int, target: Profile, text: str) -> Hand:
-        """The work of ``target`` it asks for with message ``message_id`` in the thread of ``root_id`` of ``chat``."""
         origin = self.origin
         hand = Hand(
             chat, message_id, root_id, target, origin.user_id, origin.login, self.via, self.hop, self.author, text
@@ -84,9 +55,6 @@ class Asker:
 async def _person(conn: AsyncConnection, user_id: int) -> Principal:
     login = await repository.login_of(conn, user_id)
     return Principal(user_id, login, False, cast(int, None), MACHINE, "")
-
-
-# Opening the work chat
 
 
 async def _title(conn: AsyncConnection, trace: Trace) -> str:
@@ -115,9 +83,6 @@ async def _made(conn: AsyncConnection, trace: Trace, creator: Principal) -> int:
 
 
 async def open_work(conn: AsyncConnection, trace: Trace, person: Principal) -> int:
-    """The work chat of ``trace``: made at its first hand-off, under the trace's advisory lock, its creator the person
-    who opened the trace (else ``person``), with the coordinator in it and the trace's work card posted in its root thread
-    (``work_cards``); its id."""
     await repository.lock_trace(conn, trace.id)
     found = await repository.work_chat_of(conn, trace.id)
     if found is not None:
@@ -130,7 +95,7 @@ async def open_work(conn: AsyncConnection, trace: Trace, person: Principal) -> i
         _, why = await put_in(conn, chat_id, coordinator)
         if why is not None:
             log.warning("coordinator not in the work chat", extra={"trace_id": trace.id, "why": why})
-    from evo_agents.hub.server.work_cards import post_card  # it reads the traces through this module
+    from evo_agents.hub.server.work_cards import post_card
 
     await post_card(conn, trace)
     log.info("work chat opened", extra={"trace_id": trace.id, "chat_id": chat_id})
@@ -138,10 +103,8 @@ async def open_work(conn: AsyncConnection, trace: Trace, person: Principal) -> i
 
 
 async def put_in(conn: AsyncConnection, chat_id: int, profile: Profile) -> tuple[ChatAccess | None, str | None]:
-    """(work chat ``chat_id`` as its creator sees it, None) once agent ``profile`` is in it, or (None, why it may not
-    be), in a savepoint."""
     from evo_agents.hub.server.triage.service.chats import (
-        as_member,  # triage hands work through chat_runs, as this module does
+        as_member,
     )
 
     nested = await conn.begin_nested()
@@ -157,8 +120,6 @@ async def put_in(conn: AsyncConnection, chat_id: int, profile: Profile) -> tuple
 
 
 async def _with_person(conn: AsyncConnection, chat: ChatAccess, person: Principal) -> str | None:
-    """Why ``person``, at the origin of a hand-off, may not be in work chat ``chat`` (seen by its creator); None once
-    they are."""
     if person.user_id == chat.user_id:
         return None
     nested = await conn.begin_nested()
@@ -172,15 +133,12 @@ async def _with_person(conn: AsyncConnection, chat: ChatAccess, person: Principa
 
 
 def _as_principal(chat: ChatAccess) -> Principal:
-    """The person ``chat`` is seen by, who adds the others (``triage.as_member``)."""
     return Principal(chat.user_id, chat.login, False, cast(int, None), MACHINE, "")
 
 
 async def placed(
     conn: AsyncConnection, trace: Trace, origin: Principal, target: Profile
 ) -> tuple[int, ChatAccess | None, str | None]:
-    """(the work chat of ``trace``, it as its creator sees it with ``target`` in it, None), or (the work chat, None,
-    why ``target`` takes its work elsewhere)."""
     work = await open_work(conn, trace, origin)
     if target.project_id != trace.project_id:
         return work, None, f"@{target.handle} is of project {target.project}, not of the system's"
@@ -190,11 +148,7 @@ async def placed(
     return work, (chat if why is None else None), why
 
 
-# Handing work over
-
-
 async def _direct(conn: AsyncConnection, asker: Asker, target: Profile, text: str) -> Handed:
-    """The question in the direct chat of the origin with ``target``, as an ask outside a system is."""
     chat_id, _ = await direct_chat(conn, asker.origin, target.handle)
     chat = await chat_access(conn, asker.origin, chat_id)
     message_id, _ = await insert_message(
@@ -208,9 +162,6 @@ async def _direct(conn: AsyncConnection, asker: Asker, target: Profile, text: st
 async def agent_thread(
     conn: AsyncConnection, chat_id: int, profile_id: int, steps: frozenset[tuple[str, str]] = frozenset()
 ) -> int | None:
-    """The thread of agent ``profile_id`` in work chat ``chat_id``: that of its latest run there, a thread of the
-    Orchestrator left out; for an ask that names plan ``steps`` (``system_traces.ref_steps``), that of its latest run
-    whose brief names one of them, so each step has a session of its own; None when it has none."""
     if not steps:
         return await repository.latest_thread(conn, chat_id, profile_id)
     for found, brief in await repository.threads(conn, chat_id, profile_id, STEP_THREADS_SCAN):
@@ -227,8 +178,6 @@ async def _in_work(
     text: str,
     steps: frozenset[tuple[str, str]] = frozenset(),
 ) -> Handed:
-    """The question in the thread of ``target`` in work chat ``chat`` (of ``steps``, when the ask names plan steps),
-    or on its main line, where it opens one."""
     root = await agent_thread(conn, chat.chat_id, target.id, steps)
     message_id, _ = await insert_message(
         conn, chat, text, thread_root_id=root, author_profile_id=asker.profile.id, run_id=asker.run_id
@@ -240,13 +189,11 @@ async def _in_work(
 
 
 async def _to_root(conn: AsyncConnection, chat: ChatAccess, trace: Trace, asker: Asker, target: Profile, text: str):
-    """The question to the coordinator: on the main line of work chat ``chat``, and its copy in the coordinator's
-    session, the thread of the trace's first message, which takes the work."""
     from evo_agents.hub.server.triage.service.chats import (
-        as_member,  # triage hands work through chat_runs, as this module does
+        as_member,
     )
 
-    assert trace.chat_id is not None and trace.root_id is not None  # the caller asks the coordinator there only
+    assert trace.chat_id is not None and trace.root_id is not None
     main_id, _ = await insert_message(
         conn, chat, text, thread_root_id=None, author_profile_id=asker.profile.id, run_id=asker.run_id
     )
@@ -288,9 +235,6 @@ async def _hand_over(
 async def hand_over(
     conn: AsyncConnection, asker: Asker, target: Profile, text: str, steps: frozenset[tuple[str, str]] = frozenset()
 ) -> Handed:
-    """Hand ``target`` the work ``text`` asks, written by ``asker``, of plan ``steps`` when it names some: in the work
-    chat of the asking run's trace of an agent system (see the module's docstring), else in the origin's direct chat
-    with ``target``; in a savepoint rolled back on a refusal, the opening of the work chat with it."""
     trace = await trace_of_run(conn, asker.run_id)
     nested = await conn.begin_nested()
     try:
@@ -308,9 +252,6 @@ async def hand_over(
 async def line_place(
     conn: AsyncConnection, run_id: int, own: tuple[int, int], there: tuple[int, int] | None = None
 ) -> tuple[int, int | None]:
-    """Where a line of the hub about a hand-off of run ``run_id`` goes: in the work chat of its trace, in the thread
-    ``there`` of the agent asked when that is in it, else in the run's own thread ``own`` when that is, else on its
-    main line; ``own`` for a run whose trace has no work chat."""
     trace = await trace_of_run(conn, run_id)
     work = None if trace is None else trace.work_chat_id
     if work is None:
@@ -331,8 +272,6 @@ async def say(
     *,
     repeats: int | None = None,
 ) -> int:
-    """The line ``text`` of the hub about a hand-off of run ``run_id``, where ``line_place`` puts it; its id. It names
-    message ``repeats``, which it repeats, when the line is in a work chat and that message is of the same chat."""
     chat_id, root_id = await line_place(conn, run_id, own, there)
     message_id = await hub_reply(conn, chat_id, root_id, text)
     if repeats is not None:
@@ -340,15 +279,9 @@ async def say(
     return message_id
 
 
-# Copies between the work chat and the coordinator's session
-
-
 async def copy_out(
     conn: AsyncConnection, chat: ChatAccess, profile: Profile, run_id: int, message_id: int, root_id: int, body: str
 ) -> int | None:
-    """The copy, on the main line of the trace's work chat, of message ``message_id`` that the coordinator's run
-    ``run_id`` wrote in the thread of ``root_id`` of ``chat``, when that is its session, the thread of the trace's
-    first message, and every project of ``chat`` is of the work chat too; its id, None for any other message."""
     if chat.kind == chats.WORK:
         return None
     trace = await trace_of_run(conn, run_id)
@@ -369,8 +302,6 @@ async def copy_out(
 
 
 async def main_line(conn: AsyncConnection, root: int | None) -> bool:
-    """Whether a message in the thread of ``root`` of a work chat is on its main line: outside a thread, or in the
-    thread of a copy of the coordinator's words."""
     if root is None:
         return True
     return await repository.copied_from(conn, root) is not None
@@ -379,9 +310,6 @@ async def main_line(conn: AsyncConnection, root: int | None) -> bool:
 async def to_coordinator(
     conn: AsyncConnection, chat: ChatAccess, user: Principal, message_id: int, body: str, via: str
 ) -> str | None:
-    """Hand message ``message_id`` of ``user`` on the main line of work chat ``chat``, which mentions no agent, to the
-    coordinator's session: a copy in the thread of the trace's first message; the hub's answer when it goes nowhere,
-    None when it went."""
     trace = await trace_of_chat(conn, chat.chat_id)
     if trace is None or trace.coordinator_id is None or trace.chat_id is None or trace.root_id is None:
         return None

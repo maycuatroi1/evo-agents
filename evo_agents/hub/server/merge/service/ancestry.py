@@ -1,21 +1,4 @@
-"""What the hub checks after a pull request that passed the merge check was merged on github.com (plan
-super-board-parity-2): that the merge happened at the head the hub judged, and that the merge commit sits on the base.
-
-``settle`` runs on each pass of the job hub.merge_queue, after ``check.advance``; it first comments on the pull
-request of each check that settled (``evo_agents.hub.server.merge.service.comments``). For each check that passed and
-has no merge recorded yet (merged within the last WINDOW_DAYS), it reads the pull request with the workers' GitHub App
-(a token of pull_requests and contents read). A pull request still open or closed unmerged is left for the next pass. A merged
-one gets its merge recorded in the check's verdict (``verdict.merged``: the merge commit, the head GitHub merged, the
-head the hub judged, how the base stands to the merge commit, when it was seen), and the project's owner gets one
-notice when ``problems`` finds any:
-
-- the pull request merged at another head than the one judged (someone pushed after the verdict, and the merge did
-  not pin the head), or
-- the merge commit is not on the base branch (GitHub's compare says the base neither contains it nor is it).
-
-A merge with no problem records ``on_base`` true and tells nobody. The check is the hub's own read of GitHub: it never
-trusts what the agent says it merged.
-"""
+"""Checks that a pull request that passed the merge check merged at the judged head onto its base."""
 
 from __future__ import annotations
 
@@ -36,18 +19,15 @@ from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
 log = logging.getLogger(__name__)
 
-WINDOW_DAYS = 14  # a passed check older than this and still unmerged is no longer looked up
-ON_BASE = ("ahead", "identical")  # GitHub's compare of merge_commit...base: the base holds the merge commit
+WINDOW_DAYS = 14
+ON_BASE = ("ahead", "identical")
 
 
 def on_base(status: str | None) -> bool:
-    """Whether GitHub's compare of the merge commit with the base (``pulls.compare_status``) says the base holds it."""
     return status in ON_BASE
 
 
 def problems(judged: str, merged_head: str | None, merge_sha: str | None, status: str | None) -> list[str]:
-    """What is wrong with a merge of a pull request the hub judged at ``judged``: the head GitHub merged
-    (``merged_head``), the merge commit (``merge_sha``) and how the base stands to it (``status``)."""
     found = []
     if merged_head != judged:
         found.append(f"it merged at head {(merged_head or 'unknown')[:12]}, not at the head judged, {judged[:12]}")
@@ -61,7 +41,6 @@ def problems(judged: str, merged_head: str | None, merge_sha: str | None, status
 
 
 def merged_record(row, pull: dict, status: str | None, now: datetime) -> dict:
-    """The ``verdict.merged`` entry of check ``row`` for a merged ``pull``."""
     merge_sha = pull.get("merge_commit_sha") if isinstance(pull.get("merge_commit_sha"), str) else None
     head = (pull.get("head") or {}).get("sha")
     found = problems(row.head_sha, head if isinstance(head, str) else None, merge_sha, status)
@@ -78,8 +57,6 @@ def merged_record(row, pull: dict, status: str | None, now: datetime) -> dict:
 
 
 async def _read(app: GitHubApp, target, row) -> tuple[dict, str | None] | None:
-    """(the pull request of ``row``, how the base stands to its merge commit) once it is merged; None while it is
-    not, or when GitHub cannot tell now."""
 
     async def look(token: str):
         pull = await pulls.pull(app, token, target.owner, target.name, row.number)
@@ -108,7 +85,6 @@ async def _read(app: GitHubApp, target, row) -> tuple[dict, str | None] | None:
 
 
 async def _tell(conn: AsyncConnection, project, row, record: dict) -> None:
-    """Open the notice of the project's owner about a merge with problems."""
     what = f"pull request #{row.number} of {row.repo}"
     lines = [f"- {line}" for line in record["problems"]]
     await NOTIFIER.notify(
@@ -124,10 +100,6 @@ async def _tell(conn: AsyncConnection, project, row, record: dict) -> None:
 
 
 async def settle(engine: AsyncEngine, app: GitHubApp | None, public_url: str | None = None) -> dict:
-    """Comment on the pull request of each check that settled (``comments.post``, its links to the hub at
-    ``public_url``), then read the merge of each passed check not read yet; how many were commented on
-    (``commented``, ``comment_refused``), recorded (``merged``) and how many of them open a notice (``notified``).
-    Nothing without the workers' App."""
     if app is None:
         return {}
     commented = await comments.post(engine, app, public_url)

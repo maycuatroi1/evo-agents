@@ -1,14 +1,3 @@
-"""Session transcripts on the hub (``evo_agents.hub.server.runs.routes.transcripts``) and the commands that send them
-(``evo_agents.hub.sessions.sync``, ``evo-agents hub sessions``).
-
-Step 2 of plan history-driven-curator. Criterion a1: every transcript of a session of a hub project, subagents'
-included, whatever its number of messages, goes to the hub in parts as the session goes on, a part sent twice is
-stored once, a client that went down loses nothing, and ``hub sessions backfill`` sends what is still on the machine
-and sends nothing the second time. Criterion a2: the hub keeps a transcript EVO_HUB_TRANSCRIPT_DAYS (365) days after
-its latest part, an admin of the project deletes one session's or all of them, and the project's usage reads through
-the API and the command line. Around them: the write rule, the read rule with the label and the sink, the owner of a
-transcript, the blobs in the store, the job, and schema 0052."""
-
 import gzip
 import json
 import subprocess
@@ -55,8 +44,6 @@ CODEX_SESSION = "01a12c1b-f58c-7672-acfc-cb7f35d3469a"
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github, s3):
-    """test_runs' members of project evo-agents, a reader up to public, the hub admin as an admin of the project, and
-    a blob store."""
     config = live.hub_config(hub_db, tmp_path, github, **s3.config())
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         headers = members(client, github)
@@ -84,7 +71,6 @@ def found(path: Path, session: str = SESSION, file: str = local.MAIN) -> local.F
 
 
 def parts_of(hub, path: Path, start: int = 0, line: int = 1, limit: int = local.PART_BYTES, **where) -> list:
-    """The parts of the transcript at ``path`` from byte ``start``, each in a file of its own."""
     item, parts = found(path, **where), []
     while (part := local.read_part(item, start, line, [], hub.tmp_path / "parts", limit=limit)) is not None:
         parts.append(part)
@@ -93,7 +79,6 @@ def parts_of(hub, path: Path, start: int = 0, line: int = 1, limit: int = local.
 
 
 def send(hub, who: str, parts: list, project: str = PROJECT, upload: bool = True):
-    """Upload the blobs of ``parts`` the project lacks, then send the parts; the parts request's response."""
     ids = []
     if upload:
         items = {part.sha256: {"sha256": part.sha256, "size": part.size, "kind": local.KIND} for part in parts}
@@ -115,7 +100,6 @@ def statuses(response) -> list[str]:
 
 
 def records(db, query) -> list:
-    """The rows of ``query`` with their columns by name."""
     with live.engine(db).begin() as conn:
         return [SimpleNamespace(**row._mapping) for row in conn.execute(query)]
 
@@ -131,9 +115,6 @@ def index(db) -> dict:
 def get(hub, who: str, path: str, sink: str | None = None, **params):
     headers = {**hub.headers[who], **({"X-Evo-Sink": sink} if sink else {})}
     return hub.client.get(f"/v1/projects/{PROJECT}/transcripts{path}", params=params, headers=headers)
-
-
-# Sending parts
 
 
 def test_a_writer_sends_a_transcript_in_parts_and_the_hub_keeps_them_in_order_in_the_blob_store(hub):
@@ -272,13 +253,9 @@ def test_the_usage_of_a_project_counts_its_transcripts_per_member_with_the_reten
     assert found_["retention_days"] == 365
     assert [m["login"] for m in found_["members"]] == [OWNER, "someone-else"]
     assert get(hub, "stranger", "/usage").status_code == 404
-    # who sends transcripts, how many and how much, is the project's: read through its default label, as the figures
-    assert get(hub, "reader", "/usage", sink="codex@openai").status_code == 404  # a sink that clears public alone
-    assert get(hub, "public", "/usage").status_code == 404  # a grant up to public
+    assert get(hub, "reader", "/usage", sink="codex@openai").status_code == 404
+    assert get(hub, "public", "/usage").status_code == 404
     assert get(hub, "reader", "/usage", sink="claude-code@anthropic").status_code == 200
-
-
-# Deleting and the retention
 
 
 def test_an_admin_deletes_one_session_s_transcripts_then_all_and_their_blobs_leave_the_store(hub):
@@ -408,9 +385,6 @@ def test_migration_0052_goes_down_to_0051_and_up_again(hub):
     assert index(hub.db) == {}
 
 
-# The machine's side, against a hub of its own
-
-
 def claude_lines(token: str) -> list[dict]:
     return [*session_lines(turn=f"Use {ANTHROPIC_KEY}; my hub token is {token}."), said("one more", 15)]
 
@@ -432,8 +406,6 @@ def evo(home: Path, *args: str, timeout: float = 120) -> subprocess.CompletedPro
 
 
 def laptop(hub_db, tmp_path, url: str) -> SimpleNamespace:
-    """A machine of alice, writer on demo, with a Claude Code session of the harness (and a subagent), a Codex one,
-    and a session of a directory of no project."""
     admin = hub_client.Hub(url, live.insert_token(hub_db, live.ADMIN))
     admin.call("PUT", "/v1/projects/demo", live_project())
     admin.call("PUT", "/v1/admin/projects/demo/grants/alice", {"role": "writer", "max_level": "internal"})

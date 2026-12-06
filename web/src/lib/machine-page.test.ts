@@ -34,7 +34,6 @@ describe("machine page model", () => {
     const samples = [
       machineSample(30, { cpu_pct: 10, cpu_pct_max: 20, disk_free_gb_min: 40 }),
       machineSample(25, { cpu_pct: 50, cpu_pct_max: 71, disk_free_gb_min: 31 }),
-      // 20, 15 and 10 minutes ago: no sample (the machine was off).
       machineSample(5, { cpu_pct: 15, cpu_pct_max: 18, disk_free_gb_min: 35 }),
     ];
     const points = chartPoints(samples, "cpu", 5);
@@ -61,14 +60,13 @@ describe("machine page model", () => {
     const samples = [machineSample(24 * 60, { disk_free_gb_min: 31 }), machineSample(0, { disk_free_gb_min: 28 })];
     const trend = diskTrend(samples, DISK)!;
     expect(trend.changeGb).toBe(-3);
-    // 8 GB above the reserve at 3 GB a day: about 2.7 days.
     expect(trend.reserveInMs! / 86_400_000).toBeCloseTo(8 / 3, 5);
-    expect(diskTrend([machineSample(120), machineSample(0)], DISK)).toBeNull(); // under 6 hours says too little
+    expect(diskTrend([machineSample(120), machineSample(0)], DISK)).toBeNull();
     expect(diskTrend([machineSample(24 * 60, { disk_free_gb_min: 20 }), machineSample(0, { disk_free_gb_min: 28 })], DISK)?.reserveInMs).toBeNull();
   });
 
   it("offers the cleanup command unless Docker says it keeps nothing unused", () => {
-    expect(offersCleanup(DISK)).toBe(true); // an older daemon does not say
+    expect(offersCleanup(DISK)).toBe(true);
     expect(offersCleanup({ ...DISK, engine_unused_gb: 47.1 })).toBe(true);
     expect(offersCleanup({ ...DISK, engine_unused_gb: 0 })).toBe(false);
   });

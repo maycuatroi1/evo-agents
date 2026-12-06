@@ -1,27 +1,4 @@
-"""The code benchmarks of ``kg bench``: where each lives, at which revision, and how its rows become tasks.
-
-``fetch`` downloads the files of a set at the revision pinned here (``SOURCES``) into the bench cache, never into a
-repo (``cache_dir`` refuses a directory inside a git work tree), then reads them into ``tasks.jsonl``: one task a
-line, ``{"bench", "id", "key", "repo", "commit", "language", "question", "files", "nodes", "lines"}``. ``question``
-is the issue as the set gives it; ``files`` are paths at ``commit``, ``nodes`` are ``path::qualname`` of the functions
-the set names, ``lines`` are closed ranges ``[path, first, last]`` from line 1. ``key`` names the SWE-bench instance
-a task comes from, lowercased and without Pro's ``instance_`` prefix, so that a task two sets share is kept once
-(``tasks.dedupe``). ``fetched.json`` next to it names each file with its revision, size and SHA-256, and counts the
-rows left out by why.
-
-What each set gives as the answer:
-
-- ContextBench: ``gold_context``, the files and line ranges an agent needs.
-- SWE-Explore: ``read_core_files`` and ``read_core_regions``; the issue, repo and commit come from the SWE-bench set
-  the row names (Verified, Pro or Multilingual).
-- LocBench: the files of the patch, ``edit_functions`` as nodes, and the lines the patch changes on the old side (an
-  insertion: the line before it).
-- MuLocBench: the files of ``file_loc`` that exist at the base commit, its functions as nodes, its ``mod`` and
-  ``add`` lines.
-
-A file the patch adds is not an answer: it is not in the graph of the base commit. A row without a repo, a commit,
-an issue or an answer is left out and counted.
-"""
+"""The benchmarks of ``kg bench``: where each lives, at which pinned revision, and how its rows become tasks."""
 
 from __future__ import annotations
 
@@ -48,8 +25,8 @@ DEFAULT_CACHE = "~/.cache/evo-agents/kg-bench"
 
 @dataclass(frozen=True)
 class Source:
-    dataset: str  # a Hugging Face dataset id
-    revision: str  # the commit of the dataset repo: what the tasks are read from, fixed
+    dataset: str
+    revision: str
     file: str
 
 
@@ -88,10 +65,6 @@ SOURCES: dict[str, tuple[Source, ...]] = {
     MULOCBENCH: (Source("somethingone/MULocBench", "a456004b54a4f537c22bde84993457585ebf7387", "all_data_card.jsonl"),),
 }
 
-# -- the non-code sets ---------------------------------------------------------------------------------------------
-# Seven sets of text, not code (docs/kg-bench.md). LongMemEval and MemoryAgentBench keep their sources in memory.py
-# (a graph a haystack); the five here are corpora, one graph each (corpus.py). Every dataset here has a license that
-# allows the use; a set with none that does is not used. The cache is outside any repo as the code sets' is.
 MUSIQUE = "musique"
 LONGMEMEVAL = "longmemeval"
 MEMORYAGENTBENCH = "memoryagentbench"
@@ -101,33 +74,27 @@ MUSIC = "music"
 CUSTOMERS = "customers"
 CORPUS_BENCHES = (MUSIQUE, MEDICAL, LITERATURE, MUSIC, CUSTOMERS)
 NONCODE_BENCHES = (MUSIQUE, LONGMEMEVAL, MEMORYAGENTBENCH, MEDICAL, LITERATURE, MUSIC, CUSTOMERS)
-NONCODE_GROUP = "noncode"  # `kg bench fetch noncode` names the seven
+NONCODE_GROUP = "noncode"
 
 MUSIC_WIKI = "seungheondoh/music-wiki"
 MUSIC_WIKI_REVISION = "cdf5bfb7850c98635a640402d0d30bb3054562a7"
 CORPUS_SOURCES: dict[str, tuple[Source, ...]] = {
-    # MuSiQue-Ans, dev: multi-hop questions over 20 paragraphs each, 2 or 3 of them supporting
     MUSIQUE: (Source("dgslibisey/MuSiQue", "c8f4f8c9465fb69d31a8eae894c3fd509c4ca321", "musique_ans_v1.0_dev.jsonl"),),
-    # PubMedQA, the 1000 expert-labelled questions with the abstract each is asked about
     MEDICAL: (
         Source(
             "qiaojin/PubMedQA", "9001f2853fb87cab8d220904e0de81ac6973b318", "pqa_labeled/train-00000-of-00001.parquet"
         ),
     ),
-    # NarrativeQA: the Wikipedia plot summary of each of its 1572 stories, and the questions written about them
     LITERATURE: (
         Source("deepmind/narrativeqa", "2e643e7363944af1c33a652d1c87320d0871c4e4", "data/narrativeqa-master.zip"),
     ),
-    # music-wiki: Wikipedia text and MusicBrainz metadata of genres, instruments and artists; no audio
     MUSIC: (
         Source(MUSIC_WIKI, MUSIC_WIKI_REVISION, "data/musicbrainz_genre-00000-of-00001-f8b5f593e77895b9.parquet"),
         Source(MUSIC_WIKI, MUSIC_WIKI_REVISION, "data/musicbrainz_instrument-00000-of-00001-52e14347e4447ae5.parquet"),
         Source(MUSIC_WIKI, MUSIC_WIKI_REVISION, "data/musicbrainz_artist-00000-of-00001-eed47ca746149b88.parquet"),
     ),
-    CUSTOMERS: (),  # made by a seeded generator (corpus.generate_customers): nothing is downloaded
+    CUSTOMERS: (),
 }
-# The license of each set's data as its source states it; the sets with a license that does not allow the use are not
-# here. CUSTOMERS is made here, with invented names and no real record.
 LICENSES = {
     MUSIQUE: "CC-BY-4.0 (StonyBrookNLP/musique; the Hugging Face copy names none)",
     LONGMEMEVAL: "MIT",
@@ -171,10 +138,7 @@ NUMBER = re.compile(r"/(\d+)/?$")
 
 
 class BenchError(RuntimeError):
-    """A bench command that cannot go on; the message says why and what to do."""
-
-
-# -- the cache -----------------------------------------------------------------------------------------------------
+    pass
 
 
 def _work_tree_of(path: Path) -> Path | None:
@@ -191,8 +155,6 @@ def _work_tree_of(path: Path) -> Path | None:
 
 
 def cache_dir(given: str | Path | None = None) -> Path:
-    """The bench cache: ``given``, else $EVO_KG_BENCH_CACHE, else DEFAULT_CACHE. Never inside a git work tree, so no
-    repo ever holds a set's data (ContextBench names no license)."""
     path = Path(given or os.environ.get(CACHE_ENV) or DEFAULT_CACHE).expanduser().resolve()
     tree = _work_tree_of(path)
     if tree is not None:
@@ -208,9 +170,6 @@ def data_dir(cache: Path, bench: str) -> Path:
 
 def raw_path(cache: Path, bench: str, source: Source) -> Path:
     return data_dir(cache, bench) / "raw" / source.dataset.replace("/", "__") / source.revision / source.file
-
-
-# -- fetching ------------------------------------------------------------------------------------------------------
 
 
 def _sha256(path: Path) -> str:
@@ -245,8 +204,6 @@ def _download(source: Source, target: Path, mirror: Path | None) -> None:
 
 
 def fetch(bench: str, cache: Path, *, mirror: Path | None = None, force: bool = False) -> dict:
-    """Download the files of ``bench`` at their pinned revisions (a file already there is kept unless ``force``),
-    read them into tasks.jsonl and write fetched.json, which it returns."""
     files = []
     for source in SOURCES[bench]:
         target = raw_path(cache, bench, source)
@@ -288,15 +245,10 @@ def fetched_info(cache: Path, bench: str) -> dict | None:
 
 
 def revision(bench: str) -> dict[str, str]:
-    """The revision of each dataset ``bench`` is read from, as the summary names them."""
     return {s.dataset: s.revision for s in SOURCES[bench]}
 
 
-# -- reading rows --------------------------------------------------------------------------------------------------
-
-
 def read_rows(path: Path) -> list[dict]:
-    """The rows of a parquet (with the bench extra), JSON Lines or JSON list file."""
     if path.suffix == ".parquet":
         try:
             import pyarrow.parquet as pq
@@ -315,13 +267,11 @@ def _source_rows(cache: Path, bench: str, source: Source) -> list[dict]:
 
 
 def instance_key(instance_id: str) -> str:
-    """The SWE-bench instance a task comes from, as every set can name it."""
     key = instance_id.strip().lower()
     return key.removeprefix("instance_")
 
 
 def language_of(paths) -> str:
-    """The language most of ``paths`` are written in, by suffix; ``other`` when none is known."""
     counts: dict[str, int] = {}
     for path in paths:
         name = LANGUAGES.get(PurePosixPath(path).suffix.lower())
@@ -331,7 +281,6 @@ def language_of(paths) -> str:
 
 
 def merge_ranges(lines: list[tuple[str, int, int]]) -> list[list]:
-    """Closed ranges per path, sorted, the ones that touch or overlap made one."""
     merged: list[list] = []
     for path, first, last in sorted(lines):
         if merged and merged[-1][0] == path and first <= merged[-1][2] + 1:
@@ -381,14 +330,10 @@ def _usable(task: dict, skipped: dict) -> bool:
     return True
 
 
-# -- the sets ------------------------------------------------------------------------------------------------------
-
-
 WORKSPACE = re.compile(r"^/workspace/[^/]+/")
 
 
 def strip_workspace(path: str) -> str:
-    """ContextBench writes some answers as /workspace/OWNER__REPO__VERSION/PATH: the repo's own path is PATH."""
     return WORKSPACE.sub("", path)
 
 
@@ -457,8 +402,6 @@ def read_swe_explore(cache: Path) -> tuple[list[dict], dict]:
 
 
 def patch_answers(patch: str) -> tuple[list[str], list[tuple[str, int, int]]]:
-    """The files a unified diff changes that exist before it, and the lines it changes there: a removed line, or for
-    an insertion the line before it (line 1 at the top of a file)."""
     files: list[str] = []
     lines: list[tuple[str, int, int]] = []
     path: str | None = None
@@ -528,7 +471,6 @@ def _loc_dict(value) -> dict:
 
 
 def _loc_qualname(key: str) -> str | None:
-    """``('Class', 'func', 12)`` of MuLocBench's ``Loc`` as ``Class.func``; None for ``(None, None, None)``."""
     try:
         parts = ast.literal_eval(key)
     except (ValueError, SyntaxError):
@@ -551,7 +493,7 @@ def read_mulocbench(cache: Path) -> tuple[list[dict], dict]:
                 continue
             files.append(path)
             located = entry.get("Loc") or {}
-            if isinstance(located, list):  # a few rows give the lines alone
+            if isinstance(located, list):
                 located = {"(None, None, None)": located}
             for key, changes in located.items() if isinstance(located, dict) else ():
                 qual = _loc_qualname(key)

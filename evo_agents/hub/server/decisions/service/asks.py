@@ -34,12 +34,10 @@ from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal
 
-log = logging.getLogger("evo_agents.hub.server.decisions")  # the name its log lines have always had
+log = logging.getLogger("evo_agents.hub.server.decisions")
 
-MAX_OPEN_DECISIONS = 20  # a run's agent asks at most this many before one is answered
+MAX_OPEN_DECISIONS = 20
 
-# The kinds of run whose agent the hub holds to asking for a credential with a credential request, and to doing on its
-# own what its autonomy card leaves to it: the agents that follow a plan or write one. A chat run asks triage alone, and a local run asks on a route of its own (runs.routes.local).
 CREDENTIAL_GATED_KINDS = ("plan", "author")
 OWNER_ONLY_GATED_KINDS = ("plan", "author", "chat")
 DECIDE_YOURSELF = (
@@ -49,7 +47,6 @@ DECIDE_YOURSELF = (
 
 
 def _asked_step(run_id: int, plan, key: str | None) -> str | None:
-    """The key the plan gives the step ``key`` names (an id or an order); 422 when the plan has no such step."""
     if key is None:
         return None
     try:
@@ -60,8 +57,6 @@ def _asked_step(run_id: int, plan, key: str | None) -> str | None:
 
 
 async def _step_of_run(conn: AsyncConnection, run_id: int, row, key: str | None) -> str | None:
-    """The step of its plan a decision of run ``run_id`` (``row``, as ``held_plan_run`` reads it) is about; 422 for a
-    step its plan does not have, and for any step of an author run that has put no plan yet."""
     if row.plan_id is None:
         if key is not None:
             raise Unprocessable(
@@ -74,7 +69,6 @@ async def _step_of_run(conn: AsyncConnection, run_id: int, row, key: str | None)
 
 
 def about_run(run_id: int, kind: str, title: str | None) -> str:
-    """What a decision of run ``run_id`` is about when it has no plan: the author run and its title."""
     shown = f"{kind} run #{run_id}"
     return shown + (f", {NOTIFIER.one_line(title)}" if title else "")
 
@@ -82,8 +76,6 @@ def about_run(run_id: int, kind: str, title: str | None) -> str:
 async def _notify_asked(
     conn: AsyncConnection, row, run_id: int, decision_id: int, key: str | None, body, asked: int
 ) -> None:
-    """Tell ``asked``, the person the decision just asked goes to, of it: what it is about, its plan and step, or for
-    an author run without a plan, the run and its title, and who it is asked of."""
     title = await repository.run_title(conn, run_id)
     login = await repository.login_of(conn, asked)
     if row.plan_id is not None:
@@ -122,23 +114,12 @@ async def pass_on(conn: AsyncConnection, decision_id: int) -> bool:
 async def store_decision(
     conn: AsyncConnection, run_id: int, row, body: DecisionAsk, *, wake: dict | None = None, quiet: bool = False
 ) -> Decision:
-    """Store the decision ``body`` asks for run ``run_id``, whose row the caller holds locked, in the caller's
-    transaction, with the outputs of the run it names, notify the run's owner and log it: ``row`` is what
-    ``held_plan_run`` reads, or for a local run (``runs.routes.local``) the same columns. 409 past MAX_OPEN_DECISIONS open,
-    422 for a step the plan does not have or an output of another run. A wait (``run_waits``) gives ``wake``, its
-    columns wake_at and wake_on, and notifies nobody: it asks nobody anything. So does a credential request the hub
-    answers itself (``quiet``, ``_ask_credential``). A decision that asks someone writes ``decision.opened`` too
-    (``ops_events``), unless an answer rule of the project answers it at once (``rules``), an open decision asks the
-    same thing already (``twins``): it is merged into that one, whose person alone is told, or a person answered the
-    same thing lately, whose answer the hub gives it at once (``precedents``). A decision held for the Orchestrator
-    (``_held_for_ops``) writes ``decision.opened`` and tells nobody yet."""
     if await repository.open_count(conn, run_id) >= MAX_OPEN_DECISIONS:
         raise Conflict(
             f"run {run_id} has {MAX_OPEN_DECISIONS} decisions open already: wait for an answer before asking more",
         )
     key = await _step_of_run(conn, run_id, row, body.step_key)
     await checked_label(conn, run_id, body.label)
-    # A credential request asks the run's owner for what is theirs alone to give: a value, their account.
     asked = row.dispatched_by if body.credential_request is not None else await principals.asked_of(conn, run_id)
     rule = primary = precedent = None
     if wake is None and not quiet:
@@ -189,8 +170,6 @@ async def store_decision(
 
 
 async def checked_label(conn: AsyncConnection, run_id: int, label: str | None) -> None:
-    """422 unless ``label``, the label a decision of run ``run_id`` asks with, is a level of the run's project's ladder
-    at most the level the grant of the run's owner on the project reaches (the run's maximum); no label passes."""
     if label is None:
         return
     row = await repository.label_reach(conn, run_id)
@@ -209,8 +188,6 @@ async def checked_label(conn: AsyncConnection, run_id: int, label: str | None) -
 
 
 def _in_its_category(run_id: int, kind: str, category: str) -> None:
-    """422 unless ``category`` is one the agent of a run of ``kind`` asks in: a chat run asks only
-    ``runs.CHAT_DECISION_CATEGORY``, the other kinds those of ``DECISION_CATEGORIES``."""
     if (kind == "chat") != (category == runs.CHAT_DECISION_CATEGORY):
         if kind == "chat":
             allowed = f"only {runs.CHAT_DECISION_CATEGORY!r}"
@@ -254,14 +231,6 @@ def admit_owner_only(run_id: int, kind: str, body: DecisionAsk, card: autonomy_c
 
 
 def admit_ask(run_id: int, kind: str, body: DecisionAsk, card: autonomy_card.Card | None = None) -> None:
-    """The gate of a decision the agent of a run of ``kind`` asks, before the hub stores anything of it: 422 for a
-    category the run does not ask in (``_in_its_category``), and for a question of a plan run or an author run that
-    asks in words for a credential's value (``credential_requests.prose_credential``), whose reason names the command
-    that asks it as a credential request; 409 for a question of such a run about a class its autonomy ``card`` leaves to
-    the agent (``autonomy_card.left_to_agent``), whose reason quotes the card's rule; then the gate of the reason only
-    the owner answers (``admit_owner_only``), for a chat run too. A refused question is kept nowhere: the reason
-    repeats a variable's name or the card's line at most, and the log line says the run, the category and the class
-    alone."""
     _in_its_category(run_id, kind, body.category)
     if kind not in CREDENTIAL_GATED_KINDS or body.credential_request is not None:
         admit_owner_only(run_id, kind, body, card)
@@ -288,10 +257,6 @@ def admit_ask(run_id: int, kind: str, body: DecisionAsk, card: autonomy_card.Car
 
 
 async def _ask_credential(conn: AsyncConnection, user: Principal, run_id: int, row, body: DecisionAsk) -> Decision:
-    """Store credential request ``body`` of run ``run_id`` after the hub looked for what its owner holds already
-    (``credential_resolver``): answered by the hub when the run is leased the owner's secret for the variable, or once
-    the hub bound it as K12 of the run's principal lets it; else asked of the owner, its context naming what the hub
-    found and the command that binds it."""
     assert body.credential_request is not None
     request = body.credential_request.model_dump()
     if request.get("hub_account") and request.get("env_var") is None:
@@ -324,10 +289,6 @@ async def _ask_credential(conn: AsyncConnection, user: Principal, run_id: int, r
 
 
 async def _ask_access(conn: AsyncConnection, run_id: int, row, body: DecisionAsk) -> Decision:
-    """Store credential request ``body`` of run ``run_id``, which asks for its owner's hub account alone: answered by
-    the hub at once when the owner covered it already (``runs.service.access.hub_lets``: the run runs as them, a run
-    of its chain they dispatched does, or K12 of its principal is AUTO), the run let run as them when it did not;
-    else asked of the owner."""
     choice = await credential_resolver.k12(conn, run_id)
     how = await run_access.hub_lets(conn, run_id, auto=choice is not None and choice.mode == AUTO)
     if how is None:
@@ -340,8 +301,6 @@ async def _ask_access(conn: AsyncConnection, run_id: int, row, body: DecisionAsk
 
 
 async def ask(engine: AsyncEngine, user: Principal, run_id: int, body: DecisionAsk) -> Decision:
-    """Ask the owner of a plan, author, chat or task run the worker ``user`` holds a decision, in a transaction of its
-    own, and notify them: 404 for any other run (``held_plan_run``)."""
     async with UnitOfWork(engine) as conn:
         _, row = await held_plan_run(conn, user, run_id, lock=True, kinds=runs.RESUME_KINDS)
         card = await principals.card(conn, run_id) if row.kind in CREDENTIAL_GATED_KINDS else None

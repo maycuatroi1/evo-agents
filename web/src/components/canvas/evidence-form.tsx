@@ -20,11 +20,6 @@ import { ADDED_KINDS, DIRECTIONS, LIMITS } from "./model";
 const FIELD = "flex min-w-0 flex-col gap-1.5";
 const EMPTY = { kind: "interview" as AddedEvidenceKind, direction: "supports" as Direction, summary: "", url: "", observed: "", synthetic: false };
 
-/**
- * A writer adds evidence to a claim: its kind, which way it points, what it says, a link and the day it was taken, and
- * whether it rests on simulated people (a simulation always does). A doc or a simulation never validates a claim; the
- * hub writes evidence of kind signal and feedback itself, from the value check.
- */
 export function EvidenceForm({ project, slug, claim, onDone }: { project: string; slug: string; claim: string; onDone: () => void }) {
   const t = useTranslations("canvas.evidenceForm");
   const tKind = useTranslations("canvas.evidenceKind");

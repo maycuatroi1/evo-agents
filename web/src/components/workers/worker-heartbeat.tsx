@@ -13,15 +13,10 @@ import { Ago } from "./ago";
 import { HeartbeatStrip } from "./heartbeat-strip";
 import { machineHref, machineQuery, type Worker } from "./queries";
 
-/** The machine's key of a worker: what its daemon sends as `machine`, else its hostname (docs/workers.md, Machines). */
 function machineKey(worker: Pick<Worker, "machine" | "hostname">): string {
   return worker.machine ?? worker.hostname;
 }
 
-/**
- * The worker's heartbeat over the last 24 hours, from the minutes the hub recorded for it on its machine
- * (GET /v1/machines/{key}?worker=), with a link to the machine's page. A revoked worker has no machine to read.
- */
 export function WorkerHeartbeat({ worker }: { worker: Worker }) {
   const t = useTranslations("workers.detail");
   const key = machineKey(worker);

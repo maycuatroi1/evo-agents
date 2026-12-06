@@ -1,6 +1,3 @@
-"""The notice machine_stopped (plan worker-machine-health, criterion a5): the job hub.machine_notices tells the owner of
-a machine's workers once a stop, when the machine takes no run (``evo_agents.hub.server.workers.service.machine_notices``)."""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -94,7 +91,7 @@ def test_offline_past_15_minutes_sends_notice(client, hub, hub_db):  # noqa: F81
 def test_low_soon_and_cpu_send_none(client, hub, hub_db):  # noqa: F811
     worker = add_worker(client, hub["owner"], "busy")
     soon = {"disk": {"free_gb": 14.0, "free_pct": 5.0, "reserve_gb": 10.0}}
-    ((now,),) = sql(hub_db, select(func.now()))  # the hub's clock, which the hold of memory is read against
+    ((now,),) = sql(hub_db, select(func.now()))
     memory = {
         "total_mb": 8000,
         "available_mb": 500,

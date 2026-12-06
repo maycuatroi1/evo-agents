@@ -6,18 +6,12 @@ import type { ReactNode } from "react";
 import { cpuMeter, diskMeter, type Machine, type MeterLook, memoryMeter, slotsPct } from "@/lib/machines";
 import { cn } from "@/lib/utils";
 
-/** The bar's fill: grey while fine, amber once a person is needed, cobalt for the slots that hold runs. */
 const FILL: Record<MeterLook | "slots", string> = {
   quiet: "bg-neutral-solid",
   warning: "bg-attention-solid",
   slots: "bg-running",
 };
 
-/**
- * A machine's meter (web/DESIGN.md, Machines view): the figure first, in the row's text, with a short caption after
- * it, and under them a 4 px bar that is only a hint, so the bar is hidden from screen readers. The disk's bar has a
- * 2 px tick where free space falls under the reserve and the hub gives its workers no run.
- */
 export function MachineMeter({
   figure,
   caption,
@@ -79,7 +73,6 @@ export function SlotsMeter({ machine }: { machine: Machine }) {
   );
 }
 
-/** CPU: its use in per cent, then the load and the cores, or the pressure once saturated. */
 export function CpuMeter({ machine, small }: { machine: Machine; small?: boolean }) {
   const t = useTranslations("workers.machines");
   const number = useNumber();
@@ -104,7 +97,6 @@ export function CpuMeter({ machine, small }: { machine: Machine; small?: boolean
   );
 }
 
-/** Memory: the share in use, then how much of the total, or the stall while its daemon holds runs back. */
 export function MemoryMeter({ machine, small }: { machine: Machine; small?: boolean }) {
   const t = useTranslations("workers.machines");
   const number = useNumber();
@@ -129,7 +121,6 @@ export function MemoryMeter({ machine, small }: { machine: Machine; small?: bool
   );
 }
 
-/** Disk: the space free, then the drive's size; the bar is the space used, with the reserve as a tick. */
 export function DiskMeter({ machine, small }: { machine: Machine; small?: boolean }) {
   const t = useTranslations("workers.machines");
   const number = useNumber();

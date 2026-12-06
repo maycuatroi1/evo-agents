@@ -1,8 +1,4 @@
-"""The documents of a project an isolated plugin saves (``routes.docs``), granted ``docs:write`` in a project that
-has the feature docs on. Both routes run the code of a member's request (``evo_agents.hub.server.docs``) in the name
-of the admin who granted the plugin its permissions (``service.access.acting``), the author of each version and the
-uploader of each image. A slug without the prefix ``<plugin>-`` is a 422, so a plugin never writes a document a member
-or another plugin keeps; a ``label`` is a 422 too, as a plugin's document carries the project's."""
+"""The documents of a project an isolated plugin saves, under slugs that start with ``<plugin>-``."""
 
 from __future__ import annotations
 
@@ -23,7 +19,6 @@ log = logging.getLogger(__name__)
 
 
 async def writing(conn: AsyncConnection, plugin_id: int, project: str) -> Acting:
-    """The plugin acting in ``project`` with ``docs:write``, in the name of a writer of the project."""
     enabled = await granted(conn, plugin_id, project, PERMISSION)
     await feature_on(conn, FEATURE, enabled)
     who = await acting(conn, enabled)
@@ -32,14 +27,11 @@ async def writing(conn: AsyncConnection, plugin_id: int, project: str) -> Acting
 
 
 async def acting_writer(engine: AsyncEngine, request: Request, project: str) -> Acting:
-    """The plugin whose token ``request`` carries, acting in ``project`` as ``writing`` checks, in a transaction of its
-    own."""
     async with UnitOfWork(engine) as conn:
         return await writing(conn, await plugin_of_request(request, conn), project)
 
 
 async def save(engine: AsyncEngine, request: Request, project: str, slug: str, body: DocsSave) -> DocsSaved:
-    """Save the next version of document ``slug`` of the plugin, or create it at version 1."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         who = await writing(conn, plugin_id, project)

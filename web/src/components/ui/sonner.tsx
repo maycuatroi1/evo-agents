@@ -5,12 +5,6 @@ import { useTheme } from "next-themes"
 import type { CSSProperties } from "react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
-/**
- * shadcn/ui's Toaster (Sonner) on the kit's tokens (web/DESIGN.md, Toasts): bottom right, 24 px from the edges (16 on
- * phones), above dialogs and sheets at z-index 60, toasts on `surface-raised` inside a `border` edge with
- * `shadow-popover` and container corners, Lucide icons in the tone's text colour. The hub's own toasts are drawn by
- * `components/feedback/toast.tsx`; these defaults keep any plain `toast()` in the same look.
- */
 const Toaster = ({ ...props }: ToasterProps) => {
   const { resolvedTheme } = useTheme()
 

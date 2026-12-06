@@ -1,20 +1,4 @@
-"""The reason of a build an admin's fix of a goal's baseline cancelled.
-
-Revision ID: 0269
-Revises: 0268
-Create Date: 2026-11-25
-
-The names below are copies of ``evo_agents.hub.server.loop.model`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-loop_items.reason and loop_item_events.reason take ``baseline``: the reason of a build of the Loop that an admin's fix of
-a goal's baseline cancelled because it took the build's use cases (a use case built outside the project, set unknown or
-delivered with ``cancel_builds``). The kinds, cycles, states and reasons of 0139 (loop_items) and 0123
-(loop_item_events) stand, so every row of the older revision still satisfies the new checks.
-
-Going back gives the work items and ledger rows of reason baseline the reason manual, which 0123 has, and puts the
-older checks again.
-"""
+"""The reason of a build an admin's fix of a goal's baseline cancelled."""
 
 import sqlalchemy as sa
 from alembic import op

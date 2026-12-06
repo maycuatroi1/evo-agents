@@ -13,8 +13,6 @@ import { CheckList, CheckListSkeleton, EmptyPick, FieldError, Hint } from "./log
 import { offeredWorkers } from "./agent-model";
 import { workersQuery } from "./login-queries";
 
-/** The fields of the dialogs of an agent's accounts: a line of text, the value, the workers and the end. */
-
 type Field = { id: string; label: string; hint: ReactNode; problem: string | null; testId: string };
 
 function described(id: string, problem: string | null) {
@@ -53,10 +51,6 @@ export function TextField({
   );
 }
 
-/**
- * The value: a password field the page never fills. It holds no `name`, so no browser offers to keep it, and the
- * dialog reads it once, when it is sent; closing the dialog drops it.
- */
 export function ValueField({ id, label, hint, problem, testId, inputRef }: Field & { inputRef: RefObject<HTMLInputElement | null> }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -79,7 +73,6 @@ export function ValueField({ id, label, hint, problem, testId, inputRef }: Field
   );
 }
 
-/** The day the account ends, or none: the hub stops leasing it from 00:00 UTC of that day. */
 export function EndField({ id, label, hint, problem, testId, value, onChange }: Field & { value: string; onChange: (value: string) => void }) {
   const [minDay] = useState(() => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10));
   return (
@@ -102,10 +95,6 @@ export function EndField({ id, label, hint, problem, testId, value, onChange }: 
   );
 }
 
-/**
- * The workers whose runs under the agent take the account: the admin's own and the shared ones that serve the
- * project, and those it is bound to already.
- */
 export function WorkersField({
   id,
   project,

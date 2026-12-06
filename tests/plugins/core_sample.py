@@ -6,11 +6,10 @@ from evo_agents.worker.adapter import Adapter
 
 
 class SampleAdapter(Adapter):
-    """A runtime adapter a core plugin contributes; the registry loads its class, nothing runs it."""
+    pass
 
 
 def records(context) -> list[dict]:
-    """A kg connector a core plugin contributes: one node."""
     return [{"kind": "node", "id": f"sample:{context.source_id}"}]
 
 
@@ -34,7 +33,6 @@ MANIFEST = _core()
 
 
 def manifest() -> dict:
-    """The same manifest, from a function, as an entry point may name either."""
     return _core(id="sample-callable", contributes={"kg_connectors": [{"name": "late", "python": "json:dumps"}]})
 
 

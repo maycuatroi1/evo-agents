@@ -1,11 +1,5 @@
-"""The one registry of connector names: the builtins, the ``kg_connectors`` of core plugins, the entry points of group
-``evo_agents.kg.connectors`` and ``python:module:function``.
-
-It reads the builtins by the ``module:attribute`` of their class (in ``evo_agents.kg.connectors``) and imports one
-only when a run loads it. It sits in ``evo_agents.plugins``, below both the graph and ``evo_agents.harness``, so the
-harness validates a knowledge.yaml against these names without importing the graph, whose connectors import the
-harness.
-"""
+"""The one registry of kg connector names: the builtins, core plugins' ``kg_connectors``, the entry points of
+``evo_agents.kg.connectors`` and ``python:module:function``, readable without importing the graph."""
 
 from __future__ import annotations
 
@@ -26,8 +20,8 @@ class ConnectorError(RuntimeError):
 @dataclass(frozen=True)
 class Builtin:
     name: str
-    target: str  # module:attribute of its Connector class
-    directory: bool = False  # it reads a directory on this machine, whose files the build maps to directory nodes
+    target: str
+    directory: bool = False
 
 
 BUILTINS = (

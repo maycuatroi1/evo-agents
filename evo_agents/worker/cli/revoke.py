@@ -13,12 +13,11 @@ from evo_agents.worker.membership import owner_hub
 
 
 def service_file() -> Path | None:
-    """The file of the background service when one is installed for this user, without asking its manager."""
     from evo_agents.worker import service
 
     try:
         path = service.manager().file()
-    except service.ServiceError:  # neither launchd nor systemd here
+    except service.ServiceError:
         return None
     return path if path.exists() else None
 

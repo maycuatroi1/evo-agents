@@ -11,7 +11,6 @@ import { backlogHref, boardHref, importHref, mineHref } from "./links";
 
 export type TasksTab = "board" | "backlog" | "mine" | "import";
 
-/** The tabs of the plugin's pages: the board, the backlog, the visitor's own tasks, and the import for writers. */
 export function TasksTabs({ project, current, writer }: { project: string; current: TasksTab | null; writer: boolean }) {
   const t = useTranslations("tasks.tabs");
   const tabs = [
@@ -23,7 +22,6 @@ export function TasksTabs({ project, current, writer }: { project: string; curre
   return <TabNav label={t("label")} tabs={tabs} current={current} testId="tasks-tabs" tabTestId="tasks-tab" />;
 }
 
-/** What a reader of the project may do on these pages: read, never write. */
 export function ReaderNote({ project, children }: { project: string; children: ReactNode }) {
   const t = useTranslations("tasks");
   return (

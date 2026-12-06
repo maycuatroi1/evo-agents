@@ -1,27 +1,4 @@
-"""Two runs that wait on each other: the wait graph of agent asks, the Orchestrator's check before a reassign, and the
-reaper's pass that breaks a cycle (``docs/hub.md``, Agents across projects).
-
-An open wait of an ask (``decisions.awaits_run_id``) is an edge of the graph: from the run that holds it (a run's open
-decisions move to the run that resumes it, so this is the last run of its session) to the last run of the chain of
-runs that go on from the run it awaits (``runs.resume_of_run_id``, and ``runs.parent_run_id`` for the next attempt of a
-run lost), which is the run whose end answers it
-(``agent_asks._waits``). When the edges close a cycle, no run of it ends, and each waits until its wait's time, days
-later (``run_waits.MAX_WAIT``). On 2026-11-11 runs #4982 of @ea-lead and #4984 of @ea-dev did: #4984 went on from
-#4574, whose escalation wait #1119 the Orchestrator (#4980, going on from #4575) gave with the work to @ea-lead, whose
-session (#4573, going on as #4982) already waited on #4574 (wait #1118) and asked it again (wait #1143).
-
-- ``upstream``: the agents whose runs wait, directly or through other runs, on a run's chain. The Orchestrator's
-  reassign refuses them while the thread's escalation wait is open (``triage_rules.reassign_problem``): moving the
-  wait to their run would close a cycle.
-- ``break_cycles``, on each pass of the reaper (``runs.service.reaper.recover_runs``): each cycle of the graph is broken once,
-  at the run below, the one whose hop is the deepest (``to_answer``): its wait is answered with the last message of
-  the run it awaits (``agent_asks.last_reply``), which wakes it, and both runs get an event saying why.
-- ``answer_ended``, on each pass of the reaper before ``break_cycles``: an open wait whose awaited chain ended (its last
-  run done, failed or cancelled, at least ENDED_GRACE ago) is answered as that run's end would have answered it
-  (``agent_asks.answer_asker``). The end answers it in the same transaction (``chats.service.runs.chat_run_moved``);
-  on 2026-12-04 that missed eight waits of runs that ended between 05:36 and 07:15 UTC, and their askers stayed
-  parked two days until the owner answered them by hand.
-"""
+"""Runs that wait on each other: the wait graph of agent asks and the reaper's pass that breaks a cycle."""
 
 from __future__ import annotations
 
@@ -38,15 +15,13 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-MAX_CHAIN = 200  # runs of one chain of resumed runs the graph follows, a bound on a corrupt chain
-ENDED_GRACE = timedelta(minutes=2)  # past the end of an awaited run, its unanswered wait is the reaper's to answer
-ENDS = ("done", "failed", "cancelled")  # a lost run's next attempt, or itself, answers (chat_run_moved)
+MAX_CHAIN = 200
+ENDED_GRACE = timedelta(minutes=2)
+ENDS = ("done", "failed", "cancelled")
 
 
 @dataclass(frozen=True)
 class Edge:
-    """Open wait ``wait_id`` of run ``waiter``, which the end of run ``awaited`` (the last of its chain) answers."""
-
     wait_id: int
     waiter: int
     awaited: int
@@ -54,15 +29,11 @@ class Edge:
 
 @dataclass(frozen=True)
 class Node:
-    """What breaking a cycle reads of a run of the graph: its hop and its agent's handle."""
-
     hop: int
     handle: str | None
 
 
 def last_runs(resumed: dict[int, int], ids: Iterable[int]) -> dict[int, int]:
-    """The last run of the chain of resumed runs of each run of ``ids``; ``resumed`` maps a run to the run that goes
-    on from it."""
     found = {}
     for run_id in ids:
         last, seen = run_id, 0
@@ -73,14 +44,12 @@ def last_runs(resumed: dict[int, int], ids: Iterable[int]) -> dict[int, int]:
 
 
 def edges_of(waits: Iterable[tuple[int, int, int]], resumed: dict[int, int]) -> list[Edge]:
-    """The edges of open waits ``waits``, each (id, run holding it, run it awaits)."""
     waits = list(waits)
     last = last_runs(resumed, {awaited for _, _, awaited in waits})
     return [Edge(wait_id, waiter, last[awaited]) for wait_id, waiter, awaited in waits]
 
 
 def cycles(edges: list[Edge]) -> list[list[Edge]]:
-    """The cycles of ``edges``, each the edges of one, at most one a set of runs, in the order of the first run."""
     out: dict[int, list[Edge]] = {}
     for edge in sorted(edges, key=lambda e: e.wait_id):
         out.setdefault(edge.waiter, []).append(edge)
@@ -105,13 +74,10 @@ def cycles(edges: list[Edge]) -> list[list[Edge]]:
 
 
 def to_answer(cycle: list[Edge], nodes: dict[int, Node]) -> Edge:
-    """The edge of ``cycle`` the hub breaks: the wait of the run below, the deepest hop of the cycle (the run the
-    others' work reached last), the newest run on a tie."""
     return max(cycle, key=lambda e: (nodes[e.waiter].hop if e.waiter in nodes else 0, e.waiter, e.wait_id))
 
 
 def upstream(edges: list[Edge], start: int) -> set[int]:
-    """The runs that wait, directly or through other runs, on run ``start`` (the last of its chain)."""
     into: dict[int, list[int]] = {}
     for edge in edges:
         into.setdefault(edge.awaited, []).append(edge.waiter)
@@ -125,13 +91,7 @@ def upstream(edges: list[Edge], start: int) -> set[int]:
     return seen
 
 
-# On the hub
-
-
 async def _resumed(conn: AsyncConnection, ids: set[int]) -> dict[int, int]:
-    """The run that goes on from each run of the chains that start at ``ids``: the run that resumes it, or the next
-    attempt of a run lost (``parent_run_id``), as ``agent_asks._waits`` follows them. A next attempt that re-attach
-    cancelled goes on from nothing: the run it would have replaced came back and goes on itself."""
     r = tables.runs
     resumed: dict[int, int] = {}
     todo = set(ids)
@@ -154,7 +114,6 @@ async def _resumed(conn: AsyncConnection, ids: set[int]) -> dict[int, int]:
 
 
 async def graph(conn: AsyncConnection, also: Iterable[int] = ()) -> tuple[list[Edge], dict[int, int]]:
-    """The edges of every open wait of an ask, and the last run of the chain of each run of ``also``."""
     d = tables.decisions
     query = select(d.c.id, d.c.run_id, d.c.awaits_run_id).where(
         d.c.state == "open", d.c.category == runs.WAIT_DECISION_CATEGORY, d.c.awaits_run_id.is_not(None)
@@ -172,7 +131,6 @@ async def _nodes(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, Node]:
 
 
 async def upstream_handles(conn: AsyncConnection, run_id: int) -> set[str]:
-    """The handles of the agents whose runs wait, directly or through other runs, on the chain of run ``run_id``."""
     edges, last = await graph(conn, [run_id])
     waiting = upstream(edges, last[run_id])
     return {node.handle for node in (await _nodes(conn, waiting)).values() if node.handle}
@@ -188,9 +146,8 @@ def _why(edge: Edge, cycle: list[Edge], nodes: dict[int, Node]) -> str:
 
 
 async def _break(conn: AsyncConnection, edge: Edge) -> int | None:
-    """Answer wait ``edge.wait_id`` when it still closes a cycle, in the caller's transaction; the run it woke."""
     from evo_agents.hub.server.agents.service import (
-        asks as agent_asks,  # they hand work through the routes that import this
+        asks as agent_asks,
     )
     from evo_agents.hub.server.runs.service.run_waits import wake
     from evo_agents.hub.server.runs.service.state import write_event
@@ -198,7 +155,7 @@ async def _break(conn: AsyncConnection, edge: Edge) -> int | None:
     edges, _ = await graph(conn)
     now = next((e for e in edges if e.wait_id == edge.wait_id), None)
     cycle = next((c for c in cycles(edges) if now in c), None)
-    if now is None or cycle is None:  # answered, moved or no longer a cycle since the read
+    if now is None or cycle is None:
         return None
     nodes = await _nodes(conn, {e.waiter for e in cycle} | {now.awaited})
     why = _why(now, cycle, nodes)
@@ -225,7 +182,6 @@ async def _break(conn: AsyncConnection, edge: Edge) -> int | None:
 
 
 async def break_cycles(engine: AsyncEngine) -> int:
-    """Break each cycle of the wait graph once, each in a transaction of its own; how many broke."""
     async with engine.begin() as conn:
         edges, _ = await graph(conn)
         found = cycles(edges)
@@ -243,11 +199,7 @@ async def break_cycles(engine: AsyncEngine) -> int:
     return broken
 
 
-# A wait whose awaited run ended
-
-
 async def _ended(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, tuple[str, str]]:
-    """(state, agent handle) of each run of ``ids`` that ended in ENDS at least ENDED_GRACE ago, as an agent's run."""
     r, p = tables.runs, tables.agent_profiles
     query = (
         select(r.c.id, r.c.state, p.c.handle)
@@ -258,17 +210,14 @@ async def _ended(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, tuple[s
 
 
 async def _answer_ended(conn: AsyncConnection, wait_id: int) -> int | None:
-    """Answer wait ``wait_id`` when the last run of the chain it awaits still ended, in the caller's transaction, as
-    that run's end does (``agent_asks.answer_asker``), the awaited run locked first as its move locks it; the run it
-    woke."""
     from evo_agents.hub.server.agents.service import (
-        asks as agent_asks,  # they hand work through the routes that import this
+        asks as agent_asks,
     )
     from evo_agents.hub.server.runs.service.state import write_event
 
     edges, _ = await graph(conn)
     now = next((e for e in edges if e.wait_id == wait_id), None)
-    if now is None:  # answered or moved since the read
+    if now is None:
         return None
     r = tables.runs
     await conn.execute(select(r.c.id).where(r.c.id == now.awaited).with_for_update())
@@ -287,8 +236,6 @@ async def _answer_ended(conn: AsyncConnection, wait_id: int) -> int | None:
 
 
 async def answer_ended(engine: AsyncEngine) -> int:
-    """Answer each open wait of an ask whose awaited chain ended (``_ended``) and left it open, each in a transaction
-    of its own; how many runs woke."""
     async with engine.begin() as conn:
         edges, _ = await graph(conn)
         if not edges:

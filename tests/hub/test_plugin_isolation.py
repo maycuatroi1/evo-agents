@@ -1,23 +1,3 @@
-"""The secret boundary of isolated plugins on the hub side (criterion a4 of hub-agent-plugins):
-
-- a plugin's backend token carries only what its installed version asks for and the projects granted
-  (``plugin_tokens.issue_token``, ``backend_payload``); the hub mints one only when the plugin host is about to start
-  a backend, so pulling the same plugins again changes nothing, and minting revokes the plugin's older tokens;
-  removing a plugin or the hub turning it off revokes its tokens at once;
-- the ``initialize`` payload of one plugin carries only that plugin's config, its secrets decrypted here where the key
-  is, and never another plugin's secret;
-- the routes the host calls are outside /v1, which is all the reverse proxy sends to the api, and take only the
-  shared secret, which may not be the example value and never shows in a log;
-- the api may ask a backend for ping and the extension points' methods only, never ``initialize`` or ``shutdown``;
-- a crash or a hang of a backend makes the plugin host answer an error within the timeout (``plugin_host_service``),
-  and the api's client to the host answers an error within the timeout when the host is unreachable;
-- the plugin host marks itself not dumpable at start, and reports each backend's state, which a hub admin reads at
-  ``GET /v1/plugins/{name}/backend``.
-
-The DB checks need the hub (they skip without EVO_HUB_TEST_DSN); the host and client checks run a real backend
-subprocess and need no DB.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -29,10 +9,7 @@ import pytest
 from tests.hub import live, pg
 from tests.plugins.backends import bundle, init, manifest
 
-EXAMPLE_TOKEN = "dev-only-plugin-host-secret-change-me-000000"  # what deploy/hub/.env.example once held
-
-
-# The host and client checks (no DB)
+EXAMPLE_TOKEN = "dev-only-plugin-host-secret-change-me-000000"
 
 
 def _host_app(tmp_path, token: str):
@@ -54,7 +31,7 @@ def test_plugin_host_crash_and_hang_answer_an_error_within_the_timeout(tmp_path)
     client, host = _host_app(tmp_path, "shared-secret")
     auth = {"Authorization": "Bearer shared-secret"}
 
-    assert client.post("/v1/host/plugins/faulty/call", json={"method": "ping"}).status_code == 401  # no secret
+    assert client.post("/v1/host/plugins/faulty/call", json={"method": "ping"}).status_code == 401
     ok = client.post("/v1/host/plugins/faulty/call", json={"method": "tool", "params": _call("ok")}, headers=auth)
     assert ok.status_code == 200 and ok.json()["result"]["content"][0]["text"] == "ok"
 
@@ -63,7 +40,7 @@ def test_plugin_host_crash_and_hang_answer_an_error_within_the_timeout(tmp_path)
         json={"method": "tool", "params": _call("hang"), "timeout": 1.0},
         headers=auth,
     )
-    assert hung.status_code == 503, hung.text  # the hang did not hold the request open past its timeout
+    assert hung.status_code == 503, hung.text
 
     crashed = client.post(
         "/v1/host/plugins/faulty/call", json={"method": "tool", "params": _call("crash")}, headers=auth
@@ -110,9 +87,6 @@ def test_plugin_host_client_crash_is_unavailable_without_a_host_and_within_the_t
 
 
 def test_plugin_isolation_client_keeps_a_failed_start_out_of_what_members_read(tmp_path):
-    """The review of PR #72: the host's 503 says why a backend is down, a failed start's text included (a path, a
-    line of the plugin's stderr), and the api passes the client's message on to a project member's route, tool or
-    delivery. The client now raises a fixed message; a hub admin reads the cause in the backend's status."""
     import httpx
     from fastapi.testclient import TestClient
 
@@ -134,7 +108,7 @@ def test_plugin_isolation_client_keeps_a_failed_start_out_of_what_members_read(t
     said = host_app.post(
         "/v1/host/plugins/sample/call", json={"method": "ping"}, headers={"Authorization": f"Bearer {token}"}
     )
-    assert said.status_code == 503 and cause in said.text  # the host tells the api, which is the hub's own
+    assert said.status_code == 503 and cause in said.text
 
     async def call() -> str:
         client = PluginHostClient("http://plugins:8090", token)
@@ -172,7 +146,7 @@ def test_plugin_isolation_host_refuses_the_example_secret_and_never_logs_its_own
     assert config.token == token and not config.allow_shared_user
     assert token not in scrub(f"Authorization: Bearer {token}")
     monkeypatch.delenv("EVO_HUB_PLUGIN_HOST_TOKEN")
-    assert load_host_config(_host_args()).token is None  # no secret: the host runs, with no backend
+    assert load_host_config(_host_args()).token is None
 
 
 def test_plugin_isolation_host_marks_itself_not_dumpable_at_start(monkeypatch, tmp_path):
@@ -187,8 +161,6 @@ def test_plugin_isolation_host_marks_itself_not_dumpable_at_start(monkeypatch, t
     assert plugin_host_service.run_service(config) == 0
     assert marked == [True]
 
-
-# The DB checks
 
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
@@ -253,7 +225,6 @@ def _plugin_row(name: str):
 
 
 def _give_backend(hub_db, name: str = "sandbox") -> None:
-    """The installed version of ``name`` carries a backend, so the host runs it."""
     v, p = tables.plugin_versions, tables.plugins
     with live.engine(hub_db).begin() as conn:
         query = select(v.c.plugin_id, v.c.version, v.c.manifest).join(p, p.c.id == v.c.plugin_id)
@@ -279,7 +250,7 @@ def _token_count(hub_db) -> int:
 def test_plugin_token_isolation_carries_only_granted_permissions(client, hub, hub_db):
     from evo_agents.hub.server.plugins.service.tokens import backend_payload, issue_token
 
-    projects.enabled(client, hub["owner"], ASKED)  # grant exactly what sandbox asks for
+    projects.enabled(client, hub["owner"], ASKED)
 
     async def mint(conn):
         row = (await conn.execute(_plugin_row("sandbox"))).one()
@@ -291,9 +262,9 @@ def test_plugin_token_isolation_carries_only_granted_permissions(client, hub, hu
     assert payload["grants"] == {PROJECT: ASKED}
     assert payload["permissions"] == ASKED
     assert payload["plugin"] == {"id": "sandbox", "version": "1.0.0"}
-    assert "token" not in payload["hub"]  # the host adds the one it gets at the backend's start
+    assert "token" not in payload["hub"]
     old, new = _live(hub_db, first, second)
-    assert old is None and new is not None  # minting again revoked the older token
+    assert old is None and new is not None
 
 
 def test_plugin_token_isolation_pulling_mints_nothing_and_each_start_mints_one(client, hub, hub_db):
@@ -324,7 +295,7 @@ def test_plugin_token_isolation_remove_and_turn_off_revoke_it_at_once(client, hu
     assert client.post("/internal/plugin-host/plugins/sandbox/token", headers=HOST).status_code == 404
 
     admin = select(tables.users.c.id).where(tables.users.c.login == live.ADMIN).scalar_subquery()
-    again = {"installed_version": "1.0.0", "installed_by": admin, "installed_at": func.now()}  # then turned off
+    again = {"installed_version": "1.0.0", "installed_by": admin, "installed_at": func.now()}
     live.sql(hub_db, update(tables.plugins).where(tables.plugins.c.name == "sandbox").values(again))
     token = client.post("/internal/plugin-host/plugins/sandbox/token", headers=HOST).json()["token"]
 
@@ -340,8 +311,6 @@ def test_plugin_token_isolation_remove_and_turn_off_revoke_it_at_once(client, hu
 
 
 def test_plugin_token_isolation_a_token_that_outlived_its_plugin_opens_nothing(client, hub, hub_db):
-    """The review's second L3: a token is live only while its plugin is installed and on, whatever its own row says,
-    so one minted in a race with a remove opens nothing."""
     _give_backend(hub_db)
     token = client.post("/internal/plugin-host/plugins/sandbox/token", headers=HOST).json()["token"]
     p = tables.plugins
@@ -352,7 +321,7 @@ def test_plugin_token_isolation_a_token_that_outlived_its_plugin_opens_nothing(c
     plugin_id = _live(hub_db, token)[0]
     assert plugin_id is not None
 
-    removed = {"installed_version": None, "installed_by": None, "installed_at": None}  # its token not revoked
+    removed = {"installed_version": None, "installed_by": None, "installed_at": None}
     live.sql(hub_db, update(p).where(plugin).values(removed))
     assert _live(hub_db, token) == [None]
     live.sql(hub_db, update(p).where(plugin).values(installed))
@@ -362,9 +331,6 @@ def test_plugin_token_isolation_a_token_that_outlived_its_plugin_opens_nothing(c
 
 
 def test_plugin_token_isolation_minting_waits_for_a_remove_under_way(client, hub, hub_db):
-    """The review's second L3: minting read the plugin without a lock, so a remove committing between that read and
-    the token's insert revoked the older tokens and left the new one live. Minting now waits on the plugin's row and
-    finds no installed plugin once the remove commits."""
     from types import SimpleNamespace
 
     from evo_agents.hub.server.plugins.repository.store import find
@@ -398,8 +364,7 @@ def test_plugin_token_isolation_minting_waits_for_a_remove_under_way(client, hub
 def test_plugin_config_isolation_one_plugin_never_sees_another_secret(client, hub, hub_db):
     from evo_agents.hub.server.plugins.service.tokens import backend_payload
 
-    install(hub_db, name="beta")  # a second installed plugin
-    # The hub's own (instance) layer holds a secret for each plugin.
+    install(hub_db, name="beta")
     for name, token in (("sandbox", "sandbox-only-secret"), ("beta", "beta-only-secret")):
         written = client.post(
             f"/v1/plugins/{name}/config",
@@ -408,7 +373,7 @@ def test_plugin_config_isolation_one_plugin_never_sees_another_secret(client, hu
         )
         assert written.status_code == 200, written.text
 
-    sealer = client.app.state.sealer  # the key the app sealed the secrets with
+    sealer = client.app.state.sealer
 
     async def payload(conn):
         row = (await conn.execute(_plugin_row("sandbox"))).one()
@@ -423,7 +388,7 @@ def test_plugin_token_isolation_a_disabled_plugin_grants_nothing(client, hub, hu
     from evo_agents.hub.server.plugins.service.tokens import backend_payload
 
     projects.enabled(client, hub["owner"], ASKED)
-    projects.turn_off(hub_db, "incompatible")  # the hub turned it off
+    projects.turn_off(hub_db, "incompatible")
 
     async def payload(conn):
         row = (await conn.execute(_plugin_row("sandbox"))).one()
@@ -454,17 +419,17 @@ def test_plugin_backend_status_shows_for_an_admin(client, hub, hub_db):
     assert seen.status_code == 200, seen.text
     body = seen.json()
     assert (body["state"], body["isolation"], body["pid"]) == ("running", "uid", 42)
-    assert client.get("/v1/plugins/sandbox/backend", headers=hub["owner"]).status_code == 403  # not a hub admin
+    assert client.get("/v1/plugins/sandbox/backend", headers=hub["owner"]).status_code == 403
 
 
 def test_plugin_host_routes_need_the_shared_secret_and_live_outside_v1(client):
     from evo_agents.hub.plugin.host_service import HUB_ROUTES
     from evo_agents.hub.server.plugins.models.host import HOST_ROUTES
 
-    assert HUB_ROUTES == HOST_ROUTES and not HOST_ROUTES.startswith("/v1")  # the proxy forwards /v1 and /mcp only
-    assert client.get("/internal/plugin-host/plugins").status_code == 401  # no secret
+    assert HUB_ROUTES == HOST_ROUTES and not HOST_ROUTES.startswith("/v1")
+    assert client.get("/internal/plugin-host/plugins").status_code == 401
     assert client.get("/internal/plugin-host/plugins", headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert client.get("/internal/plugin-host/plugins", headers=HOST).status_code == 200
-    assert client.get("/v1/plugin-host/plugins", headers=HOST).status_code in (401, 404)  # gone from the public API
+    assert client.get("/v1/plugin-host/plugins", headers=HOST).status_code in (401, 404)
     paths = client.get("/v1/openapi.json").json()["paths"]
     assert not [path for path in paths if "plugin-host" in path]

@@ -1,15 +1,4 @@
-"""POST /v1/kg/{project}/grep-links: what the project's graph links to the lines a grep matched, the note the hook
-``evo-agents kg hook post-search`` adds after a Grep, rg or grep (``evo_agents.kg.post_search``,
-``evo_agents.hub.kg.client.grep_hook``).
-
-The body names the files the result named, as (repo, path), and the matched lines, each by the index of its file, its
-line number (null for the file alone) and its text, at most ``grep_links.MAX_FILES`` files and
-``grep_links.MAX_HITS`` lines. The answer is the note's lines, at most ``grep_links.MAX_NODES``, read from the
-project's latest graph the api holds (``kg.snapshot_view``) with the rule of the kg_* tools: a member of the project,
-the meet of the grant and the sink's clearance, the audience the database gives the member at this call; a sink the
-project does not declare sees nothing. A KG run's token reads through the agents' sink (``kg_run_access.sink``). A
-project with no graph yet is 409, a graph the api cannot read now 503.
-"""
+"""POST /v1/kg/{project}/grep-links: the graph's note on the lines a grep matched (docs/kg.md, After grep)."""
 
 from __future__ import annotations
 
@@ -71,7 +60,7 @@ async def grep_links_of(request: Request, project: ProjectName, body: GrepLinks,
         raise HTTPException(409, f"project {project} has no knowledge graph on the hub yet: build it first")
     ceiling = access.rules.ceiling(access.max_level, read_sink(access, sink), audience)
     if ceiling is None:
-        return GrepLinksOut(lines=[])  # a sink the project does not declare sees nothing
+        return GrepLinksOut(lines=[])
     snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
     files = [(f.repo, f.path) for f in body.files]
     hits = [(files[h.file], h.line, h.text) for h in body.hits]

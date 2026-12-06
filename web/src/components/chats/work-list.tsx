@@ -9,11 +9,6 @@ import type { WorkGroup } from "@/lib/work";
 
 import { ChatRow } from "./chat-row";
 
-/**
- * The work chats of one agent system in the chat list (web/DESIGN.md, Work card): the system's name over its works,
- * running, waiting for a person or failed first, each row with its state's dot and what it waits for, then the done
- * ones folded under "N done", unfolded while the chat shown is one of them.
- */
 export function WorkGroupRows({ group, activeId, me }: { group: WorkGroup; activeId: number | null; me: string | null }) {
   const t = useTranslations("chats.work.list");
   const ids = useId();

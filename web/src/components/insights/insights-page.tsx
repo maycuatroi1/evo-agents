@@ -35,7 +35,6 @@ import {
 } from "./model";
 import { INSIGHT_RANGES, type InsightRange, rangeSearch, readRange, type RunStats, runStatsQuery } from "./queries";
 
-/** The chart's place while Recharts loads: the same height, so the card does not move when it arrives. */
 function ChartSkeleton() {
   return <Skeleton className="w-full rounded-sm" style={{ height: CHART_HEIGHT }} />;
 }
@@ -50,7 +49,6 @@ const CHARTS: Record<InsightChart, ChartComponent> = {
   tokens: dynamic(() => import("./insights-charts").then((module) => module.TokensChart), { ssr: false, loading: ChartSkeleton }),
 };
 
-/** The series each chart's legend names, bottom of the stack first; a chart of one series has none. */
 const LEGENDS: Record<InsightChart, { keys: readonly SeriesKey[]; mark: "bar" | "line" }> = {
   outcomes: { keys: OUTCOME_SERIES, mark: "bar" },
   failure: { keys: [], mark: "line" },
@@ -58,7 +56,6 @@ const LEGENDS: Record<InsightChart, { keys: readonly SeriesKey[]; mark: "bar" | 
   tokens: { keys: TOKEN_SERIES, mark: "bar" },
 };
 
-/** The range in the URL (`?days=7`; none for 30), changed through the History API as the lists' filters are. */
 function useRange(): [InsightRange, (next: InsightRange) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -88,7 +85,6 @@ function useSeriesLabel() {
   };
 }
 
-/** What each card says of the whole range, in one line under its title. */
 function useHeadlines(total: Figures, format: InsightFormat): Record<InsightChart, string> {
   const t = useTranslations("insights");
   return {
@@ -132,10 +128,6 @@ function Legend({ chart, title }: { chart: InsightChart; title: string }) {
   );
 }
 
-/**
- * One chart in its card: the title and what the range adds up to, Chart or Table (the kit's segmented control), then
- * the legend and the chart with its table kept for screen readers, or the table shown instead.
- */
 function ChartCard({
   chart,
   title,
@@ -233,7 +225,6 @@ function Charts({ stats, project, range, onRange }: { stats: RunStats; project: 
   );
 }
 
-/** The cards while the first answer loads: the head, the toggle and the chart's height. */
 function InsightsSkeleton() {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -253,11 +244,6 @@ function InsightsSkeleton() {
   );
 }
 
-/**
- * A project's Insights (`/p/{project}/insights`): the runs that ended on each UTC day of the last 7, 30 or 90 days,
- * charted four ways (by outcome, the failure rate, how long they ran, the tokens they used), each also a table. The
- * range lives in the URL; while the next range loads the charts keep the last one, faded.
- */
 export function InsightsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("insights");
   const format = useInsightFormat();

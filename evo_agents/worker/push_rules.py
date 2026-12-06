@@ -1,16 +1,4 @@
-"""What a kind of run may push (``gitops.check_push``), each kind's rule a class of its own (``runner.traits.Kind.pushes``).
-
-- ``PushesNothing``: a review run, a judge run, an author run, a replay run, a history run, a probe run, a question run
-  read and push nothing at all.
-- ``OwnBranches``: a chat run pushes only its branch ``chat/<run>``, a task run its branch ``task/<run>`` or the branch
-  its task names for the repo, a Builder of the Curator a branch ``curator/...`` and a release run a branch
-  ``release/<version>``: never a default branch.
-- ``PlanPushes``: a plan run pushes a default branch only when its plan names exactly that branch for the repo.
-- ``StepPushes``: a run of one step, and a run of any other kind, never pushes a default branch; the push of a run of
-  one step replays its commits on a branch the remote moved on.
-
-A push goes to refs/heads/ alone (``gitops.send``), so no rule ever lets a tag through.
-"""
+"""What each kind of run may push, one class per rule."""
 
 from __future__ import annotations
 
@@ -21,10 +9,7 @@ from evo_agents.worker.gitops import PROTECTED, PushRefused
 
 
 class PushRule:
-    """Whether a push of a kind of run to ``branch`` goes to a default branch of the repo (one of ``protected``): False
-    when it does not, True when it does and the rule lets it; PushRefused otherwise."""
-
-    replays = False  # a push to a branch the remote moved on replays the run's commits on its tip (``git_replay``)
+    replays = False
 
     def check(
         self, kind: str, branch: str, protected: Collection[str], plan_branch: str | None, named_branch: str | None
@@ -39,19 +24,17 @@ class PushesNothing(PushRule):
 
 @dataclass(frozen=True)
 class OwnBranches(PushRule):
-    """Only branches of its own, never a default branch; ``named`` also lets the branch its task names for the repo."""
-
-    who: str  # who pushes them, "a chat run"
-    whose: str  # whose branches they are, "a chat run"
-    form: str  # their form, "chat/<run>"
-    test: Callable[[], Callable[[str], bool]]  # the test of a branch, imported once a push asks it
+    who: str
+    whose: str
+    form: str
+    test: Callable[[], Callable[[str], bool]]
     named: bool = False
 
     def check(self, kind, branch, protected, plan_branch, named_branch) -> bool:
         if branch in protected or branch in PROTECTED:
             raise PushRefused(f"{branch} is a default branch: {self.who} never pushes it")
         if self.named and named_branch is not None and branch == named_branch:
-            return False  # the branch the task names for the repo
+            return False
         if not self.test()(branch):
             raise PushRefused(f"{branch} is not a branch of {self.whose}: {self.who} pushes {self.form} alone")
         return False
@@ -110,4 +93,4 @@ CURATOR = OwnBranches("a run of the Curator", "the Curator", "curator/...", _cur
 RELEASE = OwnBranches("a release run", "a release", "release/<version>", _release_test)
 PLAN = PlanPushes()
 STEP = StepPushes(replays=True)
-OTHER = StepPushes()  # a kind no other rule names
+OTHER = StepPushes()

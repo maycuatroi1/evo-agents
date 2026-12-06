@@ -1,15 +1,4 @@
-"""The images of a project's documents (``evo_agents.hub.server.docs``), kept in the hub's own blob store.
-
-A writer uploads an image as the body of a request, at most MAX_IMAGE_BYTES: the hub streams it into a temporary file
-while it counts and hashes it, takes it only when its first bytes are those of a PNG, JPEG, WebP or GIF image (never
-SVG, which can carry a script), puts it in the blob store unless the store has it, and records it for the project
-(``docs_images``, ``repository.record_image``) once by its SHA-256, holding the blob lock shared so a deletion of the
-same bytes cannot run between the two (``evo_agents.hub.blobs.gc``). The row refers to the blob, and nothing drops it.
-
-A reader of a document gets an image a version of it shows from the hub's origin (``serve``): its media type as
-recorded, ``nosniff``, a Content-Security-Policy that runs nothing, ``Cross-Origin-Resource-Policy: same-origin``, its
-SHA-256 as ETag (304 for If-None-Match), streamed from the blob store as it reads it.
-"""
+"""The images of a project's documents, kept in the hub's blob store and served from its origin."""
 
 from __future__ import annotations
 
@@ -31,14 +20,13 @@ from evo_agents.hub.tables.areas.docs import MAX_IMAGE_BYTES
 
 log = logging.getLogger(__name__)
 
-SNIFFED = 16  # the bytes ``media_type`` reads
+SNIFFED = 16
 CACHE = "private, max-age=86400"
 UNAVAILABLE = "the blob store did not answer; nothing was kept, upload the image again shortly"
 KINDS = "PNG, JPEG, WebP or GIF"
 
 
 def media_type(head: bytes) -> str | None:
-    """The media type of an image by its first bytes, PNG, JPEG, WebP or GIF; None for anything else."""
     if head.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
     if head.startswith(b"\xff\xd8\xff"):
@@ -55,8 +43,6 @@ def too_large(size: int) -> str:
 
 
 async def _receive(request: Request, path: Path) -> tuple[str, int, bytes]:
-    """Stream the request's body into ``path``, hashing it: (sha256, size, its first SNIFFED bytes); 413 past
-    MAX_IMAGE_BYTES."""
     declared = request.headers.get("content-length")
     if declared is not None and declared.isdigit() and int(declared) > MAX_IMAGE_BYTES:
         raise HTTPException(413, too_large(int(declared)))
@@ -74,9 +60,6 @@ async def _receive(request: Request, path: Path) -> tuple[str, int, bytes]:
 
 
 async def upload(request: Request, user_id: int, check) -> tuple[dict, bool]:
-    """Receive an image, put it in the blob store and record it for the project; ``check(conn)`` is the caller's
-    test of who may upload, run before the bytes are read and again in the transaction that records them, and
-    returns the project's id. (sha256, media_type, size) and whether the project held it already."""
     store = blob_store(request)
     engine = request.app.state.engine
     async with UnitOfWork(engine) as conn:
@@ -93,7 +76,9 @@ async def upload(request: Request, user_id: int, check) -> tuple[dict, bool]:
             async with UnitOfWork(engine) as conn:
                 project_id = await check(conn)
                 await blob_gc.lock_shared(conn)
-                if await blob_gc.revive(conn, [sha256]):  # its object may be gone: put it back before the row commits
+                if await blob_gc.revive(
+                    conn, [sha256]
+                ):  # the blob's object may be gone: put it back before the row commits
                     await asyncio.to_thread(store.put_file, sha256, path, replace=True)
                 added = await repository.record_image(conn, project_id, user_id, found)
         except BlobStoreUnavailable:
@@ -110,7 +95,6 @@ def _matches(if_none_match: str | None, etag: str) -> bool:
 
 
 async def serve(request: Request, sha256: str, kind: str, if_none_match: str | None) -> Response:
-    """The answer of the image ``sha256`` (see the module), for a caller who may read a document that shows it."""
     headers = {
         "Content-Security-Policy": "default-src 'none'; sandbox",
         "X-Content-Type-Options": "nosniff",

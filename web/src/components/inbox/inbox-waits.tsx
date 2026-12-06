@@ -19,17 +19,9 @@ import { decisionQuery } from "./queries";
 
 type OverviewDecision = components["schemas"]["OverviewDecision"];
 
-/** How often the group reads the waits again: as often as the Inbox reads its list. */
 const WAITS_REFRESH_MS = 10_000;
-/** The waits whose `waiting_on` the group reads to name what each waits for; the rest show the agent's reason. */
 const DETAILED = 10;
 
-/**
- * The Inbox's group of waits (web/DESIGN.md, The wait panel): the visitor's runs that wait on something else, which
- * need no answer. A wait notifies nobody, so the notifications do not list it; the group reads the open decisions of
- * the visitor's overview instead, those of category `wait` asked of them, and names what each waits for in a neutral
- * pill. A row opens the wait's panel in the Inbox's sheet, where its owner may still say Go on now or Stop waiting.
- */
 export function InboxWaits({ href, selected, onOpen }: { href: (id: number) => Route; selected: number | null; onOpen: (id: number) => void }) {
   const t = useTranslations("wait.inbox");
   const overview = useQuery({ ...overviewQuery(browserApi), refetchInterval: WAITS_REFRESH_MS });

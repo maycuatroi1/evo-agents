@@ -27,10 +27,6 @@ import {
   waitingProposalsQuery,
 } from "@/lib/waiting-proposals";
 
-/**
- * A proposal answered by a writer; then every list of waiting proposals, the problems or opportunities and the goals
- * again, whether it worked or not, so a 409 drops what another writer answered first.
- */
 function useAnswer(project: string, kind: WaitingKind) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -47,7 +43,6 @@ function useAnswer(project: string, kind: WaitingKind) {
   });
 }
 
-/** What the proposal holds besides its statement: who the problem hurts, or who gains from the opportunity. */
 function subject(sets: Record<string, unknown>, kind: WaitingKind): string | null {
   const value = kind === "problem" ? sets.who : sets.beneficiary;
   return typeof value === "string" && value.trim() ? value : null;
@@ -159,13 +154,6 @@ function WaitingProposal({ project, kind, proposal }: { project: string; kind: W
   );
 }
 
-/**
- * The proposals of a problem or an opportunity that wait for the visitor's answer, above the list of the Problems or
- * Opportunities page: what each makes, with its lines of evidence, and Approve and Reject. A proposal an intake made has
- * no thread to answer in, so a writer answers it here or with `evo-agents hub intake proposal`. Renders nothing while
- * none waits, and in a project that does not enable the plugin builder (its route answers 404); a page shows it to a
- * writer alone, for whom alone the hub lists any.
- */
 export function WaitingProposals({ project, kind }: { project: string; kind: WaitingKind }) {
   const t = useTranslations("waitingProposals");
   const heading = useId();

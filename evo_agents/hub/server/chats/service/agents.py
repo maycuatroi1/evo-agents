@@ -1,34 +1,4 @@
-"""The agent of a run in group chats (``evo_agents.hub.chat_runs``): what is behind ``evo-agents worker chat
-post|react|create|mention``. ``docs/workers.md`` (Chat runs) is the protocol; ``chats.service.pulls`` has the pull
-request of a chat run's branch and the repos its agent opens.
-
-Each command takes the worker token of the worker that holds the run (404 for a run it does not hold), of a kind of
-``chat_runs.COMMAND_KINDS``: a chat run, or a step, plan or author run. The run's agent is its profile, which must be of
-the run's project (409 otherwise: the work of another project does not go into a chat of this one's agent), and it
-acts for the person who dispatched the run, the origin of the chain: it writes only in a chat that person is in too
-(404 otherwise).
-
-- POST /v1/worker/runs/{id}/chat/messages: a message of the agent, in the run's thread for a chat run, else in a chat
-  the agent is in (``chat_id``), in the thread of ``reply_to`` when given. A person it mentions gets the notice; an
-  agent it mentions gets no work.
-- POST .../chat/reactions: an emoji of the agent on a message of a chat it is in, or taken off (``remove``).
-- POST .../chat/mentions: a message of the agent that mentions ``handle``, which hands that agent the work as a
-  person's mention does (``chats.service.runs.hand_work``) but for the origin of the chain, one hop further, never to
-  the agent's own profile. A refusal is answered (201, ``refusal``) and said in the thread. In a direct chat, an agent
-  it does not have goes to the group chat of the thread (``chats.service.groups``: the one the thread opened, or one
-  made now, of the origin, the agent and the agent mentioned): the message goes there, and the hub says where in the
-  direct chat's thread.
-- POST .../chats: a new chat of the agent and the origin of the chain, with the people named, each of whom must hold a
-  grant that clears the label of the agent's project, and the agents named, which the origin may add to a chat
-  (``chats.service.members.addable_agent``, ``put_agent``); the origin and each person get the notice chat_added.
-
-The text of an agent's message, and of a mention, goes through ``agent_account_mask.mask_values``: the values of the
-accounts of its profile, and every value the hub leased the run (``mask_run``), are replaced by ``***`` before it is
-stored.
-
-The agent's messages are audited as chat.message, and a chat it creates as chat.create, as the run's dispatcher with
-the worker's token.
-"""
+"""The agent of a run in group chats: what is behind `evo-agents worker chat post|react|create|mention`."""
 
 from __future__ import annotations
 
@@ -86,24 +56,18 @@ from evo_agents.hub.server.security import Principal
 
 @dataclass(frozen=True)
 class AgentRun:
-    """A run whose agent acts in chats: the run, its profile, the person at the origin and the hop it is at."""
-
     run_id: int
     kind: str
     project_id: int
     profile: Profile
-    principal: Principal  # the dispatcher (a chat run: the origin of the chain), with the worker's token
+    principal: Principal
     via: str
     hop: int
     branch: str | None
     repos: list
 
 
-# The run and its agent
-
-
 async def agent_run(conn: AsyncConnection, user: Principal, run_id: int) -> AgentRun:
-    """The run ``run_id`` the worker of ``user`` holds, of a kind whose agent uses chats; 404 or 409 otherwise."""
     worker_id = (await worker_of(conn, user))[0]
     return await held_run(conn, run_id, worker_id, user.token_id, user.kind)
 
@@ -111,8 +75,6 @@ async def agent_run(conn: AsyncConnection, user: Principal, run_id: int) -> Agen
 async def held_run(
     conn: AsyncConnection, run_id: int, worker_id: int | None, token_id: int | None, kind: str
 ) -> AgentRun:
-    """``agent_run`` of the run ``run_id`` that worker ``worker_id`` holds (None: the hub runtime's turn, which holds
-    a run of no worker, ``hub_runtime.core``), acting with token ``token_id`` of ``kind``; its row locked."""
     row = await store.held_row(conn, run_id)
     if row is None or row.worker_id != worker_id or row.state not in runs.HELD_STATES:
         raise HTTPException(404, NOT_HELD.format(id=run_id))
@@ -125,9 +87,8 @@ async def held_run(
         )
     person_id, login = row.dispatched_by, row.login
     found = await chat_run(conn, run_id) if row.kind == "chat" else None
-    if found is not None:  # the origin of the chain, also when the run went to the workers of its type's run_as
+    if found is not None:
         person_id, login = found.dispatcher_id, found.dispatcher
-    # no token (None), as the hub's other machine principals: Principal types token_id int
     principal = Principal(person_id, login, False, cast(int, token_id), kind, "")
     return AgentRun(
         run_id,
@@ -143,8 +104,6 @@ async def held_run(
 
 
 async def _chat_of(conn: AsyncConnection, run: AgentRun, chat_id: int | None) -> tuple[ChatAccess, int | None]:
-    """(the chat the agent writes in, the root of the run's thread in it, a chat run's): the chat of a chat run when
-    ``chat_id`` names none or it; 404 when the agent is not in the chat, 422 for a run that names none."""
     found = await chat_run(conn, run.run_id) if run.kind == "chat" else None
     if chat_id is not None:
         wanted = chat_id
@@ -157,8 +116,6 @@ async def _chat_of(conn: AsyncConnection, run: AgentRun, chat_id: int | None) ->
 
 
 async def _in_chat(conn: AsyncConnection, run: AgentRun, chat_id: int) -> ChatAccess:
-    """The agent's access to chat ``chat_id``, which both the agent and the run's dispatcher are in: the agent acts
-    for that person, and only where they talk too. 404 otherwise."""
     chat = await agent_access(conn, chat_id, run.profile, run.principal.user_id)
     if chat is None:
         raise HTTPException(404, f"@{run.profile.handle} is in no chat {chat_id}: create one, or ask to be added")
@@ -172,7 +129,6 @@ async def _in_chat(conn: AsyncConnection, run: AgentRun, chat_id: int) -> ChatAc
 
 
 async def _message(conn: AsyncConnection, chat: ChatAccess, message_id: int):
-    """The row of message ``message_id`` of ``chat`` when the run's dispatcher clears its label; 404 otherwise."""
     rows = await message_rows(conn, chat.chat_id, [message_id])
     reader = await label_reader(conn, chat.user_id, [row.label for row in rows])
     if not rows or not reader.sees(rows[0].label):
@@ -198,26 +154,19 @@ async def _audit(conn: AsyncConnection, run: AgentRun, action: str, target: str)
     await audit.record(conn, actor_id=who.user_id, token_id=who.token_id, action=action, target=target)
 
 
-# The commands
-
-
 async def post_message(
     engine: AsyncEngine, sealer, user: Principal, run_id: int, body: AgentMessageIn
 ) -> tuple[GroupMessage, int, int]:
-    """A message of the agent of run ``run_id``, which the worker of ``user`` holds, in a chat it is in: the run's
-    thread for a chat run. (The message as the run's dispatcher reads it, its chat's id, its id.)"""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         back = await length.sent_back(conn, run_id, body.body, long=body.long)
         if back is None:
             chat, message_id = await agent_message(conn, sealer, run, body)
             return await _view(conn, chat, message_id), chat.chat_id, message_id
-    raise HTTPException(409, back)  # the event of the send-back is kept: the unit of work committed it
+    raise HTTPException(409, back)
 
 
 async def agent_message(conn: AsyncConnection, sealer, run: AgentRun, body: AgentMessageIn) -> tuple[ChatAccess, int]:
-    """Post ``body`` as the agent of ``run``, masked, and audit it: (the chat, the message's id). The route of
-    ``post_message`` and the hub runtime's post tool (``hub_runtime.tools``) share it."""
     chat, root = await _chat_of(conn, run, body.chat_id)
     root = await _thread(conn, chat, root, body.reply_to)
     text = await mask_values(conn, sealer, run.profile.id, body.body)
@@ -229,7 +178,6 @@ async def agent_message(conn: AsyncConnection, sealer, run: AgentRun, body: Agen
 
 
 async def react(engine: AsyncEngine, user: Principal, run_id: int, body: AgentReactionIn) -> GroupMessage:
-    """Put an emoji of the agent of run ``run_id`` on a message of a chat it is in, or take it off."""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         chat_id = await store.chat_of_message(conn, body.message_id)
@@ -249,8 +197,6 @@ async def react(engine: AsyncEngine, user: Principal, run_id: int, body: AgentRe
 
 
 async def _masked(conn: AsyncConnection, sealer, run: AgentRun, body: AgentMentionIn) -> str:
-    """The text of the mention ``body``, masked, that names ``body.handle``: with ``@handle`` in front when it names
-    it nowhere and still fits."""
     said = await mask_values(conn, sealer, run.profile.id, body.body)
     said = await mask_run(conn, sealer, run.run_id, said)
     text = said if body.handle in chats.mention_names(said) else f"@{body.handle} {said}"
@@ -258,8 +204,6 @@ async def _masked(conn: AsyncConnection, sealer, run: AgentRun, body: AgentMenti
 
 
 async def mention(engine: AsyncEngine, sealer, user: Principal, run_id: int, body: AgentMentionIn) -> AgentHanded:
-    """A message of the agent of run ``run_id`` that hands the work to agent ``body.handle`` of the chat (see the
-    module's docstring)."""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         chat, root = await _chat_of(conn, run, body.chat_id)
@@ -296,8 +240,6 @@ async def mention(engine: AsyncEngine, sealer, user: Principal, run_id: int, bod
 async def create_chat(
     engine: AsyncEngine, user: Principal, run_id: int, body: AgentChatIn
 ) -> tuple[Chat, int, int, int]:
-    """A new chat of the agent of run ``run_id`` and the person at the origin of the chain, with the people named:
-    (the chat as that person reads it, its id, how many people and agents it starts with)."""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         profile, origin = run.profile, run.principal
@@ -319,11 +261,11 @@ async def create_chat(
             await add_member(conn, chat_id, user_id=user_id, added_by=origin.user_id, added_by_run_id=run_id)
             await member_event(conn, chat_id, "member_added", person_author(login), by)
         chat = await agent_access(conn, chat_id, profile, origin.user_id)
-        assert chat is not None  # the agent was added to the chat just above
-        for other in others:  # the label checks of adding an agent, with the people in it now
+        assert chat is not None
+        for other in others:
             await put_agent(conn, origin, chat, other)
         chat = await agent_access(conn, chat_id, profile, origin.user_id)
-        assert chat is not None  # and is in it still
+        assert chat is not None
         for user_id in (origin.user_id, *people):
             await notice_added(conn, chat, user_id)
         await _audit(conn, run, audit.CHAT_CREATE, f"chat:{chat_id} run:{run_id}")

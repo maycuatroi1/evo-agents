@@ -1,6 +1,3 @@
-"""The kg/1 items of one file of an uploaded archive (evo_agents.kg.extract.office): markitdown's kinds, tables,
-records, passages, and the assets with their reasons."""
-
 from __future__ import annotations
 
 import importlib.util

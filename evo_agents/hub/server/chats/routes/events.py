@@ -1,27 +1,4 @@
-"""What happens in a group chat, as its members read it: GET /v1/chats/{id}/events?after=SEQ and the live stream GET
-/v1/chats/{id}/stream.
-
-Each change of a chat is an event numbered by the chat (``chats.repository.store``): a message, a reaction put or taken
-off, a member added or removed, its image set or taken off, a message that reads otherwise now (``message_changed``:
-outputs of its run went under it, ``output_store``). A message event and a message_changed event carry the message as it
-reads now (``chats.models.views.GroupMessage``); a reaction event the emoji, who put it or took it off and how many put
-it after the change; a member event who was added or removed and by whom; an image event the image's URL now and who
-changed it. A person in an event shows with their GitHub avatar as the hub knows it when the event is read. A member
-reads the events of messages whose label they clear, and the reaction events of those messages; the others are left out,
-and the numbers go on past them.
-
-The stream is server-sent events, as a run's is (``run_events``): each event has its seq as id, a reconnecting
-client's Last-Event-ID (or ``after`` on the first connection) says where to go on, FastAPI sends a ``: ping`` comment
-after 15 idle seconds, and the answer carries ``Cache-Control: no-cache, no-transform``. A stream holds no database
-connection while it waits: ``ChatStreams`` wakes it when CHANNEL is notified with its chat's id, on the api process's
-one LISTEN connection (``listen``), and it looks again every STREAM_POLL_SECONDS besides. Each look checks the reader
-is still a member who clears the chat's label: once they are not, an ``end`` event says why and the stream closes.
-
-Asked for ``progress``, the stream also sends a ``progress`` event with no id (``chats.models.views.ChatProgressNow``):
-the progress of the agents' runs on their way under the messages they took, as the reader may read them
-(``chats.service.progress``), at once and then after each look that found it changed, so it stays out of Last-Event-ID
-and the chat's numbering. GET .../events?progress=true answers the same with its events.
-"""
+"""What happens in a group chat as its members read it: the events page and the live stream."""
 
 from __future__ import annotations
 
@@ -43,7 +20,7 @@ from evo_agents.hub.server.security import CurrentUser, Principal
 
 __all__ = ["STREAM_POLL_SECONDS", "STREAM_TOKEN_ENDED", "router", "stream_router"]
 
-STREAM_POLL_SECONDS = 5.0  # a stream looks again this often, notification or not
+STREAM_POLL_SECONDS = 5.0
 
 router = APIRouter(prefix="/v1/chats", tags=["chats"], responses={401: {"model": ErrorBody}})
 stream_router = APIRouter(
@@ -69,8 +46,6 @@ async def list_events(
 
 
 async def _streamed_chat(request: Request, chat_id: ChatId, user: CurrentUser) -> tuple[int, Principal]:
-    """The chat a stream follows and its reader, checked before the stream starts so a refusal is an ordinary error
-    answer."""
     await check_access(request.app.state.engine, user, chat_id)
     return chat_id, user
 
@@ -99,7 +74,7 @@ async def stream(
     streams.start()
     looks = ChatLooks(request.app.state.engine, user, chat_id, progress=progress)
     seen = last_event_id if last_event_id is not None else after
-    sent: list[ChatProgress] | None = None  # the progress this stream sent last
+    sent: list[ChatProgress] | None = None
     with streams.subscribe(chat_id) as wakeup:
         while True:
             refusal, events, last, now = await looks.after(seen)

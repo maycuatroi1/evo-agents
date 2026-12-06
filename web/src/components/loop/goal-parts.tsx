@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 import { ItemStateBadge } from "./badges";
 import { countOf, type ItemCounts, metricParts, progressOf } from "./model";
 
-/** How a goal's metric reads: "checkout.conversion, mean over 30 days, >= 0.6", with its tenant when it names one. */
 export function useMetricText(): (metric: GoalMetric) => string {
   const t = useTranslations("loop.metric");
   const format = useFormatter();
@@ -23,7 +22,6 @@ export function useMetricText(): (metric: GoalMetric) => string {
   };
 }
 
-/** Whether a goal meets its target now: reached, not yet, or no signal in its window to tell. */
 export function ReachedBadge({ figure }: { figure: LoopGoal | null }) {
   const t = useTranslations("loop.metric");
   if (!figure || figure.reached === null) {
@@ -36,10 +34,6 @@ export function ReachedBadge({ figure }: { figure: LoopGoal | null }) {
   );
 }
 
-/**
- * A goal's value now against its target: the figure, the target and a meter of how near it is, with whether it is
- * reached in words, so the meter is never the only cue. `large` is the goal's own page.
- */
 export function GoalProgress({ metric, figure, large = false }: { metric: GoalMetric | null; figure: LoopGoal | null; large?: boolean }) {
   const t = useTranslations("loop.metric");
   const format = useFormatter();
@@ -68,7 +62,6 @@ export function GoalProgress({ metric, figure, large = false }: { metric: GoalMe
 
 const SHOWN_STATES = ["running", "waiting_human", "queued", "watching"] as const;
 
-/** A goal's unfinished work items by state, as small pills with their counts; "None open" when the Loop does nothing for it. */
 export function OpenItems({ items }: { items: ItemCounts | null }) {
   const t = useTranslations("loop.goals");
   const counted = useTranslations("loop.openState");

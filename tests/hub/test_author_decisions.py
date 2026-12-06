@@ -1,17 +1,3 @@
-"""The decisions of an author run on the hub: its agent asks them as a plan run's does, before it puts a plan or after.
-
-The checks the author-run-decisions plan names on the hub (criteria a1, a2 and the hub's part of a4): an author run
-the worker holds asks a decision with the same bounds as a plan run, on the plan it has when it asks, none (plan_id
-null) before its first put, a step_key only once it has a plan with that step (422 otherwise), while a step, review or
-judge run still gets 404; whoever reads the run reads its decisions, on the list, the page of one, Home and the MCP
-tool decision_list, no more and no fewer; its owner alone answers, and the answer goes to the run's inbox, not to its
-chat; a run that ends another way cancels its open decisions. The notification of a decision without a plan names the
-author run on the web, and reaches a channel of its owner (the sample core plugin northwind-chat,
-``tests.hub.northwind_channel``) with the run's kind and title and a button per option; a run that waits with a
-decision open sends no author_waiting notice and stands on Home through its decision alone. A parked author run is
-resumed only when none of its decisions is open, or on a reply in its chat, and the run that resumes it takes every
-answer given while it was parked."""
-
 import pytest
 
 from tests.hub import pg
@@ -84,17 +70,14 @@ def client(hub_db, tmp_path, github, s3, northwind):  # noqa: F811
 
 @pytest.fixture
 def hub(client, github, hub_db) -> dict:
-    """test_author_chat's ``hub``: test_runs' members, the project's hub sink not restricted, northwind-chat set up by
-    the hub's admin."""
     headers = members(client, github)
     cleared(hub_db)
     set_up(client, headers["admin"])
-    sql(hub_db, update(tables.projects).values(triage_enabled=False))  # a failed run here opens no triage thread
+    sql(hub_db, update(tables.projects).values(triage_enabled=False))
     return headers
 
 
 def ask(client, worker: dict, run_id: int, **extra):
-    """The agent of ``run_id`` asks a decision about no step, unless ``extra`` names one."""
     return ask_of(client, worker, run_id, **{"step_key": None, **extra})
 
 
@@ -105,7 +88,6 @@ def asks(client, worker: dict, run_id: int, **extra) -> dict:
 
 
 def another(client, hub, worker: dict) -> int:
-    """Another author run of the owner's on ``worker``, claimed and running: its id."""
     run_id = dispatched_author(client, hub["owner"])["id"]
     assert claim(client, worker)["id"] == run_id
     moved(client, worker, run_id, "running")
@@ -140,9 +122,6 @@ def author_runs(db) -> int:
     return sql(db, select(func.count()).select_from(r).where(r.c.kind == "author"))[0][0]
 
 
-# Asking
-
-
 def test_an_author_run_asks_a_decision_with_no_plan_before_its_first_put_and_with_its_plan_after(
     client, hub, hub_db, tmp_path
 ):
@@ -157,25 +136,21 @@ def test_an_author_run_asks_a_decision_with_no_plan_before_its_first_put_and_wit
         "category": "architecture",
     }
     assert (found["state"], found["owner"], found["recommended"]) == ("open", OWNER, "postgres")
-    # no plan, so no step to name
     refused = ask(client, worker, run_id, step_key="2")
     assert refused.status_code == 422
     assert refused.json()["message"] == (
         f"author run {run_id} has put no plan on the hub yet, so it has no step '2': leave out step_key, "
         "or put the plan first"
     )
-    # the bounds of a plan run's decisions
     assert ask(client, worker, run_id, category="refactor").status_code == 422
     assert ask(client, worker, run_id, options=[{"key": "one", "label": "One"}]).status_code == 422
 
-    # once it put a plan, its decisions are of that plan, and a step of it is named
     assert put(client, worker, run_id, new_plan()).status_code == 200
     of_plan = asks(client, worker, run_id, step_key="2")
     assert (of_plan["plan_id"], of_plan["step_key"]) == ("wait-helper", "2")
     assert ask(client, worker, run_id, step_key="9").status_code == 422
     assert decision(client, hub["owner"], found["id"])["plan_id"] is None, "the first keeps the plan it had: none"
 
-    # at most twenty open at once
     for _ in range(18):
         asks(client, worker, run_id)
     over = ask(client, worker, run_id)
@@ -195,9 +170,6 @@ def test_only_the_worker_holding_an_author_run_asks_a_decision_and_a_step_run_ge
     assert sql(hub_db, select(func.count()).select_from(tables.decisions)) == [(0,)]
 
 
-# Reading
-
-
 def test_prose_credential_an_author_run_asking_a_credentials_value_in_words_gets_422_and_keeps_nothing(
     client, hub, hub_db, tmp_path
 ):
@@ -209,7 +181,7 @@ def test_prose_credential_an_author_run_asking_a_credentials_value_in_words_gets
     assert sql(hub_db, select(func.count()).select_from(tables.decisions)) == [(0,)]
     bodies = sql(hub_db, select(tables.run_events.c.body).where(tables.run_events.c.run_id == run_id))
     assert not any(question in str(body) for (body,) in bodies)
-    asks(client, worker, run_id)  # a question of no credential is asked as before
+    asks(client, worker, run_id)
 
 
 def test_whoever_reads_an_author_run_reads_its_decisions_on_the_list_the_page_home_and_mcp(
@@ -239,7 +211,6 @@ def test_whoever_reads_an_author_run_reads_its_decisions_on_the_list_the_page_ho
         text = result["content"][0]["text"]
         assert f"#{found['id']} architecture (open, run #{run_id}, no plan): {QUESTION}" in text, name
         assert "None" not in text and "null" not in text
-    # a member who does not read the run reads none of its decisions; nor does someone without a grant
     assert client.get(f"/v1/projects/{PROJECT}/runs/{run_id}", headers=public_reader).status_code == 404
     assert client.get(path, headers=public_reader).status_code == 404
     assert listed(client, public_reader) == ([], 0)
@@ -247,13 +218,9 @@ def test_whoever_reads_an_author_run_reads_its_decisions_on_the_list_the_page_ho
     assert mcp_decisions(client, public_reader)["structuredContent"]["total"] == 0
     assert client.get(path, headers=hub["stranger"]).status_code == 404
 
-    # once the run put a plan, its decision without one is read as the run is: through the run's plan
     assert put(client, worker, run_id, new_plan()).status_code == 200
     assert decision(client, hub["reader"], found["id"])["plan_id"] is None
     assert listed(client, hub["reader"], plan_id="wait-helper") == ([], 0), "the filter is on the decision's plan"
-
-
-# Answering
 
 
 def test_only_the_owner_answers_an_author_decision_and_the_answer_goes_to_its_inbox_not_its_chat(
@@ -274,7 +241,6 @@ def test_only_the_owner_answers_an_author_decision_and_the_answer_goes_to_its_in
 
 
 def test_an_author_run_that_ends_another_way_cancels_its_open_decisions(client, hub, hub_db, tmp_path):
-    # the owner ends the chat, and the worker ends the run done
     worker, run_id = running(client, hub, tmp_path)
     ended_chat = asks(client, worker, run_id)
     asked(client, worker, run_id)
@@ -285,13 +251,11 @@ def test_an_author_run_that_ends_another_way_cancels_its_open_decisions(client, 
     refused = answer(client, hub["owner"], ended_chat["id"], option="postgres")
     assert refused.status_code == 409 and "cancelled, not open" in refused.json()["message"]
 
-    # its agent fails
     failing = another(client, hub, worker)
     failed = asks(client, worker, failing)
     moved(client, worker, failing, "failed", error="the agent stopped")
     assert decision(client, hub["owner"], failed["id"])["state"] == "cancelled"
 
-    # the owner cancels it, parked
     cancelled = another(client, hub, worker)
     parked = asks(client, worker, cancelled)
     asked(client, worker, cancelled)
@@ -299,9 +263,6 @@ def test_an_author_run_that_ends_another_way_cancels_its_open_decisions(client, 
     assert recover(client) == {**NOTHING_RECOVERED, "parked": 1}
     assert control(client, hub["owner"], cancelled, "cancel").json()["state"] == "cancelled"
     assert decision(client, hub["owner"], parked["id"])["state"] == "cancelled"
-
-
-# The notification, a member's channel and Home
 
 
 def test_an_author_decision_without_a_plan_notifies_its_owner_naming_the_run_and_its_title_on_web_and_channel(
@@ -329,7 +290,6 @@ def test_an_author_decision_without_a_plan_notifies_its_owner_naming_the_run_and
     )
     assert client.get("/v1/me/notifications", headers=hub["other"]).json()["notifications"] == []
 
-    # the channel gets the decision with the run's kind and title, which name it while it has no plan
     assert deliver(client)["failed"] == 0
     decision = northwind.outgoing[-1].extra["decision"]
     assert (decision["category"], decision["plan_id"], decision["step_key"]) == ("scope", None, None)
@@ -341,7 +301,6 @@ def test_an_author_decision_without_a_plan_notifies_its_owner_naming_the_run_and
         {"text": "Move to Postgres", "data": f"d:{found['id']}:postgres"},
     ]
 
-    # once it put a plan, a decision names the plan and the step, under the author run
     assert put(client, worker, run_id, new_plan()).status_code == 200
     asks(client, worker, run_id, step_key="2")
     assert deliver(client)["failed"] == 0
@@ -385,7 +344,6 @@ def test_an_author_run_waiting_with_a_decision_open_sends_no_notice_and_home_sho
     assert home["author_waiting"] == [], "it stands under Needs you through its decision"
     assert home["counts"]["waiting_on_you"] == 1
 
-    # answered, it goes on; waiting with no decision open, it notifies and stands on Home as before
     answered(client, hub["owner"], found["id"], option="postgres")
     moved(client, worker, run_id, "running")
     asked(client, worker, run_id, REPLY)
@@ -393,9 +351,6 @@ def test_an_author_run_waiting_with_a_decision_open_sends_no_notice_and_home_sho
     assert (notice["title"], notice["body"]) == (f"Author run #{run_id} waits for your reply", REPLY)
     home = overview(client, hub["owner"])
     assert home["open_decisions"] == [] and [item["id"] for item in home["author_waiting"]] == [run_id]
-
-
-# Parked author runs
 
 
 def test_a_parked_author_run_resumes_on_the_last_open_decision_answered_with_every_answer_in_its_inbox(
@@ -409,13 +364,11 @@ def test_a_parked_author_run_resumes_on_the_last_open_decision_answered_with_eve
     assert recover(client) == {**NOTHING_RECOVERED, "parked": 1}
     before = author_runs(hub_db)
 
-    # one answer alone wakes nobody: it waits in the parked run's inbox
     one = answered(client, hub["owner"], first["id"], option="sqlite")
     assert one["answer_run_id"] == parked_id
     assert state_of(hub_db, parked_id) == "parked" and author_runs(hub_db) == before
     assert decision(client, hub["owner"], second["id"])["run_id"] == parked_id
 
-    # the last one resumes it on the same worker, and the new run's inbox holds both
     last = answered(client, hub["owner"], second["id"], option="postgres")
     new_id = last["answer_run_id"]
     assert new_id > parked_id and author_runs(hub_db) == before + 1
@@ -452,6 +405,5 @@ def test_a_reply_in_the_chat_resumes_a_parked_author_run_with_a_decision_open_an
     messages = inbox(client, worker, new_id)
     assert [(item["decision_id"], item["text"] == REPLY) for item in messages] == [(first["id"], False), (None, True)]
 
-    # the open decision, answered now, goes to the running run's inbox and resumes nothing
     later = answered(client, hub["owner"], second["id"], option="sqlite")
     assert later["answer_run_id"] == new_id and author_runs(hub_db) == 2

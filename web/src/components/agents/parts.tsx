@@ -7,7 +7,6 @@ import { Tag } from "@/components/data/identifier";
 import { Badge } from "@/components/ui/badge";
 import type { Agent } from "@/lib/agents";
 
-/** After an agent's name: Default for the project's own (@<project>), Deleted once it takes no new run. */
 export function AgentBadges({ agent }: { agent: Pick<Agent, "is_default" | "deleted_at"> }) {
   const t = useTranslations("agents");
   return (
@@ -28,7 +27,6 @@ export function AgentBadges({ agent }: { agent: Pick<Agent, "is_default" | "dele
   );
 }
 
-/** For a writer or reader: they see the agents and dispatch under them, while only an admin changes them. */
 export function ReadOnlyNote({ project }: { project: string }) {
   const t = useTranslations("agents");
   return (

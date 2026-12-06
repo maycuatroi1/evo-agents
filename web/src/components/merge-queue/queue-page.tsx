@@ -40,7 +40,6 @@ import { QueueTable } from "./queue-table";
 import { RequestSheet } from "./request-sheet";
 import { SamplesPanel } from "./samples";
 
-/** The page's filters, kept in its URL, and the link of a merge request opened over the list. */
 function useQueueFilters() {
   const params = useSearchParams();
   const router = useRouter();
@@ -176,13 +175,6 @@ function QueueBody({ project, view, admin, reader }: { project: string; view: Me
   );
 }
 
-/**
- * A project's merge queue on GitLab, for any member with a grant on it, kept current while it is open: the breakers
- * that stopped a repo's merges first, the counts of where the merge requests stand, the merge requests themselves
- * (filtered by where they stand and by repo, each opening over the list with its ledger), the breaker of each repo and
- * the audit samples. An admin of the project resets a breaker, answers a sample, approves a PROD release and asks for
- * a revert; a reader reads.
- */
 export function MergeQueuePage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const viewer = useMergeViewer(project);
   const state = useHubQuery({ ...mergeQueueQuery(browserApi, project), refetchInterval: MERGE_QUEUE_REFRESH_MS }, initialError, { live: true });

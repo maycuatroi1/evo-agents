@@ -1,36 +1,4 @@
-"""``kg bench lift``: what evo-kg lifts in a coding agent, measured with a control arm (docs/kg-bench.md, "Lift").
-
-A task is a step of a plan of the project that is done, whose commits a checkout resolves (the command line reads them,
-``evo_agents.kg.cli.bench.lift``): its question is the step's title with every path-like token masked (``mask``), its
-base commit the first parent of the oldest of its commits, its answer the files its commits changed that the base
-commit holds, generated files left out (``generated``). Each task runs in two arms, Claude Code headless with the same
-model, prompt, turns and answer size:
-
-- ``bare``: Read, Grep, Glob and Bash in a repository that holds the history up to the base commit and nothing after
-  it (``workspace``), no MCP server (``--strict-mcp-config``);
-- ``kg``: the same, plus one MCP server over stdio whose kg_* tools read the graph ``kg bench build`` makes of the repo
-  at the base commit (``graphs.build_graph``, served by ``python -m evo_agents.kg.bench.lift HARNESS``), never the hub.
-
-Memory. One task holds one graph and one Claude Code at a time: the graph is built by a process of its own
-(``build_apart``, ``python -m evo_agents.kg.bench.lift build``), so the run never holds a graph in its own memory,
-and deleted once the task's arms ended. Each record keeps ``memory``: the most the build's process held (``build_mb``,
-its max RSS) and the most the cgroup of the run held while the arm ran, page cache left out (``cgroup_anon_mb``,
-``Sampler``), when Linux tells.
-
-``--rerun N`` runs the bare arm again on N of the tasks as ``bare-rerun``: the noise of a measurement. Each run of an
-arm scores the files it answered against the task's (``score``): recall@5, precision of all it answered (at most
-MAX_FILES), all-files@5; it keeps the tool calls (all, Grep and Read, kg_*), the tokens (input, cache read, cache
-write, output), ``total_cost_usd`` as Claude Code reports it at list price, the turns and the time.
-
-Budget. ``cost_max`` is a hard stop: a call starts only with at least MIN_CALL_USD left once the calls in flight have
-their share, and runs under ``--max-budget-usd`` of that share (at most ``call_max``), so the spend stays within the
-budget up to the turn on which Claude Code sees its share spent. Every result is appended to ``results.jsonl`` of the
-work directory as it ends; a run started again on the same directory keeps them and runs only what is missing.
-
-The summary is a bench summary (``run.FORMAT``) of one set, LIFT_SET, and one part, PART: ``arms`` names the arms that
-ran, ``cost.usd`` what they cost, each task record's ``method`` is its arm, and ``kg bench compare S S --split lift
---arms bare,kg`` pairs the arms with the bootstrap of ``compare``.
-"""
+"""``kg bench lift``: what evo-kg lifts in a coding agent, measured with a control arm (docs/kg-bench.md, "Lift")."""
 
 from __future__ import annotations
 
@@ -64,19 +32,19 @@ BARE, KG, RERUN = "bare", "kg", "bare-rerun"
 ARMS = (BARE, KG)
 MODEL = "claude-sonnet-5-5"
 MAX_TURNS = 30
-MAX_FILES = 10  # files an arm answers at most, and files a task's answer holds at most
+MAX_FILES = 10
 K = 5
 PRIMARY = f"recall@{K}"
-SERVER = "kg"  # the MCP server of the kg arm: its tools are mcp__kg__kg_search and the rest
+SERVER = "kg"
 BARE_TOOLS = ("Read", "Grep", "Glob", "Bash")
 # Bash may not reach past the repository: the hub (evo-agents, evo), GitHub or the network
 DENIED = ("Bash(evo-agents:*)", "Bash(evo:*)", "Bash(gh:*)", "Bash(curl:*)", "Bash(wget:*)", "WebFetch", "WebSearch")
 CALL_MAX_USD = 2.0
 MIN_CALL_USD = 0.05
-CALL_TIMEOUT = 900  # seconds
-BUILD_TIMEOUT = 3600  # seconds
+CALL_TIMEOUT_SECONDS = 900
+BUILD_TIMEOUT_SECONDS = 3600
 SAMPLE_SECONDS = 0.5
-GENERATED = (  # paths a step changes by running a tool, not by hand
+GENERATED = (
     "*.lock",
     "package-lock.json",
     "pnpm-lock.yaml",
@@ -99,8 +67,6 @@ Task: {question}
 
 
 def mask(title: str) -> str:
-    """``title`` with each path-like token (a slash in it, or a name with a file extension such as ``a.py`` or a
-    dotted module) written as ``[path]``: the question must not name the answer."""
     out = []
     for word in title.split():
         core = word.strip(_EDGE)
@@ -114,16 +80,15 @@ def generated(path: str) -> bool:
 
 @dataclass(frozen=True)
 class LiftTask:
-    id: str  # plan#step
+    id: str
     title: str
     question: str
     base: str
     commits: tuple[str, ...]
-    files: tuple[str, ...]  # the answer: changed files the base commit holds
+    files: tuple[str, ...]
     done_at: str = ""
 
     def graph_task(self, repo: str) -> Task:
-        """The task as ``kg bench build`` takes it: a graph of ``repo`` at the base commit."""
         return Task(LIFT_SET, self.id, self.id, repo, self.base, "", self.question, self.files)
 
     def to_json(self) -> dict:
@@ -135,18 +100,11 @@ class LiftTask:
 
 
 def sample(tasks: list[LiftTask], size: int | None, seed: int) -> list[LiftTask]:
-    """``size`` of ``tasks`` (all without one), ordered by the SHA-256 of the seed and their id: the same seed takes
-    the same tasks, in the same order."""
     ordered = sorted(tasks, key=lambda t: hashlib.sha256(f"{seed}:{t.id}".encode()).hexdigest())
     return ordered if size is None else ordered[:size]
 
 
-# -- scoring -------------------------------------------------------------------------------------------------------
-
-
 def answered(text: str, root: str = "") -> list[str]:
-    """The files an arm answered: the last ``{"files": [...]}`` of its text, each path relative to the repository
-    (``root`` and a leading ``./`` taken off), each once, at most MAX_FILES."""
     found: list[str] = []
     for match in reversed(_FILES.findall(text or "")):
         try:
@@ -184,16 +142,14 @@ def score(predicted: list[str], files: Iterable[str]) -> dict:
 
 @dataclass
 class Session:
-    """What one Claude Code session did, read from its stream-json lines (``read_stream``)."""
-
     text: str = ""
     tools: dict[str, int] = field(default_factory=dict)
     usage: dict[str, int] = field(default_factory=dict)
     cost: float = 0.0
     turns: int = 0
-    stop: str | None = None  # the result's subtype: success, error_max_turns, error_max_budget_usd...
+    stop: str | None = None
     error: str | None = None
-    mcp: dict[str, str] = field(default_factory=dict)  # each MCP server's status as the session started
+    mcp: dict[str, str] = field(default_factory=dict)
 
 
 def read_stream(lines: Iterable[str]) -> Session:
@@ -258,9 +214,6 @@ def tool_counts(tools: Mapping[str, int]) -> dict:
     }
 
 
-# -- the arms ------------------------------------------------------------------------------------------------------
-
-
 def argv(claude: str, arm: str, *, model: str, max_turns: int, budget: float, mcp: dict | None) -> list[str]:
     allowed = list(BARE_TOOLS) + ([f"mcp__{SERVER}"] if mcp else [])
     out = [
@@ -293,7 +246,6 @@ def argv(claude: str, arm: str, *, model: str, max_turns: int, budget: float, mc
 
 
 def mcp_config(harness: Path, home: Path) -> dict:
-    """The kg arm's one MCP server: this module over stdio, on the graph of ``harness`` in the kg home ``home``."""
     return {
         "mcpServers": {
             SERVER: {
@@ -310,8 +262,6 @@ _SESSION_VARIABLES = ("CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT", "CLAUDE_AGENT
 
 
 def arm_env(env: Mapping[str, str]) -> dict[str, str]:
-    """The environment of an arm's Claude Code: the login of this machine or run (``claude_code``), no API key, none of
-    the variables of a Claude Code session this command may run in, and none of evo-agents' own (no hub to ask)."""
     out = {}
     for key, value in claude_code.with_run_login(env).items():
         if key in claude_code.KEY_VARIABLES or key in _SESSION_VARIABLES or key.startswith("EVO_"):
@@ -332,9 +282,6 @@ def _git(*args: str, cwd: Path | None = None) -> str:
 
 
 def workspace(path: Path, clone: Path, base: str) -> Path:
-    """A repository at ``path`` that holds the history up to ``base`` and nothing after it, checked out at ``base``
-    with no remote: fetched from ``clone`` by the commit's name, as a replay's arm is. Put back as it was (``reset``,
-    ``clean``) when it exists."""
     if (path / ".git").is_dir():
         _git("reset", "-q", "--hard", base, cwd=path)
         _git("clean", "-q", "-fdx", cwd=path)
@@ -361,7 +308,6 @@ def run_arm(
     env: Mapping[str, str] | None = None,
     popen: Runner = subprocess.Popen,
 ) -> dict:
-    """One arm on one task in the repository ``root``: the record of its run (see the module)."""
     env = os.environ if env is None else env
     claude = claude_code.binary(env)
     if claude is None:
@@ -380,7 +326,7 @@ def run_arm(
             stderr=subprocess.PIPE,
             text=True,
         )
-        out, err = proc.communicate(prompt, timeout=CALL_TIMEOUT)
+        out, err = proc.communicate(prompt, timeout=CALL_TIMEOUT_SECONDS)
         lines = (out or "").splitlines()
         if proc.returncode != 0 and not any('"type":"result"' in line.replace(" ", "") for line in lines):
             error = claude_code._masked(f"claude exited {proc.returncode}: {err or out}")
@@ -388,7 +334,7 @@ def run_arm(
         proc.kill()
         out, _ = proc.communicate()
         lines = (out or "").splitlines()
-        error = f"no result within {CALL_TIMEOUT}s"
+        error = f"no result within {CALL_TIMEOUT_SECONDS}s"
     except OSError as exc:
         error = f"claude did not run: {type(exc).__name__}"
     seconds = round(time.monotonic() - start, 1)
@@ -423,9 +369,6 @@ def run_arm(
     }
 
 
-# -- memory --------------------------------------------------------------------------------------------------------
-
-
 def _cgroup_dir() -> Path | None:
     try:
         line = Path("/proc/self/cgroup").read_text(encoding="utf-8").strip().splitlines()[0]
@@ -436,8 +379,6 @@ def _cgroup_dir() -> Path | None:
 
 
 def cgroup_anon() -> int | None:
-    """The anonymous memory of this process's cgroup in bytes (``anon`` of ``memory.stat``): what it holds less the
-    page cache the kernel gives back on demand. None without cgroup v2."""
     directory = _cgroup_dir()
     if directory is None:
         return None
@@ -452,8 +393,6 @@ def cgroup_anon() -> int | None:
 
 
 class Sampler:
-    """The most ``read`` gave while the ``with`` block ran, sampled every SAMPLE_SECONDS, in MB (None: nothing read)."""
-
     def __init__(self, read: Callable[[], int | None] = cgroup_anon, every: float = SAMPLE_SECONDS):
         self.read, self.every = read, every
         self.peak: int | None = None
@@ -485,19 +424,17 @@ class Sampler:
 
 
 def build_apart(lay: graphs.Layout, task: Task, git_url: str) -> tuple[graphs.Built, int | None]:
-    """``graphs.build_graph`` in a process of its own, and the most memory that process held (MB): the graph's
-    memory goes back to the system as the process ends."""
     spec = json.dumps({"cache": str(lay.cache), "task": asdict(task), "git_url": git_url})
     try:
         done = subprocess.run(
             [sys.executable, "-I", "-m", __name__, "build", spec],
             capture_output=True,
             text=True,
-            timeout=BUILD_TIMEOUT,
+            timeout=BUILD_TIMEOUT_SECONDS,
             check=False,
         )
     except subprocess.TimeoutExpired:
-        return graphs.Built(task, False, BUILD_TIMEOUT, f"build took over {BUILD_TIMEOUT}s"), None
+        return graphs.Built(task, False, BUILD_TIMEOUT_SECONDS, f"build took over {BUILD_TIMEOUT_SECONDS}s"), None
     lines = done.stdout.strip().splitlines()
     try:
         out = json.loads(lines[-1]) if lines else {}
@@ -516,19 +453,16 @@ def _build_main(spec: str) -> int:
     data = json.loads(spec)
     task = Task(**{**data["task"], "files": tuple(data["task"]["files"])})
     built = graphs.build_graph(graphs.layout(Path(data["cache"])), task, git_url=data["git_url"], room=Options().room)
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss  # KB on Linux
+    rss_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     print(
-        json.dumps({"reused": built.reused, "seconds": built.seconds, "error": built.error, "max_rss_mb": rss // 1024})
+        json.dumps(
+            {"reused": built.reused, "seconds": built.seconds, "error": built.error, "max_rss_mb": rss_kb // 1024}
+        )
     )
     return 0
 
 
-# -- the budget ----------------------------------------------------------------------------------------------------
-
-
 class Budget:
-    """The hard stop: what was spent, what the calls in flight may spend, and the share a new call gets."""
-
     def __init__(self, cost_max: float, spent: float = 0.0, call_max: float = CALL_MAX_USD):
         self.cost_max = cost_max
         self.spent = spent
@@ -537,7 +471,6 @@ class Budget:
         self._lock = threading.Lock()
 
     def take(self) -> float | None:
-        """The share of a call that starts now, held until ``settle``; None when less than MIN_CALL_USD is left."""
         with self._lock:
             left = self.cost_max - self.spent - self.held
             if left < MIN_CALL_USD:
@@ -552,13 +485,10 @@ class Budget:
             self.spent += cost
 
 
-# -- a run ---------------------------------------------------------------------------------------------------------
-
-
 @dataclass
 class Options:
-    repo: str = "evo-agents"  # the repo of the tasks, as the bench names its clone
-    checkout: Path | None = None  # where the bench clones it from
+    repo: str = "evo-agents"
+    checkout: Path | None = None
     model: str = MODEL
     max_turns: int = MAX_TURNS
     arms: tuple[str, ...] = ARMS
@@ -570,18 +500,17 @@ class Options:
     since: str = ""
     room: graphs.Room = field(default_factory=lambda: graphs.Room(cap_gb=20.0, reserve_gb=8.0))
     progress: Callable[[str], None] | None = None
-    builder: Callable[[graphs.Layout, Task], tuple[graphs.Built, int | None]] | None = None  # build_apart by default
+    builder: Callable[[graphs.Layout, Task], tuple[graphs.Built, int | None]] | None = None
 
 
 @dataclass
 class Outcome:
     records: list[dict]
-    stopped: str | None  # why the run stopped before running every arm of every task
+    stopped: str | None
     spent: float
 
 
 def usable(row: dict) -> bool:
-    """A result to keep: the arm ran without error, and a kg arm had its server (a kg arm without it is a bare arm)."""
     if row.get("error"):
         return False
     return row.get("method") != KG or (row.get("mcp") or {}).get(SERVER) == "connected"
@@ -602,8 +531,6 @@ def read_results(path: Path) -> list[dict]:
 
 
 class _Results:
-    """``work``/results.jsonl as a run appends to it from its threads, and the records of it that are results."""
-
     def __init__(self, path: Path, records: list[dict]):
         self.path, self.records, self.lock = path, records, threading.Lock()
 
@@ -628,8 +555,6 @@ def _run_arm(
     results: _Results,
     arm_runner: Callable[..., dict],
 ) -> bool:
-    """Run ``arm`` on ``task`` in a workspace at ``root`` with a share of ``budget`` and keep its row; False when the
-    budget has no share left."""
     say = options.progress or (lambda line: None)
     share = budget.take()
     if share is None:
@@ -656,16 +581,11 @@ def _run_arm(
 def run_lift(
     tasks: list[LiftTask], work: Path, options: Options, *, arm_runner: Callable[..., dict] = run_arm
 ) -> Outcome:
-    """Run every arm of ``options`` on ``tasks`` (and the bare arm again on the first ``rerun`` of them) within the
-    budget, keeping each result in ``work``/results.jsonl as it ends (see the module)."""
     say = options.progress or (lambda line: None)
     work.mkdir(parents=True, exist_ok=True)
     ids = {t.id for t in tasks}
-    kept = [
-        r for r in read_results(work / "results.jsonl") if r.get("id") in ids
-    ]  # a smaller sample reads only its own
+    kept = [r for r in read_results(work / "results.jsonl") if r.get("id") in ids]
     done = {(r["id"], r["method"]) for r in kept if usable(r)}
-    # the last record of each task and arm that ran without error: a failed try left before it is not a result
     results = _Results(work / "results.jsonl", list({(r["id"], r["method"]): r for r in kept if usable(r)}.values()))
     budget = Budget(options.cost_max, sum(r.get("cost_usd") or 0.0 for r in kept), options.call_max)
     lay = graphs.layout(work / "cache")
@@ -737,16 +657,12 @@ def _failed(task: LiftTask, arm: str) -> dict:
     return {"bench": LIFT_SET, "id": task.id, "part": PART, "method": arm, "cost_usd": 0.0, "skipped": None}
 
 
-# -- the summary ---------------------------------------------------------------------------------------------------
-
-
 def _mean(values) -> float | None:
     values = [v for v in values if v is not None]
     return round(sum(values) / len(values), 4) if values else None
 
 
 def arm_numbers(records: list[dict]) -> dict:
-    """An arm's means over its tasks: the metrics, tool calls, tokens, cost, turns and time."""
     metrics = sorted({k for r in records for k in r["metrics"]})
     return {
         "n": len(records),
@@ -773,7 +689,6 @@ def arm_numbers(records: list[dict]) -> dict:
 
 
 def summary(tasks: list[LiftTask], outcome: Outcome, options: Options) -> dict:
-    """The bench summary of a lift run (see the module)."""
     by_arm: dict[str, list[dict]] = {}
     for r in outcome.records:
         by_arm.setdefault(r["method"], []).append(r)
@@ -810,7 +725,7 @@ def summary(tasks: list[LiftTask], outcome: Outcome, options: Options) -> dict:
             "parts": [PART],
         },
         "cost": {
-            "usd": round(outcome.spent, 4),  # every call, those that failed included
+            "usd": round(outcome.spent, 4),
             "model_calls": len(outcome.records),
             "per_pair_usd": round(sum(costs[i] for i in paired) / len(paired), 4) if paired else None,
             "pairs": {i: round(costs[i], 4) for i in sorted(paired)},
@@ -829,11 +744,7 @@ def summary(tasks: list[LiftTask], outcome: Outcome, options: Options) -> dict:
     }
 
 
-# -- the kg arm's MCP server ---------------------------------------------------------------------------------------
-
-
 def serve(harness: str) -> int:
-    """The MCP server over stdio of the kg arm: the kg_* tools on the bench graph of ``harness`` in $EVO_KG_HOME."""
     from evo_agents.kg.bench.run import session_of
     from evo_agents.kg.project import load_project_at
     from evo_agents.kg.serve.core import serve_stdio

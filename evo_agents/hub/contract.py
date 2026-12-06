@@ -1,31 +1,4 @@
-"""``evo-agents hub contract``: the hub's command line as data, and a check of the hub commands written in markdown.
-
-``contract print`` prints ``{"version": 1, "commands": {...}, "openapi": {...}}``, the owner's side of the seam
-hub-cli-v1. ``commands`` is generated from the argparse definitions: for every ``evo-agents hub`` command (keyed ``"hub
-plan step"``) and every command the agent of a run uses (``evo-agents worker step|ask|notify|plan`` of a plan run,
-``evo-agents worker finding|propose|playbook ...`` of a review run, ``evo-agents worker put`` of an author run,
-``evo-agents worker chat post|react|create|mention`` of a run in group chats, ``evo-agents worker triage
-rerun|plan|invite|cancel|merge-check`` of a triage thread, ``evo-agents worker curator answer|merge`` of a proposal's
-thread, ``evo-agents worker repo open|agent ask|agent answer|agent forward|agent read`` of a chat run and
-``evo-agents worker output|backup`` of any run, keyed ``"worker step"``, AGENT_COMMANDS), its positional arguments and
-options, and for a command with ``--json`` the keys of what it prints, declared next to the flag with ``json_option``.
-``openapi`` is the API's OpenAPI document, the one ``evo-agents hub openapi`` prints, so ``print`` needs the hub-server
-extra. evo-cli checks the argv it builds and the keys it reads against this document, and agent-skills the agent's
-commands its skills name; tests/hub/golden/cli-contract.json is the copy the tests compare with, so a change to either
-part shows up as a diff there.
-
-``contract check FILE...`` reads every ``evo-agents hub ...`` command, and every ``evo-agents worker`` command of
-AGENT_COMMANDS, in the code spans and fenced code blocks of markdown files and reports a subcommand or option the
-command line does not have, an option missing its value, a literal value outside an option's choices, and more
-positional arguments than the command takes. The other ``evo-agents worker`` commands are not in the contract and
-are not read. Placeholders pass:
-``<name>``, an all-caps word such as ``PLAN``, anything with a shell variable, and ``...`` (any further arguments);
-a value written as alternatives, ``a|b`` (``a\\|b`` in a markdown table), passes when each alternative does.
-A command ends at a shell operator (``|``, ``&&``, ``;``, ``>``, ``)``) or a comment. Indented code blocks are not
-read. ``check`` needs only the core package; ``--contract FILE`` checks against a saved contract instead of the
-command line of this installation. The two commands are the classes of ``evo_agents.hub.cli.contract`` (CONTRACT);
-this module holds what they print and check.
-"""
+"""``evo-agents hub contract``: the hub's command line as data, and a check of the hub commands written in markdown."""
 
 from __future__ import annotations
 
@@ -40,43 +13,35 @@ CONTRACT_VERSION = 1
 EXIT_PROBLEMS = 1
 EXIT_USAGE = 2
 
-# `evo-agents worker ...` that the agent of a run runs: a plan run's, a review run's, an author run's, then those of
-# group chats, which a chat run's agent runs and a step, plan or author run's too
 AGENT_COMMANDS = ("step", "ask", "wait", "notify", "plan", "finding", "propose", "put")
 AGENT_COMMANDS += ("chat post", "chat react", "chat create", "chat mention", "chat read")
 AGENT_COMMANDS += ("triage rerun", "triage plan", "triage invite", "triage cancel", "triage merge-check")
-AGENT_COMMANDS += ("curator answer", "curator merge")  # the agent of a proposal's thread, for the owner
-AGENT_COMMANDS += ("curator drop",)  # the Builder of a Curator's change ends it before its pull request
-AGENT_COMMANDS += ("playbook add", "playbook helpful", "playbook harmful", "playbook retire")  # a review run's, too
-AGENT_COMMANDS += ("probe add",)  # a review run's probe of a merged change
-AGENT_COMMANDS += ("repo open",)  # a chat run's agent opens a repo of its project
-AGENT_COMMANDS += ("agent ask",)  # a chat run's agent asks an agent of another project
-AGENT_COMMANDS += ("agent forward",)  # and forwards the answer of a run of its trace verbatim
-AGENT_COMMANDS += ("agent answer",)  # the agent handed work records its outcome
-AGENT_COMMANDS += ("agent read",)  # and reads another project's knowledge graph and memories
-AGENT_COMMANDS += ("output",)  # any run's agent sends files to the run's outputs
-AGENT_COMMANDS += ("backup",)  # any run's agent records a backup before it deletes data (floor S2)
-AGENT_COMMANDS += ("escalate",)  # an agent of an agent system asks its Orchestrator
-AGENT_COMMANDS += ("triage answer", "triage reassign", "triage ask-owner")  # the Orchestrator acts in its thread
+AGENT_COMMANDS += ("curator answer", "curator merge")
+AGENT_COMMANDS += ("curator drop",)
+AGENT_COMMANDS += ("playbook add", "playbook helpful", "playbook harmful", "playbook retire")
+AGENT_COMMANDS += ("probe add",)
+AGENT_COMMANDS += ("repo open",)
+AGENT_COMMANDS += ("agent ask",)
+AGENT_COMMANDS += ("agent forward",)
+AGENT_COMMANDS += ("agent answer",)
+AGENT_COMMANDS += ("agent read",)
+AGENT_COMMANDS += ("output",)
+AGENT_COMMANDS += ("backup",)
+AGENT_COMMANDS += ("escalate",)
+AGENT_COMMANDS += ("triage answer", "triage reassign", "triage ask-owner")
 AGENT_COMMANDS += ("ops rerun", "ops redeliver", "ops answer-wait", "ops curator-resume", "ops read", "ops finding")
 AGENT_COMMANDS += ("ops answer-decision",)
-AGENT_COMMANDS += ("ops priority", "ops plan-dispatch")  # the Orchestrator orders the queue and moves a stalled plan
+AGENT_COMMANDS += ("ops priority", "ops plan-dispatch")
 _FIRST_WORDS = "|".join(dict.fromkeys(name.split()[0] for name in AGENT_COMMANDS))
 HUB_COMMAND = re.compile(rf"(?<![\w./-])evo-agents\s+(hub|worker\s+({_FIRST_WORDS}))\b")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 PLACEHOLDER = re.compile(r"<[A-Za-z][^<>\n]*>")
-SENTINEL = "\x1fplaceholder\x1f"  # stands for a <placeholder> while the command is split into words
+SENTINEL = "\x1fplaceholder\x1f"
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
 METAVAR = re.compile(r"[A-Z][A-Z0-9_]*")
 WILDCARDS = frozenset({"...", "…"})
 HELP_FLAGS = frozenset({"-h", "--help"})
 OPERATOR = re.compile(r"[();<>|&]+")
-
-
-# Declaring what --json prints: evo_agents.clikit.json_output, imported back here for the modules that take it from here
-
-
-# The command line as data
 
 
 def _subparsers(parser: argparse.ArgumentParser) -> dict[str, argparse.ArgumentParser]:
@@ -151,8 +116,6 @@ def _command(parser: argparse.ArgumentParser) -> dict:
 
 
 def own_parser() -> argparse.ArgumentParser:
-    """The CLI's parser as every machine builds it: the plugins' commands are those of the plugins installed with the
-    CLI, never the list a machine kept from its hub (``plugin_commands.BUNDLED_ONLY``)."""
     from evo_agents.cli import build_parser
     from evo_agents.hub.plugin.commands import BUNDLED_ONLY
 
@@ -164,7 +127,6 @@ def own_parser() -> argparse.ArgumentParser:
 
 
 def hub_parsers(parser: argparse.ArgumentParser | None = None) -> dict[str, argparse.ArgumentParser]:
-    """Every ``evo-agents hub`` command's parser, keyed by its path (``"hub plan step"``)."""
     hub = _subparsers(parser or own_parser())["hub"]
     found: dict[str, argparse.ArgumentParser] = {}
 
@@ -180,8 +142,6 @@ def hub_parsers(parser: argparse.ArgumentParser | None = None) -> dict[str, argp
 
 
 def contract_parsers(parser: argparse.ArgumentParser | None = None) -> dict[str, argparse.ArgumentParser]:
-    """The parser of every command in the contract: those of ``hub_parsers`` and the agent's ``evo-agents worker``
-    commands (AGENT_COMMANDS, keyed ``"worker step"``)."""
     root = parser or own_parser()
     found = hub_parsers(root)
     for name in AGENT_COMMANDS:
@@ -193,12 +153,10 @@ def contract_parsers(parser: argparse.ArgumentParser | None = None) -> dict[str,
 
 
 def commands(parser: argparse.ArgumentParser | None = None) -> dict:
-    """The ``commands`` part of the contract: needs only the core package."""
     return {path: _command(node) for path, node in contract_parsers(parser).items()}
 
 
 def build() -> dict:
-    """The whole contract; the OpenAPI part needs the hub-server extra."""
     from evo_agents.hub.openapi import document
 
     return {"version": CONTRACT_VERSION, "commands": commands(), "openapi": document()}
@@ -208,20 +166,14 @@ def render(contract: dict) -> str:
     return json.dumps(contract, indent=2, ensure_ascii=False) + "\n"
 
 
-# Commands written in markdown
-
-
 @dataclass(frozen=True)
 class Found:
-    """One ``evo-agents hub ...`` command of a markdown file."""
-
     path: str
     line: int
     text: str
 
 
 def _logical_lines(lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
-    """Join the lines of a code block that end in a backslash with the next one."""
     joined, start, parts = [], None, []
     for number, line in lines:
         if start is None:
@@ -241,7 +193,7 @@ def _in_block(path: str, lines: list[tuple[int, str]]) -> list[Found]:
     found = []
     for number, line in _logical_lines(lines):
         for match in HUB_COMMAND.finditer(line):
-            if re.search(r"(^|\s)#", line[: match.start()]):  # inside a shell comment
+            if re.search(r"(^|\s)#", line[: match.start()]):
                 continue
             found.append(Found(path, number, line[match.start() :].split("`", 1)[0].strip()))
     return found
@@ -270,7 +222,6 @@ def _in_spans(path: str, lines: list[tuple[int, str]]) -> list[Found]:
 
 
 def find_commands(text: str, path: str = "<text>") -> list[Found]:
-    """Every ``evo-agents hub ...`` command in the fenced code blocks and code spans of markdown ``text``."""
     prose: list[tuple[int, str]] = []
     block: list[tuple[int, str]] = []
     found: list[Found] = []
@@ -289,24 +240,23 @@ def find_commands(text: str, path: str = "<text>") -> list[Found]:
             fence = None
         else:
             block.append((number, line))
-    if fence is not None:  # an unclosed fence runs to the end of the file
+    if fence is not None:
         found.extend(_in_block(path, block))
     found.extend(_in_spans(path, prose))
     return sorted(found, key=lambda f: f.line)
 
 
 def _words(text: str) -> list[str]:
-    """The words of a command up to its first shell operator, with <placeholders> kept as one word each."""
     lexer = shlex.shlex(PLACEHOLDER.sub(SENTINEL, text), posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     lexer.commenters = "#"
     words = []
     for word in lexer:
         if OPERATOR.fullmatch(word):
-            if words and words[-1].isdigit() and word[0] in "<>":  # 2>/dev/null
+            if words and words[-1].isdigit() and word[0] in "<>":
                 words.pop()
             break
-        word = word.lstrip("[").rstrip("]")  # [--json] in a usage line
+        word = word.lstrip("[").rstrip("]")
         if word:
             words.append(word)
     return words
@@ -319,7 +269,7 @@ def _placeholder(word: str) -> bool:
 def _check_value(what: str, entry: dict, value: str) -> str | None:
     if _placeholder(value):
         return None
-    if "|" in value.strip("|"):  # a usage line's alternatives, such as a markdown table's push\|merge: each one
+    if "|" in value.strip("|"):
         return next((p for part in value.split("|") if (p := _check_value(what, entry, part))), None)
     choices = entry.get("choices")
     if choices is not None and value not in [str(choice) for choice in choices]:
@@ -336,8 +286,6 @@ def _check_value(what: str, entry: dict, value: str) -> str | None:
 
 
 def _command_of(contract_commands: dict, words: list[str]) -> tuple[str | None, list[str], list[str]]:
-    """(command, the words after it, problems) of ``words`` (``evo-agents`` first): the command None when the words
-    name none of the contract's, with why (nothing for a group named on its own, as in "see `evo-agents hub plan`")."""
     path, rest = words[1:2], words[2:]
     while " ".join(path) not in contract_commands:
         prefix = " ".join(path)
@@ -345,7 +293,7 @@ def _command_of(contract_commands: dict, words: list[str]) -> tuple[str | None, 
         if not children:
             return None, rest, [f"`evo-agents {prefix}` is not a command"]
         if not rest or rest[0] in HELP_FLAGS or rest[0] in WILDCARDS or SENTINEL in rest[0]:
-            return None, rest, []  # the group itself
+            return None, rest, []
         word = rest.pop(0)
         if word.startswith("-"):
             return (
@@ -360,8 +308,6 @@ def _command_of(contract_commands: dict, words: list[str]) -> tuple[str | None, 
 
 
 def _option_problem(name: str, options: dict, word: str, rest: list[str], index: int) -> tuple[str | None, int]:
-    """(what is wrong with the option ``word`` of command ``name``, the index in ``rest`` of the word after it and its
-    value)."""
     flag, equals, value = word.partition("=")
     if flag in HELP_FLAGS:
         return None, index
@@ -379,7 +325,6 @@ def _option_problem(name: str, options: dict, word: str, rest: list[str], index:
 
 
 def _positional_problems(name: str, positionals: list[dict], given: list[str], wildcard: bool) -> list[str]:
-    """What is wrong with the arguments ``given`` to command ``name``, whose positionals are ``positionals``."""
     problems = []
     if not any(p["repeatable"] for p in positionals) and not wildcard and len(given) > len(positionals):
         extra = " ".join("<...>" if SENTINEL in word else word for word in given[len(positionals) :])
@@ -392,7 +337,6 @@ def _positional_problems(name: str, positionals: list[dict], given: list[str], w
 
 
 def check_words(contract_commands: dict, words: list[str]) -> list[str]:
-    """What is wrong with ``evo-agents hub ...`` split into ``words`` (``evo-agents`` first), by the contract."""
     name, rest, problems = _command_of(contract_commands, words)
     if name is None:
         return problems
@@ -425,7 +369,6 @@ def check_command(contract_commands: dict, text: str) -> list[str]:
 
 
 def check_files(contract_commands: dict, paths: list[str]) -> tuple[int, list[str]]:
-    """How many hub commands ``paths`` hold, and one line per problem."""
     count, lines = 0, []
     for path in paths:
         text = Path(path).read_text(encoding="utf-8")
@@ -438,7 +381,6 @@ def check_files(contract_commands: dict, paths: list[str]) -> tuple[int, list[st
 
 
 def load_commands(path: str) -> dict:
-    """The ``commands`` of a saved contract (``contract print`` output)."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     held = data if isinstance(data, dict) else {}
     if held.get("version") != CONTRACT_VERSION or not isinstance(held.get("commands"), dict):

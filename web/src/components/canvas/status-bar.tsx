@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 import type { ClaimStatus } from "./api";
 import { STATUSES } from "./model";
 
-/** The solid mark of each status's tone (web/DESIGN.md, Colour: states), retired as the strong rule an outline has. */
 const MARK: Record<ClaimStatus, string> = {
   assumption: "bg-neutral-solid",
   testing: "bg-review-solid",
@@ -16,10 +15,6 @@ const MARK: Record<ClaimStatus, string> = {
   retired: "bg-border-strong",
 };
 
-/**
- * A canvas's claims by status as one bar of segments, each as wide as its share, 2 px of the card between them. It is
- * an image with its counts in words, so colour is never the only cue; an empty canvas draws an empty track.
- */
 export function StatusBar({ counts, className }: { counts: Record<ClaimStatus, number>; className?: string }) {
   const t = useTranslations("canvas.status");
   const total = STATUSES.reduce((sum, status) => sum + counts[status], 0);

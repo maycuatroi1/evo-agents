@@ -15,7 +15,6 @@ function isEventKind(kind: string): kind is EventKind {
   return (EVENT_KINDS as readonly string[]).includes(kind);
 }
 
-/** Passed, failed, or a line that is neither (queued, rebased): an icon in its tone and its word for screen readers. */
 function Outcome({ passed }: { passed: boolean | null }) {
   const t = useTranslations("mergeQueue.ledger");
   if (passed === null) {
@@ -33,10 +32,6 @@ function Outcome({ passed }: { passed: boolean | null }) {
   );
 }
 
-/**
- * A merge request's ledger, the newest line first, as the hub keeps it: each gate passed or not with why, each verdict,
- * the turn (rebased, pipeline, merged) and what follows the merge (checks, deploy, rollback, revert, sample).
- */
 export function Ledger({ project, events }: { project: string; events: readonly MergeEvent[] }) {
   const t = useTranslations("mergeQueue.ledger");
   if (events.length === 0) return <p className="text-[13px] text-muted-foreground">{t("empty")}</p>;

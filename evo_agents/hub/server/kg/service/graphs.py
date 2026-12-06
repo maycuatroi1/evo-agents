@@ -19,7 +19,6 @@ from evo_agents.kg.graph.scope import DEFAULT_GRAPH
 
 
 async def may_change(conn: AsyncConnection, user, access) -> None:
-    """The writer role, and for a run's token a run of this project, as for the KG settings."""
     await settings.may_change(conn, user, access, "the named graphs")
 
 
@@ -64,7 +63,6 @@ async def _audit(conn: AsyncConnection, user, access, project: str, name: str, k
 
 
 async def list_graphs(engine: AsyncEngine, user, project: str) -> NamedGraphsOut:
-    """``default`` and the named graphs of the project, with the sources its newest build read, for a reader."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
@@ -80,7 +78,6 @@ async def list_graphs(engine: AsyncEngine, user, project: str) -> NamedGraphsOut
 
 
 async def create_graph(engine: AsyncEngine, user, project: str, body: NamedGraphCreate) -> NamedGraphOut:
-    """Add the named graph of ``body``; 409 when the name is taken, 422 for a bad name or source."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await may_change(conn, user, access)
@@ -95,7 +92,6 @@ async def create_graph(engine: AsyncEngine, user, project: str, body: NamedGraph
 
 
 async def update_graph(engine: AsyncEngine, user, project: str, name: str, body: NamedGraphUpdate) -> NamedGraphOut:
-    """Change the named graph ``name`` as ``body`` says; 404 without it."""
     if name == DEFAULT_GRAPH:
         raise HTTPException(422, f"'{DEFAULT_GRAPH}' is every source of the project and cannot change")
     async with UnitOfWork(engine) as conn:
@@ -121,7 +117,6 @@ async def update_graph(engine: AsyncEngine, user, project: str, name: str, body:
 
 
 async def delete_graph(engine: AsyncEngine, user, project: str, name: str) -> None:
-    """Take the named graph ``name`` away; 404 without it."""
     if name == DEFAULT_GRAPH:
         raise HTTPException(422, f"'{DEFAULT_GRAPH}' is every source of the project and cannot be deleted")
     async with UnitOfWork(engine) as conn:

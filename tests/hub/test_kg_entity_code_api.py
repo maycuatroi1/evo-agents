@@ -1,13 +1,3 @@
-"""The code of an entity the hub's web pages read (``evo_agents.kg.views.entities.code_links`` through
-``WebSession``).
-
-Checked on the graph of ``test_kg_entity_graph_api`` with code added: Alice is implemented by a Directory, a File and a
-Symbol (also named by her alias, ``refers_to``) and by a secret Symbol; Acme by the File. An entity's detail lists its
-code by package with the reason, the confidence and the link at the commit the source read (a Symbol's file's, with
-its line); a node of the graphs counts its code; ``code`` adds the code nodes of the entities shown; and a reader
-whose grant stops at public never receives nor counts the secret Symbol.
-"""
-
 from __future__ import annotations
 
 import pytest

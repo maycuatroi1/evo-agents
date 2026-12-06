@@ -1,8 +1,3 @@
-"""The evo-hub plugin's guard of private names in a member's session (``evo_agents.hub.guard.hook``): a Bash command
-that commits, pushes or writes with gh to a guarded repo is denied when its text, a file it names or what it pushes
-holds a name; anything else, and anything bound elsewhere, runs. The names are fictional (northwind, lumen).
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -50,7 +45,7 @@ def test_a_command_bound_for_a_guarded_repo_is_denied_for_a_name_in_its_text(rep
     edit = "gh pr edit 3 --repo acme/public --body northwind"
     assert guard_hook.check_command(POLICY, edit, "/") is not None
     assert guard_hook.check_command(POLICY, "git commit -m 'clean'", str(repo)) is None
-    assert guard_hook.check_command(POLICY, "echo northwind > x", str(repo)) is None  # neither commits nor pushes
+    assert guard_hook.check_command(POLICY, "echo northwind > x", str(repo)) is None
 
 
 def test_a_command_bound_elsewhere_runs_whatever_it_says(repo):

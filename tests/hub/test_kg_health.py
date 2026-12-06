@@ -1,17 +1,3 @@
-"""The health of each charter's knowledge graph on the hub (``evo_agents.hub.server.kg.routes.health``), what each build keeps of
-it (``evo_agents.hub.kg.build.build``), the night's figures that carry it, and the lens kg_health.
-
-The checks step 7 of the history-driven-curator plan names: a build on the hub keeps its coverage (mentions resolved,
-ambiguous and dangling, the commit each git source read, the Python methods no call reaches) and the files of each git
-source in Postgres, not only in its artifact; the hub measures a charter's graph without any model against the default
-branches on GitHub (the commit read, the commits behind and since when, the files missing, stale and deleted as the
-source reads its tree) and says why for what it cannot read; the night's figures carry kg_health with the builds that
-changed nothing and what the facets say agents got from the graph; a finding and a proposal of lens kg_health are kept,
-with metrics in the ledger, and a ``code:`` evidence the graph lacks is kept unmatched; schema 0055 goes down and up.
-
-The api runs in this process (TestClient) and the hub's worker too, as in ``tests.hub.test_kg``; GitHub is the fake of
-``tests.hub.fake_github``, playing the workers' App and the repo maycuatroi1/evo-agents."""
-
 from __future__ import annotations
 
 import json
@@ -52,7 +38,7 @@ from tests.kg.projects import commit, git, write
 
 C1, C2, C3 = "c1" * 20, "c2" * 20, "c3" * 20
 T1, T2, T3 = "2026-10-08T01:00:00Z", "2026-10-08T06:00:00Z", "2026-10-08T09:00:00Z"
-MEASURED = datetime(2026, 10, 8, 12, 0, tzinfo=UTC)  # 6 hours after T2, the oldest commit the graph has not read
+MEASURED = datetime(2026, 10, 8, 12, 0, tzinfo=UTC)
 LABEL = {"level": "internal", "location": "any", "integrity": "U"}
 CONTENT = "sha256:" + "1" * 64
 BRANCH = {"app/a.py": "a1", "app/b.py": "b2", "app/new.py": "n1", "vendor/lib.js": "v1", "docs/x.md": "d1"}
@@ -98,8 +84,6 @@ def project_id(db) -> int:
 
 
 def graph_of(world, *, files: dict | None = None, commit_read: str = C1, knowledge: dict = KNOWLEDGE) -> int:
-    """The knowledge config of ``world``'s project, two successful builds (the second changing nothing) and the files
-    its source code holds in the second; the id of that build."""
     db, pid = world.db, project_id(world.db)
     owner = user_id(db, "owner")
     sql(
@@ -112,10 +96,10 @@ def graph_of(world, *, files: dict | None = None, commit_read: str = C1, knowled
     built = {"status": "succeeded", "content_hash": CONTENT, "nodes": 9, "edges": 9, "started_at": func.now()}
     built["finished_at"] = func.now()
     sql(db, insert(b).values(project_id=pid, coverage=COVERAGE, **built))
-    skipped = {"coverage": {**COVERAGE, "skipped": True}}  # the content of the build before it: it changed nothing
+    skipped = {"coverage": {**COVERAGE, "skipped": True}}
     (second,) = sql(db, insert(b).values(project_id=pid, **built, **skipped).returning(b.c.id))[0]
     head = {"project_id": pid, "build_id": second, "content_hash": CONTENT, "top_label": [0, 0]}
-    sql(db, insert(tables.kg_graph_heads).values(**head))  # its graph is the one the hub's tables hold
+    sql(db, insert(tables.kg_graph_heads).values(**head))
     sql(
         db, insert(b).values(project_id=pid, status="failed", error="no", started_at=func.now(), finished_at=func.now())
     )
@@ -146,9 +130,6 @@ def measured(world, now: datetime = MEASURED, *, app=True, tmp_path=None) -> dic
 def health_rows(db) -> list:
     h = tables.kg_health
     return sql(db, select(h.c.measured_at, h.c.build_id, h.c.body, h.c.error).order_by(h.c.id))
-
-
-# What a build keeps
 
 
 def test_a_build_on_the_hub_keeps_its_coverage_and_the_files_of_each_git_source(hub, tmp_path):  # noqa: F811
@@ -212,10 +193,7 @@ sources:
     assert Pusher(InProcessHub(hub.client, hub.alice), project).push().ok
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     (latest, files) = sql(hub.db, select(f.c.build_id, f.c.files))[0]
-    assert latest > build_id and "app/more.py" in files  # replaced by the next build, one row a source
-
-
-# The measure
+    assert latest > build_id and "app/more.py" in files
 
 
 def test_the_hub_measures_each_git_source_of_a_charter_against_its_default_branch_on_github(world, tmp_path):  # noqa: F811
@@ -236,7 +214,7 @@ def test_the_hub_measures_each_git_source_of_a_charter_against_its_default_branc
         "behind": 2,
         "lag_hours": 6.0,
         "status": "ahead",
-        "tree_files": 4,  # vendor/ is DEFAULT_EXCLUDE: the source never reads it
+        "tree_files": 4,
         "graph_files": 4,
         "missing": 1,
         "stale": 1,
@@ -249,12 +227,12 @@ def test_the_hub_measures_each_git_source_of_a_charter_against_its_default_branc
     assert kb["why"] == kg_health.OFF_GITHUB and kb["behind"] is None and kb["missing"] is None
     assert unbuilt["why"] == "no successful build of the graph holds this source yet"
     assert local["why"] == kg_health.NO_REPO and local["repo"] is None and local["graph_files"] == 0
-    unclustered = "this build has no review queue: it has no clusters"  # the snapshot of its head: an empty graph
+    unclustered = "this build has no review queue: it has no clusters"
     assert body["eval"]["questions"] == 0 and body["review"]["why"] == unclustered
     asked = [json.loads(call.body) for call in world.github.requests if call.path.endswith("/access_tokens")]
-    assert asked[-1]["permissions"] == {"contents": "read", "metadata": "read"}  # it reads; it never writes
+    assert asked[-1]["permissions"] == {"contents": "read", "metadata": "read"}
 
-    assert measured(world, MEASURED + timedelta(hours=5), tmp_path=tmp_path) == {}  # measured lately: not due
+    assert measured(world, MEASURED + timedelta(hours=5), tmp_path=tmp_path) == {}
     assert measured(world, MEASURED + timedelta(hours=7), tmp_path=tmp_path) == {"measured": 1}
     world.github.repos[(MINE.lower(), "evo-agents")].cut_trees.add(C3)
     sql(world.db, delete(tables.kg_health))
@@ -287,7 +265,7 @@ def test_a_commit_github_does_not_know_and_a_hub_without_its_app_say_why(world):
     assert measured(world) == {"measured": 1}
     code = health_rows(world.db)[-1][2]["sources"][0]
     assert code["behind"] is None and code["lag_hours"] is None and code["head"] == C3
-    assert "GitHub answered 404 while comparing" in code["why"] and code["missing"] == 1  # the files still compare
+    assert "GitHub answered 404 while comparing" in code["why"] and code["missing"] == 1
     sql(world.db, delete(tables.kg_health))
     assert measured(world, app=False) == {"measured": 1}
     code = health_rows(world.db)[-1][2]["sources"][0]
@@ -309,13 +287,10 @@ def test_a_measure_that_fails_is_kept_with_its_error_and_tried_again_within_the_
 
 
 def test_a_project_without_a_night_shift_or_a_knowledge_config_is_not_measured(world):  # noqa: F811
-    assert measured(world) == {}  # a charter, no knowledge config
+    assert measured(world) == {}
     graph_of(world)
     sql(world.db, delete(tables.schedules))
-    assert measured(world) == {}  # a knowledge config, no night shift
-
-
-# The night's figures and the lens
+    assert measured(world) == {}
 
 
 def facet(world, session: str, kg: dict) -> None:
@@ -353,11 +328,9 @@ def test_the_nights_figures_hold_the_health_of_the_graph_and_the_lens_kg_health_
     assert health["measured_at"] == MEASURED.isoformat() and health["build"]["id"] == build_id
     assert [item["source"] for item in health["sources"]] == ["code", "kb", "unbuilt", "local"]
     assert health["sources"][0]["behind"] == 2 and health["sources"][0]["lag_hours"] == 6.0
-    assert all("off" not in item for item in health["sources"])  # the tier rules read those paths, not the Reviewer
+    assert all("off" not in item for item in health["sources"])
     assert health["coverage"]["build_id"] == build_id and health["coverage"]["python"]["uncalled_methods"] == 2
-    assert (
-        health["review"]["why"] == "this build has no review queue: it has no clusters"
-    )  # the snapshot of its head: an empty graph
+    assert health["review"]["why"] == "this build has no review queue: it has no clusters"
     builds = health["builds"]
     assert {key: builds[key] for key in ("builds", "succeeded", "failed", "unchanged", "unchanged_rate")} == {
         "builds": 3,
@@ -383,7 +356,7 @@ def test_the_nights_figures_hold_the_health_of_the_graph_and_the_lens_kg_health_
         ],
     )
     assert made.status_code == 201, made.text
-    assert [item["resolved"] for item in made.json()["evidence"]] == ["unmatched", "facet"]  # the head lacks it
+    assert [item["resolved"] for item in made.json()["evidence"]] == ["unmatched", "facet"]
     proposal = proposed(
         world.client,
         world.worker,
@@ -405,8 +378,7 @@ def test_the_nights_figures_hold_the_health_of_the_graph_and_the_lens_kg_health_
         "kg_empty": 2.0,
         "kg_fallbacks": 1.0,
         "kg_misses": 1.0,
-        **{f"kg_review_{rule}": 0.0 for rule in REVIEW_WORDS},  # the head holds no review queue: nothing open
-        # what agents got from their lookups: no session read any here, so each level is 0
+        **{f"kg_review_{rule}": 0.0 for rule in REVIEW_WORDS},
         "kg_lookup_tokens_p50": 0.0,
         "kg_lookup_tokens_p90": 0.0,
         "kg_answer_tokens": 0.0,
@@ -419,9 +391,6 @@ def test_a_project_without_a_graph_has_no_health_in_its_figures(world):  # noqa:
     review_run(world)
     ((figures,),) = sql(world.db, select(tables.curator_figures.c.figures))
     assert "kg_health" in figures and figures["kg_health"] is None
-
-
-# Schema 0055
 
 
 def test_schema_0055_takes_the_lens_kg_health_and_going_back_deletes_what_it_wrote(world):  # noqa: F811
@@ -455,7 +424,7 @@ def test_schema_0055_takes_the_lens_kg_health_and_going_back_deletes_what_it_wro
     ]
     assert migrate(world.db.dsn).applied == ALL[ALL.index("0055") :]
     b = tables.kg_builds
-    assert sql(world.db, select(func.count(), func.count(b.c.coverage)))[0] == (3, 0)  # the column came back empty
+    assert sql(world.db, select(func.count(), func.count(b.c.coverage)))[0] == (3, 0)
     again = finding(
         world.client,
         world.worker,
@@ -465,9 +434,6 @@ def test_schema_0055_takes_the_lens_kg_health_and_going_back_deletes_what_it_wro
         evidence=[{"kind": "run", "run_id": run_id, "seq": 1}],
     )
     assert again.status_code == 201, again.text
-
-
-# The route
 
 
 def test_the_route_lists_the_measures_and_the_builds_of_the_graph_for_its_readers(world):  # noqa: F811
@@ -489,7 +455,7 @@ def test_the_route_lists_the_measures_and_the_builds_of_the_graph_for_its_reader
     assert world.client.get(path, params={"limit": 0}, headers=world.headers["other"]).status_code == 422
     narrow = world.client.get(path, headers={**world.headers["other"], "X-Evo-Sink": "nowhere"})
     assert narrow.status_code == 404
-    admin = world.client.get(path, headers=world.headers["admin"])  # a hub admin with no grant reads nothing
+    admin = world.client.get(path, headers=world.headers["admin"])
     assert admin.status_code in (403, 404)
 
 
@@ -510,15 +476,11 @@ def test_an_eval_that_fails_leaves_the_measure_of_the_sources_standing(world, tm
     ((_, _, body, error),) = health_rows(world.db)
     assert error is None and body["sources"][0]["behind"] == 2
     assert body["eval"] == {"why": "the evaluation failed: RuntimeError"}
-    assert (
-        body["review"]["why"] == "this build has no review queue: it has no clusters"
-    )  # the snapshot of an empty graph: the measure stands with it
+    assert body["review"]["why"] == "this build has no review queue: it has no clusters"
     ((project, sink, builds, plans),) = asked
-    assert project == PROJECT and len(builds) == 2 and "credentials-smoke" in plans  # as the owner
-    assert sink == "claude-code@anthropic"  # the agent sink the policy declares, not the hub sink
+    assert project == PROJECT and len(builds) == 2 and "credentials-smoke" in plans
+    assert sink == "claude-code@anthropic"
 
-
-# The question set and the signals of the eval
 
 EVAL_SET = [
     {"id": f"q{n}", "question": f"where is thing {n}", "type": "where", "files": [f"evo-agents:app/f{n}.py"]}
@@ -550,7 +512,7 @@ def test_the_eval_set_is_versioned_on_the_hub_and_its_holdout_answers_stay_there
     again = put_set(world, "other").json()
     assert (again["version"], again["created"], again["digest"]) == (1, False, first.json()["digest"])
     assert put_set(world, questions=EVAL_SET[:20]).json()["version"] == 2
-    assert put_set(world, "admin").status_code == 403  # a hub admin with no grant on the project
+    assert put_set(world, "admin").status_code == 403
     bad = put_set(world, questions=[{"id": "x", "question": "q", "type": "t"}])
     assert bad.status_code == 422 and "no answer" in bad.text
     assert put_set(world, questions=[{"question": "q", "type": "t", "files": ["a.py"]}]).status_code == 422
@@ -641,9 +603,6 @@ def test_the_eval_asks_the_holdout_set_through_the_agent_sink_and_pushes_its_sig
 
 
 def stale_eval(world, tmp_path, monkeypatch, files_of) -> dict:
-    """The eval of the night's measure of ``world``'s project, read from the graph of the demo project of
-    tests.kg.projects built in memory (it holds the live files of its repo app), with a stored set whose holdout
-    questions answer in ``files_of(live)``, a list of lists of "repo:path"; the body of the measure's ``eval``."""
     from evo_agents.kg.eval.core import HOLDOUT, split_of
     from tests.kg import built
     from tests.kg.projects import make_project
@@ -722,9 +681,9 @@ def test_the_review_queue_is_counted_on_the_snapshot_of_the_hubs_tables(world, t
 
     loaded = world.client.portal.call(keep)
     view = loaded.view(frozenset())
-    assert (view.clusters(), view.review_items()) == kept  # the tables hold what the build gave
+    assert (view.clusters(), view.review_items()) == kept
     state = world.app.state
-    found = partial(  # no blob store to read a graph file from: only the snapshot can be counted
+    found = partial(
         kg_health.measure, state.engine, github_app=state.github_app, blobs=object(), data_dir=tmp_path, now=MEASURED
     )
     assert world.client.portal.call(found) == {"measured": 1}
@@ -733,9 +692,6 @@ def test_the_review_queue_is_counted_on_the_snapshot_of_the_hubs_tables(world, t
 
 
 def test_a_measure_loads_the_snapshot_of_the_graph_once_and_gives_its_memory_back(world, tmp_path, monkeypatch):  # noqa: F811
-    """The eval and the review each loaded the snapshot of the graph: on the largest graph a load takes more than
-    3 GiB while it is made, and the job curator.collect reached the 4 GiB of the worker's container, which killed it.
-    They read one snapshot now, and its memory goes back to the system once the project is measured."""
     from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 
     graph_of(world)
@@ -755,8 +711,6 @@ def test_a_measure_loads_the_snapshot_of_the_graph_once_and_gives_its_memory_bac
 
 
 def test_no_snapshot_is_loaded_for_an_owner_who_may_not_read_the_graph(world, tmp_path, monkeypatch):  # noqa: F811
-    """Neither the eval nor the review reads the graph when its owner holds no grant on the project: loading it
-    anyway would cost the memory of a snapshot for nothing."""
     from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 
     graph_of(world)

@@ -1,54 +1,6 @@
-"""The build step that reads prose with a model and states the entities and relations in it (definition a14).
+"""The optional build step that reads prose with a model and states the entities and relations in it.
 
-It is optional and off. A project turns it on with a strategy whose ``steps`` name ``entities`` and whose settings
-carry an ``entities`` mapping (``evo_agents.kg.strategy``); a project without that strategy never calls a model, whatever
-its settings hold (a11).
-
-What it does for each item of the kinds the mapping chooses (the prose kinds when it names none):
-
-- the item is sent to the model only when the model is local (a command on this machine) or reached through a sink the
-  project declared in its policy as ``llm-backend`` whose clearance covers the item's label; otherwise the item is left
-  out and ``coverage["entities"]["refused"]`` says why (a17);
-- the model's answer is cut down to the node kinds and relations the mapping lists and the ontology holds; what it
-  invented outside them is counted, not stored. Each node and edge gets the status ``extracted`` (never ``parsed``) and
-  carries the model's name as evidence, and an edge ``mentions`` joins the document to each entity;
-- the answers of all items are read together (``evo_agents.kg.entities.links``): names of one entity are one node, an
-  entity that names exactly one Symbol or File gets an edge ``refers_to`` to it, and, when the graph has vectors, two
-  near entities of one kind an edge ``synonym_of``; coverage counts the names ``merged``, the ``synonyms``, the
-  ``code_links`` and the names ``code_ambiguous``;
-- the answer is memoized by the item's content digest, the model and the mapping, so an unchanged item costs nothing;
-- calls, tokens and cost are counted per build, and the step stops at the ceiling (``max_calls``, ``max_tokens``,
-  ``max_cost``), leaves the rest to a later build (``coverage["entities"]["skipped"]``) and the next build continues
-  from the memo. With ``jobs`` above 1, that many calls run at once (``_prefetch``): each answer is memoized and
-  committed as it comes, so a build that is killed keeps what it was told, and the ceiling may be passed by the calls
-  already running when the token or cost ceiling is reached (at most ``jobs - 1``).
-
-The mapping's ``style`` says what the model is asked (``prompt``). ``closed``, the default, asks for the node kinds and
-relations of the mapping, each node with a conf. ``lightrag`` asks as LightRAG does: each entity with its name, a type
-taken from ``node_kinds`` as a suggestion (one outside them is kept as ``Other``, its own word in ``props.type``) and a
-description; each relation between two of them with keywords, a description and a strength from 1 to 10, stored as the
-first relation of the mapping. Each node and edge keeps its item and the model's short quote; in the lightrag style
-also, when the quote is found in the text sent, the ``line`` of the item it starts on.
-
-A model is one of: ``command``, an argv run on this machine that reads one JSON object on stdin
-(``{"text", "node_kinds", "relations", "model"}``, and ``"style"`` when it is not ``closed``) and writes one on stdout
-(``{"nodes": [{"kind", "name", "evidence", "conf"}], "edges": [{"src", "rel", "dst", "evidence"}], "usage":
-{"input_tokens", "output_tokens", "cost"}}``); or ``url``, an OpenAI-compatible endpoint, reached with the ``openai``
-library of the optional extra ``entities`` (``key_env`` names the variable that holds the key, never the key). The
-key is read from ``keys``, a mapping of variable to value the caller holds in memory (the hub's build opens it from a
-hub secret, ``evo_agents.hub.server.kg.repository.entity_key``), else from the environment; a remote url whose ``key_env`` has no
-value stops the step before any call (the rest waits for a later build), and an error of the endpoint is kept with the
-key cut out, so the key reaches no coverage, log or prompt.
-A command that exits STOP_EXIT (a login refused, a limit reached) stops the step at that item: the rest is skipped and
-waits for a later build. Verification of a build never calls a model: it reads the memo only.
-
-The command ``evo-agents kg claude-entities`` (``evo_agents.kg.claude_code``) asks Claude Code with the subscription
-login. It sends the text off the machine, so its mapping must name an ``llm-backend`` sink, and it is not local. On a
-machine without ``claude`` (the hub's build container) the step calls nothing: each item its memo lacks is deferred,
-counted in ``coverage["entities"]["deferred"]`` and, when the build gives an ``outbox``, put there as a request
-``{"key", "item", "text", "node_kinds", "relations", "model"}``; a build given an ``inbox`` (key: the answer of a run
-that had ``claude``) takes the answer from it instead of calling, and memoizes it as its own.
-"""
+Off unless a strategy names ``entities``; see docs/kg-strategies.md for the mapping, the models and the ceiling."""
 
 from __future__ import annotations
 
@@ -82,36 +34,33 @@ from evo_agents.kg.memo import Stage
 from evo_agents.kg.protocol import canonical_json, sha256
 
 VERSION = "1"
-ENTITIES = Stage("entities", VERSION)  # the entities the model read in one item
+ENTITIES = Stage("entities", VERSION)
 STATUS = "extracted"
 DEFAULT_CONF = 0.6
 COMMAND_TIMEOUT = 300
 REFUSED_SAMPLES = 20
 SLUG = re.compile(r"[^a-z0-9]+")
 MAX_ALIASES = 10
-TYPE_WORDS = {"person": "Actor", "people": "Actor", "location": "Place"}  # LightRAG's words for kinds named otherwise
+TYPE_WORDS = {"person": "Actor", "people": "Actor", "location": "Place"}
 MAX_DESCRIPTION = 600
-NODE_EXTRAS = ("description", "type", "line")  # what a lightrag node keeps in its props besides the quote
+NODE_EXTRAS = ("description", "type", "line")
 EDGE_EXTRAS = ("description", "keywords", "strength", "line")
-STOP_EXIT = claude_code.STOP_EXIT  # a command's exit status that stops the step at the item
+STOP_EXIT = claude_code.STOP_EXIT
 
 
 class BudgetStop(Exception):
-    """Raised inside a memoized task before the call that would pass the ceiling: nothing is cached for it."""
+    pass
 
 
 class ModelStop(EntitiesError):
-    """The model command exited STOP_EXIT: its login was refused or a limit was reached. No later item is sent in this
-    build."""
+    pass
 
 
 def slug(name: str) -> str:
-    """The key ``entity_links`` folds a name to: accents and đ folded, so "Lê Văn Tâm" and "Lý Văn Tâm" differ."""
     return links.key(name)
 
 
 def _old_slug(name: str) -> str:
-    """The slug edges of answers memoized before ``slug`` folded accents were written with."""
     return SLUG.sub("-", name.lower()).strip("-")[:80]
 
 
@@ -131,9 +80,6 @@ def config_digest(config: dict, node_kinds: list[str], relations: list[str]) -> 
     if config.get("reasoning"):
         keep["reasoning"] = config["reasoning"]
     return sha256(canonical_json({**keep, "version": VERSION}))[:16]
-
-
-# -- the models ---------------------------------------------------------------------------------------------------
 
 
 def call_command(config: dict, text: str, node_kinds: list[str], relations: list[str]) -> dict:
@@ -168,7 +114,6 @@ def _run_command(config: dict, request: dict) -> dict:
 
 
 def key_of(config: dict, keys: dict | None = None) -> str | None:
-    """The key of a url model: ``keys[key_env]``, else the variable ``key_env`` of the environment; None without one."""
     name = config.get("key_env")
     if not name:
         return None
@@ -177,7 +122,6 @@ def key_of(config: dict, keys: dict | None = None) -> str | None:
 
 
 def redact(text: str, key: str | None) -> str:
-    """``text`` with ``key`` cut out, for an error that may quote what was sent."""
     return text.replace(key, "[key]") if key else text
 
 
@@ -189,7 +133,7 @@ def _openai_client(config: dict, key: str | None = None):
     return openai.OpenAI(base_url=config["url"], api_key=key or "none")
 
 
-CLIENT_FACTORY = _openai_client  # tests replace it
+CLIENT_FACTORY = _openai_client
 
 
 def call_endpoint(config: dict, text: str, node_kinds: list[str], relations: list[str], keys=None) -> dict:
@@ -231,21 +175,13 @@ def call_model(config: dict, text: str, node_kinds: list[str], relations: list[s
 
 
 def call_task(config: dict, task: str, asked: str, keys=None) -> dict:
-    """The answer of the model to a ``task`` of ``entity_merge`` (merge or summary), ``asked`` its whole prompt. A
-    command gets ``{"task", "text": asked, "node_kinds": [], "relations": [], "model"}`` and answers with the object the
-    prompt asks for and its usage."""
     if "command" in config:
         request = {"task": task, "text": asked, "node_kinds": [], "relations": [], "model": config["model"]}
         return _run_command(config, request)
     return _complete(config, asked, keys)
 
 
-# -- the step -----------------------------------------------------------------------------------------------------
-
-
 def _kind_of(said, node_kinds: set[str]) -> tuple[str | None, str | None]:
-    """The node kind of a lightrag entity's type, with the type when it is not that kind's name once folded: a kind
-    matched by its folded name or by TYPE_WORDS, else OTHER (None when the mapping has no OTHER)."""
     word = said.strip()[:80] if isinstance(said, str) else ""
     folded = links.key(word).replace("-", "")
     for k in sorted(node_kinds):
@@ -258,7 +194,6 @@ def _kind_of(said, node_kinds: set[str]) -> tuple[str | None, str | None]:
 
 
 def _extras(said: dict, keys: tuple[str, ...]) -> dict:
-    """The description, keywords and strength of a lightrag node or edge, those it gave in a readable form."""
     out = {}
     if "description" in keys and isinstance(said.get("description"), str) and said["description"].strip():
         out["description"] = said["description"].strip()[:MAX_DESCRIPTION]
@@ -278,10 +213,6 @@ def _extras(said: dict, keys: tuple[str, ...]) -> dict:
 def _clean(
     answer: dict, node_kinds: set[str], relations: list[str] | set[str], style: str = "closed", text: str | None = None
 ) -> dict:
-    """What of a model's answer is within the kinds and relations allowed: nodes and edges, with the counts dropped.
-    Names one item gives twice, folded as ``entity_links.key`` folds them, are one node; an edge may name a node by
-    one of its aliases. In the lightrag style a node's kind comes from its type (``_kind_of``), every edge is the
-    first of ``relations`` in order, and ``text``, the text sent, gives each quote its line."""
     lightrag = style == "lightrag"
     nodes, seen, dropped = [], {}, 0
     for n in answer.get("nodes") or []:
@@ -338,7 +269,6 @@ def _clean(
 
 
 def _conf(said: dict) -> float:
-    """The confidence a node gives, between 0 and 1; DEFAULT_CONF when it gives none that reads."""
     try:
         return min(max(float(said.get("conf", DEFAULT_CONF)), 0.0), 1.0)
     except (TypeError, ValueError):
@@ -346,7 +276,6 @@ def _conf(said: dict) -> float:
 
 
 def _aliases(said: dict, key: str) -> list[str]:
-    """The other names a node gives, those that fold to a key other than its own ``key``, at most MAX_ALIASES."""
     raw = said.get("aliases")
     raw = raw if isinstance(raw, list) else []
     return sorted({a.strip()[:200] for a in raw if isinstance(a, str) and links.key(a) and links.key(a) != key})[
@@ -377,13 +306,6 @@ def run(
     inbox=None,
     keys=None,
 ):
-    """Run the step: ``(facts per item id, coverage)``. ``config`` is the mapping of ``enabled``; ``body(rec)`` the text
-    of an item; ``first`` the facts the item's map stage gave (the document node an edge starts from, the code an
-    entity may name); ``kinds`` and ``relations_known`` what the ontology holds (None: everything). ``offline`` reads
-    the memo and calls nothing. ``semantic_settings`` are the project's (``kg.rank.semantic``): with vectors, near entities
-    get synonym edges (``entity_links``). ``outbox``, a list, gets the requests of the items deferred on a machine
-    without ``claude``; ``inbox`` maps a request's key to the answer a run that had ``claude`` gave. ``keys`` maps a
-    variable named by ``key_env`` to its value, held in memory only (``key_of``)."""
     from evo_agents.kg.pipeline.stages import item_unit
 
     out: dict[str, list[dict]] = {}
@@ -408,7 +330,7 @@ def run(
         ready = _prefetch(
             config, todo, memo, step.inbox, step.spend, step.halted, allowed_kinds, allowed_rels, jobs, keys
         )
-    answers: list[tuple] = []  # item, unit, has a document node, the answer, how public, its label
+    answers: list[tuple] = []
     for rec, label, text, inputs, key in todo:
         cleaned = step.answer(rec.item_id, text, inputs, key, ready)
         if cleaned is None:
@@ -425,7 +347,6 @@ def run(
 
 
 def _coverage(config: dict, offline: bool) -> dict:
-    """The coverage of a step that has done nothing yet."""
     return {
         "enabled": True,
         "model": config["model"],
@@ -452,7 +373,6 @@ def _coverage(config: dict, offline: bool) -> dict:
 
 
 def sink_problem(policy, sink: str | None) -> str | None:
-    """Why the mapping's sink cannot take any item: not declared, or not an llm-backend."""
     if sink is None:
         return None
     if sink not in policy.sinks:
@@ -463,8 +383,6 @@ def sink_problem(policy, sink: str | None) -> str | None:
 
 
 def _todo(config: dict, policy, records, body, unit_labels, cov: dict, digest: str) -> list[tuple]:
-    """(rec, label, text, inputs, key) of every item that is sent or read from the memo: of the kinds the mapping
-    chooses, with text, and of a label the sink may take (the others counted in ``cov["refused"]``)."""
     from evo_agents.kg.pipeline.stages import item_unit
     from evo_agents.kg.profile import class_of
 
@@ -502,22 +420,19 @@ def _todo(config: dict, policy, records, body, unit_labels, cov: dict, digest: s
 
 
 class _Step:
-    """The answers of one build's step, item by item: from the memo, the inbox or a call, within the ceiling."""
-
     def __init__(self, config, memo, cov: dict, kinds: list[str], rels: list[str], *, offline, outbox, inbox: dict):
         self.config, self.memo, self.cov, self.kinds, self.rels = config, memo, cov, kinds, rels
         self.offline, self.outbox, self.inbox = offline, outbox, inbox
         self.spend = Spend(config)
         self.defer = "command" in config and claude_code.uses(config["command"]) and not claude_code.available()
-        self.halted: list[str] = []  # why a command asked to stop: no item after it is sent
-        self.keys: dict | None = None  # the keys of a url model, held in memory (``key_of``)
-        self.policy = None  # the project's policy: the sink of a task of entity_merge (``allowed``)
+        self.halted: list[str] = []
+        self.keys: dict | None = None
+        self.policy = None
 
     def answer(self, item: str, text: str, inputs: dict, key: str, ready: dict) -> dict | None:
-        """The cleaned answer of an item, or None when it is skipped or its call failed (counted in coverage)."""
         memo, cov = self.memo, self.cov
         before = memo.misses[ENTITIES.name]
-        fresh = key in ready  # answered (and memoized) by _prefetch: a call of this build, not a cache hit
+        fresh = key in ready
         try:
             if fresh:
                 found = ready[key]
@@ -554,8 +469,6 @@ class _Step:
             cov["stopped"] = f"{CEILING} ({why}); the rest waits for a later build"
 
     def ask(self, text: str, key: str, item: str) -> dict:
-        """The memo's task for an item it lacks: the inbox's answer, else a call to the model. BudgetStop when offline,
-        halted, deferred or at the ceiling; a call that fails counts toward the ceiling all the same."""
         if self.offline:
             raise BudgetStop("offline")
         given = self.inbox.get(key)
@@ -582,7 +495,7 @@ class _Step:
         except ModelStop as stop:
             self.halted.append(str(stop))
             raise BudgetStop("halted") from None
-        except EntitiesError as exc:  # a failed call, a timeout or JSON that does not read was paid all the same
+        except EntitiesError as exc:
             used = exc.usage if isinstance(exc.usage, dict) else None
             self.spend.add(used or estimate(text, self.kinds, self.rels, style_of(self.config)))
             raise
@@ -593,10 +506,7 @@ class _Step:
         cleaned["usage"] = usage
         return cleaned
 
-    # -- the tasks of entity_merge: one call for many items, within the same ceiling and sink -----------------------
-
     def allowed(self, label) -> bool:
-        """Whether text of an item of ``label`` may go to the model: a local one, or a sink that clears the label."""
         sink = self.config.get("sink")
         if sink is None:
             return True
@@ -608,8 +518,6 @@ class _Step:
         self.cov[what][key] = self.cov[what].get(key, 0) + n
 
     def task(self, task: str, asked: str, key: str) -> dict | None:
-        """The model's answer to a task (``call_task``): the inbox's, else a call; None when offline, halted, deferred
-        (put in the outbox), at the ceiling or failed. The caller memoizes what it reads of it."""
         if self.offline:
             return None
         given = self.inbox.get(key)
@@ -645,8 +553,6 @@ class _Step:
         return answer
 
     def merges(self, cands: list[tuple[str, str, str]], seen: dict) -> list[tuple[str, str, str, dict]]:
-        """(a, b, why, {"same", "reason"}) of the candidate pairs the memo or the model decided, MERGE_BATCH a call;
-        the others are counted ``pending`` (or ``refused`` by the sink) and wait for a later build."""
         model, out, todo = self.config["model"], [], []
         for a, b, why in cands:
             inputs = merge.pair_inputs(seen[a], seen[b], model)
@@ -673,8 +579,6 @@ class _Step:
         return out
 
     def summary(self, subject: str, fragments: list[str], label) -> str | None:
-        """The model's summary of ``fragments``, descriptions of ``subject`` by items of ``label``: from the memo, else
-        a call; None when it waits for a later build or the sink refuses the label."""
         inputs = merge.summary_inputs(subject, fragments, self.config["model"])
         held = _recall(self.memo, merge.SUMMARY, inputs)
         if held is not None:
@@ -698,7 +602,6 @@ class _Miss(Exception):
 
 
 def _recall(memo, stage: Stage, inputs: dict):
-    """What the memo holds for a task of ``stage``, or None; a miss is not counted."""
     before = memo.misses[stage.name]
 
     def missing():
@@ -713,10 +616,6 @@ def _recall(memo, stage: Stage, inputs: dict):
 
 
 def _prefetch(config, todo, memo, inbox, spend, halted, kinds, rels, jobs, keys=None) -> dict:
-    """Ask the model ``jobs`` items at a time for the items of ``todo`` the memo and the inbox lack, in their order;
-    each answer is memoized and committed as it comes. Returns the answer, or the EntitiesError, by memo key. It stops
-    sending at the ceiling of ``spend`` and at the first ModelStop (appended to ``halted``); the items it did not send
-    are left to the step's loop, which skips them the same way."""
     from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
     have = memo.keys(ENTITIES.name)
@@ -745,7 +644,7 @@ def _prefetch(config, todo, memo, inbox, spend, halted, kinds, rels, jobs, keys=
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         while True:
             while len(running) < jobs and not halted and not spend.exhausted():
-                if spend.calls + len(running) >= spend.max_calls:  # the calls running count against max_calls
+                if spend.calls + len(running) >= spend.max_calls:
                     break
                 item = next(pending, None)
                 if item is None:
@@ -760,14 +659,10 @@ def _prefetch(config, todo, memo, inbox, spend, halted, kinds, rels, jobs, keys=
 
 
 def _rank(label) -> tuple:
-    """How public a label is, lower more: what picks the name of a node several items state (``entity_links``)."""
     return (label.level, label.location, len(label.audience))
 
 
 def _assemble(config, answers, first, out, cov, project, memo, semantic_settings, offline, step=None, source=None):
-    """The facts of every item's answer, its entities folded into one node each, joined to code and to synonyms; with
-    ``step`` and the mapping's ``merge`` on, also merged by the model, the relations and descriptions of each label
-    read together (``entity_merge``). ``source`` is (records, body), where the decisions of the build are read."""
     from evo_agents.kg.pipeline.stages import edge, node
 
     stated = [
@@ -777,17 +672,15 @@ def _assemble(config, answers, first, out, cov, project, memo, semantic_settings
     ]
     groups = links.group(stated)
     threshold = config.get("synonym_threshold", links.DEFAULT_SYNONYM_THRESHOLD)
-    # the name vectors live in memory for this build: the memo keeps the pairs by the names, so a build of the same
-    # names embeds nothing
     pairs, status = links.synonyms(groups, semantic_settings, memo, None, threshold, offline=offline)
     merging = step is not None and merge.merge_on(config)
-    made: list[tuple[str, dict, list[str]]] = []  # the MERGE_REL edges: (item, the edge's ends and props, units)
+    made: list[tuple[str, dict, list[str]]] = []
     if merging:
         before = groups
         groups, made = _merge(config, answers, stated, groups, pairs, step, source)
         pairs = _remap_pairs(pairs, before, groups)
     index, code_names = links.code_index(first)
-    code: dict[str, tuple[str, float, str]] = {}  # entity id -> (code id, conf, the name that found it)
+    code: dict[str, tuple[str, float, str]] = {}
     ambiguous = 0
     for nid in sorted(groups.name):
         target, name, unclear = links.code_link(groups.names[nid], index)
@@ -834,8 +727,6 @@ def _assemble(config, answers, first, out, cov, project, memo, semantic_settings
 
 
 def _said(config: dict, answer: tuple, groups) -> tuple:
-    """(item, unit, has a document node, label, [(node id, props, conf)], [((src, rel, dst), props)]) of one answer
-    once its names are folded; in the lightrag style a relation's ends are in order, as LightRAG's have no direction."""
     item, unit, has_doc, cleaned, _r, label = answer
     evidence = {"model": config["model"], "item": item}
     old_ids: dict[str, str] = {}
@@ -845,7 +736,7 @@ def _said(config: dict, answer: tuple, groups) -> tuple:
         old_ids.setdefault(entity_id(n["kind"], n["name"]), nid)
         props = {**evidence, "evidence": n["evidence"], **{k: n[k] for k in NODE_EXTRAS if k in n}}
         nodes.append((nid, props, n["conf"]))
-    for n in cleaned["nodes"]:  # the edges of an answer memoized before ``slug`` folded accents
+    for n in cleaned["nodes"]:
         old_ids.setdefault(f"entity:{n['kind']}:{_old_slug(n['name'])}", groups.id_of(n["kind"], n["name"]))
     edges = []
     for e in cleaned["edges"]:
@@ -860,9 +751,7 @@ def _said(config: dict, answer: tuple, groups) -> tuple:
 
 
 def _merge(config, answers, stated, groups, pairs, step, source) -> tuple:
-    """The groups once the pairs the model calls one are folded, but those a decision undid, and the MERGE_REL edge of
-    each merge: (item, (the node that stays, the document of the item of the node folded in, props), units)."""
-    seen: dict[str, merge.Seen] = {}  # node id -> what the model is shown of it: its most public item's
+    seen: dict[str, merge.Seen] = {}
     for item, _unit, _doc, cleaned, _r, label in sorted(answers, key=lambda a: (a[4], a[0])):
         for n in cleaned["nodes"]:
             nid = groups.id_of(n["kind"], n["name"])
@@ -919,7 +808,6 @@ def _merge(config, answers, stated, groups, pairs, step, source) -> tuple:
 
 
 def _remap_pairs(pairs: list, before, after) -> list:
-    """The synonym pairs of the groups ``before`` as ids of ``after``; a pair folded into one node is gone."""
     out = set()
     for a, b, cos in pairs:
         x = after.id_of(before.kind[a], before.name[a])
@@ -930,9 +818,6 @@ def _remap_pairs(pairs: list, before, after) -> list:
 
 
 def _shared(said: list[tuple], groups, step) -> dict:
-    """What every item of one label shares of a node or a relation, by (node id or (src, rel, dst), label): the
-    ``summary`` of their descriptions, or the ``descriptions`` while there is none; of a relation also the sum of its
-    strengths, ``weight``, and its ``keywords``, each once (``entity_merge``)."""
     nodes: dict[tuple, list[str]] = defaultdict(list)
     rels: dict[tuple, list[dict]] = defaultdict(list)
     for _item, _unit, _doc, label, ns, es in said:
@@ -973,15 +858,12 @@ def _described(step, subject: str, said: list[str], label) -> dict:
 
 
 def unfinished(coverage: dict) -> bool:
-    """A build whose entity step left items, merges or summaries for a later build, or whose calls failed: not the
-    build to skip next time."""
     found = coverage.get("entities") or {}
     left = (found.get("merge") or {}).get("pending") or (found.get("summaries") or {}).get("pending")
     return bool(found.get("skipped") or found.get("failed") or left) and not found.get("offline")
 
 
 def not_enabled(tuning) -> dict:
-    """What coverage says of a project whose tuning holds a mapping but whose strategy does not turn the step on."""
     return {
         "enabled": False,
         "reason": "the strategy of the project does not enable the entities step"

@@ -1,30 +1,4 @@
-"""@strategist judges whether feedback and evidence that is not a number support a claim, in a judging run of its own
-(criterion a4 of plan living-lean-canvas; checkpoint question 4: @strategist judges, no agent type judge).
-
-What is judged. For a claim not archived and not retired whose test card holds a hypothesis:
-
-- each piece of feedback of the signal key its test card names, when that key is of kind feedback, measured in the
-  card's window (90 days when it names none), of its tenant when it names one;
-- each of its interviews, experiments and market figures that points neither way (neutral), not withdrawn, added by a
-  person or confirmed by a writer: an agent's own evidence waits for a writer, so judging never launders it.
-
-An item judged for a claim is not judged again for it.
-
-The pass. When a canvas has items to judge and no judging run of it is still going, the value check hands @strategist
-a judging run (``dispatch``): a task run of the agent type strategist (``task_dispatch.hand_own_task``, as srs hands
-@ba a review), under the type's run_as and within the type's cap of the last 24 hours, which brainstorms share; when it
-is not dispatched, the items wait for the next pass. The run gets at most MAX_ITEMS items and MAX_PASS_CHARS of their
-text, those the type's run_as reads through the project's hub sink, oldest first, each kept as a row of canvas_judgings
-naming the run. An item a run ended without judging goes to the next one, up to MAX_TRIES runs.
-
-The run. Its context is fresh, and it sees only what ``canvas__judge`` shows (``judge``): each claim's hypothesis and
-test card, and the items. ``canvas__judge`` answers the agent of that run alone, for the items of its pass, and every
-other tool of the plugin refuses a judging run (``agent``). The criteria are the skill evidence-judging of the pack. A
-verdict is supports, contradicts or irrelevant with why, given once per item. A verdict of supports or contradicts on a
-piece of evidence becomes a piece of evidence of kind feedback the hub writes, whose ``basis`` names the item; the
-verdicts on feedback are counted by the check of the test card (``checks``), which runs again for each claim a call
-judged. Nothing here changes a claim's status.
-"""
+"""@strategist's judging runs of feedback and evidence that is not a number."""
 
 from __future__ import annotations
 
@@ -47,9 +21,7 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 from evo_agents.hub.tables.areas.canvas import MAX_SUMMARY_CHARS
 
-log = logging.getLogger("evo_agents.hub.server.canvas.judging")  # the name it logged under before the layers
-
-# What is judged
+log = logging.getLogger("evo_agents.hub.server.canvas.judging")
 
 
 async def _feedback(conn: AsyncConnection, hub: checks.Hub, claim: ClaimRow, key_id: int, room: int) -> list[Item]:
@@ -72,7 +44,6 @@ async def _neutral(conn: AsyncConnection, claim: ClaimRow, room: int) -> list[It
 
 
 async def _feedback_key(conn: AsyncConnection, hub: checks.Hub, card: dict) -> int | None:
-    """The key the test card ``card`` names when it is of kind feedback."""
     metric = card.get("metric")
     found = await checks.signal_key(conn, hub.access.project_id, metric) if metric else None
     return found[0] if found is not None and found[1] == FEEDBACK_KEY else None
@@ -92,8 +63,6 @@ async def _of_claim(conn: AsyncConnection, hub: checks.Hub, claim: ClaimRow, roo
 
 
 async def candidates(conn: AsyncConnection, hub: checks.Hub, canvas: CanvasRow, reader: ProjectAccess) -> list[Item]:
-    """The items of ``canvas`` to put before a judging run, which ``reader`` (the type's run_as) reads through the
-    project's hub sink: at most MAX_ITEMS, and MAX_PASS_CHARS of text unless one item is longer."""
     items, size = [], 0
     for claim in await store.claims(conn, canvas.id):
         if len(items) >= MAX_ITEMS:
@@ -108,16 +77,11 @@ async def candidates(conn: AsyncConnection, hub: checks.Hub, canvas: CanvasRow, 
     return items
 
 
-# The pass
-
-
 async def judging_run(conn: AsyncConnection, run_id: int) -> bool:
-    """Whether run ``run_id`` is a judging run: one the value check put items before."""
     return await rows_of.judging_run(conn, run_id)
 
 
 async def _run_as(conn: AsyncConnection, project_id: int) -> int | None:
-    """The member the project's agent type strategist runs as, while the type is enabled and on."""
     plugin = await enabled_in(conn, PLUGIN, project_id)
     kind = await enabled_type(conn, project_id, plugin.id, STRATEGIST) if plugin is not None else None
     if kind is None or kind.disabled_at is not None or kind.profile_deleted_at is not None:
@@ -126,7 +90,6 @@ async def _run_as(conn: AsyncConnection, project_id: int) -> int | None:
 
 
 def judging_task(project: str, canvas: CanvasRow, items: int, claims: int) -> str:
-    """The task of a judging run of ``canvas`` in ``project``, with ``items`` items about ``claims`` claims."""
     return "\n".join(
         [
             f'Judge the evidence of the Lean Canvas {canvas.slug} ("{canvas.name}") of project {project}: the value '
@@ -147,8 +110,6 @@ def judging_task(project: str, canvas: CanvasRow, items: int, claims: int) -> st
 
 
 async def dispatch(conn: AsyncConnection, hub: checks.Hub, canvas: CanvasRow, config=None) -> int:
-    """Hand @strategist a judging run of ``canvas`` in the caller's transaction, under its row lock, when it has items
-    to judge and none is going: 1 when one was dispatched, else 0 (see the module)."""
     project_id, name = hub.access.project_id, hub.access.name
     if await rows_of.going(conn, canvas.id):
         return 0
@@ -174,19 +135,11 @@ async def dispatch(conn: AsyncConnection, hub: checks.Hub, canvas: CanvasRow, co
     return 1
 
 
-# Reading the verdicts
-
-
 async def judgings(conn: AsyncConnection, claim_id: int) -> list[JudgingRow]:
-    """What judging runs had for claim ``claim_id``, newest first."""
     return await rows_of.judgings(conn, claim_id)
 
 
-# canvas__judge
-
-
 async def _pass(conn: AsyncConnection, who: Acting) -> list:
-    """The items of the judging run ``who`` is the agent of; 403 for any other caller."""
     refused = CanvasError(
         403, f"only the agent of a judging run of @{STRATEGIST} in project {who.access.name} calls canvas__judge"
     )
@@ -218,7 +171,6 @@ def _item_lines(row) -> list[str]:
 
 
 def pass_text(who: Acting, canvas: CanvasRow, rows: list, recorded: int = 0) -> str:
-    """What canvas__judge answers: the claims and items of the run ``who`` sees, and what is left to judge."""
     shown = [row for row in rows if who.sees(row.label) and who.sees(row.claim_label)]
     left = sum(1 for row in shown if row.verdict is None)
     lines = [f"Recorded {recorded} verdict(s)."] if recorded else []
@@ -259,7 +211,6 @@ def _problems(who: Acting, rows: list, verdicts: list[dict]) -> list[str]:
 
 
 async def _verdict_evidence(conn: AsyncConnection, who: Acting, claim: ClaimRow, row, given: dict) -> int:
-    """The piece of evidence of kind feedback the hub writes of a verdict on a piece of evidence."""
     author = Author("hub", None, who.run_id, who.runtime, who.model)
     summary = f"@{STRATEGIST} judged {row.kind} evidence {row.evidence_id}: {given['verdict']}. {given['reason']}"
     basis = {"judging": row.id, "evidence": row.evidence_id, "verdict": given["verdict"], "run": who.run_id}
@@ -275,7 +226,6 @@ async def _verdict_evidence(conn: AsyncConnection, who: Acting, claim: ClaimRow,
 
 
 async def _record(conn: AsyncConnection, who: Acting, canvas: CanvasRow, rows: list, verdicts: list[dict]) -> list:
-    """Keep ``verdicts``, all or nothing; the claims they were about."""
     problems = _problems(who, rows, verdicts)
     if problems:
         raise CanvasError(422, "; ".join(problems) + ": nothing was recorded")
@@ -291,8 +241,6 @@ async def _record(conn: AsyncConnection, who: Acting, canvas: CanvasRow, rows: l
 
 
 async def judge(conn: AsyncConnection, who: Acting, args: dict, config=None) -> str:
-    """The tool ``canvas__judge``: the items of the caller's judging run, and with ``verdicts`` a verdict on some,
-    after which the check of each claim they were about runs again."""
     rows = await _pass(conn, who)
     canvas = await store.lock_canvas(conn, rows[0].canvas_id)
     if canvas is None:

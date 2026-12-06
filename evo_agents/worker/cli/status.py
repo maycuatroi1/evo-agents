@@ -14,7 +14,6 @@ from evo_agents.worker.membership import member_hub
 
 
 def hub_view_of(config: WorkerConfig) -> tuple[dict | None, str | None]:
-    """The worker as the hub shows it to the member signed in here, or why it could not be read."""
     member = member_hub(config.url)
     if member is None:
         return None, None
@@ -25,7 +24,6 @@ def hub_view_of(config: WorkerConfig) -> tuple[dict | None, str | None]:
 
 
 def status_lines(home: WorkerHome, config: WorkerConfig, status: dict, tmux) -> list[str]:
-    """The status as text, a line for each thing it holds."""
     pid, hub_view, hub_error, found = status["daemon_pid"], status["hub"], status["hub_error"], status["checkouts"]
     lines = [
         f"Worker {config.name} (id {config.worker_id}) of {config.url}, owner {config.owner or 'unknown'}",

@@ -1,22 +1,4 @@
-"""The Curator's changes that work in several repos (``evo_agents.hub.server.changes.service.job`` describes those of one).
-
-An accepted proposal whose draft and paths name several repos of the project, each on GitHub, becomes one plan in them
-all (``judge.curator_repos_plan``), ordered owner before consumer by the project's seams (``project_seams``: the
-``owned_by`` and ``consumed_by`` edges of the Seam nodes the project's knowledge graph read from contracts.yaml, and
-the draft's own ``seams_touched``), the draft's order kept where no seam says otherwise. Its change has a row of
-curator_change_repos per repo in that order (``record_repos``), with the repos merged before it (``depends_on``: the
-owners of the seams it consumes, or the repo before it when no seam names one); the change's own repo is the first.
-
-The night shift's Builder waits until the hub checked the ruleset of each of its repos (``ruleset_waits``) and runs
-the plan in them all. Once it is built, the job ``curator.changes`` opens a pull request of the change's branch in
-each repo (``open_pulls``), each read for signs and its tier on its own; the change waits for its Judge once none
-waits for its pull request. A judge run judges one repo at a time, in plan order (``next_to_judge``): it reads that
-repo's pull request and the verify of that repo's steps alone, and its verdict lands on that repo's row
-(``judged_repo``); the change is judged once every repo is, passed when every repo passed. The job then writes each
-repo's check run and merges the pull request of each repo the Judge passed, as for one repo, but only once those of its
-owners are merged (``judge.merge_waits``); the change is merged when every repo is. A repo whose branch changes nothing
-gets no pull request: its row is closed, and its consumers do not wait for it.
-"""
+"""The Curator's changes that work in several repos, ordered owner before consumer by the project's seams."""
 
 from __future__ import annotations
 
@@ -45,16 +27,12 @@ from evo_agents.hub.server.forge.service.protection import ruleset_wait
 
 log = logging.getLogger(__name__)
 
-LANDED = ("merged", "closed")  # a repo whose consumers no longer wait: merged, or its branch changes nothing
+LANDED = ("merged", "closed")
 MOVED = "moved"
 REPO_FIELDS = ("repo", "branch", "forge", "pr_number", "pr_url", "head_sha", "verdict", "passed", "check_run_id")
 
 
-# The seams and the rows of a change
-
-
 def draft_seams(draft) -> list[tuple[str, str]]:
-    """(owner, consumer) of each seam the draft's ``seams_touched`` names."""
     found = draft.get("seams_touched") if isinstance(draft, dict) else None
     pairs = []
     for seam in found if isinstance(found, list) else []:
@@ -66,8 +44,6 @@ def draft_seams(draft) -> list[tuple[str, str]]:
 
 
 async def project_seams(conn: AsyncConnection, project_id: int, draft) -> list[tuple[str, str]]:
-    """(owner, consumer) of each seam the project registered, as its knowledge graph's main branch has it (a Seam
-    ``owned_by`` one repo and ``consumed_by`` others), then those of ``draft``."""
     pairs = []
     for row in await store.seam_edges(conn, project_id):
         if row.owner.startswith("repo:") and row.consumer.startswith("repo:"):
@@ -76,8 +52,6 @@ async def project_seams(conn: AsyncConnection, project_id: int, draft) -> list[t
 
 
 def repo_rows(ordered: list[str], seams) -> list[dict]:
-    """The row of each repo of ``ordered`` (``judge.repo_order``): its position from 1 and the repos merged before it,
-    the owners of the seams it consumes or, when no seam names one, the repo before it (``judge.merge_waits``)."""
     return [
         {
             "repo": repo,
@@ -89,13 +63,10 @@ def repo_rows(ordered: list[str], seams) -> list[dict]:
 
 
 async def repo_names(conn: AsyncConnection, change) -> list[str]:
-    """The repos ``change`` works in, in plan order: its own alone for a change in one repo."""
     return [row.repo for row in await repos_of(conn, change.id)] or [change.repo]
 
 
 def overlay(change, row, **more) -> SimpleNamespace:
-    """``change`` as the code of a change in one repo reads it, for ``row``'s repo: its repo, branch, pull request,
-    head, verdict and check run (and origin when ``row`` has one); ``repo_row_id`` names the row."""
     values = dict(change._mapping) if hasattr(change, "_mapping") else dict(vars(change))
     values.update({key: getattr(row, key) for key in REPO_FIELDS})
     if hasattr(row, "origin"):
@@ -105,7 +76,6 @@ def overlay(change, row, **more) -> SimpleNamespace:
 
 
 def repo_body(body, repo: str) -> dict:
-    """Plan ``body`` with the steps of ``repo`` alone: what the Judge of that repo runs again."""
     if not isinstance(body, dict):
         return {}
     found = body.get("steps")
@@ -114,19 +84,13 @@ def repo_body(body, repo: str) -> dict:
 
 
 async def in_focus(conn: AsyncConnection, change) -> Any:
-    """``change`` as its judge run reads it: for a change in several repos, ``overlay`` of the repo its judge run
-    judges now; ``change`` itself otherwise."""
     if change is None or change.judge_run_id is None:
         return change
     row = await store.judging_row(conn, change.id, change.judge_run_id)
     return change if row is None else overlay(change, row)
 
 
-# The Builder
-
-
 async def ruleset_waits(conn: AsyncConnection, project_id: int, repos: list[str], *, curator_app: bool) -> str | None:
-    """Why the Builder of a change on GitHub waits for the ruleset of one of ``repos``; None once each is checked."""
     for repo in repos:
         why = await ruleset_wait(conn, project_id, repo, curator_app=curator_app)
         if why is not None:
@@ -134,14 +98,8 @@ async def ruleset_waits(conn: AsyncConnection, project_id: int, repos: list[str]
     return None
 
 
-# The pull requests
-
-
 @dataclass(frozen=True)
 class PullInputs:
-    """What the pull requests of a change read: its proposal's title, the project, the charter, the Builder's trailers
-    and the plan's body."""
-
     title: str
     project: str
     charter: dict
@@ -150,8 +108,6 @@ class PullInputs:
 
 
 async def open_pulls(engine: AsyncEngine, app, change, reader: change_tiers.GraphReader) -> str:
-    """Open the pull request of each repo of built ``change`` that waits for one; the change waits for its Judge once
-    none does. Its outcome: opened, signs, nothing, refused, or MOVED."""
     from evo_agents.hub.server.changes.service import job
 
     async with engine.begin() as conn:
@@ -169,7 +125,6 @@ async def open_pulls(engine: AsyncEngine, app, change, reader: change_tiers.Grap
 
 
 async def _open_repo(engine: AsyncEngine, app, change, row, inputs: PullInputs, reader) -> str:
-    """Open ``row``'s pull request (``job.opener``), read its files for signs and the tier, and keep it."""
     from evo_agents.hub.server.changes.service import job
     from evo_agents.hub.server.merge.service import pulls
 
@@ -208,8 +163,6 @@ async def _open_repo(engine: AsyncEngine, app, change, row, inputs: PullInputs, 
 
 
 async def _pull_kept(engine: AsyncEngine, change, row, made: dict, signs, facts, inputs: PullInputs) -> str:
-    """Keep pull request ``made`` of ``row``: the repo waits for its Judge, or with ``signs`` fails at once and puts the
-    proposal at tier 3."""
     from evo_agents.hub.server.changes.service import job
 
     head, url = made["head"]["sha"], made.get("html_url")
@@ -244,8 +197,6 @@ async def _pull_kept(engine: AsyncEngine, change, row, made: dict, signs, facts,
 
 
 async def _after_pulls(conn: AsyncConnection, change) -> str:
-    """Move ``change`` on once none of its repos waits for its pull request: closed when no branch changes anything,
-    waiting for its Judge, or judged and failed when signs failed every repo with a pull request."""
     locked = await change_of_plan(conn, change.project_id, change.plan_id, lock=True)
     if locked is None or locked.state != "pr_pending":
         return MOVED
@@ -263,15 +214,11 @@ async def _after_pulls(conn: AsyncConnection, change) -> str:
     return "signs"
 
 
-# The Judge, one repo at a time
-
-
 async def judge_queued(conn: AsyncConnection, row_id: int, run_id: int) -> None:
     await store.set_row(conn, row_id, state="judging", judge_run_id=run_id, reason=None)
 
 
 def _judged_values(rows) -> dict:
-    """The change's values once each of its repos is judged (or has nothing to judge): passed when each passed."""
     judged = [row for row in rows if row.state == "judged"]
     failures = [f"{row.repo}: {item}" for row in judged for item in (row.verdict or {}).get("failures") or []]
     verdict = {"repos": {row.repo: row.verdict for row in judged}, "failures": failures, "source": "judge"}
@@ -279,8 +226,6 @@ def _judged_values(rows) -> dict:
 
 
 async def judged_repo(conn: AsyncConnection, change, values: dict) -> None:
-    """The verdict ``values`` of the judge run of ``change`` (``overlay`` of its repo): on that repo's row; the change
-    waits for the Judge of its next repo, or is judged once every repo is."""
     kept = {key: values[key] for key in ("passed", "verdict", "head_sha")}
     await store.set_row(conn, change.repo_row_id, state="judged", judge_key=None, **kept)
     rows = await repos_of(conn, change.id)
@@ -294,11 +239,7 @@ async def judged_repo(conn: AsyncConnection, change, values: dict) -> None:
     await set_change(conn, change.id, **moved)
 
 
-# The merges, owners first
-
-
 async def move_on(engine: AsyncEngine, app, curator_app, change, reader: change_tiers.GraphReader) -> str:
-    """One pass of the job over due ``change`` in several repos: its pull requests, or its merges."""
     if change.state == "pr_pending":
         return await open_pulls(engine, app, change, reader)
     return await merge_repos(engine, app, curator_app, change, reader)
@@ -318,8 +259,6 @@ async def _write_checks(engine: AsyncEngine, app, change, rows) -> None:
 
 
 async def merge_repos(engine: AsyncEngine, app, curator_app, change, reader: change_tiers.GraphReader) -> str:
-    """Write each repo's check run, then merge the pull request of each repo in plan order once its owners' are
-    merged, as ``job._merge`` merges one; a repo that waits leaves its consumers waiting too."""
     from evo_agents.hub.server.changes.service import job
 
     async with engine.begin() as conn:
@@ -352,13 +291,12 @@ async def merge_repos(engine: AsyncEngine, app, curator_app, change, reader: cha
             states[row.repo] = "merged"
         elif outcome == "wait" and why:
             waiting.append(why)
-        else:  # left open, paused, waiting for the gate K5 (its reason written), or moved
+        else:
             return outcome
     return await _waits(engine, change, waiting)
 
 
 async def _waits(engine: AsyncEngine, change, waiting: list[str]) -> str:
-    """``wait`` with why as the change's reason while a repo waits; ``merged`` once none does."""
     if not waiting:
         return "merged"
     async with engine.begin() as conn:
@@ -368,8 +306,6 @@ async def _waits(engine: AsyncEngine, change, waiting: list[str]) -> str:
 
 
 async def _merge_repo(engine: AsyncEngine, app, curator_app, change, row, charter, body, reader) -> tuple[str, str]:
-    """Merge ``row``'s pull request as ``job._merge`` merges a change's: (merged, wait with why, or the outcome of
-    the change left open)."""
     from evo_agents.hub.server.changes.service import job
 
     view = overlay(change, row)
@@ -400,10 +336,9 @@ async def _merge_repo(engine: AsyncEngine, app, curator_app, change, row, charte
 
 
 async def _record_repo_merge(conn: AsyncConnection, change, view, merged: str, read, act: dict) -> str:
-    """``view``'s repo merged as commit ``merged``; the change is merged (``job.record_merge``) once each repo is."""
     from evo_agents.hub.server.changes.service import job
 
-    if await job_store.locked_state(conn, change.id) != "judged":  # an agent or a person moved it meanwhile
+    if await job_store.locked_state(conn, change.id) != "judged":
         return MOVED
     await store.set_row(conn, view.repo_row_id, state="merged", merged_at=func.now(), merge_sha=merged, reason=None)
     if all(row.state in LANDED for row in await repos_of(conn, change.id)):

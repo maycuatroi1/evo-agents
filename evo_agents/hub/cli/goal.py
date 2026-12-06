@@ -1,28 +1,4 @@
-"""``evo-agents hub goal list|show|set|close``: the goals of a project (``evo_agents.hub.goals``), over GET and PUT
-/v1/projects/{p}/goals and the routes below it.
-
-``list`` prints the project's goals by rank, those of one ``--status`` alone when given. ``show REF`` prints a goal, by
-its code (G-<number>) or alias, at its newest revision or at ``--revision``, with its revisions. ``set`` writes a goal's
-next revision: without REF it makes a new goal under the project's next code, which needs ``--statement``; with REF it
-changes the options given and keeps the rest, at the revision the goal is at when it is read unless ``--if-revision``
-says another. A metric is ``--metric KEY`` with ``--aggregate``, ``--comparator`` and ``--target``, and
-``--window-days`` and ``--tenant`` optional; on a goal that has one, an option given replaces its part alone.
-``--problem P-<number>`` names the problem of the project the goal answers (``evo-agents hub problem``), one that is
-not dropped, and ``--opportunity O-<number>`` the opportunity of the project it answers (``evo-agents hub
-opportunity``); a goal answers a problem or an opportunity, so giving one replaces the other. ``--srs-document SLUG``
-aims the goal at an SRS document of the project and ``--srs-heading`` limits it to the use cases under a heading of it;
-with the metric ``srs.backlog.open``, which the hub counts so no signal is pushed, the goal is reached when every
-approved use case of it is delivered. ``--no-metric``, ``--no-srs-document``, ``--no-srs-heading``, ``--no-deadline``,
-``--no-canvas``, ``--no-problem`` and ``--no-opportunity`` clear those. ``close REF
---reason`` closes a goal: achieved, dropped or expired.
-
-Every member of the project reads its goals; writing one needs the admin role on the project. Every command finds its
-project with ``--project``, or in the harness.yaml (``hub.project``) of the harness around the current directory.
-``--json`` prints what the hub answered. Standard library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Commands): :class:`Goals` is the
-gateway to the routes, :class:`GoalChange` the value object that turns the options of ``set`` into the goal to write.
-"""
+"""``evo-agents hub goal list|show|set|close``: the goals of a project."""
 
 from __future__ import annotations
 
@@ -36,8 +12,7 @@ from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectReso
 from evo_agents.hub.client import HubError
 from evo_agents.infra.text import one_line
 
-SHOWN_STATEMENT_CHARS = 60  # of a goal's statement in a row of list
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
+SHOWN_STATEMENT_CHARS = 60
 GOAL_KEYS = (
     "project",
     "code",
@@ -60,7 +35,7 @@ GOAL_KEYS = (
     "created_by",
     "created_at",
 )
-METRIC_OPTIONS = {  # the part of a metric each option sets
+METRIC_OPTIONS = {
     "metric": "key",
     "aggregate": "aggregate",
     "window_days": "window_days",
@@ -68,7 +43,7 @@ METRIC_OPTIONS = {  # the part of a metric each option sets
     "target": "target",
     "tenant": "tenant",
 }
-NEEDED = ("metric", "aggregate", "comparator", "target")  # the options a metric cannot go without
+NEEDED = ("metric", "aggregate", "comparator", "target")
 WRITTEN_FIELDS = (
     "statement",
     "metric",
@@ -94,7 +69,7 @@ GIVEN_FIELDS = (
     "rank",
     "owner",
     "status",
-)  # one field an option
+)
 CLEARED_FIELDS = (
     "deadline",
     "canvas",
@@ -102,14 +77,12 @@ CLEARED_FIELDS = (
     "opportunity",
     "srs_document",
     "srs_heading",
-)  # each with its --no-<field>
+)
 SHOWN_FIELDS = ("deadline", "canvas", "problem", "opportunity", "srs_document", "srs_heading", "rank", "owner")
-SHOWN_WHEN_SET = ("opportunity", "srs_document", "srs_heading")  # the lines of a goal of a problem stay as they were
+SHOWN_WHEN_SET = ("opportunity", "srs_document", "srs_heading")
 
 
 class Goals(ProjectResource):
-    """The goals of a project: GET and PUT /v1/projects/{p}/goals and the routes below it."""
-
     collection = "goals"
 
     def list(self, status: str | None = None) -> list[dict]:
@@ -119,7 +92,6 @@ class Goals(ProjectResource):
         return self.call("GET", ref, revision=revision)
 
     def find(self, ref: str) -> dict | None:
-        """The goal ``ref`` names; None when there is none."""
         try:
             return self.get(ref)
         except HubError as exc:
@@ -142,9 +114,6 @@ class Goals(ProjectResource):
 
 def status_text(goal: dict) -> str:
     return goal["status"] + (f" ({goal['close_reason']})" if goal.get("close_reason") else "")
-
-
-# Reading
 
 
 class GoalList(HubCommand):
@@ -213,18 +182,11 @@ class GoalShow(HubCommand):
         return Views(Text(*lines, "Revisions:"), Table(("REVISION", "WRITTEN (UTC)", "BY", "CHANGED"), rows))
 
 
-# Writing
-
-
 @dataclass(frozen=True)
 class GoalChange:
-    """What the options of ``goal set`` change on a goal (Value Object): checked alone with :meth:`conflict`, then
-    applied to the goal as the hub holds it with :meth:`body`. Raises UsageError for options that make no goal."""
-
     args: argparse.Namespace
 
     def conflict(self) -> str | None:
-        """Why options given together say two things; None when they do not."""
         args = self.args
         if any(getattr(args, f"no_{name}") and getattr(args, name) for name in CLEARED_FIELDS if name != "opportunity"):
             return "--no-deadline, --no-canvas and --no-problem each go without the option they clear"
@@ -237,7 +199,6 @@ class GoalChange:
         return None
 
     def metric(self, held: dict | None) -> dict | None:
-        """The metric the options make of ``held``, the goal's now if any."""
         given = {
             part: value for option, part in METRIC_OPTIONS.items() if (value := getattr(self.args, option)) is not None
         }
@@ -252,8 +213,6 @@ class GoalChange:
         return metric
 
     def body(self, held: dict) -> dict:
-        """The goal to write: ``held`` (its fields now, {} for a new goal) with the options given. A field left out of
-        the body is empty, or kept for its rank and owner."""
         args = self.args
         body = {name: held.get(name) for name in WRITTEN_FIELDS} | {"metric": self.metric(held.get("metric"))}
         body |= {name: getattr(args, name) for name in GIVEN_FIELDS if getattr(args, name) is not None}
@@ -263,11 +222,11 @@ class GoalChange:
             body["problem"] = None
         body |= {name: None for name in CLEARED_FIELDS if getattr(args, f"no_{name}")}
         if args.no_srs_document and args.srs_heading is None:
-            body["srs_heading"] = None  # a heading belongs to the document it is in
+            body["srs_heading"] = None
         if not body["statement"]:
             raise UsageError("a new goal needs --statement")
         if args.status is not None:
-            body["close_reason"] = None  # --status is active or paused: a closed goal opens again
+            body["close_reason"] = None
         body["status"] = body["status"] or goals.ACTIVE
         body["note"] = args.note
         return {name: value for name, value in body.items() if value is not None}

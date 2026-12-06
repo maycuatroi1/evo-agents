@@ -24,18 +24,15 @@ def _checks(schedule_id: int, limit: int):
 
 
 async def latest_checks(conn: AsyncConnection, schedule_id: int, limit: int) -> list:
-    """The latest ``limit`` checks of ``schedule_id``, newest first, with ``requested_login``."""
     return list((await conn.execute(_checks(schedule_id, limit))).all())
 
 
 async def check_row(conn: AsyncConnection, schedule_id: int, check_id: int):
-    """Check ``check_id`` of ``schedule_id`` as ``latest_checks`` reads it."""
     k = tables.release_checks
     return (await conn.execute(_checks(schedule_id, 1).where(k.c.id == check_id))).one()
 
 
 async def day_done(conn: AsyncConnection, schedule_id: int, day: date | None) -> bool:
-    """Whether the scheduled check of ``day`` is made: one that did not fail, or ERROR_TRIES that did."""
     k = tables.release_checks
     of_day = (k.c.schedule_id == schedule_id, k.c.trigger == "schedule", k.c.local_day == day)
     query = select(
@@ -47,6 +44,5 @@ async def day_done(conn: AsyncConnection, schedule_id: int, day: date | None) ->
 
 
 async def insert_check(conn: AsyncConnection, values: dict) -> int:
-    """Record a check of ``values``; its id."""
     k = tables.release_checks
     return (await conn.execute(insert(k).values(**values).returning(k.c.id))).scalar_one()

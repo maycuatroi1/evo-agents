@@ -8,7 +8,6 @@ RACE = "another save of the document took the same version number at the same mo
 
 
 def slug_prefix(plugin: str) -> str:
-    """What the slug of every document plugin ``plugin`` saves starts with."""
     return f"{plugin}-"
 
 

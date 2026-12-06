@@ -13,18 +13,6 @@ import { isActiveState, type Run } from "./queries";
 import { type PhaseTone, type TimelinePhase, timelineModel } from "./run-model";
 import { durationParts } from "./trace-model";
 
-/**
- * The kit's RunTimeline: a run's phases left to right, with the time spent between each and the next on the line that
- * joins them, so a slow phase shows at a glance. Under 768 px it stays one row, about a third as tall as a list: the
- * names in 12 px under the nodes, two lines at most, the time each took under its name, and no clock times (the trace
- * and Details have them). Done phases are `fg-muted` nodes on a
- * solid line; the current one pulses in `running` with a dashed line ahead and a gap that counts up; a run waiting for
- * an answer, or parked, is an `attention` node with its state and since when; a failed run stops on a `danger` node,
- * the phases after it skipped; only a run that is done ends on a `success` node. Times are local, in `code-small`, with
- * the full date and time zone in a tooltip. An ordered list, the current phase `aria-current="step"`, each phase's
- * status in words for screen readers.
- */
-
 const NODE: Record<PhaseTone, string> = {
   done: "border-muted-foreground bg-muted-foreground",
   current: "border-running bg-running text-running",
@@ -39,7 +27,6 @@ const NODE: Record<PhaseTone, string> = {
 
 const DASHED = "bg-[repeating-linear-gradient(90deg,var(--border-strong)_0_4px,transparent_4px_8px)]";
 
-/** "0s", "48s", "8m 7s", "20m", "1h 5m": the time a phase took. */
 export function useGap() {
   const t = useTranslations("runs.detail.timeline.gap");
   return (ms: number) => {
@@ -50,7 +37,6 @@ export function useGap() {
   };
 }
 
-/** A local time in `code-small`, its full date and time zone in a tooltip that keyboard focus opens too. */
 function PhaseTime({ at, prefix }: { at: string; prefix?: (time: string) => string }) {
   const format = useFormatter();
   const date = new Date(at);
@@ -138,7 +124,6 @@ function Phase({ phase, last, ended }: { phase: TimelinePhase; last: boolean; en
   );
 }
 
-/** `bare`: no card of its own, for the run at a glance on a phone, which holds it. */
 export function RunTimeline({ run, moves, bare = false }: { run: Run; moves: readonly RunMove[]; bare?: boolean }) {
   const t = useTranslations("runs.detail.timeline");
   const now = useNow(isActiveState(run.state));

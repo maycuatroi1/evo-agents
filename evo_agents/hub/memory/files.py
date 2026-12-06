@@ -1,7 +1,5 @@
-"""The memory files of Claude Code: what names and bodies a memory may have, the frontmatter that gives its type, the
-pointer lines of the index MEMORY.md, conflict copies, and reading a file without following a symlink or waiting on a
-FIFO. ``evo_agents.hub.memory.core`` syncs them with the hub, whose server applies the same checks to every write.
-"""
+"""The memory files of Claude Code: names, bodies, the frontmatter that gives a type, the index MEMORY.md, conflict
+copies, and reading a file without following a symlink. The hub's server applies the same checks to every write."""
 
 from __future__ import annotations
 
@@ -18,11 +16,11 @@ from evo_agents.hub.client import host_name
 from evo_agents.infra.files import write_atomic
 
 TYPES = ("user", "feedback", "project", "reference")
-SHARED_TYPES = frozenset({"project", "reference"})  # in a project, its members see these; their owner the others
+SHARED_TYPES = frozenset({"project", "reference"})
 PRIVATE_TYPE = "user"  # what a file without a readable type counts as: only its owner sees it
 INDEX = "MEMORY.md"
-MAX_BODY = 256 * 1024  # bytes of UTF-8 in one memory file
-MAX_NAME = 255  # bytes in a file name, as file systems allow
+MAX_BODY = 256 * 1024
+MAX_NAME = 255
 FILE_MODE = 0o600
 
 CONFLICT_COPY = re.compile(r"\.conflict-[A-Za-z0-9-]+\.md\Z")
@@ -31,7 +29,6 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def name_problem(name) -> str | None:
-    """Why ``name`` cannot name a memory file, or None. Shared with the server, which applies it to every write."""
     if not isinstance(name, str) or len(name) <= 3 or not name.endswith(".md"):
         return "a memory name is a file name ending in .md"
     try:
@@ -50,7 +47,6 @@ def name_problem(name) -> str | None:
 
 
 def body_problem(text) -> str | None:
-    """Why ``text`` cannot be the content of a memory, or None."""
     if not isinstance(text, str):
         return "a memory is text"
     try:
@@ -65,7 +61,6 @@ def body_problem(text) -> str | None:
 
 
 def frontmatter(text: str) -> dict:
-    """The YAML block a memory file opens with; empty when it has none or it cannot be read."""
     found = FRONTMATTER.match(text)
     if found is None or found.group(1) is None:
         return {}
@@ -77,7 +72,6 @@ def frontmatter(text: str) -> dict:
 
 
 def memory_type(text: str) -> str:
-    """metadata.type of the frontmatter, else type, else ``user``: a memory nobody typed stays its owner's."""
     data = frontmatter(text)
     metadata = data.get("metadata")
     for value in (metadata.get("type") if isinstance(metadata, dict) else None, data.get("type")):
@@ -91,7 +85,6 @@ def _one_line(value) -> str:
 
 
 def pointer_line(name: str, text: str) -> str:
-    """The MEMORY.md line pointing at memory file ``name``, as Claude Code writes them."""
     data = frontmatter(text)
     title = (_one_line(data.get("name")) or name[:-3]).replace("[", "(").replace("]", ")")
     target = f"<{name}>" if re.search(r"[\s()<>]", name) else name
@@ -100,14 +93,11 @@ def pointer_line(name: str, text: str) -> str:
 
 
 def points_at(index: str, name: str) -> bool:
-    """Whether MEMORY.md text ``index`` holds a link to memory file ``name``, in any spelling Claude Code writes."""
     targets = {name, f"./{name}", f"<{name}>", f"<./{name}>", quote(name), f"./{quote(name)}"}
     return any(f"]({target})" in index for target in targets)
 
 
 def add_pointers(directory: Path, files: Mapping[str, str]) -> list[str]:
-    """Append to ``directory``/MEMORY.md a pointer line for each of ``files`` (name to text) it does not point at
-    yet, creating it if needed. Every line already there stays as it is. The names a line was added for."""
     index = directory / INDEX
     try:
         raw = index.read_bytes()
@@ -126,8 +116,6 @@ def add_pointers(directory: Path, files: Mapping[str, str]) -> list[str]:
 
 
 def drop_pointers(directory: Path, names: Iterable[str]) -> list[str]:
-    """Remove from ``directory``/MEMORY.md each list line that links to one of ``names``. Every other line stays byte
-    for byte. The names a line was removed for."""
     index = directory / INDEX
     try:
         raw = index.read_bytes()
@@ -148,7 +136,6 @@ def drop_pointers(directory: Path, names: Iterable[str]) -> list[str]:
 
 
 def file_mode(path: Path) -> int:
-    """The permission bits of ``path``, without following a symlink; FILE_MODE when nothing is there."""
     try:
         return stat.S_IMODE(os.stat(path, follow_symlinks=False).st_mode)
     except FileNotFoundError:
@@ -156,12 +143,10 @@ def file_mode(path: Path) -> int:
 
 
 def host_tag(host: str | None = None) -> str:
-    """This machine's name as a conflict copy carries it: letters, digits and ``-`` only."""
     return re.sub(r"[^A-Za-z0-9]+", "-", host or host_name()).strip("-")[:40] or "host"
 
 
 def conflict_path(path: Path, host: str) -> Path:
-    """``<name>.conflict-<host>.md`` next to ``path``, numbered when that is taken."""
     stem = path.name[:-3]
     number = 1
     while True:
@@ -175,12 +160,10 @@ def conflict_path(path: Path, host: str) -> Path:
 
 
 class LeftAlone(Exception):
-    """A file the sync does not read or replace; ``str`` says why."""
+    pass
 
 
 def read_regular(path: Path, limit: int = MAX_BODY) -> bytes | None:
-    """The bytes of regular file ``path``, at most ``limit`` + 1 of them; None when nothing is there. A symlink is
-    never followed and a FIFO never waited on."""
     nofollow = getattr(os, "O_NOFOLLOW", 0)
     if not nofollow and os.path.islink(path):
         raise LeftAlone("a symlink")
@@ -197,7 +180,6 @@ def read_regular(path: Path, limit: int = MAX_BODY) -> bytes | None:
 
 
 def read_memory(path: Path) -> bytes | None:
-    """``read_regular`` for a memory file, which is at most MAX_BODY bytes: a larger one is never cut short."""
     data = read_regular(path)
     if data is not None and len(data) > MAX_BODY:
         raise LeftAlone(f"larger than {MAX_BODY // 1024} KiB")

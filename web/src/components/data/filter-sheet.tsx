@@ -20,28 +20,21 @@ import { cn } from "@/lib/utils";
 
 const InFilterSheet = createContext(false);
 
-/** Whether a filter renders in the phone's filter sheet, where each group shows its label above its choices. */
 export function useInFilterSheet(): boolean {
   return useContext(InFilterSheet);
 }
 
-/** The filters as a form, applied when it is submitted (the admin lists) rather than as each one changes. */
 export type FilterSheetForm = {
-  /** The search landmark's name. */
   label: string;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  /** Changes when the filters in the URL change, so the fields show them again (Back, Clear filters). */
   resetKey?: string;
   testId?: string;
 };
 
 type FilterSheetProps = {
-  /** How many filters are in force: the button reads "Filters (2)" and shows as pressed. */
   active: number;
-  /** What the list holds now ("3 runs match"), said again in the sheet as it changes. */
   summary?: ReactNode;
   onClear: () => void;
-  /** Held by the caller, to close the sheet once a form applied; the sheet holds it otherwise. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   form?: FilterSheetForm;
@@ -49,13 +42,6 @@ type FilterSheetProps = {
   children: ReactNode;
 };
 
-/**
- * The kit's filters on a phone: one "Filters (n)" button in the toolbar, 44 px, that opens a sheet from the bottom with
- * every filter group, its label above its choices, and a foot with Clear filters and the way back to the list. Chips
- * apply as they are pressed, so the foot's button only shows the results; a form (`form`) applies when Filter is
- * pressed and then closes. The sheet is a dialog named "Filters": Esc, the close button or a tap outside close it, and
- * focus goes back to the button.
- */
 export function FilterSheet({ active, summary, onClear, open, onOpenChange, form, testId, children }: FilterSheetProps) {
   const t = useTranslations("table.filters");
   const tAdmin = useTranslations("admin.filters");
@@ -155,20 +141,12 @@ export function FilterSheet({ active, summary, onClear, open, onOpenChange, form
   );
 }
 
-/**
- * The filters of a list's toolbar (`DataToolbar`): inline from 768 px, as they always were; under it, the "Filters (n)"
- * button and its sheet (`FilterSheet`), so the toolbar keeps to one row and the list starts in the first screen.
- */
 export function ToolbarFilters(props: Omit<FilterSheetProps, "form" | "open" | "onOpenChange">) {
   const phone = useIsMobile();
   if (!phone) return <>{props.children}</>;
   return <FilterSheet {...props} />;
 }
 
-/**
- * A select or field among a toolbar's filters: its label for screen readers only inline, where the control's value
- * says what it is ("All projects"), and above it in the phone's sheet.
- */
 export function ToolbarField({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();
   const inSheet = useInFilterSheet();

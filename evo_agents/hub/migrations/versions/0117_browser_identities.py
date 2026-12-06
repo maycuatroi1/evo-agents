@@ -1,25 +1,4 @@
-"""Browser identities: browser_identities.
-
-Revision ID: 0117
-Revises: 0116
-Create Date: 2026-10-22
-
-The names below are copies of ``evo_agents.hub.tables_browser``, ``evo_agents.hub.credentials.SECRET_NAME`` and
-``evo_agents.hub.server.browser_profiles`` as of this revision, never imports, so a later change to them takes a new
-revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-A browser identity is a Chromium profile kept logged in to some sites (plan agent-browser, criterion a2). A member
-owns it (owner_kind member, owner_id that member) or the project does (owner_kind project, owner_id null); its name,
-of the form of a secret's, is unique among the live identities of its owner in the project (two partial unique
-indexes). It lists 1 to MAX_DOMAINS domains, the worker that holds it, its status (active, needs_login, disabled) and
-the run holding it. version counts the profiles saved, 0 before the first: the current one is a sealed blob of kind
-browser-profile with its data key sealed under EVO_HUB_SECRETS_KEY, and the one before it the previous_* columns.
-Each set of five columns is there whole or not at all; a live identity has its current one exactly from version 1 on,
-and a deleted one has neither (its keys are gone, its blobs recorded for deletion).
-
-Going back drops the table: the identities are lost, and the blobs of their profiles are recorded in blob_deletions,
-for the collection of unreferenced blobs to delete them from the bucket.
-"""
+"""Browser identities: browser_identities."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -67,7 +46,6 @@ def _version(prefix: str) -> list[sa.Column]:
 
 
 def _whole(prefix: str):
-    """The five columns of one version, all set or all null, a set hash in hex and a set size positive."""
     first = col(f"{prefix}sha256").is_(None)
     return sa.and_(
         *(first == col(f"{prefix}{name}").is_(None) for name in VERSION_COLUMNS[1:]),

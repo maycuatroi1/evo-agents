@@ -15,7 +15,6 @@ import { cn } from "@/lib/utils";
 
 import { CopyButton, KindBadge, LabelBadge } from "./badges";
 
-/** kg_node's edge reads stop at this many edges; a node with that many may have more. */
 const EDGES_READ = 400;
 const SHOWN_PROPS = new Set(["source", "uri"]);
 const WEAK = new Set(["resolved", "proposed"]);
@@ -47,7 +46,6 @@ function propText(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** Label, source, uri, status and the other properties of the node. */
 export function NodeFacts({ node, evidence }: { node: KgNode; evidence: Evidence[] }) {
   const t = useTranslations("kg.node");
   const format = useFormatter();
@@ -118,7 +116,6 @@ export function NodeFacts({ node, evidence }: { node: KgNode; evidence: Evidence
   );
 }
 
-/** Where the node comes from: the items, revisions and spans it was read from. */
 export function NodeEvidence({ project, node, evidence }: { project: string; node: KgNode; evidence: Evidence[] }) {
   const t = useTranslations("kg.evidence");
   return (
@@ -160,7 +157,6 @@ export function NodeEvidence({ project, node, evidence }: { project: string; nod
   );
 }
 
-/** Every visible neighbour of the node, grouped by edge type and direction, with a filter by group. */
 export function NodeRelations({ project, detail }: { project: string; detail: NodeDetail }) {
   const t = useTranslations("kg.relations");
   const tn = useTranslations("kg.neighbours");

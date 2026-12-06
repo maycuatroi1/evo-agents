@@ -1,23 +1,4 @@
-"""Initial hub schema: access, projects, memories, plans, skills, knowledge graph ingests and audit.
-
-Revision ID: 0001
-Revises:
-Create Date: 2026-10-04
-
-Access: users (GitHub logins), tokens (machine tokens and web sessions, kept only as a hex SHA-256), projects
-with the repos and sinks registered from their knowledge.yaml, and grants (a role and a maximum level per
-user and project). Content: memories and plans with integer revisions and a history that is only appended
-to, skills whose versions point at a bundle in the blob store (metadata and key only, never the bytes), and
-kg_ingests for the run logs pushed to a project. audit says who did what to which target, never the content.
-
-A label is jsonb ``{level, location, integrity, projects}`` by the names the project declares. Deletion
-rules: rows that only describe their parent (a project's repos, sinks and grants, a user's tokens, an
-object's revisions or versions) go with it; content RESTRICTs the deletion of its project, so removing a
-project is a deliberate purge; actor columns and audit RESTRICT the deletion of a user or token, so history
-keeps its author. Revisions, skill versions and audit rows are never updated.
-
-The statements go through SQLAlchemy's text(): no percent signs, and no colon directly before a word.
-"""
+"""Initial hub schema: access, projects, memories, plans, skills, knowledge graph ingests and audit."""
 
 from alembic import op
 
@@ -27,10 +8,10 @@ branch_labels = None
 depends_on = None
 
 HEX_SHA256 = "'^[0-9a-f]{64}$'"
-PREFIXED_SHA256 = "'^sha256:[0-9a-f]{64}$'"  # the kg/1 form of a digest
+PREFIXED_SHA256 = "'^sha256:[0-9a-f]{64}$'"
 MEMORY_TYPES = "('user', 'feedback', 'project', 'reference')"
 LABEL = "jsonb NOT NULL CHECK (jsonb_typeof(label) = 'object')"
-BLOB_LIMIT = 10 * 1024 * 1024  # a skill bundle is at most 10 MiB
+BLOB_LIMIT = 10 * 1024 * 1024
 
 UPGRADE = (
     """
@@ -89,7 +70,6 @@ UPGRADE = (
         PRIMARY KEY (project_id, sink_id)
     )
     """,
-    # The hub sink's clearance bounds what may be pushed to the project, so a project has at most one.
     "CREATE UNIQUE INDEX project_sinks_one_hub_key ON project_sinks (project_id) WHERE kind = 'hub'",
     """
     CREATE TABLE grants (
@@ -123,8 +103,6 @@ UPGRADE = (
         CHECK ((scope = 'project') = (project_id IS NOT NULL))
     )
     """,
-    # Who sees a memory decides its identity: project and reference memories of a project are shared by its
-    # members; user and feedback memories, and every personal memory, are their owner's alone.
     """
     CREATE UNIQUE INDEX memories_shared_key ON memories (project_id, location, name)
         WHERE scope = 'project' AND type IN ('project', 'reference')
@@ -135,7 +113,7 @@ UPGRADE = (
     """,
     "CREATE UNIQUE INDEX memories_personal_key ON memories (owner_id, location, name) WHERE scope = 'personal'",
     "CREATE INDEX memories_search_idx ON memories USING gin (search)",
-    "CREATE INDEX memories_updated_idx ON memories (updated_at, id)",  # the cursor of change listings
+    "CREATE INDEX memories_updated_idx ON memories (updated_at, id)",
     f"""
     CREATE TABLE memory_revisions (
         memory_id bigint NOT NULL REFERENCES memories (id) ON DELETE CASCADE,

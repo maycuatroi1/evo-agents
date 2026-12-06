@@ -37,20 +37,14 @@ STEADY_GAP = timedelta(seconds=runs.STEADY_GAP_SECONDS)
 
 
 def beating(w):
-    """Whether worker ``w`` (the workers table or an alias of it) sends heartbeats now: its last one came at most
-    STEADY_GAP ago."""
     return w.c.last_heartbeat_at >= func.now() - STEADY_GAP
 
 
 def steady(w):
-    """Whether worker ``w`` is steady now: it sends heartbeats, and has sent them for STEADY with none late. NULL
-    (not steady) before its first heartbeat."""
     return and_(beating(w), w.c.steady_since <= func.now() - STEADY)
 
 
 def lost_here(worker_id):
-    """Whether the run before a run (``parent_run_id``) was lost on worker ``worker_id``, a column or a value; not one
-    the hub ended lost because its remote could not be reached, which was the remote's."""
     r, parent = tables.runs, tables.runs.alias("lost_parent")
     return exists().where(
         parent.c.id == r.c.parent_run_id,
@@ -61,16 +55,11 @@ def lost_here(worker_id):
 
 
 def chat_session(r):
-    """The id of the first run of the session of chat run ``r`` (the runs table or an alias of it), which its branch
-    chat/<id> names (``chat_runs.session_of``); NULL for a run of another kind."""
     first = cast(func.substring(r.c.branch, chat_runs.SESSION_PATTERN), BigInteger)
     return case((r.c.kind == "chat", first), else_=None)
 
 
 def _session_columns(r) -> list:
-    """The fields of Run of a chat run's session: its first run, the run's turn in it, its turns so far and its title;
-    NULL for a run of another kind. Each turn of a session has the session's branch and an id from its first run's on,
-    so the turns are counted from there along the primary key, never over the project's runs."""
     turn, first = tables.runs.alias("session_turn"), tables.runs.alias("session_first")
     session = chat_session(r)
     of_session = and_(turn.c.id >= session, turn.c.kind == "chat", turn.c.branch == r.c.branch)
@@ -86,17 +75,12 @@ def _session_columns(r) -> list:
 
 
 def _follow_up_column(r):
-    """The latest follow-up of run ``r`` (``follow_ups``), found by runs_follow_up_idx."""
     later = tables.runs.alias("follow_up")
     latest = select(func.max(later.c.id)).where(later.c.resume_of_run_id == r.c.id, later.c.follow_up.is_not(None))
     return latest.scalar_subquery().label("follow_up_run_id")
 
 
 def run_select():
-    """The fields of Run, each column labelled as its field: a run with the name of its project, the login of its
-    owner, the name of the worker that claimed it, the handle of its agent profile, the login of its principal and its
-    autonomy snapshot, and a chat run's session (``_session_columns``); and for a queued attempt after a run lost on a worker that is not steady, that worker, as
-    ``steady_wait_*`` (``runs_of`` makes the field of them)."""
     r, p, u, w, ap = tables.runs, tables.projects, tables.users, tables.workers, tables.agent_profiles
     parent, lost_on = tables.runs.alias("lost_parent"), tables.workers.alias("lost_on")
     principal = tables.users.alias("principal")
@@ -210,7 +194,6 @@ def runs_of(rows) -> list[Run]:
 
 
 async def with_overlap(conn: AsyncConnection, views: list[Run]) -> list[Run]:
-    """``views`` with Run.overlap_wait set on the queued step runs that wait for another run of their plan."""
     from evo_agents.hub.server.runs.service import overlap
 
     queued = [view.id for view in views if view.state == "queued" and view.kind == "step"]
@@ -221,8 +204,7 @@ async def with_overlap(conn: AsyncConnection, views: list[Run]) -> list[Run]:
 
 
 async def with_networks(conn: AsyncConnection, views: list[Run]) -> list[Run]:
-    """``views`` with Run.network_wait set on the queued runs that need networks (``runs.service.networks``)."""
-    from evo_agents.hub.server.runs.service import networks as run_networks  # it reads the pools, which read runs
+    from evo_agents.hub.server.runs.service import networks as run_networks
 
     for view in views:
         if view.state == "queued" and run_networks.names_of(view.selector):
@@ -232,7 +214,6 @@ async def with_networks(conn: AsyncConnection, views: list[Run]) -> list[Run]:
 
 
 async def with_spend(conn: AsyncConnection, views: list[Run]) -> list[Run]:
-    """``views`` with Run.spend set from the hub's ledger of their usage reports (``spend_store``)."""
     found = await spend_store.spend_of(conn, [view.id for view in views])
     for view in views:
         summary = found.get(view.id)
@@ -253,9 +234,6 @@ async def run_view(conn: AsyncConnection, run_id: int) -> Run:
 
 @dataclass
 class Activity:
-    """The active runs of a plan: those of its steps by step key, its plan run, and a trace of a system that runs the
-    plan (``plan_systems``) while one of its runs is active."""
-
     steps: dict[str, ActiveRun]
     plan_run: ActiveRun | None
     trace: PlanTrace | None = None
@@ -270,8 +248,7 @@ async def plan_activity(conn: AsyncConnection, project_id: int, plan_id: str) ->
             r.c.project_id == project_id,
             r.c.plan_id == plan_id,
             r.c.state.in_(runs.ACTIVE_STATES),
-            r.c.kind.not_in(("author", "local")),  # an author run writes what the plan says, never a step's progress;
-            # a local run holds no step: the person's session works on it, which no dispatch waits for
+            r.c.kind.not_in(("author", "local")),
         )
         .order_by(r.c.id)
     )
@@ -287,20 +264,14 @@ async def plan_activity(conn: AsyncConnection, project_id: int, plan_id: str) ->
 
 
 async def plan_trace(conn: AsyncConnection, project_id: int, plan_id: str) -> PlanTrace | None:
-    """The trace a system dispatch of the plan opened that has a run active, with its latest active run; None when
-    every run of every such trace has ended (``system_traces.plan_traces``). A chat run has no plan, so
-    ``plan_activity``'s runs never show it."""
     return (await system_traces.plan_traces(conn, project_id, plan_id)).get(plan_id)
 
 
 def plan_lock_key(project_id: int, plan_id: str) -> str:
-    """The text whose hash names the advisory lock a dispatch of a plan's steps or of its plan run takes."""
     return f"evo-runs:{project_id}:{plan_id}"
 
 
 async def lock_plan(conn: AsyncConnection, project_id: int, plan_id: str) -> None:
-    """Take the plan's dispatch lock until the caller's transaction ends: a dispatch of its steps and one of its plan
-    run then each see the other's run, never both none."""
     key = func.hashtextextended(plan_lock_key(project_id, plan_id), 0)
     await conn.execute(select(func.pg_advisory_xact_lock(key)))
 
@@ -320,8 +291,6 @@ def plan_busy(plan_id: str, active: ActiveRun) -> str:
 
 
 def cancel_first(active: ActiveRun) -> str:
-    """How a member goes on past the active run ``active`` of a plan: cancel it, as its dispatcher or an admin of the
-    project may (``controls.controlled_run``), then dispatch again once it has ended."""
     stops = "its worker stops it, " if active.state in runs.HELD_STATES else ""
     return (
         f"cancel it first with `evo-agents hub run cancel {active.id}` (its dispatcher or an admin of the project may), "
@@ -337,7 +306,6 @@ def trace_busy(plan_id: str, trace: PlanTrace) -> str:
 
 
 async def step_readiness(engine, user: Principal, project: str, plan_id: str, sink: str | None) -> ReadySteps:
-    """Every step of the plan with whether it may be dispatched now, and why not."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         plan_service.reader(access)
@@ -381,12 +349,10 @@ async def step_readiness(engine, user: Principal, project: str, plan_id: str, si
 
 _PLANS_OF = select(tables.plans.c.plan_id, tables.plans.c.label).where(
     tables.plans.c.project_id == bindparam("project_id")
-)  # built once: every read of runs or decisions runs it
+)
 
 
 async def visible_plans(conn: AsyncConnection, access: ProjectAccess, sink: str | None) -> list[str]:
-    """The plans of the project whose runs the caller may read: those it may read through ``sink`` (the project's
-    hub sink when None), by the plan's label. A run of a plan no longer on the hub is shown to nobody."""
     plan_service.reader(access)
     through = plan_service.read_sink(access, sink)
     rows = await conn.execute(_PLANS_OF, {"project_id": access.project_id})
@@ -394,34 +360,18 @@ async def visible_plans(conn: AsyncConnection, access: ProjectAccess, sink: str 
 
 
 def agent_reads(user: Principal, kind: str | None) -> bool:
-    """Whether the agent of a run (``user.scope``) may read a run of ``kind`` its owner may read. What the agent reads
-    lands in its run's events and in what it writes, which others read: so never a replay run, whose task is of the
-    holdout split that changes are measured on, nor a probe run, whose task and verify measure a change, nor an evolve
-    run, whose tasks' verify measure its candidates, and a local run, its member's alone, only for the Reviewer (a review
-    run), which reads the local sessions of the charter's owner. Anyone else reads as the owner does."""
     if user.scope is None:
         return True
     return kind not in ("replay", "probe", "evolve") and (kind != "local" or user.scope.kind == "review")
 
 
 def agent_reads_chats(user: Principal) -> bool:
-    """Whether the agent of a run (``user.scope``) searches the group chats its owner is in. Only the Reviewer (a review
-    run) does: it reads what the charter's owner, its run's owner, reads, through the sink as the owner would. What it
-    reads of a chat can still land in its run's events and in its findings, which readers who are not in the chat read:
-    a debt kept so the Reviewer reads the whole history. No other agent does: a chat run's reply would carry one chat's
-    words into another, and the Builder, the Judge, a replay run and a history run need none. Anyone else reads as the
-    owner does."""
     return user.scope is None or user.scope.kind == "review"
 
 
 async def readable_run(
     conn: AsyncConnection, user: Principal, project: str, run_id: int, sink: str | None
 ) -> ProjectAccess:
-    """The caller's access to ``project`` when it may read run ``run_id`` of it: a grant on the project (404 without,
-    403 for a hub admin without one) and the run's plan visible to it (404 otherwise, as for no run). A review run,
-    which has no plan, reads as what it reads: the project, through the project's default label; so does an author run
-    of a new plan. A local run is private to the member whose session it is: for anyone else it reads as no run. The
-    agent of a run reads none of what ``agent_reads`` keeps from it."""
     access = await project_access(conn, user, project)
     plan_service.reader(access)
     r = tables.runs
@@ -433,7 +383,7 @@ async def readable_run(
         visible = False
     elif row is not None and row.kind == "local":
         visible = row.dispatched_by == user.user_id
-    elif row is not None and row.plan_id is None:  # a review run, or an author run of a new plan
+    elif row is not None and row.plan_id is None:
         visible = sees_unplanned(access, sink)
     else:
         visible = row is not None and row.plan_id in await visible_plans(conn, access, sink)
@@ -443,12 +393,10 @@ async def readable_run(
 
 
 def sees_unplanned(access: ProjectAccess, sink: str | None) -> bool:
-    """Whether the caller reads the runs of the project on no plan: through ``sink``, the project's default label."""
     return plan_service.sees(access, access.rules.default_label, sink)
 
 
 async def current_plan(conn: AsyncConnection, project_id: int, plan_id: str):
-    """(body, revision) of the plan as the hub holds it now; None when it is not on the hub."""
     plans = tables.plans
     query = select(plans.c.body, plans.c.revision).where(plans.c.project_id == project_id, plans.c.plan_id == plan_id)
     return (await conn.execute(query)).one_or_none()

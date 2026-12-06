@@ -11,8 +11,6 @@ import { cn } from "@/lib/utils";
 import { ChatAvatar } from "./chat-avatar";
 import { WorkLine } from "./work-look";
 
-// The browser's clock to the minute, for "today" and "this week" in the rows: null on the server and while the page
-// hydrates (the rows say the date then, as both renders agree), then a reading a minute. One timer serves every row.
 let minute = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<() => void>();
@@ -38,7 +36,6 @@ function subscribe(listener: () => void): () => void {
 const reading = () => minute || (minute = Date.now());
 const none = () => null;
 
-/** The browser's clock, read once a minute; null on the server and during hydration. */
 export function useMinuteClock(): number | null {
   return useSyncExternalStore(subscribe, reading, none);
 }
@@ -50,8 +47,6 @@ const TIME_STYLE: Record<ListTime, DateTimeFormatOptions> = {
   year: { year: "numeric", month: "short", day: "numeric" },
 };
 
-/** "Author: text" of a chat's last message: the visitor as You, an agent by name, a person by login; the members the
- * text mentions without their `@`. */
 function useLastLine() {
   const t = useTranslations("chats.list");
   return (last: ChatLastMessage | null, me: string | null, marks: readonly MentionMark[]): string => {
@@ -61,12 +56,6 @@ function useLastLine() {
   };
 }
 
-/**
- * A chat's row in the list (web/DESIGN.md, Chats): its face, its name (a direct chat's agent's), when its last message
- * came (the time today, the weekday this week, else the date), and that message as "Author: text", or that it is hidden
- * from the visitor; a work chat's says its work's state, with its dot, and what it waits for (`WorkLine`). A work chat is named by its work's title. Unread: the name and the line in bold and the count of messages of others not read yet. The link's
- * name is the chat's name with that count; the last message describes it.
- */
 export function ChatRow({ chat, active, me }: { chat: ChatSummary; active: boolean; me: string | null }) {
   const t = useTranslations("chats.list");
   const format = useFormatter();

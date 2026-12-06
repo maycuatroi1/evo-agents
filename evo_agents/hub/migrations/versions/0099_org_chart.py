@@ -1,26 +1,4 @@
-"""The org chart: org_units, org_seats and autonomy_ceilings.
-
-Revision ID: 0099
-Revises: 0098
-Create Date: 2026-10-22
-
-The names below are copies of ``evo_agents.hub.org`` and ``evo_agents.hub.tables_org`` as of this revision, never
-imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core
-expressions.
-
-org_units is a tree with one root (plan org-chart, criterion a1): the root alone has no parent and is of kind org, which
-a unique index keeps to one row; a team or a cohort has a parent; only a cohort has an end date. org_seats holds the
-seats of people and agent profiles: exactly one of the two, role agent exactly for a profile, which always has a
-sponsor and is primary; an intern's seat reports to a seat; a person holds at most one live primary seat and a
-profile at most one live seat (two unique indexes). autonomy_ceilings holds the revisions of the ceiling of a unit or
-a seat, A0 to A5. That the tree has no cycle, that reports_to names a live seat of another person and who may write
-what are the service's (``evo_agents.hub.server.org_store``), under one lock.
-
-The revision writes the root (slug root, kind org) with a ceiling of A5, and a primary seat of role member at the root
-for every user there is, so the hub reads as before: every effective ceiling is A5.
-
-Going back drops the three tables; the chart is lost.
-"""
+"""The org chart: org_units, org_seats and autonomy_ceilings."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -168,7 +146,6 @@ def _ceilings() -> None:
 
 
 def _seed() -> None:
-    """The root with its ceiling of A5, and a primary member seat at the root for every user."""
     units = sa.table("org_units", col("id"), col("parent_id"), col("slug"), col("name"), col("kind"))
     ceilings = sa.table("autonomy_ceilings", col("scope"), col("scope_id"), col("revision"), col("level"), col("note"))
     seats = sa.table("org_seats", col("unit_id"), col("user_id"), col("role"), col("is_primary"))

@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -121,17 +120,14 @@ describe("AuthorRunDialog", () => {
     const dialog = screen.getByRole("dialog", { name: "Plan mới" });
     expect(dialog).toHaveAttribute("data-mode", "new");
     expect(within(dialog).getByTestId("author-run-runtime")).toHaveTextContent("Claude Code");
-    // No worker is picked: the agent's own pool takes the run.
     expect(within(dialog).queryByTestId("author-run-worker")).toBeNull();
     expect(within(dialog).queryByTestId("author-run-worker-select")).toBeNull();
 
-    // A blank request is refused here, with the reason next to the field.
     await user.click(within(dialog).getByTestId("author-run-submit"));
     expect(within(dialog).getByTestId("author-run-request-problem")).toHaveTextContent("Hãy nói plan cần đạt được gì trước.");
     expect(api.seen.some((request) => request.method === "POST" && request.url.endsWith("/author-runs"))).toBe(false);
 
     await user.type(within(dialog).getByTestId("author-run-request"), "Let members write plans from the web.");
-    // The models the worker lists for Claude Code are offered in the model dropdown.
     const model = within(dialog).getByTestId("plan-run-model-select");
     await waitFor(() => expect(within(model).getByRole("option", { name: "opus" })).toBeInTheDocument());
     await user.selectOptions(model, within(model).getByRole("option", { name: "opus" }));

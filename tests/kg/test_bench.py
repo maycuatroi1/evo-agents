@@ -1,5 +1,3 @@
-"""`kg bench`: four small sets made here, three small repos made here, nothing downloaded (docs/kg-bench.md)."""
-
 import gc
 import json
 import os
@@ -19,9 +17,9 @@ from evo_agents.kg.sync import sync_project
 from tests.kg.projects import commit, git, make_project, write
 
 FIXTURE = Path(__file__).parent / "fixtures" / "eval" / "demo.jsonl"
-TUNE_REPO, HOLDOUT_REPO, TEST_REPO = "acme/r0", "acme/r7", "acme/r4"  # their parts by the hash of the name
+TUNE_REPO, HOLDOUT_REPO, TEST_REPO = "acme/r0", "acme/r7", "acme/r4"
 Usage = namedtuple("Usage", "total used free")
-ROOMY = Usage(4000 * graphs.GB, 0, 2000 * graphs.GB)  # a disk the reserve never stops, whatever this machine has
+ROOMY = Usage(4000 * graphs.GB, 0, 2000 * graphs.GB)
 
 WIDGETS = '''"""Widgets and their config."""
 
@@ -45,7 +43,7 @@ ISSUE = "parse_config crashes on a config text with an empty line: the settings 
 
 def test_parts_come_from_the_repo_name_and_no_locbench_repo_is_in_tune(monkeypatch):
     assert [tasks.repo_split(r) for r in (TUNE_REPO, HOLDOUT_REPO, TEST_REPO)] == ["tune", "holdout", "test"]
-    assert tasks.repo_split("ACME/R0 ") == "tune"  # the name, lowercased: the same in every set and machine
+    assert tasks.repo_split("ACME/R0 ") == "tune"
     assert all(tasks.repo_split(name) != "tune" for name in LOCBENCH_REPOS)
     assert len(LOCBENCH_REPOS) == 165
     monkeypatch.setattr(tasks, "LOCBENCH_REPOS", frozenset({TUNE_REPO}))
@@ -80,7 +78,7 @@ diff --git a/pkg/new.py b/pkg/new.py
 def test_a_commit_time_with_an_offset_no_clock_has_is_read_in_utc():
     from evo_agents.kg.connectors.gitcli import iso_time
 
-    assert iso_time("2011-09-08T02:38:50+518:00\n") == "2011-08-17T12:38:50Z"  # a real commit of psf/requests
+    assert iso_time("2011-09-08T02:38:50+518:00\n") == "2011-08-17T12:38:50Z"
     assert iso_time("2011-09-08T02:38:50-05:30") == "2011-09-08T02:38:50-05:30"
 
 
@@ -109,9 +107,6 @@ def test_a_sample_takes_a_share_of_every_repo_and_the_same_seed_the_same_tasks()
     assert tasks.sample(pool, 500, seed=7) == pool
 
 
-# -- four small sets on three small repos --------------------------------------------------------------------------
-
-
 def _jsonl(path: Path, rows: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
@@ -119,7 +114,6 @@ def _jsonl(path: Path, rows: list[dict]) -> None:
 
 @pytest.fixture
 def bench(tmp_path, monkeypatch, kg_env):
-    """Three repos of one commit each, the four sets about them in a mirror, and the cache: (cache, mirror, shas)."""
     monkeypatch.setattr(graphs, "disk_usage", lambda path: ROOMY)
     src = tmp_path / "src"
     shas = {}
@@ -156,7 +150,6 @@ def bench(tmp_path, monkeypatch, kg_env):
     _jsonl(
         mirror / "t/cb/cb.jsonl",
         [
-            # acme__r0-1 is SWE-Explore's too: kept there, left out here
             {
                 "instance_id": f"cb-{i}",
                 "original_inst_id": f"{r.replace('/', '__')}-{i}",
@@ -217,7 +210,7 @@ def bench(tmp_path, monkeypatch, kg_env):
                 "Loc": {"(None, 'parse_config', 4)": {"mod": [8, 9], "add": []}},
             },
             {"path": "extra.py", "status": "added", "Loc": {}},
-            {"path": "README.md", "status": "modified", "Loc": [2]},  # a few real rows give the lines alone
+            {"path": "README.md", "status": "modified", "Loc": [2]},
         ],
     }
     _jsonl(
@@ -259,7 +252,7 @@ def test_fetch_pins_each_file_and_keeps_an_instance_two_sets_share_once(bench, c
     assert q.text == ISSUE and q.lines == ((None, "widgets.py", 4, 10),) and q.files == ((None, "widgets.py"),)
 
     (loc,), _ = tasks.load_tasks(cache, datasets.LOCBENCH)
-    assert loc.nodes == ("widgets.py::parse_config",) and loc.lines == (("widgets.py", 8, 8),)  # inserted after 8
+    assert loc.nodes == ("widgets.py::parse_config",) and loc.lines == (("widgets.py", 8, 8),)
     assert loc.as_question().nodes == ("symbol:repo:widgets.py::parse_config",)
     (mu,), _ = tasks.load_tasks(cache, datasets.MULOCBENCH)
     assert mu.files == ("widgets.py", "README.md") and mu.commit == shas[TUNE_REPO]
@@ -276,7 +269,7 @@ def test_run_builds_each_graph_once_apart_from_the_hub_and_writes_a_summary(benc
 
     out = tmp_path / "results" / "run.json"
     assert main(["kg", "bench", "run", *argv, "--out", str(out)]) == 0
-    assert os.environ["EVO_KG_HOME"] == str(kg_env) and not kg_env.exists()  # the hub's kg home: never touched
+    assert os.environ["EVO_KG_HOME"] == str(kg_env) and not kg_env.exists()
     summary = compare.load_summary(out)
     assert summary["evo_ak"]["version"] and summary["extractor"] == graphs.extractor()
     assert summary["settings"]["seed"] == 0 and summary["settings"]["sealed"] is False
@@ -291,16 +284,15 @@ def test_run_builds_each_graph_once_apart_from_the_hub_and_writes_a_summary(benc
     }
     assert all("test" not in n["parts"] for n in benches.values())
     assert benches["contextbench"]["parts"]["holdout"]["n"] == 1 and benches["contextbench"]["deduped"] == 1
-    assert benches["locbench"]["parts"]["tune"]["n"] == 0  # its one repo is never in tune
+    assert benches["locbench"]["parts"]["tune"]["n"] == 0
     assert benches["mulocbench"]["parts"]["tune"]["n"] == 1
-    # two graphs (tune and holdout repo, one commit each); built once, by build or the first set that needs it
     assert sum(n["build"]["built"] for n in benches.values()) == 1
     assert all(n["build"]["failed"] == 0 for n in benches.values())
     for record in summary["tasks"]:
         assert record["skipped"] is None and record["error"] is None, record
         assert record["part"] in ("tune", "holdout") and record["method"] == "kg_search"
     loc = next(r for r in summary["tasks"] if r["bench"] == "locbench")
-    assert loc["metrics"]["acc_file@5"] == 1.0 and loc["metrics"]["hit@5"] == 1.0  # widgets.py is found
+    assert loc["metrics"]["acc_file@5"] == 1.0 and loc["metrics"]["hit@5"] == 1.0
     assert benches["locbench"]["parts"]["holdout"]["languages"]["python"]["n"] == 1
 
     assert main(["kg", "bench", "build", *argv]) == 0
@@ -335,8 +327,7 @@ def test_one_pass_asks_each_search_on_the_same_graphs_and_prunes_them(bench, tmp
     assert main(["kg", "bench", "fetch", "--cache", str(cache), "--from", str(mirror)]) == 0
     graph, bm25 = tmp_path / "graph.json", tmp_path / "plain.json"
     argv = ["kg", "bench", "run", "--cache", str(cache), "--git-url", git_url, "--search", "graph", "--search", "plain"]
-    assert main([*argv, "--out", str(graph)]) == 1  # one --out a search
-    # --jobs asks in processes of their own, which read this machine's disk: no reserve
+    assert main([*argv, "--out", str(graph)]) == 1
     assert main([*argv, "--out", str(graph), "--out", str(bm25), "--prune", "--jobs", "2", "--reserve-gb", "0"]) == 0
     one, two = compare.load_summary(graph), compare.load_summary(bm25)
     assert (one["settings"]["search"], two["settings"]["search"]) == ("graph", "plain")
@@ -345,29 +336,26 @@ def test_one_pass_asks_each_search_on_the_same_graphs_and_prunes_them(bench, tmp
         assert summary["tasks"] and all(r["skipped"] is None for r in summary["tasks"])
     assert sorted((r["bench"], r["id"]) for r in one["tasks"]) == sorted((r["bench"], r["id"]) for r in two["tasks"])
     loc = next(r for r in two["tasks"] if r["bench"] == "locbench")
-    assert loc["metrics"]["acc_file@5"] == 1.0  # plain BM25 finds widgets.py by the issue's words too
+    assert loc["metrics"]["acc_file@5"] == 1.0
     built = sum(n["build"]["built"] for n in one["benches"].values())
-    assert built == sum(n["build"]["built"] for n in two["benches"].values()) and built >= 2  # pruned, so built again
+    assert built == sum(n["build"]["built"] for n in two["benches"].values()) and built >= 2
     lay = graphs.layout(cache)
     assert not any(lay.home.glob("acme__*")) and not any((cache / "repos").glob("*.git"))
     assert not any((lay.base / "memo").glob("*")) and not any((lay.base / "vectors").glob("*"))
 
 
 def _open_under(root: Path) -> list[str]:
-    """The files under ``root`` that an open SQLite connection holds."""
     held = []
     for conn in (o for o in gc.get_objects() if isinstance(o, sqlite3.Connection)):
         try:
             rows = conn.execute("PRAGMA database_list").fetchall()
-        except sqlite3.ProgrammingError:  # closed
+        except sqlite3.ProgrammingError:
             continue
         held += [r[2] for r in rows if r[2] and Path(r[2]).resolve().is_relative_to(root.resolve())]
     return held
 
 
 def test_prune_finds_no_connection_open_on_what_it_deletes(bench, tmp_path, monkeypatch):
-    # A connection left open waits for the cycle collector, and Windows cannot delete a file one holds: --prune then
-    # left graphs behind (the v0.54.8 and v0.54.9 tag CI).
     cache, mirror, git_url, _ = bench
     assert main(["kg", "bench", "fetch", "--cache", str(cache), "--from", str(mirror)]) == 0
     held = []
@@ -400,7 +388,6 @@ def test_a_run_goes_on_from_the_repos_a_dead_run_finished(bench, tmp_path):
     first, again = tmp_path / "first.json", tmp_path / "again.json"
     argv = ["kg", "bench", "run", "--cache", str(cache), "--search", "graph", "--prune"]
     assert main([*argv, "--git-url", git_url, "--out", str(first)]) == 0
-    # the clones and graphs are gone and the remote too: only the kept answers can give the same run
     gone = "file:///nonexistent/{repo}.git"
     assert main([*argv, "--git-url", gone, "--out", str(again)]) == 0
     one, two = compare.load_summary(first), compare.load_summary(again)
@@ -409,7 +396,6 @@ def test_a_run_goes_on_from_the_repos_a_dead_run_finished(bench, tmp_path):
 
 
 def _three(cache: Path, mirror: Path) -> tuple[tasks.Task, tasks.Task, tasks.Task]:
-    """A task on each repo (tune, holdout, test), from the fetched sets."""
     assert main(["kg", "bench", "fetch", "--cache", str(cache), "--from", str(mirror)]) == 0
     (mu,), _ = tasks.load_tasks(cache, datasets.MULOCBENCH)
     holdout, test = tasks.load_tasks(cache, datasets.CONTEXTBENCH)[0]
@@ -429,18 +415,17 @@ def test_a_build_past_the_cap_evicts_another_extractors_graphs_then_the_least_re
     for task in (one, two):
         assert graphs.build_graph(lay, task, git_url=git_url, room=free).error is None
     sizes = [json.loads((lay.project_dir(t) / graphs.MARKER).read_text())["bytes"] for t in (one, two)]
-    assert all(size > 0 for size in sizes)  # the marker holds the graph's size
-    old = cache / "kg" / "0123456789abcdef"  # an extractor no run builds any more, with a memo
+    assert all(size > 0 for size in sizes)
+    old = cache / "kg" / "0123456789abcdef"
     write(old / "home" / "acme__r0-aaaaaaaaaaaa" / graphs.MARKER, json.dumps({"bytes": 10}))
     write(old / "memo" / "acme__r0.sqlite", "memo")
-    gone = time.time() - 2 * graphs.GRACE
+    gone = time.time() - 2 * graphs.GRACE_SECONDS
     os.utime(old / "home" / "acme__r0-aaaaaaaaaaaa" / graphs.MARKER, (gone, gone))
-    _used(lay, one, 3 * graphs.GRACE)  # used before two, so evicted before it
-    _used(lay, two, 2 * graphs.GRACE)
+    _used(lay, one, 3 * graphs.GRACE_SECONDS)
+    _used(lay, two, 2 * graphs.GRACE_SECONDS)
 
-    need = sum(sizes) // 2  # the mean graph: what the next build is taken to need
+    need = sum(sizes) // 2
     cap = graphs.Room(cap_gb=(sizes[1] + need + 100) / graphs.GB, reserve_gb=0)
-    # the old extractor's graph goes first though used last, then one; two fits under the cap and stays
     assert graphs.build_graph(lay, three, git_url=git_url, room=cap).error is None
     assert not old.exists() and not lay.built(one) and lay.built(two) and lay.built(three)
     assert not lay.harness(one).exists()
@@ -454,20 +439,19 @@ def test_a_build_short_of_the_reserve_evicts_what_no_run_uses_or_stops_before_wr
     lay = graphs.layout(cache)
     assert graphs.build_graph(lay, one, git_url=git_url).error is None
     tight = graphs.Room(cap_gb=None, reserve_gb=10)
-    # 5 GB free while one is on the disk, 20 GB once it is gone
     monkeypatch.setattr(
         graphs, "disk_usage", lambda path: Usage(100 * graphs.GB, 0, (5 if lay.built(one) else 20) * graphs.GB)
     )
     with pytest.raises(graphs.DiskFull, match="under the 10.0 GB reserve"):
-        graphs.build_graph(lay, two, git_url=git_url, room=tight)  # one was used just now: another run may read it
-    _used(lay, one, 2 * graphs.GRACE)
+        graphs.build_graph(lay, two, git_url=git_url, room=tight)
+    _used(lay, one, 2 * graphs.GRACE_SECONDS)
     with pytest.raises(graphs.DiskFull):
         graphs.build_graph(lay, two, git_url=git_url, room=tight, keep=frozenset({lay.name(one)}))
-    assert lay.built(one) and not lay.project_dir(two).exists() and not lay.clone(two.repo).exists()  # nothing written
+    assert lay.built(one) and not lay.project_dir(two).exists() and not lay.clone(two.repo).exists()
 
     out = tmp_path / "run.json"
     argv = ["kg", "bench", "run", "contextbench", "--cache", str(cache), "--git-url", git_url, "--out", str(out)]
-    assert main([*argv, "--reserve-gb", "30"]) == 1  # one goes, yet 20 GB is short of 30: the run stops, no summary
+    assert main([*argv, "--reserve-gb", "30"]) == 1
     assert "reserve" in capsys.readouterr().err and not out.exists()
     assert main([*argv, "--reserve-gb", "10"]) == 0
     assert not lay.built(one) and lay.built(two)
@@ -486,7 +470,7 @@ def test_a_marker_without_the_graphs_size_gets_it_and_keeps_its_last_use(bench):
     (found,) = graphs.cached(lay)
     assert found.bytes == graphs.tree_bytes(lay.project_dir(one)) == json.loads(marker.read_text())["bytes"]
     assert marker.stat().st_mtime == before
-    assert graphs.build_graph(lay, one, git_url=git_url).reused and marker.stat().st_mtime > before  # used now
+    assert graphs.build_graph(lay, one, git_url=git_url).reused and marker.stat().st_mtime > before
 
 
 def test_run_reads_the_sealed_test_part_only_with_sealed(bench, tmp_path, capsys):
@@ -513,8 +497,6 @@ def test_run_samples_a_set_with_a_seed_and_names_the_sample(bench, tmp_path):
     sample = json.loads(out.read_text())["benches"]["swe-explore"]["sample"]
     assert (sample["size"], sample["of"], sample["seed"], len(sample["ids"])) == (1, 2, 3, 1)
 
-    # past max-hours at the build time measured so far, a sample of the share that fits: the build above may round to
-    # 0.0 s on a fast machine, so the mean must pass the hour with it too (with 7200 s it would sit at exactly 1 h)
     lay = graphs.layout(cache)
     with (lay.base / "builds.jsonl").open("a") as f:
         f.write(json.dumps({"bench": "swe-explore", "seconds": 3 * 3600.0}) + "\n")
@@ -524,7 +506,7 @@ def test_run_samples_a_set_with_a_seed_and_names_the_sample(bench, tmp_path):
 
 def test_run_scores_a_local_question_set_such_as_evo_agents_in_tune_and_holdout(tmp_path, kg_env, capsys):
     project = make_project(tmp_path, kg_env)
-    sync_project(project)  # no build: a local set builds the project in memory
+    sync_project(project)
     out = tmp_path / "local.json"
     argv = ["kg", "bench", "run", "--set", f"evo-agents={FIXTURE}", "--project", str(project.harness.root)]
     assert main([*argv, "--out", str(out)]) == 0
@@ -533,9 +515,6 @@ def test_run_scores_a_local_question_set_such_as_evo_agents_in_tune_and_holdout(
     assert part["primary"] == "hit@5" and set(part["parts"]) == {"tune", "holdout"}
     assert sum(p["n"] for p in part["parts"].values()) == part["tasks"] > 0
     assert main(["kg", "bench", "show", str(out), "--require", "evo-agents"]) == 0
-
-
-# -- compare -------------------------------------------------------------------------------------------------------
 
 
 def _summary(values: dict[str, list[float]], tokens: float = 100.0, ms: float = 10.0, part: str = "holdout") -> dict:
@@ -574,7 +553,7 @@ def test_compare_gate_fails_when_a_set_drops_by_over_two_standard_errors(tmp_pat
     assert main(["kg", "bench", "compare", b, a, "--split", "holdout", "--gate"]) == 1
     out = capsys.readouterr().out
     assert "regressed" in out and "FAIL  gate: dropped by over 2 standard errors: contextbench" in out
-    assert main(["kg", "bench", "compare", b, a, "--split", "holdout"]) == 0  # without --gate it only reports
+    assert main(["kg", "bench", "compare", b, a, "--split", "holdout"]) == 0
 
 
 def test_compare_gate_passes_noise_and_pairs_only_shared_tasks(tmp_path):
@@ -595,7 +574,7 @@ def test_compare_min_targets_needs_that_many_sets_improved_beyond_the_interval(t
     assert main(["kg", "bench", "compare", b, a, "--gate", *target, "--min-targets", "1"]) == 0
     assert main(["kg", "bench", "compare", b, a, "--gate", *target, "--min-targets", "2"]) == 1
     assert "1 of contextbench, locbench improved" in capsys.readouterr().out
-    assert main(["kg", "bench", "compare", b, a, *target]) == 1  # default: every target
+    assert main(["kg", "bench", "compare", b, a, *target]) == 1
 
 
 def test_compare_p95_ms_and_tokens_drop(tmp_path):
@@ -760,11 +739,7 @@ def test_run_settings_file_asks_under_query_keys_and_refuses_keys_that_need_a_bu
     assert "passage_from" in capsys.readouterr().err
 
 
-# -- the corpus sets (musique, medical, literature, music, customers): one graph a corpus, tiny fixtures ----------------
-
-
 def _id_in(bench: str, part: str, n: int = 0, prefix: str = "q") -> str:
-    """A question id the hash puts in ``part`` of ``bench`` (the nth such)."""
     from evo_agents.kg.bench import corpus
 
     found = [f"{prefix}{i}" for i in range(400) if corpus.question_part(bench, f"{prefix}{i}") == part]
@@ -772,7 +747,6 @@ def _id_in(bench: str, part: str, n: int = 0, prefix: str = "q") -> str:
 
 
 def _corpus_mirror(tmp_path, monkeypatch):
-    """Four corpus sets in a mirror (JSON Lines, a zip for literature) and their sources: (cache, mirror, ids)."""
     import zipfile
 
     monkeypatch.setattr(graphs, "disk_usage", lambda path: ROOMY)
@@ -890,7 +864,7 @@ def test_corpus_licenses_are_recorded_and_the_noncode_group_names_the_seven():
     assert set(datasets.LICENSES) == set(seven) and all(datasets.LICENSES.values())
     pinned = [s for b in datasets.CORPUS_BENCHES for s in datasets.CORPUS_SOURCES[b]]
     assert pinned and all(len(s.revision) == 40 for s in pinned)
-    assert datasets.CORPUS_SOURCES[datasets.CUSTOMERS] == ()  # generated, nothing downloaded
+    assert datasets.CORPUS_SOURCES[datasets.CUSTOMERS] == ()
 
 
 def test_musique_keeps_questions_with_an_answer_and_a_shared_paragraph_once(tmp_path, monkeypatch):
@@ -902,11 +876,11 @@ def test_musique_keeps_questions_with_an_answer_and_a_shared_paragraph_once(tmp_
     assert got["license"].startswith("CC-BY-4.0")
     docs, questions = corpus.load(cache, datasets.MUSIQUE)
     by_key = {d["key"]: d for d in docs}
-    assert sorted(d["title"] for d in docs) == ["Abbey", "Barley", "Skerry"]  # Barley is in two questions: one document
+    assert sorted(d["title"] for d in docs) == ["Abbey", "Barley", "Skerry"]
     answers = {q["id"]: [by_key[k]["title"] for k in q["answers"]] for q in questions}
     assert answers == {ids["mu_holdout"]: ["Skerry"], ids["mu_tune"]: ["Abbey"]}
     assert {q["kind"] for q in questions} == {"2hop", "3hop"}
-    assert corpus.question_part("musique", ids["mu_holdout"]) == "holdout"  # the hash of the set and the id
+    assert corpus.question_part("musique", ids["mu_holdout"]) == "holdout"
 
 
 def test_customers_are_invented_the_same_for_a_seed_and_each_question_fits_few_records():
@@ -923,8 +897,8 @@ def test_customers_are_invented_the_same_for_a_seed_and_each_question_fits_few_r
         assert q["id"] in q["answers"] and set(q["answers"]) <= keys and 1 <= len(q["answers"]) <= corpus.MAX_FIT
     assert {q["kind"] for q in questions} == {"ticket", "note", "seats"}
     text = "\n".join(d["text"] for d in docs)
-    assert "@" not in text and "http" not in text  # no contact detail, no address
-    assert corpus.keep_questions(datasets.CUSTOMERS, questions) == questions  # fewer than MAX_QUESTIONS: all kept
+    assert "@" not in text and "http" not in text
+    assert corpus.keep_questions(datasets.CUSTOMERS, questions) == questions
     limit = corpus.MAX_QUESTIONS[datasets.CUSTOMERS]
     many = [{"id": f"x{i}"} for i in range(limit + 50)]
     assert len(corpus.keep_questions(datasets.CUSTOMERS, many)) == limit
@@ -958,12 +932,11 @@ def test_corpus_sets_build_one_graph_each_and_score_documents_by_part(tmp_path, 
     mu = next(r for r in summary["tasks"] if r["bench"] == "musique" and r["id"] == ids["mu_holdout"])
     assert mu["metrics"]["recall_any@5"] == 1.0
     assert all(r["error"] is None for r in summary["tasks"])
-    assert benches["customers"]["sample"]["size"] == 40  # 40 of the customers questions, a sample by the seed
+    assert benches["customers"]["sample"]["size"] == 40
     assert benches["customers"]["parts"]["holdout"]["primary"] is not None
 
     shown = ["kg", "bench", "show", str(summary_path), "--require", "musique,medical,customers", "--split", "holdout"]
     assert main(shown) == 0
-    # a second run reuses the graph of the corpus
     again = tmp_path / "results" / "again.json"
     assert main(["kg", "bench", "run", "medical", *argv, "--out", str(again)]) == 0
     build = compare.load_summary(again)["benches"]["medical"]["build"]
@@ -981,8 +954,6 @@ def test_corpus_sets_take_the_graph_search_and_a_limit_kg_search_has(tmp_path, m
     assert main(["kg", "bench", "fetch", "nosuchset", "--cache", str(cache)]) == 1
 
 
-# Each call leaves a file of its own in the directory it is given: two calls at once appending to one file lose a line on
-# Windows, where an append is no single write.
 ENTITY_MODEL = """import json, sys, uuid, pathlib
 req = json.load(sys.stdin)
 (pathlib.Path(sys.argv[1]) / uuid.uuid4().hex).write_text("call")
@@ -1040,9 +1011,6 @@ def test_a_strategy_graph_of_a_corpus_runs_its_entities_step_apart_and_goes_on_a
     assert "--entities goes with --strategy" in capsys.readouterr().err
 
 
-# -- the Curator on a set ------------------------------------------------------------------------------------------
-
-
 def _candidate(name, scores, kind="weights"):
     tasks = [{"id": f"t{i}", "v": v, "tokens": 10} for i, v in enumerate(scores)]
     return {
@@ -1060,7 +1028,6 @@ def _inputs(**over):
 
 
 def _curator_file(sets: dict[str, tuple[list[float], list[float]]], inputs=None) -> dict:
-    """A Curator file: for each set, (the Curator's scores, the best candidate's scores)."""
     out = _summary({s: v[0] for s, v in sets.items()})
     block = {}
     for bench, (chosen, best) in sets.items():
@@ -1103,7 +1070,7 @@ def test_curator_agrees_counts_the_sets_within_two_standard_errors_of_the_best(t
     assert (
         "ok  curator-set: mulocbench: outside 2 SE: Curator" in out and "ok  curator-set: locbench: within 2 SE" in out
     )
-    assert _agree(path, "contextbench,swe-explore", 1) == 1  # a set without a Curator block fails, not skipped
+    assert _agree(path, "contextbench,swe-explore", 1) == 1
     assert "swe-explore: no Curator block" in capsys.readouterr().out
 
 
@@ -1135,7 +1102,7 @@ def test_curator_agrees_fails_when_an_input_is_a_file_of_holdout_or_test(tmp_pat
     assert _agree(path, "locbench", 1) == 1
     assert "FAIL  curator-inputs: locbench" in capsys.readouterr().out
     good = _write(tmp_path / "g.json", _curator_file({"locbench": (SCORES, SCORES)}))
-    assert _agree(good, "locbench", 1) == 0  # tune is allowed; "contest" is not the word test
+    assert _agree(good, "locbench", 1) == 0
     assert compare.held_out_input({"name": "tune-scores.json", "path": "x/contest.md", "sha256": "b" * 64}) is None
 
 
@@ -1273,7 +1240,6 @@ def test_curator_decides_from_the_profile_and_tune_scores_alone_and_assembles_th
     assert {i["name"]: i["part"] for i in record["inputs"]}["tune-scores.json"] == "tune"
     assert all(compare.held_out_input(i) is None for i in record["inputs"])
 
-    # a refused answer is asked again once, with the reason
     again = []
 
     def ask_twice(prompt):
@@ -1283,7 +1249,6 @@ def test_curator_decides_from_the_profile_and_tune_scores_alone_and_assembles_th
     done = curator.decide_from(work, tmp_path / "cache", "locbench", skill=str(skill), ask=ask_twice)
     assert len(again) == 2 and "was refused" in again[1] and done["error"] is None
 
-    # the Curator is an extra candidate whose settings are what the decision applies
     for part in ("tune", "holdout"):
         scores = [min(v + 0.1, 1.0) for v in base]
         (work / "locbench" / part / "curator.json").write_text(json.dumps(_run_summary("locbench", scores, part)))
@@ -1298,7 +1263,6 @@ def test_curator_decides_from_the_profile_and_tune_scores_alone_and_assembles_th
         == 0
     )
 
-    # the same work, ranked for the release defaults: the file of origin/main
     base_out = tmp_path / "results" / "curator-base.json"
     assert (
         main(

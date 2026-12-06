@@ -1,11 +1,4 @@
-"""The org chart as the tables hold it (plan org-chart, criteria a1 and a2): reading it into an ``org.Chart``, the views
-GET /v1/org answers, a person's effective ceiling, and the seat every new users row gets.
-
-Every user holds a seat from the moment their users row exists: schema 0099 gave each one a primary member seat at
-the root, and ``place_user`` gives one to each row made later (a first sign-in, a grant to a login that never signed
-in), in the transaction that makes the row. The writes of the chart are ``evo_agents.hub.server.orgs.service.writes``; they all
-hold ``lock`` until their transaction ends, so two writes never read the chart the other is changing.
-"""
+"""The SQL of the org chart: reading it, its views and a person's effective ceiling."""
 
 from __future__ import annotations
 
@@ -24,18 +17,14 @@ LOCK_NAME = "org_chart"
 
 
 async def lock(conn: AsyncConnection) -> None:
-    """Hold, until the transaction ends, the lock that serialises every write of the org chart."""
     await conn.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(LOCK_NAME, 0))))
 
 
 async def lock_shared(conn: AsyncConnection) -> None:
-    """Hold, until the transaction ends, the chart's lock shared: no write of the chart runs meanwhile, and the readers
-    holding it do not wait for one another."""
     await conn.execute(select(func.pg_advisory_xact_lock_shared(func.hashtextextended(LOCK_NAME, 0))))
 
 
 def _newest_ceilings():
-    """The newest revision of each scope's ceiling."""
     c = tables.autonomy_ceilings
     return (
         select(c.c.scope, c.c.scope_id, c.c.level, c.c.overrides, c.c.environments, c.c.workers)
@@ -46,12 +35,10 @@ def _newest_ceilings():
 
 
 async def today(conn: AsyncConnection) -> date:
-    """The database's current day, which every check of an end date reads."""
     return (await conn.execute(select(func.current_date()))).scalar_one()
 
 
 def _ceiling_parts(row) -> dict:
-    """The class overrides, environments and workers of a row's newest ceiling; none without one."""
     return {
         "ceiling": row.level,
         "overrides": dict(row.overrides or {}),
@@ -61,8 +48,6 @@ def _ceiling_parts(row) -> dict:
 
 
 async def load(conn: AsyncConnection) -> org.Chart:
-    """The whole chart, each unit and seat with its newest ceiling: the level, class overrides, environments and
-    workers."""
     u, s, newest = tables.org_units, tables.org_seats, _newest_ceilings()
     parts = (newest.c.level, newest.c.overrides, newest.c.environments, newest.c.workers)
     unit_ceiling = and_(newest.c.scope == org.UNIT, newest.c.scope_id == u.c.id)
@@ -103,18 +88,13 @@ async def load(conn: AsyncConnection) -> org.Chart:
     return org.Chart(units, seats)
 
 
-# Who is who
-
-
 async def user_by_login(conn: AsyncConnection, login: str):
-    """(id, login) of the users row of ``login``, case-insensitive; None without one."""
     users = tables.users
     query = select(users.c.id, users.c.login).where(func.lower(users.c.login) == func.lower(login))
     return (await conn.execute(query)).first()
 
 
 async def profile_by_handle(conn: AsyncConnection, handle: str, project: str):
-    """(id, handle, project) of the live agent profile ``handle`` of ``project``; None without one."""
     p, projects = tables.agent_profiles, tables.projects
     query = (
         select(p.c.id, p.c.handle, projects.c.name.label("project"))
@@ -127,11 +107,10 @@ async def profile_by_handle(conn: AsyncConnection, handle: str, project: str):
 @dataclass(frozen=True)
 class Names:
     logins: dict[int, str]
-    profiles: dict[int, tuple[str, str]]  # id: (handle, project)
+    profiles: dict[int, tuple[str, str]]
 
 
 async def names(conn: AsyncConnection, chart: org.Chart) -> Names:
-    """The logins of the people and the handles and projects of the profiles the chart's seats name."""
     user_ids = {i for seat in chart.seats.values() for i in (seat.user_id, seat.sponsor_id) if i is not None}
     profile_ids = {seat.profile_id for seat in chart.seats.values() if seat.profile_id is not None}
     users, p, projects = tables.users, tables.agent_profiles, tables.projects
@@ -148,9 +127,6 @@ async def names(conn: AsyncConnection, chart: org.Chart) -> Names:
         )
         profiles = {row.id: (row.handle, row.name) for row in await conn.execute(query)}
     return Names(logins, profiles)
-
-
-# Views
 
 
 def unit_view(chart: org.Chart, unit: org.Unit) -> OrgUnitView:
@@ -195,7 +171,6 @@ def seat_view(chart: org.Chart, seat: org.Seat, known: Names, today: date) -> Or
 
 
 async def chart_view(conn: AsyncConnection, actor: org.Actor) -> OrgChartView:
-    """The whole chart for ``actor``: every unit and seat with its ceiling and effective level, and the actor's own."""
     chart = await load(conn)
     day = await today(conn)
     known = await names(conn, chart)
@@ -220,20 +195,13 @@ async def chart_view(conn: AsyncConnection, actor: org.Actor) -> OrgChartView:
 async def ended_refusal(
     conn: AsyncConnection, user_id: int, login: str, *, what: str, lock: bool = False
 ) -> str | None:
-    """Why ``login`` may not start ``what`` now: their primary seat ended (``org.ended_refusal``); None while it is
-    live. With ``lock`` the chart's lock is held shared until the transaction ends, so a seat ended meanwhile waits for
-    what this one does, and takes it back."""
     if lock:
         await lock_shared(conn)
     return org.ended_refusal(await load(conn), user_id, login, await today(conn), what=what)
 
 
 async def effective_for_user(conn: AsyncConnection, user_id: int) -> org.Effective:
-    """The effective ceiling of a person now (``org.effective``)."""
     return org.effective(await load(conn), user_id, await today(conn))
-
-
-# The seat of a new users row
 
 
 def _root_id():
@@ -242,17 +210,12 @@ def _root_id():
 
 
 async def place_user(conn: AsyncConnection, user_id: int) -> None:
-    """Give the users row the hub just made its primary member seat at the root, in the caller's transaction."""
     s = tables.org_seats
     seat = {"unit_id": _root_id(), "user_id": user_id, "role": org.MEMBER, "is_primary": True}
     await conn.execute(insert(s).values(seat))
 
 
 async def merge_user(conn: AsyncConnection, into: int, holder_id: int) -> None:
-    """Move the seats of users row ``holder_id``, about to be deleted, to row ``into``, as sign-in merges a login
-    granted before its first sign-in into the account that took it: a seat that would be a second live primary one
-    stays as a secondary seat, one in a unit where ``into`` holds a live seat already ends, and ``holder_id`` stops
-    sponsoring."""
     s = tables.org_seats
     live = s.c.ended_at.is_(None)
     held_units = select(s.c.unit_id).where(s.c.user_id == into, live)
@@ -267,5 +230,5 @@ async def merge_user(conn: AsyncConnection, into: int, holder_id: int) -> None:
     )
     await conn.execute(update(s).values(user_id=into, updated_at=func.now()).where(s.c.user_id == holder_id))
     await conn.execute(update(s).values(sponsor_id=into).where(s.c.sponsor_id == holder_id))
-    stops = tables.autonomy_stops  # a stop of the login holds on the account that took it
+    stops = tables.autonomy_stops
     await conn.execute(update(stops).values(user_id=into).where(stops.c.user_id == holder_id))

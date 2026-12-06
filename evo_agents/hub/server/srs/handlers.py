@@ -1,12 +1,4 @@
-"""The plugin's own handlers of the events the hub delivers to it, each in a transaction of its own:
-
-- ``review_ended``, the contribution ``reviews``: when @ba's review of a version ends, its settle chat
-  (``service.settle``) and the reviewers that wait for it;
-- ``on_version_approved``, the contribution ``approvals``: the tasks of an approved version (``service.auto_tasks``);
-- ``on_use_case_approved``, the contribution ``releases``: the tasks of a released use case.
-
-``service.events`` says what each event carries and when the hub delivers it.
-"""
+"""The plugin's own handlers of the events the hub delivers to it, each in a transaction of its own."""
 
 from __future__ import annotations
 
@@ -18,7 +10,6 @@ from evo_agents.hub.server.srs.service import auto_tasks, events, settle
 
 
 async def review_ended(params: dict, context: CoreContext) -> dict:
-    """The contribution ``reviews``: ``params`` is plugin/1's ``event`` of a task run of the plugin's agent types."""
     payload = params.get("payload") or {}
     task_id = payload.get("task_id")
     if params.get("kind") != "task.result" or payload.get("agent_type") != BA or not isinstance(task_id, int):
@@ -32,7 +23,6 @@ async def review_ended(params: dict, context: CoreContext) -> dict:
 
 
 def _ids(payload: dict) -> tuple[int, int, int | None, int] | None:
-    """(document, version, version approved before, approver) of a payload, or None when one is not an id."""
     document_id, version = payload.get("document_id"), payload.get("version")
     previous, approver_id = payload.get("previous"), payload.get("approver_id")
     if not (isinstance(document_id, int) and isinstance(version, int) and isinstance(approver_id, int)):
@@ -43,9 +33,6 @@ def _ids(payload: dict) -> tuple[int, int, int | None, int] | None:
 
 
 async def on_use_case_approved(params: dict, context: CoreContext) -> dict:
-    """The contribution ``releases``: ``params`` is plugin/1's ``event`` (the payload of
-    ``events.use_cases_released``). A document of another project than the delivery's is left alone, and an event of
-    an older shape (no release) too."""
     payload = params.get("payload") or {}
     release_id, document_id = payload.get("release_id"), payload.get("document_id")
     if params.get("kind") != events.USE_CASE_APPROVED or context.engine is None or context.project_id is None:
@@ -61,8 +48,6 @@ async def on_use_case_approved(params: dict, context: CoreContext) -> dict:
 
 
 async def on_version_approved(params: dict, context: CoreContext) -> dict:
-    """The contribution ``approvals``: ``params`` is plugin/1's ``event`` (the payload of ``events.version_approved``
-    and its delivery). A document of another project than the delivery's is left alone."""
     ids = _ids(params.get("payload") or {})
     if params.get("kind") != events.APPROVED or ids is None or context.engine is None or context.project_id is None:
         return {}

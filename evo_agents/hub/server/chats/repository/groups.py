@@ -11,7 +11,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def found(conn: AsyncConnection, root: int | None) -> tuple[int, str] | None:
-    """(id, title) of the group chat opened from the thread of message ``root``, or None."""
     if root is None:
         return None
     c = tables.chats
@@ -20,8 +19,6 @@ async def found(conn: AsyncConnection, root: int | None) -> tuple[int, str] | No
 
 
 async def insert_group(conn: AsyncConnection, user_id: int, root: int | None, title: str) -> int | None:
-    """Insert the group chat ``title`` of person ``user_id`` for the thread of ``root``; its id, or None when another
-    request made it first."""
     c = tables.chats
     statement = pg_insert(c).values(title=title, created_by=user_id, kind=chats.GROUP, opened_from_message_id=root)
     if root is not None:
@@ -32,19 +29,16 @@ async def insert_group(conn: AsyncConnection, user_id: int, root: int | None, ti
 
 
 async def direct_profile_id(conn: AsyncConnection, chat_id: int) -> int:
-    """The id of the agent of direct chat ``chat_id``."""
     c = tables.chats
     return (await conn.execute(select(c.c.direct_profile_id).where(c.c.id == chat_id))).scalar_one()
 
 
 async def message_body(conn: AsyncConnection, message_id: int) -> str:
-    """The text of message ``message_id``."""
     m = tables.chat_messages
     return (await conn.execute(select(m.c.body).where(m.c.id == message_id))).scalar_one()
 
 
 async def has_agent(conn: AsyncConnection, chat_id: int, handle: str) -> bool:
-    """Whether agent ``handle`` is in chat ``chat_id`` now."""
     m, ap = tables.chat_members, tables.agent_profiles
     query = (
         select(m.c.id)

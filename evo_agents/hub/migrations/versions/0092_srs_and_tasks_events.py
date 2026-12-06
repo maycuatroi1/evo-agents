@@ -1,20 +1,4 @@
-"""Two events plugins may take: an approved version of an SRS document and a task's status set or changed.
-
-Revision ID: 0092
-Revises: 0091
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.plugin_events``, ``evo_agents.hub.hub_events`` and
-``evo_agents.plugins.manifest`` as of this revision, never imports, so a later change to them takes a new revision.
-Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-plugin_deliveries.kind takes srs.version.approved and tasks.status (plan loop-engine, criterion a3); project_plugins
-.permissions takes srs:read and tasks:read. hub_events takes both kinds already: its check holds a pattern of dotted
-names, not a list (0077). No column of a table changes.
-
-Going back deletes the deliveries of the two events and their rows of hub_events, which the release before never
-writes, takes the two permissions out of every grant, and puts the checks of 0077 back.
-"""
+"""Two events plugins may take: an approved version of an SRS document and a task's status set or changed."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -25,7 +9,7 @@ down_revision = "0091"
 branch_labels = None
 depends_on = None
 
-DELIVERY_KINDS_0077 = (  # plugin_deliveries.kind as 0077 set it
+DELIVERY_KINDS_0077 = (
     "run.state",
     "chat.message",
     "plan.step",
@@ -35,12 +19,12 @@ DELIVERY_KINDS_0077 = (  # plugin_deliveries.kind as 0077 set it
     "canvas.baseline",
     "signal.posted",
 )
-NEW_EVENTS = ("srs.version.approved", "tasks.status")  # evo_agents.hub.hub_events.SRS_APPROVED, TASK_STATUS
-DELIVERY_KINDS = (*DELIVERY_KINDS_0077, *NEW_EVENTS)  # evo_agents.hub.plugin_events.KINDS
+NEW_EVENTS = ("srs.version.approved", "tasks.status")
+DELIVERY_KINDS = (*DELIVERY_KINDS_0077, *NEW_EVENTS)
 DELIVERY_STATES = ("pending", "delivered", "failed")
 NAME_PATTERN = "^[a-z][a-z0-9_-]{0,62}$"
 MAX_ERROR_CHARS = 2000
-PERMISSIONS_0077 = (  # project_plugins.permissions as 0077 set it
+PERMISSIONS_0077 = (
     "runs:read",
     "runs:dispatch",
     "chats:read",
@@ -52,7 +36,7 @@ PERMISSIONS_0077 = (  # project_plugins.permissions as 0077 set it
     "signals:read",
 )
 NEW_PERMISSIONS = ("srs:read", "tasks:read")
-PERMISSIONS = (*PERMISSIONS_0077, *NEW_PERMISSIONS)  # evo_agents.plugins.manifest.PERMISSIONS
+PERMISSIONS = (*PERMISSIONS_0077, *NEW_PERMISSIONS)
 
 col = sa.column
 
@@ -63,7 +47,6 @@ def _replace(table: str, name: str, rule) -> None:
 
 
 def _checks(delivery_kinds, permissions) -> None:
-    """The checks that name the kinds of deliveries and the permissions."""
     _replace(
         "plugin_deliveries",
         "plugin_deliveries_check",

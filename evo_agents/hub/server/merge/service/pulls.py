@@ -1,53 +1,4 @@
-"""The hub's own calls to GitHub for the Curator's changes: pull requests, their files, CI on their head, the Judge's
-check run and the merge, with the workers' App (evo-agents-workers); and the check of a repo's ruleset, with the
-Curator's App (evo-agents-curator). ``evo_agents.hub.server.changes`` decides what to call when.
-
-Each call asks the App's installation on the repo for a token of that repo alone, with the permissions the call needs
-and no more (SERVER_PERMISSIONS: open a pull request with pull_requests write and contents read, so the token sees the
-head and base branches of a private repo and compares them first (``compare_files``); read one, its files and its CI with pull_requests, checks and statuses read;
-list the pull requests of a branch, or those of a repo updated since a time (``updated_pulls``), with pull_requests
-read alone (``pulls``, the Loop's ``github_merges``);
-write the Judge's check run with checks write; comment on a pull request with pull_requests write (``comment_pull``,
-the merge check's comment, ``evo_agents.hub.server.merge.service.comments``); merge with contents and pull_requests write; read a branch, a tree and
-a comparison with contents read; read the runs, jobs and logs of a release tag's workflow with actions read, and run
-its failed jobs again with actions write, ``evo_agents.hub.server.releases.service.actions``), uses it, and revokes it.
-The tokens a worker's run gets keep ``GITHUB_PERMISSIONS`` as they were. Calls go through ``GitHubClient`` (a timeout,
-no redirect, one log line without the token): GitHub failing raises ``GitHubUnavailable``, which the job takes as "try
-again next pass"; GitHub refusing raises ``Refused`` (a ``GitHubRefused``) with a message safe to show, which repeats
-GitHub's ``message`` and the field, code and message of each item of its ``errors`` (``Refused.errors``).
-
-For the draft pull requests of run branches (``evo_agents.hub.server.merge.service.draft_pulls``, ``SERVER_PERMISSIONS["settle"]``)
-it compares a branch with its base and lists the paths that changes (``compare_paths``), lists the pull requests that
-hold a commit (``commit_pulls``), and closes a pull request or moves its base (``update_pull``).
-
-``open_pull`` tries again, after HEAD_WAITS, while GitHub's errors say the head branch is not there (field ``head``),
-as it may not be for a moment after the push; any other refusal is final.
-
-The title and body of a pull request the hub opens or changes, and a comment it writes, go with each ``@name`` GitHub
-would read as a mention in a code span (``private_names.quoted``): the hub mentions no GitHub user, and an agent's
-``@handle`` (a session's title, a run's text) is the login of someone else on GitHub.
-
-For the measure of a knowledge graph's health (``evo_agents.hub.server.kg.routes.health``) the workers' App reads, with
-``contents: read``, the commit a default branch points at (``branch_head``), the files of a commit's tree
-(``tree``), and how many commits of the branch a commit lacks (``compare``); for the range of a release
-(``evo_agents.hub.server.releases.service.github``), the commits a commit has that the newest release tag lacks
-(``compare_commits``), and for landing it (``evo_agents.hub.server.releases.service.land``), the tag made on its merge commit
-(``create_ref``, with the merge's token); for the tier of a change of knowledge.yaml
-(``evo_agents.hub.server.changes.service.tiers``), a pull request's merge base (``compare``) and the text of a file at a
-commit (``file_text``); for a global skill the hub publishes from a merge commit
-(``evo_agents.hub.server.releases.service.skill_release``), the files of the skill's directory at that commit, its tree and then each
-file's blob (``directory_files``).
-
-``check_ruleset`` answers whether the Curator's App is kept off a repo's default branch: GET /repos/{o}/{r} names the
-default branch, GET /repos/{o}/{r}/rules/branches/{branch} the rules that apply to it, and for each ruleset with a rule
-of type ``update`` (only its bypass actors may update the branch), GET /repos/{o}/{r}/rulesets/{id} must say it is
-``active`` and, asked with the Curator's own token, ``current_user_can_bypass`` ``never``, and must not list the
-Curator's App among its bypass actors when it shows them. Anything else, a field missing included, is not protected.
-It also names the checks the active rulesets of the branch require (``required_checks``), which a merge needs.
-
-A list GitHub pages through ends at MAX_PAGES: one longer than that is ``Truncated`` (a ``GitHubRefused``), never read
-in part, so a pull request of more files than the hub reads, or of more check runs, fails closed.
-"""
+"""The hub's own calls to GitHub with its two Apps, one scoped token per call (docs/curator.md)."""
 
 from __future__ import annotations
 
@@ -72,14 +23,12 @@ T = TypeVar("T")
 
 SERVER_PERMISSIONS = {
     "open": {"pull_requests": "write", "contents": "read", "metadata": "read"},
-    # a draft of a run's branch settled (``draft_pulls``): compared with its base, its commit's pull requests read,
-    # commented on, moved to another base or closed
     "settle": {"pull_requests": "write", "contents": "read", "metadata": "read"},
     "read": {"pull_requests": "read", "checks": "read", "statuses": "read", "metadata": "read"},
     "pulls": {"pull_requests": "read", "metadata": "read"},
-    "merged": {"pull_requests": "read", "contents": "read", "metadata": "read"},  # a merged pull request and its base
+    "merged": {"pull_requests": "read", "contents": "read", "metadata": "read"},
     "check": {"checks": "write", "metadata": "read"},
-    "comment": {"pull_requests": "write", "metadata": "read"},  # the merge check's comment (merge.service.comments)
+    "comment": {"pull_requests": "write", "metadata": "read"},
     "merge": {"contents": "write", "pull_requests": "write", "metadata": "read"},
     "ruleset": {"metadata": "read"},
     "tree": {"contents": "read", "metadata": "read"},
@@ -88,13 +37,13 @@ SERVER_PERMISSIONS = {
 }
 PAGE = 100
 MAX_PAGES = 30  # GitHub lists at most 3000 files of a pull request
-UPDATED_PAGES = 3  # of a repo's pull requests by update (``updated_pulls``): the Loop reads 300 at most
-COMPARE_FILES = 300  # the files GitHub lists of a comparison at most
-MERGE_METHOD = "merge"  # a merge commit, which `git revert -m 1` undoes
-HEAD_WAITS = (1.0, 3.0)  # seconds before each new try of a pull request whose head GitHub does not see yet
-MAX_ERRORS = 5  # items of GitHub's errors a refusal repeats
-MAX_SHOWN = 200  # characters of each text of GitHub's a refusal repeats
-FILE_MODES = ("100644", "100755")  # a regular file and an executable one, as a git tree names them
+UPDATED_PAGES = 3
+COMPARE_FILES = 300
+MERGE_METHOD = "merge"
+HEAD_WAITS = (1.0, 3.0)
+MAX_ERRORS = 5
+MAX_SHOWN = 200
+FILE_MODES = ("100644", "100755")
 
 
 def _path(*parts: str | int) -> str:
@@ -102,8 +51,6 @@ def _path(*parts: str | int) -> str:
 
 
 async def with_token(app: GitHubApp, owner: str, repo: str, use: str, call: Callable[[str], Awaitable[T]]) -> T:
-    """Run ``call(token)`` with a token of ``app``'s installation on owner/repo for that repo alone and the
-    permissions of SERVER_PERMISSIONS[use], then revoke it. ``GitHubRefused`` when the App is not installed there."""
     installation = await app.installation(owner, repo)
     if installation is None:
         raise GitHubRefused(not_installed(owner, repo))
@@ -127,8 +74,6 @@ def _shown(value) -> str:
 
 
 def _errors(data) -> list[dict]:
-    """The items of GitHub's ``errors``, each {field, code, message} with what GitHub gave of them; an item that is
-    text alone is its message."""
     found = data.get("errors") if isinstance(data, dict) else None
     items = []
     for item in found[:MAX_ERRORS] if isinstance(found, list) else ():
@@ -140,7 +85,6 @@ def _errors(data) -> list[dict]:
 
 
 def _said(errors: list[dict]) -> str:
-    """GitHub's errors as a refusal says them: "field head, code invalid; code custom: Draft pull requests are ..."."""
     said = []
     for item in errors:
         where = ", ".join(f"{key} {item[key]}" for key in ("field", "code") if item.get(key))
@@ -164,12 +108,10 @@ def _refused(response, doing: str) -> Refused:
 
 
 def head_missing(errors: list[dict]) -> bool:
-    """Whether GitHub's errors say the head branch of a pull request is not there (yet): field head."""
     return any(item.get("field") == "head" for item in errors)
 
 
 def drafts_refused(errors: list[dict]) -> bool:
-    """Whether GitHub's errors say the repo takes no draft pull request: an item about drafts."""
     return any("draft" in f"{item.get('field', '')} {item.get('message', '')}".lower() for item in errors)
 
 
@@ -182,7 +124,6 @@ async def repository(app: GitHubApp, token: str, owner: str, repo: str) -> dict:
 
 
 async def branch_head(app: GitHubApp, token: str, owner: str, repo: str, branch: str) -> dict:
-    """The commit ``branch`` of owner/repo points at: {sha, date}, its committer time."""
     doing = f"reading branch {branch} of {owner}/{repo}"
     response = await _api(app, token, "GET", _path("repos", owner, repo, "branches", *branch.split("/")), doing)
     if response.status_code != 200:
@@ -197,8 +138,6 @@ async def branch_head(app: GitHubApp, token: str, owner: str, repo: str, branch:
 
 
 async def tree(app: GitHubApp, token: str, owner: str, repo: str, sha: str) -> dict[str, str] | None:
-    """The files of commit ``sha`` of owner/repo, {path: blob SHA}, as GitHub lists its tree whole; None when GitHub
-    cut the listing (a tree of more than 100,000 entries), which is never read in part."""
     doing = f"reading the tree of {sha[:12]} of {owner}/{repo}"
     path = _path("repos", owner, repo, "git", "trees", sha)
     response = await _api(app, token, "GET", path, doing, params={"recursive": "1"})
@@ -221,10 +160,6 @@ async def tree(app: GitHubApp, token: str, owner: str, repo: str, sha: str) -> d
 
 
 async def compare(app: GitHubApp, token: str, owner: str, repo: str, base: str, head: str) -> dict:
-    """How commit ``head`` of owner/repo stands to ``base``: GitHub's status (ahead, behind, identical, diverged), the
-    commits ``head`` has that ``base`` lacks (``ahead_by``) and those ``base`` has that ``head`` lacks (``behind_by``),
-    and the committer time of the oldest commit ``head`` has that ``base`` lacks (``oldest``), GitHub listing them
-    oldest first."""
     doing = f"comparing {base[:12]} with {head[:12]} on {owner}/{repo}"
     path = _path("repos", owner, repo, "compare", f"{base}...{head}")
     response = await _api(app, token, "GET", path, doing, params={"per_page": 1, "page": 1})
@@ -246,11 +181,6 @@ async def compare(app: GitHubApp, token: str, owner: str, repo: str, base: str, 
 
 
 async def compare_files(app: GitHubApp, token: str, owner: str, repo: str, base: str, head: str) -> dict:
-    """What branch or commit ``head`` of owner/repo changes against ``base``, as GitHub compares base...head (the
-    diff a pull request of ``head`` into ``base`` shows): the commits ``head`` has that ``base`` lacks (``ahead_by``)
-    and how many files the comparison changes (``files``, which GitHub lists whole on the first page of commits, at
-    most 300 of them). None for either one GitHub does not say, both for a comparison GitHub refuses (a branch it
-    does not see yet, say), which the caller then knows nothing of."""
     doing = f"comparing {head} with {base} on {owner}/{repo}"
     path = _path("repos", owner, repo, "compare", f"{base}...{head}")
     response = await _api(app, token, "GET", path, doing, params={"per_page": 1, "page": 1})
@@ -265,10 +195,6 @@ async def compare_files(app: GitHubApp, token: str, owner: str, repo: str, base:
 
 
 async def compare_paths(app: GitHubApp, token: str, owner: str, repo: str, base: str, head: str) -> dict | None:
-    """What ``head`` of owner/repo changes against ``base`` as GitHub compares base...head: its ``status`` (ahead,
-    behind, identical, diverged), the commits ``head`` has that ``base`` lacks (``ahead_by``), and the paths the
-    comparison changes (``paths``, at most the 300 GitHub lists, ``truncated`` when it may list no more; None when it
-    lists none); None when GitHub does not see one of them (404), or answers without a status."""
     doing = f"comparing {head[:40]} with {base} on {owner}/{repo}"
     path = _path("repos", owner, repo, "compare", f"{base}...{head}")
     response = await _api(app, token, "GET", path, doing, params={"per_page": 1, "page": 1})
@@ -280,7 +206,7 @@ async def compare_paths(app: GitHubApp, token: str, owner: str, repo: str, base:
     status, ahead, files = data.get("status"), data.get("ahead_by"), data.get("files")
     if not isinstance(status, str):
         return None
-    paths = None  # GitHub lists no files: the hub does not know them
+    paths = None
     if isinstance(files, list):
         paths = [item["filename"] for item in files if isinstance(item, dict) and isinstance(item.get("filename"), str)]
     return {
@@ -292,8 +218,6 @@ async def compare_paths(app: GitHubApp, token: str, owner: str, repo: str, base:
 
 
 async def update_pull(app: GitHubApp, token: str, owner: str, repo: str, number: int, **fields) -> dict:
-    """Change pull request ``number`` of owner/repo as ``fields`` say (``state="closed"``, ``base=...``); GitHub's
-    answer."""
     doing = f"changing pull request #{number} of {owner}/{repo}"
     fields = {
         k: private_names.quoted(v) if k in ("title", "body") and isinstance(v, str) else v for k, v in fields.items()
@@ -305,8 +229,6 @@ async def update_pull(app: GitHubApp, token: str, owner: str, repo: str, number:
 
 
 async def commit_pulls(app: GitHubApp, token: str, owner: str, repo: str, sha: str) -> list[dict]:
-    """The pull requests of owner/repo that hold commit ``sha``, as GitHub lists them (the first page); empty when
-    GitHub does not know the commit."""
     doing = f"reading the pull requests of {sha[:12]} on {owner}/{repo}"
     params = {"per_page": PAGE}
     response = await _api(app, token, "GET", _path("repos", owner, repo, "commits", sha, "pulls"), doing, params=params)
@@ -321,9 +243,6 @@ async def commit_pulls(app: GitHubApp, token: str, owner: str, repo: str, sha: s
 async def compare_commits(
     app: GitHubApp, token: str, owner: str, repo: str, base: str, head: str, *, page: int, pages: int
 ) -> tuple[list[dict], int | None]:
-    """The commits ``head`` of owner/repo has that ``base`` lacks, oldest first, as GitHub's comparison lists them
-    ``page`` at a time over at most ``pages`` pages (GitHub lists 250 at most), and how many there are in all
-    (``total_commits``; None when GitHub does not say)."""
     doing = f"listing the commits from {base[:12]} to {head[:12]} on {owner}/{repo}"
     path = _path("repos", owner, repo, "compare", f"{base}...{head}")
     found: list[dict] = []
@@ -342,8 +261,6 @@ async def compare_commits(
 
 
 async def create_ref(app: GitHubApp, token: str, owner: str, repo: str, ref: str, sha: str) -> bool:
-    """Make the ref ``ref`` (refs/tags/<tag>) of owner/repo point at commit ``sha``: True when it was made now, False
-    when GitHub says it exists already; ``Refused`` for any other refusal."""
     doing = f"making {ref} of {owner}/{repo} at {sha[:12]}"
     payload = {"ref": ref, "sha": sha}
     response = await _api(app, token, "POST", _path("repos", owner, repo, "git", "refs"), doing, json=payload)
@@ -356,8 +273,6 @@ async def create_ref(app: GitHubApp, token: str, owner: str, repo: str, ref: str
 
 
 async def delete_branch(app: GitHubApp, token: str, owner: str, repo: str, branch: str) -> bool:
-    """Delete ``branch`` of owner/repo: True when it was deleted now, False when GitHub says there is none; ``Refused``
-    for any other refusal."""
     doing = f"deleting branch {branch} of {owner}/{repo}"
     path = _path("repos", owner, repo, "git", "refs", "heads", *branch.split("/"))
     response = await _api(app, token, "DELETE", path, doing)
@@ -369,8 +284,6 @@ async def delete_branch(app: GitHubApp, token: str, owner: str, repo: str, branc
 
 
 async def file_text(app: GitHubApp, token: str, owner: str, repo: str, path: str, ref: str) -> str | None:
-    """The text of file ``path`` of owner/repo at commit ``ref``; None when the commit has no such file. A file GitHub
-    does not answer whole (over 1 MB), or that is not UTF-8, is a ``Refused``: it is never read in part."""
     doing = f"reading {path} at {ref[:12]} of {owner}/{repo}"
     response = await _api(
         app, token, "GET", _path("repos", owner, repo, "contents", *path.split("/")), doing, params={"ref": ref}
@@ -392,10 +305,6 @@ async def file_text(app: GitHubApp, token: str, owner: str, repo: str, path: str
 async def directory_files(
     app: GitHubApp, token: str, owner: str, repo: str, sha: str, directory: str, *, most: int, most_bytes: int
 ) -> list[tuple[str, bool, bytes]]:
-    """The files under ``directory`` of commit ``sha`` of owner/repo, each (its path within the directory, whether it
-    is executable, its bytes), in path order: the commit's tree, whole, then each file's blob. A tree GitHub cuts, a
-    symbolic link or a submodule there, more than ``most`` files or ``most_bytes`` bytes, or a blob GitHub does not
-    hand whole is a ``Refused``: a directory is never read in part."""
     doing = f"reading {directory} at {sha[:12]} of {owner}/{repo}"
     where = _path("repos", owner, repo, "git", "trees", sha)
     response = await _api(app, token, "GET", where, doing, params={"recursive": "1"})
@@ -432,7 +341,6 @@ async def directory_files(
 async def find_pull(
     app: GitHubApp, token: str, owner: str, repo: str, branch: str, base: str | None = None
 ) -> dict | None:
-    """The open pull request of ``branch`` (of owner/repo itself), into ``base`` when it is given, or None."""
     doing = f"looking for the pull request of {branch} on {owner}/{repo}"
     params = {"head": f"{owner}:{branch}", "state": "open", "per_page": 1}
     if base is not None:
@@ -445,8 +353,6 @@ async def find_pull(
 
 
 async def branch_pulls(app: GitHubApp, token: str, owner: str, repo: str, branch: str) -> list[dict]:
-    """The pull requests of ``branch`` (of owner/repo itself) in any state, newest first: the first page GitHub
-    lists, PAGE of them."""
     doing = f"looking for the pull requests of {branch} on {owner}/{repo}"
     params = {"head": f"{owner}:{branch}", "state": "all", "per_page": PAGE}
     response = await _api(app, token, "GET", _path("repos", owner, repo, "pulls"), doing, params=params)
@@ -459,9 +365,6 @@ async def branch_pulls(app: GitHubApp, token: str, owner: str, repo: str, branch
 async def updated_pulls(
     app: GitHubApp, token: str, owner: str, repo: str, since: datetime, *, pages: int = UPDATED_PAGES
 ) -> list[dict]:
-    """The pull requests of owner/repo in any state updated at or after ``since``, of every head, the newest update
-    first: GitHub lists them by update PAGE at a time, and the hub stops at the first one updated before ``since``. A
-    list that goes on past ``pages`` pages is ``Truncated``, never read in part."""
     doing = f"listing the pull requests of {owner}/{repo} updated since {since.astimezone(UTC):%Y-%m-%dT%H:%MZ}"
     found: list[dict] = []
     for page in range(1, pages + 1):
@@ -500,9 +403,6 @@ async def open_pull(
     body: str,
     draft: bool = False,
 ) -> dict:
-    """The pull request of ``branch`` into ``base``, a draft with ``draft``: opened now, or the one open already into
-    that same base (one into another base is never it). Tried again after each of HEAD_WAITS while GitHub says the head
-    is not there; ``Refused`` otherwise."""
     doing = f"opening a pull request of {branch} on {owner}/{repo}"
     title, body = private_names.quoted(title), private_names.quoted(body)
     payload = {"title": title, "head": branch, "base": base, "body": body, "maintainer_can_modify": False}
@@ -534,8 +434,6 @@ async def pull(app: GitHubApp, token: str, owner: str, repo: str, number: int) -
 
 
 async def compare_status(app: GitHubApp, token: str, owner: str, repo: str, base: str, head: str) -> str:
-    """How ``head`` stands to ``base`` on owner/repo as GitHub compares them: ahead, behind, identical or diverged; a
-    commit GitHub does not know (404) is ``missing``."""
     doing = f"comparing {head[:12]} with {base} on {owner}/{repo}"
     response = await _api(
         app,
@@ -574,13 +472,11 @@ async def pull_files(app: GitHubApp, token: str, owner: str, repo: str, number: 
 
 
 async def pull_commits(app: GitHubApp, token: str, owner: str, repo: str, number: int) -> list[dict]:
-    """The commits of pull request ``number``, oldest first, as GitHub lists them (250 at most)."""
     doing = f"reading the commits of pull request #{number} of {owner}/{repo}"
     return await _pages(app, token, _path("repos", owner, repo, "pulls", number, "commits"), doing)
 
 
 async def check_runs(app: GitHubApp, token: str, owner: str, repo: str, sha: str) -> list[dict] | None:
-    """The check runs of commit ``sha``; None when GitHub refuses to show them."""
     doing = f"reading the check runs of {sha[:12]} on {owner}/{repo}"
     try:
         return await _pages(app, token, _path("repos", owner, repo, "commits", sha, "check-runs"), doing, "check_runs")
@@ -590,7 +486,6 @@ async def check_runs(app: GitHubApp, token: str, owner: str, repo: str, sha: str
 
 
 async def combined_status(app: GitHubApp, token: str, owner: str, repo: str, sha: str) -> dict | None:
-    """The combined status of commit ``sha``; None when GitHub refuses to show it (the App lacks statuses read)."""
     doing = f"reading the commit statuses of {sha[:12]} on {owner}/{repo}"
     response = await _api(app, token, "GET", _path("repos", owner, repo, "commits", sha, "status"), doing)
     if response.status_code != 200:
@@ -611,7 +506,6 @@ async def create_check_run(
     summary: str,
     external_id: str,
 ) -> int:
-    """Write the Judge's check run on commit ``sha``, completed with ``conclusion``; its id."""
     doing = f"writing the Judge's check run on {sha[:12]} of {owner}/{repo}"
     payload = {
         "name": JUDGE_CHECK_NAME,
@@ -631,7 +525,6 @@ async def create_check_run(
 
 
 async def comment_pull(app: GitHubApp, token: str, owner: str, repo: str, number: int, body: str) -> dict:
-    """Write ``body`` as a comment on pull request ``number`` (an issue comment); its ``id`` and ``url``."""
     doing = f"commenting on pull request #{number} of {owner}/{repo}"
     path = _path("repos", owner, repo, "issues", number, "comments")
     response = await _api(app, token, "POST", path, doing, json={"body": private_names.quoted(body)})
@@ -644,8 +537,6 @@ async def comment_pull(app: GitHubApp, token: str, owner: str, repo: str, number
 
 
 async def merge_pull(app: GitHubApp, token: str, owner: str, repo: str, number: int, *, sha: str, title: str) -> str:
-    """Merge pull request ``number`` when its head is ``sha`` still (GitHub refuses with 409 otherwise); the merge
-    commit."""
     doing = f"merging pull request #{number} of {owner}/{repo}"
     payload = {"sha": sha, "merge_method": MERGE_METHOD, "commit_title": title}
     response = await _api(app, token, "PUT", _path("repos", owner, repo, "pulls", number, "merge"), doing, json=payload)
@@ -659,8 +550,6 @@ async def merge_pull(app: GitHubApp, token: str, owner: str, repo: str, number: 
 
 
 async def check_ruleset(curator_app: GitHubApp, owner: str, repo: str) -> RulesetCheck:
-    """Whether the default branch of owner/repo keeps the Curator's App off (see the module's docstring), asked with
-    a token of the Curator's App. ``GitHubUnavailable`` when GitHub fails; a refusal is a check that did not pass."""
 
     async def look(token: str) -> RulesetCheck:
         found = await repository(curator_app, token, owner, repo)

@@ -1,20 +1,4 @@
-"""The labels of the knowledge graph's searches.
-
-Revision ID: 0178
-Revises: 0177
-Create Date: 2026-10-28
-
-kg_query_labels is new (plan kg-retrieval-quality, criterion a1): one row per kg_search a session or a run made, as its
-facet read it (``evo_agents.hub.facets.QueryLabel``): the project, the session or the run (``kind``), its place among
-the searches of the facet (``seq``) and where it came, the query, the results with their ranks as printed, the files
-of those results the agent read or edited after it (``clicks``), whether a grep, rg or find came right after its chain
-of lookups, the files read or edited after that grep, and the sensitivity label of the session or the run, which the
-readers check against a sink's clearance. A facet made again replaces the labels of its session or run in the
-transaction that writes the facet, whose row lock keeps two writers apart. It starts empty: the facets of FACET_VERSION
-3 fill it.
-
-Going back drops the table.
-"""
+"""The labels of the knowledge graph's searches."""
 
 import sqlalchemy as sa
 from alembic import op

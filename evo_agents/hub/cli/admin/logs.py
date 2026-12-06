@@ -1,8 +1,4 @@
-"""``evo-agents hub admin logs --service S [--since 72h] [--grep TEXT] [--limit N]``: the newest lines of a hub
-service's log files, secrets masked (``evo_agents.hub.server.hub_admin.routes.admin``, GET /v1/admin/logs). Each
-read adds an audit row. The lines print as written, oldest first; ``--json`` prints the hub's answer. Standard library
-only, like the rest of the client.
-"""
+"""``evo-agents hub admin logs``: the newest lines of a hub service's log files, secrets masked."""
 
 from __future__ import annotations
 

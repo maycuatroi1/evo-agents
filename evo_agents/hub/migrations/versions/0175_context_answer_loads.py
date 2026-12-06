@@ -1,16 +1,4 @@
-"""The confirmed answers a run's prompt carried.
-
-Revision ID: 0175
-Revises: 0174
-Create Date: 2026-10-28
-
-context_answer_loads is new (plan active-context-answers, criterion a3): one row per answer loaded into a run's prompt,
-with the run, its project, the source (decision or memory), the source's id, the scope key that matched it and when. A
-run loads an answer once, so a unique key on run, source and source id keeps a run claimed again from adding rows. It
-starts empty. The hub counts the rows a day and a week.
-
-Going back drops the table.
-"""
+"""The confirmed answers a run's prompt carried."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -9,12 +9,6 @@ import { useModifierKey } from "@/lib/keyboard";
 
 import { preloadPalette, usePalette } from "./palette-context";
 
-/**
- * The kit's search trigger in the top bar: "Search or jump to" with its key, opening the command palette. 280 px from
- * xl, 224 px at lg; below lg the words and the key fold into the button's name and its magnifier, a 32 px square (44 px
- * under 768 px), so the breadcrumb keeps its room beside the sidebar. The key reads ⌘K on Apple devices and Ctrl K
- * elsewhere, once the browser says which.
- */
 export function PaletteTrigger() {
   const t = useTranslations("palette");
   const { open, openPalette } = usePalette();

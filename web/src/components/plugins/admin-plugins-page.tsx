@@ -24,7 +24,6 @@ import { isFromImage, StoreActions } from "./store-actions";
 
 const NARROW_HIDDEN = { publisher: "hidden lg:table-cell", tier: "hidden md:table-cell", version: "hidden sm:table-cell" };
 
-/** A publisher of the store: trusted now (in EVO_HUB_PLUGIN_PUBLISHERS), or no longer, though its versions stay. */
 function PublisherCell({ publisher, trusted }: { publisher: string; trusted: boolean | null }) {
   const t = useTranslations("plugins.admin");
   return (
@@ -130,7 +129,6 @@ function PluginsTable({ plugins, trusted }: { plugins: Plugin[]; trusted: (publi
   );
 }
 
-/** The publishers the operator trusts, with what signs for each, and which may publish core plugins. */
 function PublishersCard({ publishers }: { publishers: PluginPublisher[] | undefined }) {
   const t = useTranslations("plugins.admin.publishers");
   return (
@@ -175,12 +173,6 @@ function PublishersCard({ publishers }: { publishers: PluginPublisher[] | undefi
   );
 }
 
-/**
- * /admin/plugins, for hub admins (web/DESIGN.md, Plugins): every plugin of the hub's store with its publisher (flagged
- * once the operator no longer trusts it), its tier, the version installed and an upgrade waiting, and its state; Install
- * and Upgrade on its row, the rest on its page. Beside the list, the publishers the operator trusts. A plugin is
- * published with the CLI, which the empty state says. Anyone else gets the API's 403.
- */
 export function AdminPluginsPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("plugins.admin");
   const state = useHubQuery(pluginsQuery(browserApi), initialError);

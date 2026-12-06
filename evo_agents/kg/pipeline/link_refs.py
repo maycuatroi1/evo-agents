@@ -1,24 +1,5 @@
 """How the link stage (``pipeline.link``) resolves the references the structure stage left open: YAML fields,
-imports, commits and calls.
-
-A call into another file (a ``calls`` reference of the structure stage) links its caller to the symbol
-the file's imports name, ``resolved``: each ``via`` entry names the files to look in (a module, candidate
-paths, a package, a Go import path, a JS or TS specifier read through the nearest tsconfig) and the
-qualified name to find there. The first entry that finds a definition decides; two definitions are
-ambiguous and link nothing. Python module names resolve only inside the caller's source: a matching
-module in another repo does not prove a dependency. Cross-repo dependencies can be declared in bindings.
-A call through ``this``, ``self`` or ``super`` names a class of its own file
-instead; the index's class hierarchy (``pipeline.hierarchy``) finds the method up that class's chain, and
-gives each class its ``inherits`` edges and each method its ``overrides`` edges. A Python call through a typed
-receiver (``extract.pytypes``) names the class by a type expression: the class an annotation names, or what a
-callee returns, an instance of it when it is a class, else the class its return annotation names, which the
-index resolves once a build in the callee's own file; the method is then found up that class's chain. A call of a
-method also links, at confidence 0.6, to each method that overrides it below, and for a method of a
-``typing.Protocol`` to the method of each class that defines all the protocol's methods: what the call may run.
-A read of a function without a call (a property, a callback ``self._m`` passed on) links as a call, never to a
-class. Calls are counted (``calls_resolved``, ``calls_ambiguous``, ``calls_unresolved``) when they name a scope of the
-project; one into a library the index does not hold is not.
-"""
+imports, commits and calls."""
 
 from __future__ import annotations
 
@@ -32,31 +13,24 @@ from evo_agents.kg.pipeline.stages import edge
 
 
 class RefResolver(PathResolver):
-    """The reference and call resolution of a ``Linker``: what it reads and records, which ``Linker`` sets."""
-
     item_id: str
     edges: dict[tuple, dict]
     stats: dict[str, int]
     samples: dict[str, list[str]]
 
     def _ref(self, outcome: str, text: str | None = None) -> None:
-        """Structured references (YAML fields, imports) are counted apart from mentions in prose."""
         self.stats["refs"] += 1
         self.stats[f"refs_{outcome}"] += 1
         if text and outcome in self.samples and len(self.samples[outcome]) < 5:
             self.samples[outcome].append(text[:120])
 
     def resolve_call(self, f: dict) -> None:
-        """Link a caller to the one symbol the first ``via`` entry with a definition finds, and to the methods
-        overriding it that the receiver may run (``dispatched``, confidence 0.6); only to those for ``dispatch``, a
-        call the structure stage resolved in its file. A read without a call (``read``) links only to a function,
-        never to a class, and is not counted: most reads are of data."""
         target = f["target"]
         found = self.first_found(target["via"], target)
         if target.get("read"):
             if found in self.index["classes"]:
                 return
-        elif not target.get("dispatch"):  # the structure stage already linked and counts a call it resolved
+        elif not target.get("dispatch"):
             self._call(found, target)
         if not found:
             return
@@ -69,9 +43,6 @@ class RefResolver(PathResolver):
                 )
 
     def dispatched(self, found: str, target: dict) -> list[str]:
-        """The methods overriding ``found`` that a call through ``self`` or a typed receiver may run instead: those
-        of a class whose chain holds the receiver's class, or a protocol it implements. ``super().m()`` and
-        ``C.m()`` run ``found`` itself."""
         below = self.index["overriders"].get(found)
         if not below:
             return []
@@ -93,9 +64,6 @@ class RefResolver(PathResolver):
         ]
 
     def _call(self, found: str | None, target: dict) -> None:
-        """Count a call: resolved when it found its one symbol; ambiguous when a ``via`` entry finds two; unresolved
-        when an entry names a scope of the project (a class of this file, a typed receiver, a Python module the index
-        holds) that has no such member. A call into a library the index does not hold is not counted."""
         outcome, named = ("resolved" if found else None), None
         for kind, value, qual in [] if found else target["via"]:
             if len(set(self.definitions(kind, value, qual, target))) > 1:
@@ -111,10 +79,6 @@ class RefResolver(PathResolver):
             self.samples["calls_unresolved"].append(named[:120])
 
     def _in_project(self, kind: str, value, qual: str, target: dict) -> bool:
-        """Whether a ``via`` entry that found nothing names a scope of the project: a class of this file, a typed
-        receiver, a module the index holds (a dotted module only by suffix, ``secrets`` is the standard library's),
-        and for a dotted ``qual`` its head a class defined there (``log.info`` is a method of data, ``client.get`` of a
-        fixture's value). A class without its own ``__init__`` is called through ``object``'s."""
         head = qual.partition(".")[0]
         if qual == "__init__" or kind not in ("local", "self", "super", "typed", "module"):
             return False
@@ -129,8 +93,6 @@ class RefResolver(PathResolver):
         return bool(files) and ("." not in qual or any(self.index["def"].get(f"{f}::{head}") in classes for f in files))
 
     def first_found(self, via: list, target: dict, keep=None) -> str | None:
-        """The one symbol the first ``via`` entry with a definition (in ``keep``, when given) finds; None when
-        that entry finds two, or none finds any."""
         for kind, value, qual in via:
             found = sorted({d for d in self.definitions(kind, value, qual, target) if keep is None or d in keep})
             if found:
@@ -138,10 +100,6 @@ class RefResolver(PathResolver):
         return None
 
     def class_of(self, kind: list, target: dict) -> str | None:
-        """The one class a type expression of this file names (``extract.pytypes``): ``ann`` the class its via
-        list finds; ``ret`` what the one callee its via list finds returns, the callee itself when it is a class,
-        else the class of its return annotation (or of one item of the tuple it returns); ``one`` the class all
-        its types name."""
         classes = self.index["classes"]
         if kind[0] == "one":
             found = {self.class_of(k, target) for k in kind[1]}
@@ -157,10 +115,6 @@ class RefResolver(PathResolver):
         return items[item] if item < len(items) else None
 
     def definitions(self, kind: str, value, qual: str, target: dict) -> list[str]:
-        """The symbols named ``qual`` in the scope one ``via`` entry names, same repo or source first.
-        ``local`` is a definition of this file; ``self`` and ``super`` the method ``qual`` up the chain of
-        the class ``value`` of this file, ``super`` past the class itself; ``typed`` the method ``qual`` up the
-        chain of the class the type expression ``value`` names."""
         repo = target.get("repo")
         if kind == "local":
             found = self.index["def"].get(f"{self.item_id}::{qual}")
@@ -180,9 +134,6 @@ class RefResolver(PathResolver):
         return [d for file in files if (d := self.index["def"].get(f"{file}::{qual}"))]
 
     def _module_files(self, module: str, source: str | None) -> list[str]:
-        """Files of a Python module: its exact dotted path, else a module whose path ends with it (the
-        directory a ``src/`` layout puts on sys.path), in the caller's source only. Another source may
-        have a different dependency environment. Only calls use the suffix form."""
         for table in ("module", "modsuffix"):
             entries = self.index[table].get(module, [])
             same = [e["node"] for e in entries if e["source"] == source]
@@ -191,9 +142,6 @@ class RefResolver(PathResolver):
         return []
 
     def commit_target(self, sha: str, repo: str | None = None, strict: bool = False) -> str | None:
-        """The item of the one commit read whose SHA starts with ``sha``: among the commits of ``repo`` alone when
-        ``strict``, else those of ``repo`` first; None when no commit read has it, or two do. The same commit read by
-        two sources is one commit: the smaller item id stands for it."""
         entries = [e for e in self.index["commit"].get(sha[:7], []) if e["sha"].startswith(sha)]
         scoped = [e for e in entries if e["repo"] == repo] if repo else []
         entries = scoped if strict or scoped else entries
@@ -207,8 +155,6 @@ class RefResolver(PathResolver):
         return []
 
     def _go_dirs(self, import_path: str) -> list[str]:
-        """The directory a Go import path names: the longest run of its last segments that ends one
-        directory, two segments at least unless that run is the whole directory."""
         segments = import_path.split("/")
         for k in range(len(segments), 0, -1):
             entries = [e for e in self.index["gosuffix"].get("/".join(segments[-k:]), []) if k >= 2 or e["whole"]]
@@ -218,8 +164,6 @@ class RefResolver(PathResolver):
         return []
 
     def _ts_paths(self, spec: str, repo: str | None) -> list[str]:
-        """Candidate files of a JS or TS module specifier: relative to the importing file, or through the
-        ``paths`` and ``baseUrl`` of the nearest tsconfig.json above it in the same repo."""
         if spec.startswith("."):
             targets = [posixpath.normpath(posixpath.join(self.base_dir, spec))]
         else:
@@ -265,15 +209,15 @@ class RefResolver(PathResolver):
                 if found:
                     break
             if found is None:
-                return  # a package import or a file outside the sources: not a dangling link
+                return
         elif ttype == "scip":
             found = self.index["scip"].get(target["value"])
             if found is None or found == f["src"]:
-                return  # a symbol of a library or of a file outside the sources: not a dangling link
+                return
         elif ttype in ("module", "commit"):
             found = self._module_or_commit(ttype, target)
             if found is None:
-                return  # third-party or optional import, or a commit no source read: not a dangling link
+                return
         if found is None:
             self._ref("dangling", f"{ttype}:{target['value']}")
             return
@@ -291,10 +235,6 @@ class RefResolver(PathResolver):
             )
 
     def resolve_table(self, f: dict) -> None:
-        """Link a Table node to the file that defines it, and to the class when that is a class: the one file among
-        the definitions the index holds of its name (a ``schema`` a definition states must be the table's). Several
-        files name it, no edge: the match is ambiguous, counted with the files as samples, which the review queue
-        lists for the table. A table no code defines is no mention, so it is not counted."""
         target = f["target"]
         entries = [
             e

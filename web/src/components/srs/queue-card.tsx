@@ -15,7 +15,6 @@ import { caseHref, reviewHref } from "./links";
 import { type BaLine, baLine, type CardStatus, clip, INTENT_CHARS, type QueueCard, SUMMARY_CHARS, waitsForViewer } from "./review-queue-model";
 import { caseName } from "./use-case-model";
 
-/** A card's status as a pill: amber while it needs the viewer, cobalt while @ba works on it, green once approved. */
 const STATUS_LOOKS: Record<CardStatus["kind"], StatusLook> = {
   waiting: { tone: "attention", icon: Eye },
   deciding: { tone: "attention", icon: MessageCircleQuestion },
@@ -42,7 +41,6 @@ function StatusChip({ status }: { status: CardStatus }) {
   return <StatusPill look={STATUS_LOOKS[status.kind]} label={label} data-status={status.kind} data-testid="srs-queue-status" />;
 }
 
-/** One line about @ba's check of the version: still running, what it found, that it stopped, or nothing. */
 function BaNote({ line }: { line: BaLine }) {
   const t = useTranslations("srs.queue.ba");
   if (!line) return null;
@@ -57,7 +55,6 @@ function BaNote({ line }: { line: BaLine }) {
   );
 }
 
-/** A labelled line of a card: "This time:" and what changed, "Goal:" and the use case's intent. */
 function Line({ label, text, testId }: { label: string; text: string; testId: string }) {
   return (
     <p className="text-[13px] leading-[18px] text-pretty [overflow-wrap:anywhere]" data-testid={testId}>
@@ -66,12 +63,6 @@ function Line({ label, text, testId }: { label: string; text: string; testId: st
   );
 }
 
-/**
- * A card of the review queue: the status in plain words, who sent the version and when, the use case's title over its
- * code and document, what this version changed and the use case's goal, a line about @ba's check, and one button that
- * opens the use case's review ("Read and review", or "View" for someone who may not review the version). A version that
- * changes no use case is one card too, opening the version's review.
- */
 export function QueueCardView({ project, card, primary }: { project: string; card: QueueCard; primary: boolean }) {
   const t = useTranslations("srs.queue");
   const titleId = useId();

@@ -1,12 +1,3 @@
-"""The tier rules of step 8 of plan history-driven-curator, without a database: what a change does to knowledge.yaml key
-by key (``evo_agents.hub.knowledge_diff``), the kind kg_source and what the knowledge graph cannot tell
-(``evo_agents.hub.tiers.tier_of``), and the names of the Judge's checks of knowledge.yaml.
-
-Criteria a6 (the tier part) and a7: a change of the ref, fetch, refresh, include, exclude or allow of a git or harness
-source knowledge.yaml has is tier 0, and every other change of the file keeps at least the tier of code, one negative
-case for each kind of key; a path the graph lacks or holds older than the default branch is at least tier 1, the reason
-saying so; a protected path stays tier 3."""
-
 from __future__ import annotations
 
 import pytest
@@ -53,9 +44,6 @@ def edited(change) -> str:
 
 def source(data: dict, sid: str) -> dict:
     return next(item for item in data["sources"] if item["id"] == sid)
-
-
-# What a change does to knowledge.yaml
 
 
 @pytest.mark.parametrize(
@@ -126,7 +114,7 @@ def test_tier_a_change_of_comments_alone_changes_no_key():
 )
 def test_tier_every_other_change_of_knowledge_yaml_is_named_and_is_not_a_change_of_sources(change, other):
     def with_ref(data):
-        source(data, "evo-agents")["ref"] = "origin/release"  # a key of sources besides does not make it one
+        source(data, "evo-agents")["ref"] = "origin/release"
         change(data)
 
     found = classify(text(BASE), edited(with_ref))
@@ -173,9 +161,6 @@ def test_tier_the_judge_checks_of_knowledge_yaml_are_validate_then_a_trial_sync_
     assert "--source evo-agents" in knowledge_diff.trial_name("evo-agents")
 
 
-# The kind kg_source
-
-
 def test_tier_of_kind_kg_source_before_its_diff_is_known_is_tier_0_with_a_note():
     found = tiers.tier_of("kg_source", [KNOWLEDGE], PROTECTED)
     assert found.tier == 0
@@ -201,18 +186,18 @@ def test_tier_of_kind_kg_source_follows_the_diff_key_by_key():
     unread = tiers.tier_of("kg_source", [KNOWLEDGE], PROTECTED, knowledge={KNOWLEDGE: None})
     assert unread.tier == 1 and "could not read evo-agents-harness:knowledge.yaml at both ends" in unread.reasons[-1]
     missing = tiers.tier_of("kg_source", [KNOWLEDGE], PROTECTED, knowledge={})
-    assert missing.tier == 1  # the diff was never read: as good as unread
+    assert missing.tier == 1
 
 
 @pytest.mark.parametrize(
     "kind, paths, protected, tier",
     [
-        ("docs", [KNOWLEDGE], PROTECTED, 1),  # knowledge.yaml is code under any other kind
+        ("docs", [KNOWLEDGE], PROTECTED, 1),
         ("fix", [KNOWLEDGE], PROTECTED, 1),
-        ("kg_source", [("evo-agents-harness", "sub/knowledge.yaml")], PROTECTED, 1),  # only at a repo's root
+        ("kg_source", [("evo-agents-harness", "sub/knowledge.yaml")], PROTECTED, 1),
         ("kg_source", [KNOWLEDGE, ("evo-agents", "evo_agents/kg/sync.py")], PROTECTED, 1),
         ("kg_source", [KNOWLEDGE, ("evo-agents-harness", "docs/kg.md")], PROTECTED, 0),
-        ("kg_source", [KNOWLEDGE], [*PROTECTED, "knowledge.yaml"], 3),  # the charter's protected paths still win
+        ("kg_source", [KNOWLEDGE], [*PROTECTED, "knowledge.yaml"], 3),
         ("kg_source", [KNOWLEDGE, ("evo-agents", ".github/workflows/ci.yml")], PROTECTED, 3),
         ("kg_source", [KNOWLEDGE, ("evo-agents", "evo_agents/hub/migrations/versions/0099_x.py")], PROTECTED, 2),
     ],
@@ -220,9 +205,6 @@ def test_tier_of_kind_kg_source_follows_the_diff_key_by_key():
 def test_tier_of_knowledge_yaml_under_each_kind(kind, paths, protected, tier):
     found = tiers.tier_of(kind, paths, protected, knowledge={KNOWLEDGE: []})
     assert found.tier == tier, found.reasons
-
-
-# What the knowledge graph cannot tell
 
 
 def test_tier_a_path_the_graph_cannot_tell_of_is_at_least_tier_1_saying_why():
@@ -234,9 +216,9 @@ def test_tier_a_path_the_graph_cannot_tell_of_is_at_least_tier_1_saying_why():
     )
     assert tiers.tier_of("docs", [docs], PROTECTED, unknown={}).tier == 0
     other = ("evo-agents", "docs/other.md")
-    assert tiers.tier_of("docs", [other], PROTECTED, unknown={docs: "has no file"}).tier == 0  # another path's
+    assert tiers.tier_of("docs", [other], PROTECTED, unknown={docs: "has no file"}).tier == 0
     held = tiers.tier_of("kg_source", [KNOWLEDGE], PROTECTED, knowledge={KNOWLEDGE: []}, unknown={KNOWLEDGE: "lacks"})
-    assert held.tier == 1  # knowledge.yaml too
+    assert held.tier == 1
 
 
 def test_tier_what_the_graph_cannot_tell_never_lowers_a_tier_nor_beats_a_protected_path():
@@ -245,7 +227,7 @@ def test_tier_what_the_graph_cannot_tell_never_lowers_a_tier_nor_beats_a_protect
     assert found.tier == 3 and not any("knowledge graph" in reason for reason in found.reasons)
     code = ("evo-agents", "evo_agents/hub/runs/core.py")
     found = tiers.tier_of("refactor", [code], PROTECTED, unknown={code: "of the project could not be read now"})
-    assert found.tier == 1 and found.reasons == [found.reasons[0]]  # the kind gave tier 1 already
+    assert found.tier == 1 and found.reasons == [found.reasons[0]]
 
 
 def test_tier_the_measure_keeps_the_paths_a_source_is_off_by_whole_up_to_its_cap(monkeypatch):

@@ -12,7 +12,7 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.decisions.models import OptionKey
 from evo_agents.hub.server.orchestrator.models import Reason
 
-CURATOR_RESUME = "curator.resume"  # curator.RESUME, the action of `evo-agents hub curator resume`
+CURATOR_RESUME = "curator.resume"
 Id = Annotated[int, Field(ge=1, le=2**63 - 1)]
 
 

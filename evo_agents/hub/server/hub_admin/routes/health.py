@@ -1,7 +1,4 @@
-"""The health endpoints, all without sign-in: ``/v1/health`` and ``/v1/health/live``, whose fields
-``evo_agents.hub.server.health`` describes, with the build the hub runs and whether it runs behind nightly, and
-``/v1/health/ready``, whether the api takes traffic (``evo_agents.hub.server.readiness``).
-"""
+"""The health endpoints, without sign-in: /v1/health, /v1/health/live and /v1/health/ready."""
 
 from __future__ import annotations
 
@@ -24,9 +21,9 @@ from evo_agents.hub.server.readiness import Ready
 
 log = logging.getLogger(__name__)
 
-HEALTH_TIMEOUT = 3.0  # seconds for the database to hand out a connection and answer
+HEALTH_TIMEOUT = 3.0
 NO_STORE = {"Cache-Control": "no-store"}
-REAPER_STALE = timedelta(minutes=5)  # a reaper whose newest pass is older than this has stopped: the status fails
+REAPER_STALE = timedelta(minutes=5)
 
 router = APIRouter(prefix="/v1", tags=["health"])
 
@@ -59,8 +56,8 @@ async def health(request: Request, response: Response):
     gateway_status = "off" if gateway_up is None else "ok" if await gateway_up else "error"
     if gateway_status == "error":
         log.warning("health check failed: model gateway unavailable", extra={"url": gateway.url})
-    broker_status = "off" if broker is None else await broker  # an error is logged, and fails nothing
-    cache_status = "off" if cached is None else await cached  # ...and so is the cache's
+    broker_status = "off" if broker is None else await broker
+    cache_status = "off" if cached is None else await cached
     last_pass, reaper_stale = await reaped
     statuses = (("db", db), ("heartbeat_db", heartbeat_db), ("r2", r2_status), ("gateway", gateway_status))
     failed = [name for name, status in statuses if status in ("unavailable", "error")]
@@ -88,8 +85,6 @@ async def health(request: Request, response: Response):
 
 
 async def _revision(engine, what: str) -> tuple[str | None, Literal["ok", "unavailable"]]:
-    """The schema revision read through ``engine`` and ``ok``, or None and ``unavailable`` when its pool or Postgres
-    does not answer in time."""
     try:
         return await schema_revision(engine, HEALTH_TIMEOUT), "ok"
     except (psycopg.Error, sa_exc.DBAPIError, OSError, TimeoutError) as exc:  # PoolTimeout arrives as a DBAPIError
@@ -98,9 +93,6 @@ async def _revision(engine, what: str) -> tuple[str | None, Literal["ok", "unava
 
 
 async def _reaper(engine) -> tuple[datetime | None, bool]:
-    """(when the reaper's newest pass ended, whether it is stale): stale when that pass is older than REAPER_STALE,
-    or when there is none while the hub's worker has queued the job. A read that fails is logged and fails nothing,
-    as the database's own check says whether Postgres answers."""
     try:
         at, queued = await reaper_pass.last_pass(engine, HEALTH_TIMEOUT)
     except (psycopg.Error, sa_exc.DBAPIError, OSError, TimeoutError) as exc:
@@ -115,8 +107,6 @@ async def _reaper(engine) -> tuple[datetime | None, bool]:
 
 
 async def _build(engine) -> dict:
-    """The fields of the build the hub runs and of nightly (``health.build_fields``); without nightly's when the read
-    of hub_nightly fails, which is logged and fails nothing."""
 
     async def read():
         async with engine.connect() as conn:
@@ -131,7 +121,6 @@ async def _build(engine) -> dict:
 
 
 def _pools(state) -> dict[str, dict[str, int]]:
-    """The figures of the api's pools, those it opened."""
     found = {}
     for name, attr in (("api", "pool"), ("heartbeat", "heartbeat_pool")):
         pool = getattr(state, attr, None)

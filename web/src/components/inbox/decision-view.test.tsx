@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -85,7 +84,6 @@ function setup(decision: Decision = DECISION, login = "octo", props: Props = { p
   return { user: userEvent.setup(), client, view };
 }
 
-/** The toast whose words hold `text`; toasts of earlier tests may still be closing. */
 async function findToast(text: string) {
   await screen.findByText(text);
   const found = screen.getAllByTestId("toast").filter((toast) => toast.textContent?.includes(text));
@@ -181,7 +179,6 @@ describe("DecisionCard", () => {
     expect(screen.getByTestId("decision-send")).toHaveAccessibleName("Gửi câu trả lời");
     expect(screen.getByTestId("decision-send")).toHaveAttribute("aria-keyshortcuts", "Meta+Enter Control+Enter");
     expect(screen.getByTestId("decision-send-kbd")).toHaveTextContent(/↵/);
-    // The run waits on no terminal: no Take over.
     expect(screen.queryByTestId("decision-takeover")).toBeNull();
   });
 
@@ -212,7 +209,6 @@ describe("DecisionCard", () => {
     await user.click(screen.getByTestId("decision-send"));
     const toast = await findToast("Đã gửi câu trả lời tới run #12");
     expect(toast).toHaveAttribute("data-tone", "success");
-    // The toast links back to the run, unless the run's page is the one shown, as here.
     expect(within(toast).queryByRole("link")).toBeNull();
     const [post] = posts();
     expect(post.url).toBe("http://hub.test/v1/projects/demo/decisions/7/answer");
@@ -350,7 +346,7 @@ describe("DecisionCard", () => {
     expect(within(answer).getByTestId("decision-answer-text")).toHaveTextContent("Go ahead.");
     expect(within(answer).getByTestId("decision-delivery")).toHaveAttribute("data-delivered", "false");
     expect(within(answer).getByTestId("decision-resumed").querySelector("a")).toHaveAttribute("href", "/p/demo/runs/15");
-    expect(within(answer).queryByTestId("decision-answer-via")).toBeNull(); // an option from the web: no channel
+    expect(within(answer).queryByTestId("decision-answer-via")).toBeNull();
   });
 
   it("shows words with no option as a free answer, with the channel they came through", () => {
@@ -401,7 +397,7 @@ describe("DecisionCard", () => {
     const head = screen.getByTestId("decision-head");
     expect(within(head).getByTestId("decision-category")).toHaveTextContent("Chờ");
     expect(within(head).getByTestId("decision-answered-by")).toHaveTextContent(/^hub tự đánh thức/);
-    expect(screen.queryByTestId("decision-answer-via")).toBeNull(); // the hub's words are no free answer
+    expect(screen.queryByTestId("decision-answer-via")).toBeNull();
   });
 
   it("shows another member the options and why they cannot answer, but no form", () => {

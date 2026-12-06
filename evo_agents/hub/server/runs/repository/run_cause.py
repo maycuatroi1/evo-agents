@@ -11,8 +11,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def newest_cause_event(conn: AsyncConnection, run_id: int):
-    """(seq, body) of the newest ``system`` event of run ``run_id`` that classified its cause or restored it, or
-    None."""
     e = tables.run_events
     step = e.c.body[CAUSE_KEY]["step"].astext
     query = (
@@ -25,7 +23,6 @@ async def newest_cause_event(conn: AsyncConnection, run_id: int):
 
 
 async def locked_cause(conn: AsyncConnection, project_id: int, run_id: int):
-    """(failure_cause,) of run ``run_id`` of project ``project_id``, its row locked, or None."""
     r = tables.runs
     query = select(r.c.failure_cause).where(r.c.id == run_id, r.c.project_id == project_id).with_for_update()
     return (await conn.execute(query)).one_or_none()

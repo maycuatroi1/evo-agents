@@ -1,8 +1,3 @@
-"""Signing in with GitHub, machine tokens and roles, against a fake GitHub: the device flow's token is traded for
-a hub token kept only as its SHA-256, revoked and expired tokens get the same 401 naming ``evo-agents hub login``,
-a token writes its expiry at most once a day, only an admin grants, every change leaves an audit row, GitHub being
-down is a clear 502, and the CLI signs in, keeps its files private and signs out."""
-
 import asyncio
 import hashlib
 import json
@@ -32,10 +27,6 @@ from tests.hub.contract_keys import assert_json_keys
 from tests.hub.fake_github import Account
 from tests.hub.live import ADMIN, add_project, bearer, sign_in, sql
 
-# Every table of a migrated hub, as /v1/admin/stats counts them: the hub's metadata, the job queue, and the chains of
-# the installed core plugins with their own tables. Read from the metadata rather than listed by hand: a list here
-# missed the new tables of five releases (the last, v0.59.0) and failed their CI. test_schema_metadata checks that
-# the migrations make exactly the metadata's tables.
 HUB_TABLES = set(tables.metadata.tables) | pg.QUEUE_TABLES | pg.plugin_chain_tables()
 
 
@@ -77,9 +68,6 @@ def assert_login_hint(response) -> None:
     assert response.headers["www-authenticate"].startswith("Bearer")
 
 
-# Server: signing in and tokens
-
-
 def test_signing_in_trades_the_github_token_for_a_hub_token_kept_only_as_its_hash(client, github, hub_db):
     github_token = github.issue_token(Account("octo", 101))
     response = client.post("/v1/auth/github", json={"github_token": github_token, "host": "laptop"})
@@ -87,7 +75,7 @@ def test_signing_in_trades_the_github_token_for_a_hub_token_kept_only_as_its_has
     assert response.headers["cache-control"] == "no-store"
     signed = response.json()
     token = signed["token"]
-    assert token.startswith("evh_") and len(token) == 4 + 43  # 32 random bytes in base64url
+    assert token.startswith("evh_") and len(token) == 4 + 43
     assert (signed["login"], signed["admin"]) == ("octo", False)
 
     tokens = tables.tokens
@@ -95,7 +83,6 @@ def test_signing_in_trades_the_github_token_for_a_hub_token_kept_only_as_its_has
     assert row == (signed["token_id"], "machine", "laptop", hashlib.sha256(token.encode()).hexdigest(), None)
     stored = live.table_dump(hub_db)
     assert token not in stored and token[4:] not in stored and github_token not in stored
-    # The GitHub token went to GitHub in a header, never in a URL.
     (call,) = github.calls("/user")
     assert call.headers["authorization"] == f"Bearer {github_token}" and call.query == {}
 
@@ -112,11 +99,10 @@ def test_a_missing_or_unknown_credential_gets_401_naming_hub_login(client):
         {"Authorization": "Basic b2N0bzpwdw=="},
         {"Authorization": "Bearer"},
         {"Authorization": "Bearer evh_short"},
-        {"Authorization": "Bearer evh_" + "A" * 43},  # well formed, but no such token
-        {"Authorization": "Bearer evs_" + "A" * 43},  # the shape of a web session
+        {"Authorization": "Bearer evh_" + "A" * 43},
+        {"Authorization": "Bearer evs_" + "A" * 43},
     ):
         assert_login_hint(client.get("/v1/auth/whoami", headers=headers))
-    # Fail closed: a path no route serves is refused before routing, and the public ones stay open.
     assert_login_hint(client.get("/v1/no-such-route"))
     assert client.get("/v1/health").status_code == 200
     assert client.get("/v1/auth/config").json()["github_client_id"] == "Iv1.fake0client0id"
@@ -134,7 +120,6 @@ def test_a_revoked_token_gets_401(client, github, hub_db):
     ]
     assert all(t["expires_at"] and t["state"] == "active" for t in listed)
 
-    # Another user's token is unknown to you, and keeps working.
     refused = client.delete(f"/v1/tokens/{other['token_id']}", headers=bearer(first["token"]))
     assert refused.status_code == 404 and refused.json()["error"] == "not_found"
     assert client.get("/v1/auth/whoami", headers=bearer(other["token"])).status_code == 200
@@ -160,14 +145,12 @@ def test_a_token_unused_for_90_days_gets_401(client, github, hub_db):
     stale = sign_in(client, github, "octo", 101)
     fresh = sign_in(client, github, "octo", 101, host="desktop")
     tokens, day = tables.tokens, timedelta(days=1)
-    # 91 days without use: its expiry, pushed 90 days past its last use, has passed.
     sql(
         hub_db,
         update(tokens)
         .values(created_at=func.now() - 100 * day, last_used_at=func.now() - 91 * day, expires_at=func.now() - day)
         .where(tokens.c.id == stale["token_id"]),
     )
-    # 89 days without use: still valid, and this use gives it 90 days again.
     sql(
         hub_db,
         update(tokens)
@@ -177,23 +160,16 @@ def test_a_token_unused_for_90_days_gets_401(client, github, hub_db):
     assert_login_hint(client.get("/v1/auth/whoami", headers=bearer(stale["token"])))
     assert client.get("/v1/auth/whoami", headers=bearer(fresh["token"])).status_code == 200
     (left,) = sql(hub_db, select(tokens.c.expires_at - func.now()).where(tokens.c.id == fresh["token_id"]))[0]
-    assert left.days == 89 or left.days == 90  # now() + 90 days, read a moment later
+    assert left.days == 89 or left.days == 90
     listed = client.get("/v1/tokens?all=true", headers=bearer(fresh["token"])).json()
     assert {t["id"]: t["state"] for t in listed} == {stale["token_id"]: "expired", fresh["token_id"]: "active"}
 
 
-# The rows of tokens the current transaction updated so far, plus those of the backend's earlier transactions whose
-# counts it has not flushed yet (a backend flushes at most once a second, while idle): only the difference between
-# the start and the end of one transaction is that transaction's own.
 _XACT_TABLES = table("pg_stat_xact_user_tables", column("relname"), column("n_tup_upd"))
 TOKEN_UPDATES = select(_XACT_TABLES.c.n_tup_upd).where(_XACT_TABLES.c.relname == "tokens")
 
 
 class TokenWrites:
-    """An engine whose ``begin()`` counts, in ``writes``, the rows of tokens each transaction updated, read on the
-    transaction's own connection when it ends cleanly; anything else goes to the engine it wraps. With one token in
-    the database, ``writes`` counts the writes of its expiry and last use."""
-
     def __init__(self, engine):
         self.engine = engine
         self.writes = 0
@@ -211,7 +187,6 @@ class TokenWrites:
 
 @contextmanager
 def counting_token_writes(app):
-    """``app``'s engine swapped for a TokenWrites until the block ends."""
     engine = app.state.engine
     app.state.engine = counted = TokenWrites(engine)
     try:
@@ -233,11 +208,9 @@ def test_two_uses_in_one_day_write_the_expiry_once(client, github, hub_db):
         assert counted.writes == 1
         assert after_first > issued and after_second == after_first
 
-        # A day later the next use writes again, once. The test's own write of last_used_at is not the hub's.
         tokens = tables.tokens
         stale = update(tokens).values(last_used_at=func.now() - timedelta(hours=25)).where(tokens.c.id == token_id)
         sql(hub_db, stale)
-        # ...when what the process kept of the token, HELD_TTL seconds at most, is long gone
         client.portal.call(client.app.state.held_reads.drop, cache.HUB, f"{security.AREA_CREDENTIAL}:")
         for _ in range(3):
             assert client.get("/v1/auth/whoami", headers=bearer(signed["token"])).status_code == 200
@@ -270,13 +243,10 @@ def test_requests_racing_over_a_stale_token_write_once(client, config, github, h
     assert writes == 1
 
 
-# Server: roles
-
-
 def test_only_an_admin_can_grant(client, github, hub_db):
     add_project(hub_db, "demo")
     member = sign_in(client, github, "member", 301)
-    admin = sign_in(client, github, "Octo-Admin", 302)  # EVO_HUB_ADMINS matches logins case-insensitively
+    admin = sign_in(client, github, "Octo-Admin", 302)
     assert admin["admin"] is True and member["admin"] is False
     grant = "/v1/admin/projects/demo/grants/member"
     body = {"role": "reader", "max_level": "internal"}
@@ -340,7 +310,6 @@ def test_a_grant_needs_a_registered_project_and_a_level_of_its_ladder(client, gi
         "/v1/admin/projects/custom/grants/newbie", json={"role": "reader", "max_level": "closed"}, headers=headers
     )
     assert ok.status_code == 200, ok.text
-    # The login had not signed in yet; its first sign-in claims the row and the grant.
     users = {u["login"]: u for u in client.get("/v1/admin/users", headers=headers).json()}
     assert users["newbie"]["signed_in"] is False and users["newbie"]["active_tokens"] == 0
     newbie = sign_in(client, github, "NewBie", 303)
@@ -359,14 +328,11 @@ def test_a_renamed_github_account_keeps_its_row_and_its_grants(client, github, h
     put = {"role": "writer", "max_level": "public"}
     assert client.put("/v1/admin/projects/demo/grants/alice", json=put, headers=admin).status_code == 200
 
-    # alice renames her account to alicia, and someone else takes the login alice before she signs in again:
-    # the newcomer gets a row of their own, without alice's grants.
     newcomer = sign_in(client, github, "alice", 999)
     assert client.get("/v1/auth/whoami", headers=bearer(newcomer["token"])).json()["grants"] == []
     users = tables.users
     assert sql(hub_db, select(users.c.login).where(users.c.github_id == 401)) == [("alice_401",)]
 
-    # An admin grants her new login before she signs in with it; signing in merges that grant into her row.
     put = {"role": "reader", "max_level": "internal"}
     assert client.put("/v1/admin/projects/other/grants/alicia", json=put, headers=admin).status_code == 200
     renamed = sign_in(client, github, "alicia", 401)
@@ -387,7 +353,7 @@ def test_a_renamed_github_account_keeps_its_row_and_its_grants(client, github, h
 def test_admin_renamed_on_github_stays_a_hub_admin(client, github, hub_db):
     first = sign_in(client, github, ADMIN, 302)
     assert first["admin"] is True
-    renamed = sign_in(client, github, "octo-renamed", 302)  # the same GitHub account under its new login
+    renamed = sign_in(client, github, "octo-renamed", 302)
     assert renamed["admin"] is True
     for token in (first["token"], renamed["token"]):
         me = bearer(token)
@@ -401,7 +367,7 @@ def test_admin_renamed_on_github_stays_a_hub_admin(client, github, hub_db):
 def test_admin_login_taken_by_another_account_is_no_hub_admin(client, github, hub_db):
     admin = sign_in(client, github, ADMIN, 302)
     sign_in(client, github, "octo-renamed", 302)
-    taker = sign_in(client, github, ADMIN, 777)  # a new account takes the login the admin left
+    taker = sign_in(client, github, ADMIN, 777)
     assert taker["admin"] is False
     assert client.get("/v1/admin/users", headers=bearer(taker["token"])).status_code == 403
     rows = {u["login"]: u for u in client.get("/v1/admin/users", headers=bearer(admin["token"])).json()}
@@ -418,12 +384,8 @@ def test_admin_stats_counts_the_rows_of_every_table(client, github, hub_db):
     assert stats["memories"] == 0
 
 
-# Server: GitHub's side
-
-
 @pytest.fixture
 def client_2s(hub_db, tmp_path, github):
-    """A hub that gives each call to GitHub 2 s, for the test that makes GitHub slower than that."""
     with TestClient(create_app(live.hub_config(hub_db, tmp_path, github, github_timeout=2.0))) as client:
         yield client
 
@@ -442,7 +404,7 @@ def test_github_down_or_slow_is_a_502_naming_github(client_2s, github):
     github.status, github.delay = None, 3.0
     started = time.monotonic()
     slow = client.post("/v1/auth/github", json=body)
-    assert time.monotonic() - started < 2.9  # the configured timeout is 2 s
+    assert time.monotonic() - started < 2.9
     assert slow.status_code == 502 and "GitHub did not answer within 2s" in slow.json()["message"]
 
     github.delay = 0
@@ -462,7 +424,7 @@ def test_a_token_of_another_app_cannot_sign_in_when_the_secret_is_known(hub_db, 
         refused = client.post("/v1/auth/github", json={"github_token": foreign, "host": "laptop"})
         assert_login_hint(refused)
         assert "not issued to this hub's OAuth App" in refused.json()["message"]
-        assert github.calls("/user") == []  # refused before asking whose it is
+        assert github.calls("/user") == []
         own = github.issue_token(Account("octo", 101))
         assert client.post("/v1/auth/github", json={"github_token": own, "host": "laptop"}).status_code == 201
     assert count(hub_db, tables.tokens) == 1
@@ -483,16 +445,11 @@ def test_without_a_client_id_nobody_can_sign_in(hub_db, tmp_path, github):
     assert response.status_code == 503 and "EVO_HUB_GITHUB_CLIENT_ID" in response.json()["message"]
 
 
-# Client: the device flow, files and HTTP
-
-
 def device(interval: int = 5, expires_in: int = 900) -> hub_client.DeviceCode:
     return hub_client.DeviceCode("dc", "WDJB-MJHT", "https://github.com/login/device", expires_in, interval)
 
 
 class Clock:
-    """A clock that ``sleep`` moves forward, so polling takes no real time."""
-
     def __init__(self):
         self.now = 1000.0
         self.slept: list[float] = []
@@ -519,7 +476,7 @@ def poll(github, steps: list[str], interval: int = 5, expires_in: int = 900, clo
 def test_device_flow_polling_honours_interval_and_slow_down(github):
     token, clock = poll(github, ["authorization_pending", "slow_down", "authorization_pending"])
     assert token in github.tokens
-    assert clock.slept == [5, 5, 10, 10]  # slow_down adds 5 s for every later poll
+    assert clock.slept == [5, 5, 10, 10]
     (code_call,) = github.calls("/login/device/code")
     assert "scope=read%3Auser" in code_call.body and f"client_id={github.client_id}" in code_call.body
 
@@ -566,7 +523,7 @@ def test_credentials_are_written_atomically_with_exact_modes(tmp_path, monkeypat
     os.chmod(directory / "token", 0o644)
     old_inode = os.stat(directory / "token").st_ino
 
-    previous = os.umask(0o277)  # a umask that would leave the files read-only and the directory unusable
+    previous = os.umask(0o277)
     try:
         hub_client.save_credentials("https://hub.test", "octo", "evh_new")
     finally:
@@ -574,7 +531,7 @@ def test_credentials_are_written_atomically_with_exact_modes(tmp_path, monkeypat
     assert mode(directory) == 0o700
     assert mode(directory / "token") == 0o600 and mode(directory / "config.json") == 0o600
     assert (directory / "token").read_text() == "evh_new\n"
-    assert os.stat(directory / "token").st_ino != old_inode  # replaced by rename, never rewritten in place
+    assert os.stat(directory / "token").st_ino != old_inode
     assert json.loads((directory / "config.json").read_text()) == {
         "url": "https://hub.test",
         "login": "octo",
@@ -584,7 +541,6 @@ def test_credentials_are_written_atomically_with_exact_modes(tmp_path, monkeypat
     assert hub_client.load_credentials() == hub_client.Credentials("https://hub.test", "octo", "evh_new")
     assert "evh_new" not in repr(hub_client.load_credentials())
 
-    # A failure halfway leaves the old token whole and no temporary file behind.
     def fail(src, dst):
         raise OSError("disk full")
 
@@ -607,7 +563,6 @@ def test_evo_hub_home_holds_the_login_of_another_hub_and_leaves_the_default_alon
     assert hub_client.hub_dir() == default
     hub_client.save_credentials("https://hub.test", "octo", "evh_default")
 
-    # As Claude Code passes it from the env of .claude/settings.json: unexpanded, ~ and all.
     monkeypatch.setenv("EVO_HUB_HOME", "~/.evo/hub-lumen")
     other = tmp_path / ".evo" / "hub-lumen"
     assert hub_client.hub_dir() == other
@@ -618,14 +573,13 @@ def test_evo_hub_home_holds_the_login_of_another_hub_and_leaves_the_default_alon
     assert hub_client.load_credentials() == hub_client.Credentials("https://lumen.test", "octo", "evh_m1")
     hub_client.remove_credentials()
     assert list(other.iterdir()) == []
-    assert (default / "token").read_text() == "evh_default\n"  # the default login was never touched
+    assert (default / "token").read_text() == "evh_default\n"
 
     monkeypatch.setenv("EVO_HUB_HOME", str(tmp_path / "elsewhere"))
     assert hub_client.hub_dir() == tmp_path / "elsewhere"
-    monkeypatch.setenv("EVO_HUB_HOME", "  ")  # blank is unset
+    monkeypatch.setenv("EVO_HUB_HOME", "  ")
     assert hub_client.load_credentials() == hub_client.Credentials("https://hub.test", "octo", "evh_default")
 
-    # A relative directory would follow the working directory of each hook, into a checkout perhaps.
     checkout = tmp_path / "checkout"
     checkout.mkdir()
     monkeypatch.chdir(checkout)
@@ -648,14 +602,11 @@ def test_the_client_refuses_plain_http_to_other_hosts_and_never_follows_redirect
     hub = hub_client.Hub(github.url, "evh_" + "R" * 43)
     with pytest.raises(hub_client.HubError, match="redirect, which is not followed"):
         hub.call("GET", "/moved")
-    assert github.calls("/user") == []  # the token never went where the redirect pointed
+    assert github.calls("/user") == []
 
     unreachable = hub_client.Hub(f"http://127.0.0.1:{pg.free_port()}", "evh_x", timeout=2)
     with pytest.raises(hub_client.HubError, match="cannot reach http://127.0.0.1"):
         unreachable.call("GET", "/v1/auth/whoami")
-
-
-# Client and server together: the CLI against `hub serve`
 
 
 def cli(args: list[str], home, github):
@@ -699,7 +650,6 @@ def test_the_cli_signs_in_with_the_device_flow_and_manages_tokens_and_grants(hub
         whoami = cli(["whoami"], admin_home, github)
         assert whoami.returncode == 0 and whoami.stdout.startswith(f"{ADMIN} (admin) on {hub.url}")
 
-        # A member signs in on another machine and is refused admin commands.
         github.device_account, github.device_steps = Account("member", 8), []
         assert cli(["login", "--url", hub.url], member_home, github).returncode == 0
         grant = ["admin", "grant", "member", "demo", "--role", "reader", "--max-level"]
@@ -718,7 +668,7 @@ def test_the_cli_signs_in_with_the_device_flow_and_manages_tokens_and_grants(hub
         assert_json_keys("hub admin users", users)
         (grant,) = {u["login"]: u["grants"] for u in users}["member"]
         expected = {"project": "demo", "role": "reader", "max_level": "internal", "granted_by": ADMIN}
-        assert grant.items() >= expected.items()  # plus granted_at
+        assert grant.items() >= expected.items()
         stats = json.loads(cli(["admin", "stats", "--json"], admin_home, github).stdout)
         assert_json_keys("hub admin stats", stats)
         assert set(stats) == HUB_TABLES and stats["grants"] == 1 and stats["projects"] == 1
@@ -731,7 +681,6 @@ def test_the_cli_signs_in_with_the_device_flow_and_manages_tokens_and_grants(hub
         assert "KIND" in header and "EXPIRES" in header
         assert row.startswith("*") and " machine " in row and time.strftime("%Y") in row
 
-        # Signing in again replaces this machine's token and revokes the old one.
         github.device_account = Account(ADMIN, 7)
         assert cli(["login"], admin_home, github).returncode == 0
         new_token = (directory / "token").read_text().strip()
@@ -745,7 +694,6 @@ def test_the_cli_signs_in_with_the_device_flow_and_manages_tokens_and_grants(hub
         after = cli(["whoami"], admin_home, github)
         assert after.returncode == 1 and "not signed in" in after.stderr and "evo-agents hub login" in after.stderr
 
-        # A revoked token on disk: the hub's 401 tells the person what to run.
         member_token = (member_home / ".evo" / "hub" / "token").read_text().strip()
         revoked = update(tokens).values(revoked_at=func.now()).where(tokens.c.token_hash == token_hash(member_token))
         sql(hub_db, revoked)
@@ -779,8 +727,6 @@ def test_client_errors_are_one_line_on_stderr(tmp_path):
 
 
 def test_the_credentials_kept_between_requests_are_dropped_by_a_write_of_any_column_their_statements_read():
-    """kg-hub-serve-latency-2 a2: what ``authenticate`` keeps of a live token is dropped by a write of every column
-    AUTHENTICATE and AUTHENTICATE_RUN read, but those their own touch writes."""
     from sqlalchemy import Column, Table
     from sqlalchemy.sql import visitors
 
@@ -791,7 +737,7 @@ def test_the_credentials_kept_between_requests_are_dropped_by_a_write_of_any_col
     ):
         read = {
             (element.table.name, element.name)
-            for element in visitors.iterate(statement)  # its CTEs too
+            for element in visitors.iterate(statement)
             if isinstance(element, Column) and isinstance(element.table, Table)
         }
         assert read

@@ -1,8 +1,3 @@
-"""``evo-agents hub run outputs`` (plan run-outputs, criterion a10): the outputs of a run as a table and as ``--json``
-with the keys the contract declares, and ``--download DIR`` saving each under its own name, checked against its
-SHA-256, next to a file of that name with other bytes and never outside DIR; against a hub under uvicorn and a fake S3,
-as a signed-in member runs it. The naming of the saved files runs without Postgres."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -46,8 +41,6 @@ if pg.DSN:
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github, s3):
-    """The hub under uvicorn with a fake S3, test_run_stream's members, the project's default agent with an account
-    pool, which its runs need, and homes of owner and reader signed in."""
     app = create_app(live.hub_config(hub_db, tmp_path, github, **s3.config()))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as client:
         headers = members(client, github)

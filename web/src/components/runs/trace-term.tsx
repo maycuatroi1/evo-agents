@@ -8,14 +8,8 @@ import { cn } from "@/lib/utils";
 import { LinkedText } from "./links";
 import { cutOutput } from "./trace-model";
 
-/**
- * The note a hook of the hub leaves on a line of its own in an output it cut, `[evo-hub: ...]` (hub/spool.py), with the
- * line break that ends it. It says where the whole output is, so it wraps at the block's width where the lines around
- * it keep their columns and scroll.
- */
 const HUB_NOTE = /^(\[evo-hub: [^\n]*\]$\n?)/m;
 
-/** Plain output: the hub's notes wrap, the rest keeps its lines as written. */
 function Output({ text }: { text: string }) {
   const parts = text.split(HUB_NOTE);
   if (parts.length === 1) return <LinkedText text={text} tone="term" />;
@@ -30,11 +24,6 @@ function Output({ text }: { text: string }) {
   );
 }
 
-/**
- * Text on the terminal surface of the Trace, cut at 20 lines unless the person asks for all of it: a tool's output and
- * change, a system line's output, a step report's verify. `diff` colours `+` and `-` lines; `wrap` breaks long lines
- * (a command) instead of scrolling them.
- */
 export function TermBlock({
   text,
   diff = false,
@@ -70,8 +59,6 @@ export function TermBlock({
             ))
           : wrap
             ? body.split("\n").map((line, index) => {
-                // The line's indent is padding, not spaces a long word would wrap after; what wraps goes on 4ch further
-                // in, so it does not read as the next command.
                 const indent = /^ */.exec(line)?.[0].length ?? 0;
                 return (
                   <span key={index} className="block -indent-[4ch]" style={{ paddingLeft: `${indent + 4}ch` }}>

@@ -1,7 +1,4 @@
-"""The notification settings of a member: the notices they turned off, the tier of each kind of notification for push
-and on each chat channel, the projects their chat channels leave out, whether they watch all, quiet hours and the
-channels they hold, the time zone, the time of the summary push, the times of the chat channels' digests and whether
-notices of one piece of work are gathered (GET and PUT /v1/me/notification-settings)."""
+"""The shapes of a member's notification settings."""
 
 from __future__ import annotations
 
@@ -54,7 +51,7 @@ WATCH = (
     "mine: a notification sent to the member only as a watcher of the work (details.audience watcher) reaches the "
     "Inbox alone; all: it goes as any other"
 )
-MAX_PROJECT_CHOICES = 500  # projects one PUT turns on or off for the chat channels
+MAX_PROJECT_CHOICES = 500
 DIGEST_TIMES = (
     "the local times (HH:MM, in the member's time zone) at which each chat channel gets one message, its digest, of "
     "what waited there at the digest tier; none waited, no message"
@@ -235,7 +232,6 @@ class NotificationSettingsIn(BaseModel):
         return self
 
     def preferences(self) -> dict:
-        """The columns of notification_preferences this body sets (``push_tiers.set_preferences``)."""
         values: dict = {}
         if self.hide_details is not None:
             values["hide_details"] = self.hide_details
@@ -260,7 +256,6 @@ class NotificationSettingsIn(BaseModel):
         return values
 
     def shown(self) -> str:
-        """What the audit row says of this body."""
         chosen = [f"{setting.kind}={'on' if setting.on else 'off'}" for setting in self.notices]
         if self.hide_details is not None:
             chosen.append(f"hide_details={'on' if self.hide_details else 'off'}")

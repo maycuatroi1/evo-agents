@@ -14,8 +14,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def _run_row(run_id: int, *, lock: bool):
-    """The run ``run_id`` with its project's name and its owner, the member who dispatched it; with ``lock`` the
-    run's row is locked."""
     r, projects, users, ap, v = (
         tables.runs,
         tables.projects,
@@ -65,12 +63,10 @@ def _run_row(run_id: int, *, lock: bool):
 
 
 async def run_row(conn: AsyncConnection, run_id: int, *, lock: bool):
-    """The row of run ``run_id`` a lease reads (``_run_row``), None for none."""
     return (await conn.execute(_run_row(run_id, lock=lock))).one_or_none()
 
 
 async def owner_role(conn: AsyncConnection, owner_id: int, project_id: int, *, lock: bool) -> str | None:
-    """The role ``owner_id`` holds on ``project_id``, None for none; with ``lock`` the grant's row is share-locked."""
     grants = tables.grants
     statement = select(grants.c.role).where(grants.c.user_id == owner_id, grants.c.project_id == project_id)
     statement = statement.with_for_update(read=True) if lock else statement
@@ -78,13 +74,10 @@ async def owner_role(conn: AsyncConnection, owner_id: int, project_id: int, *, l
 
 
 async def rows(conn: AsyncConnection, statement) -> list:
-    """The rows of ``statement``, a query of the secrets a run may be leased that ``share_leases`` or
-    ``pool_accounts`` builds (``own_secrets``, ``pool_env_accounts``)."""
     return list((await conn.execute(statement)).all())
 
 
 async def held_tokens(conn: AsyncConnection, run_id: int, worker_id: int) -> list:
-    """The GitHub tokens the run holds on this worker, not given back, with REFRESH or more left; the newest first."""
     cl = tables.credential_leases
     statement = (
         select(cl.c.id, cl.c.target, cl.c.expires_at, cl.c.sealed_value, cl.c.nonce, cl.c.key_id)
@@ -107,7 +100,6 @@ async def insert_lease(conn: AsyncConnection, **values) -> int:
 
 
 async def held_secret_leases(conn: AsyncConnection, run_id: int, worker_id: int) -> dict[tuple[int, str], int]:
-    """(secret id, target) -> id of each lease of a secret the run holds on the worker, not given back."""
     cl = tables.credential_leases
     live = select(cl.c.secret_id, cl.c.target, cl.c.id).where(
         cl.c.run_id == run_id,
@@ -119,13 +111,11 @@ async def held_secret_leases(conn: AsyncConnection, run_id: int, worker_id: int)
 
 
 async def follow_end(conn: AsyncConnection, lease_id: int, expires_at: datetime | None) -> None:
-    """The lease ``lease_id`` ends when its secret now does."""
     cl = tables.credential_leases
     await conn.execute(update(cl).where(cl.c.id == lease_id).values(expires_at=expires_at))
 
 
 async def seal_lease(conn: AsyncConnection, lease_id: int, ciphertext: bytes, nonce: bytes, key_id: str) -> None:
-    """Keep the sealed token of the lease ``lease_id`` in its row."""
     cl = tables.credential_leases
     await conn.execute(
         update(cl).values(sealed_value=ciphertext, nonce=nonce, key_id=key_id).where(cl.c.id == lease_id)
@@ -133,6 +123,5 @@ async def seal_lease(conn: AsyncConnection, lease_id: int, ciphertext: bytes, no
 
 
 async def run_worker(conn: AsyncConnection, run_id: int):
-    """The row (worker_id) of run ``run_id``, locked; None for no such run."""
     r = tables.runs
     return (await conn.execute(select(r.c.worker_id).where(r.c.id == run_id).with_for_update())).one_or_none()

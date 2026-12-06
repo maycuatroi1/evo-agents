@@ -12,8 +12,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def answer_rows(conn: AsyncConnection, chat_id: int, output_id: int) -> list:
-    """The messages of chat ``chat_id`` an agent wrote that carry interactive output ``output_id``, oldest first: rows
-    (id, thread_root_id, author_profile_id, label)."""
     k, cm, o = tables.run_output_links, tables.chat_messages, tables.run_outputs
     query = (
         select(cm.c.id, cm.c.thread_root_id, cm.c.author_profile_id, cm.c.label)
@@ -31,8 +29,6 @@ async def answer_rows(conn: AsyncConnection, chat_id: int, output_id: int) -> li
 
 
 async def answer_agent(conn: AsyncConnection, chat_id: int, profile_id: int):
-    """Agent ``profile_id``'s handle, when it was deleted and whether it is in chat ``chat_id``: a row (handle,
-    deleted_at, member)."""
     ap, m = tables.agent_profiles, tables.chat_members
     member = (
         select(m.c.id)
@@ -44,7 +40,6 @@ async def answer_agent(conn: AsyncConnection, chat_id: int, profile_id: int):
 
 
 async def sent_lately(conn: AsyncConnection, user_id: int) -> int:
-    """How many messages from interactive answers person ``user_id`` sent in the last ``chats.ANSWER_WINDOW`` seconds."""
     cm = tables.chat_messages
     since = func.now() - timedelta(seconds=chats.ANSWER_WINDOW)
     query = select(func.count()).where(

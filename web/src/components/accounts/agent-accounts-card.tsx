@@ -56,12 +56,6 @@ function AccountsTable({ accounts, admin, now, onRenew, onEdit, onPause, onDelet
   );
 }
 
-/**
- * The Accounts card of an agent's page (docs/credentials.md, section "Accounts of an agent"): the env secrets the
- * agent owns, which its runs take on the workers each is bound to, with the figures of the Accounts page. An admin of
- * the project adds, renews, edits, pauses, resumes and deletes them here; every other member reads them. The route
- * shows it for a live agent that is not the project's default, which takes none.
- */
 export function AgentAccountsCard({ project, handle }: { project: string; handle: string }) {
   const t = useTranslations("accounts");
   const admin = useProjectAdmin(project);

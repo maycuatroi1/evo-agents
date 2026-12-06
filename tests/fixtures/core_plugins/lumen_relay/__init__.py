@@ -1,8 +1,6 @@
 """lumen-relay, a second sample core plugin outside evo_agents, loaded beside northwind-chat to show what one plugin
 cannot reach of another: its config. ``BROKEN`` is a plugin whose channel class does not load, and ``STRAY`` one
-whose router puts a webhook under another plugin's public prefix; the tests install each as an entry point of its
-own.
-"""
+whose router puts a webhook under another plugin's public prefix."""
 
 from fastapi import APIRouter
 

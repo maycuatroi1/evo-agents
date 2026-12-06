@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -180,23 +179,19 @@ describe("PlanRunDialog where it runs", () => {
     const where = await within(dialog).findByTestId("plan-run-where");
     const review = within(where).getByTestId("plan-run-where-system-lumen-review");
     const ops = within(where).getByTestId("plan-run-where-system-northwind-ops");
-    // Only the systems with an entry agent are offered.
     expect(within(where).queryByTestId("plan-run-where-system-lumen-draft")).toBeNull();
     expect(radioOf(review)).toBeChecked();
     expect(radioOf(within(where).getByTestId("plan-run-where-worker"))).not.toBeChecked();
     expect(within(dialog).getByTestId("plan-run-defaulted")).toHaveTextContent("Model");
 
-    // Name, purpose, entry agent and limits; 3 pending steps need about 6 runs, over lumen-review's 4.
     expect(review).toHaveTextContent("Lumen review");
     await waitFor(() => expect(review).toHaveTextContent("Reviews and ships the rollout steps."));
     expect(review).toHaveTextContent("@lumen-lead");
     expect(review).toHaveTextContent(/4 run/);
     expect(within(review).getByTestId("plan-run-where-over")).toHaveTextContent(/3 bước.*6 run.*4 run/);
-    // northwind-ops keeps the hub's default limits: any number of runs at any cost, no warning.
     await waitFor(() => expect(ops).toHaveTextContent(/bao nhiêu run cũng được, không giới hạn chi phí/));
     expect(within(ops).queryByTestId("plan-run-where-over")).toBeNull();
 
-    // The worker's fields are hidden while a system is chosen.
     expect(within(dialog).queryByTestId("plan-run-timeout")).toBeNull();
     expect(within(dialog).queryByTestId("plan-run-model-select")).toBeNull();
     expect(within(dialog).queryByTestId("dispatch-runtime-claude-code")).toBeNull();
@@ -220,7 +215,6 @@ describe("PlanRunDialog where it runs", () => {
 
   it("starts on a worker and the dialog's defaults without a saved choice, and shows the worker's fields again when it is picked", async () => {
     const user = userEvent.setup();
-    // The hub's defaults for a member who saved none: its timeout is the API's 4 hours, the dialog keeps its 24.
     api.answer = answer({ choice: { ...CHOICE, target: "worker", system: null, timeout_h: 4, saved: false, defaulted: [], updated_at: null } });
     renderVi(<Harness onDispatched={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Chạy plan" });

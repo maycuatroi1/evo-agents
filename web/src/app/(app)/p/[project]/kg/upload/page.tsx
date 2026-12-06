@@ -17,10 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${t("tabs.upload")}: ${t("title")}: ${decodeURIComponent((await params).project)}` };
 }
 
-/**
- * /p/{project}/kg/upload: an archive sent as a source of the graph, and the reports of the project's uploads; the
- * project (its labels and hub sink) and the uploads are prefetched with the visitor's cookie.
- */
 export default async function KgUploadRoute({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(project)) notFound();

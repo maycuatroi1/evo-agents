@@ -7,7 +7,6 @@ import { useEffect } from "react";
 import { StatePanel } from "@/components/states/states";
 import { Button } from "@/components/ui/button";
 
-/** A render error inside the shell: the sidebar stays, the page offers a retry and a reference to report. */
 export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const t = useTranslations("states");
   useEffect(() => {

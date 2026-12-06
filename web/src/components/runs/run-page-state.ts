@@ -10,9 +10,6 @@ import type { RunMove } from "./log-model";
 import { CHAT_TAB, decisionAnchor, RUN_VIEW_PARAM } from "./queries";
 import { SESSION_TABS, type SessionTab } from "./run-log";
 
-/** The state of a run's page that is not the run's: the session's tab, the phone's trace screen, and how moves read. */
-
-/** A move between states as the log says it: "Running to Verifying, by the worker: ..." */
 export function useDescribeMove() {
   const t = useTranslations("runs.detail.log");
   const tState = useStatusText("run");
@@ -28,13 +25,6 @@ export function useDescribeMove() {
   );
 }
 
-/**
- * The tab the session card shows, held by the page and kept in the URL (`?view=log`, `?view=outputs`, `?view=terminal`,
- * `?view=browser`; the first tab, the Trace or an author run's Chat, has none): the Terminal or the Browser tab once
- * offered when the page was opened on it (a decision's Take over from the Inbox), or when a decision's Take over here
- * asks for the Terminal. The notice author_waiting links to `?tab=chat`, the Chat, which an author run's page shows
- * first anyway. Changing tabs replaces the URL without a navigation.
- */
 export function useSessionTab(offered: { terminal: boolean; browser: boolean }, first: SessionTab) {
   const params = useSearchParams();
   const asked = params.get(RUN_VIEW_PARAM) ?? (params.get("tab") === CHAT_TAB ? CHAT_TAB : null);
@@ -59,15 +49,8 @@ export function useSessionTab(offered: { terminal: boolean; browser: boolean }, 
   return [tab, choose] as const;
 }
 
-/**
- * A phone's trace screen: the session on a screen of its own, an entry of the browser's history so Back closes it.
- * Opening shows the tab asked for and scrolls to the top; a page opened on another tab than the first (`?view=log`,
- * Take over's Terminal) is on the screen too, which the page decides from the tab.
- */
 export function useTraceScreen(setTab: (tab: SessionTab) => void, first: SessionTab) {
   const [screen, setScreen] = useState(false);
-  // Leaving the screen goes back to the session's first tab: a phone's page shows the trace's preview, and a tab other
-  // than the first (the Raw log, the Terminal) is a screen of its own.
   useEffect(() => {
     const onPop = () => {
       const open = Boolean((window.history.state as { runScreen?: boolean } | null)?.runScreen);
@@ -98,10 +81,6 @@ export function useTraceScreen(setTab: (tab: SessionTab) => void, first: Session
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/**
- * Shows a tab of the session card: scrolls the card (the element `cardId`) into view and focuses the tab; on a phone,
- * opens the session's screen on it.
- */
 export function useShowSession(cardId: string, mobile: boolean, setTab: (tab: SessionTab) => void, openScreen: (tab: SessionTab) => void) {
   return useCallback(
     (tab: SessionTab) => {
@@ -118,7 +97,6 @@ export function useShowSession(cardId: string, mobile: boolean, setTab: (tab: Se
   );
 }
 
-/** An author run's decisions are cards in its Chat: "Asked you" shows the tab, then the card, once it is drawn. */
 export function useShowDecision(setTab: (tab: SessionTab) => void) {
   return useCallback(
     (id: number) => {
@@ -135,10 +113,8 @@ export function useShowDecision(setTab: (tab: SessionTab) => void) {
   );
 }
 
-/** The tabs of a subagent's profile. */
 export const AGENT_TABS = ["brief", "activity", "result"] as const;
 export type AgentTab = (typeof AGENT_TABS)[number];
-/** The address of a subagent's profile: `?agent=<task id>`, `&tab=brief|activity|result` for one of its tabs. */
 export const AGENT_PARAM = "agent";
 const AGENT_TAB_PARAM = "tab";
 
@@ -150,7 +126,6 @@ function profileOf(search: URLSearchParams | { get: (key: string) => string | nu
   return { agent, tab: agent && (AGENT_TABS as readonly string[]).includes(tab ?? "") ? (tab as AgentTab) : null };
 }
 
-/** The profile into the URL, as a new entry of the history (`push`) or in place of the current one. */
 function writeProfile(next: Profile, push: boolean) {
   const url = new URL(window.location.href);
   if (next.agent) url.searchParams.set(AGENT_PARAM, next.agent);
@@ -162,11 +137,6 @@ function writeProfile(next: Profile, push: boolean) {
   else window.history.replaceState(window.history.state, "", href);
 }
 
-/**
- * The subagent whose profile the page shows, kept in the URL (`?agent=a5&tab=result`), null for the main agent. Opening
- * one is an entry of the browser's history, so Back goes back to the main agent's trace; changing its tab replaces the
- * URL. A tab of null is the profile's own first tab (agent-profile.tsx).
- */
 export function useAgentProfile() {
   const params = useSearchParams();
   const [profile, setProfile] = useState<Profile>(() => profileOf(params));

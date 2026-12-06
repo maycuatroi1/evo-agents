@@ -22,7 +22,6 @@ import { PlanHeader, ReadOnlyNotice } from "./plan-header";
 import { PlanNotFound } from "./plan-not-found";
 import { VERBATIM_MONO } from "./prose";
 
-/** The history shows this many revisions before "show all"; a busy plan has hundreds. */
 const HISTORY_LIMIT = 20;
 
 type Pair = { from: number; to: number };

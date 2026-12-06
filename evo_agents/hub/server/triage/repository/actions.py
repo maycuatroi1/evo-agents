@@ -10,8 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def thread_at_root(conn: AsyncConnection, chat_id: int, root_id: int):
-    """(id, run_id, cause, cause_inferred, auto_reruns) of the thread of message ``root_id`` of chat ``chat_id``, its
-    row locked; None for none."""
     t = tables.run_triage
     return (
         await conn.execute(
@@ -23,7 +21,6 @@ async def thread_at_root(conn: AsyncConnection, chat_id: int, root_id: int):
 
 
 async def failed_row(conn: AsyncConnection, run_id: int):
-    """What a triage call reads of the run ``run_id`` of a thread, with its project's name and triage switch."""
     r, p = tables.runs, tables.projects
     return (
         await conn.execute(
@@ -56,13 +53,11 @@ async def worker_of(conn: AsyncConnection, run_id: int) -> int | None:
 
 
 async def count_rerun(conn: AsyncConnection, triage_id: int) -> None:
-    """Count one rerun by the agent of thread ``triage_id``."""
     t = tables.run_triage
     await conn.execute(update(t).where(t.c.id == triage_id).values(auto_reruns=t.c.auto_reruns + 1))
 
 
 async def ask_cancel(conn: AsyncConnection, run_id: int, *, reason: str, by: str) -> bool:
-    """Ask the worker of run ``run_id`` to stop it; False when it was asked already."""
     r = tables.runs
     ask = (
         update(r)

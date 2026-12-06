@@ -1,8 +1,4 @@
-"""The threads the hub answers kg_* reads on (plan kg-sound-fast-optimal, criterion a3): search, context, impact and
-path are CPU work on a snapshot, and they run here, off the asyncio loop, on a pool of bounded size, so a burst of
-reads waits its turn instead of taking every thread of the loop's default executor (which file and blob work
-shares). Each call runs in a copy of the caller's context, as ``asyncio.to_thread`` runs it, so the pacing of a
-read (``evo_agents.kg.pacing``) reaches the thread."""
+"""The bounded thread pool the hub answers CPU-bound kg_* reads on, off the asyncio loop."""
 
 from __future__ import annotations
 
@@ -30,10 +26,6 @@ def _served(func: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
 
 
 async def run(func: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
-    """``func(*args, **kwargs)`` on the kg pool, in a copy of the current context. Within a call's timing
-    (``evo_agents.kg.call_timing``) it records the wait for a thread (``queue``), the time on it (``thread``) and the
-    wait for the loop to take the answer back (``resume``). While it runs, paced threads (a snapshot load, the freeing
-    of a replaced one) take their long pause (``pacing.serving``)."""
     timed = call_timing.current()
     if timed is None:
         call = functools.partial(contextvars.copy_context().run, _served, func, *args, **kwargs)

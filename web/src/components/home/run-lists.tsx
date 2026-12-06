@@ -27,8 +27,6 @@ import { cn } from "@/lib/utils";
 import { canRerun, decisionOfRun, isRunningState, type Overview, type OverviewRun, ranFor, waitOfRun } from "./model";
 import { HomeCard, LiveDot, Relative, Row, useDuration } from "./parts";
 
-/** Home's In flight (the runs queued, at work, waiting or parked) and Recent (the runs that ended last, with Rerun). */
-
 function RunTitle({ run }: { run: OverviewRun }) {
   const plan = run.kind === "plan" || run.step_key === null;
   const title = plan ? (run.plan_title ?? run.title ?? run.plan_id) : (run.title ?? run.step_key ?? run.plan_id);
@@ -53,7 +51,6 @@ function useRunWhere() {
 function WorkerChip({ run, viewer }: { run: OverviewRun; viewer: string | null }) {
   const t = useTranslations("home.flight");
   if (run.worker_id === null || !run.worker) return <span>{t("noWorker")}</span>;
-  // A worker's page opens for its owner (or a hub admin); the run's owner is the worker's owner.
   return <Identifier value={run.worker} href={viewer === run.dispatched_by ? workerHref(run.worker_id) : undefined} className="h-[18px]" />;
 }
 
@@ -79,7 +76,6 @@ function InFlightEnd({ run, overview, viewer, now }: { run: OverviewRun; overvie
   const liveness = useRunLiveness(run);
   if (isRunningState(run.state)) {
     const ms = ranFor(run, now);
-    // A run whose worker went quiet says so first, as it may need a look; how long it ran follows.
     const quiet = liveness?.kind === "quiet" ? <StatusBadge kind="run" status={run.state} quiet={liveness} /> : null;
     if (ms === null) return quiet ?? <StatusBadge kind="run" status={run.state} />;
     return (
@@ -89,11 +85,9 @@ function InFlightEnd({ run, overview, viewer, now }: { run: OverviewRun; overvie
       </>
     );
   }
-  // A run on a wait asks nobody: a neutral pill with the agent's reason (web/DESIGN.md, The wait panel).
   const wait = run.state === "waiting" || run.state === "parked" ? waitOfRun(overview, run) : null;
   if (wait) return <WaitPill subject={{ kind: "reason", reason: wait.question }} className="max-w-56 sm:max-w-72" data-testid="home-run-wait" />;
   if (run.state === "waiting") {
-    // Whose answer it waits for: the person the question is asked of, not always the run's owner.
     const decision = decisionOfRun(overview, run);
     const asked = decision?.asked_of ?? run.dispatched_by;
     return <StatusBadge kind="run" status="waiting" label={decision?.yours || asked === viewer ? t("waitingYou") : t("waitingFor", { owner: asked })} />;

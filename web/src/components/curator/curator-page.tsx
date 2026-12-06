@@ -29,7 +29,6 @@ import { EvolveCard } from "./evolve-card";
 import { ProbeReport } from "./probe-lazy";
 import { type CuratorStatus, curatorHref, curatorStatusQuery, type NightList, type NightSummary, nightsQuery } from "./queries";
 
-/** The skeleton of the Curator's head and tabs, for a page whose own content loads on its own. */
 export function CuratorHeadSkeleton() {
   return (
     <div className="flex flex-col gap-4">
@@ -39,19 +38,13 @@ export function CuratorHeadSkeleton() {
   );
 }
 
-/** The skeleton of the Curator's overview: its strip of figures, then the nights. */
 export function CuratorSkeleton({ children }: { children?: ReactNode }) {
   return children ?? <ListSkeleton metrics={4} rows={5} />;
 }
-/** The notices of the project in the Inbox, where the member the briefs go to reads them. */
 function briefsHref(project: string): Route {
   return `/inbox?kind=notice&project=${encodeURIComponent(project)}` as Route;
 }
 
-/**
- * The schedule as the hub keeps it: the window, the member it runs as, a pause, and the last
- * morning brief, with a link to the Inbox for the member it went to.
- */
 function ScheduleCard({ project, status }: { project: string; status: CuratorStatus }) {
   const t = useTranslations("curator.schedule");
   const tPeriod = useTranslations("curator.periods");
@@ -119,7 +112,6 @@ function ScheduleCard({ project, status }: { project: string; status: CuratorSta
   );
 }
 
-/** The project's latest review run: its run, its night's lenses, and what it wrote, linked to its proposals. */
 function LastReviewCard({ project, status }: { project: string; status: CuratorStatus }) {
   const t = useTranslations("curator.lastReview");
   const lens = useLensText();
@@ -165,7 +157,6 @@ function LastReviewCard({ project, status }: { project: string; status: CuratorS
   );
 }
 
-/** A night's outcome in words, in its tone; a failure in `danger`. */
 function NightMeta({ night }: { night: NightSummary }) {
   const t = useTranslations("curator.nights");
   const outcome = nightOutcome(night);
@@ -302,10 +293,6 @@ function Nights({ project, status }: { project: string; status: CuratorStatus })
   );
 }
 
-/**
- * A project's Curator: its night shift (Pause or Resume), tonight's runs and cost against the caps, what waits, the last
- * review, the schedule, the weekly probe report and the nights; read every 10 s while a run is in flight, else each minute.
- */
 export function CuratorPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const status = useHubQuery(curatorStatusQuery(browserApi, project), initialError, { live: true });
   return (
@@ -334,7 +321,6 @@ export function CuratorPage({ project, initialError }: { project: string; initia
   );
 }
 
-/** The night shift as the other Curator pages read it for their head, tabs and rights. */
 export function useCuratorStatus(project: string, initialError: ApiErrorInfo | null = null) {
   return useHubQuery(curatorStatusQuery(browserApi, project), initialError);
 }

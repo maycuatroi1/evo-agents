@@ -1,27 +1,4 @@
-"""The profiles of a run's browser identities, to and from its worker: /v1/worker/runs/{id}/browser-profile (plan
-agent-browser, criterion a4).
-
-Each route answers only the worker that holds the run, in the held states (404 for any other), while the member who
-dispatched it holds the writer role on its project (403), and only for an identity of the run's that the run holds
-(``browser_holds``) on that worker (409 otherwise) and its dispatcher may use: their own, or the project's (403). A
-disabled identity is 403. Every answer is in the dispatcher's name, with the worker's token, in the audit log.
-
-POST .../browser-profile hands the worker one identity: its name, its domains, the version its profile is at and the
-profile itself, opened (``browser_profiles.open_profile``) and in base64, or null for one never saved. A profile the
-hub cannot open (its key or blob altered or gone) is null too, and sets the identity needs_login. The audit row is
-browser_identity.lease.
-
-PUT .../browser-profile/{identity} takes the profile back as the run ends: the archive (``browser_archive``) as the
-body, application/octet-stream of at most MAX_ARCHIVE_BYTES (413 past it, read before anything is parsed), with the
-version the run started from. A corrupt archive is 422, a save that lost (the identity saved meanwhile, or no longer
-the run's) 409 (``save_profile``), and the version the identity had stays in each case. A new version is the audit
-row browser_identity.save.
-
-POST .../browser-profile/{identity}/needs-login is the worker's word that its Chromium could not open the profile,
-or that a newer Chromium saved it: the identity, unless disabled, waits for a new login (status needs_login, the
-audit row browser_identity.needs_login), and the run goes on without it. No answer, log line or audit row holds a
-profile, a cookie, a domain or a key, save the domains the lease hands the worker.
-"""
+"""The profiles of a run's browser identities, to and from its worker."""
 
 from __future__ import annotations
 

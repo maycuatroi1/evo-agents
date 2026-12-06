@@ -1,9 +1,3 @@
-"""``evo-agents hub account list|set|pause|resume|policy``, as a signed-in member runs them: the commands and their
-``--json`` keys are in the contract (seam hub-cli-v1), a number out of bounds is refused before the hub is asked, and
-against a hub no command prints a value. ``account login`` has tests/hub/test_account_login.py.
-
-The parsing runs without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 import io
 
 import pytest
@@ -20,9 +14,6 @@ VAR = "CLAUDE_CODE_OAUTH_TOKEN"
 
 def account_cli(monkeypatch, capsys, home, *args: str):
     return run_cli(monkeypatch, capsys, home, "hub", "account", *args)
-
-
-# Without a hub
 
 
 def test_the_account_commands_are_in_the_contract():
@@ -108,13 +99,10 @@ def test_show_tells_an_oauth_account_that_needs_a_new_sign_in_and_which_command_
     assert "  Signed in with OAuth:" in out and "  Expires: access token until 2026-10-21 09:00 UTC.\n" in out
 
 
-# Against a hub
-
 if pg.DSN:
     from tests.hub import test_credentials_api as leases_api
     from tests.hub.test_runs import PROJECT
 
-    # the hub of test_secrets_cli, as fixtures of this module
     app_key, hub = secrets_cli.app_key, secrets_cli.hub
 
 
@@ -197,7 +185,7 @@ def test_list_set_pause_and_policy_without_ever_printing_a_value(hub, monkeypatc
     assert_json_keys("hub account policy", policy)
     assert (policy["strategy"], policy["failover"], policy["cooldown_seconds"]) == ("fill-first", False, 3600)
     again = as_json(account_cli(monkeypatch, capsys, owner, "policy", PROJECT, "--cooldown", "600", "--json"))
-    assert (again["strategy"], again["cooldown_seconds"]) == ("fill-first", 600)  # set over the policy as it is
+    assert (again["strategy"], again["cooldown_seconds"]) == ("fill-first", 600)
     reset = as_json(account_cli(monkeypatch, capsys, owner, "policy", PROJECT, "--reset", "--json"))
     assert (reset["strategy"], reset["updated_at"]) == ("round-robin", None)
     theirs_policy = as_json(account_cli(monkeypatch, capsys, other, "policy", PROJECT, "--json"))
@@ -230,7 +218,7 @@ def test_set_name_renames_an_account_of_ones_own_and_keeps_its_bindings_and_sett
     assert account_cli(monkeypatch, capsys, owner, "set", "claude-theirs", "--name", "claude-mine").code != 0
     a = tables.audit
     targets = sql(hub.db, select(a.c.target).where(a.c.action == "account.set").order_by(a.c.id))
-    assert targets[-1][0].endswith(" renamed=yes") and "claude" not in targets[-1][0]  # never the names
+    assert targets[-1][0].endswith(" renamed=yes") and "claude" not in targets[-1][0]
     nowhere(taken, value)
 
 

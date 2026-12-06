@@ -26,8 +26,6 @@ log = logging.getLogger(__name__)
 
 
 async def holder(engine: AsyncEngine, sealer: Sealer | None, token: str | None) -> Holder:
-    """The run whose token the request carries, with its key of the gateway; 401 unless the token is that of a key row
-    not revoked that still holds its key, of a run held on the worker the lease was made for."""
     if token is None or sealer is None:
         raise HTTPException(401, REFUSED)
     row = await holder_row(engine, token_hash(token))
@@ -43,8 +41,6 @@ async def holder(engine: AsyncEngine, sealer: Sealer | None, token: str | None) 
 
 
 async def checked_body(engine: AsyncEngine, holder: Holder, content: bytes) -> bytes:
-    """The body of a model call of ``holder``'s run as it may go: 400 for one that names no model, 403 for a model of
-    another prefix, 422 for one the project's policy blocks; redacted as the policy says."""
     try:
         model = json.loads(content or b"{}").get("model")
     except (ValueError, AttributeError):
@@ -60,8 +56,6 @@ async def checked_body(engine: AsyncEngine, holder: Holder, content: bytes) -> b
 async def relay(
     app: FastAPI, holder: Holder, method: str, path: str, headers: dict[str, str], content: bytes
 ) -> httpx.Response:
-    """The gateway's answer to the call, unread, to stream; 503 while the hub runs without a gateway, 502 when it does
-    not answer."""
     try:
         return await client_of(app).relay(method, path, holder.key, headers, content)
     except GatewayOff as exc:
@@ -72,8 +66,6 @@ async def relay(
 
 
 def listed_models(holder: Holder, status: int, body: bytes) -> dict | None:
-    """The gateway's list of models in ``body`` narrowed to the run's prefix; None to pass an answer other than a
-    list as it came; 502 for one that is not JSON."""
     try:
         found = json.loads(body)
     except ValueError:

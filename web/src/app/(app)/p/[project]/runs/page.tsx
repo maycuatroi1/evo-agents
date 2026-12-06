@@ -22,10 +22,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle", { project: decodeURIComponent((await params).project) }) };
 }
 
-/**
- * The runs of a project, for any member with a grant on it: the summary and the page of the list the URL's filters
- * name, both read on the server so the page renders complete, then refreshed in the browser.
- */
 export default async function ProjectRunsPage({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

@@ -26,7 +26,6 @@ def month_bounds(month: str) -> tuple[datetime, datetime]:
 
 
 async def revenue_of(conn: AsyncConnection, month: str) -> Revenue:
-    """The revenue of ``month``: the orders paid in it (UTC), by publisher, split, with what was paid out."""
     start, end = month_bounds(month)
     outs = await repository.payouts(conn, start.date())
     lines, totals = [], [Decimal(0), Decimal(0), Decimal(0)]
@@ -63,21 +62,17 @@ def this_month() -> str:
 
 
 async def month_revenue(engine: AsyncEngine, month: str | None) -> Revenue:
-    """The revenue of ``month`` (this month in UTC when None), as ``revenue_of`` reads it, in a transaction of its
-    own."""
     async with UnitOfWork(engine) as conn:
         return await revenue_of(conn, month or this_month())
 
 
 def check_over(month: str) -> None:
-    """409 while ``month`` is not over."""
     _, end = month_bounds(month)
     if end > datetime.now(UTC):
         raise Conflict(f"{month} is not over yet: its revenue can still grow")
 
 
 async def mark_paid_out(engine: AsyncEngine, body: PayoutIn, user: Principal) -> Revenue:
-    """Mark the share of ``body.publisher`` for ``body.month`` paid out, once."""
     async with UnitOfWork(engine) as conn:
         start, _ = month_bounds(body.month)
         found = await revenue_of(conn, body.month)

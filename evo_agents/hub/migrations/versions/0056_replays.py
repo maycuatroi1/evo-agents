@@ -1,31 +1,4 @@
-"""The Curator's replays: each project's suite of replay tasks made from its own history, and runs of kind replay.
-
-Revision ID: 0056
-Revises: 0055
-Create Date: 2026-10-19
-
-``evo_agents.hub.replay`` holds the model and ``evo_agents.hub.server.replays`` the routes and the night shift's part;
-the values below are copies of their constants and of ``evo_agents.hub.runs`` as of this revision, never imports, so a
-later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions, as
-``evo_agents.hub.tables_curator`` describes the tables.
-
-replay_tasks holds a project's suite: one row per step of a plan that is done, has a verify of one line and names its
-commits (in its evidence, else a run of it reported one), with its repo, title, what and verify as the plan had them
-when the job ``curator.replay_suite`` read it, its commits, where they were read, its split (``select`` or
-``holdout``, fixed by the SHA-256 of its plan and step), the plan's label, and once a replay read it, its base commit,
-the first parent of the oldest of its commits; ``unusable`` says why no replay can run it. A task is never changed
-otherwise, nor deleted while its project lives.
-
-curator_replays holds each replay of one task for one change of the Curator: its run, how many runs it took, the
-SHA-256 of the key its run's claim handed the daemon, its base commit, and what arm ``a`` (the harness of the default
-branch) and arm ``b`` (the harness of the change's branch) found, an object each.
-
-runs.kind takes ``replay``: a run of the Curator only the night shift queues (``runs_replay_schedule_check``), on the
-plan of the change it replays, one active at a time per project (``runs_active_replay_key``).
-
-Going back deletes the replay runs and drops the two tables, the index and the checks, which is the schema that schema
-0055 runs on.
-"""
+"""The Curator's replays: each project's suite of replay tasks made from its own history, and runs of kind replay."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -37,16 +10,16 @@ branch_labels = None
 depends_on = None
 
 KINDS_0055 = ("step", "plan", "review", "judge", "author", "chat", "local", "task")
-KINDS = (*KINDS_0055, "replay")  # evo_agents.hub.runs.SHOWN_KINDS
+KINDS = (*KINDS_0055, "replay")
 ACTIVE = ("queued", "leased", "running", "interactive", "verifying", "waiting", "review", "parked")
-SPLITS = ("select", "holdout")  # evo_agents.hub.replay.SPLITS
-SOURCES = ("evidence", "run")  # evo_agents.hub.replay.SOURCES
-STATES = ("queued", "running", "done", "failed")  # evo_agents.hub.replay.STATES
-MAX_COMMITS = 20  # evo_agents.hub.replay.MAX_COMMITS
-MAX_WHAT_BYTES = 16 * 1024  # evo_agents.hub.replay.MAX_WHAT_BYTES
-MAX_TITLE_CHARS = 300  # evo_agents.hub.replay.MAX_TITLE_CHARS
-MAX_VERIFY_CHARS = 2000  # evo_agents.hub.replay.MAX_VERIFY_CHARS
-MAX_REASON_CHARS = 2000  # evo_agents.hub.replay.MAX_REASON_CHARS
+SPLITS = ("select", "holdout")
+SOURCES = ("evidence", "run")
+STATES = ("queued", "running", "done", "failed")
+MAX_COMMITS = 20
+MAX_WHAT_BYTES = 16 * 1024
+MAX_TITLE_CHARS = 300
+MAX_VERIFY_CHARS = 2000
+MAX_REASON_CHARS = 2000
 MAX_ATTEMPTS = 10
 MAX_NAME_CHARS = 255
 SHA = r"^[0-9a-f]{40}([0-9a-f]{24})?$"
@@ -59,7 +32,6 @@ def _stamp(name: str) -> sa.Column:
 
 
 def _line(name: str, most: int):
-    """1 to ``most`` characters of ``name``, without a control character."""
     return sa.and_(sa.func.char_length(col(name)).between(1, most), ~col(name).op("~")(r"[\x01-\x1f\x7f]"))
 
 

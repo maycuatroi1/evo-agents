@@ -1,33 +1,4 @@
-"""The messages of the hub's group chats as the items of a project's knowledge graph: what a source of the chats
-answers a build of the graph (``evo_agents.hub.kg.sources.plugins``), the core plugin chats' through the API of core plugins
-(``core_plugin_api.chat_history_items``). The label rule of chats stays here, beside ``chats.service.access``, so a
-plugin hands the hub's items on and never decides who reads a message.
-
-The hub keeps each message's label as its chat had it when it was sent: a part per project with an agent in the chat
-then, by names (``evo_agents.hub.server.chats.models.access``). In the graph of project P, each message whose label
-holds a part of P is:
-
-- the item ``<source>:message:<id>`` of kind ``message``, a ChatMessage node (``plugin.chats:message:<id>`` for the
-  plugin chats), named by the hub ``#<id> <login or @handle> <UTC time>``: the id chat_message and ``chat show`` call
-  it by, not its seq in the chat. Its text is the message's body, which search indexes and the link stage reads for
-  mentions; no tool returns it (it is free text). Its props: ``chat``, ``thread`` (the id of the thread's first
-  message), ``seq``, ``author_kind`` (person, agent, hub or guest), ``author`` (a login, an @handle, a guest's name marked
-  as such, or hub), ``sent_at``
-  and, for an agent's, ``run``, the run that posted it. Its parent is its thread.
-- labelled with P's part (its level, location and integrity), P alone, and the audience ``chat:<id>`` with
-  ``grant:<Q>:<level>`` for the part of each other project Q: a reader sees it while they are in the chat and hold
-  what ``LabelReader`` asks of who reads it there. A level Q's ladder lacks reads as its highest, as it does there.
-
-A message without a part of P is not in P's graph, so one with an empty label (sent while the chat had no agent) is in
-none. One whose label has a part the hub cannot read, or of a project it no longer has, is in none either: nobody
-clears it. A thread is the item ``<source>:thread:<chat>/<root>`` of kind ``thread`` (ChatThread), named by the
-chat's title and its first message's id, whose parent is the chat's item, ``<source>:chat:<id>`` of kind ``chat``
-(Chat), named by its title. Each carries the join of the labels of its messages in that graph. Edges the link stage
-makes from what a message mentions live on the message's unit, so they carry its label, audience included.
-
-The answer's cursor is the newest message given, its item and when it was sent, which kg_status names. The source gives
-nothing while the project does not grant its plugin ``chats:read``. It adds no identifiers.
-"""
+"""The messages of the hub's group chats as the items of a project's knowledge graph."""
 
 from __future__ import annotations
 
@@ -44,9 +15,9 @@ from evo_agents.hub.server.chats.repository.access import projects_named
 from evo_agents.hub.server.chats.repository.graph import messages_of
 from evo_agents.kg.ids import utc_text
 
-READS = "chats:read"  # what a source of the chats needs the project to grant its plugin
-CHAT, THREAD, MESSAGE = "chat", "thread", "message"  # the kinds of the items, and the kinds in their ids
-NAME_TIME = "%Y-%m-%dT%H:%M:%SZ"  # the time in a message's name
+READS = "chats:read"
+CHAT, THREAD, MESSAGE = "chat", "thread", "message"
+NAME_TIME = "%Y-%m-%dT%H:%M:%SZ"
 
 
 def _project_of(part) -> str | None:
@@ -55,13 +26,11 @@ def _project_of(part) -> str | None:
 
 
 def message_label(label, chat_id: int, project: str, ladders: dict[str, LabelProject]) -> dict | None:
-    """The label in the graph of ``project`` of a message of chat ``chat_id`` labelled ``label`` (see the module), by
-    names; None when the message stays out of that graph. ``ladders`` holds the projects the label names."""
     own, audience = None, {f"chat:{chat_id}"}
     for part in label if isinstance(label, list) else [None]:
         name = _project_of(part)
         if name is None or name not in ladders:
-            return None  # a part LabelReader reads as cleared by nobody
+            return None
         if name == project:
             own = part
             continue
@@ -78,8 +47,6 @@ def _rank(names: list[str], name) -> int:
 
 
 def join(labels: list[dict], project: LabelProject) -> dict:
-    """The join of message labels ``labels`` (by names) on the ladder of ``project``: the highest level and location,
-    integrity U unless every one is T, and the union of their audiences."""
     level = max((label.get("level") for label in labels), key=lambda name: _rank(project.levels, name))
     found = {"level": level, "integrity": "T" if all(label.get("integrity") == "T" for label in labels) else "U"}
     located = [label["location"] for label in labels if label.get("location") is not None]
@@ -100,7 +67,6 @@ def _author(row) -> tuple[str, str]:
 
 
 def message_item(source: str, row, label: dict) -> dict:
-    """The kg/1 item of the message of ``row`` (of ``messages_of``), labelled ``label`` (see the module)."""
     kind, author = _author(row)
     root = row.thread_root_id or row.id
     props = {
@@ -123,13 +89,11 @@ def message_item(source: str, row, label: dict) -> dict:
         "label": label,
     }
     if row.body.strip():
-        item["body"] = {"format": "markdown", "text": chat_secrets.kept_text(row.body, {})}  # one stored verbatim too
+        item["body"] = {"format": "markdown", "text": chat_secrets.kept_text(row.body, {})}
     return item
 
 
 def _group_item(source: str, kind: str, key: str, title: str, props: dict, members: list[tuple], rules) -> dict:
-    """The item of a thread or a chat whose messages in the graph are ``members``, (row, label) pairs: the join of
-    their labels on the ladder of ``rules``, the project, and the time of the newest."""
     return {
         "id": f"{source}:{kind}:{key}",
         "kind": kind,
@@ -141,8 +105,6 @@ def _group_item(source: str, kind: str, key: str, title: str, props: dict, membe
 
 
 async def read(conn: AsyncConnection, plugin: str, source: str, project_id: int, project: str) -> dict:
-    """The answer of the source ``source`` of plugin ``plugin`` for ``project`` (see the module): empty while the
-    project does not enable the plugin and grant it ``chats:read``."""
     empty = {"items": [], "identifiers": []}
     enabled = await enabled_in(conn, plugin, project_id)
     if enabled is None or READS not in effective_grant(enabled):

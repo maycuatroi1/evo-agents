@@ -1,21 +1,4 @@
-"""What the admin area of the web reads and changes beyond ``admin``: the audit trail, every user's tokens, and
-revoking any one of them. Hub admins only, like every route under /v1/admin; a member gets 403 from the API
-whatever the web shows.
-
-GET /v1/admin/audit filters the trail by actor (a login), action, project and a half-open time range
-[since, until), newest first. GET /v1/admin/tokens lists the tokens and web sessions of every user, live ones
-unless ``state`` says otherwise: ``expiring`` lists the live ones that expire within TOKEN_EXPIRING_DAYS and
-``unused`` those not revoked and unused for TOKEN_UNUSED_DAYS, the tokens GET /v1/admin/overview counts. Both page
-by cursor: a page holds at most ``limit`` rows, and ``next_cursor``, passed back as ``cursor`` with the same
-filters, gives the rows right after it, so pages never overlap or skip a row even while new rows arrive. A cursor is
-the sort key of the last row shown (time and id) in base64url; it names no content.
-
-DELETE /v1/admin/tokens/{id} revokes one token of anyone. The next request made with it gets 401, from any
-process. It answers 404 for an id the hub never issued and 409 for a token revoked already, and adds an audit row
-naming the token and its owner, never the token itself. An admin revoking the web session they are using is
-signed out, as with DELETE /v1/tokens/{id}. A worker's token takes its worker with it, as DELETE /v1/tokens/{id}
-does: the worker is revoked in the same transaction, its runs released, with a worker.revoke audit row.
-"""
+"""The admin console routes: the audit trail, every user's tokens, and revoking them."""
 
 from __future__ import annotations
 

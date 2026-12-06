@@ -6,14 +6,6 @@ import { signOut } from "./support/auth";
 import { ADMIN_ACCOUNT, newAccount, uniqueName } from "./support/hub";
 import { extractUploads, grantOn, kgProject, open, uploadPath } from "./support/kg";
 
-/**
- * Upload data and New project from data (plan kg-upload-archive, a7) against the local stack, with a small fictional
- * archive (e2e/fixtures/lumen-notes.zip: a markdown guide, a CSV, a PNG kept without text, and an entry whose path
- * leaves the archive). The parts go through the hub's relay to the stack's fake S3; the worker's read of the archive
- * and the build it queues run through the stack (POST /kg/extract). Both pages follow the flow after the upload (plan
- * kg-zip-to-answers, step 4): in progress, failed at a phase, and ready. With E2E_SCREENSHOT_DIR set, it also takes a
- * screenshot of each page.
- */
 const ARCHIVE = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "lumen-notes.zip");
 const shots = process.env.E2E_SCREENSHOT_DIR;
 
@@ -29,16 +21,13 @@ test.describe("upload data", () => {
     await expect(page.getByTestId("kg-tab-upload")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("kg-read-only")).toHaveCount(0);
     await expect(page.getByTestId("kg-uploads-empty")).toBeVisible();
-    // The labels stop at what the project's hub sink clears (customer): secret is not offered.
     const label = page.getByTestId("kg-upload-label");
     await expect(label.locator("option")).toHaveText(["public", "internal", "customer"]);
     await expect(label).toHaveValue("internal");
 
-    // A file the hub does not read is refused before anything is sent.
     await page.getByTestId("kg-upload-input").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
     await expect(page.getByTestId("kg-upload-refused")).toHaveAttribute("data-kind", "notArchive");
 
-    // Every try of part 1 fails: the upload stops and says so.
     const part = `**/v1/kg/${project}/uploads/*/parts/1`;
     await page.route(part, (route) => route.abort("connectionreset"));
     await page.getByTestId("kg-upload-input").setInputFiles(ARCHIVE);
@@ -50,7 +39,6 @@ test.describe("upload data", () => {
     await expect(page.getByTestId("kg-upload-failed")).toBeVisible({ timeout: 20_000 });
     await page.unroute(part);
 
-    // After a reload, the page names the unfinished upload; the same file resumes it, with the label it started with.
     await open(page, uploadPath(project));
     await expect(page.getByTestId("kg-upload-pending-item")).toContainText("lumen-notes.zip");
     await expect(page.getByTestId("kg-upload-report")).toHaveAttribute("data-state", "uploading");
@@ -64,12 +52,10 @@ test.describe("upload data", () => {
     await expect(report).toHaveCount(1);
     await expect(report).toHaveAttribute("data-state", "extracting");
     await expect(report.getByTestId("kg-upload-moving")).toHaveText("Reading");
-    // The newest upload shows the flow the hub runs after it, refreshed by itself: the archive is being read.
     const flow = report.getByTestId("kg-upload-pipeline");
     await expect(flow).toHaveAttribute("data-state", "running");
     await expect(flow.getByTestId("kg-upload-pipeline-headline")).toHaveText("Knowledge graph build in progress: Read the archive");
 
-    // The worker reads it and builds: the report says what was read and skipped, by reason, and links the build.
     const { uploads } = await extractUploads(project, writer);
     expect(uploads[0]?.state, uploads[0]?.error ?? "").toBe("extracted");
     await open(page, uploadPath(project));
@@ -78,10 +64,8 @@ test.describe("upload data", () => {
     await expect(report.getByTestId("kg-upload-skipped")).toHaveAttribute("data-count", "1");
     await expect(report.getByTestId("kg-upload-skipped")).toContainText("Unsafe path: 1");
     await expect(report.getByTestId("kg-upload-assets")).toContainText("Binary file: 1");
-    await expect(report.getByTestId("kg-upload-state")).toHaveCount(0); // nothing went wrong: no pill
-    // This project has no knowledge config on the hub yet (no sync pushed one), so no build follows the read.
+    await expect(report.getByTestId("kg-upload-state")).toHaveCount(0);
     await expect(report.getByTestId("kg-upload-build-link")).toHaveCount(0);
-    // The flow stops at the build and says why.
     await expect(flow).toHaveAttribute("data-state", "failed");
     await expect(flow).toHaveAttribute("data-phase", "building");
     await expect(flow.getByTestId("kg-upload-pipeline-error")).toContainText("no build was queued");
@@ -123,7 +107,6 @@ test.describe("upload data", () => {
     await page.getByTestId("kg-upload-input").setInputFiles(ARCHIVE);
     if (shots) await page.screenshot({ path: path.join(shots, "kg-new-project-page.png"), fullPage: true });
     await page.getByTestId("kg-new-project-create").click();
-    // Once the archive is on the hub, the page follows the flow after it: the hub reads the archive next.
     const flow = page.getByTestId("kg-upload-pipeline");
     await expect(flow).toHaveAttribute("data-state", "running");
     await expect(flow.getByTestId("kg-upload-pipeline-headline")).toContainText("Knowledge graph build in progress");
@@ -134,14 +117,11 @@ test.describe("upload data", () => {
     expect(uploads[0]?.state, uploads[0]?.error ?? "").toBe("extracted");
     await open(page, uploadPath(project));
     await expect(page.getByTestId("kg-upload-files")).toHaveText("3");
-    // The new project has the hub's minimal knowledge config: its first build followed the read, and the report links it.
     const built = uploads[0]?.build_id;
     expect(built, "the build queued after the read").not.toBeNull();
     await expect(page.getByTestId("kg-upload-build-link")).toHaveText(`Build #${built}`);
     await expect(page.getByTestId("kg-upload-build-link")).toHaveAttribute("href", `/p/${project}/kg/builds`);
     await expect(page.getByTestId("kg-upload-build-state")).toHaveCount(0);
-    // The rest of the flow (starter questions, the Curator's run, the entities) needs an agent the stack does not run:
-    // its end is the hub's answer here. Ready, the page says so and links the graph.
     await page.route(`**/v1/kg/${project}/uploads/*/pipeline`, (route) =>
       route.fulfill({
         json: {
@@ -165,7 +145,6 @@ test.describe("upload data", () => {
     await expect(ready.getByTestId("kg-upload-pipeline-open")).toHaveAttribute("href", `/p/${project}/kg`);
     await page.unrouteAll();
 
-    // A member with no register right is refused.
     await signOut(page);
     await signInAs(newAccount("kg-no-right"));
     await open(page, "/projects/new");

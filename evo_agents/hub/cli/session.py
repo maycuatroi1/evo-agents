@@ -1,21 +1,4 @@
-"""``evo-agents hub login``, ``logout`` and ``whoami``: signing this machine in to a hub and out of it.
-
-``login`` signs in with GitHub (device flow) and keeps a machine token; ``logout`` revokes it on the hub and deletes it
-here (``--force`` deletes it when the hub cannot be reached); ``whoami`` prints the signed-in login, whether it is an
-admin, its grants, and where the login in use came from (``client.load_credentials``). The rest of the client side
-of the hub lives in its own modules, at the path of each command: ``hub token`` in ``cli.token``, ``hub admin`` in
-``cli.admin``, ``hub project`` in ``cli.project`` and ``hub registry`` in ``cli.registry``.
-
-Standard library only, like ``client``. Results go to stdout; a failure is one ``error:`` line on stderr and the exit
-status ``client.exit_status`` gives it: 69 when the hub or the network could not be reached, 75 when the hub answered
-5xx or 429, 1 otherwise (2 is argparse's, for a wrong command line). A 401 says to run ``evo-agents hub login``.
-``--json`` prints what the hub answered, with the keys declared next to the flag (``contract.json_option``). No command
-ever prints a token.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes), over the gateway
-``cli.token.Account`` (``/v1/auth/...``). :data:`SESSION` is the node ``evo_agents.hub.cli`` attaches: these three
-commands and the groups ``token``, ``admin``, ``project`` and ``registry``, one after the other in that order.
-"""
+"""``evo-agents hub login``, ``logout`` and ``whoami``: signing this machine in to a hub and out of it."""
 
 from __future__ import annotations
 
@@ -44,14 +27,11 @@ from evo_agents.hub.client import (
     remove_credentials,
 )
 
-ENV_PAIR = f"{TOKEN_VARIABLE} and {URL_VARIABLE}"  # the token and hub that come before any login (env_credentials)
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
+ENV_PAIR = f"{TOKEN_VARIABLE} and {URL_VARIABLE}"
 WHOAMI_KEYS = ("login", "admin", "token", "grants")
 
 
 def last_url() -> str:
-    """The hub signed in to last, else the ``hub.url`` of the harness around the current directory; HubError asking
-    for --url when there is neither."""
     try:
         return load_credentials().url
     except HubError:
@@ -62,8 +42,6 @@ def last_url() -> str:
 
 
 def sign_out(account: Account, force: bool) -> str:
-    """Revoke the token of this machine on the hub, and say what became of it; HubError when the hub refused and
-    ``force`` was not given, so the token stays."""
     try:
         account.logout()
     except HubError as exc:
@@ -141,9 +119,6 @@ class Whoami(HubCommand):
 
 @dataclass(frozen=True)
 class Commands:
-    """Nodes attached one after the other under the same parser, in their order: words of ``hub`` itself, with no
-    group of their own."""
-
     nodes: tuple[Node, ...]
 
     def attach(self, subparsers: argparse._SubParsersAction) -> None:
@@ -152,5 +127,4 @@ class Commands:
 
 
 LOGIN, LOGOUT, WHOAMI = Login(), Logout(), Whoami()
-# The node ``evo_agents.hub.cli`` attaches: hub login, logout, whoami, token, admin, project and registry, in that order.
 SESSION = Commands((LOGIN, LOGOUT, WHOAMI, TOKEN, ADMIN, PROJECT, REGISTRY))

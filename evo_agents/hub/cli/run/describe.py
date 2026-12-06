@@ -16,8 +16,6 @@ from evo_agents.hub.runs.core import STEADY_GAP_SECONDS, STEADY_SECONDS, TERMINA
 
 
 def step_text(run: dict) -> str:
-    """What a run works on: ``step 2 (Title) of plan P``, ``plan P (Title)`` for a plan run, or ``review (Title)`` for
-    a review run, which works on no plan."""
     title = f" ({run['title']})" if run.get("title") else ""
     if run.get("kind") == "review":
         return f"review{title}"
@@ -29,7 +27,6 @@ def step_text(run: dict) -> str:
 
 
 def repos_text(run: dict) -> str:
-    """A plan run's repos, each with the branch the plan names for it."""
     return ", ".join(
         entry["repo"] + (f" ({entry['branch']})" if entry.get("branch") else "") for entry in run.get("repos") or ()
     )
@@ -42,7 +39,6 @@ def timeout_text(run: dict) -> str:
 
 
 def _what(run: dict, hub_url: str) -> list[tuple[str, str]]:
-    """What the run does: its kind and title, or its step; its project or plan; a chat run's chat and message."""
     kind, plan = run["kind"], f"{run['plan_id']} of project {run['project']}, revision {run['plan_revision']}"
     if kind == "step":
         return [("step", f"{run['step_key']}" + (f": {run['title']}" if run["title"] else "")), ("plan", plan)]
@@ -61,7 +57,6 @@ def _what(run: dict, hub_url: str) -> list[tuple[str, str]]:
 
 
 def describe_local(run: dict, hub_url: str) -> list[tuple[str, str]]:
-    """A local run has no worker, repos, attempts or lease: its machine, directory and account, and what it did."""
     lines = [("state", run["state"]), *_what(run, hub_url)]
     where = f"{run['machine']}, {run['cwd']}"
     lines += [
@@ -88,7 +83,6 @@ def describe_local(run: dict, hub_url: str) -> list[tuple[str, str]]:
 
 
 def describe(run: dict, hub_url: str = "") -> list[tuple[str, str]]:
-    """The fields of a run that say something, as (label, text) pairs; ``describe_local`` says those of a local run."""
     lines = [("state", f"{run['state']}, attempt {run['attempt']} of {run['max_attempts']}"), *_what(run, hub_url)]
     lines += _placement(run)
     lines += _moves(run)
@@ -98,8 +92,7 @@ def describe(run: dict, hub_url: str = "") -> list[tuple[str, str]]:
 
 
 def _placement(run: dict) -> list[tuple[str, str]]:
-    """Where and how the run works: its repos or repo with the commit, its worker, its runtime, who dispatched it."""
-    plan_run = run["kind"] != "step"  # every other kind has repos, and no step
+    plan_run = run["kind"] != "step"
     commit = f", commit {run['commit_sha'][:12]}" if run["commit_sha"] else ""
     if plan_run:
         lines = [("repos", (repos_text(run) or "none") + commit)]
@@ -114,7 +107,7 @@ def _placement(run: dict) -> list[tuple[str, str]]:
     runtime += f", model {run['model']}" if run["model"] else ""
     approval = "" if plan_run else f", approval {run['approval']}"
     runtime = f"{runtime}, {run['mode']}{approval}, timeout {timeout_text(run)}"
-    if run["kind"] == "command":  # its runtime and mode are of record only: the machine's shell runs the command
+    if run["kind"] == "command":
         runtime = f"none, the machine's shell runs the command, timeout {timeout_text(run)}"
     return lines + [
         ("worker", worker),
@@ -124,8 +117,6 @@ def _placement(run: dict) -> list[tuple[str, str]]:
 
 
 def _moves(run: dict) -> list[tuple[str, str]]:
-    """How the run went so far: its agent time and times, waits, lease, the owner's asks, the run it retries, its
-    session."""
     lines = []
     if run["run_seconds"]:
         lines.append(("agent time", f"{run['run_seconds'] // 60} min used of {timeout_text(run)}"))
@@ -168,7 +159,6 @@ def _verify_text(result) -> str:
 
 
 def _results(run: dict) -> list[tuple[str, str]]:
-    """What the run left: its diffstat, verify results, usage, error and cause, evidence, request and uploads."""
     lines = []
     stat = run["diffstat"]
     if isinstance(stat, dict):
@@ -189,12 +179,10 @@ def _results(run: dict) -> list[tuple[str, str]]:
 
 
 def _as_owner(run: dict) -> str:
-    """What `run show` says of ``as_owner`` after who dispatched the run."""
     return "; it runs as them on the hub's API, secrets, tokens and workers aside" if run.get("as_owner") else ""
 
 
 def _network_wait(networks: list[dict]) -> str:
-    """The networks a queued run needs, one a line, each with the ready nodes of its pool that reach it."""
     lines = []
     for network in networks:
         nodes = ", ".join(network["nodes"])
@@ -203,7 +191,6 @@ def _network_wait(networks: list[dict]) -> str:
 
 
 def _steady_wait(run: dict) -> str:
-    """Why a queued attempt waits for the worker the run before it was lost on, and until when, in three lines."""
     wait = run["steady_wait"]
     worker = f"worker {wait['worker']} (#{wait['worker_id']}), which lost run #{run['parent_run_id']}, to be steady"
     rule = f"once its heartbeats have come for {STEADY_SECONDS} s, none more than {STEADY_GAP_SECONDS} s late"
@@ -216,7 +203,6 @@ def _steady_wait(run: dict) -> str:
 
 
 def shown_lines(run: dict, hub_url: str) -> list[str]:
-    """``run show`` of ``run``: its number, then each field, the further lines of one indented under its first."""
     fields = (describe_local if run["kind"] == "local" else describe)(run, hub_url)
     width = max(len(label) for label, _ in fields)
     lines = [f"Run #{run['id']}"]

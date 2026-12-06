@@ -17,10 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle", { project: decodeURIComponent((await params).project) }) };
 }
 
-/**
- * A project's browser identities the visitor may use, read on the server so the page renders complete. `?login=ID`,
- * the link of a needs-login notice, marks the identity to log in.
- */
 export default async function ProjectBrowserPage({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

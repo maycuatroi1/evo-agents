@@ -2,7 +2,6 @@
 
 import { useFormatter } from "next-intl";
 
-/** A time, or "never" for a token not used yet. `short` fits dense tables; the full time is its tooltip. */
 export function When({ value, never, short = false }: { value: string | null | undefined; never?: string; short?: boolean }) {
   const format = useFormatter();
   if (!value) return <span className="text-muted-foreground">{never}</span>;

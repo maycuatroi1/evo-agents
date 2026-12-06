@@ -1,16 +1,3 @@
-"""The production compose file passes the hub every variable its configuration reads.
-
-A container gets only the variables its compose file names, so a variable ``evo_agents.hub.config.core`` reads that the
-block x-hub-environment of deploy/hub/docker-compose.yml leaves out keeps its default in production, whatever the
-platform's environment says. deploy/hub/.env.example is where an operator finds them all.
-
-The variables the configuration reads are found two ways: the ``EVO_HUB_*`` names written in config.py, and the names
-its ``load_*`` functions look up in an environment that holds only a DSN, which also catches a name built from a
-prefix. NOT_PASSED lists those left out on purpose, each with its reason. A failure names the lines to add.
-
-Standard library and PyYAML only: this runs without Postgres and without the server stack.
-"""
-
 from __future__ import annotations
 
 import ast
@@ -29,11 +16,10 @@ COMPOSE = ROOT / "deploy/hub/docker-compose.yml"
 ENV_EXAMPLE = ROOT / "deploy/hub/.env.example"
 CONFIG = Path(config.__file__)
 BLOCK = "x-hub-environment"
-GATEWAY_BLOCK = "x-gateway-environment"  # the model gateway's variables, the api's alone
-NAME = re.compile(r"EVO_HUB_[A-Z0-9_]*[A-Z0-9]")  # a prefix such as EVO_HUB_S3_ ends with _ and is no variable
+GATEWAY_BLOCK = "x-gateway-environment"
+NAME = re.compile(r"EVO_HUB_[A-Z0-9_]*[A-Z0-9]")
 DSN = "postgresql://hub@db/hub"
 
-# Read by the configuration and left out of compose on purpose.
 NOT_PASSED = {
     "EVO_HUB_HOST": "the image's command passes --host 0.0.0.0 to hub serve, which wins over the variable",
     "EVO_HUB_PORT": "the image's command passes --port 8080 to hub serve; the compose file and the proxy expect 8080",
@@ -44,18 +30,14 @@ NOT_PASSED = {
     "EVO_HUB_TELEGRAM_API_URL": "tests point the hub at a fake Bot API; production uses the default",
 }
 
-# Passed to api and worker though config.py does not read them: the libraries the hub runs read them themselves.
 LIBRARY_VARIABLES = {
     "EVO_KG_EMBEDDINGS": "evo_agents.kg.rank.semantic: openrouter embeds the graphs' rows through OpenRouter, not on the CPUs",
     "OPENROUTER_API_KEY": "evo_agents.kg.rank.semantic: the key of that backend",
 }
-# Read by evo_agents.hub.log_files, not config.py: where and how long every service keeps its log files
 LOG_FILE_VARIABLES = {"EVO_HUB_LOG_DIR", "EVO_HUB_LOG_DAYS", "EVO_HUB_LOG_MAX_BYTES"}
 
 
 class Recording(dict):
-    """An environment that remembers every name looked up in it."""
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.read: set[str] = set()
@@ -102,15 +84,11 @@ def compose() -> dict:
 
 
 def passed_by_compose() -> dict[str, str]:
-    """Every variable compose passes the hub: x-hub-environment, to api and worker, and x-gateway-environment, to the
-    api alone."""
     data = compose()
     return {**data[BLOCK], **data[GATEWAY_BLOCK]}
 
 
 def default_of(name: str, value: str) -> str | None:
-    """The default of a line ``NAME: ${NAME:-default}`` of the block, empty when there is none; None for another
-    shape."""
     found = re.fullmatch(rf"\$\{{{name}:-([^}}]*)\}}", value)
     return None if found is None else found[1]
 
@@ -189,8 +167,6 @@ def test_compose_defaults_are_the_hub_config_defaults():
     )
 
 
-# The model gateway (docs/hub.md, section Model gateway)
-
 GATEWAY_VARIABLES = {"EVO_HUB_GATEWAY_URL", "EVO_HUB_GATEWAY_SECRET"}
 
 
@@ -203,7 +179,6 @@ def test_gateway_compose_variables_reach_the_api_and_worker_alone_and_default_to
     assert GATEWAY_VARIABLES <= listed_in_env_example()
     for name, service in data["services"].items():
         environment = set(service.get("environment") or {})
-        # the worker runs the turns of the agents on the hub (hub.hub_turn), through the gateway
         expected = {"api": GATEWAY_VARIABLES, "worker": GATEWAY_VARIABLES, "gateway": {"EVO_HUB_GATEWAY_SECRET"}}
         expected = expected.get(name, set())
         assert environment & GATEWAY_VARIABLES == expected, f"{name} must not hold the gateway's credential"
@@ -221,7 +196,6 @@ def test_gateway_compose_runs_the_pinned_image_on_its_own_network_without_a_port
     assert set(gateway["networks"]) == {"gateway"}, "neither the database (platform) nor web (default)"
     assert "evo-agents-hub-gateway" in gateway["networks"]["gateway"]["aliases"]
     assert "gateway" in api["networks"]
-    # A host whose default address pools are all taken creates the network only with a stated subnet.
     assert data["networks"]["gateway"] == {
         "ipam": {"config": [{"subnet": "${EVO_HUB_GATEWAY_SUBNET:-10.231.128.0/28}"}]}
     }
@@ -238,13 +212,11 @@ def test_gateway_compose_runs_the_pinned_image_on_its_own_network_without_a_port
     assert "exit 0" in script.split("\n")[0] and "unset derived EVO_HUB_GATEWAY_SECRET" in script
 
 
-# The plugins service, which runs third-party code
-
 PLUGINS_ENVIRONMENT = {
     "EVO_HUB_PLUGIN_HOST_TOKEN",
     "EVO_HUB_LOG_LEVEL",
-} | LOG_FILE_VARIABLES  # all the plugin host reads
-PLUGINS_CAPABILITIES = ["SETUID", "SETGID", "CHOWN", "KILL"]  # a user of its own for each backend, and no more
+} | LOG_FILE_VARIABLES
+PLUGINS_CAPABILITIES = ["SETUID", "SETGID", "CHOWN", "KILL"]
 
 
 def test_compose_gives_the_plugin_isolation_service_no_hub_variable():
@@ -276,7 +248,6 @@ def test_compose_runs_the_plugin_isolation_service_as_root_with_four_capabilitie
     assert "/plugins" in plugins["command"]
     others = {volume.split(":")[0] for name in ("api", "worker") for volume in services[name].get("volumes", [])}
     assert not others & {"plugins-cache"} and "plugins-cache:/plugins" in plugins["volumes"], "its volume is its own"
-    # its log files: a volume of their own, never hub-logs, and the api alone mounts it, read-only, to serve them
     assert "plugin-logs:/logs/plugins" in plugins["volumes"] and "hub-logs:/logs" not in plugins["volumes"]
     readers = {
         name for name, service in services.items() for volume in service.get("volumes", []) if "plugin-logs" in volume
@@ -284,13 +255,11 @@ def test_compose_runs_the_plugin_isolation_service_as_root_with_four_capabilitie
     assert readers == {"api", "plugins"} and "plugin-logs:/logs/plugins:ro" in services["api"]["volumes"]
 
 
-# The build: a hub's own core plugins beside the pinned ones (docs/hub-deployment.md, section Core plugins in the image)
-
 BUILD = "x-hub-build"
-EXTRA = "EVO_HUB_EXTRA_CORE_PLUGINS"  # a build argument: the requirements, no secret
-INDEX = "EVO_HUB_CORE_PLUGIN_INDEX_URL"  # the index URL, which may hold a credential: the build secret alone
+EXTRA = "EVO_HUB_EXTRA_CORE_PLUGINS"
+INDEX = "EVO_HUB_CORE_PLUGIN_INDEX_URL"
 INDEX_SECRET = "core_plugin_index"
-HUB_SERVICES = ("api", "worker", "plugins")  # the services of the hub's image
+HUB_SERVICES = ("api", "worker", "plugins")
 DOCKERFILE = ROOT / "deploy/hub/Dockerfile"
 DOCKERIGNORE = ROOT / "deploy/hub/Dockerfile.dockerignore"
 PIP_FLAGS = "--no-deps --require-hashes --only-binary=:all:"
@@ -320,13 +289,11 @@ def test_compose_keeps_the_build_variables_out_of_every_service():
 
 
 def _instructions(text: str) -> list[str]:
-    """The instructions of a Dockerfile, each on one line, comments left out."""
     lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
     return [" ".join(part.split()) for part in "\n".join(lines).replace("\\\n", " ").splitlines() if part.strip()]
 
 
 def _stages() -> tuple[list[str], list[str]]:
-    """The build stage and the runtime stage of the Dockerfile, uv's stage left out."""
     instructions = _instructions(DOCKERFILE.read_text())
     stages = [index for index, line in enumerate(instructions) if line.startswith("FROM ")]
     assert [instructions[index] for index in stages] == [
@@ -358,7 +325,7 @@ def test_dockerfile_installs_the_locked_dependencies_with_hashes():
 def test_dockerfile_installs_the_pinned_then_the_extra_core_plugins_into_the_venv_and_checks_them():
     build, runtime = _stages()
     joined = "\n".join(build)
-    pinned = joined.index("deploy/hub/core-plugins.txt /tmp/core-plugins.txt")  # copied into the build stage
+    pinned = joined.index("deploy/hub/core-plugins.txt /tmp/core-plugins.txt")
     hub = joined.index("pip install --no-deps .")
     extra = joined.index(f'ARG {EXTRA}=""')
     secret = joined.index(f"RUN --mount=type=secret,id={INDEX_SECRET},required=false")
@@ -393,16 +360,12 @@ def test_compose_runs_the_kg_builds_on_workers_of_their_own_and_the_rest_on_the_
     assert worker["command"][-2:] == ["--queue", "default"] and kg["command"][-2:] == ["--queue", "kg"]
     assert kg["command"][:-2] == worker["command"][:-2], "the same worker, another queue"
     assert kg["environment"] == data[BLOCK] and kg["volumes"] == worker["volumes"], "the same environment and cache"
-    # two by default, so two projects build at once; one where a waiting replica's memory matters more
     assert kg["deploy"]["replicas"] == "${EVO_HUB_WORKER_KG_REPLICAS:-2}"
     assert "EVO_HUB_WORKER_KG_REPLICAS" in listed_in_env_example()
     for key in ("image", "build", "cpus", "healthcheck", "depends_on"):
         assert kg[key] == worker[key], key
-    # worker-kg stops as fast as the worker, since a deploy starts the recreated api only once every old container
-    # stopped (tests/hub/test_worker_shutdown_grace.py)
     seconds = {name: int(services[name]["stop_grace_period"].removesuffix("s")) for name in ("worker", "worker-kg")}
     assert seconds["worker-kg"] == seconds["worker"] == 40
-    # a build's memory is its own limit: a large project's build peaked at about 4.7 GB, over the worker's 4g
     assert worker["mem_limit"] == "${EVO_HUB_WORKER_MEMORY:-4g}"
     assert kg["mem_limit"] == "${EVO_HUB_WORKER_KG_MEMORY:-6g}"
     assert {"EVO_HUB_WORKER_MEMORY", "EVO_HUB_WORKER_KG_MEMORY"} <= listed_in_env_example()
@@ -421,7 +384,6 @@ def test_compose_keeps_the_log_files_of_every_service_on_a_volume():
 
 
 def test_compose_caps_the_api_memory_with_a_variable_of_the_env_file():
-    """The api holds the graphs it reads in memory: without a limit, a leak once took the whole host's memory."""
     api = compose()["services"]["api"]
     assert api["mem_limit"] == "${EVO_HUB_API_MEMORY:-7g}"
     assert "EVO_HUB_API_MEMORY" in listed_in_env_example()

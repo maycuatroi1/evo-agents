@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -63,7 +62,6 @@ const DECISION: Decision = {
   label_given: false,
 };
 
-/** A page that opens the sheet from a button and closes it, as Home's Needs you does; the Inbox's with `screen`. */
 function Page({ initial, screen }: { initial: DecisionTarget | null; screen: boolean }) {
   const [target, setTarget] = useState<DecisionTarget | null>(initial);
   return (
@@ -111,7 +109,6 @@ describe("DecisionSheet", () => {
     await waitFor(() => expect(heading).toHaveFocus());
     expect(within(sheet).getByTestId("decision-form")).toBeInTheDocument();
     expect(within(sheet).getByRole("radio", { name: /Deploy to staging now/ })).toBeChecked();
-    // Home knows when the run parks: the sheet does not ask the overview for it.
     expect(api.seen).not.toContain("GET /v1/me/overview");
 
     await user.click(within(sheet).getByTestId("decision-close"));
@@ -139,7 +136,6 @@ describe("DecisionSheet", () => {
   });
 });
 
-/** Run 12's events: it read the plan, ran the tests, said what it found and asked decision 7. */
 const EVENTS = [
   { seq: 41, at: "2026-10-05T06:58:00Z", kind: "state", body: { from: "leased", to: "running" } },
   { seq: 42, at: "2026-10-05T06:58:05Z", kind: "agent_message_chunk", body: { content: { type: "text", text: "Reading the plan." } } },
@@ -177,7 +173,6 @@ describe("DecisionSheet on a phone, from the Inbox", () => {
     expect(within(screenView).getByTestId("decision-screen-run")).toHaveAttribute("href", "/p/demo/runs/12");
     expect(within(screenView).getByRole("button", { name: "Về Inbox" })).toBeInTheDocument();
 
-    // The bar is outside the part that scrolls, and its Send answer submits the form in it, with no key on a phone.
     const bar = within(screenView).getByTestId("decision-bar");
     const panel = within(screenView).getByTestId("decision-panel");
     expect(panel.contains(bar)).toBe(false);
@@ -185,7 +180,6 @@ describe("DecisionSheet on a phone, from the Inbox", () => {
     const form = within(panel).getByTestId("decision-form");
     expect(send).toHaveAttribute("form", form.id);
     expect(within(screenView).queryByTestId("decision-send-kbd")).toBeNull();
-    // 16 px in the note, so the phone does not zoom into it.
     expect(within(form).getByTestId("decision-text").className).toMatch(/\btext-base\b/);
 
     await user.click(send);
@@ -207,7 +201,6 @@ describe("DecisionSheet on a phone, from the Inbox", () => {
 
     await user.click(within(fold).getByText("Agent đã làm gì đến giờ"));
     const items = await within(fold).findAllByTestId("decision-so-far-item");
-    // The moves and the decision on screen are left out: what is left is what the agent said and ran.
     expect(items.map((item) => item.getAttribute("data-type"))).toEqual(["agent", "tool", "agent"]);
     expect(items[0]).toHaveTextContent("Reading the plan.");
     expect(items[1]).toHaveTextContent("Bash pnpm test");

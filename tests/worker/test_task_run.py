@@ -1,12 +1,3 @@
-"""Task runs on the worker, without Postgres: the daemon in this process with the fake runtime, the in-memory hub, and
-the two checkouts (alpha and beta) of ``tests.worker.test_plan_runs`` (``evo_agents.worker.runner.task``).
-
-What step 14 of the plan hub-agent-plugins names on the worker (criterion a9): the daemon says it runs task runs; a
-task run's agent works in EVO_RUN_KIND task, one headless turn, in a writable worktree of each repo of its project on
-the branch task/<run>; at its end the daemon commits what the agent left and pushes that branch of each repo it
-changed, never a default branch, never forced, and tells the hub of each push for the draft pull request; Claude Code
-gets the task verbatim and no question tool."""
-
 from __future__ import annotations
 
 import pytest
@@ -117,7 +108,7 @@ def test_a_task_runs_agent_asks_a_decision_is_parked_and_the_answer_resumes_it_i
         assert await hub.wait_state(parked, "waiting", "done", "failed", timeout=WAIT) == "waiting", hub.texts(parked)
         assert hub.decisions[1]["run_id"] == parked and hub.decisions[1]["category"] == "scope"
         assert task_pulls(hub) == [], "nothing is pushed while the run waits"
-        hub.park(parked)  # nobody answered in time
+        hub.park(parked)
         await wait_for(lambda: parked not in daemon.runs, "the parked run to free its slot")
         record = machine.home.load_run(parked)
         assert record["state"] == "parked" and record["session_id"]
@@ -164,7 +155,6 @@ def test_a_task_run_pushes_only_its_task_branch(machine):  # noqa: F811
 
 
 def draft_branch(machine, name: str, branch: str) -> str:  # noqa: F811
-    """A branch of ``name`` on origin with one commit past main, as a draft another run opened: its tip."""
     seed = machine.tmp / "seed" / name
     git("checkout", "--quiet", "-b", branch, cwd=seed)
     (seed / "draft.md").write_text("# Northwind launch\n", encoding="utf-8")

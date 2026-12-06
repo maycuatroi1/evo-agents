@@ -1,29 +1,4 @@
-"""The baseline of a goal that aims at an SRS document, proposed from the knowledge graph and confirmed by an admin
-(plan srs-backlog-loop, criterion a5; the pure rules are ``evo_agents.hub.srs.baseline``).
-
-- ``view`` gives each approved use case of the goal's scope with the state the hub proposes (``srs_baseline.propose``)
-  and its evidence, or, once the ledger holds a row for it (an admin's fix, a confirmation, the Loop), that row's state.
-  Nothing is written.
-- ``fix`` sets use cases to delivered, undelivered or unknown by code, by heading and for the whole of the unknown ones:
-  ledger rows of source ``admin``, which a confirmation keeps, with the admin's reason when one is given. A use case a
-  live work item of the Loop holds (``delivering``) or a finished deliver delivered is left, unless the fix asks to
-  cancel builds (``cancel_builds``): then a use case a build holds that is not finished is set too, and that build is
-  cancelled with reason ``baseline`` in the same transaction, so no author run of it goes on being handed out and its
-  other use cases go back to the backlog for the next round. A use case built outside the project is set this way, to
-  unknown or delivered, and stays out of every backlog: the Loop queues no build for it again. A deliver (a plan is
-  written already) is never cancelled here.
-- ``confirm`` writes a ledger row of source ``kg`` for each use case of the scope that has none, in its proposed state,
-  and marks the goal confirmed for the document (``srs_baselines``), once: 409 the second time. An admin of the project
-  only, never the agent of a run.
-- ``confirmed`` is whether the goal's baseline is confirmed for the document it aims at now; the Loop makes no build
-  for a goal for which it is False, and a use case the baseline leaves unknown never enters a backlog.
-- ``waiting`` lists the active goals of a project that aim at a document and are not confirmed: the items of the
-  decision board's gate 3 (``board_gates``).
-
-The graph is read by the caller (``evo_agents.hub.server.kg.delivery_evidence``) and passed in as ``evidence``: use case
-code to what it shows, or None when the graph could not be read (``why`` says why), in which case every use case with no
-ledger row is proposed unknown, never undelivered.
-"""
+"""The baseline of an SRS goal: proposed from the knowledge graph, fixed and confirmed by an admin."""
 
 from __future__ import annotations
 
@@ -52,11 +27,11 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-CONFIRM = "srs.baseline.confirm"  # an admin confirmed the baseline of a goal: "<project>/goal G-<n>"
-FIX = "srs.baseline.fix"  # an admin set use cases of a baseline: "<project>/goal G-<n> use_cases=<count>"
-MAX_FIXES = 500  # codes and headings one fix names
-MAX_REASON = 500  # characters of the reason an admin gives for a fix
-CANCELLED_BY_FIX = "baseline"  # the reason of a build a fix cancelled (model.REASONS)
+CONFIRM = "srs.baseline.confirm"
+FIX = "srs.baseline.fix"
+MAX_FIXES = 500
+MAX_REASON = 500
+CANCELLED_BY_FIX = "baseline"
 
 
 class BaselineEvidence(BaseModel):
@@ -121,8 +96,6 @@ class BaselineFix(BaseModel):
 
 
 class Fixed(NamedTuple):
-    """What a fix wrote: the ledger rows, and the builds it cancelled."""
-
     written: int
     cancelled: list[int]
 
@@ -134,8 +107,6 @@ def _named(ref: str):
 
 
 async def goal_of(conn: AsyncConnection, project_id: int, ref: str):
-    """(id, code) of the project's goal ``ref`` and its SRS scope; 404 for no such goal, 409 for a goal that aims at no
-    SRS document."""
     g = tables.goals
     row = (await conn.execute(select(g.c.id, g.c.number).where(g.c.project_id == project_id, _named(ref)))).first()
     if row is None:
@@ -147,8 +118,6 @@ async def goal_of(conn: AsyncConnection, project_id: int, ref: str):
 
 
 async def confirmed(conn: AsyncConnection, goal_id: int) -> bool:
-    """Whether the baseline of goal ``goal_id`` is confirmed for the SRS document it aims at now. Step 5's gate: the
-    Loop makes no build for a goal for which this is False; a goal with no SRS document is never confirmed."""
     aimed = await backlog.scope(conn, goal_id)
     if aimed is None:
         return False
@@ -158,8 +127,6 @@ async def confirmed(conn: AsyncConnection, goal_id: int) -> bool:
 
 
 async def waiting(conn: AsyncConnection, project_id: int) -> list:
-    """The active goals of the project that aim at an SRS document whose baseline is not confirmed for it, oldest first:
-    rows of ``number``, ``slug`` (the document's), ``since`` (when the goal was made)."""
     g, r, d, b = tables.goals, tables.goal_revisions, tables.srs.documents, tables.srs_baselines
     query = (
         select(g.c.number, d.c.slug, g.c.created_at.label("since"))
@@ -173,20 +140,17 @@ async def waiting(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def refs(conn: AsyncConnection, goal_id: int) -> list[str]:
-    """The codes of the approved use cases in the scope of goal ``goal_id``, which the graph is asked about."""
     project_id, document_id, heading = await backlog.scope(conn, goal_id)
     return [case.ref for case in under(await backlog.use_cases(conn, project_id, document_id), heading)]
 
 
 async def _confirmed_at(conn: AsyncConnection, goal_id: int, document_id: int) -> datetime | None:
-    """When the goal's baseline was confirmed for the document: the baseline's date; None while it is not."""
     b = tables.srs_baselines
     query = select(b.c.confirmed_at).where(b.c.goal_id == goal_id, b.c.document_id == document_id)
     return await conn.scalar(query)
 
 
 async def _approved_at(conn: AsyncConnection, document_id: int) -> dict[str, datetime]:
-    """When ``srs.use_case.approved`` last told of each use case of the document, by ``ref_key``."""
     e = tables.hub_events
     query = (
         select(e.c.payload, e.c.created_at)
@@ -226,11 +190,10 @@ def _item(
 async def _states(
     conn: AsyncConnection, goal_id: int, evidence: Mapping[str, list[Evidence]] | None
 ) -> tuple[list[UseCase], dict[str, Proposal], dict[str, delivery.Delivery], tuple[int, int, str | None]]:
-    """(the use cases of the scope, the proposal for each by ref_key, the ledger, the scope)."""
     aimed = await backlog.scope(conn, goal_id)
     project_id, document_id, heading = aimed
     cases = under(await backlog.use_cases(conn, project_id, document_id), heading)
-    since = await _confirmed_at(conn, goal_id, document_id)  # before it, a use case is never newer
+    since = await _confirmed_at(conn, goal_id, document_id)
     told = await _approved_at(conn, document_id)
     proposals = {}
     for case in cases:
@@ -251,7 +214,6 @@ async def view(
     evidence: Mapping[str, list[Evidence]] | None,
     why: str | None = None,
 ) -> SrsBaseline:
-    """The baseline of goal ``goal_id`` (``code``, G-<n>) as it stands, from ``evidence`` (see the module)."""
     cases, proposals, ledger, (_, document_id, heading) = await _states(conn, goal_id, evidence)
     items = []
     for case in cases:
@@ -295,7 +257,6 @@ def _admin(user, access) -> None:
 
 
 async def _live(conn: AsyncConnection, item_ids: list[int]) -> dict[int, str]:
-    """Of work items ``item_ids``, the kind of each one not finished (not done, not cancelled), by id."""
     if not item_ids:
         return {}
     i = tables.loop_items
@@ -312,8 +273,6 @@ async def fix(
     body: BaselineFix,
     evidence: Mapping[str, list[Evidence]] | None,
 ) -> Fixed:
-    """An admin sets use cases of the baseline (see the module); the ledger rows it wrote and the builds it cancelled.
-    422 for a code that is no use case of the goal's scope, 403 for anyone but an admin."""
     _admin(user, access)
     if (
         body.cancel_builds
@@ -333,11 +292,11 @@ async def fix(
         proof = {"by": user.login, "was": now[key]} | ({"reason": body.reason} if body.reason else {})
         if row is not None and row.state == DELIVERING and (row.item_id is None or row.item_id in live):
             if not (body.cancel_builds and live.get(row.item_id) == BUILD):
-                continue  # a use case a live work item of the Loop has under way is not the admin's to move here
+                continue
             taken.setdefault(row.item_id, []).append(by_key[key].ref)
             proof["build"] = row.item_id
         if row is not None and row.source == "deliver" and row.state == DELIVERED:
-            continue  # nor is one a finished deliver delivered
+            continue
         written += await delivery.record(
             conn, project_id, document_id, by_key[key].ref, state, ADMIN, proof, goal_id=goal_id, user_id=user.user_id
         )
@@ -347,7 +306,7 @@ async def fix(
             conn, project_id, CANCELLED_BY_FIX, [build], by=user.login, use_cases=refs_taken
         )
     if cancelled:
-        await srs_ledger.sync(conn, project_id)  # the other use cases of the builds go back to the backlog
+        await srs_ledger.sync(conn, project_id)
         await loop_jobs.defer_tick(conn, project_id)
     target = f"{access.name}/goal {code} use_cases={written}"
     await audit.record(
@@ -369,8 +328,6 @@ async def confirm(
     code: str,
     evidence: Mapping[str, list[Evidence]] | None,
 ) -> dict[str, int]:
-    """An admin confirms the baseline of goal ``goal_id``, once (409 the second time): each use case of the scope with
-    no ledger row gets one of source ``kg`` in its proposed state, with the evidence; the count of each state."""
     _admin(user, access)
     cases, proposals, ledger, (project_id, document_id, _) = await _states(conn, goal_id, evidence)
     if await confirmed(conn, goal_id):

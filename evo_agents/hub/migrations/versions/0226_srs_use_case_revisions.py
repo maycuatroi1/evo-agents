@@ -1,27 +1,5 @@
 """The revisions of each use case of a BA document and its approved baseline: srs_use_case_revisions and
-srs_use_case_releases.
-
-Revision ID: 0226
-Revises: 0225
-Create Date: 2026-11-09
-
-The names below are copies of ``evo_agents.hub.tables_srs`` as of this revision, never imports, so a later change to
-it takes a new revision. The reading of a use case (``fingerprint``) is a copy of
-``evo_agents.hub.server.srs.use_case_reviews.fingerprints`` as of this revision, hashed with SHA-256.
-
-srs_use_case_revisions holds each revision of a use case, r1 and up: one more each time a saved version changes how the
-use case reads (its title, code, fields and body, and the business rules under it with theirs; not its place), with the
-version it first appears in and that version's author. A version that drops a use case gives it one last revision with
-no fingerprint. A writer may send a revision to review on its own: when, by whom, its round and @ba's review of that
-round. Filled here from every version saved so far, in the order of their numbers.
-
-srs_use_case_releases holds each approved revision of a use case: the newest of each use case is the document's approved
-baseline, kept apart from the chain of versions. Filled here from the version each document approved last: every use
-case of it, at its revision there, as released by whoever approved that version (as its event srs.version.approved
-says) when it was approved; the tasks of those use cases were made then, so ``tasks`` is set.
-
-Going back drops both tables.
-"""
+srs_use_case_releases."""
 
 import hashlib
 import json
@@ -51,9 +29,6 @@ def _own(row: dict) -> list:
 
 
 def fingerprints(rows: list[dict]) -> dict[int, str]:
-    """item id -> the SHA-256 of how each use case of one version reads, ``rows`` being its items in order (item_id,
-    key, kind, code, parent_item_id, title, fields, body): its own title, code, body and fields, and the business rules
-    whose nearest use case above is it, each with its key and theirs, sorted."""
     by_id = {row["item_id"]: row for row in rows}
     rules: dict[str, list] = {}
     for row in rows:
@@ -83,12 +58,11 @@ def _items(conn, version_id: int) -> list[dict]:
 
 
 def backfill_revisions(conn) -> int:
-    """Write the revisions of every use case of every document from its versions, in order; how many were written."""
     versions = conn.execute(
         sa.text("SELECT id, document_id, number, author_id, created_at FROM srs_versions ORDER BY document_id, number")
     )
     written = 0
-    latest: dict[int, tuple[int, str | None]] = {}  # item id -> (rev, fingerprint) of its newest revision
+    latest: dict[int, tuple[int, str | None]] = {}
     document = None
     for version in list(versions):
         if version.document_id != document:
@@ -100,7 +74,7 @@ def backfill_revisions(conn) -> int:
             if rev == 0 or before != print_:
                 rows.append((item_id, rev + 1, print_))
         for item_id, (rev, before) in latest.items():
-            if before is not None and item_id not in now:  # the version dropped it
+            if before is not None and item_id not in now:
                 rows.append((item_id, rev + 1, None))
         for item_id, rev, print_ in rows:
             latest[item_id] = (rev, print_)
@@ -124,7 +98,6 @@ def backfill_revisions(conn) -> int:
 
 
 def backfill_releases(conn) -> int:
-    """Release every use case of the version each document approved last, at its revision there; how many."""
     approved = conn.execute(
         sa.text(
             "SELECT d.id AS document_id, v.id AS version_id, v.number, COALESCE(v.decided_at, v.created_at) AS at "
@@ -151,7 +124,7 @@ def backfill_releases(conn) -> int:
             {"document": row.document_id, "number": row.number},
         )
         for case in list(cases):
-            if case.fingerprint is None:  # dropped by then
+            if case.fingerprint is None:
                 continue
             conn.execute(
                 sa.text(

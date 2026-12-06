@@ -1,12 +1,3 @@
-"""What happens in a group chat as its members follow it, and ``evo-agents hub chat``: the events of a chat
-(``evo_agents.hub.server.chats.routes.events``) and its live stream, as criterion a6 of the plan
-agent-profiles-group-chat names them: messages and reactions reach the open tabs as server-sent events within two
-seconds, on the api process's one LISTEN connection; a stream resumed with Last-Event-ID misses nothing and repeats
-nothing; a member who leaves gets an ``end`` event. Then the five commands ``hub chat create|list|show|send|react``.
-
-The hub runs under uvicorn in a thread of this process, as in ``tests.hub.test_run_stream``: the stream needs a server
-that sends a response while it is still being written."""
-
 import json
 import time
 from types import SimpleNamespace
@@ -40,8 +31,6 @@ THUMBS = "\U0001f44d"
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github):
-    """The hub under uvicorn, with the members of ``tests.hub.test_run_stream``, the project not restricted, owner its
-    admin, its agent @reviewer, and a home signed in for owner and someone-else."""
     app = create_app(live.hub_config(hub_db, tmp_path, github))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as client:
         headers = members(client, github)
@@ -74,8 +63,6 @@ def sent(hub, who: str, chat_id: int, text: str, **body) -> dict:
 
 
 class ChatStream:
-    """One response of server-sent events of a chat, read a message at a time."""
-
     def __init__(self, hub, chat_id: int, who: str = "other", headers=None, **params):
         self._context = hub.client.stream(
             "GET", f"/v1/chats/{chat_id}/stream", params=params, headers={**hub.headers[who], **(headers or {})}
@@ -84,7 +71,6 @@ class ChatStream:
         self._lines = self.response.iter_lines()
 
     def next(self) -> dict:
-        """The next message as {field: value}, ``data`` decoded, comments skipped; EOFError when the stream ended."""
         while True:
             message: dict = {}
             for line in self._lines:
@@ -110,13 +96,10 @@ def kinds(messages: list[dict]) -> list[tuple[int, str]]:
     return [(m["data"]["seq"], m["data"]["kind"]) for m in messages]
 
 
-# The stream
-
-
 @pytest.mark.wall_clock
 def test_chat_messages_and_reactions_reach_an_open_stream_within_two_seconds(hub, monkeypatch):
-    monkeypatch.setattr(chat_events, "STREAM_POLL_SECONDS", 60.0)  # only the notification can wake it in time
-    chat = created(hub)  # events 1 to 3: owner, @reviewer and someone-else added
+    monkeypatch.setattr(chat_events, "STREAM_POLL_SECONDS", 60.0)
+    chat = created(hub)
     stream = ChatStream(hub, chat["id"])
     try:
         assert stream.response.status_code == 200
@@ -145,7 +128,6 @@ def test_chat_messages_and_reactions_reach_an_open_stream_within_two_seconds(hub
             1,
         )
         assert reaction["reaction"]["by"]["login"] == OTHER
-        # the streams of chats and of runs share the api process's one LISTEN connection
         activity = table("pg_stat_activity", column("datname"), column("application_name"))
         listening = sql(
             hub.db,
@@ -166,7 +148,7 @@ def test_a_chat_stream_resumed_with_last_event_id_misses_and_repeats_nothing(hub
         before = kinds([stream.next() for _ in range(3)])
     finally:
         stream.close()
-    for number in range(3):  # events 4 to 6, while nobody listened
+    for number in range(3):
         sent(hub, "owner", chat["id"], f"note {number}")
     resumed = ChatStream(hub, chat["id"], headers={"Last-Event-ID": "3"}, after=1)
     try:
@@ -189,14 +171,10 @@ def test_a_chat_stream_resumed_with_last_event_id_misses_and_repeats_nothing(hub
 
 @pytest.mark.wall_clock
 def test_a_stream_asked_for_progress_sends_each_step_of_a_chat_run_within_two_seconds(hub, monkeypatch):
-    """Criterion a7 of the plan chat-runs-start-fast: asked for progress, a stream sends a ``progress`` event (no id)
-    at once, then each time the progress under a message changed: the mention's run waiting for its worker, claimed,
-    each step its worker notes, working; the agent's reply empties it. A stream not asked sends the chat's events as
-    before, and the steps number no event of the chat."""
-    monkeypatch.setattr(chat_events, "STREAM_POLL_SECONDS", 60.0)  # only the notifications can wake it in time
-    give_account_pool(hub.db, PROJECT, "reviewer", OWNER)  # a run of @reviewer takes its account from it
+    monkeypatch.setattr(chat_events, "STREAM_POLL_SECONDS", 60.0)
+    give_account_pool(hub.db, PROJECT, "reviewer", OWNER)
     worker = chat_worker(hub.client, hub.headers["owner"], "studio")
-    chat = created(hub)  # events 1 to 3
+    chat = created(hub)
     stream = ChatStream(hub, chat["id"], after=3, progress="true")
     plain = ChatStream(hub, chat["id"], after=3)
 
@@ -216,7 +194,7 @@ def test_a_stream_asked_for_progress_sends_each_step_of_a_chat_run_within_two_se
         assert time.monotonic() - sent_at < 2
         sent_at = time.monotonic()
         assert claim(hub.client, worker)["id"] == run_id
-        assert stream.next()["data"]["kind"] == "reaction_added"  # the agent's eyes, as before
+        assert stream.next()["data"]["kind"] == "reaction_added"
         assert step(stream.next()) == [(run_id, "claimed", "studio", None)]
         assert time.monotonic() - sent_at < 2
         notes = [
@@ -238,7 +216,6 @@ def test_a_stream_asked_for_progress_sends_each_step_of_a_chat_run_within_two_se
         assert said.status_code == 201, said.text
         assert stream.next()["data"]["message"]["body"] == "Not flaky."
         assert step(stream.next()) == []
-        # the stream not asked for it sent the chat's events alone, numbered as before
         assert kinds([plain.next() for _ in range(3)]) == [(4, "message"), (5, "reaction_added"), (6, "message")]
     finally:
         stream.close()
@@ -260,9 +237,6 @@ def test_a_chat_stream_ends_when_its_reader_leaves_the_chat(hub, monkeypatch):
         stream.close()
     refused = hub.client.get(f"/v1/chats/{chat['id']}/stream", headers=hub.headers["other"])
     assert refused.status_code == 404 and refused.json()["error"]
-
-
-# The command line
 
 
 def test_the_chat_commands_are_in_the_contract():
@@ -311,12 +285,11 @@ def test_hub_chat_creates_lists_shows_sends_and_reacts(hub, monkeypatch, capsys)
 
     listed = as_json(chat_cli(monkeypatch, capsys, owner, "list", "--json"))
     assert_json_keys("hub chat list", listed)
-    assert [(c["id"], c["unread"]) for c in listed] == [(made["id"], 1)]  # the reply; their own reads up to it
+    assert [(c["id"], c["unread"]) for c in listed] == [(made["id"], 1)]
     assert "Release talk" in ok(chat_cli(monkeypatch, capsys, other, "list")).out
 
     shown = as_json(chat_cli(monkeypatch, capsys, other, "show", chat_id, "--json"))
     assert_json_keys("hub chat show", shown)
-    # the hub's answer to @reviewer, which has no account pool to run the work with, sits between them
     assert [(m["author"]["kind"], m["body"][:10]) for m in shown["messages"]] == [
         ("person", "@reviewer "),
         ("hub", "@reviewer:"),

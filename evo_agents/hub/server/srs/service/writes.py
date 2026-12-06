@@ -1,17 +1,4 @@
-"""Keeping a version: matching the items of new content to those a document holds, giving codes to screens that have
-none, the checks only the tables tell, and writing the version with its items, codes, texts and links.
-
-- ``match_keys`` gives each item of new content the key of the item it continues: by code or alias first, a screen
-  without a code by its title, an item without a code by its kind and its path of headings. The rest are new.
-- ``give_screen_codes`` gives every screen without a code ``SCR-<n>``, n one more than the largest the project ever
-  gave, dropped screens included.
-- ``store_problems`` finds what refuses the save: a code another item of the project holds or held, a code an item
-  had changed, a coded item dropped by a member who is not an admin of the project.
-- ``unheld_problems`` says why no item of the latest version holds a code an admin asked to retire.
-- ``write_version`` writes the next version of a document, under its row lock, as one straight line: the version
-  built on the latest one, through ``repository.versions.VersionStore``. A dropped item keeps its codes, so no item
-  gets them again. Each use case the version adds, changes or drops takes its next revision (``revisions.record``).
-"""
+"""Keeping a version: matching items to the document's keys, giving screen codes, the table checks, and the write."""
 
 from __future__ import annotations
 
@@ -28,14 +15,11 @@ from evo_agents.hub.server.srs.repository import versions
 from evo_agents.hub.server.srs.repository.store import Snapshot
 from evo_agents.hub.server.srs.repository.versions import HeldCode, Writer, held_codes, sha256
 
-KEY_BYTES = 6  # an item's key: 12 hex characters, unique in its document
+KEY_BYTES = 6
 
 
 def new_key() -> str:
     return secrets.token_hex(KEY_BYTES)
-
-
-# Matching new content to what the document holds
 
 
 def _path(doc: Document, index: int) -> tuple:
@@ -48,8 +32,6 @@ def _by_code(base: Document) -> dict[str, Item]:
 
 
 def match_keys(doc: Document, base: Document | None) -> None:
-    """Give each item of ``doc`` the key of the item of ``base`` it continues, in place; a screen matched by its title
-    takes that screen's code."""
     if base is None:
         return
     coded, used = _by_code(base), set()
@@ -75,7 +57,6 @@ def match_keys(doc: Document, base: Document | None) -> None:
 
 
 async def give_screen_codes(conn: AsyncConnection, project_id: int, doc: Document) -> None:
-    """Give each screen of ``doc`` without a code the next ``SCR-<n>`` of the project, in place."""
     if not any(item.kind == "screen" and not item.code for item in doc.items):
         return
     held = await versions.code_keys_like(conn, project_id, SCREEN_PREFIX.lower())
@@ -86,9 +67,6 @@ async def give_screen_codes(conn: AsyncConnection, project_id: int, doc: Documen
         if item.kind == "screen" and not item.code:
             last += 1
             item.code = f"{SCREEN_PREFIX}{last}"
-
-
-# The checks the tables tell
 
 
 def _taken(code: str, held: HeldCode, writer: Writer) -> str:
@@ -118,7 +96,6 @@ def _code_problems(doc: Document, base: Snapshot | None, held: dict[str, HeldCod
 
 
 def dropped(doc: Document, base: Snapshot | None) -> list[Item]:
-    """The items of ``base`` that ``doc`` no longer has."""
     if base is None:
         return []
     kept = {item.key for item in doc.items if item.key}
@@ -126,7 +103,6 @@ def dropped(doc: Document, base: Snapshot | None) -> list[Item]:
 
 
 async def store_problems(conn: AsyncConnection, writer: Writer, doc: Document, base: Snapshot | None) -> list[Problem]:
-    """What the tables tell refuses saving ``doc`` as the next version of ``base``."""
     keys = sorted({code_key(code) for item in doc.items for code in item.codes()})
     found = _code_problems(doc, base, await held_codes(conn, writer.project_id, keys), writer)
     if not writer.admin:
@@ -146,8 +122,6 @@ def _unheld(code: str, held: HeldCode | None, writer: Writer, where: str) -> str
 
 
 async def unheld_problems(conn: AsyncConnection, writer: Writer, where: str, codes: list[str]) -> list[Problem]:
-    """One error per code of ``codes``, none of which an item of the latest version (``where``, such as "version 3
-    of orders") holds, saying why: a code of another document, one dropped before, or one nobody holds."""
     held = await held_codes(conn, writer.project_id, sorted({code_key(code) for code in codes}))
     return [
         Problem(ERROR, "code_unknown", _unheld(code, held.get(code_key(code)), writer, where), code=code)
@@ -155,11 +129,7 @@ async def unheld_problems(conn: AsyncConnection, writer: Writer, where: str, cod
     ]
 
 
-# Writing
-
-
 def content_sha256(doc: Document) -> str:
-    """The SHA-256 of a version's content in canonical JSON: its preamble and each item as it stands."""
     keyed = [
         {
             "key": item.key,
@@ -187,10 +157,6 @@ async def write_version(
     summary: str = "",
     made_on: int | None = None,
 ) -> int:
-    """Write ``doc`` as the version after ``base`` (the document's latest; None for its first), under the document's
-    row lock the caller holds, for a save made on version ``made_on`` (``base``'s when None) and merged into the
-    latest; the new version's number. SrsError 422 with the problems that refuse it (codes that do not match
-    ``template``, codes twice, and what the tables tell), 409 when it changes nothing."""
 
     async def values_of(latest: Snapshot | None) -> versions.NewVersion:
         found = checks.code_problems(doc, template) + await store_problems(conn, writer, doc, latest)
@@ -198,7 +164,7 @@ async def write_version(
         if refused:
             raise SrsError(422, f"the version is not saved: {refused[0].message}", refused)
         fresh = [item for item in doc.items if not item.key]
-        for item in fresh:  # keys first: the content's SHA-256 names every item by its key
+        for item in fresh:
             item.key = new_key()
         gone = [latest.ids[item.key or ""] for item in dropped(doc, latest)] if latest else []
         return versions.NewVersion(writer, doc, content_sha256(doc), summary, fresh, gone)

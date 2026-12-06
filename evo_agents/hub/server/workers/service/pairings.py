@@ -33,9 +33,6 @@ log = logging.getLogger(__name__)
 
 
 async def create(engine: AsyncEngine, user: Principal, body: PairingRequest, secret: str) -> Pairing:
-    """A pairing of ``user`` for ``body``, its code kept as its HMAC under ``secret``; the code shown once. 409 when
-    ``user`` holds MAX_LIVE_PAIRINGS live ones already or a worker of theirs has the name, 503 when no free selector
-    was drawn."""
     async with UnitOfWork(engine) as conn:
         projects, labels = unique(body.projects), unique(body.labels)
         project_ids = await writable(conn, user, projects)
@@ -73,7 +70,6 @@ async def create(engine: AsyncEngine, user: Principal, body: PairingRequest, sec
 
 
 async def state(engine: AsyncEngine, user: Principal, pairing_id: int) -> PairingState:
-    """Pairing ``pairing_id`` of ``user``: whether a machine has joined with it yet; 404 for another member's."""
     async with UnitOfWork(engine) as conn:
         row = await store.state(conn, pairing_id)
         if row is None or row.owner_id != user.user_id:

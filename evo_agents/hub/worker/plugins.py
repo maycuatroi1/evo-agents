@@ -97,8 +97,7 @@ class DeliverPluginEvents(Job):
         found = hub(context)
         if not bus.on():
             return await deliver(hub_engine(context), config=found.config)
-        # The bus carries what falls due; the minute's pass takes what it left a while, and a pass the delivery process
-        # queued while the broker could not be reached takes everything due, as without the bus.
+        # With the bus on, the scheduled pass leaves what the bus may still carry for BUS_GRACE_SECONDS.
         grace = BUS_GRACE_SECONDS if timestamp is not None else 0.0
         return await deliver(hub_engine(context), config=found.config, schedule=False, grace=grace)
 

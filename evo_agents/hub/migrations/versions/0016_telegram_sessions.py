@@ -1,23 +1,4 @@
-"""A Telegram chat lives as long as the web session that linked it, and a brief outlives its notification.
-
-Revision ID: 0016
-Revises: 0015
-Create Date: 2026-10-08
-
-``evo_agents.hub.server.telegram`` describes the design. Every statement is an Alembic operation on SQLAlchemy Core
-expressions, as ``evo_agents.hub.tables`` describes the tables.
-
-notification_channels.token_id names the web session that linked the channel, and telegram_links.token_id the one that
-made the code: only a web session links a Telegram chat, and the chat is answered and sent to while that session
-lives. Deleting the session's row deletes both. A channel or code made before this revision names no session, so it is
-treated as one whose session ended: its member links the chat again.
-
-curator_briefs.notification_id loses its value when its notification is deleted (ON DELETE SET NULL) instead of
-refusing the delete; the brief stays.
-
-Going back drops the two columns, their keys and the index, and puts the foreign key of 0015 back, which is the schema
-that schema 0015 runs on.
-"""
+"""A Telegram chat lives as long as the web session that linked it, and a brief outlives its notification."""
 
 import sqlalchemy as sa
 from alembic import op

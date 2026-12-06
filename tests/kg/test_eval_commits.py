@@ -1,6 +1,3 @@
-"""Starter questions from the commit history (plan kg-data-profile-curator, criterion a2): a commit's message asks, the
-files it changed that the graph holds answer, and the commit's own node never does."""
-
 import json
 
 from evo_agents.kg.eval import commits as eval_commits
@@ -44,8 +41,8 @@ def test_a_commit_message_asks_and_the_files_it_changed_answer(tmp_path, kg_env)
     by_text = {q["question"].splitlines()[0].strip(): q for q in found.questions}
     first = by_text["Keep the order of equal items stable when ranking search results"]
     assert first["files"] == ["app:app/search.py"] and first["type"] == "commit" and first["repo"] == "app"
-    second = by_text["Strip the query before the server hands it to search"]  # the (#12) reference is taken out
-    assert second["files"] == ["app:app/server.py"]  # uv.lock is a generated file, so left out of the answer
+    second = by_text["Strip the query before the server hands it to search"]
+    assert second["files"] == ["app:app/server.py"]
     assert "Signed-off-by" not in second["question"]
 
 
@@ -62,7 +59,7 @@ def test_short_messages_sweeps_and_the_initial_commit_are_left_out(tmp_path, kg_
     found = questions_of(history(tmp_path, kg_env), max_files=1)
     texts = " ".join(q["question"] for q in found.questions)
     assert "fix" not in texts.split() and "Bump deps" not in texts
-    assert found.left_out  # the short message, and the first commit's five files over the limit of one
+    assert found.left_out
     assert found.commits >= 5
 
 
@@ -73,7 +70,7 @@ def test_the_ids_hold_so_a_commit_keeps_its_part(tmp_path, kg_env):
     assert all(q["id"].startswith("commit-app-") for q in one.questions)
     assert {split_of(q["id"]) for q in one.questions} <= {TUNE, HOLDOUT}
     assert len(questions_of(project, limit=1).questions) == 1
-    assert parse_questions(json.dumps(q) for q in one.questions)  # the format of kg eval
+    assert parse_questions(json.dumps(q) for q in one.questions)
 
 
 def test_a_commit_above_the_ceiling_asks_nothing(tmp_path, kg_env):

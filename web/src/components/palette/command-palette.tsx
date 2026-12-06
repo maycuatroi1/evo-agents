@@ -58,10 +58,6 @@ import { useDebounced } from "./use-debounced";
 
 type RerunTarget = Pick<OverviewRun, "project" | "id" | "plan_id">;
 
-/**
- * What choosing an item does: open a page, open a dialog, rerun a failed run as Home's Rerun does, or open the
- * keyboard shortcuts.
- */
 type Target = OpenTarget | { kind: "rerun"; run: RerunTarget };
 
 type Entry = PaletteEntry<Target>;
@@ -69,19 +65,9 @@ type Entry = PaletteEntry<Target>;
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Gives focus back to what held it when the palette opened. */
   restoreFocus: () => void;
 };
 
-/**
- * The kit's CommandPalette: shadcn's Command (cmdk) in a Dialog, opened with Cmd K or Ctrl K or the top bar's field.
- * Actions first (Run plan, Dispatch a step, New plan, Revise with agent once something is typed, Rerun the latest
- * failed run, Register worker, only those the visitor's grants allow), then the runs, plans and workers the query
- * finds, then the pages to go to. It looks in the page's
- * project; Tab moves to the next project of the visitor's grants and to every project. Choosing an item opens a page
- * or the dialog that page opens, after the palette has closed; nothing in it deletes or stops anything. Esc closes it
- * and gives focus back to what held it.
- */
 export function CommandPalette({ open, onOpenChange, restoreFocus }: Props) {
   const t = useTranslations("palette");
   const router = useRouter();
@@ -183,7 +169,6 @@ export function CommandPalette({ open, onOpenChange, restoreFocus }: Props) {
   );
 }
 
-/** Rerun from the palette, as Home's Recent does: a toast with the new run, or why the hub refused. */
 function useRerun() {
   const tToast = useTranslations("runs.detail.actions.toast");
   const tErrors = useTranslations("runs.detail.errors");
@@ -219,10 +204,6 @@ function useRerun() {
 
 const WORKER_ORDER = { busy: 0, idle: 1, draining: 2, offline: 3, revoked: 4 } as const;
 
-/**
- * The palette's search, groups and footer; mounted each time the palette opens, so it starts empty in the page's
- * project. `shortcuts`: the shell can open the shortcuts dialog, offered once something typed matches it.
- */
 function PaletteBody({ onChoose, shortcuts }: { onChoose: (target: Target) => void; shortcuts: boolean }) {
   const t = useTranslations("palette");
   const runStatus = useStatusText("run");
@@ -247,8 +228,6 @@ function PaletteBody({ onChoose, shortcuts }: { onChoose: (target: Target) => vo
   const overview = useQuery(overviewQuery(browserApi));
   const plans = useQueries({ queries: scoped.map((project) => plansQuery(browserApi, project)) });
   const workers = useQuery({ ...workersQuery(browserApi), refetchInterval: false });
-  // A project's runs are found by the hub (`q`: title, step, plan, repo, branch, worker, login, error, or #N), 150 ms
-  // after typing stops; a newer query cancels the request of the last one, which consumed the abort signal.
   const remote = scope !== null && typed;
   const found = useQuery({
     ...runsQuery(browserApi, scope ?? "", { q: search, limit: RUN_SEARCH_LIMIT }),
@@ -261,7 +240,6 @@ function PaletteBody({ onChoose, shortcuts }: { onChoose: (target: Target) => vo
   const failed = overview.data ? rerunCandidate(overview.data, me?.login ?? null, scope) : null;
   const now = useNow(failed !== null);
 
-  /** "failed 5 minutes ago", "lost just now": when the run Rerun names ended. */
   const endedText = (run: OverviewRun): string | null => {
     if (now === null) return null;
     const ended = new Date(run.finished_at ?? run.queued_at);
@@ -318,7 +296,6 @@ function PaletteBody({ onChoose, shortcuts }: { onChoose: (target: Target) => vo
     };
   };
 
-  // Actions: only what the grants allow, each opening the dialog its page opens (Rerun reruns, as Home's does).
   const { runPlans, newPlans, revisions, dispatches, registers } = useDialogActions({ plansByProject, grants, scoped, scope });
   const reruns: Entry[] = failed
     ? [
@@ -346,7 +323,6 @@ function PaletteBody({ onChoose, shortcuts }: { onChoose: (target: Target) => vo
     ...take(registers),
   ];
 
-  // Runs: the hub's search of the project once something is typed; else, and across every project, the overview's.
   const runs = remote
     ? (found.data?.runs ?? []).filter((run) => run.project === scope).map(runEntry)
     : take(overviewRuns(overview.data, scope).map(runEntry));

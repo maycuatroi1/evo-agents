@@ -9,7 +9,6 @@ import { ChangeMark } from "./field-diff";
 import { compareHref } from "./links";
 import { StepCard } from "./step-card";
 
-/** One change of the list: what it is about, then the mark of what happened to it. */
 function Change({ name, code, change }: { name: string; code?: string | null; change: "added" | "changed" | "removed" }) {
   return (
     <li className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" data-testid="srs-case-change" data-change={change}>
@@ -20,11 +19,6 @@ function Change({ name, code, change }: { name: string; code?: string | null; ch
   );
 }
 
-/**
- * Step 2, what changed this time: the author's note on the version, then what it changed in this use case (its fields,
- * its steps, the business rules under it, or the whole use case added or removed) against the version approved last,
- * and the full comparison of the two versions.
- */
 export function CaseChangesCard({ view }: { view: CaseView }) {
   const t = useTranslations("srs.caseReview");
   const { version, approved } = view;

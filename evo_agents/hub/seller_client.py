@@ -1,17 +1,5 @@
-"""How a buying hub talks to the hub of a plugin's seller (plan plugin-market, criterion a7): the seller's API under
-``/v1/seller-api`` at the ``url`` a market's index lists for it (``evo_agents.hub.server.seller.service.api``).
-
-- ``place_order``: POST /v1/seller-api/orders with the plugin, the buying hub's stable id and address, the months and a
-  contact; the seller answers the order's number, its secret (which the buyer seals and the seller keeps only the
-  SHA-256 of), the total and how to pay it;
-- ``order``: GET /v1/seller-api/orders/{number} with the secret in X-Evo-Order-Secret: its state and, once paid, the
-  licence's token;
-- ``bundle``: GET /v1/seller-api/bundles/{plugin}[/{version}] with ``Authorization: License <token>`` and the hub's
-  id in X-Evo-Hub-Id: the signed bundle, in base64, with its signature.
-
-The client never logs a secret or a token, and the messages of SellerUnavailable name none. Blocking: the hub runs it
-in a thread. Standard library and httpx only.
-"""
+"""How a buying hub talks to the seller API of a plugin seller hub (``/v1/seller-api``). Blocking: the hub runs it in a
+thread, and it never logs a secret or a token."""
 
 from __future__ import annotations
 
@@ -29,21 +17,16 @@ ORDER_SECRET_HEADER = "X-Evo-Order-Secret"
 HUB_ID_HEADER = "X-Evo-Hub-Id"
 LICENSE_SCHEME = "License"
 TIMEOUT_SECONDS = 20.0
-MAX_ANSWER = 48 * 1024 * 1024  # a bundle of 32 MiB in base64, with its signature
+MAX_ANSWER = 48 * 1024 * 1024
 
 
 class SellerUnavailable(Exception):
-    """The seller did not answer, or answered what the hub cannot use; the message is safe to show. ``status`` is the
-    seller's HTTP status when it answered one."""
-
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
         self.status = status
 
 
 class SellerClient:
-    """The seller API of the hub at ``url``; ``transport`` stands in for the network in tests."""
-
     def __init__(self, url: str, transport: httpx.BaseTransport | None = None):
         self.url = url.rstrip("/")
         headers = {"User-Agent": f"evo-agents-hub/{__version__}", "Accept": "application/json"}
@@ -96,8 +79,6 @@ class SellerClient:
         return self._call("GET", f"/orders/{number}", f"reading order {number}", headers={ORDER_SECRET_HEADER: secret})
 
     def bundle(self, plugin: str, token: str, hub: str, version: str | None = None) -> tuple[dict, bytes]:
-        """The seller's answer for the bundle of ``plugin`` (its latest version, or ``version``) and its bytes,
-        checked against the SHA-256 and size the seller gives."""
         path = f"/bundles/{plugin}" + (f"/{version}" if version else "")
         headers = {"Authorization": f"{LICENSE_SCHEME} {token}", HUB_ID_HEADER: hub}
         found = self._call("GET", path, f"downloading {plugin}", headers=headers)

@@ -1,16 +1,4 @@
-"""Account usage: what the last rate_limit_event a run reported said of an account, and when.
-
-Revision ID: 0028
-Revises: 0027
-Create Date: 2026-10-13
-
-``evo_agents.hub.server.rate_limits`` writes both: a worker reports the usage its agent's CLI gave for the account a
-run holds, and the hub keeps the last one. last_usage is a JSON object (status, rate_limit_type, resets_at,
-utilization, windows), never a credential value; last_usage_at is when the hub stored it. Both are null for an
-account no run reported on, which is every account after this revision: nothing that exists changes meaning.
-
-Going back drops the two columns, which is the schema that schema 0027 runs on.
-"""
+"""Account usage: what the last rate_limit_event a run reported said of an account, and when."""
 
 import sqlalchemy as sa
 from alembic import op

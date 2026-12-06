@@ -1,12 +1,4 @@
-"""The pass of the queue of operations events (``evo_agents.hub.server.ops.repository.batches`` describes the model), in the reaper's pass
-every minute: it queues the operations events of each project whose default system turns ops on
-(``ops_queue.take``, one transaction a project, a project another pass holds skipped), runs the rules of tier 0 on
-what it queued (``ops.service.rules.tier0``: a run that failed because of its machine handed again, notices whose work is
-done marked read), writes the events of stalled plans and of chat runs queued too long that the next pass queues
-(``ops_stalls.check``), and closes the batches whose time came (``ops_queue.close_due``). It calls no model. Then it opens
-the thread of each ready batch to the Orchestrator of the project's default system and settles the batches whose
-thread ended (``ops.service.threads.threads_pass``).
-"""
+"""The pass of the operations events queue, run in the reaper's pass every minute."""
 
 from __future__ import annotations
 
@@ -23,13 +15,10 @@ from evo_agents.hub.server.ops.service import threads as ops_threads
 
 log = logging.getLogger(__name__)
 
-TIER0: tuple[ops_queue.Rule, ...] = ()  # rules of tier 0 that keep an event out of the queue; ops_rules works on items
+TIER0: tuple[ops_queue.Rule, ...] = ()
 
 
 async def ops_pass(engine: AsyncEngine, rules: tuple[ops_queue.Rule, ...] | None = None) -> dict[str, int]:
-    """Queue the operations events of each project whose ops is on and run tier 0 on its items (``ops.service.rules.tier0``),
-    then close the batches whose time came. How many items it queued, what tier 0 did, and how many batches became
-    ready and empty."""
     async with engine.connect() as conn:
         projects = await store.candidates(conn)
     queued, tier0, stalls = 0, Counter[str](), Counter[str]()
@@ -42,7 +31,7 @@ async def ops_pass(engine: AsyncEngine, rules: tuple[ops_queue.Rule, ...] | None
         closed = await ops_queue.close_due(conn)
     found = {"queued": queued, **{key: tier0[key] for key in ("redelivered", "orchestrated", "read")}, **closed}
     found.update({key: stalls[key] for key in ("stalled", "queued_long")})
-    threads = await ops_threads.threads_pass(engine)  # logged, not returned: what ops_threads did is its own
+    threads = await ops_threads.threads_pass(engine)
     if any(found.values()):
         log.info("ops queue", extra=found)
     if threads:

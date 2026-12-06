@@ -1,8 +1,4 @@
-"""``evo-agents hub mcp``: the MCP server over stdio that every runtime starts, as a class of ``evo_agents.clikit``.
-
-The proxy itself, which carries each JSON-RPC line to the hub's /mcp and answers in the hub's place when it cannot,
-lives in ``evo_agents.hub.mcp.proxy``; :class:`Mcp` finds the session's project and starts it on stdin and stdout.
-"""
+"""``evo-agents hub mcp``: the stdio MCP server every runtime starts, proxying to the hub."""
 
 from __future__ import annotations
 

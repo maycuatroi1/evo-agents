@@ -43,7 +43,6 @@ from evo_agents.hub.server.srs.service.use_case_reviews import CaseState
 
 
 def edit_changes(changes: list[SrsChange]) -> list[edits.Change]:
-    """The changes of a save as ``edits`` applies them."""
     found = []
     for change in changes:
         new = None
@@ -54,9 +53,6 @@ def edit_changes(changes: list[SrsChange]) -> list[edits.Change]:
         refs = [(ref.rel, ref.to) for ref in change.refs] if change.refs is not None else None
         found.append(edits.Change(change.key, change.title, change.body, change.steps, refs, change.retire, new))
     return found
-
-
-# From the plugin's rows to answers
 
 
 def summary_model(row: DocumentRow) -> SrsDocumentSummary:
@@ -95,7 +91,6 @@ def use_case_model(case: CaseState, link: str = "") -> SrsUseCase:
 
 
 def cases_model(row: VersionRow, cases: list[CaseState], where: tuple[str, str] | None = None) -> SrsVersionCases:
-    """``row`` with its use cases to review; ``where`` (project, slug) gives each the link of its review."""
 
     def link(case: CaseState) -> str:
         return case_path(where[0], where[1], row.number, case.key) if where else ""
@@ -196,7 +191,6 @@ def comment_model(row: CommentRow, anchor: str | None = None) -> SrsComment:
 
 
 def finding_model(row: FindingRow, documents: Mapping[str, str] | None = None) -> SrsFinding:
-    """``row`` as an answer, each code among its sources with the slug ``documents`` maps the code's key to."""
     held = documents or {}
 
     def sources(listed: list[dict]) -> list[SrsFindingSource]:

@@ -30,22 +30,17 @@ from evo_agents.hub.server.runs.service.views import current_plan, text_or_none
 from evo_agents.hub.server.security import MACHINE, Principal, holds
 from evo_agents.hub.tables import core as tables
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
+log = logging.getLogger("evo_agents.hub.server.runs")
 
 
 async def held_plan_run(
     conn: AsyncConnection, user: Principal, run_id: int, *, lock: bool = False, kinds: tuple[str, ...] = ("plan",)
 ):
-    """(worker name, row) of a run of ``kinds`` (a plan run) the worker of ``user`` holds, its row locked with
-    ``lock``: state, worker_id, kind, project_id, the project's name, plan_id, dispatched_by, the dispatcher's login
-    and repos. 404 for any other run, a run of one step included."""
     worker_id, _, name, *_ = await worker_of(conn, user)
     return name, await held_row(conn, run_id, worker_id, lock=lock, kinds=kinds)
 
 
 async def held_row(conn: AsyncConnection, run_id: int, worker_id: int | None, *, lock: bool, kinds: tuple[str, ...]):
-    """The row of ``held_plan_run`` for worker ``worker_id`` (None: the hub runtime's turn, which holds a run of no
-    worker, ``hub_runtime.core``)."""
     r, p, u = tables.runs, tables.projects, tables.users
     query = (
         select(
@@ -82,7 +77,6 @@ async def held_row(conn: AsyncConnection, run_id: int, worker_id: int | None, *,
 
 
 async def _dispatcher_access(conn: AsyncConnection, row, user: Principal) -> ProjectAccess:
-    """The access to the run's project of the member who dispatched it, as whom the worker reads and writes the plan."""
     actor = Principal(row[6], row[7], False, user.token_id, MACHINE, "")
     access = await project_access(conn, actor, row[4])
     plan_service.reader(access)
@@ -90,8 +84,6 @@ async def _dispatcher_access(conn: AsyncConnection, row, user: Principal) -> Pro
 
 
 async def run_plan(engine, user: Principal, run_id: int) -> plan_models.Plan:
-    """The plan of a plan run or an author run the worker of ``user`` holds, as the hub holds it now, read as the
-    member who dispatched the run; 404 for an author run that has written no plan yet and was dispatched on none."""
     async with engine.begin() as conn:
         _, row = await held_plan_run(conn, user, run_id, kinds=("plan", "author"))
         if row.plan_id is None:
@@ -106,9 +98,6 @@ async def run_plan(engine, user: Principal, run_id: int) -> plan_models.Plan:
 
 
 async def put_authored_plan(engine, user: Principal, run_id: int, payload: AuthoredPlan) -> Written:
-    """Put the plan the author run ``run_id``, which the worker of ``user`` holds, wrote on the hub, as PUT
-    /v1/worker/runs/{id}/plan says; ``plan_models.PlanError`` for a plan refused, which the route answers as PUT
-    /v1/projects/{p}/plans/{id} answers it."""
     body = plan_body(payload.body)
     plan_id = body.get("id")
     if not isinstance(plan_id, str) or not re.fullmatch(PLAN_ID, plan_id):
@@ -186,7 +175,6 @@ async def put_authored_plan(engine, user: Principal, run_id: int, payload: Autho
 
 
 def _check_step_report(run_id: int, key: str, body: StepReport) -> None:
-    """422 for a step reported done without verify results, or with one that exited other than 0."""
     if body.status != "done":
         return
     if not body.verify:
@@ -204,9 +192,6 @@ def _check_step_report(run_id: int, key: str, body: StepReport) -> None:
 
 
 def _checked_proofs(run_id: int, key: str, body: StepReport, plan: dict, step) -> list[dict] | None:
-    """The proofs a report of step ``key`` gives, as the step keeps them; 422 for proofs with another status than done,
-    and for a done report whose proofs leave a criterion the step names without one or prove one it does not name.
-    An older worker sends none, and its done stands as before."""
     if body.proofs is None:
         return None
     if body.status != "done":
@@ -219,8 +204,6 @@ def _checked_proofs(run_id: int, key: str, body: StepReport, plan: dict, step) -
 
 
 def _report_repo(run_id: int, body: StepReport, plan: dict, step, repos: list | None) -> dict | None:
-    """The run's repo the step was done in: the one the report names (422 when the run has no such repo, or only
-    reads it), else the one the plan gives the step, when the run works in it."""
     by_name = {entry["repo"]: entry for entry in runs.work_repos(repos)}
     if body.repo is not None:
         if body.repo in runs.read_only_names(repos):
@@ -245,7 +228,6 @@ def _step_status(plan: dict, key: str) -> str | None:
 
 
 async def write_step_report(engine, user: Principal, run_id: int, key: str, body: StepReport) -> StepWritten:
-    """Write a step of the plan of a plan run this worker holds, as the member who dispatched the run."""
     async with engine.begin() as conn:
         _, row = await held_plan_run(conn, user, run_id, lock=True)
         _, _, _, project_id, project, plan_id, dispatcher_id, _, repos = row
@@ -278,7 +260,7 @@ async def write_step_report(engine, user: Principal, run_id: int, key: str, body
         def updates_for(held_step):
             if held_step.get("status") != "done":
                 return updates
-            if body.status == "done":  # a resend: the step is done already
+            if body.status == "done":
                 return None
             raise HTTPException(409, f"step {key} of plan {plan_id} is done already, and the hub never sets it back")
 

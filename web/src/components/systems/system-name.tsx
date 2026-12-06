@@ -12,12 +12,6 @@ import { browserApi } from "@/lib/api/browser";
 import { MAX_NAME_CHARS, specOf, type SystemOut } from "@/lib/systems";
 import { putSystem, systemKeys } from "@/lib/systems-queries";
 
-/**
- * A system's name as the title of its page. Someone who may change the system clicks it to rename it in place: Enter
- * or leaving the field saves the name as the next revision (the saved spec with the new name), Escape keeps the old
- * one, and a blank name changes nothing. A draft of the designer with other changes follows the rename
- * (use-designer.ts), so a rename never costs a conflict.
- */
 export function SystemName({ project, system }: { project: string; system: SystemOut }) {
   const t = useTranslations("systems.rename");
   const failure = useWriteFailure();

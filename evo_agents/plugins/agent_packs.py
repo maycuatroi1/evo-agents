@@ -1,25 +1,5 @@
-"""Agent packs: what a plugin contributes to an agent profile (``contributes.agent_packs``), a directory
-``packs/<name>/`` of its bundle laid out as a Claude Code plugin.
-
-A pack holds up to five kinds of component (``KINDS``), each where a Claude Code plugin keeps it:
-
-- skills: ``skills/<skill>/SKILL.md``, whose front matter names the skill as its directory does and describes it;
-- subagents: ``agents/<agent>.md``;
-- hooks: ``hooks/hooks.json``, an object whose ``hooks`` is an object;
-- MCP servers: ``.mcp.json``, whose ``mcpServers`` maps a name to a stdio server (``command``, ``args``, ``env``) or
-  a remote one (``type`` http or sse, ``url``, ``headers``); ``${CLAUDE_PLUGIN_ROOT}`` in them stands for the
-  directory the worker builds the pack in (``Server.rooted``);
-- instructions: ``INSTRUCTIONS.md``, text the agent's system prompt gains.
-
-Any other file is a resource of the pack, a script a hook or a skill runs. What a Claude Code plugin may hold and the
-worker does not hand a runtime is refused (``REFUSED``): commands (skills replace them), output styles, LSP servers,
-settings, and a ``.claude-plugin/`` directory, whose plugin.json could move the components elsewhere: the worker writes
-the plugin manifest itself. ``components`` checks one pack's files and says what it holds; ``bundle.read_bundle`` runs
-it on each pack a manifest declares, so the hub refuses a bad pack when it is published, before any profile attaches
-it. The hub registers a pack as ``<plugin>/<name>`` (``pack_name``) in the projects that enabled the plugin.
-
-Standard library only: the hub, the worker and the command line share this module.
-"""
+"""Agent packs: the ``packs/<name>/`` directories of a bundle, laid out as Claude Code plugins, that an agent
+profile attaches; ``components`` checks one pack's files and says what it holds."""
 
 from __future__ import annotations
 
@@ -30,7 +10,7 @@ from dataclasses import dataclass, field, replace
 
 from evo_agents.plugins.names import PluginName
 
-PACKS_DIR = "packs"  # the directory of a bundle that holds its packs, one directory each
+PACKS_DIR = "packs"
 SKILLS_DIR = "skills"
 SKILL_FILE = "SKILL.md"
 AGENTS_DIR = "agents"
@@ -39,13 +19,13 @@ MCP_FILE = ".mcp.json"
 INSTRUCTIONS_FILE = "INSTRUCTIONS.md"
 KINDS = ("skills", "agents", "hooks", "mcp_servers", "instructions")
 REFUSED = ("commands", "output-styles", ".claude-plugin", ".lsp.json", "settings.json")
-ROOT_VARIABLE = "${CLAUDE_PLUGIN_ROOT}"  # the pack's directory, in .mcp.json and hooks.json
+ROOT_VARIABLE = "${CLAUDE_PLUGIN_ROOT}"
 TRANSPORTS = ("stdio", "http", "sse")
 MAX_SKILLS = 64
 MAX_AGENTS = 64
 MAX_SERVERS = 20
-MAX_INSTRUCTIONS = 32 * 1024  # bytes of INSTRUCTIONS.md
-MAX_DESCRIPTION = 1024  # characters of a skill's description, as Claude Code bounds it
+MAX_INSTRUCTIONS = 32 * 1024
+MAX_DESCRIPTION = 1024  # as Claude Code bounds it
 SKILL_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 AGENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 SERVER_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -91,7 +71,7 @@ def files_of(entries: Iterable[tuple[str, bytes]], name: str) -> dict[str, bytes
 class Skill:
     name: str
     description: str
-    path: str  # SKILL.md, relative to the pack's directory
+    path: str
 
 
 @dataclass(frozen=True)
@@ -99,7 +79,7 @@ class Server:
     """An MCP server of a pack, as its .mcp.json declares it."""
 
     name: str
-    transport: str  # one of TRANSPORTS
+    transport: str
     command: str = ""
     args: tuple[str, ...] = ()
     env: tuple[tuple[str, str], ...] = ()

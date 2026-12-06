@@ -1,18 +1,4 @@
-"""The retrieval question sets of a project's knowledge graph, versioned on the hub (kg_eval_sets, migration 0179).
-
-A set is what ``evo-agents kg eval`` reads (``evo_agents.kg.eval.core``, docs/kg-eval.md): a question a JSON object,
-each in the ``tune`` or the ``holdout`` part by the hash of its id. The hub keeps it so that every machine and the
-hub's own evaluation of its graph (``evo_agents.hub.server.kg.routes.health``) ask the same questions.
-
-- PUT /v1/kg/{project}/eval-set {set, questions}: a writer puts the set; it is the next version, or the latest one
-  again when its questions are the same (the same digest). 422 names the bad questions.
-- GET /v1/kg/{project}/eval-set?version=&split=&answers=: the latest version (or the one named) for a reader whose
-  grant reaches the project's default label through the sink (X-Evo-Sink, the hub sink by default), all of it or one
-  part. A holdout question never carries its answers here: tuning reads the tune part, and the list of holdout
-  questions, without answers, is all a machine gets of the other part. ``answers=false`` strips the tune answers too.
-
-Only the hub's evaluation reads holdout answers, through ``latest_set``.
-"""
+"""The versioned retrieval question sets of a project's graph (docs/kg-eval.md)."""
 
 from __future__ import annotations
 

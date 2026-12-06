@@ -1,10 +1,4 @@
-"""The rows of a build of a graph (``snapshot.StoreRows``), made in memory: what the hub keeps of a build
-(``evo_agents.hub.kg.build.build``).
-
-``graph_rows`` gives the rows of the graph, with its content hash (``kg.content``). ``with_asked`` puts the asked
-index in them, and ``RowsVectors`` is the ``semantic.Graph`` that ``semantic.index`` writes their vectors into.
-``call_reach`` counts how far the call edges of the rows reach.
-"""
+"""The rows of a build of a graph, made in memory: what the hub keeps of a build."""
 
 from __future__ import annotations
 
@@ -39,8 +33,6 @@ UNIT_COLUMNS = ("unit_id", "item_id", "anchor", "rev", "hash", "source", "span",
 
 
 def graph_rows(graph: Graph, *, coverage: dict, stats: dict, built_at: str) -> StoreRows:
-    """The rows of a build of ``graph`` (``StoreRows``) with ``coverage`` and ``stats``: its summary has build id 0,
-    for the keeper to replace, and no file size."""
     tables = graph_tables(graph)
     _, keyed = search_rows(graph)
     hashed = content.content_hash(graph)
@@ -93,8 +85,6 @@ def _where_order(r: dict) -> tuple:
 
 
 def asked_nodes(rows: StoreRows) -> asked.Nodes:
-    """``asked.Nodes`` of the rows: every live node by id, and the File and Document nodes without an audience by
-    path."""
     paths: dict[str, list[str]] = defaultdict(list)
     for row in sorted(rows.nodes):
         if row[1] in ("File", "Document") and row[10] is None:
@@ -105,8 +95,6 @@ def asked_nodes(rows: StoreRows) -> asked.Nodes:
 
 
 def with_asked(rows: StoreRows, found: list[asked.Row], weight: float | None) -> tuple[StoreRows, str | None]:
-    """``rows`` with the asked index ``found`` and the weight of an asked match, and the digest
-    of them: None when the index holds nothing."""
     held = [[r.node_id, r.level, r.location, r.audience, r.prior, r.asked] for r in found]
     digest = None
     if held:
@@ -115,9 +103,6 @@ def with_asked(rows: StoreRows, found: list[asked.Row], weight: float | None) ->
 
 
 class RowsVectors:
-    """The rows of a build as ``semantic.index`` writes their vectors (``semantic.Graph``); ``held`` is the rows with
-    the vectors it holds now."""
-
     def __init__(self, rows: StoreRows):
         self.held = rows
 
@@ -145,8 +130,6 @@ class RowsVectors:
 
 
 def call_reach(rows: StoreRows) -> dict:
-    """The call reach of the rows: the Python symbols of kinds KINDS outside tests, by kind, how many no
-    ``calls`` edge leads into, and the share of them."""
     called = {row[3] for row in rows.edges if row[2] == "calls"}
     total, uncalled = Counter(), Counter()
     for row in rows.nodes:

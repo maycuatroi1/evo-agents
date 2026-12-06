@@ -9,7 +9,6 @@ import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-/** The sparkline's skeleton: the same 22 px, so the cell does not move when Recharts arrives. */
 function SparklineSkeleton() {
   return <Skeleton className="h-full w-full rounded-xs" />;
 }
@@ -19,30 +18,20 @@ const Sparkline = dynamic(() => import("./sparkline"), { ssr: false, loading: Sp
 export type MetricTone = "running" | "attention";
 
 export type Metric = {
-  /** The cell's test id, `summary-<id>`. */
   id: string;
   label: string;
   icon: LucideIcon;
   value: number;
-  /** The figure as it reads, when not the bare value: a count with group separators, a size ("1.2 GB"). */
   display?: string;
-  /** The page behind the number: the label links there, and the link covers the cell. */
   href?: Route;
-  /** Words set small after the value ("and 1 lost"). */
   extra?: string | null;
-  /** One line naming what is behind the number ("#13 on M1s-Mac-mini"). */
   meta?: ReactNode;
-  /** A cell that needs a person (attention) or counts agents at work (running) sets a value above zero in its tone. */
   tone?: MetricTone;
-  /** The running cell: a pulsing dot instead of the icon while its value is above zero. */
   live?: boolean;
-  /** Work in flight: when every such cell is zero, a strip given `quiet` shows that line instead. */
   inFlight?: boolean;
-  /** A count over time, oldest first, with its label naming every value ("Runs done per day, Oct 1 to Oct 7: 0, 2, 5"). */
   series?: { values: readonly number[]; label: string } | null;
 };
 
-/** Columns by number of cells: one row from the lg breakpoint, two columns below, the odd last cell across both. */
 const GRID: Record<number, string> = {
   1: "grid-cols-1",
   2: "grid-cols-2",
@@ -65,7 +54,6 @@ function MetricCell({ metric }: { metric: Metric }) {
     <div
       className={cn(
         "flex min-w-0 flex-col gap-0.5 bg-card px-4 py-3",
-        // A cell with a page: its label's link covers it, so a click or tap anywhere in the cell opens the page.
         href && "group/metric relative transition-colors hover:bg-accent",
       )}
       data-testid={`summary-${metric.id}`}
@@ -129,12 +117,6 @@ function MetricCell({ metric }: { metric: Metric }) {
   );
 }
 
-/**
- * The kit's MetricStrip (web/DESIGN.md, Components): a row of counts in one container, cells divided by 1 px rules, a
- * zero in `fg-subtle`, a cell that needs a person in `attention` and the agents at work in `running` with a live dot,
- * and an optional sparkline per cell. A cell given `href` opens that page from anywhere in it. When `quiet` is given and every in-flight cell is zero, the strip gives way to
- * that one line ("All quiet."), so a calm project is not four zero tiles.
- */
 export function MetricStrip({
   label,
   metrics,
@@ -163,10 +145,6 @@ export function MetricStrip({
   );
 }
 
-/**
- * The line a calm strip shows instead (the kit's info banner): an icon, "All quiet." and one sentence in `fg-muted`, and
- * the next thing to do on the right.
- */
 export function QuietLine({ icon: Icon, title, children, action, testId }: { icon: LucideIcon; title: string; children: ReactNode; action?: ReactNode; testId?: string }) {
   return (
     <div

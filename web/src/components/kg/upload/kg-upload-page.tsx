@@ -35,11 +35,6 @@ import { isBusy, useUpload } from "./use-upload";
 
 export type KgUploadErrors = { project: ApiErrorInfo | null; uploads: ApiErrorInfo | null };
 
-/**
- * The uploads this browser left unfinished in `project` (a reload, a closed tab, a lost network) and still uploading
- * on the hub (`live`, once read): choosing the same file again resumes each. Records of uploads that ended elsewhere
- * (finished from the CLI, failed after a day) are dropped. localStorage is read after hydration, as the server has none.
- */
 function usePending(project: string, live: number[] | null): PendingUpload[] {
   const raw = useSyncExternalStore(subscribePending, pendingSnapshot, () => "");
   // `raw` is what changes: the records are read again when it does.
@@ -76,7 +71,6 @@ function PendingNotice({ records, onForget }: { records: PendingUpload[]; onForg
   );
 }
 
-/** The form: the archive, its source and label, Upload, then where the upload stands. */
 function UploadCard({ project, info, upload }: { project: string; info: Project; upload: ReturnType<typeof useUpload> }) {
   const t = useTranslations("kgUpload");
   const levels = uploadLevels(info);
@@ -148,7 +142,6 @@ function UploadList({ project, error }: { project: string; error: ApiErrorInfo |
   const list = uploads.status === "success" ? uploads.data.uploads : [];
   const anyBuilt = list.some((upload) => upload.build_id != null);
   const init = useQuery({ ...kgInitRunsQuery(browserApi, project, list.some(uploadMoving)), enabled: anyBuilt });
-  // The newest upload shows its pipeline: its links name the pipeline's own kg_init run (the same read, cached once).
   const newest = list[0];
   const flow = useQuery({ ...kgPipelineQuery(browserApi, project, newest?.id ?? 0), enabled: newest != null });
   return (
@@ -179,13 +172,6 @@ function UploadList({ project, error }: { project: string; error: ApiErrorInfo |
   );
 }
 
-/**
- * /p/{project}/kg/upload, Upload data: an archive dropped or chosen is checked, sent in parts (each part's progress
- * shown) and joined; the hub then reads it as the source upload.{name} and builds the graph. A reload mid-way keeps
- * what was sent: the page lists the unfinished uploads, and the same file chosen again sends only what is missing.
- * Under the form, each upload's report: files read, files skipped and kept without text by reason, its build and the
- * kg_init run after it; the newest also shows the flow the hub runs after it, until the graph is ready.
- */
 export function KgUploadPage({ project, errors }: { project: string; errors: KgUploadErrors }) {
   const info = useHubQuery(projectQuery(browserApi, project), errors.project);
   const uploads = useQuery(kgUploadsQuery(browserApi, project));
@@ -193,7 +179,6 @@ export function KgUploadPage({ project, errors }: { project: string; errors: KgU
   const upload = useUpload();
   const { state } = upload;
   const records = usePending(project, live);
-  // The upload this page is sending is not one left unfinished.
   const inFlight = state.phase === "sending" || state.phase === "completing" ? state.started.id : null;
   const pending = records.filter((record) => record.id !== inFlight);
   return (

@@ -1,33 +1,4 @@
-"""``evo-agents hub opportunity list|show|set|close`` and ``opportunity evidence add|list|confirm``: the opportunities
-of a project (``evo_agents.hub.opportunities``), over GET and PUT /v1/projects/{p}/opportunities and the routes below it.
-
-``list`` prints the project's opportunities by rank, those of one ``--status`` alone when given. ``--closing-within
-DAYS`` prints the open ones whose window ends within DAYS days of today (one already past included), the nearest end
-first. ``show CODE`` prints an
-opportunity (O-<number>) at its newest revision or at ``--revision``, with the problems it answers, how many problems
-of other projects it answers that you hold no grant on, its lines of evidence counted, and its revisions.
-
-``set`` without a code makes an opportunity and needs ``--statement``, ``--beneficiary`` and ``--leverage``; with CODE
-it changes the options given and keeps the rest, at the revision the opportunity is at when it is read unless
-``--if-revision`` says another. ``--window-until DATE`` and ``--window-note TEXT`` name the window, ``--no-window``
-clears both. ``--answers P-3,lumen/P-2`` sets the problems it answers (a code of another project needs a grant of yours
-on it), ``--no-answers`` clears them. A metric is ``--metric KEY`` with ``--aggregate``, and ``--window-days`` and
-``--tenant`` optional; ``--no-metric`` clears it, and ``--reopen`` opens a closed opportunity again. ``close CODE
---status captured|missed|dropped --reason TEXT`` closes one.
-
-``opportunity evidence add CODE`` adds a line of evidence (plan opportunity-intake): the kind and address of its source
-(``--source-kind``, ``--source-uri``), where in it (``--locator``), who spoke (``--speaker``), an excerpt of at most 300
-characters (``--excerpt``), the signal it shows (``--signal``) and its label (``--label`` public or internal; the hub
-refuses personal). ``evidence list CODE`` prints the lines, ``evidence confirm CODE E-<n>`` confirms one.
-
-Every member of the project reads its opportunities; writing one needs the writer role on the project. Every command
-finds its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness around the current
-directory. ``--json`` prints what the hub answered (``list`` an array). Standard library only, like the rest of the
-client.
-
-The commands are classes of ``evo_agents.clikit`` on the bases of ``cli.ledger``, which ``cli.problem`` shares:
-:class:`Opportunities` is the gateway to the routes.
-"""
+"""``evo-agents hub opportunity``: the opportunities of a project and their evidence."""
 
 from __future__ import annotations
 
@@ -52,7 +23,6 @@ from evo_agents.hub.cli.ledger import (
 )
 from evo_agents.infra.text import one_line
 
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 OPPORTUNITY_KEYS = (
     "project",
     "code",
@@ -109,14 +79,9 @@ class Opportunities(Ledger):
 
 
 class OpportunityCommand:
-    """The noun and the gateway of every opportunity command (mixed in first)."""
-
     noun: ClassVar[str] = "opportunity"
     a_noun: ClassVar[str] = "an opportunity"
     ledger: ClassVar[type[Ledger]] = Opportunities
-
-
-# Reading
 
 
 class OpportunityList(OpportunityCommand, ListItems):
@@ -178,9 +143,6 @@ class OpportunityShow(OpportunityCommand, ShowItem):
             f"Answers: {answers}" + (f" (and {hidden} of projects you hold no grant on)" if hidden else ""),
             *self.evidence_line(item),
         ]
-
-
-# Writing
 
 
 class OpportunitySet(OpportunityCommand, SetItem):
@@ -262,9 +224,6 @@ class OpportunityClose(OpportunityCommand, CloseItem):
         PROJECT,
     )
     output = returns_object(*OPPORTUNITY_KEYS, "changed", schema="ProjectOpportunityWritten")
-
-
-# Evidence
 
 
 class OpportunityEvidenceList(OpportunityCommand, ListEvidence):

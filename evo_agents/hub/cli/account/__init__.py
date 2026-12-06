@@ -1,20 +1,4 @@
-"""``evo-agents hub account``: the caller's env secrets as accounts, one of which a run takes among several for the same
-variable, and their policy per project (``docs/credentials.md``, section "Accounts").
-
-``account list`` prints them and the provider accounts, never a value (GET /v1/accounts); ``account show`` prints one
-(GET /v1/accounts/{name}), and with ``--owner LOGIN`` one that member shares with the caller. ``account set`` changes
-the weight, priority or weekly budget of one, or renames it (``--name NEW``), ``account pause`` and ``account resume`` keep new runs off it or let
-them back (PATCH /v1/accounts/{name}); a resume also ends a cooldown, save one that needs a new sign-in. ``account list``
-and ``account show`` remind the member to renew an account that ends within RENEW_WITHIN_DAYS days, or has ended
-(``cli.account.views``).
-
-``account login`` and ``account oauth-login`` add a Claude account or renew its token (``cli.account.login``),
-``account share`` and ``unshare`` share one (``cli.secret.shares``), and ``account policy PROJECT`` prints or sets the
-caller's policy for a project (``cli.account.policy``).
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes) over the gateway
-``cli.secret.resources.Accounts``; ``ACCOUNT`` is their group. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub account``: the caller's env secrets as accounts a run picks from, and their policy."""
 
 from __future__ import annotations
 
@@ -60,7 +44,6 @@ NAME = Arg("name", metavar="NAME", help="one of your env secrets")
 
 
 def out_of_bounds(given: dict) -> str | None:
-    """Why a number of ``given`` is not one the hub takes; None when each is."""
     for key, value in given.items():
         if key in BOUNDS and not BOUNDS[key][0] <= value <= BOUNDS[key][1]:
             low, high, flag = BOUNDS[key]
@@ -69,8 +52,6 @@ def out_of_bounds(given: dict) -> str | None:
 
 
 def budget_body(args: argparse.Namespace) -> dict:
-    """The weekly budget fields ``account set`` was given: a number, or null for --no-weekly-budget; ValueError for a
-    reset time that is no ISO 8601 instant."""
     body: dict = {}
     if args.no_weekly_budget:
         body["weekly_budget_usd"] = None
@@ -85,7 +66,6 @@ def budget_body(args: argparse.Namespace) -> dict:
 
 
 def account_change(args: argparse.Namespace) -> dict:
-    """The body of PATCH /v1/accounts/{name} for ``account set``; UsageError for options that cannot make one."""
     body = {key: getattr(args, key) for key in ("weight", "priority") if getattr(args, key) is not None}
     if getattr(args, "new_name", None) is not None:
         check_secret_name(args.new_name)
@@ -126,7 +106,6 @@ class AccountList(HubCommand):
 
 
 def configure_named(command: HubCommand, parser: argparse.ArgumentParser) -> None:
-    """NAME, ``--json``, then the command's own arguments: the order ``account show`` and ``set`` always had."""
     NAME.add_to(parser)
     json_option(parser, ACCOUNT_OUTPUT)
     for arg in command.arguments:
@@ -205,8 +184,6 @@ class AccountSet(HubCommand):
 
 
 class AccountPause(HubCommand):
-    """``account pause`` and ``account resume``, one instance each: the same PATCH with ``paused`` set or not."""
-
     arguments = (NAME,)
     output = ACCOUNT_OUTPUT
 

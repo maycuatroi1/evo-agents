@@ -21,7 +21,6 @@ import { signInAgainOn401, useDocumentRefresh } from "./hooks";
 
 const MAX_NOTE_CHARS = 10_000; // evo_agents.hub.tables.areas.srs.MAX_RESOLUTION_CHARS, the note of SrsSettleIn
 
-/** What a finding is about when not the use case itself: the code of the business rule under it. */
 function About({ finding, caseKey }: { finding: SrsFinding; caseKey: string }) {
   const t = useTranslations("srs.caseReview.ba");
   if (finding.item === null || finding.item === caseKey || !finding.item_code) return null;
@@ -33,7 +32,6 @@ function About({ finding, caseKey }: { finding: SrsFinding; caseKey: string }) {
   );
 }
 
-/** The sources of a finding, folded: node ids and file paths are there for whoever wants to check. */
 export function FoldedSources({ project, slug, finding }: { project: string; slug: string; finding: SrsFinding }) {
   const t = useTranslations("srs.caseReview.ba");
   if (finding.sources.length === 0) return null;
@@ -50,12 +48,6 @@ export function FoldedSources({ project, slug, finding }: { project: string; slu
   );
 }
 
-/**
- * A point @ba asks the reviewer to settle, as a question: its summary, then one button per choice ("A. ...", "B. ...").
- * Picking one asks for an optional note and settles the finding with that choice; a finding with no choice takes a
- * note saying how it is settled. A reader sees the choices without buttons. The hub refuses a finding no longer open
- * (409), after which the page reads the findings again.
- */
 export function FindingChoice({ project, slug, caseKey, finding, writer }: { project: string; slug: string; caseKey: string; finding: SrsFinding; writer: boolean }) {
   const t = useTranslations("srs.caseReview.ba");
   const ids = useId();

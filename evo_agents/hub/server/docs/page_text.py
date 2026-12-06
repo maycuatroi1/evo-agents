@@ -1,12 +1,4 @@
-"""The text of an HTML version of a document, for the project's knowledge graph (``evo_agents.hub.server.docs.kg``).
-
-The graph reads a document as Markdown text with a fragment per heading. An HTML page gives it the text a reader sees
-without running a script: every text node outside ``<script>``, ``<style>``, ``<template>``, ``<noscript>`` and
-``<head>`` (which ``<body>`` ends even when it is not closed), the text of an inline SVG included, one block element
-per paragraph, and each ``<h1>`` to ``<h6>`` as a Markdown heading of its level, so ``split_markdown`` cuts the page
-where its headings are. Text a script writes when the page runs is not read:
-a page that wants the graph to find a phrase keeps it in its markup. Standard library only.
-"""
+"""The visible text of an HTML document for the knowledge graph, with headings as Markdown."""
 
 from __future__ import annotations
 
@@ -22,7 +14,7 @@ BLOCKS = frozenset(
     }
 )  # fmt: skip
 HEADINGS = {f"h{level}": level for level in range(1, 7)}
-SPACES = re.compile(r"\s+")  # Unicode whitespace, a no-break space among it
+SPACES = re.compile(r"\s+")
 
 
 class _Text(HTMLParser):
@@ -77,7 +69,6 @@ class _Text(HTMLParser):
 
 
 def page_text(html: str) -> str:
-    """The text of HTML page ``html`` as Markdown (see the module); empty when it shows none without a script."""
     parser = _Text()
     parser.feed(html)
     parser.close()

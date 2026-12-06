@@ -1,7 +1,4 @@
-"""Reading the findings and proposals of a project, and the owner's answer to a proposal: the routes GET
-/v1/projects/{p}/curator/findings, .../findings/{id}, .../proposals, .../proposals/{id} and POST
-.../proposals/{id}/answer, which read and answer through ``evo_agents.hub.server.proposals.service.reads``.
-``evo_agents.hub.server.proposals.service.record`` says what each does and records what a review run writes."""
+"""The routes that read findings and proposals and answer a proposal."""
 
 from __future__ import annotations
 

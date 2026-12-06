@@ -25,10 +25,8 @@ import { ChatAvatar } from "./chat-avatar";
 import { useMinuteClock } from "./chat-row";
 import { useWaitingLine, useWorkStatusText, WorkDot } from "./work-look";
 
-/** The query parameter that names the task open on Home, so a reload or a shared link keeps it. */
 export const TASK_PARAM = "task";
 
-/** Home with agent `handle` chosen and, when given, chat `task` open. */
 export function homeHref(handle: string, task: number | null = null): Route {
   const params = new URLSearchParams({ agent: handle });
   if (task !== null) params.set(TASK_PARAM, String(task));
@@ -42,7 +40,6 @@ const TIME_STYLE: Record<ListTime, DateTimeFormatOptions> = {
   year: { year: "numeric", month: "short", day: "numeric" },
 };
 
-/** A row's link opens its chat in Home's frame; a click with a modifier key opens it as the browser would. */
 function opener(onOpen: () => void) {
   return (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
@@ -79,10 +76,6 @@ function When({ at }: { at: number }) {
   );
 }
 
-/**
- * A task's row: its state's dot, its title as the rail shows it (`railTitle`), when it was last active, and a line with
- * its state and what is left (Needs you) or what it waits for. A done task shows no count of unread messages.
- */
 function TaskRow({ chat, section, href, active, onOpen }: { chat: ChatSummary; section: RailSection; href: Route; active: boolean; onOpen: () => void }) {
   const t = useTranslations("chatHome.rail");
   const statusText = useWorkStatusText();
@@ -91,7 +84,6 @@ function TaskRow({ chat, section, href, active, onOpen }: { chat: ChatSummary; s
   const title = railTitle(work.title);
   const unread = work.status === "done" ? 0 : chat.unread;
   const lineId = useId();
-  // A task whose run at work went quiet says so in the attention tone (components/status/liveness.ts).
   const liveness = useRunLiveness({ state: work.status === "running" && work.last_event_at ? "running" : work.status, last_event_at: work.last_event_at });
   const quiet = liveness?.kind === "quiet" ? Math.floor(liveness.ms / 60_000) : null;
   const tStatus = useTranslations("status");
@@ -171,7 +163,6 @@ function Section({ id, title, children, testId }: { id: string; title: string; c
   );
 }
 
-/** The button that opens the hub's menu, the sidebar of every other page as a sheet; Ctrl or Cmd + B opens it too. */
 export function HubMenuButton({ className }: { className?: string }) {
   const t = useTranslations("chatHome.rail");
   const { setOpenMobile } = useSidebar();
@@ -196,19 +187,12 @@ type RailProps = {
   agents: readonly ChatHomeAgent[];
   agent: ChatHomeAgent;
   onPick: (handle: string) => void;
-  /** The chat open in the frame; null for the direct chat. */
   task: number | null;
   onOpen: (task: number | null) => void;
   onNewTask: () => void;
   foot?: ReactNode;
 };
 
-/**
- * Home's rail (web/DESIGN.md, Chat home), in place of the hub's sidebar: the agent picker and the hub's menu, New task,
- * the search of the tasks, the direct chat, then the agent's tasks in Needs you, Running, This week and Earlier (by the
- * viewer's calendar), the older ones behind a button, and the group and settle chats it is in; the page's `foot` at the
- * end (the palette, the account, the Inbox, Today). The tasks are the work chats of `GET /v1/chats` the agent is in.
- */
 export function HomeRail({ agents, agent, onPick, task, onOpen, onNewTask, foot }: RailProps) {
   const t = useTranslations("chatHome.rail");
   const ids = useId();

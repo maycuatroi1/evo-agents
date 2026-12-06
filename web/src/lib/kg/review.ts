@@ -8,7 +8,6 @@ import { kgKeys } from "./queries";
 import type { ReviewFilter, ReviewState } from "./routes";
 import type { ReviewItem, ReviewRule } from "./types";
 
-/** The rules of the review queue, in the order the hub lists them (`evo_agents.kg.review.RULES`). */
 export const REVIEW_RULES: readonly ReviewRule[] = [
   "dangling_mention",
   "unmentioned_document",
@@ -25,17 +24,12 @@ export const REVIEW_RULES: readonly ReviewRule[] = [
 ];
 
 const STATES: readonly ReviewState[] = ["open", "dismissed", "all"];
-/** The longest reason the hub keeps (`MAX_REASON_CHARS` of `evo_agents.hub.server.kg.models.review`). */
 export const MAX_REASON = 1000;
 const MAX_CLUSTER = 200;
 
 export type ReviewCluster = { cluster: string | null; label: string | null; items: ReviewItem[] };
 export type ReviewGroup = { rule: ReviewRule; items: number; clusters: ReviewCluster[] };
 
-/**
- * The items grouped by rule (in REVIEW_RULES order), then by cluster: the clusters of a rule ordered by their most
- * connected item, the items of a cluster by weight, as the hub orders the queue. Items in no cluster come last.
- */
 export function groupReview(items: readonly ReviewItem[]): ReviewGroup[] {
   const groups: ReviewGroup[] = [];
   for (const rule of REVIEW_RULES) {
@@ -61,7 +55,6 @@ function first(value: string | string[] | null | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
 }
 
-/** The review page's filter from its URL: unknown rules and states fall back to every rule and open items. */
 export function parseReviewFilter(search: {
   rule?: string | string[] | null;
   cluster?: string | string[] | null;
@@ -77,7 +70,6 @@ export function parseReviewFilter(search: {
   };
 }
 
-/** The names of an item's nodes a line shows, the rest counted. */
 export function nodeNames(item: ReviewItem, shown = 3): { names: string[]; more: number } {
   return {
     names: item.nodes.slice(0, shown).map((node) => node.name || node.id),
@@ -85,7 +77,6 @@ export function nodeNames(item: ReviewItem, shown = 3): { names: string[]; more:
   };
 }
 
-/** The items of the review queue the reader can see, narrowed by `filter`, with the counts of every rule. */
 export const kgReviewQuery = (api: ApiSource, project: string, filter: ReviewFilter) =>
   queryOptions({
     queryKey: kgKeys.reviewList(project, filter),
@@ -105,7 +96,6 @@ export const kgReviewQuery = (api: ApiSource, project: string, filter: ReviewFil
       ),
   });
 
-/** A writer dismisses an item of the review queue with a reason; it stays dismissed in later builds. */
 export async function dismissReviewItem(api: ApiClient, project: string, fingerprint: string, reason: string) {
   const headers = await csrfHeaders(api);
   return call(

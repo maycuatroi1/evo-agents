@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("task", await taskParams(params)) };
 }
 
-/** A task whole, by its ref (`T-42`) or its number. */
 export default async function TaskRoute({ params }: Props) {
   const { project, ref } = await taskParams(params);
   const api = await serverApi();

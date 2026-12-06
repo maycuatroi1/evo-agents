@@ -13,8 +13,6 @@ import { StepReportMessage } from "./trace-report-lazy";
 import { Row, Who } from "./trace-row";
 import type { TraceContext } from "./trace-rows";
 
-/** The agent's words in the trace (agent-trace.tsx): its thinking folded, its message as Markdown, a step's report as a card. */
-
 const reportProse = (text: string) => <SafeMarkdown className="max-w-[80ch] text-[15px] leading-6" testId="trace-report-text">{text}</SafeMarkdown>;
 const message = (text: string) => <SafeMarkdown className="max-w-[80ch] text-[15px] leading-6" testId="trace-message">{text}</SafeMarkdown>;
 
@@ -37,7 +35,6 @@ export function AgentRow({ item, context }: { item: Extract<TraceItem, { type: "
             </div>
           </details>
         ) : null}
-        {/* A step's report, which Markdown would fold into one paragraph, shows as a card between the words around it. */}
         {holdsStepReport(item.text) ? (
           <StepReportMessage text={item.text} message={message} prose={reportProse} webOf={(branch) => context.webOfBranch?.(branch) ?? null} />
         ) : item.text ? (

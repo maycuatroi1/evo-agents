@@ -1,7 +1,6 @@
 import * as React from "react"
 import { cn } from "cn"
 
-/** A keyboard key of the kit: mono 11 px on `card` inside a `border-strong` edge, its bottom edge doubled. */
 function Kbd({ className, ...props }: React.ComponentProps<"kbd">) {
   return (
     <kbd

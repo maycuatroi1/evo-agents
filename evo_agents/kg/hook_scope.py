@@ -1,14 +1,5 @@
-"""What a hook that runs on every grep needs of the bound project, kept between runs: the project's name, which
-the hub knows it by, and the directories of its harness and repos. The graph itself is the hub's
-(``evo_agents.kg.post_search``).
-
-Resolving the project reads harness.yaml and knowledge.yaml with PyYAML, and importing the harness loader and PyYAML
-took about 0.1 s of the hook's start-up on a loaded laptop (2026-10-18), more than its lookup. So the hook resolves a
-directory once, writes what it found to CACHE under the kg home, and reads it back while no file the resolution read
-has changed: the bindings, the project index, both harness registries, the harness.yaml found above the directory,
-and the project's harness.yaml and knowledge.yaml (their size and mtime). A directory that belongs to no project is
-kept too, so an unbound checkout costs no YAML either. A cache that cannot be read or written is resolved again.
-"""
+"""What a hook that runs on every grep needs of the bound project, cached under the kg home so the hook skips loading
+YAML."""
 
 from __future__ import annotations
 
@@ -20,15 +11,13 @@ from pathlib import Path
 from evo_agents.infra.files import JsonFile
 
 CACHE = "hook-scope.json"
-MAX_ENTRIES = 64  # directories kept; the oldest go first
+MAX_ENTRIES = 64
 MANIFEST = "harness.yaml"
 REGISTRIES = ("~/.evo/harness/registry.json", "~/.claude/harness/registry.json")
 
 
 @dataclass
 class Scope:
-    """The project's name and (repo name, real directory) of the harness and each repo, longest first."""
-
     project: str
     roots: list[tuple[str, str]]
 
@@ -46,7 +35,6 @@ def stamp(path) -> list[int] | None:
 
 
 def manifest_above(start: Path) -> str | None:
-    """The first harness.yaml in ``start`` or above it, as ``evo_agents.harness.find_manifest`` walks."""
     for candidate in (start, *start.parents):
         if (candidate / MANIFEST).is_file():
             return str(candidate / MANIFEST)
@@ -60,8 +48,6 @@ def watched(home: Path, start: Path, files=()) -> dict[str, list[int] | None]:
 
 
 def repo_roots(project) -> list[tuple[str, str]]:
-    """(repo name, real directory) of the harness and each repo with a checkout, longest directory first: the
-    name a file node's ``props.repo`` carries."""
     harness = project.harness
     roots = [(harness.root.name, os.path.realpath(harness.root))]
     for repo in harness.repos():
@@ -72,7 +58,6 @@ def repo_roots(project) -> list[tuple[str, str]]:
 
 
 def resolve(start: Path, home: Path) -> tuple[Scope | None, list[Path]]:
-    """The scope of the project ``start`` resolves to, and the project files it read; (None, []) for none."""
     from evo_agents.kg.project import ProjectError, resolve_project
 
     try:
@@ -97,8 +82,6 @@ def _write(path: Path, data: dict) -> None:
 
 
 def scope_for(env=None) -> Scope | None:
-    """The scope of the project the hook's directory (CLAUDE_PROJECT_DIR, else the cwd) resolves to, from CACHE while
-    nothing it was resolved from has changed; None when the directory belongs to no project."""
     env = os.environ if env is None else env
     home = kg_home(env)
     start = Path(env.get("CLAUDE_PROJECT_DIR") or os.getcwd()).expanduser().resolve()
@@ -112,7 +95,7 @@ def scope_for(env=None) -> Scope | None:
             found = entry.get("scope")
             if not found:
                 return None
-            if isinstance(found, dict) and isinstance(found.get("project"), str):  # else an older hook's: read again
+            if isinstance(found, dict) and isinstance(found.get("project"), str):
                 return Scope(found["project"], [tuple(r) for r in found["roots"]])
     before = watched(home, start)
     scope, files = resolve(start, home)

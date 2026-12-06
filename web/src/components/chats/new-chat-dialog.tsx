@@ -23,16 +23,8 @@ import { useChatFailure, useMe } from "./hooks";
 import { PeoplePicker } from "./people-picker";
 import { useAddableAgents } from "./use-addable-agents";
 
-/** A filter shows over the agents once there are more than this many. */
 const FILTER_FROM = 8;
 
-/**
- * New chat (web/DESIGN.md, Chats): a title, the agents it starts with (of the projects the visitor writes to, by
- * project) and the people, searched and picked (`PeoplePicker`), each saying when they could not be in a chat with the
- * agents picked. The visitor is in it anyway. The form
- * repeats the hub's limits; the hub's own refusal (a person not signed in, a grant that does not clear the agents'
- * projects) stays in the dialog with its words. Created, the chat opens.
- */
 export function NewChatDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [pending, setPending] = useState(false);
   const guard = (event: Event) => {

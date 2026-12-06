@@ -15,16 +15,16 @@ from evo_agents.hub.curator import evolve
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.runs.models import MAX_ID
 
-EVOLVE_START = "curator.evolve_start"  # a member started an evolution: "<project> evolve:<id> target:<target>"
-EVOLVE_RUN = "curator.evolve_run"  # an evolve run was queued: "<project> run:<id> evolve:<id>"
-STATES = ("queued", "running", "done", "failed")  # curator_evolve_runs.state
+EVOLVE_START = "curator.evolve_start"
+EVOLVE_RUN = "curator.evolve_run"
+STATES = ("queued", "running", "done", "failed")
 OPEN_STATES = STATES[:2]
 REASON_CHARS = 1000
 MAX_LISTED = 100
 
-MAX_PATHS = 50  # the files one evolution of a harness may rewrite
-MAX_PARENTS = 2  # a merge has two parents, a mutation one
-MAX_SCORES = 200  # task refs a candidate is scored on
+MAX_PATHS = 50
+MAX_PARENTS = 2
+MAX_SCORES = 200
 MAX_HOLDOUT = 200
 MAX_ITERATIONS = 1000
 MAX_REASON = 1000
@@ -38,15 +38,11 @@ Id = Annotated[int, Field(ge=1, le=MAX_ID)]
 
 
 def key_digest(key: str) -> str:
-    """What the hub keeps of an evolve run's own key: its SHA-256."""
     return hashlib.sha256(key.encode()).hexdigest()
 
 
 def reason_text(text: str | None) -> str | None:
     return None if text is None else text[:REASON_CHARS]
-
-
-# The owner
 
 
 class EvolveStart(StrictModel):
@@ -133,9 +129,6 @@ class EvolveView(BaseModel):
 class EvolveList(BaseModel):
     project: str
     evolutions: list[EvolveView]
-
-
-# The worker
 
 
 class TaskInput(BaseModel):

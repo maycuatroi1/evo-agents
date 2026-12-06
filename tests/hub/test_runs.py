@@ -1,18 +1,3 @@
-"""The run queue on the hub: ready steps, dispatch, claim, heartbeat, the worker's state reports, the owner's cancel,
-approve and rerun, the reaper and the pruning of run events.
-
-The checks step 5 of the worker-fleet plan names, in the pools of the agents (plan agent-dedicated-pools): two workers
-claiming at once get the run once; a run of an agent goes to a node of the agent's pool whoever owns it, and a worker of
-no pool never gets it; a dispatch that names a worker gets 422, a reader dispatching at all 403; a step that is not
-ready gets 409; once the owner's writer grant is gone, claims skip the
-run; an expired lease makes the run lost and queues it again, the third attempt fails and the step goes back to
-pending; a revision conflict on the plan is tried again; approval auto writes a revision with the evidence; approval
-review waits for the owner's approve. Around them: the claim's other conditions, the long poll waking on NOTIFY, the
-heartbeat's control, cancel and rerun, revoking a pinned worker, and the periodic jobs.
-
-And step 10 of the worker-credentials plan: each run records the credential it was dispatched with, a worker set to
-take runs dispatched from the web only claims no other, and a token pinning a run to it gets 403."""
-
 import logging
 import threading
 import time
@@ -81,7 +66,7 @@ def plan_body() -> dict:
                 "title": "Queue",
                 "repo": "evo-agents",
                 "what": "the queue",
-                "verify": "test -f feature.txt",  # a program on any worker's PATH: the preflight checks it
+                "verify": "test -f feature.txt",
                 "status": "pending",
                 "depends_on": [1],
             },
@@ -107,8 +92,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """Project evo-agents with a hub sink, where owner and someone-else are writers and reader a reader, and the
-    plan rollout pushed by owner: the headers of each member, a stranger and a hub admin without a grant."""
     return members(client, github)
 
 
@@ -117,7 +100,6 @@ GITHUB_IDS = {login: number for number, login in enumerate(LOGINS.values(), star
 
 
 def members(client, github) -> dict:
-    """What the ``hub`` fixture sets up, on ``client``."""
     headers = {
         name: bearer(live.sign_in(client, github, login, GITHUB_IDS[login])["token"]) for name, login in LOGINS.items()
     }
@@ -127,16 +109,13 @@ def members(client, github) -> dict:
         assert response.status_code == 200, response.text
     pushed = client.put(f"/v1/projects/{PROJECT}/plans/{PLAN}", json={"body": plan_body()}, headers=headers["owner"])
     assert pushed.status_code == 200, pushed.text
-    give_account_pool(live.database_of(client), PROJECT, PROJECT, OWNER)  # the runs of the default agent need one
+    give_account_pool(live.database_of(client), PROJECT, PROJECT, OWNER)
     return headers
 
 
 def add_worker(
     client, headers, name: str, *, slots: int = 1, runtimes=None, checkouts=None, pool: str | None = PROJECT
 ) -> dict:
-    """A worker of the member ``headers`` names, registered with its machine token, after its first heartbeat. It is a
-    ready node of the pool of agent ``pool`` (the project's default agent's by default; None for a worker of no pool,
-    which takes no run of an agent)."""
     body = {"name": name, "projects": [PROJECT], "slots": slots, **HOST}
     response = client.post("/v1/workers", json=body, headers=headers)
     assert response.status_code == 201, response.text
@@ -156,8 +135,6 @@ def add_worker(
 
 
 def join_pool(client, worker: dict, handle: str, *findings: dict) -> dict:
-    """``worker`` made a node of the pool of agent ``handle``, with a doctor report of ``findings``: ready unless one
-    is a high finding."""
     w, p = tables.workers, tables.worker_pools
     pool_id = select(p.c.id).where(p.c.name == f"agent-{handle}").scalar_subquery()
     sql(live.database_of(client), update(w).values(pool_id=pool_id).where(w.c.id == worker["id"]))
@@ -227,17 +204,14 @@ def ready(client, headers) -> dict:
 
 
 def set_run(db, run_id: int, **values) -> None:
-    """Write ``values`` into the columns of run ``run_id``, straight into the database."""
     sql(db, update(tables.runs).values(**values).where(tables.runs.c.id == run_id))
 
 
 def of_run(db, run_id: int, *names: str) -> list[tuple]:
-    """The columns ``names`` of run ``run_id``."""
     return sql(db, select(*(tables.runs.c[name] for name in names)).where(tables.runs.c.id == run_id))
 
 
 def count_runs(db, *conditions) -> list[tuple]:
-    """[(n,)]: how many runs match every one of ``conditions``."""
     return sql(db, select(func.count()).select_from(tables.runs).where(*conditions))
 
 
@@ -246,22 +220,18 @@ def expire(db, run_id: int) -> None:
 
 
 def steady(db, worker: dict, seconds: int = runs.STEADY_SECONDS + 1) -> None:
-    """As if the worker's heartbeats had come for ``seconds``, none late, the last one now: the clock of the steady
-    rule, moved in the database rather than waited for."""
     w = tables.workers
     beaten = update(w).values(steady_since=func.now() - timedelta(seconds=seconds), last_heartbeat_at=func.now())
     sql(db, beaten.where(w.c.id == worker["id"]))
 
 
 def worker_clock(db, worker: dict, **ages: float) -> None:
-    """Set ``steady_since`` and ``last_heartbeat_at`` of the worker to that many seconds ago (``ages``)."""
     w = tables.workers
     values = {name: func.now() - timedelta(seconds=age) for name, age in ages.items()}
     sql(db, update(w).values(**values).where(w.c.id == worker["id"]))
 
 
 def seconds_from_now(db, value: str | None) -> float | None:
-    """How many seconds after the database's now() the timestamp ``value`` of an answer is."""
     if value is None:
         return None
     return float(sql(db, select(extract("epoch", literal(datetime.fromisoformat(value)) - func.now())))[0][0])
@@ -298,9 +268,6 @@ def today() -> str:
     return datetime.now(UTC).date().isoformat()
 
 
-# Ready steps
-
-
 def test_ready_steps_lists_every_step_and_says_why_one_is_not_ready(client, hub):
     shown = ready(client, hub["reader"])
     assert list(shown) == ["1", "2", "3", "4", "5"]
@@ -319,14 +286,10 @@ def test_ready_steps_lists_every_step_and_says_why_one_is_not_ready(client, hub)
     busy = ready(client, hub["reader"])["2"]
     assert busy["ready"] is False and busy["active_run"] == {"id": run["id"], "state": "queued", "dispatched_by": OWNER}
     assert busy["reason"] == f"it has run #{run['id']}, queued, dispatched by {OWNER}"
-    # reading needs a grant: a stranger gets the 404 of a project it cannot see, a hub admin without one 403
     path = f"/v1/projects/{PROJECT}/plans/{PLAN}/ready-steps"
     assert client.get(path, headers=hub["stranger"]).status_code == 404
     assert client.get(path, headers=hub["admin"]).status_code == 403
     assert client.get(f"/v1/projects/{PROJECT}/plans/nothing/ready-steps", headers=hub["reader"]).status_code == 404
-
-
-# Dispatch
 
 
 def test_dispatch_needs_the_writer_role_and_a_hub_admin_never_dispatches(client, hub, hub_db):
@@ -338,7 +301,7 @@ def test_dispatch_needs_the_writer_role_and_a_hub_admin_never_dispatches(client,
 
 
 def test_a_step_that_is_not_ready_or_has_an_active_run_is_409_and_nothing_is_queued(client, hub, hub_db):
-    waiting = dispatch(client, hub["owner"], [2, 3])  # step 3 waits for step 2: neither is queued
+    waiting = dispatch(client, hub["owner"], [2, 3])
     assert waiting.status_code == 409 and "step 3" in waiting.json()["message"]
     assert "waits for step 2" in waiting.json()["message"]
     done = dispatch(client, hub["owner"], [1])
@@ -347,7 +310,7 @@ def test_a_step_that_is_not_ready_or_has_an_active_run_is_409_and_nothing_is_que
     assert unknown.status_code == 422 and "no step '99'" in unknown.json()["message"]
     assert count_runs(hub_db) == [(0,)]
 
-    (run,) = dispatched(client, hub["owner"], ["2", 2])  # one run per step, however it is named
+    (run,) = dispatched(client, hub["owner"], ["2", 2])
     assert {key: run[key] for key in ("step_key", "state", "requested_runtime", "runtime", "mode", "approval")} == {
         "step_key": "2",
         "state": "queued",
@@ -371,7 +334,7 @@ def test_a_step_that_is_not_ready_or_has_an_active_run_is_409_and_nothing_is_que
 
 def test_a_dispatch_names_no_worker_and_keeps_its_runtime_and_timeout(client, hub, hub_db):
     mine = add_worker(client, hub["owner"], "mac-mini")
-    for who in ("owner", "other"):  # the hub places the run on the pool of its agent, whoever holds the worker
+    for who in ("owner", "other"):
         refused = dispatch(client, hub[who], [4], worker_id=mine["id"])
         assert refused.status_code == 422 and "agent-<handle>" in refused.text, refused.text
     assert count_runs(hub_db) == [(0,)]
@@ -379,9 +342,6 @@ def test_a_dispatch_names_no_worker_and_keeps_its_runtime_and_timeout(client, hu
     assert (run["pinned_worker_id"], run["requested_runtime"], run["timeout_min"]) == (None, "claude-code", 5)
     assert dispatch(client, hub["owner"], [5], timeout_min=4).status_code == 422
     assert dispatch(client, hub["owner"], [5], runtime="gemini").status_code == 422
-
-
-# Claim
 
 
 def test_two_workers_claiming_at_once_get_the_run_once(client, hub, hub_db):
@@ -415,7 +375,7 @@ def test_a_claim_skips_a_run_another_claim_holds_locked_instead_of_waiting(clien
     with live.engine(hub_db).begin() as conn:
         conn.execute(select(tables.runs.c.id).where(tables.runs.c.id == run["id"]).with_for_update())
         started = time.monotonic()
-        assert claim(client, worker) is None  # SKIP LOCKED: the locked run is passed over at once
+        assert claim(client, worker) is None
         assert time.monotonic() - started < 5
     assert claim(client, worker)["id"] == run["id"]
 
@@ -442,10 +402,10 @@ def test_the_claimed_run_comes_with_its_spec_and_prompt(client, hub):
     assert (spec["repo"], spec["branch"], spec["parent_run_id"]) == ("evo-agents", "feat/queue", None)
     lease = datetime.fromisoformat(spec["lease_expires_at"]) - datetime.now(UTC)
     assert 280 < lease.total_seconds() <= runs.LEASE_SECONDS
-    prompt = autonomy_card.without_card(spec["prompt"])  # the card opens it (autonomy-levels)
+    prompt = autonomy_card.without_card(spec["prompt"])
     assert prompt.startswith(f"You are running step 2 of the plan {PLAN} from the evo-agents hub.")
     assert "# Step 2: Queue" in prompt and "the queue" in prompt and "Branch: feat/queue." in prompt
-    assert "evo-agents@abc1234: 40 tests pass" in prompt  # the evidence of step 1, which it depends on
+    assert "evo-agents@abc1234: 40 tests pass" in prompt
 
 
 def test_a_dispatch_of_steps_takes_a_model_the_claim_carries_and_a_rerun_keeps(client, hub, hub_db):
@@ -466,13 +426,11 @@ def test_a_dispatch_of_steps_takes_a_model_the_claim_carries_and_a_rerun_keeps(c
     shown = client.get(f"/v1/projects/{PROJECT}/runs/{run[1]['id']}", headers=hub["reader"]).json()
     assert shown["model"] == "claude-opus-4-1"
 
-    # a rerun keeps the model of the run it reruns, as it keeps its runtime
     assert control(client, hub["owner"], run[1]["id"], "cancel").status_code == 200
     again = control(client, hub["owner"], run[1]["id"], "rerun")
     assert again.status_code == 201, again.text
     assert (again.json()["model"], again.json()["requested_runtime"]) == ("claude-opus-4-1", "claude-code")
 
-    # without one the runtime chooses: the run and its claim say null
     moved(client, worker, spec["id"], "cancelled")
     assert control(client, hub["owner"], again.json()["id"], "cancel").status_code == 200
     plain = dispatched(client, hub["owner"], [4])[0]
@@ -502,10 +460,10 @@ def test_a_node_of_the_agents_pool_takes_its_run_whoever_owns_it_and_a_worker_of
     outside = add_worker(client, hub["owner"], "mac-mini", pool=None)
     theirs = add_worker(client, hub["other"], "their-box")
     run = dispatched(client, hub["owner"], [2])[0]
-    assert claim(client, outside) is None  # the dispatcher's own worker, but no node of the agent's pool
-    assert claim(client, theirs)["id"] == run["id"]  # a node of the pool, whoever dispatched the run
+    assert claim(client, outside) is None
+    assert claim(client, theirs)["id"] == run["id"]
     dispatched(client, hub["other"], [4])
-    assert claim(client, outside) is None and claim(client, theirs) is None  # its one slot is held
+    assert claim(client, outside) is None and claim(client, theirs) is None
 
 
 def test_a_claim_skips_runs_once_the_owner_lost_the_writer_role(client, hub, hub_db):
@@ -525,21 +483,20 @@ def test_a_claim_needs_the_runtime_a_checkout_a_free_slot_and_no_drain(client, h
     codex = add_worker(client, hub["owner"], "codex-box", runtimes=runtimes)
     bare = add_worker(client, hub["owner"], "bare-box", checkouts={})
     wanted = dispatched(client, hub["owner"], [2], runtime="claude-code")[0]
-    assert claim(client, codex) is None and claim(client, bare) is None  # claude-code is there, but unavailable
+    assert claim(client, codex) is None and claim(client, bare) is None
     assert control(client, hub["owner"], wanted["id"], "cancel").status_code == 200
     anything = dispatched(client, hub["owner"], [2])[0]
     spec = claim(client, codex)
-    assert (spec["id"], spec["runtime"]) == (anything["id"], "codex")  # any: the runtime the worker has
+    assert (spec["id"], spec["runtime"]) == (anything["id"], "codex")
     assert of_run(hub_db, anything["id"], "requested_runtime", "runtime") == [("any", "codex")]
     later = dispatched(client, hub["owner"], [4])[0]
-    assert claim(client, codex) is None  # its one slot is taken
+    assert claim(client, codex) is None
     two = add_worker(client, hub["owner"], "two-slots", slots=2)
     assert client.post(f"/v1/workers/{two['id']}/drain", headers=hub["admin"]).status_code == 200
     assert claim(client, two) is None
     assert beat(client, two)["drain"] is True
     assert client.post(f"/v1/workers/{two['id']}/undrain", headers=hub["owner"]).status_code == 200
     assert claim(client, two)["id"] == later["id"]
-    # a run pinned to one worker (as a chat run is, to the node of its last turn) is claimed by that one only
     pinned = dispatched(client, hub["owner"], [5])[0]
     set_run(hub_db, pinned["id"], pinned_worker_id=codex["id"])
     assert claim(client, two) is None
@@ -549,7 +506,7 @@ def test_a_claim_needs_the_runtime_a_checkout_a_free_slot_and_no_drain(client, h
 
 @pytest.mark.wall_clock
 def test_a_waiting_claim_wakes_when_a_run_is_queued(client, hub, monkeypatch):
-    monkeypatch.setattr(run_claims, "CLAIM_POLL_SECONDS", 60.0)  # only the notification can wake it in time
+    monkeypatch.setattr(run_claims, "CLAIM_POLL_SECONDS", 60.0)
     worker = add_worker(client, hub["owner"], "mac-mini")
     answer = {}
 
@@ -584,7 +541,7 @@ def test_a_newer_claim_of_the_same_worker_ends_the_older_one(client, hub):
 
 
 def test_a_new_claim_of_one_worker_leaves_a_waiting_claim_of_another_asleep(client, hub, monkeypatch):
-    monkeypatch.setattr(run_claims, "CLAIM_POLL_SECONDS", 60.0)  # only a wake-up makes the waiting claim look again
+    monkeypatch.setattr(run_claims, "CLAIM_POLL_SECONDS", 60.0)
     waiting, other = add_worker(client, hub["owner"], "mac-mini"), add_worker(client, hub["owner"], "mini")
     looks = []
     try_claim = run_claims._try_claim
@@ -597,12 +554,12 @@ def test_a_new_claim_of_one_worker_leaves_a_waiting_claim_of_another_asleep(clie
     answer = {}
     thread = threading.Thread(target=lambda: answer.update(run=claim(client, waiting, wait=20)))
     thread.start()
-    time.sleep(1.5)  # the claim looks, and again once the LISTEN is up
+    time.sleep(1.5)
     before = len(looks)
     assert claim(client, other) is None and claim(client, other) is None
     time.sleep(0.5)
     assert len(looks) == before + 2, "each claim of the other worker looked once, and the waiting claim slept on"
-    assert claim(client, waiting) is None  # a newer claim of its own worker still ends it
+    assert claim(client, waiting) is None
     thread.join(10)
     assert answer["run"] is None and len(looks) == before + 3
 
@@ -621,9 +578,6 @@ def test_the_claim_query_of_a_worker_whose_shape_did_not_change_is_built_once():
     assert claim_rules.claim_query(first.shape()) is claim_rules.claim_query(again.shape())
     assert "lost_here" not in dict(first.conditions()) and "lost_here" in dict(unsteady.conditions())
     assert claim_rules.claim_query(unsteady.shape()) is not claim_rules.claim_query(first.shape())
-
-
-# Heartbeat and the owner's cancel
 
 
 def test_a_heartbeat_records_the_machine_extends_the_lease_and_carries_the_cancel(client, hub, hub_db):
@@ -662,7 +616,6 @@ def test_a_heartbeat_records_the_machine_extends_the_lease_and_carries_the_cance
         "decisions": 0,
         "renew": False,
     }
-    # the worker shows what the heartbeat reported, each runtime and checkout with every key
     shown = client.get(f"/v1/workers/{worker['id']}", headers=hub["owner"]).json()
     assert (shown["status"], shown["free_slots"]) == ("online", 0)
     assert shown["runtimes"] == {
@@ -670,16 +623,15 @@ def test_a_heartbeat_records_the_machine_extends_the_lease_and_carries_the_cance
     }
     assert shown["checkouts"] == {f"{PROJECT}/evo-agents": {"path": "/src/evo-agents", "branch": "main"}}
     for runtimes, checkouts in (
-        ({"claude-code": {"version": "2.1.289"}}, CHECKOUTS),  # available is required
+        ({"claude-code": {"version": "2.1.289"}}, CHECKOUTS),
         ({"gemini": {"available": True}}, CHECKOUTS),
-        (RUNTIMES, {"evo-agents": {"path": "/src"}}),  # a checkout is keyed <project>/<repo>
+        (RUNTIMES, {"evo-agents": {"path": "/src"}}),
         (RUNTIMES, {f"{PROJECT}/evo-agents": {"branch": "main"}}),
     ):
         body = {"runtimes": runtimes, "checkouts": checkouts, "free_slots": 1}
         refused = client.post("/v1/worker/heartbeat", json=body, headers=worker["headers"])
         assert refused.status_code == 422, (runtimes, checkouts)
 
-    # cancel belongs to the owner; a held run is asked to stop, once
     for who, status in (("other", 403), ("reader", 403), ("admin", 403), ("stranger", 404)):
         assert control(client, hub[who], run_id, "cancel").status_code == status, who
     for _ in range(2):
@@ -698,9 +650,6 @@ def test_a_heartbeat_records_the_machine_extends_the_lease_and_carries_the_cance
 
 
 def test_a_heartbeat_whose_extra_part_fails_still_extends_the_lease(client, hub, hub_db, monkeypatch, caplog):
-    """A part of the answer beside the runs that fails, here a query Postgres refuses, is logged and left out, and the
-    heartbeat still extends the leases: once such a part answered 500 for twenty minutes and the hub reaped runs whose
-    agents were working (#1440, #1471)."""
     worker = add_worker(client, hub["owner"], "mac-mini")
     run_id = dispatched(client, hub["owner"], [2])[0]["id"]
     claim(client, worker)
@@ -733,9 +682,6 @@ def test_cancelling_a_queued_run_ends_it_at_once(client, hub, hub_db):
     assert control(client, hub["owner"], 999999, "cancel").status_code == 404
 
 
-# The worker's reports
-
-
 def test_a_worker_reports_only_moves_of_runs_it_holds_and_the_table_allows(client, hub, hub_db):
     first, second = add_worker(client, hub["owner"], "mac-mini"), add_worker(client, hub["owner"], "linux-box")
     run_id = dispatched(client, hub["owner"], [2])[0]["id"]
@@ -747,19 +693,18 @@ def test_a_worker_reports_only_moves_of_runs_it_holds_and_the_table_allows(clien
     stale = report(client, first, run_id, "running", **{"from": "queued"})
     assert stale.status_code == 409 and "is leased, not queued" in stale.json()["message"]
     assert report(client, first, run_id, "running", **{"from": "leased"}).status_code == 200
-    # a resend of the state the run is in moves nothing and keeps the news it carries
     again = report(client, first, run_id, "running", usage={"input_tokens": 1200}, session_id="sess-1")
     assert again.status_code == 200 and again.json()["usage"] == {"input_tokens": 1200}
     assert again.json()["session_id"] == "sess-1" and again.json()["started_at"] is not None
     assert moves(hub_db, run_id) == [(1, "queued", "leased", "worker"), (2, "leased", "running", "worker")]
-    assert report(client, first, run_id, "lost").status_code == 409  # the reaper's move, never the worker's
-    assert report(client, first, run_id, "done", verify=PASSED).status_code == 409  # not from running
+    assert report(client, first, run_id, "lost").status_code == 409
+    assert report(client, first, run_id, "done", verify=PASSED).status_code == 409
     failed = moved(client, first, run_id, "failed")
     assert failed["error"] == "worker mac-mini reported that the run failed"
     assert (
         step(client, hub["owner"], 2)["note"] == f"run #{run_id} failed: worker mac-mini reported that the run failed"
     )
-    assert report(client, first, run_id, "running").status_code == 404  # it holds the run no more
+    assert report(client, first, run_id, "running").status_code == 404
 
 
 def test_a_resend_not_held_after_the_run_ended_writes_nothing(client, hub, hub_db):
@@ -774,14 +719,11 @@ def test_a_resend_not_held_after_the_run_ended_writes_nothing(client, hub, hub_d
         "usage": {"input_tokens": 9},
         "diffstat": {"files": 9, "insertions": 1, "deletions": 1},
     }
-    again = report(client, worker, run_id, "failed", **late)  # a resend of the report the run ended with
+    again = report(client, worker, run_id, "failed", **late)
     assert again.status_code == 200, again.text
     kept = ("commit_sha", "verify", "usage", "diffstat")
     assert {name: again.json()[name] for name in kept} == {name: failed[name] for name in kept}
     assert failed["commit_sha"] == SHA and failed["usage"] == {"input_tokens": 1200}
-
-
-# Approval
 
 
 def test_approval_auto_marks_the_step_done_in_a_revision_with_the_evidence(client, hub, hub_db):
@@ -795,7 +737,7 @@ def test_approval_auto_marks_the_step_done_in_a_revision_with_the_evidence(clien
     moved(client, worker, run_id, "verifying")
     failing = report(client, worker, run_id, "done", verify=[{"command": "ruff check .", "exit_code": 1}])
     assert failing.status_code == 409 and "every verify command exited 0" in failing.json()["message"]
-    assert report(client, worker, run_id, "done").status_code == 409  # no verify results at all
+    assert report(client, worker, run_id, "done").status_code == 409
     assert report(client, worker, run_id, "review", verify=PASSED).status_code == 409
     done = moved(
         client,
@@ -823,7 +765,6 @@ def test_approval_auto_marks_the_step_done_in_a_revision_with_the_evidence(clien
         (before + 2, OWNER, "step 2: status in_progress -> done; set done_at, evidence"),
         (before + 1, OWNER, "step 2: status pending -> in_progress; set note"),
     ]
-    # the plan writes are the dispatcher's, made with the worker's token
     assert sql(hub_db, select(tables.audit.c.token_id).distinct().where(tables.audit.c.action == "plan.patch")) == [
         (worker["token_id"],)
     ]
@@ -841,7 +782,7 @@ def test_approval_review_waits_for_the_owners_approve(client, hub, hub_db):
     review = moved(client, worker, run_id, "review", verify=mixed, commit_sha=SHA)
     assert review["state"] == "review" and review["lease_expires_at"] is None
     assert step(client, hub["owner"], 2)["status"] == "in_progress"
-    assert report(client, worker, run_id, "done", verify=PASSED).status_code == 404  # the owner's move now
+    assert report(client, worker, run_id, "done", verify=PASSED).status_code == 404
     for who, status in (("other", 403), ("reader", 403), ("admin", 403)):
         assert control(client, hub[who], run_id, "approve").status_code == status, who
     approved = control(client, hub["owner"], run_id, "approve")
@@ -855,11 +796,7 @@ def test_approval_review_waits_for_the_owners_approve(client, hub, hub_db):
     assert again.status_code == 409 and "only a run in review" in again.json()["message"]
 
 
-# The plan's revisions
-
-
 def bump(db, note: str) -> None:
-    """Another writer sets a note on step 4, taking the plan's next revision."""
     plans, revisions = tables.plans, tables.plan_revisions
     with live.connect(db) as conn:
         body, revision = conn.execute(select(plans.c.body, plans.c.revision).where(plans.c.plan_id == PLAN)).one()
@@ -887,7 +824,7 @@ def test_a_revision_conflict_on_the_plan_is_tried_again(client, hub, hub_db, mon
     async def racing(conn, access, plan_id):
         held = await read_plan(conn, access, plan_id)
         reads.append(held.revision)
-        if len(reads) == 1:  # another write lands between the hub's read and its write
+        if len(reads) == 1:
             bump(hub_db, "edited meanwhile")
         return held
 
@@ -920,9 +857,6 @@ def test_the_plan_write_gives_up_after_five_conflicts_and_the_move_stays(client,
     assert "run step not written to the plan" in caplog.text
 
 
-# The reaper
-
-
 def test_an_expired_lease_loses_the_run_and_the_third_attempt_fails_back_to_pending(client, hub, hub_db):
     worker = add_worker(client, hub["owner"], "mac-mini")
     first = dispatched(client, hub["owner"], [2], approval="auto")[0]["id"]
@@ -937,7 +871,7 @@ def test_an_expired_lease_loses_the_run_and_the_third_attempt_fails_back_to_pend
     retries = select(run.c.id, run.c.attempt, run.c.state, run.c.requested_runtime, run.c.runtime)
     ((second, attempt, state, requested, runtime),) = sql(hub_db, retries.where(run.c.parent_run_id == first))
     assert (attempt, state, requested, runtime) == (2, "queued", "any", "any")
-    assert step(client, hub["owner"], 2)["status"] == "in_progress"  # the dispatch goes on
+    assert step(client, hub["owner"], 2)["status"] == "in_progress"
     assert beat(client, worker, runs_held=[first])["runs"][0] == {
         "id": first,
         "held": False,
@@ -963,7 +897,6 @@ def test_an_expired_lease_loses_the_run_and_the_third_attempt_fails_back_to_pend
     expire(hub_db, second)
     assert recover(client)["lost"] == 1
     ((third,),) = sql(hub_db, select(run.c.id).where(run.c.parent_run_id == second))
-    # Steady still, its heartbeats went on, but it lost two runs: quarantined, and never a third attempt of this one.
     assert claim(client, worker) is None
     lab = add_worker(client, hub["owner"], "lab-02")
     assert claim(client, lab)["attempt"] == 3
@@ -979,17 +912,15 @@ def test_an_expired_lease_loses_the_run_and_the_third_attempt_fails_back_to_pend
 
 
 def test_a_worker_back_from_a_stall_gets_its_lost_run_again_while_the_next_attempt_waits(client, hub, hub_db):
-    # A host that stalls past the lease: the reaper loses the run while its agent still works.
     worker = add_worker(client, hub["owner"], "longvan")
     first, second = lost_once(client, hub, hub_db, worker)
     d, r = tables.decisions, tables.runs
     asked = {"run_id": first, "project_id": of_run(hub_db, first, "project_id")[0][0], "state": "cancelled"}
     options = [{"key": "yes", "label": "Yes"}, {"key": "no", "label": "No"}]
-    for category in ("scope", runs.AUTONOMY_DECISION_CATEGORY):  # the loss cancelled the first; a gate the second
+    for category in ("scope", runs.AUTONOMY_DECISION_CATEGORY):
         sql(hub_db, insert(d).values({**asked, "category": category, "question": f"{category}?", "options": options}))
     back = {"features": [runs.REATTACH]}
 
-    # The agent a previous daemon left is no run to go on with: it is stopped, as before.
     orphan = beat(client, worker, runs_held=[first], orphans=[first], **back)["runs"][0]
     assert (orphan["held"], orphan["cancel"], orphan["renew"]) == (False, True, False)
     assert state_of(hub_db, second) == "queued"
@@ -1007,11 +938,10 @@ def test_a_worker_back_from_a_stall_gets_its_lost_run_again_while_the_next_attem
     assert {reason, f"run #{first} went on: {reason}"} <= {text for (text,) in said}
     states = sql(hub_db, select(d.c.category, d.c.state).where(d.c.run_id == first).order_by(d.c.id))
     assert states == [("scope", "open"), (runs.AUTONOMY_DECISION_CATEGORY, "cancelled")]
-    assert step(client, hub["owner"], 2)["note"] == f"run #{first} on worker longvan"  # the plan never saw the loss
-    assert beat(client, worker, runs_held=[first], **back)["runs"][0]["renew"] is False  # renewed once
+    assert step(client, hub["owner"], 2)["note"] == f"run #{first} on worker longvan"
+    assert beat(client, worker, runs_held=[first], **back)["runs"][0]["renew"] is False
     assert moved(client, worker, first, "verifying")["state"] == "verifying"
 
-    # Lost again, and back too late, or after another worker took the next attempt: the worker stops its agent.
     expire(hub_db, first)
     assert recover(client)["lost"] == 1
     ((third,),) = sql(hub_db, select(r.c.id).where(r.c.parent_run_id == first, r.c.state == "queued"))
@@ -1023,8 +953,6 @@ def test_a_worker_back_from_a_stall_gets_its_lost_run_again_while_the_next_attem
     assert beat(client, worker, runs_held=[first], **back)["runs"][0]["cancel"] is True
     assert state_of(hub_db, first) == "lost" and state_of(hub_db, third) == "leased"
 
-    # A worker whose daemon does not say it re-attaches (an older one, which cannot tell orphans apart) is answered
-    # cancel, as before.
     moved(client, other, third, "running")
     expire(hub_db, third)
     assert recover(client)["lost"] == 1
@@ -1039,7 +967,6 @@ def run_of(client, headers, run_id: int) -> dict:
 
 
 def lost_once(client, hub, hub_db, worker: dict, steps=(2,), *, pinned: bool = False, **extra) -> tuple[int, int]:
-    """Step 2 claimed by ``worker`` (pinned to it with ``pinned``) and lost: the lost run's id and its next attempt's."""
     first = dispatched(client, hub["owner"], list(steps), **extra)[0]["id"]
     if pinned:
         set_run(hub_db, first, pinned_worker_id=worker["id"])
@@ -1056,30 +983,25 @@ def test_the_next_attempt_of_a_lost_run_waits_until_the_worker_that_lost_it_is_s
     first, second = lost_once(client, hub, hub_db, worker)
     waits = {"worker_id": worker["id"], "worker": "mac-mini"}
 
-    # Its heartbeats came for 100 seconds: not enough.
     worker_clock(hub_db, worker, steady_since=100, last_heartbeat_at=0)
     beat(client, worker, runs_held=[first])
     assert claim(client, worker) is None
     shown = run_of(client, hub["reader"], second)
     assert shown["state"] == "queued" and shown["attempt"] == 2 and shown["max_attempts"] == runs.MAX_ATTEMPTS == 3
     assert {key: shown["steady_wait"][key] for key in waits} == waits
-    # steady 120 s after it began; a few seconds of slack for a loaded runner between worker_clock and this read
     assert 15 < seconds_from_now(hub_db, shown["steady_wait"]["steady_at"]) <= 20, "steady 120 s after it began"
     listed = client.get(f"/v1/projects/{PROJECT}/runs", params={"state": "queued"}, headers=hub["reader"]).json()
     assert [item["steady_wait"]["worker"] for item in listed["runs"]] == ["mac-mini"], "the list says it too"
 
-    # A heartbeat 31 seconds after the one before (it slept) starts the count again.
     worker_clock(hub_db, worker, steady_since=1000, last_heartbeat_at=31)
     beat(client, worker)
     assert claim(client, worker) is None
     assert 115 < seconds_from_now(hub_db, run_of(client, hub["owner"], second)["steady_wait"]["steady_at"]) <= 120
 
-    # Silent for 31 seconds: not steady whenever its count began, and no time is known until it beats again.
     worker_clock(hub_db, worker, steady_since=1000, last_heartbeat_at=31)
     assert claim(client, worker) is None
     assert run_of(client, hub["owner"], second)["steady_wait"] == {**waits, "steady_at": None}
 
-    # 120 seconds of heartbeats, none more than 30 seconds late: it takes the attempt, which waits for nobody now.
     worker_clock(hub_db, worker, steady_since=runs.STEADY_SECONDS, last_heartbeat_at=runs.STEADY_GAP_SECONDS - 1)
     spec = claim(client, worker)
     assert (spec["id"], spec["attempt"], spec["parent_run_id"]) == (second, 2, first)
@@ -1090,13 +1012,12 @@ def test_the_next_attempt_of_a_lost_run_waits_until_the_worker_that_lost_it_is_s
 def test_a_lost_run_not_pinned_goes_to_another_worker_at_once_and_its_own_waits_until_stable(client, hub, hub_db):
     mac = add_worker(client, hub["owner"], "mac-mini")
     first, second = lost_once(client, hub, hub_db, mac)
-    lab = add_worker(client, hub["owner"], "lab-02")  # registered just now: not steady, but it lost nothing
+    lab = add_worker(client, hub["owner"], "lab-02")
     assert claim(client, mac) is None
     spec = claim(client, lab)
     assert (spec["id"], spec["attempt"], spec["parent_run_id"]) == (second, 2, first)
     assert run_of(client, hub["owner"], second)["worker"] == "lab-02"
 
-    # Any other queued run still goes to the worker that lost one: only the next attempt waits.
     other = dispatched(client, hub["owner"], [4])[0]["id"]
     assert claim(client, mac)["id"] == other
 
@@ -1127,7 +1048,6 @@ def test_a_lost_run_pinned_to_its_worker_waits_until_it_is_stable_and_moves_off_
     assert count_runs(hub_db, tables.runs.c.parent_run_id == third) == [(0,)]
 
 
-# Two turns of Claude Code: tokens of each turn, and the session's running cost.
 TURNS = [
     ({"input_tokens": 10, "output_tokens": 200, "cache_read_input_tokens": 9000, "service_tier": "standard"}, 1.5),
     ({"input_tokens": 4, "output_tokens": 50, "cache_read_input_tokens": 12000, "cache_creation": {"x": 1}}, 2.75),
@@ -1136,7 +1056,6 @@ TOLD = {"input_tokens": 14, "output_tokens": 250, "cache_read_input_tokens": 210
 
 
 def usage_events(client, worker: dict, run_id: int) -> None:
-    """The worker of ``run_id`` sends the usage_update events of TURNS."""
     events = [
         {"seq": seq, "at": datetime.now(UTC).isoformat(), "kind": "usage_update", "body": body}
         for seq, body in enumerate(
@@ -1157,7 +1076,7 @@ def test_a_lost_run_keeps_the_usage_its_events_tell_and_one_with_a_usage_keeps_i
         moved(client, worker, run_id, "running")
         usage_events(client, worker, run_id)
     own = {"input_tokens": 3, "total_cost_usd": 0.5}
-    moved(client, worker, reported, "running", usage=own)  # news without a move: the usage is kept, the state stays
+    moved(client, worker, reported, "running", usage=own)
     assert of_run(hub_db, reported, "state", "usage") == [("running", own)]
     assert of_run(hub_db, lost, "usage") == [(None,)], "a running run has no usage of its events"
     expire(hub_db, lost)
@@ -1178,7 +1097,7 @@ def test_a_run_past_its_timeout_and_a_parked_one_cancelled_keep_the_usage_their_
         moved(client, worker, run_id, "running")
         usage_events(client, worker, run_id)
     set_run(hub_db, late, counted_at=func.now() - timedelta(seconds=301))
-    long_ago = func.now() - run_reaper.PARKED_FOR - timedelta(minutes=1)  # parked by the reaper, then left so
+    long_ago = func.now() - run_reaper.PARKED_FOR - timedelta(minutes=1)
     set_run(hub_db, parked, state="parked", parked_at=long_ago, lease_expires_at=None, counted_at=None)
     assert recover(client) == {"lost": 0, "failed": 1, "cancelled": 1, "parked": 0}
     assert of_run(hub_db, late, "state", "usage") == [("failed", TOLD)]
@@ -1186,7 +1105,6 @@ def test_a_run_past_its_timeout_and_a_parked_one_cancelled_keep_the_usage_their_
 
 
 def usage_costs(client, worker: dict, run_id: int, costs: list[float], after: int = 0) -> None:
-    """The worker of ``run_id`` sends a turn of TURNS's first tokens for each of the session's running ``costs``."""
     events = [
         {
             "seq": seq,
@@ -1226,7 +1144,7 @@ def test_a_running_run_shows_what_it_spent_so_far_and_one_that_goes_on_in_its_se
     states = {"state": ["leased", "running"]}
     listed = client.get(f"/v1/projects/{PROJECT}/runs", params=states, headers=hub["owner"]).json()
     assert {run["id"]: (run["spend"] or {}).get("cost_usd") for run in listed["runs"]} == {first: 2.75, second: None}
-    moved(client, worker, second, "running", session_id="s-1")  # it goes on in the first run's session
+    moved(client, worker, second, "running", session_id="s-1")
     usage_costs(client, worker, second, [3.0, 3.5])
     shown = client.get(f"/v1/projects/{PROJECT}/runs/{second}", headers=hub["owner"]).json()
     assert shown["spend"]["reported_usd"] == pytest.approx(0.75), "the first run's 2.75 is its own"
@@ -1254,7 +1172,7 @@ def test_a_heartbeat_keeps_when_the_worker_became_stable_and_one_that_comes_late
     beat(client, worker)
     ((again,),) = sql(hub_db, steady_since.where(w.c.id == worker["id"]))
     assert again > first, "31 seconds late begins the count again"
-    sql(hub_db, update(w).values(steady_since=None).where(w.c.id == worker["id"]))  # a worker from before 0023
+    sql(hub_db, update(w).values(steady_since=None).where(w.c.id == worker["id"]))
     beat(client, worker)
     assert sql(hub_db, steady_since.where(w.c.id == worker["id"]))[0][0] is not None
 
@@ -1289,7 +1207,7 @@ def test_a_heartbeat_keeps_the_reaper_away_and_an_asked_cancel_ends_cancelled(cl
     claim(client, worker)
     moved(client, worker, run_id, "running")
     expire(hub_db, run_id)
-    beat(client, worker, runs_held=[run_id])  # the lease is extended before the reaper looks
+    beat(client, worker, runs_held=[run_id])
     assert recover(client)["lost"] == 0 and state_of(hub_db, run_id) == "running"
     assert control(client, hub["owner"], run_id, "cancel").status_code == 200
     expire(hub_db, run_id)
@@ -1305,9 +1223,8 @@ def test_a_run_past_its_timeout_fails_and_is_not_tried_again(client, hub, hub_db
     claim(client, worker)
     moved(client, worker, run_id, "running")
     assert recover(client) == {"lost": 0, "failed": 0, "cancelled": 0, "parked": 0}
-    # the agent has run 301 seconds since its time was last counted
     set_run(hub_db, run_id, counted_at=func.now() - timedelta(seconds=301))
-    beat(client, worker, runs_held=[run_id])  # a lease the worker keeps extending does not keep the timeout away
+    beat(client, worker, runs_held=[run_id])
     assert recover(client) == {"lost": 0, "failed": 1, "cancelled": 0, "parked": 0}
     reason = "it ran past its timeout of 5 minutes"
     assert of_run(hub_db, run_id, "state", "error") == [("failed", reason)]
@@ -1315,8 +1232,7 @@ def test_a_run_past_its_timeout_fails_and_is_not_tried_again(client, hub, hub_db
     assert count_runs(hub_db, tables.runs.c.parent_run_id == run_id) == [(0,)]
     back = step(client, hub["owner"], 2)
     assert (back["status"], back["note"]) == ("pending", f"run #{run_id} failed: {reason}")
-    assert beat(client, worker, runs_held=[run_id])["runs"][0]["cancel"] is True  # the worker stops the agent
-    # a run not started yet counts from its claim, and one whose cancel was asked for ends cancelled
+    assert beat(client, worker, runs_held=[run_id])["runs"][0]["cancel"] is True
     second = dispatched(client, hub["owner"], [4], timeout_min=5)[0]["id"]
     claim(client, worker)
     assert control(client, hub["owner"], second, "cancel").status_code == 200
@@ -1341,9 +1257,6 @@ def test_revoking_a_worker_fails_its_pinned_runs_and_their_steps_go_back_to_pend
     for key, run_id in ((2, held), (4, queued)):
         back = step(client, hub["owner"], key)
         assert (back["status"], back["note"]) == ("pending", f"run #{run_id} failed: {reason}")
-
-
-# Rerun
 
 
 def test_rerun_queues_the_step_again_after_a_run_that_ended(client, hub, hub_db):
@@ -1379,9 +1292,6 @@ def test_rerun_queues_the_step_again_after_a_run_that_ended(client, hub, hub_db)
     assert claim(client, worker)["id"] == new["id"]
 
 
-# Listing runs
-
-
 def test_the_run_list_shows_each_member_the_runs_of_the_plans_its_label_lets_it_read(client, hub):
     sinks = [{"id": "hub", "kind": "hub", "clearance": {"level": "customer"}}]
     assert client.put(f"/v1/projects/{PROJECT}", json=registration(sinks), headers=hub["admin"]).status_code == 200
@@ -1404,30 +1314,23 @@ def test_the_run_list_shows_each_member_the_runs_of_the_plans_its_label_lets_it_
         assert response.status_code == 200, response.text
         return response.json()
 
-    # the reader's grant stops at internal: the run of vault is neither listed nor counted
     seen = listed(hub["reader"])
     assert ([run["id"] for run in seen["runs"]], seen["total"]) == ([last, first], 2)
     assert {state: n for state, n in seen["counts"].items() if n} == {"queued": 1, "cancelled": 1}
     assert listed(hub["reader"], plan_id="vault")["total"] == 0 and listed(hub["reader"], q="vault")["total"] == 0
     shown = client.get(f"/v1/projects/{PROJECT}/runs/{hidden}", headers=hub["reader"])
     assert shown.status_code == 404
-    # the owner's reaches customer, through the hub sink that clears it: every run, newest first
     every = listed(hub["owner"])
     assert ([run["id"] for run in every["runs"]], every["total"]) == ([last, hidden, first], 3)
     assert {state: n for state, n in every["counts"].items() if n} == {"queued": 2, "cancelled": 1}
     assert [run["plan_id"] for run in every["runs"]] == [PLAN, "vault", PLAN]
-    # text: the plan, the branch and the login match too
     assert [run["id"] for run in listed(hub["owner"], q="VAULT")["runs"]] == [hidden]
     assert [run["id"] for run in listed(hub["owner"], q="feat/queue")["runs"]] == [last, first]
     assert listed(hub["owner"], q=OWNER)["total"] == 3 and listed(hub["owner"], q="nobody")["total"] == 0
     assert [run["id"] for run in listed(hub["owner"], state="queued", plan_id="vault")["runs"]] == [hidden]
 
 
-# Preflight and failure causes
-
-
 def without_origin(client, hub, *repos: str) -> None:
-    """Register the project again, its repos ``repos`` without their origin."""
     body = registration()
     body["repos"] = [{**repo, "origin": None} if repo["name"] in repos else repo for repo in body["repos"]]
     assert client.put(f"/v1/projects/{PROJECT}", json=body, headers=hub["admin"]).status_code == 200
@@ -1452,7 +1355,6 @@ def test_dispatch_and_rerun_of_a_step_whose_repo_has_no_origin_are_409_naming_th
     again = control(client, hub["owner"], old["id"], "rerun")
     assert again.status_code == 409 and "lists an origin" in again.json()["message"]
     assert count_runs(hub_db) == [(1,)]
-    # a repo the project does not list at all is refused the same way
     body = registration()
     body["repos"] = [repo for repo in body["repos"] if repo["name"] != "evo-agents"]
     assert client.put(f"/v1/projects/{PROJECT}", json=body, headers=hub["admin"]).status_code == 200
@@ -1477,7 +1379,7 @@ def test_the_claim_of_a_step_run_names_the_verify_its_preflight_checks(client, h
     dispatched(client, hub["owner"], [4])
     assert claim(client, worker)["verify"] == ["ruff check . && pytest -q"]
     dispatched(client, hub["owner"], [5])
-    assert claim(client, worker)["verify"] == []  # a step without verify: nothing to check
+    assert claim(client, worker)["verify"] == []
 
 
 def test_a_failed_report_keeps_its_cause_which_the_run_and_its_list_show(client, hub, hub_db):
@@ -1489,8 +1391,6 @@ def test_a_failed_report_keeps_its_cause_which_the_run_and_its_list_show(client,
     failed = report(client, worker, first, "failed", error=error, failure_cause="missing_tool")
     assert failed.status_code == 200, failed.text
     assert (failed.json()["state"], failed.json()["failure_cause"]) == ("failed", "missing_tool")
-    # a daemon that sends no cause still ends its run, with the cause the hub reads in its error (a guess the log
-    # says so); a cause that is no name is refused
     assert report(client, worker, second, "failed", error="the agent gave up").json()["failure_cause"] == "other"
     guesses = [
         event["body"]
@@ -1500,7 +1400,6 @@ def test_a_failed_report_keeps_its_cause_which_the_run_and_its_list_show(client,
     assert [guess["failure_cause"] for guess in guesses] == ["other"] and "guessed other" in guesses[0]["message"]
     bad = report(client, worker, third, "failed", error="x", failure_cause="Not A Cause")
     assert bad.status_code == 422, bad.text
-    # a newer worker's own cause is kept; with a move that is not failed, a cause is ignored
     assert moved(client, worker, third, "running")["failure_cause"] is None
     assert report(client, worker, third, "failed", error="x", failure_cause="disk_full").json()["failure_cause"] == (
         "disk_full"
@@ -1515,7 +1414,6 @@ def test_a_failed_report_keeps_its_cause_which_the_run_and_its_list_show(client,
     }
     assert of_run(hub_db, first, "failure_cause") == [("missing_tool",)]
     assert step(client, hub["owner"], 2)["status"] == "pending"
-    # a cause the worker sent is not a guess: no such event for the first and the third run
     for run_id in (first, third):
         events = client.get(f"/v1/projects/{PROJECT}/runs/{run_id}/events", headers=hub["reader"]).json()["events"]
         assert not [e for e in events if e["body"].get("failure_cause_inferred")]
@@ -1539,19 +1437,14 @@ def test_a_step_run_its_preflight_failed_sends_its_owner_run_failed_with_the_cau
         "failure_cause": "credentials",
         "error": error,
     }
-    # a failure of the work itself is the run page's to show, as before
     moved(client, worker, worked, "running", "verifying")
     error = "verify command `pytest` exited 1; nothing was pushed"
     assert report(client, worker, worked, "failed", error=error, failure_cause="verify_failed").status_code == 200
     assert notices(hub_db, worked) == []
 
 
-# Dispatch from the web only
-
-
 @pytest.fixture
 def web_client(hub_db, tmp_path, github):
-    """``client`` on a hub that also signs in on the web."""
     config = live.hub_config(hub_db, tmp_path, github, **live.web_changes(github))
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         yield client
@@ -1559,8 +1452,6 @@ def web_client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def web_hub(web_client, github) -> dict:
-    """What ``hub`` sets up, on ``web_client``, with ``owner_web``: the headers of a write the owner makes signed in on
-    the web, the session cookie and its CSRF header."""
     headers = members(web_client, github)
     session = web_sign_in(web_client, github, Account(OWNER, GITHUB_IDS[OWNER]))
     return headers | {"owner_web": {**cookie(session), "X-Evo-CSRF": csrf_for(web_client, session)}}
@@ -1575,10 +1466,6 @@ def dispatch_from(client, hub, worker: dict, value: str) -> None:
 WEB_ONLY = "takes only runs dispatched from a web session"
 
 
-# A daemon of 0.9.0 with this hub (plan run-reliability, a9). What it sends and what it reads, as Daemon._beat,
-# Run._report and Run._end of evo_agents/worker at v0.9.0 and the OpenAPI of tests/hub/golden/cli-contract.json there
-# have it: this release adds optional fields alone (RunSpec.verify, StateReport.failure_cause, Run.failure_cause and
-# Run.steady_wait), and the protocol stays version 1.
 V0_9_0_RUN_SPEC = frozenset(
     "approval attempt branch budget curator id kind lease_expires_at max_attempts mode model parent_run_id plan "
     "plan_id plan_revision project prompt repo repos resume_of_run_id runtime session_id skills step_key timeout_min "
@@ -1594,7 +1481,6 @@ RUN_9_ERROR = (
 
 
 def beat_as_0_9_0(client, worker: dict, held=(), slots: int = 2) -> dict:
-    """A heartbeat with the body a daemon of 0.9.0 sends: no field this release added."""
     body = {
         "runtimes": worker["runtimes"],
         "checkouts": worker["checkouts"],
@@ -1610,9 +1496,6 @@ def beat_as_0_9_0(client, worker: dict, held=(), slots: int = 2) -> dict:
 
 def test_a_daemon_of_0_9_0_claims_beats_and_ends_its_runs_with_this_hub(client, hub, hub_db):
     worker = add_worker(client, hub["owner"], "laptop", slots=2)
-    # the settings the hub holds (schema 0026, plugins 0039, version_locked 0048, projects in evo-ak 0.31.2, the
-    # digest of the guard's policy 0192), the runtimes of plugins (0039) and the graphs to keep fresh (0053) come as
-    # more keys, which its daemon leaves alone; a daemon that does not say plugin_runtimes or kg_sync gets none of those
     settings = {
         "slots": 2,
         "name": "laptop",
@@ -1626,18 +1509,15 @@ def test_a_daemon_of_0_9_0_claims_beats_and_ends_its_runs_with_this_hub(client, 
     w = tables.workers
     kept = sql(hub_db, select(w.c.agent_version, w.c.run_kinds).where(w.c.id == worker["id"]))
     assert kept == [("0.9.0", V0_9_0_RUN_KINDS)]
-    # it says neither the commit it runs nor how it updates itself (0048), and the hub shows none
     shown = client.get(f"/v1/workers/{worker['id']}", headers=hub["owner"]).json()
     assert (shown["agent_commit"], shown["self_update"], shown["version_locked"]) == (None, None, False)
 
-    # Its claims carry every field it reads; what this release added, it does not read.
     done_id, failed_id = (dispatched(client, hub["owner"], [key], approval="auto")[0]["id"] for key in (2, 4))
     specs = [claim(client, worker), claim(client, worker)]
     assert [spec["id"] for spec in specs] == [done_id, failed_id]
     for spec in specs:
         assert not V0_9_0_RUN_SPEC - spec.keys(), f"the claim lacks {sorted(V0_9_0_RUN_SPEC - spec.keys())}"
 
-    # Its heartbeat extends the leases of the runs it holds and answers the control it reads.
     set_run(hub_db, done_id, lease_expires_at=func.now() + timedelta(seconds=5))
     answer = beat_as_0_9_0(client, worker, held=[done_id, failed_id])
     assert [control["id"] for control in answer["runs"]] == [done_id, failed_id] and answer["drain"] is False
@@ -1646,7 +1526,6 @@ def test_a_daemon_of_0_9_0_claims_beats_and_ends_its_runs_with_this_hub(client, 
         assert control["held"] is True and control["cancel"] is False and control["state"] == "leased"
     assert seconds_from_now(hub_db, answer["runs"][0]["lease_expires_at"]) > 60, "the lease was extended"
 
-    # Its reports, without failure_cause, end one run done and the other failed.
     moved(client, worker, done_id, "running", session_id="session-1")
     moved(client, worker, done_id, "verifying")
     done = moved(
@@ -1664,18 +1543,15 @@ def test_a_daemon_of_0_9_0_claims_beats_and_ends_its_runs_with_this_hub(client, 
     assert step(client, hub["owner"], 2)["status"] == "done"
     moved(client, worker, failed_id, "running")
     failed = moved(client, worker, failed_id, "failed", error=RUN_9_ERROR)
-    # an old daemon sends no cause: the hub reads it in the error
     assert (failed["state"], failed["error"], failed["failure_cause"]) == ("failed", RUN_9_ERROR, "credentials")
     assert step(client, hub["owner"], 4)["status"] == "pending"
 
-    # Its run lost (the laptop slept), the next attempt waits until its heartbeats, sent as 0.9.0 sends them, are
-    # steady, and then it takes it.
     first, second = lost_once(client, hub, hub_db, worker, steps=(3,), approval="auto")
     beat_as_0_9_0(client, worker)
     assert claim(client, worker) is None
     assert run_of(client, hub["owner"], second)["steady_wait"]["worker"] == "laptop"
     worker_clock(hub_db, worker, steady_since=runs.STEADY_SECONDS, last_heartbeat_at=15)
-    beat_as_0_9_0(client, worker)  # 15 seconds after the one before: its count goes on
+    beat_as_0_9_0(client, worker)
     spec = claim(client, worker)
     assert (spec["id"], spec["attempt"], spec["parent_run_id"]) == (second, 2, first)
     assert not V0_9_0_RUN_SPEC - spec.keys()
@@ -1688,14 +1564,12 @@ def test_dispatch_from_each_run_records_the_credential_it_was_dispatched_with(we
     assert (by_token["dispatched_via"], by_web["dispatched_via"]) == ("machine", "web")
     shown = client.get(f"/v1/projects/{PROJECT}/runs/{by_web['id']}", headers=hub["reader"]).json()
     assert shown["dispatched_via"] == "web"
-    # a rerun records the credential of its own dispatch, not the old run's
     for run in (by_token, by_web):
         assert control(client, hub["owner"], run["id"], "cancel").status_code == 200
     from_web = control(client, hub["owner_web"], by_token["id"], "rerun")
     from_token = control(client, hub["owner"], by_web["id"], "rerun")
     assert from_web.status_code == from_token.status_code == 201
     assert (from_web.json()["dispatched_via"], from_token.json()["dispatched_via"]) == ("web", "machine")
-    # and so does a plan run
     for run in (from_web.json(), from_token.json()):
         assert control(client, hub["owner"], run["id"], "cancel").status_code == 200
     body = {"plan_id": PLAN}
@@ -1714,20 +1588,16 @@ def test_a_worker_set_to_dispatch_from_web_claims_only_runs_dispatched_from_the_
     guarded = add_worker(client, hub["owner"], "mac-mini")
     dispatch_from(client, hub, guarded, "web")
 
-    # its claims pass over a run dispatched with a token, and take the next one dispatched from the web
     by_token = dispatched(client, hub["owner"], [2])[0]
     assert claim(client, guarded) is None
     by_web = dispatched(client, hub["owner_web"], [4])[0]
     assert claim(client, guarded)["id"] == by_web["id"]
-    # the next attempt of a lost run keeps the credential of its dispatch, so it comes back here, once steady
     moved(client, guarded, by_web["id"], "running")
     expire(hub_db, by_web["id"])
     assert recover(client)["lost"] == 1
     steady(hub_db, guarded)
     retry = claim(client, guarded)
     assert (retry["parent_run_id"], retry["attempt"]) == (by_web["id"], 2)
-    # a worker of the owner's that takes runs from anywhere takes the run dispatched with a token, and its retry
-    # stays with such workers
     anywhere = add_worker(client, hub["owner"], "linux-box")
     assert claim(client, anywhere)["id"] == by_token["id"]
     moved(client, anywhere, by_token["id"], "running")
@@ -1741,8 +1611,6 @@ def test_a_worker_set_to_dispatch_from_web_claims_only_runs_dispatched_from_the_
     retried = select(run.c.dispatched_via).where(run.c.parent_run_id.in_([by_web["id"], by_token["id"]]))
     assert sql(hub_db, retried.order_by(run.c.id)) == [("web",), ("machine",)]
 
-    # pinned to it and dispatched from the web, it takes the run; its rerun goes to the agent's pool again, pinned to
-    # no worker
     pinned = dispatched(client, hub["owner_web"], [5])[0]
     set_run(hub_db, pinned["id"], pinned_worker_id=guarded["id"])
     assert claim(client, guarded)["id"] == pinned["id"]
@@ -1750,8 +1618,6 @@ def test_a_worker_set_to_dispatch_from_web_claims_only_runs_dispatched_from_the_
     rerun = control(client, hub["owner_web"], pinned["id"], "rerun")
     assert (rerun.status_code, rerun.json()["pinned_worker_id"]) == (201, None), rerun.text
 
-    # a run dispatched before schema 0011 recorded no credential, and is passed over too, until the owner lets the
-    # worker take runs from anywhere again
     set_run(hub_db, rerun.json()["id"], dispatched_via=None)
     assert claim(client, guarded) is None
     dispatch_from(client, hub, guarded, "any")
@@ -1768,7 +1634,6 @@ def test_a_token_cannot_message_a_run_a_worker_set_to_web_holds_or_may_claim(web
         path = f"/v1/projects/{PROJECT}/runs/{run_id}/messages"
         return client.post(path, json={"text": "Keep the old API."}, headers=headers)
 
-    # queued without a pin and dispatched from the web: the worker set to web may claim it
     by_web = dispatched(client, hub["owner_web"], [2])[0]
     refused = message(by_web["id"], hub["owner"])
     assert refused.status_code == 403
@@ -1777,7 +1642,6 @@ def test_a_token_cannot_message_a_run_a_worker_set_to_web_holds_or_may_claim(web
         "its agent a message: send it from the web; nothing was sent"
     )
     assert message(by_web["id"], hub["owner_web"]).status_code == 201
-    # dispatched with a token, it never goes there: a token's message is taken, held by a worker that takes any
     by_token = dispatched(client, hub["owner"], [4])[0]
     assert message(by_token["id"], hub["owner"]).status_code == 201
     assert claim(client, anywhere)["id"] == by_web["id"]
@@ -1785,9 +1649,6 @@ def test_a_token_cannot_message_a_run_a_worker_set_to_web_holds_or_may_claim(web
     assert claim(client, guarded) is None
     inbox = tables.run_inbox
     assert sql(hub_db, select(func.count()).select_from(inbox).where(inbox.c.run_id == by_web["id"])) == [(2,)]
-
-
-# Pruning and the periodic jobs
 
 
 def test_events_of_runs_that_ended_long_ago_are_pruned(client, hub, hub_db):
@@ -1816,7 +1677,7 @@ def test_events_of_runs_that_ended_long_ago_are_pruned(client, hub, hub_db):
     events = tables.run_events
     left = dict(sql(hub_db, select(events.c.run_id, func.count()).group_by(events.c.run_id)))
     assert left == {recent: 1, running: 1}
-    assert count_runs(hub_db) == [(3,)]  # the runs stay; only their events go
+    assert count_runs(hub_db) == [(3,)]
     assert client.portal.call(queue.tasks[jobs.RECOVER_RUNS].func, context) == {
         "lost": 0,
         "failed": 0,

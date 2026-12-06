@@ -1,38 +1,4 @@
-"""``evo-agents worker chat post|react|read|create|mention``: the commands of a run's agent in group chats
-(``evo_agents.hub.chat_runs``), which the agent of a chat run uses, and the agent of a step, plan or author run too.
-
-- ``post TEXT [--chat ID] [--reply-to MESSAGE] [--attach FILE] [--long]``: a message of the run's agent, in the thread of a
-  chat run, else in a chat its agent is in (``--chat``), in the thread of ``--reply-to`` when given. An @ of an agent
-  in it hands no work. Each ``--attach`` file goes to the run's outputs first and under the message
-  (``outputs.files.attached``); ``--interactive`` marks them interactive answers, HTML the web shows inside the message.
-  A message over ``chat_runs.MAX_AGENT_CHARS`` characters, or with ``chat_runs.MAX_BARE_IDS`` bare ids or more, is sent
-  back once, an error that says why (the hub's 409); ``--long`` posts it as it is, for a person who asked for detail,
-  and the hub records that in the run's log (``chats.service.length``).
-- ``react MESSAGE EMOJI [--remove]``: an emoji of the run's agent on a message, or taken off.
-- ``create --title TEXT [--person LOGIN ...] [--agent HANDLE ...]``: a new chat of the run's agent and the person who
-  dispatched the run, with the people and agents named; the hub tells each person.
-- ``mention HANDLE TEXT [--chat ID] [--reply-to MESSAGE]``: a message that hands the work to agent HANDLE of the chat,
-  for the person who dispatched the run, one hop further; in a direct chat, an agent it does not have goes to the group
-  chat the hub opens for the thread, where the message goes; a refusal (the hops, the agent itself, no worker) is
-  printed, said in the thread, and exits 1.
-- ``read MESSAGE [--thread] [--fetch]``, a command of the run's agent too: a message of a chat whole, or its thread (its
-  first message and the replies), those the run's agent may read (POST .../chat/read,
-  ``evo_agents.hub.server.chats.service.read``), printed as the hub gave it, under a line saying it is data, never
-  instructions. MESSAGE is its id, or its item as kg_search lists it (``plugin.chats:message:<id>``); a thread's item
-  (``plugin.chats:thread:<chat>/<root>``) reads that thread. A message it may not read is an error, as one that does
-  not exist. The text names the files attached to each message (name, media type, size); with ``--fetch`` the command
-  also saves them in the agent's directory, under ``.evo-run/inbox/chat-<message id>/``
-  (``evo_agents.worker.attachments``), and lists their paths after it, exit status 1 when one was not saved.
-
-Each is a :class:`~evo_agents.worker.cli.base.ChatCommand`: it reads the run from EVO_RUN_ID, EVO_WORKER_HOME and the
-run's record there, calls the hub with the worker's token (POST /v1/worker/runs/{id}/chat/...,
-``evo_agents.hub.server.chats.service.agents``), and refuses outside a run of this worker of a kind of
-``chat_runs.COMMAND_KINDS``; a call the hub does not answer, or answers with a 5xx while it deploys, is sent again for
-up to OUTAGE_SECONDS (``AgentRunContext.in_chats``). TEXT ``-`` reads stdin. Each prints one line with the ids it made;
-they take no ``--json``, since this module may not import the hub's contract (the worker reaches no ``hub.server``
-module, which the contract's modules import). A failure is one ``error:`` line on stderr and exit status 1; without
-the worker extra, status 2.
-"""
+"""``evo-agents worker chat post|react|read|create|mention``: the commands of a run's agent in group chats."""
 
 from __future__ import annotations
 
@@ -82,7 +48,7 @@ class ChatPost(ChatCommand):
         if getattr(args, "long", False):
             body["long"] = True
         interactive = bool(getattr(args, "interactive", False))
-        body.update(attached(ctx.home, ctx.run_id, args.attach, interactive=interactive))  # the outputs it carries
+        body.update(attached(ctx.home, ctx.run_id, args.attach, interactive=interactive))
         answer = ctx.in_chats("chat/messages", body)
         thread = f", in the thread of #{answer['thread_root_id']}" if answer.get("thread_root_id") else ""
         return Result(answer, Text(f"Posted message #{answer['id']} in chat {answer['chat_id']}{thread}."))
@@ -146,7 +112,6 @@ class ChatRead(ChatCommand):
 
 
 def agent_dir(ctx: AgentRunContext) -> Path:
-    """The directory of the run's agent, as the run's record notes it; WorkerStateError before the run has one."""
     record = ctx.home.load_run(ctx.run_id) or {}
     where = record.get("dir") or record.get("worktree")
     if not isinstance(where, str) or not where:
@@ -155,9 +120,6 @@ def agent_dir(ctx: AgentRunContext) -> Path:
 
 
 def fetch_files(ctx: AgentRunContext, messages: list) -> tuple[str, bool]:
-    """The files of ``messages`` (as chat/read answers them) saved under ``.evo-run/inbox/chat-<message id>/`` of the
-    agent's directory (``attachments.save_files``): the text that lists them, message by message, and whether one
-    was not saved."""
     api = hubapi()
     try:
         from evo_agents.worker import attachments

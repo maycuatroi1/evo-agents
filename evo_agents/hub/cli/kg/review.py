@@ -1,19 +1,4 @@
-"""``evo-agents hub kg review``: the review queue of a project's graph you can see on the hub.
-
-``review --project P`` lists the open items (GET /v1/kg/{project}/review), grouped by rule, most connected first,
-then the counts per rule; ``--rule``, ``--cluster`` and ``--state`` (open, dismissed, all) narrow the list, and with
-``--json`` it prints the hub's ReviewQueue. ``review dismiss FINGERPRINT --reason TEXT --project P`` dismisses one
-item (the writer role): it stays dismissed in later builds that find it, and ``--json`` prints the hub's Dismissal.
-``review undismiss FINGERPRINT --project P`` takes a dismissal back, whoever made it (a member or a core plugin), so
-the item is open again; ``--json`` prints the hub's Undismissed. ``review apply --project P`` applies the fixes of
-the open items as decisions (the writer role; POST /v1/kg/{project}/review/apply), at most ``--max`` (default 25),
-of ``--rule`` alone when given, naming ``--origin`` (default kg-optimize) and ``--run``; ``--dry-run`` decides
-nothing, and ``--json`` prints the hub's ApplyResult. ``hub kg decisions undo N`` takes a decision back.
-What an item shows is what you can see (``evo_agents.kg.views.review``). Standard library only.
-
-:data:`REVIEW` is a class command of ``evo_agents.clikit``: :class:`KgReview` is the gateway to its routes,
-:class:`ReviewApply` the value object that turns the options of ``apply`` into its body.
-"""
+"""``evo-agents hub kg review``: the review queue of a project's graph you can see on the hub."""
 
 from __future__ import annotations
 
@@ -25,7 +10,7 @@ from evo_agents.hub.cli.base import HubCommand, HubContext
 from evo_agents.hub.cli.kg.resources import KG_PROJECT, KgResource
 from evo_agents.kg.review import RULES
 
-NODES_SHOWN = 3  # nodes a text line names per item; --json lists them all
+NODES_SHOWN = 3
 REVIEW_QUEUE = ("graph", "computed", "reason", "can_dismiss", "counts", "items")
 DISMISSAL = ("reason", "by", "at", "build_id")
 UNDISMISSED = ("fingerprint", "was_by")
@@ -34,9 +19,6 @@ FINGERPRINT_SAFE = ":"  # a fingerprint's ':' stays as it is in the path
 
 
 class KgReview(KgResource):
-    """The review queue of a project's graph: GET /v1/kg/{p}/review, POST and DELETE .../review/{fp}/dismiss, POST
-    .../review/apply."""
-
     collection = "review"
 
     def queue(self, state: str, rule: str | None = None, cluster: str | None = None) -> dict:
@@ -54,8 +36,6 @@ class KgReview(KgResource):
 
 @dataclass(frozen=True)
 class ReviewApply:
-    """What ``review apply`` asks: the most decisions, of which rule, by which loop and run, and whether to decide."""
-
     origin: str
     max_decisions: int
     dry_run: bool
@@ -80,7 +60,6 @@ def names(nodes: list[dict]) -> str:
 
 
 def item_what(item: dict) -> str:
-    """The nodes of a queue item, and the mentions, samples or path its rule found."""
     detail = item["detail"]
     more = f" (+{len(item['nodes']) - NODES_SHOWN})" if len(item["nodes"]) > NODES_SHOWN else ""
     extra = []

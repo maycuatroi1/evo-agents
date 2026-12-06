@@ -27,12 +27,10 @@ import { TranscriptExcerpt } from "./transcript-excerpt";
 
 const SOURCE_ICON: Record<HistorySource, LucideIcon> = { transcript: TextQuote, run: ScrollText, chat: MessagesSquare };
 
-/** A run's log, as a run's page opens it (`?view=log`); the runs folder is another feature's. */
 function runLogHref(project: string, run: number): Route {
   return `${projectHref(project, `runs/${run}`)}?view=log` as Route;
 }
 
-/** The words around the match, the matched ones marked: `brand-soft` under them, so the eye finds them. */
 function HitText({ text }: { text: string }) {
   return (
     <p className="text-[13px] leading-5 text-pretty text-foreground [overflow-wrap:anywhere]" data-testid="history-hit-text">
@@ -127,12 +125,6 @@ function HitsSkeleton() {
   );
 }
 
-/**
- * The search over the project's whole history: the words of every transcript the hub holds, every run log and the
- * group chats the visitor is in (each source alone, or all), best first, each hit with the words around the match
- * marked, who and when, the evidence a finding would cite, and where it leads: the lines of the transcript around it,
- * the run's log, the chat. The words and the source live in the URL.
- */
 export function HistorySearchSection({ project, filters, onFilters }: { project: string; filters: HistoryFilters; onFilters: (next: HistoryFilters) => void }) {
   const t = useTranslations("curator.history.search");
   const query = searchQueryOf(filters);

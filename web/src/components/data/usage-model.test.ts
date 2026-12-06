@@ -104,7 +104,6 @@ describe("when a window resets", () => {
 describe("the pace of a weekly window", () => {
   const NOW_PACE = Date.parse("2026-11-12T12:00:00Z");
   const HOUR = 60 * 60 * 1000;
-  // Half the week gone: an even pace has used 50%.
   const window = (percent: number | null, hoursLeft = 84, reset = false) => ({
     percent,
     resetsAt: new Date(NOW_PACE + hoursLeft * HOUR).toISOString(),

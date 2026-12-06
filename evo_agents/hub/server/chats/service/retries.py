@@ -1,12 +1,4 @@
-"""Retry turn: a chat run whose turn failed or was lost, run again on exactly the message that woke it.
-
-The thread draws such a turn as one line (``chats.service.turns``), with a Retry turn button for the person whose
-message woke it. The hub hands that message again as it handed it first (``runs.hand_work``): the session's run goes on
-in its session when its cause lets it (``chat_runs.goes_on``), else a new session starts on a fitting worker. This is
-a route of its own, not a rerun: ``runs.service.controls.rerun_run`` refuses a chat run on purpose, as a chat run's
-next turn is a run of the thread's session, which only ``hand_work`` makes. Only the latest run of the session may be
-retried: once another turn of the agent ran in the thread, a retry would answer an old message out of turn.
-"""
+"""Retry turn: a chat run whose turn failed or was lost, run again on the message that woke it."""
 
 from __future__ import annotations
 
@@ -27,10 +19,6 @@ RETRY_STATES = ("failed", "lost")
 
 
 async def retry_turn(engine: AsyncEngine, user: Principal, chat_id: int, run_id: int) -> TurnRetry:
-    """Run the failed turn of chat run ``run_id`` of chat ``chat_id`` again on the message that woke it (see the
-    module's docstring). 404 for no such run of the chat, 403 for anyone but the person at its origin, 409 for a run
-    that did not fail, was woken by an agent's message, is no longer the latest of its session, or whose message
-    reaches no run now."""
     async with UnitOfWork(engine) as conn:
         chat = await chat_access(conn, user, chat_id)
         row = await store.waking_message(conn, chat_id, run_id)

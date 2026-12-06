@@ -1,13 +1,4 @@
-"""The tables of credentials (0011), which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as its own
-attributes (``tables.secrets``, ``tables.secret_bindings``, ``tables.credential_leases``): queries name them there.
-
-secrets holds each sealed secret of a member or of an agent profile (0104), secret_bindings the projects, workers and
-pools (0150) a secret is bound to, and credential_leases each credential a run was handed, with its sealed value
-while the worker has not fetched it and the run's own hub token for a lease of provider run-access (0166).
-secret_scrubs (0285, ``tables.secret_scrubs``) holds each scrub of a leaked value from a project and its transcript scan.
-secret_transfers (0289) holds each request to copy a secret to this hub from another one, with the X25519 key pair
-the value is sealed to: its public half, and its private half sealed under the hub's key until the request is used.
-"""
+"""Tables of sealed secrets, their bindings, credential leases, scrubs and cross-hub transfers."""
 
 from __future__ import annotations
 
@@ -33,12 +24,11 @@ from evo_agents.hub.tables.columns import id_column, stamp, when
 
 
 def credential_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """secrets, secret_bindings and credential_leases (0011), added to ``metadata``."""
     secrets = Table(
         "secrets",
         metadata,
         id_column(),
-        Column("owner_id", BigInteger),  # a member's secret; null for one an agent profile owns (0104)
+        Column("owner_id", BigInteger),
         Column("name", Text, nullable=False),
         Column("kind", Text, nullable=False),
         Column("env_var", Text),
@@ -51,7 +41,7 @@ def credential_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         stamp("updated_at"),
         when("expires_at"),
         when("deleted_at"),
-        Column("profile_id", BigInteger),  # 0104: the agent profile that owns it, null for a member's
+        Column("profile_id", BigInteger),
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="RESTRICT", name="secrets_owner_id_fkey"),
         ForeignKeyConstraint(
             ["profile_id"], ["agent_profiles.id"], ondelete="RESTRICT", name="secrets_profile_id_fkey"
@@ -65,7 +55,7 @@ def credential_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         unique=True,
         postgresql_where=secrets.c.deleted_at.is_(None),
     )
-    Index(  # 0104: an agent's secret is unique by (profile, name) among the live ones
+    Index(
         "secrets_profile_name_key",
         secrets.c.profile_id,
         secrets.c.name,
@@ -79,7 +69,7 @@ def credential_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Column("secret_id", BigInteger, nullable=False),
         Column("project_id", BigInteger, nullable=False),
         Column("worker_id", BigInteger),
-        Column("pool_id", BigInteger),  # bound to each node of the pool, those that join later too (0150)
+        Column("pool_id", BigInteger),
         ForeignKeyConstraint(
             ["project_id"], ["projects.id"], ondelete="CASCADE", name="secret_bindings_project_id_fkey"
         ),
@@ -126,7 +116,7 @@ def credential_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Column("sealed_value", LargeBinary),
         Column("nonce", LargeBinary),
         Column("key_id", Text),
-        Column("token_id", BigInteger),  # the run's own token of the hub, of a lease of provider run-access (0166)
+        Column("token_id", BigInteger),
         ForeignKeyConstraint(["run_id"], ["runs.id"], ondelete="CASCADE", name="credential_leases_run_id_fkey"),
         ForeignKeyConstraint(
             ["secret_id"], ["secrets.id"], ondelete="RESTRICT", name="credential_leases_secret_id_fkey"
@@ -162,15 +152,10 @@ def credential_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
     return secrets, secret_bindings, credential_leases
 
 
-SCRUB_STATES = ("scanning", "done", "failed")  # where the transcript scan of a scrub is (0285)
+SCRUB_STATES = ("scanning", "done", "failed")
 
 
 def scrub_table(metadata: MetaData) -> Table:
-    """secret_scrubs (0285), added to ``metadata``: each ``hub secret scrub`` of a project, from the request to the end
-    of its transcript scan (``evo_agents.hub.server.credentials.service.scrubs``). ``value_sha256`` is the first 8 hex
-    digits of the SHA-256 of the value, never more; ``counts`` the rows it masked by kind; ``sealed``, ``nonce`` and
-    ``key_id`` the value sealed for the scan job alone, dropped once the scan ends; ``sessions`` the ids of the
-    sessions whose transcripts hold it, NULL until the scan is done."""
     scrubs = Table(
         "secret_scrubs",
         metadata,
@@ -201,10 +186,6 @@ def scrub_table(metadata: MetaData) -> Table:
 
 
 def secret_transfer_table(metadata: MetaData) -> Table:
-    """secret_transfers (0289), added to ``metadata``: one row a request to copy a secret to this hub
-    (``evo_agents.hub.server.credentials.service.transfers``). ``token`` names it in URLs; ``public_key`` is the X25519
-    key the other hub seals the value to; ``sealed_key``, ``nonce`` and ``key_id`` hold its private key sealed under the
-    hub's key, NULL from the moment the request is used or found expired; ``secret_id`` is the secret it wrote."""
     return Table(
         "secret_transfers",
         metadata,

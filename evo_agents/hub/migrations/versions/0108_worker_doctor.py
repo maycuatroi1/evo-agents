@@ -1,22 +1,4 @@
-"""The newest doctor report of each worker, and the notice worker_doctor.
-
-Revision ID: 0108
-Revises: 0107
-Create Date: 2026-10-22
-
-The names below are copies of ``evo_agents.hub.tables_workers`` and ``evo_agents.hub.runs`` as of this revision, never
-imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core
-expressions.
-
-A daemon that says the feature doctor_report runs ``evo-agents worker doctor`` when it starts and every 24 hours and
-sends what it found (plan credential-sharing, criterion a6; ``evo_agents.hub.server.workers.service.doctor``). workers keeps the
-newest report: doctor_at, when the hub took it; doctor_high and doctor_medium, how many of its findings are of each
-severity; doctor_findings, the findings themselves (code, severity, detail). A worker narrowed to units of the org
-chart takes the runs of their members only while that report has no high finding, and a report with a high one sends
-its owner the notice ``worker_doctor``, which notifications.notice_kind takes from here on.
-
-Going back deletes the notices of the kind, puts the check of 0097 back and drops the columns.
-"""
+"""The newest doctor report of each worker, and the notice worker_doctor."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -29,8 +11,8 @@ depends_on = None
 
 WORKERS = "workers"
 COLUMNS = ("doctor_at", "doctor_high", "doctor_medium", "doctor_findings")
-NOTICE = "worker_doctor"  # evo_agents.hub.runs.NOTICE_KINDS
-NOTICE_KINDS_0097 = (  # notifications_notice_kind_check as 0097 set it
+NOTICE = "worker_doctor"
+NOTICE_KINDS_0097 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",
@@ -53,7 +35,7 @@ NOTICE_KINDS_0097 = (  # notifications_notice_kind_check as 0097 set it
     "loop_brief",
     "plugin_notice",
 )
-NOTICE_KINDS = (*NOTICE_KINDS_0097, NOTICE)  # evo_agents.hub.runs.NOTICE_KINDS
+NOTICE_KINDS = (*NOTICE_KINDS_0097, NOTICE)
 
 col = sa.column
 

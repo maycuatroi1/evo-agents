@@ -1,78 +1,5 @@
 """The leases of a run on this worker: kept in the daemon's memory, handed to git and the agent, and given back
 (docs/credentials.md, "How the daemon hands leases over").
-
-- ``RunCredentials.take`` asks the hub for the run's leases (``POST /v1/worker/runs/{id}/credentials``) right after
-  the claim, before the run fetches. The leases stay in the daemon's memory, never in a file, a log line or an event:
-  each value is masked in worker.log (``logs.mask``) and in the run's events before they reach the spool (``scrub``)
-  while a run holds it. ``release`` forgets the run's values (``forget``), each one masked no more once no other run
-  of the daemon holds it, so the daemon does not keep every value it was handed for its whole life.
-  A hub that does not answer is asked again with the backoff, TAKE_TRIES times in all; one that refuses, an older hub
-  without the route among them, leaves the run to the machine's own credentials, as before 0.5.0.
-- Each repo whose origin no lease covers gets a ``system`` event, "no leased credential for {origin}: {reason}; git
-  uses this machine's own", so a laptop whose owner set no secret runs as it always did. A repo the hub names in
-  ``missing`` is one of them even when a lease's url_prefix covers its origin: ``github-app:<owner>`` is for
-  ``https://github.com/<owner>``, but GitHub made its token for the repos the hub leased it for alone, and git handed
-  that token for another repo of the owner gets 403.
-- ``git_config`` is what the run's git (``gitops.git``, ``fetch``, ``push``) and its agent get as ``GIT_CONFIG_*``
-  entries, for each origin of the run's checkouts that a git lease covers, those of the repos in ``missing`` left out,
-  keyed by its https URL (``https_url``):
-  ``credential.<url>.helper`` empty, which empties the list of helpers for that URL and so drops the machine's own
-  (osxkeychain, ``gh auth git-credential``, a store), then this run's helper (``!evo-agents worker git-credential --run
-  N``, by absolute path), ``credential.<url>.useHttpPath`` true, so the helper learns which repo git asks for, and for
-  an SSH or a plain http origin ``url.<url>.insteadOf`` the origin, so the run reaches it over https. The hub compares
-  origins in their https form, so a lease covers an http origin too; the run's git never sends it over plain http.
-  Other origins keep the machine's helpers, and the machine's git configuration is not touched. Leases of kind ``env``
-  go into the agent's environment, and a lease of kind gateway the hub's gateway route, the run's token and model
-  (``evo_agents.worker.runtimes.gateway``), beside which Claude Code gets no env lease of ``gateway.CLAUDE_DROPPED``.
-  The lease of kind hub of a run that runs as its owner puts the run's token and the hub's URL into EVO_HUB_TOKEN and
-  EVO_HUB_URL (``run_access_env``), the one way they get there: an env lease of EVO_ is refused (``env_name_refusal``).
-- The run's socket ``runs/<run>/cred.sock`` (mode 0600, in the run's directory, mode 0700) answers processes of the
-  daemon's own uid alone (``peer_uid``: SO_PEERCRED on Linux, getpeereid elsewhere), one JSON request a connection.
-  ``{"op": "git", "protocol", "host", "path"}`` gets the username and value of the git lease whose url_prefix covers
-  that URL, the longest one, for protocol https alone, a GitHub token with less than GITHUB_TOKEN_REFRESH_SECONDS left
-  asked for again first, so git never gets a token about to end; ``{"op": "env"}`` gets what the run's leases add to
-  its agent's environment, for ``evo-agents worker env``, which an interactive pane evaluates rather than holding the
-  values in its script. A run of the Curator answers ``op env`` only with a ticket of the pane (below).
-- ``with_renewal`` runs a push of the daemon; when it fails to authenticate (``gitops.GitAuthError``) on an origin a
-  lease of the run covers, ``renew`` gives the run's leases back and takes them again, which makes new GitHub tokens
-  even when the ones held had time left, and the push runs once more. A second failure is the run's failure. A push
-  of a repo in ``missing`` that fails to authenticate with the machine's own credentials takes the leases again the
-  same way, since its project may list it by now, and runs once more only when a lease covers the repo then;
-  otherwise the failure names the hub's reason ("the hub leased no credential for {repo}: {reason}").
-- ``release`` gives the leases back (``DELETE`` on the same route) when the run ends, is parked or the daemon stops,
-  closes the socket and forgets the values, in the redaction too.
-
-A credential request the agent asked (``evo-agents worker ask --category credential --env-var NAME --hub-account``,
-``evo_agents.hub.credentials.requests``) is noted as one in the run's file of decisions (``credential_asks``). When the
-owner's answer to it reaches the run, before the agent gets it, the daemon asks for the run's leases again (``swap``):
-the secret the owner pasted and the run's token of the hub come with them, ``evo-agents worker env --run N`` prints
-them, and the agent's next start has them in its environment (``Agent.credentials_answered``).
-
-The other side of the socket, ``evo-agents worker git-credential --run N get|store|erase`` (git's credential
-protocol; store and erase do nothing), ``evo-agents worker env --run N`` and the asks of a Builder's push and of a chat
-run's ``repo open``, is ``evo_agents.worker.credentials.commands``, over ``ask``. This module is standard library only,
-so git's helper starts without the worker extra; the daemon's side imports ``hubapi`` when it runs.
-
-A run of the Curator, and a release run (``RunCredentials.guarded``), never hands its agent a push credential, on GitHub
-or GitLab alike: the agent's environment gets the env leases and git configuration that empties the list of credential
-helpers (``GUARDED_AGENT_CONFIG``), never this run's helper; and the socket answers ``op git`` only for a ticket the
-daemon issues for one git command of its own (``RunCredentials.ticketed``: TICKET_VARIABLE in that command's
-environment, valid while the command runs, with git's hooks and fsmonitor off and https the one protocol,
-DAEMON_GIT_CONFIG). Its socket answers ``op env`` likewise only for a ticket of the pane the daemon opens for a takeover
-(``pane_command``: ENV_TICKET_VARIABLE on that pane's one ``evo-agents worker env``, good for one answer within
-PANE_TICKET_SECONDS), so code the run does not trust, such as a verify command or a hidden check of a judge run, cannot
-read the env leases (a subscription token among them) from the socket. A Builder's agent that reports a step done asks
-the daemon to push instead (``{"op": "push", "repo", "title"}``, ``credentials.commands.ask_push``): the daemon pushes
-that repo's own branch, curator/..., from its worktree, with the run's credential, and answers what it pushed.
-
-A chat run's agent opens a repo of its project the same way (``{"op": "open", "repo"}``, ``credentials.commands.ask_open``, ``evo-agents
-worker repo open``): the daemon asks the hub to add the repo to the run, takes the run's leases again so they cover it
-(``RunCredentials.add``), fetches its checkout with them and makes its worktree (``runner.chat``), and answers the
-worktree's path. The agent gets that path and nothing else: no lease value, and a guarded run's agent no credential
-helper either, since ``_hand_over`` gives it none whatever the run's repos are. The agent's environment was set when it
-started, so its own git and gh reach a repo opened since only once a shell evaluates ``evo-agents worker env --run N``,
-which answers the git configuration ``_hand_over`` made for it; the chat prompt and the command both say so
-(``chat_runs.OPENED_CREDENTIAL``).
 """
 
 from __future__ import annotations
@@ -98,7 +25,7 @@ from evo_agents.hub.credentials.core import (
     normalize_origin,
 )
 from evo_agents.worker.credentials.handover import (  # noqa: F401 (callers read them as credentials.<name>, as before)
-    SOCKET_TIMEOUT,
+    SOCKET_TIMEOUT_SECONDS,
     ask,
     bind_socket,
     config_env,
@@ -125,20 +52,17 @@ log = logging.getLogger("evo_agents.worker")
 
 DIR_MODE = 0o700
 MAX_REQUEST_BYTES = 16 * 1024
-TAKE_TRIES = 9  # asks for a run's leases while the hub does not answer, the backoff between them: hubapi.OUTAGE_TRIES
+TAKE_TRIES = 9
 RELEASE_TRIES = 5
-REFRESH_TIMEOUT = 30.0  # seconds a GitHub token near its end may take to come, before git gets the one it replaces
-TICKET_VARIABLE = "EVO_GIT_TICKET"  # a ticket of one git command of the daemon, which the helper hands the socket
-ENV_TICKET_VARIABLE = "EVO_ENV_TICKET"  # a ticket of the pane of a guarded run, which `worker env` hands the socket
-PANE_TICKET_SECONDS = 120.0  # how long a pane's ticket waits for its one `worker env`
-PUSH_TIMEOUT = 900.0  # seconds a push the daemon makes for a Builder's agent may take, its renewal included
-OPEN_TIMEOUT = 600.0  # seconds the daemon may take to open a repo for a chat run's agent: the hub, the leases, a fetch
-# What a guarded run's agent gets of git's configuration: no credential helper at all, for any URL, so neither the
-# run's lease nor the machine's own helpers answer it.
+REFRESH_TIMEOUT_SECONDS = 30.0
+TICKET_VARIABLE = "EVO_GIT_TICKET"
+ENV_TICKET_VARIABLE = "EVO_ENV_TICKET"
+PANE_TICKET_SECONDS = 120.0
+PUSH_TIMEOUT_SECONDS = 900.0
+OPEN_TIMEOUT_SECONDS = 600.0
+# A guarded run's agent gets no credential helper for any URL, so neither the lease nor the machine's helpers answer.
 GUARDED_AGENT_CONFIG = (("credential.helper", ""),)
-# What the daemon's own git commands of a guarded run add: no hook or fsmonitor of the checkout runs in them, and they
-# reach a remote over https alone, so a remote, an insteadOf or a receivepack the agent wrote into the checkout's
-# configuration cannot run a command under them.
+# Config the agent wrote into the checkout (hooks, fsmonitor, a remote or receivepack) must not run under the lease.
 DAEMON_GIT_CONFIG = (
     ("core.hooksPath", os.devnull),
     ("core.fsmonitor", "false"),
@@ -156,15 +80,7 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-# The run's side, in the daemon
-
-
 class RunCredentials:
-    """The leases of one run in the daemon's memory, its socket, and what its git and agent get of them.
-
-    ``note`` writes a ``system`` event of the run. ``agent_vars`` is what the leases add to the agent's environment
-    (``env`` leases and the git configuration); ``git_vars`` what they add to the environment of the run's git."""
-
     def __init__(
         self,
         run_id: int,
@@ -175,14 +91,12 @@ class RunCredentials:
         guarded: bool = False,
     ):
         self.run_id = int(run_id)
-        # A run of the Curator or a release run: no push credential reaches its agent (see the module's docstring).
+        # A Curator or release run: no push credential reaches its agent (docs/credentials.md, "Guarded runs").
         self.guarded = guarded
-        # The daemon's push of a repo for a Builder's agent, which asks for it on the socket.
         self.pusher: Callable[[str, str | None], Awaitable[dict]] | None = None
-        # The daemon's open of a repo of the project for a chat run's agent, which asks for it on the socket.
         self.opener: Callable[[str], Awaitable[dict]] | None = None
-        self._tickets: set[str] = set()  # those of the daemon's git commands that run now
-        self._pane_tickets: dict[str, float] = {}  # a guarded run's pane: ticket -> when it ends (time.monotonic)
+        self._tickets: set[str] = set()
+        self._pane_tickets: dict[str, float] = {}
         self.home = home
         self.path = socket_path(home, run_id)
         self.base_env = base_env
@@ -192,10 +106,9 @@ class RunCredentials:
         self.missing: list[dict] = []
         self.agent_vars: dict[str, str] = {}
         self.git_vars: dict[str, str] = {}
-        self.origins: dict[str, list[str]] = {}  # repo -> the URLs of its checkout's origin, as take was given them
-        # repo -> {origin, path, project} as the hub's answer names where it comes from, which a clone starts from
+        self.origins: dict[str, list[str]] = {}
         self.sources: dict[str, dict] = {}
-        self.asked = False  # the hub may hold leases of the run for this worker: give them back at the end
+        self.asked = False
         self._server: asyncio.AbstractServer | None = None
         self._lock = asyncio.Lock()
 
@@ -204,13 +117,9 @@ class RunCredentials:
 
     @property
     def withheld(self) -> frozenset[str]:
-        """The variables of the agent's environment that come from the leases: a pane's script never holds them."""
         return frozenset(self.agent_vars)
 
     def pane_command(self) -> str | None:
-        """What a pane's script evaluates for the variables in ``withheld``; None when the run holds none. For a
-        guarded run the command carries a ticket the socket takes for one ``op env`` within PANE_TICKET_SECONDS, so
-        each pane gets a command of its own."""
         if not self.agent_vars:
             return None
         command = env_command(self.run_id)
@@ -222,18 +131,14 @@ class RunCredentials:
         self._pane_tickets[ticket] = now + PANE_TICKET_SECONDS
         return f"{ENV_TICKET_VARIABLE}={ticket} {command}"
 
-    # Taking
-
     async def take(self, hub, origins: Mapping[str, Sequence[str]], *, stop: asyncio.Event | None = None) -> None:
-        """Ask the hub for the run's leases and hand them to the run's git and agent: ``origins`` are the URLs of the
-        remote origin of each repo's checkout here, as their configuration writes them."""
         from evo_agents.worker.hubapi import Refused, Unreachable, hub_retry
 
         self.hub = hub
         self.origins = {repo: list(urls) for repo, urls in origins.items()}
-        if self.pusher is not None:  # a Builder's agent pushes through the socket, leases or not
+        if self.pusher is not None:
             await self._open_for_agent("its agent cannot have a step pushed")
-        elif self.opener is not None:  # and a chat run's agent opens its repos through it
+        elif self.opener is not None:
             await self._open_for_agent("its agent cannot open a repo")
 
         def ask_hub():
@@ -246,7 +151,6 @@ class RunCredentials:
                 extra={"run_id": self.run_id, "retry_in_s": round(delay, 1), "error": str(exc)},
             )
 
-        # a stopping run asks no more once the hub did not answer
         policy = replace(
             hub_retry(TAKE_TRIES),
             retry_on=lambda exc: isinstance(exc, Unreachable) and not (stop is not None and stop.is_set()),
@@ -274,7 +178,6 @@ class RunCredentials:
         )
 
     def _keep(self, answer) -> None:
-        """Hold the leases of the hub's answer, every value masked from now on."""
         leases = []
         items = answer.get("leases") if isinstance(answer, dict) else None
         for item in items if isinstance(items, list) else []:
@@ -288,21 +191,17 @@ class RunCredentials:
         self.leases = leases
         missing = answer.get("missing") if isinstance(answer, dict) else None
         self.missing = [item for item in missing or [] if isinstance(item, dict)]
-        repos = answer.get("repos") if isinstance(answer, dict) else None  # a hub older than 0.32 sends none
+        repos = answer.get("repos") if isinstance(answer, dict) else None
         for item in repos if isinstance(repos, list) else []:
             if isinstance(item, dict) and isinstance(item.get("repo"), str) and item["repo"]:
                 self.sources[item["repo"]] = {key: item.get(key) for key in ("origin", "path", "project")}
 
     @property
     def gateway(self) -> Lease | None:
-        """The run's gateway lease (``gateway.lease_of``): its model runs through the hub's gateway route."""
         return gateway.lease_of(self.leases)
 
     @property
     def unleased(self) -> dict[str, str]:
-        """The repos the hub leased nothing for, each with its reason. A lease whose url_prefix covers one of them
-        does not answer for it: a GitHub token is ``github-app:<owner>`` for the whole owner, but GitHub made it for
-        the repos the hub leased it for alone."""
         found: dict[str, str] = {}
         for item in self.missing:
             repo = str(item.get("repo") or "")
@@ -312,8 +211,6 @@ class RunCredentials:
 
     @property
     def unlisted(self) -> dict[str, str]:
-        """The repos the hub named missing without an origin, which the project lists none for, each with the hub's
-        reason: no credential can be leased for them, and the run's preflight fails on them."""
         found: dict[str, str] = {}
         for item in self.missing:
             repo = str(item.get("repo") or "")
@@ -322,8 +219,6 @@ class RunCredentials:
         return found
 
     async def _serve_leases(self) -> None:
-        """Hand the leases held to the run's git and agent (``_hand_over``) and answer for them on the run's socket,
-        opened when it is not yet; a socket that does not open leaves git to the machine's own credentials."""
         self._hand_over(self.origins)
         if not self.leases or self._server is not None:
             return
@@ -341,8 +236,6 @@ class RunCredentials:
             self.git_vars = {}
 
     def _hand_over(self, origins: Mapping[str, Sequence[str]]) -> None:
-        """What the run's agent and git get: the env leases, and the git configuration of the leased origins, those of
-        the repos the hub leased nothing for left out (``unleased``)."""
         env: dict[str, str] = {}
         route = self.gateway
         for lease in self.leases:
@@ -359,8 +252,8 @@ class RunCredentials:
         access, refusal = run_access_env(self.leases, getattr(self.hub, "url", None), guarded=self.guarded)
         if refusal is not None:
             self.note(f"The run's token of the hub is not put into the agent's environment: {refusal}.")
-        env.update(access)  # the run acts as its owner on the hub's API (``run_access_env``)
-        if route is not None:  # the hub's gateway route, the run's token and model (``gateway``)
+        env.update(access)
+        if route is not None:
             env.update(gateway.agent_env(route, self.base_env))
         unleased = self.unleased
         urls = [url for repo, found in origins.items() if repo not in unleased for url in found]
@@ -376,8 +269,6 @@ class RunCredentials:
 
     @contextlib.contextmanager
     def ticketed(self, base: Mapping[str, str]):
-        """The environment of one git command of the daemon, ``base`` with the run's git configuration; for a guarded
-        run, with a ticket the socket takes for ``op git`` while the block runs and never after."""
         env = {**base, **self.git_vars}
         if not self.guarded or not self.git_vars:
             yield env
@@ -390,8 +281,6 @@ class RunCredentials:
             self._tickets.discard(ticket)
 
     def _note_missing(self, origins: Mapping[str, Sequence[str]], only: Collection[str] | None = None) -> None:
-        """A ``system`` event for each origin of the run git reaches with the machine's credentials: of every repo of
-        the hub's answer and of ``origins``, or of those of ``only``."""
         said: set[str] = set()
         for item in self.missing:
             repo = str(item.get("repo") or "")
@@ -408,11 +297,7 @@ class RunCredentials:
                     said.add(repo)
                     self.note(MISSING_NOTE.format(origin=url, reason=NOT_COVERED), repo=repo, origin=url)
 
-    # The socket
-
     async def _open_for_agent(self, without: str) -> None:
-        """Open the run's socket for what its agent asks the daemon, leases or not; ``without`` says what the agent
-        cannot do when it does not open."""
         if self._server is not None:
             return
         try:
@@ -440,11 +325,11 @@ class RunCredentials:
                     extra={"run_id": self.run_id, "uid": uid},
                 )
                 return
-            line = await asyncio.wait_for(reader.readline(), SOCKET_TIMEOUT)
+            line = await asyncio.wait_for(reader.readline(), SOCKET_TIMEOUT_SECONDS)
             request = json.loads(line or b"null")
             answer = await self.answer(request if isinstance(request, dict) else {})
             writer.write(json.dumps(answer, ensure_ascii=False, separators=(",", ":")).encode() + b"\n")
-            await asyncio.wait_for(writer.drain(), SOCKET_TIMEOUT)
+            await asyncio.wait_for(writer.drain(), SOCKET_TIMEOUT_SECONDS)
         except (TimeoutError, ValueError, OSError) as exc:
             log.warning(
                 "a request to the run's credential socket failed",
@@ -456,7 +341,6 @@ class RunCredentials:
                 await writer.wait_closed()
 
     async def answer(self, request: dict) -> dict:
-        """The socket's answer to one request (see the module's docstring)."""
         op = request.get("op")
         if op == "git":
             if self.guarded and not self._ticket_ok(request.get("ticket")):
@@ -481,7 +365,7 @@ class RunCredentials:
             return await self._push(request)
         if op == "open":
             return await self._open_repo(request)
-        if op == "leaks":  # the commit of a push that holds a value of the run's, never the value (lease_leaks)
+        if op == "leaks":
             from evo_agents.worker import lease_leaks
 
             path, source, remote = (str(request.get(key) or "") for key in ("path", "source", "remote"))
@@ -490,11 +374,9 @@ class RunCredentials:
         return {"error": "the socket answers op git, op env, op push, op open and op leaks"}
 
     def _ticket_ok(self, ticket) -> bool:
-        """Whether ``ticket`` is one of a git command of the daemon that runs now."""
         return isinstance(ticket, str) and any(secrets.compare_digest(ticket, held) for held in self._tickets)
 
     def _pane_ticket_ok(self, ticket) -> bool:
-        """Whether ``ticket`` is one of a pane of the run, not used yet and not past its time; it is used up."""
         if not isinstance(ticket, str):
             return False
         now = time.monotonic()
@@ -505,7 +387,6 @@ class RunCredentials:
         return ends > now
 
     async def _push(self, request: dict) -> dict:
-        """A Builder's agent asks the daemon to push the run's branch of a repo (``pusher``)."""
         repo, title = request.get("repo"), request.get("title")
         if self.pusher is None:
             return {
@@ -514,29 +395,27 @@ class RunCredentials:
         if not isinstance(repo, str) or not repo:
             return {"error": "name the repo to push"}
         try:
-            return await asyncio.wait_for(self.pusher(repo, title if isinstance(title, str) else None), PUSH_TIMEOUT)
+            return await asyncio.wait_for(
+                self.pusher(repo, title if isinstance(title, str) else None), PUSH_TIMEOUT_SECONDS
+            )
         except TimeoutError:
-            return {"error": f"the push of {repo} took more than {PUSH_TIMEOUT:g}s"}
+            return {"error": f"the push of {repo} took more than {PUSH_TIMEOUT_SECONDS:g}s"}
 
     async def _open_repo(self, request: dict) -> dict:
-        """A chat run's agent asks the daemon to open a repo of the project (``opener``): the worktree's ``path``, or
-        ``error``."""
         repo = request.get("repo")
         if self.opener is None:
             return {"error": "this run opens no repo for its agent: only a chat run's agent opens the repos it needs"}
         if not isinstance(repo, str) or not repo.strip():
             return {"error": "name the repo to open"}
         try:
-            return await asyncio.wait_for(self.opener(repo.strip()), OPEN_TIMEOUT)
+            return await asyncio.wait_for(self.opener(repo.strip()), OPEN_TIMEOUT_SECONDS)
         except TimeoutError:
-            return {"error": f"opening {repo.strip()} took more than {OPEN_TIMEOUT:g}s"}
+            return {"error": f"opening {repo.strip()} took more than {OPEN_TIMEOUT_SECONDS:g}s"}
         except Exception as exc:  # the agent gets why, rather than a socket that never answers
             log.exception("a repo was not opened for the run's agent", extra={"run_id": self.run_id, "repo": repo})
             return {"error": f"opening {repo.strip()} failed: {type(exc).__name__}: {exc}"}
 
     async def git_lease(self, request: Mapping) -> Lease | None:
-        """The git lease for the URL of a request of git's helper, asked for again first when it is a GitHub token
-        near its end."""
         protocol, host = str(request.get("protocol") or ""), str(request.get("host") or "")
         path = str(request.get("path") or "")
         if protocol != "https" or not host:  # a lease never goes over plain http, whatever the hub's prefix covers
@@ -556,13 +435,11 @@ class RunCredentials:
         return same[0] if len(same) == 1 else None
 
     async def refresh(self) -> None:
-        """Ask again for the leases when a GitHub token among them nears its end; the old ones stay when the hub does
-        not answer, since they work until they end."""
         async with self._lock:
             if self.hub is None or not any(lease.needs_refresh(_now()) for lease in self.leases):
                 return
             try:
-                answer = await asyncio.wait_for(self.hub.credentials(self.run_id), REFRESH_TIMEOUT)
+                answer = await asyncio.wait_for(self.hub.credentials(self.run_id), REFRESH_TIMEOUT_SECONDS)
             except Exception as exc:  # HubProblem or a timeout: git gets the token it has
                 log.warning(
                     "a GitHub token near its end was not asked for again",
@@ -573,15 +450,11 @@ class RunCredentials:
             log.info("credentials asked for again", extra={"run_id": self.run_id, "leases": len(self.leases)})
 
     def covers(self, repo: str) -> bool:
-        """Whether a git lease of the run covers the origin of ``repo``'s checkout, a repo the hub leased nothing for
-        never (``unleased``)."""
         if repo in self.unleased:
             return False
         return any(covering(self.leases, url) is not None for url in self.origins.get(repo) or ())
 
     async def renew(self) -> bool:
-        """Give the run's leases back and take them again: the hub revokes the GitHub tokens held, so the ask makes
-        new ones, and a secret comes with its value as it is now. Whether the hub answered both."""
         from evo_agents.worker.hubapi import HubProblem
 
         async with self._lock:
@@ -599,9 +472,6 @@ class RunCredentials:
             return True
 
     async def swap(self) -> bool:
-        """Ask again for the run's leases once the hub moved one of them to another account (``runner.limits``): the
-        new value replaces the old in memory, in what the agent and git get, and on the run's socket, masked like
-        every value. Whether the hub answered."""
         from evo_agents.worker.hubapi import HubProblem
 
         async with self._lock:
@@ -618,18 +488,10 @@ class RunCredentials:
             return True
 
     def reach(self, repo: str, urls: Sequence[str]) -> None:
-        """Hand the run's git the leases for ``repo`` at ``urls`` too, the origin of a checkout of it made since the
-        leases were taken (``evo_agents.worker.runner.clones``): the hub leased for every repo of the run already."""
         self.origins[repo] = list(urls)
         self._hand_over(self.origins)
 
     async def add(self, repo: str, urls: Sequence[str]) -> None:
-        """Take the run's leases again once the hub added ``repo`` to the run (a repo a chat run's agent opened),
-        ``urls`` the origin of its checkout here: the hub leases for the run's repos, so the leases now cover it, and
-        the run's git gets its configuration (``_hand_over``; a guarded run's agent gets no credential, whatever the
-        repos). When the hub does not answer or refuses, the leases held stay, ``repo`` is one the hub leased nothing
-        for (``unleased``: a GitHub token of its owner was made for the other repos), and git reaches it with this
-        machine's own credentials, as the note says."""
         from evo_agents.worker.hubapi import HubProblem, Refused
 
         async with self._lock:
@@ -640,7 +502,7 @@ class RunCredentials:
             try:
                 answer = await self.hub.credentials(self.run_id)
             except HubProblem as exc:
-                if isinstance(exc, Refused):  # nothing was leased by this ask
+                if isinstance(exc, Refused):
                     self.asked = asked
                 reason = f"the hub did not lease the run its credentials again ({exc})"
                 origin = urls[0] if urls else repo
@@ -653,11 +515,6 @@ class RunCredentials:
         self._note_missing({repo: list(urls)}, only=(repo,))
 
     async def with_renewal(self, repo: str, push: Callable[[], Awaitable[T]]) -> T:
-        """``push()``, a push of the daemon to ``repo``'s origin; when the origin refuses its credential and a lease of
-        the run covers it, the leases are taken again once (``renew``) and ``push()`` runs once more. A repo the hub
-        leased nothing for (``unleased``) is asked for again the same way, since its project may list it by now, and
-        pushed once more only when a lease covers it then; otherwise its failure names the hub's reason. The second
-        failure, like any other, goes to the caller."""
         from evo_agents.worker.gitops import GitAuthError
 
         try:
@@ -688,20 +545,16 @@ class RunCredentials:
                 raise
         return await push()
 
-    # Giving back
-
     async def close(self) -> None:
-        """Stop answering on the socket and remove it."""
         server, self._server = self._server, None
         if server is not None:
             server.close()
             with contextlib.suppress(Exception):
-                await asyncio.wait_for(server.wait_closed(), SOCKET_TIMEOUT)
+                await asyncio.wait_for(server.wait_closed(), SOCKET_TIMEOUT_SECONDS)
         with contextlib.suppress(OSError):
             self.path.unlink(missing_ok=True)
 
     async def release(self, *, stop: asyncio.Event | None = None, tries: int = RELEASE_TRIES) -> None:
-        """Close the socket, give the leases back to the hub and forget them, values included (``forget``); once."""
         await self.close()
         self.leases, self.agent_vars, self.git_vars = [], {}, {}
         self._pane_tickets.clear()
@@ -718,7 +571,6 @@ class RunCredentials:
             tried += 1
             return self.hub.release_credentials(self.run_id)  # pyright: ignore[reportOptionalMemberAccess]
 
-        # a stopping daemon gives up after a second try the hub did not answer
         policy = replace(
             hub_retry(max(1, tries)),
             retry_on=lambda exc: (

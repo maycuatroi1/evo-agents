@@ -1,7 +1,4 @@
-"""What a core plugin asks its own agent types through the API (version 1.2): ``ask_agent_type`` queues a read-only
-question run of an agent type the plugin contributes, for a person outside the hub, and ``read_agent_answer`` reads
-what it answered; the plugin also gets ``ANSWER_EVENT`` when the run ends (``docs/plugins.md``, Agent types). The code
-is ``evo_agents.hub.server.question_dispatch``. Private to ``core_plugin_api``."""
+"""What a core plugin asks its own agent types (API 1.2): ``ask_agent_type`` and ``read_agent_answer``."""
 
 from __future__ import annotations
 

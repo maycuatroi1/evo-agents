@@ -28,6 +28,4 @@ def _candidates(user_id: int, project_id: int):
 
 
 async def candidates(conn: AsyncConnection, user_id: int, project_id: int) -> list:
-    """The provider accounts that may serve member ``user_id`` in the project: their own bound to it, and those shared
-    for it; (id, provider, models) each."""
     return list((await conn.execute(_candidates(user_id, project_id))).all())

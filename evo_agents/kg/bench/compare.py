@@ -1,37 +1,5 @@
-"""``kg bench compare`` and ``kg bench show``: two summaries paired task by task, one summary checked.
-
-Compare. For each set in both summaries, the tasks of the part asked for that both ran (same set, id and method, not
-skipped) are paired on the set's primary metric; the paired differences are resampled BOOTSTRAP times with a fixed
-seed. A set *regressed* when the mean difference is below minus 2 standard errors (the standard deviation of the
-resampled means), and *improved* when the 95% interval of the resampled means lies above 0. ``--gate`` fails on any
-regression; ``--target A,B --min-targets N`` fails unless N of the listed sets improved; ``--p95-ms`` fails when the
-after summary's kg_search p95 over the part passes it; ``--tokens-drop R`` fails unless the mean tokens per paired
-question fell by at least the ratio R.
-
-Show. Prints a summary's numbers per set and part and checks it: ``--require`` names the sets that must have tasks
-in ``--split``; a summary with a ``test`` part fails without ``--sealed``. The thresholds read keys of the part of a
-required set (``benches.SET.parts.SPLIT``): ``abstain`` (share of questions without an answer the method abstained
-on) for ``--abstain-min``, ``false_abstain`` (share of answerable ones it abstained on) for ``--false-abstain-max``,
-``precision`` (mean line precision) for ``--precision-min``; ``--arms`` reads the summary's ``arms`` and
-``--cost-max`` its ``cost.usd``. ``--curator-agrees N`` reads the summary's ``curator`` block (see below). A key the
-summary lacks fails the check that reads it. A summary of one part only
-(``kg links eval``) names it as its ``split``, which the checks read when ``--split`` is not given.
-
-Curator block (``bench/results/curator.json``, ``curator-base.json``). A bench summary whose top-level ``benches`` and
-``tasks`` are those of the config the Curator chose, plus ``curator.benches.SET`` with:
-
-- ``chosen``: ``candidate`` (the name of its entry in ``candidates``), ``strategy`` (``name``, ``self_made``),
-  ``settings`` (as decided), ``applied`` (the query keys the bench asked under) and ``unapplied`` (build keys a bench
-  run cannot apply: the graphs were built with the defaults);
-- ``inputs``: every file the Curator run read, each ``name``, ``path`` (relative to the file), ``sha256`` and ``part``
-  (``none`` or ``tune``);
-- ``candidates``: at least four configs besides the Curator's, each ``name``, ``kind``, ``search``, ``settings`` and
-  ``parts.SPLIT`` with ``n``, ``primary`` and ``tasks`` ([{"id", "v", "tokens"}], the primary metric per task).
-
-``--curator-agrees N`` fails unless N of the required sets have the Curator's config within SE_GATE standard errors of
-the best candidate (the paired bootstrap of best minus Curator on the tasks every candidate ran), and fails when an input
-is a file of holdout or test (by its ``part``, a path that names either, or a SHA-256 that differs from the file).
-"""
+"""``kg bench compare`` and ``kg bench show``: two summaries paired task by task with a bootstrap, one summary
+checked against its thresholds and the Curator's block (docs/kg-bench.md)."""
 
 from __future__ import annotations
 
@@ -66,9 +34,6 @@ def load_summary(path: Path | str) -> dict:
 
 
 def merge(summaries: list[dict], ledger: Path | str | None = None) -> dict:
-    """One summary from several of the same run's search, extractor and settings, each holding other sets (a pass
-    a set). The sets and tasks add up. With ``ledger`` (the API embeddings' spend, JSON lines) a hybrid summary
-    names where its vectors came from and the cost carries what they cost."""
     first = summaries[0]
     names = [name for s in summaries for name in s["benches"]]
     if len(set(names)) != len(names):
@@ -144,7 +109,6 @@ class Paired:
 
 
 def bootstrap(diffs: list[float], resamples: int = BOOTSTRAP, seed: int = SEED) -> tuple[float, float, float, float]:
-    """The mean of ``diffs``, the standard error and the 95% interval of the mean, by resampling with ``seed``."""
     n = len(diffs)
     if n == 0:
         return 0.0, 0.0, 0.0, 0.0
@@ -157,8 +121,6 @@ def bootstrap(diffs: list[float], resamples: int = BOOTSTRAP, seed: int = SEED) 
 
 
 def pair(before: dict, after: dict, bench: str, split: str, arms: tuple[str, str] | None = None) -> Paired:
-    """The tasks of ``bench`` in ``split`` both summaries ran, paired; with ``arms`` the records of the first arm in
-    ``before`` against those of the second in ``after`` (the ``method`` of a ``kg bench lift`` record is its arm)."""
     metric = after["benches"][bench]["primary"]
     if before["benches"][bench]["primary"] != metric:
         raise BenchError(f"{bench}: the summaries score it on {before['benches'][bench]['primary']} and {metric}")
@@ -188,7 +150,7 @@ def pair(before: dict, after: dict, bench: str, split: str, arms: tuple[str, str
 @dataclass
 class Verdict:
     rows: list[Paired]
-    checks: list[tuple[str, bool, str]] = field(default_factory=list)  # (name, passed, detail)
+    checks: list[tuple[str, bool, str]] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -238,8 +200,6 @@ def compare(
     tokens_drop: float | None = None,
     arms: tuple[str, str] | None = None,
 ) -> Verdict:
-    """The paired comparison of two summaries on ``split``, with the checks asked for (see the module); ``arms``
-    pairs two arms of ``kg bench lift`` summaries, which may be the same file."""
     common = [b for b in after.get("benches", {}) if b in before.get("benches", {})]
     if not common:
         raise BenchError("the two summaries have no set in common")
@@ -291,9 +251,6 @@ def compare(
     return verdict
 
 
-# -- show ----------------------------------------------------------------------------------------------------------
-
-
 def show_lines(summary: dict) -> list[str]:
     head = summary.get("evo_ak") or {}
     out = [
@@ -338,7 +295,6 @@ def check(
     curator_agrees: int | None = None,
     base: Path | str | None = None,
 ) -> list[tuple[str, bool, str]]:
-    """The checks ``show`` was asked for (see the module), each (name, passed, detail)."""
     checks: list[tuple[str, bool, str]] = []
     split = split or summary.get("split")
     benches = summary.get("benches", {})
@@ -373,16 +329,12 @@ def check(
     return checks
 
 
-# -- the Curator's choice ------------------------------------------------------------------------------------------
-
 CURATOR_MIN_CANDIDATES = 4
 HELD_OUT = (HOLDOUT, TEST)
 _HELD_OUT_WORD = re.compile(r"(?<![a-z])(holdout|test)(?![a-z])", re.IGNORECASE)
 
 
 def held_out_input(entry: dict, base: Path | str | None = None) -> str | None:
-    """Why the input file ``entry`` of a Curator run is one the run must not read (or None): its part is holdout or
-    test, its name or path says so, or its SHA-256 is not that of the file it names."""
     if entry.get("part") in HELD_OUT:
         return f"part {entry['part']}"
     for key in ("name", "path"):
@@ -405,8 +357,6 @@ def _tasks_of(candidate: dict, split: str) -> dict[str, float]:
 
 
 def agreement(entry: dict, split: str) -> dict:
-    """How far the Curator's config of one set is from the best candidate on ``split``: the tasks every candidate ran
-    are paired, ``gap`` is best minus Curator (mean), ``se`` the standard error of that paired difference."""
     candidates = entry.get("candidates") or []
     chosen = (entry.get("chosen") or {}).get("candidate")
     named = {c.get("name"): c for c in candidates}
@@ -435,7 +385,6 @@ def agreement(entry: dict, split: str) -> dict:
 def curator_checks(
     summary: dict, require: list[str], split: str | None, need: int, base: Path | str | None = None
 ) -> list[tuple[str, bool, str]]:
-    """The checks of ``--curator-agrees`` (see the module)."""
     out: list[tuple[str, bool, str]] = []
     block = (summary.get("curator") or {}).get("benches") or {}
     split = split or (summary.get("curator") or {}).get("split") or HOLDOUT
@@ -470,7 +419,7 @@ def curator_checks(
         out.append(
             (
                 "curator-set",
-                True,  # informational: only the count in curator-agrees decides
+                True,
                 f"{bench}: {'within' if found['ok'] else 'outside'} {SE_GATE:g} SE: Curator {found['chosen_primary']} ({found['chosen']}), best {found['best_primary']} "
                 f"({found['best']}), gap {found['gap']:+.4f}, SE {found['se']:.4f}, n {found['n']}",
             )

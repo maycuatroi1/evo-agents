@@ -1,7 +1,4 @@
-"""Buying a paid plugin (``evo_agents.hub.server.market.service.licenses``): ``hub market buy NAME --months N --name --email
-[--trust]`` orders it from its seller and prints how to pay; ``market licenses [--check]`` the hub's orders and
-licences; ``market hub-id`` the id a licence names. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub market buy|licenses|hub-id``: buying a paid plugin."""
 
 from __future__ import annotations
 
@@ -20,7 +17,6 @@ CHECKED_WORDS = (
 
 
 def bought_lines(bought: dict) -> list[str]:
-    """What the terminal prints of an order: what was ordered and how to pay it."""
     purchase = bought["purchase"]
     lines = []
     if bought["trusted_publisher"]:
@@ -35,7 +31,6 @@ def bought_lines(bought: dict) -> list[str]:
 
 
 def checked_view(found: dict) -> Views:
-    """What ``licenses --check`` prints: what moved on stdout, the errors on stderr."""
     lines = [f"Asked about {found['checked']} open orders."]
     lines += [f"  {word}: {', '.join(found[key])}" for word, key in CHECKED_WORDS if found[key]]
     return Views(Text(*lines), Stderr(Text(*(f"  error: {error}" for error in found["errors"]))))

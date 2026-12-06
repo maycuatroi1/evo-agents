@@ -1,13 +1,6 @@
 """The array walk of docs/kg-rank-design.md: ppr.order over numpy arrays, timed beside ppr.order.
 
-A prototype, not served code. It loads a rows build (evo_agents.kg.bench.rows_file), runs kg_search on each question to
-capture the (store, scored, walk, visibility) that KgSearch._ranked hands ppr.order, then times ppr.order and the
-array walk on each and counts the questions whose order the two give alike.
-
-    .venv/bin/python scripts/kg_rank_spike.py ROWS_DIR HARNESS_DIR SINK QUESTIONS.jsonl
-
-EVO_KG_HOME must hold <project>/settings.json with the walk settings the measure wants (the hub's, in the doc).
-"""
+A prototype, not served code."""
 
 from __future__ import annotations
 
@@ -22,13 +15,10 @@ import scipy.sparse as sp
 from evo_agents.kg.rank import ppr
 from evo_agents.kg.snapshot import masks as snapshot_masks
 
-HELD: dict = {}  # per snapshot (keyed by id(snap)): the walk CSR, the deprecated bits, each reader's masks
+HELD: dict = {}
 
 
 def walk_csr(snap, walk) -> dict:
-    """Per node, its edges either way that the walk follows (weight > 0, not to itself): the heaviest first, then by
-    the other end's number (numbers follow id order, so this is ppr's id tie-break), then by edge number. Arrays
-    ``start`` (n + 1), ``other``, ``edge``, ``w``."""
     key = (id(snap), "csr", walk.conf_floor, walk.entity_code)
     if key in HELD:
         return HELD[key]
@@ -44,7 +34,7 @@ def walk_csr(snap, walk) -> dict:
             continue
         if status in ppr.SURE:
             w[nums] = rw * sw
-        else:  # a stated edge weighs by its confidence; a served build should hold conf as an array
+        else:
             conf = np.fromiter((float(snap.edges[k].get("conf") or 0.0) for k in nums.tolist()), float, len(nums))
             w[nums] = np.where(conf < walk.conf_floor, 0.0, rw * sw * conf)
     live = np.flatnonzero((w > 0) & (src != dst))
@@ -67,15 +57,12 @@ def walk_csr(snap, walk) -> dict:
 
 
 def reader_masks(store, visibility) -> tuple[np.ndarray, np.ndarray]:
-    """Per node and per edge, whether the reader sees it, as ``visibility.seen`` decides: its policy within the
-    reader's audience and clearance (``Sight.within``, gathered by policy number), and not deprecated unless asked.
-    A named graph (``visibility.scope``) would add a membership mask the same way."""
     snap = store.snap
     key = (id(snap), "mask", store.reader, visibility.clearance, visibility.sees_all, visibility.deprecated)
     if key in HELD:
         return HELD[key]
     dkey = (id(snap), "deprecated")
-    if dkey not in HELD:  # a served build should carry these bits from its rows, not scan them here
+    if dkey not in HELD:
         HELD[dkey] = (
             np.fromiter(("deprecated" in (x.get("props") or {}) for x in snap.nodes), bool, len(snap.nodes)),
             np.fromiter(("deprecated" in (x.get("props") or {}) for x in snap.edges), bool, len(snap.edges)),
@@ -97,7 +84,6 @@ def reader_masks(store, visibility) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _gather(start: np.ndarray, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(positions, owner) of the CSR entries of ``rows``, in row order."""
     s = start[rows]
     lens = start[rows + 1] - s
     total = int(lens.sum())
@@ -108,7 +94,6 @@ def _gather(start: np.ndarray, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray
 
 
 def subgraph(csr, node_ok, edge_ok, seeds: dict[int, float], walk, hops: int):
-    """ppr.subgraph over arrays: (its node numbers, sorted; a, b, w of its edges both ways, the heaviest per pair)."""
     start, other, edge, wt, n = csr["start"], csr["other"], csr["edge"], csr["w"], csr["n"]
     held = np.zeros(n, bool)
     seed_nums = np.fromiter(seeds, np.int64, len(seeds))
@@ -126,10 +111,10 @@ def subgraph(csr, node_ok, edge_ok, seeds: dict[int, float], walk, hops: int):
         read[frontier] = True
         pos, owner = _gather(start, frontier)
         there = other[pos].astype(np.int64)
-        ok = node_ok[there] & edge_ok[edge[pos]]  # the reader's masks: nothing hidden joins the subgraph
+        ok = node_ok[there] & edge_ok[edge[pos]]
         pos, owner, there = pos[ok], owner[ok], there[ok]
         nlinks = np.zeros(0)
-        if len(pos):  # each other end by its first (heaviest) visible edge, then at most fanout per node
+        if len(pos):
             _, first = np.unique(owner * n + there, return_index=True)
             first.sort()
             pos, owner, there = pos[first], owner[first], there[first]
@@ -141,7 +126,7 @@ def subgraph(csr, node_ok, edge_ok, seeds: dict[int, float], walk, hops: int):
             nlinks = np.repeat(sizes, sizes)
         ww = wt[pos]
         new = ~held[there]
-        if new.any():  # admitted in the order first met, up to max_nodes
+        if new.any():
             uniq, first = np.unique(there[new], return_index=True)
             admitted = uniq[np.argsort(first, kind="stable")][: max(walk.max_nodes - count, 0)]
             held[admitted] = True
@@ -170,7 +155,6 @@ def subgraph(csr, node_ok, edge_ok, seeds: dict[int, float], walk, hops: int):
 
 
 def walk_scores(nodes, a, b, w, seeds: dict[int, float], walk) -> tuple[np.ndarray, np.ndarray]:
-    """ppr.personalized over the subgraph as a sparse matrix: (reached node numbers, their scores)."""
     total = sum(seeds.values())
     if len(nodes) == 0 or total <= 0:
         return np.zeros(0, np.int64), np.zeros(0)
@@ -191,7 +175,7 @@ def walk_scores(nodes, a, b, w, seeds: dict[int, float], walk) -> tuple[np.ndarr
         rank = nxt
         if moved < ppr.TOL:
             break
-    hit = np.flatnonzero(rank > 0)  # a node once reached keeps mass: its giver keeps the restart's
+    hit = np.flatnonzero(rank > 0)
     return nodes[hit], rank[hit]
 
 
@@ -200,7 +184,6 @@ def degree(nodes, a) -> np.ndarray:
 
 
 def _seeds(snap, csr, node_ok, edge_ok, base: dict[str, float], walk) -> dict[int, float]:
-    """ppr.seed by node number."""
     index = snap.index
     best = sorted((i for i in base if base[i] > 0), key=lambda i: (-base[i], i))[: walk.seeds]
     best = [i for i in best if index.get(i) is not None and node_ok[index[i]]]
@@ -214,7 +197,7 @@ def _seeds(snap, csr, node_ok, edge_ok, base: dict[str, float], walk) -> dict[in
         return {i: s / math.log2(2 + int(deg[np.searchsorted(nodes, i)])) for i, s in cubed.items()}
     src = np.frombuffer(snap.src, dtype=np.uint32)
     seeds = {}
-    for i in entities:  # HippoRAG 2: an entity by its text match over the visible nodes that mention it
+    for i in entities:
         docs = 0
         for (rel, _status), part in snap.partitions.items():
             if rel == "mentions":
@@ -228,7 +211,6 @@ def _seeds(snap, csr, node_ok, edge_ok, base: dict[str, float], walk) -> dict[in
 
 
 def array_order(store, scored, walk, visibility) -> list[str]:
-    """ppr.order over arrays, the same list."""
     snap = store.snap
     csr = walk_csr(snap, walk)
     node_ok, edge_ok = reader_masks(store, visibility)
@@ -242,7 +224,7 @@ def array_order(store, scored, walk, visibility) -> list[str]:
         if walk.top_matches and len(hit):
             deg = degree(nodes, a)[np.searchsorted(nodes, hit)]
             score = np.where(np.isin(hit, matched), score, score / np.log2(2 + deg))
-    hit = hit[np.lexsort((hit, -score))]  # by score, then id
+    hit = hit[np.lexsort((hit, -score))]
     is_match = np.isin(hit, matched)
     keep = is_match.copy()
     keep[np.flatnonzero(~is_match)[: walk.keep]] = True

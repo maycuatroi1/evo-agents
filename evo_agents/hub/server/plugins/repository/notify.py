@@ -11,7 +11,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def members(conn: AsyncConnection, project_id: int) -> list:
-    """(id, login, role) of everyone with a grant on the project, by login."""
     g, u = tables.grants, tables.users
     query = (
         select(u.c.id, u.c.login, g.c.role)
@@ -23,8 +22,6 @@ async def members(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def claim_key(conn: AsyncConnection, project_id: int, plugin_id: int, key: str) -> bool:
-    """Claim ``key`` for a send; False when a send of it was made already. A second claim waits for the first to
-    commit."""
     k = tables.plugin_notice_keys
     claim = pg_insert(k).values(project_id=project_id, plugin_id=plugin_id, key=key, result={})
     claimed = await conn.execute(claim.on_conflict_do_nothing().returning(k.c.key))

@@ -1,24 +1,5 @@
-"""Plugin bundles: a plugin directory as a deterministic tar.gz, and the checks a bundle passes before anyone trusts
-what it says.
-
-A bundle holds the regular files of one plugin directory by their paths relative to it, sorted, each with mtime 0,
-uid and gid 0, no owner names and mode 0644, or 0755 when any execute bit is set, in a PAX tar compressed by gzip at
-level 9 with no file name and mtime 0, so the same directory gives the same bytes and SHA-256 every time. Its manifest,
-``evo-plugin.json``, is at the top. The parts a manifest's contributions name (a backend, web pages, agent packs) are
-directories beside it, which the extension points read.
-
-``pack`` refuses a symbolic link or any file that is not regular, and leaves out ``.git``, ``__pycache__``,
-``.DS_Store`` and ``*.pyc`` wherever they are. ``read_bundle`` checks a bundle whole before anything is written or
-trusted: a gzip-compressed tar of at most MAX_BUNDLE bytes that decompresses to at most MAX_UNPACKED, at most
-MAX_FILES entries, only regular files and directories, every path relative and made of parts that are neither empty,
-``.`` nor ``..``, without backslashes or control characters, unique even ignoring case, no file where another entry
-needs a directory, and a manifest that ``evo_agents.plugins.manifest`` reads whose pages' entries the bundle holds and
-whose agent packs ``evo_agents.plugins.agent_packs`` reads. The
-signature is never inside the bundle: it signs the bundle's bytes and travels beside them
-(``evo_agents.plugins.signing``).
-
-Standard library only.
-"""
+"""Plugin bundles: a plugin directory as a deterministic tar.gz (``pack``), and the checks a bundle passes before
+anyone trusts what it says (``read_bundle``)."""
 
 from __future__ import annotations
 
@@ -37,18 +18,18 @@ from pathlib import Path, PurePosixPath
 from evo_agents.plugins import agent_packs
 from evo_agents.plugins.manifest import MANIFEST_FILE, Manifest, ManifestError, read_manifest
 
-KIND = "plugin-bundle"  # the blob kind of a bundle in the hub's blob store
+KIND = "plugin-bundle"
 MiB = 1024 * 1024
-MAX_BUNDLE = 32 * MiB  # bytes of the tar.gz; the hub's KIND_LIMITS["plugin-bundle"]
-MAX_UNPACKED = 128 * MiB  # bytes of all files together
+MAX_BUNDLE = 32 * MiB
+MAX_UNPACKED = 128 * MiB
 MAX_FILES = 10_000
-MAX_PATH = 1024  # bytes of UTF-8 in one path
-MAX_PART = 255  # bytes in one part of a path
+MAX_PATH = 1024
+MAX_PART = 255
 SKIPPED_NAMES = frozenset({".git", "__pycache__", ".DS_Store"})
 SKIPPED_SUFFIXES = (".pyc",)
 FILE_MODE = 0o644
 EXEC_MODE = 0o755
-TAR_OVERHEAD = 16 * MiB  # headers and padding read on top of the files themselves
+TAR_OVERHEAD = 16 * MiB
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
@@ -115,7 +96,6 @@ def path_problem(path: str) -> str | None:
 
 
 def _check_paths(files: list[str], directories: Iterable[str] = ()) -> None:
-    """BundleError when two entries share a path ignoring case, or an entry is inside a file."""
     seen: dict[str, str] = {}
     paths = [*files, *directories]
     for path in paths:
@@ -151,9 +131,6 @@ def _manifest_of(files: Iterable[Entry]) -> Manifest:
     return manifest
 
 
-# Packing
-
-
 def _walk(root: Path, base: str = "") -> Iterable[tuple[str, os.DirEntry]]:
     with os.scandir(root) as found:
         entries = sorted(found, key=lambda entry: entry.name)
@@ -168,7 +145,6 @@ def _walk(root: Path, base: str = "") -> Iterable[tuple[str, os.DirEntry]]:
 
 
 def _read_file(where: Path, left: int) -> tuple[bytes, bool]:
-    """At most ``left`` + 1 bytes of the regular file ``where``, and whether it is executable."""
     fd = os.open(where, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     with os.fdopen(fd, "rb") as handle:
         info = os.fstat(handle.fileno())
@@ -244,12 +220,7 @@ def compress(files: Iterable[Entry]) -> bytes:
     return buffer.getvalue()
 
 
-# Reading
-
-
 class _Bounded(io.RawIOBase):
-    """Reads ``source`` and raises BundleError once more than ``limit`` bytes came out of it."""
-
     def __init__(self, source, limit: int):
         self.source, self.left = source, limit
 

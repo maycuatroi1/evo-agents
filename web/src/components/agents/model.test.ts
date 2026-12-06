@@ -81,7 +81,7 @@ describe("what the form sends", () => {
 
   it("edits only what changed, against the version the form opened on", () => {
     const current = agent();
-    expect(editBody(draftOf(current), current)).toBeNull(); // the stored trailing line break is no change
+    expect(editBody(draftOf(current), current)).toBeNull();
     const draft = draftOf(current);
     draft.name = "Code reviewer";
     draft.permissions.tool = { mode: "allowlist", allow: ["read", "bash"] };

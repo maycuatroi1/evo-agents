@@ -35,7 +35,6 @@ const CONTEXT: BridgeContext = {
 
 type TestHost = Host & { calls: string[]; grant: string[]; reads: number };
 
-/** A host whose hub records each call, granting the plugin `grant`, which a test changes as a project would. */
 function host(): TestHost {
   const calls: string[] = [];
   const record =
@@ -70,7 +69,6 @@ function host(): TestHost {
   return page;
 }
 
-/** `request` answered for a page whose plugin the project grants `grant` now. */
 function ask(page: TestHost, request: BridgeRequest, grant: string[]): Promise<unknown> {
   page.grant = grant;
   return answer(request, page);
@@ -124,12 +122,10 @@ describe("bridge evo-plugin/1", () => {
     const page = host();
     expect(await ask(page, request("runs.list"), ["runs:read"])).toEqual({ runs: [], total: 0 });
     expect(page.reads).toBe(1);
-    // the project disabled the plugin, or an upgrade asked for less, while the page stayed open
     const error = await refusal(ask(page, request("runs.get", { id: 3 }), []));
     expect(error.code).toBe("not_granted");
     expect(page.reads).toBe(2);
-    expect(page.calls).toEqual(['runs [{"limit":20,"offset":0}]']); // the refused call never reached the hub
-    // what every page has asks for no grant
+    expect(page.calls).toEqual(['runs [{"limit":20,"offset":0}]']);
     await ask(page, request("context"), []);
     await ask(page, request("resize", { height: 300 }), []);
     await ask(page, request("route", { path: "hello" }), []);
@@ -175,7 +171,7 @@ describe("bridge evo-plugin/1", () => {
       bodies.push(call.body);
       return { status: 201, body: { name: "receipt.png" } };
     };
-    const file = new Blob([new Uint8Array(5 * 1024 * 1024)], { type: "image/png" }); // a 5 MB screenshot
+    const file = new Blob([new Uint8Array(5 * 1024 * 1024)], { type: "image/png" });
     const params = { method: "POST", path: "receipts", body: file };
     const read = readRequest({ bridge: BRIDGE, id: 1, method: "route", params });
     expect(read).toEqual({ id: 1, method: "route", params });
@@ -239,14 +235,14 @@ describe("bridge evo-plugin/1", () => {
     expect(page.navigate).toHaveBeenNthCalledWith(3, "/p/northwind/x/sample/board?tab=open");
     expect(page.reads).toBe(0);
     const refused = [
-      "/p/demo", // not under the project's pages
+      "/p/demo",
       "/p/northwind",
-      "/p/", // no project
+      "/p/",
       "/p//runs",
-      "/p/Northwind/runs", // not a project's name
+      "/p/Northwind/runs",
       "/p/-demo/runs",
       "/p/de%6do/runs",
-      "/p/demo/%2e%2e/lumen", // leaves the project's pages once normalised
+      "/p/demo/%2e%2e/lumen",
       "/p/demo/../../admin",
       "/p/%2e%2e/admin",
       "/admin",

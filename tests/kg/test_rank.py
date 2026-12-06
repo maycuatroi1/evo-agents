@@ -39,8 +39,6 @@ ROWS = [
 
 
 class Reverse:
-    """A model that scores the nodes in the reverse of locate's placed order."""
-
     def __init__(self):
         self.seen = []
 
@@ -59,12 +57,12 @@ def test_features_are_numbers_one_row_per_file_in_order():
     col = {name: i for i, name in enumerate(rank.FEATURES)}
     by_path = {key: rows[k] for k, (_, key, _) in enumerate(ranked)}
     assert by_path["pkg/a.py"][col["anchor_max"]] == 1.0 and by_path["pkg/a.py"][col["anchor_hops"]] == 0.0
-    assert by_path["pkg/b.py"][col["anchor_hops"]] == 1.0  # one call from the named symbol
+    assert by_path["pkg/b.py"][col["anchor_hops"]] == 1.0
     assert by_path["pkg/b.py"][col["exp_calls"]] > 0 and by_path["pkg/a.py"][col["exp_calls"]] == 0
     assert by_path["tests/test_b.py"][col["is_test"]] == 1.0 and by_path["docs/guide.md"][col["is_doc"]] == 1.0
     assert by_path["pkg/a.py"][col["n_nodes"]] == 2.0 and by_path["pkg/a.py"][col["same_dir"]] == 1.0
-    assert by_path["pkg/a.py"][col["sym_cover"]] > 0  # load_config is two of the query's words
-    assert math.isnan(by_path["pkg/a.py"][col["cosine"]])  # no embedding asked: missing, not zero
+    assert by_path["pkg/a.py"][col["sym_cover"]] > 0
+    assert math.isnan(by_path["pkg/a.py"][col["cosine"]])
     assert [r[col["loc_rank"]] for r in rows] == [float(k) for k in range(len(rows))]
 
 
@@ -82,7 +80,7 @@ def test_node_rows_describe_each_node_with_its_files_features_then_its_own():
     assert by_id["s:pkg/a.py::other"][col["node_rank"]] == 1.0 and first[col["node_rank"]] == 0.0
     assert first[col["node_in_file"]] == 1.0 > by_id["s:pkg/a.py::other"][col["node_in_file"]]
     assert by_id["f:docs/guide.md"][col["node_whole"]] == 1.0
-    assert math.isnan(by_id["f:docs/guide.md"][col["node_lines"]])  # no graph to read the file's length from
+    assert math.isnan(by_id["f:docs/guide.md"][col["node_lines"]])
     placed = locate.place(ranked)
     assert [i for _, i in sorted((r[col["placed"]], i) for i, r in by_id.items())] == placed
 
@@ -122,7 +120,6 @@ def test_the_shipped_model_is_small_scores_these_features_and_holds_no_words():
     names = re.search(r"^feature_names=(.*)$", text, re.M)[1].split()
     assert tuple(names) == rank.FEATURES
     words = set(re.findall(r"[A-Za-z_][A-Za-z_0-9]*", text)) - set(rank.FEATURES)
-    # LightGBM's own keys and values only: no path, name or word of a repo the model learned from
     allowed = re.compile(
         r"^(tree|version|v\d+|num_class|num_tree_per_iteration|label_index|max_feature_idx|objective|lambdarank|"
         r"feature_names|feature_infos|tree_sizes|Tree|num_leaves|num_cat|split_feature|split_gain|threshold|"
@@ -171,7 +168,7 @@ def test_kg_search_orders_results_by_the_model_only_when_the_setting_is_on(tmp_p
     monkeypatch.setattr(rank, "load", lambda path: rank.Ranker(model, "test"))
 
     def ids_of(on):
-        session = hub_session(project, "agent")  # the hub's engine, over the snapshot of the build
+        session = hub_session(project, "agent")
         session.rank = on
         found = session.call("kg_search", {"query": "parse_config load_config", "limit": 10})["structuredContent"]
         return [r["id"] for r in found["results"]]
@@ -197,9 +194,6 @@ def test_the_files_a_task_holds_are_the_live_file_nodes_of_its_graph(tmp_path, k
     assert {"app/parser.py", "app/loader.py"} <= rank_train._held(Lay(), None)
 
 
-# -- training ----------------------------------------------------------------------------------------------------------
-
-
 def test_a_commit_is_a_label_unless_a_bot_made_it_or_it_says_little_or_sweeps():
     held = {"pkg/a.py", "pkg/b.py", "pkg/c.py"}
     good = {
@@ -213,7 +207,7 @@ def test_a_commit_is_a_label_unless_a_bot_made_it_or_it_says_little_or_sweeps():
     assert rank_train.commit_label({**good, "message": "fix"}, held, 4, 3) is None
     sweep = {**good, "files": ["pkg/a.py", "pkg/b.py", "pkg/c.py", "pkg/d.py"]}
     assert rank_train.commit_label(sweep, held, 4, 3) is None
-    assert rank_train.commit_label({**good, "files": ["pkg/new.py"]}, held, 4, 3) is None  # not in the graph
+    assert rank_train.commit_label({**good, "files": ["pkg/new.py"]}, held, 4, 3) is None
 
 
 def test_folds_keep_a_repo_on_one_side_and_training_reads_only_tune_repos(monkeypatch):
@@ -228,7 +222,7 @@ def test_folds_keep_a_repo_on_one_side_and_training_reads_only_tune_repos(monkey
 
 def test_click_labels_weigh_a_click_by_the_inverse_propensity_of_its_rank(tmp_path):
     rows = []
-    for i in range(40):  # enough labels for the cascade estimate: clicks at rank 1 mostly, at rank 3 sometimes
+    for i in range(40):
         click_rank = 3 if i % 4 == 0 else 1
         rows.append(
             {
@@ -287,10 +281,10 @@ def test_a_nodes_grade_rises_with_the_share_of_its_lines_that_answer():
     label = Label("bench", "s", "o/r", "q", frozenset({"a.py"}), lines=(("a.py", 10, 19),))
     answer = {"a.py": set(range(10, 20))}
     assert rank_train.grade("b.py", 10, 19, label, answer) == 0
-    assert rank_train.grade("a.py", 30, 40, label, answer) == 1  # the file, not its lines
+    assert rank_train.grade("a.py", 30, 40, label, answer) == 1
     assert rank_train.grade("a.py", 10, 19, label, answer) == 5
-    assert rank_train.grade("a.py", 1, 200, label, answer) == 2  # a twentieth of it
-    assert rank_train.grade("a.py", 1, 100, label, answer) == 3  # a tenth
+    assert rank_train.grade("a.py", 1, 200, label, answer) == 2
+    assert rank_train.grade("a.py", 1, 100, label, answer) == 3
     assert rank_train.grade("a.py", None, None, label, answer) == 1
     no_lines = Label("plan", "p", "p", "q", frozenset({"a.py"}))
     assert rank_train.grade("a.py", 10, 19, no_lines, {}) == 1

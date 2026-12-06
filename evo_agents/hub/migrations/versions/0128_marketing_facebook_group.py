@@ -1,16 +1,5 @@
 """The channel facebook_group of the core plugin marketing: a post for a Facebook group is a draft a member shares by
-hand, never a post a machine makes (plan autonomous-oss-growth, step 20, and its non-goal on Facebook groups).
-
-Revision ID: 0128
-Revises: 0127
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.tables_marketing`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-marketing_channels takes the channel facebook_group, for a member's personal account only and in draft_only mode
-always. Going back deletes the facebook_group accounts (their posts go with them) and takes the check of 0125 again.
-"""
+hand, never a post a machine makes."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -31,7 +20,7 @@ OLD_CHANNELS = (
     "facebook_profile",
     "tiktok",
 )
-NEW_CHANNELS = (*OLD_CHANNELS, "facebook_group")  # evo_agents.hub.tables_marketing.CHANNELS
+NEW_CHANNELS = (*OLD_CHANNELS, "facebook_group")
 ACCOUNT_KINDS = ("project", "personal")
 MODES = ("autonomous", "draft_only")
 ADAPTERS = ("api", "browser")

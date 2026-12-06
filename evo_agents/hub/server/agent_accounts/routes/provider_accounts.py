@@ -55,7 +55,7 @@ async def put_agent_provider_account(
     written = await service.put(request, user, project, handle, name, body)
     log.info("agent provider account written", extra={"project": project, "handle": handle, "created": written.created})
     response.headers.update(NO_STORE)
-    gateway_sync.poke(request.app)  # the gateway follows the write
+    gateway_sync.poke(request.app)
     return written
 
 
@@ -73,7 +73,7 @@ async def change_agent_provider_account(
     found, named = await service.change(request, user, project, handle, name, body)
     log.info("agent provider account changed", extra={"project": project, "handle": handle, "fields": named})
     response.headers.update(NO_STORE)
-    gateway_sync.poke(request.app)  # the gateway follows the write
+    gateway_sync.poke(request.app)
     return found
 
 
@@ -84,7 +84,7 @@ async def delete_agent_provider_account(
     """Delete the agent's provider account ``name``: its key and bindings go, its leases are revoked."""
     await service.delete(request, user, project, handle, name)
     log.info("agent provider account deleted", extra={"project": project, "handle": handle})
-    gateway_sync.poke(request.app)  # the gateway follows the write
+    gateway_sync.poke(request.app)
     return Response(status_code=204)
 
 

@@ -1,10 +1,3 @@
-"""Answer rules of a project (step 2 of plan decisions-without-owner-waits, a4): a person answers a decision with
-``as_rule`` once, and the hub answers each later decision that asks the same thing with it, ``answered_via`` rule and
-the rule's number, while a question that only shares a word or a name with it still asks its person. The replay set
-is twenty rewordings of one scope question (a use case whose repo is outside the project) and five unrelated
-questions: at most three of the twenty need a person, and the rule answers none of the five. A rule's answer is
-reversed as the autopilot's is; ``evo-agents hub decision rules`` lists the rules and ``--drop ID`` drops one."""
-
 import pytest
 
 from tests.hub import pg
@@ -30,7 +23,7 @@ from tests.hub.test_run_access import command, saved_login, through, token_of
 from tests.hub.test_runs import OWNER, PROJECT
 
 OPTIONS = [{"key": "skip", "label": "Leave it out"}, {"key": "build", "label": "Build it"}]
-SAME_LABELS = [{"key": "out", "label": "Leave it out"}, {"key": "in", "label": "Build it"}]  # other keys, same labels
+SAME_LABELS = [{"key": "out", "label": "Leave it out"}, {"key": "in", "label": "Build it"}]
 
 SCOPE = [
     "Use case UC-ORD-7 is built in northwind-mobile, which is not a repo of project lumen. Should I build it here?",
@@ -70,13 +63,10 @@ def scoped(client, worker: dict, run_id: int, question: str, options=OPTIONS) ->
 
 
 def needs_a_person(found: dict) -> bool:
-    """Whether a person answers decision ``found``: neither a rule answered it nor is it merged into another."""
     return found["answered_via"] != "rule" and found["merged_into"] is None
 
 
 def ruled(client, hub, tmp_path) -> tuple[dict, int, dict, int]:  # noqa: F811
-    """A running author run whose first scope question its owner answered skip as a rule: (worker, run id, that
-    decision, the rule's id)."""
     worker, run_id = running(client, hub, tmp_path)
     first = scoped(client, worker, run_id, SCOPE[0])
     found = answered(client, hub["owner"], first["id"], option="skip", text=WHY, as_rule=True)
@@ -101,12 +91,10 @@ def test_rule_answers_reworded_questions_and_spares_unrelated_ones(client, hub, 
             assert found["answer_option"] in ("skip", "out"), "the option of the rule's key, else of its label"
             assert f"rule #{rule_id}" in found["answer_text"] and WHY in found["answer_text"]
 
-    # the unrelated questions, asked after, still each ask the person
     for question in UNRELATED:
         found = scoped(client, worker, run_id, question)
         assert (found["state"], found["answered_via"], found["rule_id"]) == ("open", None, None), question
 
-    # what a rule answered stands in the run's inbox, and its person is told how to reverse it and drop the rule
     by_rule = next(found for found in later if found["answered_via"] == "rule")
     texts = {message["decision_id"]: message["text"] for message in inbox(client, worker, run_id)}
     assert f"rule #{rule_id}" in texts[by_rule["id"]]
@@ -114,7 +102,6 @@ def test_rule_answers_reworded_questions_and_spares_unrelated_ones(client, hub, 
     assert notice.startswith(f"Rule #{rule_id} answered decision #{by_rule['id']} in your place")
     assert audits(hub_db, "decision.answer")[-1].endswith(f"by=rule rule:{rule_id}")
 
-    # a rule's answer is reversed as the autopilot's is
     response = reverse(client, hub["owner"], by_rule["id"], option="build", text="This one we build.")
     assert response.status_code == 200, response.text
     reversed_ = response.json()
@@ -122,7 +109,6 @@ def test_rule_answers_reworded_questions_and_spares_unrelated_ones(client, hub, 
     assert reversed_["reversed_at"] is not None
     assert reverse(client, hub["owner"], by_rule["id"], option="skip").status_code == 409
 
-    # no rule from an answer no rule may give: a credential request
     credential = asks(
         client,
         worker,
@@ -162,7 +148,6 @@ def test_rules_list_and_drop(client, hub, hub_db, tmp_path, monkeypatch, capsys)
         1,
     )
 
-    # only who set it, or an admin of the project, drops it
     url = f"/v1/projects/{PROJECT}/decision-rules/{rule_id}"
     assert client.delete(url, headers=hub["other"]).status_code == 403
     assert client.delete(f"/v1/projects/{PROJECT}/decision-rules/999999", headers=hub["owner"]).status_code == 404
@@ -171,7 +156,6 @@ def test_rules_list_and_drop(client, hub, hub_db, tmp_path, monkeypatch, capsys)
     assert dropped.out.startswith(f"Dropped rule #{rule_id}: it answers no later scope decision.")
     assert audits(hub_db, "decision.rule_drop") == [f"{PROJECT} rule:{rule_id}"]
 
-    # dropped, it answers no later question, and the list shows it only when asked to
     again = scoped(client, worker, run_id, SCOPE[2])
     assert (again["state"], again["answered_via"], again["rule_id"]) == ("open", None, None)
     empty = command(monkeypatch, capsys, {}, "hub", "decision", "rules", *where, "--json")
@@ -179,7 +163,6 @@ def test_rules_list_and_drop(client, hub, hub_db, tmp_path, monkeypatch, capsys)
     shown = client.get(f"/v1/projects/{PROJECT}/decision-rules", params={"dropped": True}, headers=hub["owner"])
     (gone,) = shown.json()["rules"]
     assert gone["dropped_at"] is not None and gone["dropped_by"] == OWNER
-    # what the rule answered stays answered: dropping a rule reverses nothing
     assert decision(client, hub["owner"], by_rule["id"])["answered_via"] == "rule"
     d = tables.decisions
     assert sql(hub_db, select(d.c.rule_id).where(d.c.id == by_rule["id"])) == [(rule_id,)]

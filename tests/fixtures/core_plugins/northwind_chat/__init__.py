@@ -1,16 +1,10 @@
 """northwind-chat, the sample core plugin outside evo_agents: a two-way channel of the chat service Northwind Chat
 (``tests/plugins/fake_northwind.py`` stands in for it), written against the API of core plugins alone
-(``evo_agents.hub.server.core_plugin_api``), as a plugin of another repository would be.
-
-Its entry point names ``manifest``, which asks for the version of the API it was written for: a hub that serves
-another leaves the plugin out with that reason. ``server`` holds its channel, its routes and its events, and the bridge
-of a group of Northwind Chat to a group chat of the hub (API 1.5); its agent type helpdesk answers the questions a chat
-user asks with ``/ask``.
-"""
+(``evo_agents.hub.server.core_plugin_api``), as a plugin of another repository would be."""
 
 from evo_agents.hub.server import core_plugin_api as hub
 
-API = (1, 8)  # the version of the API this plugin is written for
+API = (1, 8)
 SERVER = "northwind_chat.server"
 KIND = "northwind"
 
@@ -70,6 +64,5 @@ MANIFEST = {
 
 
 def manifest() -> dict:
-    """The manifest, once this hub serves the version of the API the plugin is written for."""
     hub.require(*API)
     return MANIFEST

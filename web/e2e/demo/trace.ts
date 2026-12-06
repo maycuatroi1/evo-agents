@@ -4,13 +4,6 @@ import type { WorkerEvent } from "../support/runs";
 
 import { ago } from "./story";
 
-/**
- * What the agents of the demo's runs did, as their workers send it (ACP events with the times they happened). Tomás's
- * run is the one the README shows: its test run printed more than the spool hook keeps in the agent's context, so the
- * agent got the start and the end around the hook's note, and the whole log stayed in a file on Tomás's machine.
- */
-
-/** A tool call id as Claude Code makes them, the same for the same `seed` on every run of the demo. */
 function toolId(seed: string): string {
   const digest = createHash("sha256").update(seed).digest("base64").replace(/[+/=]/g, "");
   return `toolu_01${digest.slice(0, 22)}`;
@@ -35,7 +28,6 @@ const edit = (file: string, before: string, after: string): Tool => ({
 });
 const grep = (pattern: string, path: string): Tool => ({ title: "Grep", kind: "search", input: { pattern, path } });
 
-/** A call started `minutes` ago; with `output`, it ended `took` minutes later with that output; else it still runs. */
 function call(seed: string, minutes: number, tool: Tool, output?: string, took = 0.05): WorkerEvent[] {
   const id = toolId(seed);
   const started: WorkerEvent = {
@@ -54,10 +46,7 @@ function call(seed: string, minutes: number, tool: Tool, output?: string, took =
   ];
 }
 
-// Tomás's run: step 2 of Checkout v2, the saved carts endpoints in larkspur-api.
-
 export const TOMAS_SESSION = "b4c1e7d2-5a3f-4e6b-9c8d-2f1a0e3b7c64";
-/** The call whose output the spool hook cut: the README's image opens it. */
 export const SPOOLED_CALL = toolId("tomas-pytest-all");
 const SPOOL_FILE = `/Users/tomas/.evo/tool-output/${TOMAS_SESSION}/${SPOOLED_CALL}.txt`;
 
@@ -72,7 +61,6 @@ const TEST_FILES: [string, string[], number][] = [
   ["tests/test_migrations.py", ["test_upgrade", "test_downgrade"], 4],
 ];
 
-/** `uv run pytest -v` on larkspur-api: 318 tests, two warnings. */
 function pytestLog(): string {
   const ids: string[] = [];
   for (const [file, names, cases] of TEST_FILES) {
@@ -103,7 +91,6 @@ function pytestLog(): string {
   ].join("\n");
 }
 
-/** What the agent got of the log: its start and end around the hook's note (evo_agents.hub.spool.excerpt). */
 function spooled(text: string): string {
   const note =
     `[evo-hub: this output has ${text.length.toLocaleString("en-US")} characters and only its start and end are shown here; all of it ` +
@@ -184,8 +171,6 @@ export function tomasTrace(): WorkerEvent[] {
   ];
 }
 
-// Priya's run: step 3 of Checkout v2, payment retries in larkspur-worker.
-
 export function priyaTrace(): WorkerEvent[] {
   return [
     message(17.6, "Step 3: retry a declined card three times over 24 hours before the order fails. Reading `worker/payments.py`."),
@@ -203,8 +188,6 @@ export function priyaTrace(): WorkerEvent[] {
   ];
 }
 
-// Maya's run: step 4 of Checkout v2, the checkout page in larkspur-web.
-
 export function mayaTrace(): WorkerEvent[] {
   return [
     message(10.6, "Step 4: the checkout page lists saved carts above the current one. Reading the page first."),
@@ -218,8 +201,6 @@ export function mayaTrace(): WorkerEvent[] {
     ...call("maya-vitest", 1.4, bash("pnpm vitest run src/checkout", "Run the checkout tests"), " ✓ src/checkout/SavedCarts.test.tsx (9 tests) 212ms\n ✓ src/checkout/CheckoutPage.test.tsx (8 tests) 340ms\n\n Test Files  2 passed (2)\n      Tests  17 passed (17)", 0.2),
   ];
 }
-
-// The plan run: Product search on Postgres full-text, on Maya's machine. Before the notice, after it, and before its ask.
 
 export function planRunTrace(): { merged: WorkerEvent[]; checkpoint: WorkerEvent[] } {
   return {

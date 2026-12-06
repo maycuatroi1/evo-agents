@@ -33,7 +33,6 @@ type Dialogs = { unit: UnitTarget | null; seat: SeatTarget | null; ceiling: Ceil
 type Open = { unit: boolean; seat: boolean; ceiling: boolean; confirm: boolean; stop: boolean };
 const CLOSED: Open = { unit: false, seat: false, ceiling: false, confirm: false, stop: false };
 
-/** Ends a seat or archives a unit, after asking; the failure stays in the confirmation. */
 function Confirm({ action, open, onOpenChange }: { action: OrgAction | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("org.confirm");
   const write = useOrgWrite();
@@ -73,7 +72,6 @@ function Confirm({ action, open, onOpenChange }: { action: OrgAction | null; ope
   );
 }
 
-/** The people with a grant who hold no seat outside the root, each with a way to place them; a hub admin's list. */
 function Unplaced({ people, onPlace }: { people: OrgUser[]; onPlace: (login: string) => void }) {
   const t = useTranslations("org.unplaced");
   return (
@@ -157,11 +155,6 @@ function OrgChartView({ chart, all, act }: { chart: OrgChart; all: boolean; act:
   );
 }
 
-/**
- * The org chart: every unit from the root down with its seats, the level each one works at and from where, and each
- * person's runs at work over the projects the viewer may see. A hub admin or a unit's lead changes it from the rows'
- * menus; the hub decides each write and its reason shows in the dialog when it refuses.
- */
 export function OrgPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("org");
   const state = useHubQuery(orgQuery(browserApi), initialError);

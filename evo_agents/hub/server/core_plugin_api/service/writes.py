@@ -1,7 +1,4 @@
-"""What a core plugin writes to the hub's own data (API 1.3): an event of its own on a project's stream, a value of a
-project's signal, a join link of a project, a build of a project's knowledge graph, and notices of its own kinds; since
-1.11 the operations event ``work.stuck`` of work it keeps that waits on nobody the hub knows of. Each write takes the
-caller's connection and happens in its transaction. Private to ``core_plugin_api``."""
+"""What a core plugin writes to the hub's own data (API 1.3, ``work.stuck`` 1.11), in the caller's transaction."""
 
 from __future__ import annotations
 
@@ -35,15 +32,12 @@ from evo_agents.hub.server.ops.repository import events as ops_events
 from evo_agents.hub.server.security import hash_token
 from evo_agents.hub.server.signals.models import SignalIn
 
-SIGNAL_DAYS = 90  # how long a value pushed stays, as the plugins of evo-agents keep theirs
+SIGNAL_DAYS = 90
 MAX_INVITE_DAYS = 30
 MAX_NOTICE_USERS = 500
 NO_ADMIN = "project {project} has no admin to own the ingest key {key}, so the plugin pushes no signal there"
 KEY_REVOKED = "an admin of project {project} revoked the ingest key {key} and made no other: the plugin pushes none"
 NOT_A_KIND = "{kind!r} is not a notice kind plugin {plugin} contributes ({kinds})"
-
-
-# Events
 
 
 async def emit_event(conn: AsyncConnection, plugin: Plugin, project: str, name: str, payload: dict) -> int:
@@ -87,9 +81,6 @@ async def report_stuck(
     )
 
 
-# Signals
-
-
 async def plugin_pusher(conn: AsyncConnection, plugin: Plugin, project: str, project_id: int) -> signals.Pusher:
     """The pusher of the ingest key named after the plugin, made on first use with a token nobody reads, owned by the
     project's first admin."""
@@ -102,7 +93,7 @@ async def plugin_pusher(conn: AsyncConnection, plugin: Plugin, project: str, pro
         owner = await first_admin(conn, project_id)
         if owner is None:
             raise Refused(409, NO_ADMIN.format(project=project, key=plugin.id))
-        token = signals.new_ingest_token()  # nobody reads it: the plugin writes in this process
+        token = signals.new_ingest_token()
         level = rules.default_label.get("level")
         live = await add_ingest_key(conn, project_id, plugin.id, level, signals.hash_token(token), owner)
     return signals.Pusher(project_id, rules, "ingest", live.id, plugin.id, live.max_level)
@@ -138,9 +129,6 @@ async def push_signal(
             raise Refused(exc.status, exc.message) from None
     refused = done.rejected[0]["reason"] if done.rejected else None
     return SignalPushed(done.accepted == 1, done.duplicates == 1, refused)
-
-
-# Invites
 
 
 def _url(config: HubConfig | None, token: str) -> str | None:
@@ -189,17 +177,11 @@ async def create_invite(
     return Invite(made.id, token, _url(config, token), made.expires_at)
 
 
-# The knowledge graph
-
-
 async def queue_kg_build(conn: AsyncConnection, plugin: Plugin, project: str) -> None:
     """Queue a build of ``project``'s knowledge graph in the caller's transaction, joining one that waits, when the
     project has a knowledge config: what a plugin calls once the data its kg source gives changed."""
     project_id = await enabled_project(conn, plugin, project)
     await queue_if_configured(JobQueue.in_transaction(), conn, project_id, project)
-
-
-# Notices
 
 
 async def notify(

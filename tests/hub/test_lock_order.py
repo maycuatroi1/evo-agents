@@ -1,9 +1,3 @@
-"""Heartbeats, records of spend and new runs never deadlock: the deadlocks the hub's log showed (``UPDATE runs SET
-spend_at``, the lease extend of a heartbeat, ``INSERT INTO runs``, waiting on a tuple of ``workers`` or of ``runs``),
-replayed with two transactions at once on the statements the hub runs. Every path locks ``workers`` before ``runs``,
-runs in the order of their ids, FOR NO KEY UPDATE (which an INSERT that points at the row does not wait for), and a
-record of spend holds one run at a time."""
-
 import asyncio
 from datetime import timedelta
 
@@ -36,8 +30,6 @@ WAITING = (
 
 @pytest.fixture
 def held(client, hub, hub_db):  # noqa: F811
-    """A worker of two slots running steps 2 and 4 (in this order of ids), and step 5's run, pinned to the worker and
-    cancelled, whose next attempt a retry would insert: (worker, its token id, [first, second], cancelled)."""
     worker = add_worker(client, hub["owner"], "lock-mac", slots=2)
     first, second = (run["id"] for run in dispatched(client, hub["owner"], [2, 4]))
     for run_id, session in (
@@ -56,7 +48,6 @@ async def _engine(db):
 
 
 async def _until_one_waits(engine) -> None:
-    """Until a transaction of this database waits on a lock, for at most 10 seconds."""
     for _ in range(200):
         async with engine.connect() as conn:
             if (await conn.execute(WAITING)).scalar_one():
@@ -66,12 +57,10 @@ async def _until_one_waits(engine) -> None:
 
 
 async def _timeouts(conn) -> None:
-    # a lock never granted fails the test, not hangs it
     await conn.execute(select(func.set_config("lock_timeout", "20s", True)))
 
 
 async def _heartbeat(engine, token_id: int, run_ids: list[int]) -> list[int]:
-    """What a heartbeat locks, in its order: the worker's row (``worker_of`` and its health), then its runs' leases."""
     user = Principal(user_id=0, login="lock-mac", admin=False, token_id=token_id, kind="WORKER", token_hash="")
     async with engine.begin() as conn:
         await _timeouts(conn)
@@ -86,8 +75,6 @@ def test_a_retry_inserted_by_a_holder_of_a_run_does_not_deadlock_with_the_heartb
     client,
     hub_db,  # noqa: F811
 ):
-    """INSERT INTO runs, waiting on a tuple of ``workers``: a transaction that holds run ``first`` (a state report)
-    inserts a run pinned to the worker while the worker's heartbeat, its row locked, waits on ``first``."""
     worker, (first, second), cancelled = held
 
     async def go():
@@ -100,7 +87,7 @@ def test_a_retry_inserted_by_a_holder_of_a_run_does_not_deadlock_with_the_heartb
                     await _timeouts(conn)
                     await reports._reported_run(conn, first, worker["id"])
                     holds.set()
-                    await _until_one_waits(engine)  # the heartbeat, on ``first``
+                    await _until_one_waits(engine)
                     return (await conn.execute(next_attempt(cancelled))).scalar_one()
 
             async def heartbeat():
@@ -125,12 +112,9 @@ def test_a_record_of_spend_holds_one_run_at_a_time_so_a_heartbeat_extends_the_ot
     hub_db,
     monkeypatch,  # noqa: F811
 ):
-    """UPDATE runs SET spend_at against the lease extend: while the record of pending spend is on run ``first``, the
-    heartbeat waits on ``first`` alone, holds no run the record needs next, and ends before the record reaches
-    ``second``."""
     worker, (first, second), _ = held
     for run_id in (first, second):
-        set_run(hub_db, run_id, spend_at=None)  # as a run no record reached yet
+        set_run(hub_db, run_id, spend_at=None)
     record, record_one, order = spend_store.record, spend_store._record_pending, []
 
     async def go():
@@ -141,13 +125,11 @@ def test_a_record_of_spend_holds_one_run_at_a_time_so_a_heartbeat_extends_the_ot
             async def slow_record(conn, run_id):
                 if run_id == first:
                     on_first.set()
-                    await _until_one_waits(engine)  # the heartbeat, on ``first``
+                    await _until_one_waits(engine)
                 order.append(run_id)
                 return await record(conn, run_id)
 
             async def later_record_one(conn, run_id):
-                # Before its transaction locks ``second``, which the heartbeat extends after ``first``: the heartbeat
-                # holds no lock this one needs, and ends while the job holds no run at all.
                 if run_id == second:
                     await asyncio.wait_for(beaten.wait(), 20)
                 return await record_one(conn, run_id)

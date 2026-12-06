@@ -12,7 +12,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def open_session(conn: AsyncConnection, identity_id: int) -> int | None:
-    """The id of a login session of the identity that has not ended, if there is one."""
     r = tables.runs
     query = select(r.c.id).where(
         r.c.kind == browser_login.KIND,

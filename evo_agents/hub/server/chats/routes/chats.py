@@ -33,9 +33,6 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/v1/chats", tags=["chats"], responses={401: {"model": ErrorBody}})
 
 
-# The chats
-
-
 @router.get("", response_model=list[ChatSummary])
 async def list_chats(request: Request, user: CurrentUser) -> list[ChatSummary]:
     """The chats the caller is in, the latest active first, with the unread messages of others."""
@@ -54,9 +51,6 @@ async def create_chat(request: Request, body: ChatCreate, user: CurrentUser) -> 
 async def show_chat(request: Request, chat_id: ChatId, user: CurrentUser) -> Chat:
     """The chat with its people and agents."""
     return await service.show_chat(request.app.state.engine, user, chat_id)
-
-
-# Messages
 
 
 @router.get("/{chat_id}/messages", response_model=ChatPage, responses=REFUSALS)
@@ -89,9 +83,6 @@ async def retry_turn(request: Request, chat_id: ChatId, run_id: RunId, user: Cur
     return view
 
 
-# Reactions
-
-
 @router.post("/{chat_id}/messages/{message_id}/reactions", response_model=GroupMessage, responses=REFUSALS)
 async def react(
     request: Request, chat_id: ChatId, message_id: MessageId, body: ChatReactionIn, user: CurrentUser
@@ -110,9 +101,6 @@ async def unreact(
 ) -> GroupMessage:
     """Take the caller's emoji off a message; nothing changes when it is not there."""
     return await service.unreact(request.app.state.engine, user, chat_id, message_id, emoji)
-
-
-# Reading
 
 
 @router.post("/{chat_id}/read", response_model=ChatRead, responses=REFUSALS)

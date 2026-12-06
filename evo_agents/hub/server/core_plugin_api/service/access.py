@@ -19,7 +19,7 @@ from evo_agents.hub.server.core_plugin_api.service.handles import (
 from evo_agents.hub.server.project_registry.service import access as projects
 from evo_agents.hub.server.security import MACHINE, Principal, holds
 
-ROLES: tuple[str, ...] = access.ROLES  # each role may do what the ones before it may
+ROLES: tuple[str, ...] = access.ROLES
 NEEDS_ROLE = "{login} is {held} of project {project}: this needs {needed}"
 
 

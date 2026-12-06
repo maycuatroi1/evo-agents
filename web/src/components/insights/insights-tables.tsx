@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 import type { InsightFormat } from "./format";
 import type { DayRow, Figures } from "./model";
 
-/** The four charts of the page; each has a table with the same figures. */
 export type InsightChart = "outcomes" | "failure" | "duration" | "tokens";
 
 type Column = {
@@ -17,7 +16,6 @@ type Column = {
   cell: (figures: Figures) => ReactNode;
 };
 
-/** A value the API has none for: a failure rate or a duration of a day without the runs it needs. */
 function Missing() {
   const t = useTranslations("insights");
   return <span className="text-fg-subtle">{t("none")}</span>;
@@ -59,12 +57,6 @@ function useColumns(chart: InsightChart, format: InsightFormat): Column[] {
 
 const CELL = "h-9 px-3 text-right whitespace-nowrap tabular-nums first:pl-4 last:pr-4";
 
-/**
- * The figures of one chart as a table: a row per UTC day, the newest first, and the whole range in the foot. The
- * chart's twin for screen readers (`visible` false: in the document, out of sight) and the table a person switches to
- * from the card. Shown, it scrolls inside its own focusable region, its head kept in view, so 90 days never stretch the
- * page nor push it sideways.
- */
 export function InsightTable({
   chart,
   title,
@@ -79,7 +71,6 @@ export function InsightTable({
   rows: readonly DayRow[];
   total: Figures;
   format: InsightFormat;
-  /** The range in words, "Sep 8 to Oct 7". */
   span: { first: string; last: string };
   visible: boolean;
 }) {

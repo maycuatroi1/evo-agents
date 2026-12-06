@@ -8,9 +8,6 @@ from collections.abc import Iterable, Iterator
 
 
 def sse_messages(lines: Iterable[bytes | str]) -> Iterator[tuple[str, str, str | None]]:
-    """``(event, data, id)`` of each message in the lines of a text/event-stream, read as the SSE standard says:
-    comments skipped, ``data`` lines joined with newlines, a message without data dropped, and ``event`` 'message'
-    when the message names none. ``id`` is the last id the stream set. ``retry`` and unknown fields are ignored."""
     event, data, last_id = "", [], None
     for raw in lines:
         text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw

@@ -44,9 +44,6 @@ def _ref(graph: BuiltGraph, latest: BuiltGraph) -> GraphRef:
 
 
 async def read_graph(state, user, project: str, reader, branch: str = ""):
-    """``reader(session)`` over the project's latest successful build for ``user``, and that build; (None, None)
-    when no build succeeded yet. A ``branch`` reads that draft branch of the graph instead of main
-    (``evo_agents.hub.kg.store.branches``); 404 for one the project lacks. ``state`` is the app's."""
     held = None
     async with UnitOfWork(state.engine) as conn:
         access = await project_access(conn, user, project)
@@ -77,7 +74,6 @@ async def read_graph(state, user, project: str, reader, branch: str = ""):
 
 
 async def read_asked(request, user, project: str, reader):
-    """``read_graph`` for a request: its ``branch`` query parameter names the draft branch to read."""
     branch = (request.query_params.get("branch") or "").strip()
     return await read_graph(request.app.state, user, project, reader, branch)
 
@@ -89,8 +85,6 @@ def no_graph(project: str) -> HTTPException:
 
 
 async def named_scope(engine: AsyncEngine, user, project: str, graph: str | None) -> GraphScope | None:
-    """The scope of the named graph ``graph`` of the project; None for none or ``default``; 404 for a name the
-    project has no graph of."""
     if graph is None or graph == DEFAULT_GRAPH:
         return None
     async with UnitOfWork(engine) as conn:

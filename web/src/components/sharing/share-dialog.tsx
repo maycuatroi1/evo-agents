@@ -36,10 +36,8 @@ import { describedBy, ShareField, TermsWarning } from "./share-fields";
 export type ShareDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** What may be shared, each with the projects it is bound to; the first one, or `initial`, is picked. */
   targets: ShareTarget[];
   initial?: string | null;
-  /** Reloads what lists the shares once the hub answered, whatever it answered. */
   onChanged: () => Promise<unknown>;
 };
 
@@ -49,7 +47,6 @@ const RANGES: Partial<Record<Field, { min: number; max: number }>> = {
   maxRunning: { min: 1, max: MAX_RUNNING },
 };
 
-/** The units a share may name: live ones of the org chart, and the members who hold a live seat, for the suggestions. */
 function useChart(now: number) {
   const chart = useQuery(shareChartQuery(browserApi));
   return useMemo(() => {
@@ -62,11 +59,6 @@ function useChart(now: number) {
   }, [chart.data, chart.isSuccess, now]);
 }
 
-/**
- * The form inside the dialog, mounted each time it opens: what to share, with whom (one member, a unit of the org
- * chart and those below it, or every member), on which of its projects, and its limits, each one optional. A personal
- * subscription token shows the hub's warning first, and Share stays off until its owner ticks the box under it.
- */
 function ShareFormBody({ targets, initial, onChanged, onDone, pending, setPending }: Omit<ShareDialogProps, "open" | "onOpenChange"> & {
   onDone: () => void;
   pending: boolean;
@@ -337,10 +329,6 @@ function ShareFormBody({ targets, initial, onChanged, onDone, pending, setPendin
   );
 }
 
-/**
- * Share one of the visitor's secrets or accounts (POST /v1/secrets/{name}/shares). The dialog cannot be closed while
- * the write runs; the hub's refusal shows inside it, and a share made is a toast.
- */
 export function ShareDialog({ open, onOpenChange, targets, initial = null, onChanged }: ShareDialogProps) {
   const t = useTranslations("sharing.dialog");
   const [pending, setPending] = useState(false);

@@ -6,10 +6,6 @@ import { useTranslations } from "next-intl";
 import type { SystemProblem } from "@/lib/systems";
 import { cn } from "@/lib/utils";
 
-/**
- * What the hub finds wrong with a node, an edge or the whole system: errors first, which a save refuses, then warnings,
- * which it keeps. The hub's own words, in English, as the CLI prints them.
- */
 export function ProblemList({ problems, className }: { problems: readonly SystemProblem[]; className?: string }) {
   const t = useTranslations("systems.designer");
   if (!problems.length) return null;

@@ -1,16 +1,4 @@
-"""The numbers of each trace of an agent system, read from the database for its spread (``docs/hub.md``, Agent systems:
-the spread of traces; ``system_context.trace_row`` and ``distribution``). Read only: nothing here changes the budget,
-the hops, the loop rule or off_design.
-
-``numbers`` reads, for a batch of traces at once: the runs of each trace and of the tree they spawned
-(``spawned_by_run_id``), their cost and deepest hop, as ``system_traces.usage`` counts them for the budget; the asks
-and mentions the budget refused (``refused`` execute_tool spans whose reason starts with
-``system_context.BUDGET_REFUSAL``; an ask refused by the budget whose agent gave ``--reason`` keeps that reason
-instead, so it is not counted); the Orchestrator threads opened on the trace by rule; and the attempts to cross
-each edge: the turns handed over it (``invoke_agent`` spans that are no resume) and the asks and mentions refused on
-it, each off design or not. A refused span is off design when the spec of its revision has no edge for it, since a
-refusal by the budget stores off_design false.
-"""
+"""The numbers of each trace of an agent system, read for its spread."""
 
 from __future__ import annotations
 
@@ -24,7 +12,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def tree_usage(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, tuple[int, float, int | None]]:
-    """{trace: (runs, USD, deepest hop)}, the tree and cost of ``system_traces.usage`` for each trace."""
     s, r, rs = tables.system_spans, tables.runs, tables.run_spend
     seeds = select(s.c.trace_id, s.c.run_id.label("id")).where(
         s.c.trace_id.in_(trace_ids), s.c.name == system_context.INVOKE, s.c.run_id.is_not(None)
@@ -75,7 +62,6 @@ async def _threads(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, dic
 async def _crossings(
     conn: AsyncConnection, trace_ids: list[int]
 ) -> dict[int, list[tuple[str | None, str | None, bool, bool]]]:
-    """{trace: [(from, to, off design as stored, refused)]} of the attempts to cross an edge."""
     s = tables.system_spans
     handed = (s.c.name == system_context.INVOKE) & s.c.from_node.is_not(None) & ~s.c.attributes.has_key(RESUME)
     refused = (
@@ -97,8 +83,6 @@ async def _crossings(
 
 
 async def numbers(conn: AsyncConnection, traces: list[tuple[int, int | None, int]]) -> dict[int, dict]:
-    """{trace: ``system_context.trace_row``} of ``traces``, each (id, system id, revision): the limits are those of
-    the revision the trace ran under, the defaults once its system is deleted."""
     trace_ids = [trace_id for trace_id, _, _ in traces]
     if not trace_ids:
         return {}

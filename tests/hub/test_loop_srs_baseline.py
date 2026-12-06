@@ -1,10 +1,3 @@
-"""The baseline of a goal that aims at an SRS document: the hub proposes delivered, undelivered or unknown for each approved
-use case with the evidence of the knowledge graph, and an admin fixes it by code, by heading and for the unknown ones, and
-confirms it once; before that the goal is unconfirmed and a use case left unknown never enters its backlog (plan
-srs-backlog-loop, criterion a5). The rules and the command line run without Postgres; the rest needs EVO_HUB_TEST_DSN.
-The sample is ``tests/hub/fixtures/srs/demo-shop-srs.md``.
-"""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -24,9 +17,6 @@ PLAN = Evidence(PLAN_COMPLETED, "plan:coding-activity", "Coding activity")
 
 def case(ref: str, *headings: str) -> UseCase:
     return UseCase(ref, ref.title(), None, headings[-1] if headings else None, headings)
-
-
-# The rules
 
 
 def test_a_use_case_with_evidence_is_delivered_a_new_one_without_is_undelivered_any_other_is_unknown():
@@ -66,9 +56,6 @@ def test_the_graph_gives_evidence_for_a_completed_plan_a_done_step_a_commit_a_me
     assert evidence({**node, "kind": "PullRequest", "props": {"status": "open"}}) is None
     assert evidence({**node, "kind": "File", "props": {}}).kind == CODE_COMMENT
     assert evidence({**node, "kind": "Document", "props": {}}) is None
-
-
-# The command line
 
 
 def test_baseline_options_are_name_state_pairs_and_the_command_is_in_the_contract():
@@ -122,8 +109,6 @@ def test_the_preview_prints_each_state_with_its_evidence_and_says_what_confirmin
     assert "Not confirmed" in text and "--confirm" in text
 
 
-# On the hub
-
 if pg.DSN:
     from sqlalchemy import func, select
 
@@ -156,7 +141,6 @@ COMMIT_OF_ORD_2 = Evidence(COMMIT, "commit:r@abc", "r@abc")
 
 @pytest.fixture
 def graph(monkeypatch):
-    """The knowledge graph stood in for: what it shows of each use case, or None when it cannot be read."""
     fake = SimpleNamespace(evidence={"UC ORD-2": [COMMIT_OF_ORD_2]}, why=None, asked=[])
 
     async def answer(state, user, project, codes):
@@ -170,7 +154,6 @@ def graph(monkeypatch):
 
 
 def baseline_set(client, hub):
-    """A document with one use case approved before the goal (ORD-1), and two after it (ORD-2 and RET-1)."""
     imported(client, hub["chi"])
     submitted(client, hub["chi"], 1)
     assert one(client, hub["other"], 1, "UC ORD-1").status_code == 200
@@ -205,9 +188,9 @@ def test_the_baseline_proposes_a_state_with_evidence_for_each_approved_use_case(
     found = shown.json()
     assert (found["goal"], found["document"], found["confirmed"], found["graph"]) == ("G-1", "demo-shop", False, True)
     assert states(found) == {
-        "UC ORD-1": (UNKNOWN, "proposal"),  # approved before the goal, nothing in the graph: a person says
+        "UC ORD-1": (UNKNOWN, "proposal"),
         "UC ORD-2": (DELIVERED, "proposal"),
-        "UC RET-1": (UNKNOWN, "proposal"),  # approved after the goal but before it was confirmed: a person says
+        "UC RET-1": (UNKNOWN, "proposal"),
     }
     ord_2 = next(item for item in found["items"] if item["code"] == "UC ORD-2")
     assert ord_2["evidence"] == [{"kind": "commit_merged", "ref": "commit:r@abc", "title": "r@abc"}]
@@ -228,7 +211,6 @@ def test_before_confirmation_the_goal_waits_on_the_board_and_an_unknown_use_case
     assert len(items) == 1 and items[0]["group"] == "policy" and items[0]["decided_by"] == "admin"
     assert items[0]["refs"] == {"goal": "G-1", "document": "demo-shop"} and "G-1" in items[0]["title"]
     assert items[0]["deciders"], "an admin decides it"
-    # unknown is out of the backlog whether or not it is confirmed
     run(client, delivery.record, *ids(hub_db)[:2], "UC ORD-1", UNKNOWN, "kg")
     assert "UC ORD-1" not in [c.ref for c in run(client, hub_backlog.backlog_of, goal_id)]
 
@@ -288,7 +270,6 @@ def test_confirming_writes_the_ledger_once_and_the_loop_reads_the_backlog_from_i
     assert again.status_code == 409 and "confirmed already" in again.text
     items = [i for i in client.get(BOARD, headers=hub["owner"]).json()["items"] if i["kind"] == "srs_baseline"]
     assert items == []
-    # the admin may still move a use case after, and the Loop's own rows stay
     run(client, delivery.record, *ids(hub_db)[:2], "UC RET-1", "delivering", "deliver", {}, goal_id=goal_id)
     fixed = client.post(f"{BASELINE}/fix", json={"unknown": "delivered"}, headers=hub["owner"])
     assert states(fixed.json())["UC ORD-1"] == (DELIVERED, "admin")
@@ -338,7 +319,6 @@ def test_confirming_leaves_a_use_case_with_no_evidence_unknown_and_only_a_later_
         "UC RET-1": (UNKNOWN, "kg"),
     }
     assert run(client, hub_backlog.backlog_of, goal_id) == [], "nothing is undelivered because of the confirmation"
-    # a use case approved after the confirmation, which has no ledger row yet, is proposed undelivered
     e, b, d = tables.hub_events, tables.srs_baselines, tables.srs_delivery
 
     async def rewind(conn):

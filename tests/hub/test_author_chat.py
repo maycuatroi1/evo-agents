@@ -1,16 +1,3 @@
-"""The chat of an author run on the hub: the agent's messages (POST /v1/worker/runs/{id}/chat) and its owner's (POST
-.../runs/{id}/messages), the wait for a reply, parking and resuming, the owner's end of the chat (POST
-.../runs/{id}/finish), the chat as GET .../runs/{id}/chat returns it, and the notice author_waiting.
-
-The checks step 3 of the hub-plan-authoring plan names on the hub: each message of the agent and of its owner is one
-message of the run's chat, in order, the agent's between the owner's; a turn that ends moves the run to waiting with no
-decision of its own, the wait does not count toward its timeout, and the reaper parks it after a day as a run waiting
-for a decision; the owner's reply goes to the agent's session, and to a parked run through the run that resumes it on
-the same worker; the owner's end of the chat ends the run done; the run's start of a wait sends its owner the notice
-author_waiting, on the web and on a channel of theirs (the sample core plugin northwind-chat,
-``tests.hub.northwind_channel``), a restricted project's without the agent's message; and a message to a run of another
-kind keeps the rule it had."""
-
 from datetime import timedelta
 
 import pytest
@@ -70,7 +57,6 @@ def client(hub_db, tmp_path, github, s3, northwind):  # noqa: F811
 
 @pytest.fixture
 def hub(client, github, hub_db) -> dict:
-    """test_runs' members, the project's hub sink not restricted, and northwind-chat set up by the hub's admin."""
     headers = members(client, github)
     cleared(hub_db)
     set_up(client, headers["admin"])
@@ -78,7 +64,6 @@ def hub(client, github, hub_db) -> dict:
 
 
 def running(client, hub, tmp_path) -> tuple[dict, int]:
-    """An author run of the owner's on their worker, claimed and running in session SESSION: (worker, run id)."""
     publish_skill(client, hub, tmp_path, "The author mode: ask in the chat.")
     worker = author_worker(client, hub["owner"], "mac-mini")
     run_id = dispatched_author(client, hub["owner"])["id"]
@@ -88,7 +73,6 @@ def running(client, hub, tmp_path) -> tuple[dict, int]:
 
 
 def beat(client, worker: dict, runs_held=()) -> dict:
-    """A heartbeat of ``worker``, whose daemon runs author runs, naming the runs it holds; the hub's answer."""
     body = {
         "runtimes": worker["runtimes"],
         "checkouts": worker["checkouts"],
@@ -106,7 +90,6 @@ def said(client, worker: dict, run_id: int, text: str):
 
 
 def asked(client, worker: dict, run_id: int, text: str = QUESTION) -> int:
-    """The agent's turn ends with ``text``: the worker posts it to the chat and reports waiting; its seq."""
     response = said(client, worker, run_id, text)
     assert response.status_code == 201, response.text
     assert moved(client, worker, run_id, "waiting")["state"] == "waiting"
@@ -139,9 +122,6 @@ def notices(client, headers) -> list[dict]:
     return [item for item in response.json()["notifications"] if item["notice_kind"] == "author_waiting"]
 
 
-# The chat
-
-
 def test_the_agents_last_messages_and_the_owners_replies_make_the_author_chat_in_order(client, hub, hub_db, tmp_path):
     worker, run_id = running(client, hub, tmp_path)
     first = asked(client, worker, run_id)
@@ -154,7 +134,7 @@ def test_the_agents_last_messages_and_the_owners_replies_make_the_author_chat_in
     inbox(client, worker, run_id, ack=message["id"])
     asked(client, worker, run_id, PUT_SAID)
 
-    found = chat(client, hub["reader"], run_id)  # a reader of the run reads its chat
+    found = chat(client, hub["reader"], run_id)
     assert lines(found) == [
         (run_id, "agent", None, QUESTION),
         (run_id, "owner", OWNER, REPLY),
@@ -170,7 +150,6 @@ def test_the_agents_last_messages_and_the_owners_replies_make_the_author_chat_in
     )
     assert found["plan_id"] is None and found["plan_revision"] is None
     assert_json_keys("hub run chat", found)
-    # the agent's messages are in the run's log too, as the hub's own system events
     events = client.get(f"/v1/projects/{PROJECT}/runs/{run_id}/events", headers=hub["reader"]).json()["events"]
     assert [e["body"]["text"] for e in events if e["kind"] == "system" and e["body"].get("chat") == "agent"] == [
         QUESTION,
@@ -199,9 +178,6 @@ def test_only_the_worker_holding_an_author_run_posts_to_a_chat_and_a_run_of_anot
     assert lines(chat(client, hub["owner"], run_id)) == []
 
 
-# Waiting, parking and resuming
-
-
 def test_an_author_run_waits_for_a_reply_without_a_decision_and_the_wait_does_not_count_toward_its_timeout(
     client, hub, hub_db, tmp_path
 ):
@@ -212,7 +188,6 @@ def test_an_author_run_waits_for_a_reply_without_a_decision_and_the_wait_does_no
     assert 1800 <= spent <= 1860
     shown = run_view(client, hub["owner"], run_id)
     assert shown["waiting_since"] is not None and shown["state"] == "waiting"
-    # nearly all the minutes a run waits before it parks, with heartbeats, keep the slot and use none of the run's time
     set_run(hub_db, run_id, waiting_since=func.now() - timedelta(seconds=runs.DECISION_WAIT_SECONDS - 60))
     (control_,) = beat(client, worker, runs_held=[run_id])["runs"]
     assert (control_["held"], control_["state"], control_["park"], control_["finish"]) == (
@@ -225,7 +200,6 @@ def test_an_author_run_waits_for_a_reply_without_a_decision_and_the_wait_does_no
     assert run_view(client, hub["owner"], run_id)["run_seconds"] == spent
     dispatched_author(client, hub["owner"])
     assert claim(client, worker) is None, "the waiting run holds the worker's one slot"
-    # the reply sets it going again
     sent(client, hub["owner"], run_id)
     (control_,) = beat(client, worker, runs_held=[run_id])["runs"]
     assert control_["inbox"] == 1
@@ -275,7 +249,6 @@ def test_the_reaper_parks_an_author_run_waiting_ten_minutes_and_a_reply_resumes_
     (row,) = [row for row in audit_rows(hub_db, "run") if row[0] == "run.message"]
     assert row[1].endswith(f"resumed as run:{new_id}")
 
-    # only the worker the parked run was on claims it, with the session to go on in, and the reply in its inbox
     elsewhere = author_worker(client, hub["owner"], "linux-box")
     assert claim(client, elsewhere) is None
     spec = claim(client, worker)
@@ -290,7 +263,6 @@ def test_the_reaper_parks_an_author_run_waiting_ten_minutes_and_a_reply_resumes_
     assert message["text"] == REPLY
     asked(client, worker, new_id, PUT_SAID)
 
-    # one chat over both runs, read from either
     for shown in (parked_id, new_id):
         found = chat(client, hub["owner"], shown)
         assert lines(found) == [
@@ -316,9 +288,6 @@ def test_an_author_run_parked_a_week_is_cancelled_and_a_late_reply_is_409(client
     assert chat(client, hub["owner"], run_id)["status"] == "ended"
 
 
-# The end of the chat
-
-
 def test_the_owner_ends_the_chat_of_an_author_run_and_it_ends_done(client, hub, hub_db, tmp_path):
     worker, run_id = running(client, hub, tmp_path)
     asked(client, worker, run_id)
@@ -326,7 +295,7 @@ def test_the_owner_ends_the_chat_of_an_author_run_and_it_ends_done(client, hub, 
     ended = control(client, hub["owner"], run_id, "finish")
     assert ended.status_code == 200, ended.text
     assert ended.json()["state"] == "waiting" and ended.json()["finish_requested_at"] is not None
-    assert control(client, hub["owner"], run_id, "finish").status_code == 200  # asked again: nothing changes
+    assert control(client, hub["owner"], run_id, "finish").status_code == 200
     assert [row for row in audit_rows(hub_db, "run") if row[0] == "run.finish"] == [
         ("run.finish", f"{PROJECT}/author run:{run_id}", OWNER, PROJECT)
     ]
@@ -335,7 +304,6 @@ def test_the_owner_ends_the_chat_of_an_author_run_and_it_ends_done(client, hub, 
     refused = send(client, hub["owner"], run_id)
     assert refused.status_code == 409 and "you ended its chat" in refused.json()["message"]
 
-    # the worker ends it done; a wait after the end is refused
     moved(client, worker, run_id, "running")
     again = report(client, worker, run_id, "waiting")
     assert again.status_code == 409 and "its owner ended the chat" in again.json()["message"]
@@ -365,7 +333,7 @@ def test_ending_the_chat_of_a_parked_author_run_ends_it_done_at_once_and_a_queue
 
 def test_a_message_or_an_end_of_chat_to_a_run_of_another_kind_keeps_the_rule_it_had(client, hub, hub_db):
     (step,) = dispatched(client, hub["owner"], [2])
-    assert send(client, hub["owner"], step["id"]).status_code == 201  # queued: its agent reads it once it starts
+    assert send(client, hub["owner"], step["id"]).status_code == 201
     refused = control(client, hub["owner"], step["id"], "finish")
     assert refused.status_code == 409
     assert refused.json()["message"] == (
@@ -377,9 +345,6 @@ def test_a_message_or_an_end_of_chat_to_a_run_of_another_kind_keeps_the_rule_it_
     assert late.json()["message"] == (
         f"run {step['id']} is cancelled: a message goes to a run that is queued or held by its worker"
     )
-
-
-# The notice
 
 
 def test_an_author_run_that_waits_notifies_its_owner_on_the_web_and_on_their_channel(
@@ -411,10 +376,9 @@ def test_an_author_run_that_waits_notifies_its_owner_on_the_web_and_on_their_cha
         QUESTION,
         link,
     )
-    assert sent.extra == {"restricted": False}  # the channel may send it whole
+    assert sent.extra == {"restricted": False}
     assert northwind.chat.last()["text"] == f"Author run #{run_id} waits for your reply: https://hub.test{link}"
 
-    # the next wait reads the one before: one notice of the run waits at a time
     moved(client, worker, run_id, "running")
     asked(client, worker, run_id, PUT_SAID)
     listed = notices(client, hub["owner"])
@@ -439,14 +403,11 @@ def test_a_restricted_projects_author_notice_on_a_channel_holds_its_name_and_the
         moved(client, worker, run_id, "running")
         asked(client, worker, run_id)
         assert deliver(client)["failed"] == 0
-        assert northwind.outgoing[-1].extra == {"restricted": True, "restricted_by": "project"}, (
-            clearance
-        )  # nothing of it but what waits
+        assert northwind.outgoing[-1].extra == {"restricted": True, "restricted_by": "project"}, clearance
         url = f"https://hub.test/p/{PROJECT}/runs/{run_id}?tab=chat"
         message = northwind.chat.last()
         assert message["text"] == f"Something of {PROJECT} waits for you: {url}", clearance
         assert QUESTION not in message["text"] and message["buttons"] == []
-        # the web, on the hub itself, shows the agent's message
         assert notices(client, hub["owner"])[0]["body"] == QUESTION
 
 

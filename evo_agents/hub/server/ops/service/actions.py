@@ -1,32 +1,4 @@
-"""What the Orchestrator of a project's default system does in an ops thread (``ops.service.threads``: the thread the hub opens
-for a batch of the ops queue), beyond answer, reassign and ask-owner of ``orchestrator_actions``, whose frame it acts
-in: a chat run of the thread's Orchestrator (404 for a run in no ops thread, 403 for another agent), while the hub has
-not settled the thread's batch (409). An Orchestrator of a system that is not the default one has no ops thread, so it
-keeps only the agents it orchestrates.
-
-Each action posts a ``Decision:`` line in the thread, in the Orchestrator's name, writes the audit log, and marks the
-items of the batch it handled ``handled_by`` orchestrator. The routes (``ops.routes``) take the worker token of the worker that holds
-the chat run; the hub runtime's tools call the same code (``hub_runtime.tools``):
-
-- POST /v1/worker/runs/{id}/ops/rerun: hand the work of a chat or task run of the batch that failed or was lost again,
-  for a new session, to any worker that fits (``ops.service.rules.hand_again``).
-- POST /v1/worker/runs/{id}/ops/redeliver: the same, to a healthy worker of the project (``ops.service.rules.healthy_worker``);
-  409 when none is.
-- POST /v1/worker/runs/{id}/ops/answer-wait: answer a stuck wait of the batch (a decision of category wait, never a
-  decision a person must make) with a text, which wakes its run (``run_waits.wake``).
-- POST /v1/worker/runs/{id}/ops/curator-resume: let the Curator's schedules of the project run again that its breaker
-  paused (never those a person paused), as ``evo-agents hub curator resume`` does.
-- POST /v1/worker/runs/{id}/ops/read: mark a notice of the project read.
-- POST /v1/worker/runs/{id}/ops/finding: write a finding for the Curator, under the project's default label, with the
-  batch as its evidence.
-- POST /v1/worker/runs/{id}/ops/priority: give a queued run of the project another priority (``runs.PRIORITIES``), the
-  order a worker claims its queue in (``runs.service.priority.set_priority``); 409 for a run that is not queued. A
-  ``run.queued_long`` item of the batch is the usual cause; a queued run of the project outside the batch is allowed.
-- POST /v1/worker/runs/{id}/ops/plan-dispatch: hand a stalled plan of the batch (a ``plan.stalled`` item) again to the
-  entry agent of the project's default system, as ``plan_systems`` does for a person: in the name
-  of the system's owner, the person at the origin of the ops thread's work, with the same refusals (409 for a plan a
-  trace still runs, an active plan run or step run, no pending step, a plan the Curator made).
-"""
+"""The actions the Orchestrator of a project's default system takes in an ops thread."""
 
 from __future__ import annotations
 
@@ -70,7 +42,6 @@ log = logging.getLogger(__name__)
 
 
 async def ops_frame(conn: AsyncConnection, run: AgentRun):
-    """(the frame, the thread's batch) of Orchestrator run ``run`` in an ops thread; 404 for a run in another thread."""
     frame = await orchestrator_actions.frame_of(conn, run)
     if frame.thread.rule != triage_rules.OPS:
         raise NotFound(f"chat run {run.run_id} is in no ops thread: the ops actions are the ops threads'")
@@ -78,13 +49,11 @@ async def ops_frame(conn: AsyncConnection, run: AgentRun):
 
 
 async def item(conn: AsyncConnection, batch_id: int, column: str, value: int) -> None:
-    """404 unless batch ``batch_id`` has an item whose ``column`` is ``value``."""
     if not await store.has_item(conn, batch_id, column, value):
         raise NotFound(f"{column.removesuffix('_id')} {value} is no item of this thread's batch")
 
 
 async def done(conn: AsyncConnection, frame: Frame, action: str, line: str, tail: str) -> int:
-    """Post ``line`` as the ``Decision:`` line of ``frame``'s thread and audit ``action``; the message's id."""
     message_id = await orchestrator_actions.said(conn, frame, f"Decision: {line}")
     await orchestrator_actions.audited(conn, frame, action, tail)
     log.info("ops action", extra={"action": action, "thread_id": frame.thread.id, "run_id": frame.run.run_id})
@@ -92,7 +61,6 @@ async def done(conn: AsyncConnection, frame: Frame, action: str, line: str, tail
 
 
 async def rerun(conn: AsyncConnection, run: AgentRun, body: OpsRunIn, *, redeliver: bool = False) -> OpsActed:
-    """Hand the work of run ``body.run_id`` of the batch again, to a healthy worker when ``redeliver``."""
     frame, batch = await ops_frame(conn, run)
     await item(conn, batch.id, "run_id", body.run_id)
     failed = await failed_run(conn, body.run_id)
@@ -115,7 +83,6 @@ async def rerun(conn: AsyncConnection, run: AgentRun, body: OpsRunIn, *, redeliv
 
 
 async def answer_wait(conn: AsyncConnection, run: AgentRun, body: OpsWaitIn) -> OpsActed:
-    """Answer the stuck wait ``body.decision_id`` of the batch, which wakes its run."""
     frame, batch = await ops_frame(conn, run)
     await item(conn, batch.id, "decision_id", body.decision_id)
     row = await store.decision_row(conn, body.decision_id)
@@ -165,7 +132,6 @@ async def answer_decision(conn: AsyncConnection, run: AgentRun, body: OpsDecisio
 
 
 async def curator_resume(conn: AsyncConnection, run: AgentRun, body: OpsReasonIn) -> OpsActed:
-    """Let the schedules of the project's Curator that its breaker paused run again."""
     frame, batch = await ops_frame(conn, run)
     count = await store.resume_schedules(conn, batch.project_id)
     if not count:
@@ -179,7 +145,6 @@ async def curator_resume(conn: AsyncConnection, run: AgentRun, body: OpsReasonIn
 
 
 async def read(conn: AsyncConnection, run: AgentRun, body: OpsReadIn) -> OpsActed:
-    """Mark notice ``body.notification_id`` of the project read."""
     frame, batch = await ops_frame(conn, run)
     if not await store.mark_notice_read(conn, body.notification_id, batch.project_id):
         raise NotFound(f"notification {body.notification_id} is no notice of the project")
@@ -189,7 +154,6 @@ async def read(conn: AsyncConnection, run: AgentRun, body: OpsReadIn) -> OpsActe
 
 
 async def finding(conn: AsyncConnection, run: AgentRun, body: OpsFindingIn) -> OpsActed:
-    """Write a finding for the Curator, as the Orchestrator's run, with the batch as its evidence."""
     frame, batch = await ops_frame(conn, run)
     label = await store.default_label(conn, batch.project_id)
     evidence = [{"batch_id": batch.id, "key": batch.key, "thread_id": frame.thread.id}]
@@ -211,7 +175,6 @@ async def finding(conn: AsyncConnection, run: AgentRun, body: OpsFindingIn) -> O
 
 
 async def priority(conn: AsyncConnection, run: AgentRun, body: OpsPriorityIn) -> OpsActed:
-    """Give queued run ``body.run_id`` of the project the priority ``body.level``."""
     frame, batch = await ops_frame(conn, run)
     if not await store.run_in_project(conn, body.run_id, batch.project_id):
         raise NotFound(f"run {body.run_id} is no run of the project")
@@ -225,7 +188,6 @@ async def priority(conn: AsyncConnection, run: AgentRun, body: OpsPriorityIn) ->
 async def plan_dispatch(
     conn: AsyncConnection, run: AgentRun, body: OpsPlanIn, *, public_url: str | None = None
 ) -> OpsActed:
-    """Hand stalled plan ``body.plan_id`` of the batch again to the entry agent of the project's default system."""
     frame, batch = await ops_frame(conn, run)
     subject = f"plan:{body.plan_id}"
     if not await store.has_stalled(conn, batch.id, subject):
@@ -245,7 +207,6 @@ async def plan_dispatch(
 
 
 async def held(conn: AsyncConnection, user, run_id: int) -> AgentRun:
-    """The chat run ``run_id`` of the worker of ``user``, its row locked."""
     run = await agent_run(conn, user, run_id)
     await held_plan_run(conn, user, run_id, lock=True, kinds=("chat",))
     return run
@@ -254,6 +215,5 @@ async def held(conn: AsyncConnection, user, run_id: int) -> AgentRun:
 async def act(
     engine: AsyncEngine, user, run_id: int, action: Callable[..., Awaitable[OpsActed]], body, **options
 ) -> OpsActed:
-    """``action`` of the chat run ``run_id`` ``held`` locks, with ``body``, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await action(conn, await held(conn, user, run_id), body, **options)

@@ -26,12 +26,10 @@ async def installed_isolated(conn: AsyncConnection, name: str | None = None, *, 
 
 
 async def plugin_ids(conn: AsyncConnection) -> dict[str, int]:
-    """plugin name -> its id, for every plugin of the store."""
     return {row.name: row.id for row in await conn.execute(select(tables.plugins.c.id, tables.plugins.c.name))}
 
 
 async def put_backend(conn: AsyncConnection, values: dict) -> None:
-    """Write the state of a backend as the host reported it now."""
     pb = tables.plugin_backends
     values = {**values, "reported_at": func.now()}
     await conn.execute(

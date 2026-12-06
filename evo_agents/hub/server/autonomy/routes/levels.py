@@ -1,17 +1,4 @@
-"""The routes of the autonomy levels (plan autonomy-levels, criteria a2 and a3), under /v1/autonomy.
-
-- GET /v1/autonomy: the effective autonomy of a person (the caller without ``login``), running an agent profile
-  (``agent``) on a repo (``repo``) of a project when those are named: the level, each class K1 to K12 with its mode and
-  the source that sets it, and the environments and workers allowed. The person sees their own, a lead those of the
-  people in the units they lead, a hub admin everyone's; anyone else gets 403.
-- PUT /v1/autonomy/prefs: the next revision of the caller's own preference.
-- GET and PUT /v1/autonomy/run-reach: the caller's own run reach, the groups of ``runs.service.access_rules.REACH_GROUPS`` the
-  tokens of their runs that run as them reach; PUT replaces it whole and audits ``run_access.reach``. No run's token
-  reaches either (the group run access of ``runs.service.access_rules``), so no run widens its own reach.
-
-A ceiling, with its class overrides, environments and workers, is written at PUT /v1/org/ceilings
-(``evo_agents.hub.server.orgs.routes.org``); both writes audit an ``autonomy.`` action.
-"""
+"""The routes of the effective autonomy, a person's preference and run reach (``docs/autonomy.md``)."""
 
 from __future__ import annotations
 
@@ -33,7 +20,7 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.orgs.models.chart import HANDLE_PATTERN, LOGIN_PATTERN
 from evo_agents.hub.server.security import CurrentUser
 
-Name = Annotated[str | None, Query(min_length=1, max_length=100)]  # a project or a repo, as the hub names them
+Name = Annotated[str | None, Query(min_length=1, max_length=100)]
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 422)}
 
 router = APIRouter(

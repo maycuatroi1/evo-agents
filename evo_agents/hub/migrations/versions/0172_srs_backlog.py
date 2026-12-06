@@ -1,18 +1,4 @@
-"""A goal may aim at an SRS document, and the hub keeps a ledger of what is delivered of one.
-
-Revision ID: 0172
-Revises: 0171
-Create Date: 2026-10-27
-
-goal_revisions gains ``srs_document_id`` (the SRS document the goal aims at, NULL for none; NO ACTION, as its problem)
-and ``srs_heading`` (the code or title of a heading of that document the goal is limited to, never without a
-document). A goal written before has neither. loop_items and the contract loop/1 are not touched.
-
-srs_delivery is new (plan srs-backlog-loop, criterion a2): one row per use case of a document the hub knows a state of
-(delivered, undelivered, unknown, delivering), its source (kg, admin, deliver) and its evidence. It starts empty.
-
-Going back drops the table and the two columns.
-"""
+"""A goal may aim at an SRS document, and the hub keeps a ledger of what is delivered of one."""
 
 import sqlalchemy as sa
 from alembic import op

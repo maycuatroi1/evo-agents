@@ -1,13 +1,4 @@
-"""Every SQL statement of the feature docs (``evo_agents.hub.server.docs``): the documents of a project, their versions
-and the images each shows, the images of a project, what the knowledge graph reads, and the members and runs the tool
-``docs__read`` reads for.
-
-A save writes through ``DocumentStore``, a ``VersionedStore`` keyed by slug: it takes the document's row lock first,
-so two saves of one document are one after the other; a save made on a version (``base_version``) is refused (409)
-unless that is the latest version, so an editor does not save over a version it never read, and with 0 unless the
-document does not exist yet, so a new one never lands on another of the same slug; a save whose title, body, format
-and images are those of the latest version writes nothing. The checks of who may save what are the service's.
-"""
+"""Every SQL statement of the feature docs."""
 
 from __future__ import annotations
 
@@ -48,14 +39,12 @@ def _documents_query(project_id: int):
 
 
 async def documents(conn: AsyncConnection, project_id: int) -> list[DocumentRow]:
-    """Every document of the project, whatever its label, by title."""
     d = tables.docs.documents
     rows = await conn.execute(_documents_query(project_id).order_by(d.c.title, d.c.slug))
     return [DocumentRow(**row._mapping) for row in rows]
 
 
 async def find(conn: AsyncConnection, project_id: int, slug: str, *, lock: bool = False) -> DocumentRow | None:
-    """Document ``slug`` of the project, whatever its label; ``lock`` takes its row lock first, for a write."""
     d = tables.docs.documents
     if lock:
         held = select(d.c.id).where(d.c.project_id == project_id, d.c.slug == slug).with_for_update()
@@ -74,13 +63,11 @@ def _versions_query(document_id: int):
 
 
 async def versions(conn: AsyncConnection, document_id: int) -> list[VersionRow]:
-    """Every version of a document, the newest first, without their bodies."""
     query = _versions_query(document_id).order_by(tables.docs.versions.c.number.desc())
     return [VersionRow(**row._mapping) for row in await conn.execute(query)]
 
 
 async def images_of(conn: AsyncConnection, version_id: int) -> list[ImageRef]:
-    """The images version ``version_id`` shows, by name."""
     k, i = tables.docs.version_images, tables.docs.images
     query = (
         select(k.c.name, k.c.sha256, i.c.media_type, i.c.size)
@@ -92,7 +79,6 @@ async def images_of(conn: AsyncConnection, version_id: int) -> list[ImageRef]:
 
 
 async def version(conn: AsyncConnection, document_id: int, number: int) -> VersionRow | None:
-    """Version ``number`` of a document whole, its body and images; None when it has none such."""
     v = tables.docs.versions
     query = _versions_query(document_id).add_columns(v.c.body).where(v.c.number == number)
     row = (await conn.execute(query)).first()
@@ -100,9 +86,6 @@ async def version(conn: AsyncConnection, document_id: int, number: int) -> Versi
 
 
 async def kg_documents(conn: AsyncConnection, project_id: int) -> list[KgDocument]:
-    """Every document of project ``project_id`` at its latest version, by slug, whatever its label: the build of the
-    graph labels each item with it, so a reader sees only what their sink lets through (``evo_agents.hub.server.docs.
-    kg``)."""
     d, v, u = tables.docs.documents, tables.docs.versions, tables.users
     query = (
         select(
@@ -125,8 +108,6 @@ async def kg_documents(conn: AsyncConnection, project_id: int) -> list[KgDocumen
 
 
 async def kg_frame(conn: AsyncConnection, project_id: int) -> tuple[list[str], dict | None]:
-    """The ladder of levels of project ``project_id`` and the ontology of its knowledge config (None without one):
-    what its documents may declare to the graph (``evo_agents.hub.server.docs.typed``)."""
     p, c = tables.projects, tables.kg_configs
     levels = await conn.scalar(select(p.c.levels).where(p.c.id == project_id))
     ontology = await conn.scalar(select(c.c.ontology).where(c.c.project_id == project_id))
@@ -134,7 +115,6 @@ async def kg_frame(conn: AsyncConnection, project_id: int) -> tuple[list[str], d
 
 
 async def shows_image(conn: AsyncConnection, document_id: int, sha256: str) -> tuple[str, int] | None:
-    """The media type and size of image ``sha256`` when a version of the document shows it; None otherwise."""
     k, v, i = tables.docs.version_images, tables.docs.versions, tables.docs.images
     query = (
         select(i.c.media_type, i.c.size)
@@ -148,14 +128,12 @@ async def shows_image(conn: AsyncConnection, document_id: int, sha256: str) -> t
 
 
 async def project_images(conn: AsyncConnection, project_id: int, sha256s: set[str]) -> set[str]:
-    """The images of ``sha256s`` the project holds (``docs_images``)."""
     i = tables.docs.images
     query = select(i.c.sha256).where(i.c.project_id == project_id, i.c.sha256.in_(sha256s or [""]))
     return set((await conn.execute(query)).scalars())
 
 
 async def record_image(conn: AsyncConnection, project_id: int, user_id: int, found: dict) -> bool:
-    """The project's row of an image (sha256, media_type, size); True when this call wrote it."""
     i = tables.docs.images
     added = (
         pg_insert(i)
@@ -167,20 +145,15 @@ async def record_image(conn: AsyncConnection, project_id: int, user_id: int, fou
 
 
 async def user_id_of(conn: AsyncConnection, login: str) -> int | None:
-    """The id of the member ``login``; None when the hub has none."""
     return (await conn.execute(select(tables.users.c.id).where(tables.users.c.login == login))).scalar_one_or_none()
 
 
 async def run_of(conn: AsyncConnection, run_id: int) -> Any:
-    """The kind of run ``run_id`` and the member who dispatched it (``kind``, ``dispatched_by``)."""
     r = tables.runs
     return (await conn.execute(select(r.c.kind, r.c.dispatched_by).where(r.c.id == run_id))).one()
 
 
 class DocumentStore(VersionedStore[str, DocumentRow]):
-    """The documents of one project as versioned records keyed by slug (see the module): ``save`` writes a ``Draft``
-    as the next version."""
-
     noun = "document"
 
     def __init__(self, project_id: int, project: str):
@@ -225,7 +198,6 @@ class DocumentStore(VersionedStore[str, DocumentRow]):
         await conn.execute(update(d).values(**changed).where(d.c.id == row.id))
 
     async def _write_version(self, conn: AsyncConnection, document_id: int, number: int, values: Draft) -> None:
-        """Version ``number`` of document ``document_id``, showing the draft's images ({name: sha256})."""
         v = tables.docs.versions
         written = {"document_id": document_id, "number": number, "author_id": values.author_id, **values.content}
         version_id = (await conn.execute(insert(v).values(written).returning(v.c.id))).scalar_one()

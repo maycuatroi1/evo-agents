@@ -7,7 +7,7 @@ import { revealNavItem } from "./support/nav";
 import { open } from "./support/plans";
 import { planRunUnderway, seedPlanRunPlan } from "./support/runs";
 
-test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+test.use({ uiLocale: "vi" });
 
 async function openPicker(page: Page) {
   await page.getByTestId("project-switcher").click();
@@ -16,10 +16,8 @@ async function openPicker(page: Page) {
   return menu;
 }
 
-/** The colours a nav item is drawn in, next to the kit's tokens resolved the same way. */
 async function itemColours(page: Page, testId: string) {
   return page.getByTestId(testId).evaluate((link) => {
-    // One probe per token: Chrome may answer a second read of the same probe from its first style.
     const resolve = (token: string) => {
       const probe = document.createElement("span");
       probe.style.color = `var(${token})`;
@@ -59,7 +57,6 @@ test.describe("security headers", () => {
     baseURL,
     signInAs,
   }) => {
-    // Signed out, / is the product page and any other page a redirect to the sign-in page; both carry the policy.
     const anonymous = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
     const product = await anonymous.get("/", { maxRedirects: 0 });
     expect(product.status()).toBe(200);
@@ -82,24 +79,20 @@ test.describe("security headers", () => {
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
-    expect(cspSources(csp)).not.toContain("'unsafe-eval'"); // 'wasm-unsafe-eval' is a source of its own
+    expect(cspSources(csp)).not.toContain("'unsafe-eval'");
     const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
     expect(nonce, "script-src carries a nonce").toBeTruthy();
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["referrer-policy"]).toBe("same-origin");
     expect(headers["strict-transport-security"]).toContain("max-age=");
     expect(headers["x-frame-options"]).toBe("DENY");
-    // Every script in the HTML carries this response's nonce, so the browser runs them; the chunks they load
-    // afterwards are trusted through 'strict-dynamic'.
     const html = await response!.text();
     const tags = html.match(/<script\b[^>]*>/g) ?? [];
     expect(tags.length).toBeGreaterThan(0);
     expect(tags.filter((tag) => !tag.includes(`nonce="${nonce}"`))).toEqual([]);
-    // And the browser ran them: the shell is interactive.
     await page.getByTestId("user-menu").click();
     await expect(page.getByTestId("user-menu-content")).toBeVisible();
     expect(blocked, "nothing was blocked by the policy").toEqual([]);
-    // A second response gets a fresh nonce.
     const again = await page.request.get("/");
     expect(again.headers()["content-security-policy"]).not.toContain(`'nonce-${nonce}'`);
   });
@@ -116,30 +109,26 @@ test.describe("shell", () => {
     await admin.grant(second, account.login, "writer", "public");
 
     await signInAs(account);
-    // Home has no sidebar (its rail opens the hub's menu as a sheet): the picker is read on Today.
     await open(page, "/today");
     expect(await pickerProjects(page)).toEqual([first, second].sort());
 
-    // Today's Projects card lists the same projects, with roles.
     const cards = page.locator("#main").getByTestId("home-projects").getByTestId("home-project");
     await expect(cards).toHaveCount(2);
     expect(await cards.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-project")))).toEqual([first, second].sort());
     await expect(cards.filter({ hasText: first })).toContainText("Đọc, không có plan đang chạy, 1 kho mã");
     await expect(cards.filter({ hasText: second })).toContainText("Ghi");
 
-    // The picker says the same of each project with the Visibility of the grant, and finds one by a part of its name.
     let menu = await openPicker(page);
     await expect(menu.locator(`[data-project="${first}"]`)).toContainText("Đọc, Mức hiển thị: Internal, 1 kho mã, không có plan đang chạy");
     await expect(menu.locator(`[data-project="${second}"]`)).toContainText("Ghi, Mức hiển thị: Public");
     await menu.getByTestId("project-switcher-search").fill(second.split("-").slice(1).join("-"));
     await expect(menu.locator("[data-project]")).toHaveCount(1);
     await expect(menu.locator("[data-project]")).toHaveAttribute("data-project", second);
-    await page.keyboard.press("Escape"); // empties the field
+    await page.keyboard.press("Escape");
     await expect(menu.locator("[data-project]")).toHaveCount(2);
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
 
-    // Choosing a project opens its overview, and the picker and user menu follow it.
     menu = await openPicker(page);
     await menu.locator(`[data-project="${first}"]`).click();
     await expect(page).toHaveURL(new RegExp(`/p/${first}$`));
@@ -153,7 +142,6 @@ test.describe("shell", () => {
   test("a user without grants sees an empty picker and an empty state", async ({ page, signInAs }) => {
     const account = newAccount("nogrants");
     await signInAs(account);
-    // Home is the chat home, with no agent to chat with; Today's Projects card says there is no project.
     await expect(page.getByTestId("chat-home-none")).toBeVisible();
     await open(page, "/today");
     expect(await pickerProjects(page)).toEqual([]);
@@ -167,7 +155,6 @@ test.describe("shell", () => {
     await expect(page.getByTestId("user-login")).toHaveText(me.login);
     await expect(page.getByTestId("user-role")).toHaveText("Thành viên");
     await page.keyboard.press("Escape");
-    // The sidebar is Today's (Home's is a sheet behind its rail's menu): no admin link in it.
     await open(page, "/today");
     await expect(page.getByTestId("nav-today")).toBeVisible();
     await expect(page.getByTestId("nav-admin")).toHaveCount(0);
@@ -202,17 +189,14 @@ test.describe("shell", () => {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(0);
     }
-    // The sidebar is a sheet on small screens, opened from the header (Home has no header: the page here is /admin).
     await page.getByRole("button", { name: "Ẩn hoặc hiện thanh bên" }).click();
     const sheet = page.getByRole("dialog", { name: "Điều hướng chính" });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId("fleet-line")).toBeVisible();
-    // Touch targets in the sheet are 44 px tall.
     expect((await sheet.getByTestId("nav-inbox").boundingBox())?.height).toBe(44);
     await sheet.getByTestId("nav-today").click();
     await expect(page).toHaveURL(/\/today$/);
     await expect(sheet).toBeHidden();
-    // The top bar keeps 52 px on a phone, with 44 px controls.
     expect((await page.getByTestId("top-bar").boundingBox())?.height).toBe(52);
     expect((await page.getByTestId("inbox-bell").boundingBox())?.height).toBe(44);
   });
@@ -225,12 +209,10 @@ test.describe("shell", () => {
     const me = await member([{ role: "writer", maxLevel: "internal" }]);
     const project = me.projects[0];
     await seedPlanRunPlan(me, project);
-    // One worker of the member's holds a plan run that waits for the member's decision.
     await planRunUnderway(me, project, uniqueName("shell"), { waiting: true });
 
     await open(page, `/p/${project}/runs`);
     const sidebar = page.getByRole("navigation", { name: "Điều hướng chính" });
-    // One list gives both the count and the order, so a new nav item cannot leave one of them behind.
     const expected = [
       "nav-home",
       "nav-today",
@@ -270,7 +252,6 @@ test.describe("shell", () => {
     await expect(links).toHaveCount(expected.length);
     const order = await links.evaluateAll((items) => items.map((link) => link.getAttribute("data-testid")));
     expect(order).toEqual(expected);
-    // The project's two cycles are open; the areas opened less often sit in closed folds, a row per fold.
     await expect(sidebar.getByRole("link")).toHaveCount(24);
     const folds = sidebar.locator('[data-testid^="nav-group-"]');
     expect(await folds.evaluateAll((items) => items.map((fold) => fold.getAttribute("data-testid")))).toEqual([
@@ -282,20 +263,17 @@ test.describe("shell", () => {
     ]);
     await sidebar.getByTestId("nav-group-improvement").click();
     await expect(sidebar.getByTestId("nav-curator")).toBeVisible();
-    // Kept open for the next page, rendered so by the server.
     await page.reload();
     await expect(sidebar.getByTestId("nav-group-improvement")).toHaveAttribute("aria-expanded", "true");
     await sidebar.getByTestId("nav-group-improvement").click();
     await expect(sidebar.getByTestId("nav-curator")).toBeHidden();
     await expect(page.getByTestId("brand")).toHaveText("Evo Agent Hub");
 
-    // Inbox counts the open decision (attention), Runs the active run (running); both said in words.
     await expect(page.getByTestId("nav-inbox-count")).toHaveText("1");
     await expect(page.getByTestId("nav-inbox")).toHaveAccessibleName("Inbox, 1 quyết định hoặc đề xuất chờ bạn trả lời");
     await expect(page.getByTestId("nav-runs-count")).toHaveText("1");
     await expect(page.getByTestId("nav-runs")).toHaveAccessibleName("Run, 1 run đang hoạt động");
 
-    // The page shown sits on surface-selected with a brand icon; the others stay muted.
     await expect(page.getByTestId("nav-runs")).toHaveAttribute("aria-current", "page");
     const active = await itemColours(page, "nav-runs");
     expect(active.background).toBe(active.selected);
@@ -303,12 +281,10 @@ test.describe("shell", () => {
     const idle = await itemColours(page, "nav-plans");
     expect(idle.icon).toBe(idle.muted);
 
-    // The fleet line reads the machines of the member's workers and opens the Workers page.
     const fleet = page.getByTestId("fleet-line");
     await expect(fleet).toHaveText("1 máy, 1 run");
     await expect(fleet).toHaveAttribute("data-tone", "running");
 
-    // The top bar is 52 px; the bell's count sits beside the glyph, never over it.
     expect((await page.getByTestId("top-bar").boundingBox())?.height).toBe(52);
     await expect(page.getByTestId("inbox-bell-count")).toHaveText("1");
     const glyph = await page.getByTestId("inbox-bell-glyph").boundingBox();
@@ -316,7 +292,6 @@ test.describe("shell", () => {
     expect(glyph && badge).toBeTruthy();
     expect(badge!.x).toBeGreaterThanOrEqual(glyph!.x + glyph!.width);
 
-    // 240 px wide, folding to 56 px of icons from the top bar; the counts become dots, the names tooltips.
     expect(await widthOf(page, "[data-slot=sidebar-container]")).toBe(240);
     const toggle = page.getByTestId("top-bar").getByRole("button", { name: "Ẩn hoặc hiện thanh bên" });
     await toggle.click();

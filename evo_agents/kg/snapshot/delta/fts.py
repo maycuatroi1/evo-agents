@@ -15,12 +15,11 @@ from evo_agents.kg.snapshot.fts import APART, Table, trigrams
 
 try:
     import numpy as _np
-except ImportError:  # ``Table.updated`` makes a new table instead
+except ImportError:
     _np = None
 
 
 def updated(table: Table, rows: Sequence[Sequence[str]], old: Sequence[int]) -> Table | None:
-    """``Table.updated`` with numpy; None when the rows kept are not in their order in ``table``."""
     np = _np
     assert np is not None
     out = Table.__new__(Table)
@@ -30,7 +29,7 @@ def updated(table: Table, rows: Sequence[Sequence[str]], old: Sequence[int]) -> 
     if not table.columns or not np.all(np.diff(before[kept]) > 0):
         return None
     fresh = np.flatnonzero(~kept)
-    out.rows = tuple(rows)  # a row kept is this table's tuple: only a new one may be another sequence
+    out.rows = tuple(rows)
     if not all(isinstance(out.rows[j], tuple) for j in fresh.tolist()):
         out.rows = tuple(r if isinstance(r, tuple) else tuple(r) for r in rows)
     words, owner, records, sizes = _new_postings(
@@ -58,7 +57,6 @@ def updated(table: Table, rows: Sequence[Sequence[str]], old: Sequence[int]) -> 
 
 
 def _vocabulary(vocabulary: list[str], added: list[str]):
-    """(each old token's number among the tokens of both, the tokens of both, sorted)."""
     np = _np
     assert np is not None
     at = [bisect_left(vocabulary, t) for t in added]
@@ -78,9 +76,6 @@ def _vocabulary(vocabulary: list[str], added: list[str]):
 
 
 def _new_records(table: Table, new: tuple, shift, merged: list[str]) -> tuple:
-    """The records of the new rows (``_new_postings``: tokens, owner, records), by token then row: (token number
-    among ``merged``, its number in ``table`` or -1, where ``table``'s records of the tokens after it start, [row,
-    c0, ...])."""
     np = _np
     assert np is not None
     words, owner, records = new
@@ -104,9 +99,6 @@ def _ints(n: int):
 
 
 def _merge_records(out: Table, table: Table, remap, new: tuple, vocabulary: tuple) -> None:
-    """Give ``out`` the CSR of ``table``'s records of the rows ``remap`` keeps, renumbered by it, with the records
-    ``new`` (``_new_records``) put in their places, over the tokens of ``vocabulary`` (shift, merged) some record
-    holds."""
     np = _np
     assert np is not None
     shift, merged = vocabulary
@@ -115,7 +107,7 @@ def _merge_records(out: Table, table: Table, remap, new: tuple, vocabulary: tupl
     docs = remap.astype(np.int32)[table.docs] if len(table.docs) else _ints(0)
     held = docs >= 0
     at = _new_places(table, remap, olds, start, records[:, 0])
-    wide = np.int32 if len(held) < 2**31 else np.int64  # half the bytes to write and read again
+    wide = np.int32 if len(held) < 2**31 else np.int64
     before = np.zeros(len(held) + 1, dtype=wide)
     np.cumsum(held, dtype=wide, out=before[1:])
     placed = before[at] + np.arange(len(at), dtype=np.int64)
@@ -140,24 +132,19 @@ def _merge_records(out: Table, table: Table, remap, new: tuple, vocabulary: tupl
 
 
 def _new_places(table: Table, remap, olds, start, rows):
-    """Where each new record (its token's number in ``table`` or -1, where ``table``'s records of the tokens after it
-    start, its row) goes among ``table``'s records: the number of the old record it lands before."""
     np = _np
     assert np is not None
     offsets = np.frombuffer(table.offsets, dtype=np.int64)
-    # where a new record goes among the old ones: by (token, row), each old row placed by its number after the update,
-    # one dropped between those of the rows kept around it; found by a binary search in its token's records, all the
-    # new records at once, not by a key over every record
     rank = np.maximum.accumulate(remap) if len(remap) else np.zeros(0)
     rank = rank + np.where(remap >= 0, 0.0, 0.5)
     at = start.copy()
     within = np.flatnonzero(olds >= 0)
     if len(within):
         token = olds[within]
-        least = np.searchsorted(rank, rows[within])  # the first old row placed at or after the new one
+        least = np.searchsorted(rank, rows[within])
         lo, hi = offsets[token], offsets[token + 1]
         found = lo.copy()
-        searching = np.arange(len(within))  # the searches still open, the others dropped as they close
+        searching = np.arange(len(within))
         while len(searching):
             open_ = lo < hi
             if not open_.all():
@@ -174,18 +161,13 @@ def _new_places(table: Table, remap, olds, start, rows):
 
 
 def _new_postings(rows, numbers: list[int], tokenize, columns: int) -> tuple[list[str], Any, Any, array]:
-    """The records of the few rows a delta adds, as ``_postings`` counts them: (their tokens, per record the number
-    of its token among them, the records [row, c0, c1, ...] by token then row, the tokens of each row). Each (token,
-    row, column) count is listed by C loops (``Counter``, ``map``) and the records grouped by numpy, not built one
-    pair at a time in Python."""
     np = _np
     assert np is not None
-    # each distinct text cut once (a path or kind many rows repeat): its tokens distinct, how often each, how many
     keys: list[str] = []
     values = array("I")
     held_by: list[int] = []
     sized: list[int] = []
-    texts = array("q")  # per (row, column), the number of its text
+    texts = array("q")
     sizes = array("I")
     cut: dict = {}
     for row in rows:
@@ -205,12 +187,12 @@ def _new_postings(rows, numbers: list[int], tokenize, columns: int) -> tuple[lis
         sizes.append(size)
     if not keys:
         return [], _ints(0), np.zeros((0, columns + 1), dtype=np.uint32), sizes
-    numbered = {t: i for i, t in enumerate(dict.fromkeys(keys))}  # in the order a row first holds each
+    numbered = {t: i for i, t in enumerate(dict.fromkeys(keys))}
     by_text = np.fromiter(map(numbered.__getitem__, keys), dtype=np.int64, count=len(keys))
     lengths = np.asarray(held_by, dtype=np.int64)
     firsts = np.cumsum(lengths) - lengths
     text = np.frombuffer(texts, dtype=np.int64)
-    per = lengths[text]  # per (row, column), how many tokens it holds distinct
+    per = lengths[text]
     heads = np.cumsum(per) - per
     taken = np.repeat(firsts[text] - heads, per) + np.arange(int(per.sum()), dtype=np.int64)
     tokens = by_text[taken]
@@ -218,7 +200,7 @@ def _new_postings(rows, numbers: list[int], tokenize, columns: int) -> tuple[lis
     cells = np.arange(len(per))
     row = np.repeat(np.asarray(numbers, dtype=np.int64)[cells // columns], per)
     base = int(row.max()) + 1
-    pairs, at = np.unique(tokens * base + row, return_inverse=True)  # one record per (token, row), by token then row
+    pairs, at = np.unique(tokens * base + row, return_inverse=True)
     records = np.zeros((len(pairs), columns + 1), dtype=np.uint32)
     records[:, 0] = pairs % base
     records[at.reshape(-1), np.repeat(cells % columns, per) + 1] = counted
@@ -226,7 +208,6 @@ def _new_postings(rows, numbers: list[int], tokenize, columns: int) -> tuple[lis
 
 
 def _joined_updated(out: Table, table: Table, before, fresh) -> list[tuple]:
-    """``out``'s texts joined per column (``Table._joined``): the bytes of the rows kept copied from ``table``'s."""
     np = _np
     assert np is not None
     if table.joined is None or not len(table.rows):
@@ -242,8 +223,6 @@ def _joined_updated(out: Table, table: Table, before, fresh) -> list[tuple]:
         at = np.zeros(len(out.rows), dtype=np.int64)
         np.cumsum(length[:-1] + 1, out=at[1:])
         text = np.full(int(length.sum()) + max(len(out.rows) - 1, 0), ord(APART), dtype=np.uint8)
-        # the rows kept come in runs, old rows after each other landing after each other: one slice of bytes each,
-        # the separators between its rows with them
         old = before[kept]
         cuts = np.flatnonzero((np.diff(kept) != 1) | (np.diff(old) != 1)) + 1
         firsts, lasts = np.concatenate([[0], cuts]), np.concatenate([cuts, [len(kept)]]) - 1

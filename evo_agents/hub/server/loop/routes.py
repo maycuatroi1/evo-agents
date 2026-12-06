@@ -1,39 +1,4 @@
-"""The routes of a project's Loop (plan loop-engine): its state, the reset of its breaker (criterion a7), and the
-project's decision board (criterion a8).
-
-- GET /v1/projects/{p}/loop: whether the Loop is on, its breaker (armed or tripped, why and when, who reset it last
-  and when), its cursor on hub_events, when its last tick ended, and its work items by state; for anyone with a grant
-  on the project.
-- POST /v1/projects/{p}/loop/resume: an admin of the project resets a tripped breaker (``breaker.resume``): the Loop
-  reads its events again and hands out runs from its next tick, queued now. 403 for anyone else, 409 when the breaker
-  has not tripped.
-
-- GET /v1/projects/{p}/loop/items: its work items, the newest first, of a state, a kind, a goal, a problem or an opportunity when asked,
-  each with where it stands and why, the codes of its ancestors and the problem or opportunity it goes from (``items``); GET
-  .../loop/items/{id}: one with its chain, the stages of its path from the problem and the goal to the release, and its
-  ledger (``chain``); GET .../loop/goals: each goal's metric
-  measured now with its work items by state. POST .../loop/items/{id}/state sets a work item queued, done or
-  cancelled, for a writer of the project (``item_state``; 409 for one finished or whose run is in flight). For anyone with a grant on the project, who sees each ancestor as its own
-  route shows it, through the sink X-Evo-Sink names, else the project's hub sink.
-
-- GET /v1/projects/{p}/decision-board: everything of the project that waits for a person, the three gates first, then
-  what the Loop's chain waits on (``board``); for anyone with a grant on the project, who sees what they may read, as
-  each object's own route shows it (a canvas's under its label, a decision of a run whose plan they read), through
-  the sink X-Evo-Sink names, else the project's hub sink.
-
-- POST /v1/projects/{p}/loop/adopt: a plan of the project becomes a deliver of the Loop for the use cases of a goal that
-  aims at an SRS document (``adopt``; an admin of the project, or the writer who owns the goal).
-
-- GET /v1/projects/{p}/goals/{ref}/baseline: the baseline of a goal that aims at an SRS document (plan srs-backlog-loop,
-  criterion a5): each approved use case of its scope as delivered, undelivered or unknown, with the evidence the
-  knowledge graph gives (``baseline``); for anyone with a grant on the project. POST .../baseline/fix sets use cases by
-  code, by heading or the unknown ones as a whole, and POST .../baseline/confirm confirms it once (409 the second time),
-  as an admin of the project (403 for anyone else, and for the agent of a run); 409 for a goal with no SRS document.
-  Until it is confirmed the Loop makes no build for the goal.
-
-Whether the Loop is on is the policy's ``loop.enabled`` (PUT /v1/projects/{p}/policy); nothing here hands out a run,
-and no route lets an agent hand itself work through the Loop.
-"""
+"""The routes of a project's Loop: its state, breaker, work items, goals, decision board, adoption and baselines."""
 
 from __future__ import annotations
 

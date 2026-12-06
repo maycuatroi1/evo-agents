@@ -43,7 +43,6 @@ from evo_agents.schema.policy import Policy
 
 
 async def users(engine: AsyncEngine, config: HubConfig, page: Paging) -> list[UserRow]:
-    """The page ``page`` of every user by login, each with its grants and whether ``config`` makes it an admin."""
     async with UnitOfWork(engine) as conn:
         rows, grant_rows = await repository.users_page(conn, page, admin_login(), admin_granted())
     grants: dict[int, list[UserGrant]] = {}
@@ -71,9 +70,6 @@ async def users(engine: AsyncEngine, config: HubConfig, page: Paging) -> list[Us
 
 
 async def set_admin(engine: AsyncEngine, config: HubConfig, user, login: str, on: bool) -> UserAdmin:
-    """Make user ``login`` a hub admin (``on``), or take back the grant of one, as hub admin ``user`` does, with its
-    audit row: 404 for a login the hub has no user of, 409 to take it back from a login EVO_HUB_ADMINS lists (the
-    config wins) or from the last hub admin. A flag that is set already changes nothing and is not audited."""
     async with UnitOfWork(engine) as conn:
         granted_ids = set() if on else await repository.lock_granted_admins(conn)
         row = await repository.admin_holder(conn, login, admin_login())
@@ -95,7 +91,6 @@ async def set_admin(engine: AsyncEngine, config: HubConfig, user, login: str, on
 
 
 async def project_ladder(conn: AsyncConnection, name: str) -> tuple[int, list[str]]:
-    """The id and label ladder of a registered project; 404 naming the command that registers one."""
     row = await repository.project_row(conn, name)
     if row is None:
         raise HTTPException(404, f"project {name} is not registered on this hub: run `evo-agents hub project register`")
@@ -105,15 +100,12 @@ async def project_ladder(conn: AsyncConnection, name: str) -> tuple[int, list[st
 async def give_grant(
     conn: AsyncConnection, user, project: str, login: str, body: GrantRequest
 ) -> tuple[Grant, list[int]]:
-    """Give ``login`` the grant ``body`` on ``project``, or change the one it holds, as ``user`` does, with its audit
-    row; the grant, and the runs whose credential leases were taken back (``revoke_taken`` gives them back at GitHub
-    once the transaction commits)."""
     project_id, ladder = await project_ladder(conn, project)
     if body.max_level not in ladder:
         levels = ", ".join(ladder)
         raise HTTPException(422, f"max-level must be a level of project {project} ({levels}), not {body.max_level}")
     made_id = await repository.add_login(conn, login)
-    if made_id is not None:  # a login that never signed in: its seat at the root comes with its row
+    if made_id is not None:
         await org_store.place_user(conn, made_id)
     grantee_id, grantee = await repository.user_of_login(conn, login)
     created = await repository.put_grant(conn, grantee_id, project_id, body.role, body.max_level, user.user_id)
@@ -126,15 +118,12 @@ async def give_grant(
 
 
 async def grant(engine: AsyncEngine, user, project: str, login: str, body: GrantRequest) -> tuple[Grant, list[int]]:
-    """``give_grant`` in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await give_grant(conn, user, project, login, body)
 
 
 async def take_back_leases(conn: AsyncConnection, user, project_id: int, member_id: int, by: str) -> list[int]:
-    """The leases still out of the runs ``member_id`` dispatched in the project, given back now that the member no
-    longer holds writer on it; the runs, for ``revoke_taken`` once the transaction commits."""
-    from evo_agents.hub.server import lease_ending  # through runs and projects it imports this module
+    from evo_agents.hub.server import lease_ending
 
     return await lease_ending.end_member_leases(
         conn, user_id=member_id, project_id=project_id, actor_id=user.user_id, token_id=user.token_id, by=by
@@ -142,8 +131,6 @@ async def take_back_leases(conn: AsyncConnection, user, project_id: int, member_
 
 
 async def revoke_taken(state, run_ids: list[int]) -> None:
-    """Revoke at GitHub the tokens of the leases ``take_back_leases`` gave back, with the app's ``state``; GitHub
-    failing leaves them to the reaper."""
     from evo_agents.hub.server import lease_ending
 
     for run_id in run_ids:
@@ -151,8 +138,6 @@ async def revoke_taken(state, run_ids: list[int]) -> None:
 
 
 async def take_grant(conn: AsyncConnection, user, project: str, login: str) -> list[int]:
-    """Take away the role ``login`` has on ``project``, as ``user`` does, with its audit row; the runs whose credential
-    leases were given back, for ``revoke_taken``. 404 when ``login`` holds none."""
     project_id, _ = await project_ladder(conn, project)
     row = await repository.delete_grant(conn, project_id, login)
     if row is None:
@@ -163,21 +148,17 @@ async def take_grant(conn: AsyncConnection, user, project: str, login: str) -> l
 
 
 async def revoke(engine: AsyncEngine, user, project: str, login: str) -> list[int]:
-    """``take_grant`` in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await take_grant(conn, user, project, login)
 
 
 async def stats(engine: AsyncEngine) -> dict[str, int]:
-    """The number of rows of every hub table, by table name."""
     async with UnitOfWork(engine) as conn:
         counts = await repository.row_counts(conn)
     return {name: rows for name, rows in counts}
 
 
 async def overview(engine: AsyncEngine) -> AdminOverview:
-    """What may need an admin: members, tokens to rotate, grants by project, storage, failed graph builds, offline
-    workers and the last day of the audit trail."""
     async with UnitOfWork(engine) as conn:
         count, grants, failed = await repository.overview_rows(conn)
     projects = [ProjectFailedBuilds(**row._mapping) for row in failed]

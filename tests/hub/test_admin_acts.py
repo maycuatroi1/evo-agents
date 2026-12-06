@@ -1,12 +1,3 @@
-"""An admin of a project acts on another member's run of it (``evo_agents.hub.server.runs.service.admin_acts``): answers
-its decisions, a credential request among them, cancels, approves and reruns it, and lists the candidates to run it
-again, which only the member who dispatched the run could do before. Each act writes an event naming the admin and the
-dispatcher into the run's log and tells the dispatcher; a member who is no admin keeps the 403 of before.
-
-A value an admin gives for another member's credential request is the admin's own secret, bound to no project, and a
-share for that run alone lends it to the run and the run that resumes it (``share_leases.for_run``): never written as
-the dispatcher's, never lent to another run of theirs."""
-
 from datetime import timedelta
 
 import pytest
@@ -42,15 +33,14 @@ from tests.hub.test_run_access import (
 from tests.hub.test_runs import claim, moved, state_of
 
 app_key, config, client = (credentials_api.app_key, credentials_api.config, credentials_api.client)
-hub = run_access_tests.hub  # the members, and the project's default agent with an account pool
+hub = run_access_tests.hub
 
-LEAD, LEAD_ID = "lead", 503  # an admin of the project, who dispatched none of the runs
+LEAD, LEAD_ID = "lead", 503
 ADMIN_GRANT = {"role": "admin", "max_level": "internal"}
 
 
 @pytest.fixture
 def lead(client, github, hub) -> dict:
-    """The headers of LEAD, who holds the admin role on the project."""
     headers = bearer(live.sign_in(client, github, LEAD, LEAD_ID)["token"])
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{LEAD}", json=ADMIN_GRANT, headers=hub["admin"])
     assert granted.status_code == 200, granted.text
@@ -73,7 +63,6 @@ def admin_events(db, run_id: int) -> list[dict]:
 
 
 def notices_of(db, login: str) -> list[tuple]:
-    """(run, title, details) of each notice of kind ADMIN_NOTICE to ``login``, oldest first."""
     n, u = tables.notifications, tables.users
     query = (
         select(n.c.run_id, n.c.title, n.c.details)
@@ -91,7 +80,6 @@ def secrets_of(client, headers) -> dict:
 
 
 def park(client, db, run_id: int) -> None:
-    """Run ``run_id``, waiting on a decision, parked by the reaper as if the wait had run out."""
     r = tables.runs
     waited = func.now() - timedelta(seconds=runs.DECISION_WAIT_SECONDS + 1)
     sql(db, update(r).values(waiting_since=waited).where(r.c.id == run_id))
@@ -99,7 +87,6 @@ def park(client, db, run_id: int) -> None:
 
 
 def asking_plan_run(client, hub, worker: dict) -> tuple[int, int]:
-    """A plan run of OWNER's, running on ``worker``, that asked QUESTION and waits: (its id, the decision's id)."""
     dispatched = client.post(f"/v1/projects/{PROJECT}/plan-runs", json={"plan_id": PLAN}, headers=hub["owner"])
     assert dispatched.status_code == 201, dispatched.text
     run_id = claim(client, worker)["id"]
@@ -114,7 +101,6 @@ def test_an_admin_answers_another_members_decision_and_the_run_and_its_dispatche
     worker = worker_of(client, hub["owner"], "mac-mini")
     run_id, decision_id = asking_plan_run(client, hub, worker)
 
-    # a member who is no admin keeps the refusal of before
     refused = answer_of(client, hub["other"], decision_id, option="sqlite")
     assert refused.status_code == 403
     assert f"only {OWNER}, who dispatched its run, or an admin of project {PROJECT}" in refused.json()["message"]
@@ -158,14 +144,12 @@ def test_an_admin_gives_a_credential_as_their_own_secret_lent_to_that_run_alone(
     owners_before = set(secrets_of(client, hub["owner"]))
     value = sample("deploy-key-")
 
-    # the dispatcher's own account is theirs to lend, not the admin's
     for option, body in ((credential_requests.AS_ME, {}), (credential_requests.BOTH, {"secret": value})):
         refused = answer_of(client, lead, asked["id"], option=option, **body)
         assert refused.status_code == 403, (option, refused.text)
         assert f"only {OWNER}, who dispatched run {run_id}, lends it their own secret or account" in refused.text
         assert value not in refused.text
     assert state_of(hub_db, run_id) == "parked", "a refusal changes nothing"
-    # nor may a member who is no admin give the value
     assert answer_of(client, hub["other"], asked["id"], secret=value).status_code == 403
 
     answered = answer_of(client, lead, asked["id"], secret=value)
@@ -174,7 +158,6 @@ def test_an_admin_gives_a_credential_as_their_own_secret_lent_to_that_run_alone(
     assert (decision["answer_option"], decision["answered_by"]) == ("value", LEAD)
     assert f"their own new secret {NEEDED_SECRET} of kind env" in decision["answer_text"]
     assert f"never as {OWNER}'s" in decision["answer_text"] and value not in answered.text
-    # the admin's secret, bound to no project; nothing new under the dispatcher's name
     secret = secrets_of(client, lead)[NEEDED_SECRET]
     assert (secret["kind"], secret["env_var"], secret["projects"], secret["workers"]) == ("env", NEEDED, [], [])
     assert set(secrets_of(client, hub["owner"])) == owners_before
@@ -183,7 +166,6 @@ def test_an_admin_gives_a_credential_as_their_own_secret_lent_to_that_run_alone(
     assert (share_run, grantee_kind) == (run_id, "user")
     assert audit_of(hub_db, "share.create")[-1][0].endswith(f"projects={PROJECT} run={run_id}")
 
-    # the run that resumes the parked one is lent the value under the share
     resumed = claim(client, worker)
     assert resumed["resume_of_run_id"] == run_id and decision["answer_run_id"] == resumed["id"]
     lease = by_name(leased(client, worker, resumed["id"]))[NEEDED_SECRET]
@@ -193,7 +175,6 @@ def test_an_admin_gives_a_credential_as_their_own_secret_lent_to_that_run_alone(
     assert (event["admin_action"], event["by"]) == ("answer", LEAD)
     assert [notice[0] for notice in notices_of(hub_db, OWNER)] == [run_id]
 
-    # another run of the dispatcher's is lent nothing of it
     moved(client, worker, resumed["id"], "running", "verifying", "done")
     other_run = client.post(
         f"/v1/projects/{PROJECT}/runs", json={"plan_id": PLAN, "steps": [STEPS["notes"]]}, headers=hub["owner"]
@@ -206,7 +187,7 @@ def test_an_admin_gives_a_credential_as_their_own_secret_lent_to_that_run_alone(
 
 def test_an_admin_who_keeps_a_secret_of_the_proposed_name_is_refused_and_nothing_is_written(client, hub, hub_db, lead):
     old = sample("in-use-")
-    credentials_api.env_secret(client, lead, NEEDED_SECRET, NEEDED, old)  # the admin's own, which their runs lease
+    credentials_api.env_secret(client, lead, NEEDED_SECRET, NEEDED, old)
     before = secrets_of(client, lead)[NEEDED_SECRET]
     worker = worker_of(client, hub["owner"], "mac-mini")
     run_id, asked = credential_run(client, hub, worker, {"env_var": NEEDED})
@@ -219,7 +200,6 @@ def test_an_admin_who_keeps_a_secret_of_the_proposed_name_is_refused_and_nothing
     assert f"`evo-agents hub run cancel {run_id} --project {PROJECT}`" in message
     assert f"`evo-agents hub decision answer {asked['id']} --option refuse --project {PROJECT}`" in message
     assert value not in refused.text and old not in refused.text
-    # nothing was written: the secret, the decision, the shares, the run's log and the dispatcher's notices
     assert secrets_of(client, lead)[NEEDED_SECRET] == before
     shown = client.get(f"/v1/projects/{PROJECT}/decisions/{asked['id']}", headers=lead).json()
     assert (shown["state"], shown["answered_by"]) == ("open", None)
@@ -228,7 +208,6 @@ def test_an_admin_who_keeps_a_secret_of_the_proposed_name_is_refused_and_nothing
     assert audit_of(hub_db, "secret.put")[-1][0] != f"decision:{asked['id']}"
     assert value not in table_dump(hub_db)
 
-    # refusing stays open to the admin
     declined = answer_of(client, lead, asked["id"], option=credential_requests.REFUSE)
     assert declined.status_code == 200, declined.text
     assert declined.json()["answer_option"] == credential_requests.REFUSE
@@ -323,7 +302,6 @@ def test_an_admin_approves_and_a_hub_admin_cancels_another_members_run(client, h
     )
     assert queued.status_code == 201, queued.text
     queued_id = queued.json()[0]["id"]
-    # a hub admin with no grant on the project sees none of its runs, as before; with any grant they act as an admin
     unseen = control(client, hub["admin"], queued_id, "cancel")
     assert unseen.status_code == 403 and "needs a grant on it" in unseen.json()["message"]
     reader = {"role": "reader", "max_level": "internal"}

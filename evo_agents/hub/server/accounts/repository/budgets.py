@@ -14,7 +14,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def spent(conn: AsyncConnection, secret_id: int, since: datetime) -> float:
-    """What the runs that first took account ``secret_id`` at ``since`` or later cost, in USD."""
     cl, r = tables.credential_leases, tables.runs
     took = (
         select(cl.c.run_id)
@@ -28,8 +27,6 @@ async def spent(conn: AsyncConnection, secret_id: int, since: datetime) -> float
 
 
 async def budgeted(conn: AsyncConnection, secret_ids) -> list:
-    """The accounts of ``secret_ids`` (ids, or a select of them) that have a weekly budget: secret id, budget and the
-    instant its weeks start from."""
     a = tables.accounts
     rows = await conn.execute(
         select(a.c.secret_id, a.c.weekly_budget_usd, a.c.weekly_reset_at).where(

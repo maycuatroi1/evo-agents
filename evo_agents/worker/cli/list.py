@@ -1,9 +1,4 @@
-"""``evo-agents worker list``: the workers of the hub this machine is signed in to, as GET /v1/workers lists them: the
-caller's own and the live ones other members share with them, every worker for a hub admin (``docs/workers.md``,
-Commands). One line each says what an owner would otherwise ask each machine over ssh: whether it is online, the
-evo-agents its daemon runs, whether it updates itself to the tag nightly, the runs it holds, the free disk of its
-worktrees and each runtime's login, and its last heartbeat.
-It needs ``hub login`` only, not a worker on this machine. ``worker_lines.describe`` is the line of one worker."""
+"""``evo-agents worker list``: the workers of the hub this machine is signed in to."""
 
 from __future__ import annotations
 

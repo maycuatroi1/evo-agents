@@ -1,18 +1,4 @@
-"""The notice machine_stopped (plan worker-machine-health, criterion a5): the job hub.machine_notices, every minute,
-tells the owner of the workers of a machine once when the machine stops taking runs.
-
-Each pass groups the live workers by their machine's key and their owner, and reads each group's states as GET
-/v1/machines does (``evo_agents.hub.machines.states``), without the samples: cpu_saturated tells no one. A stop opens
-when ``machines.stop`` names a state (no_runs_disk, offline past 15 minutes, held_memory for 10, quarantined: a
-worker of it lost runs, docs/workers.md, Quarantine): the pass opens a row
-of machine_stops and sends the owner one notice, however many of their workers the machine runs, unless they turned
-the kind off (the row still opens, so turning it on again mid-stop sends nothing). The stop goes on while
-``machines.stopping`` holds, and ends with no notice once it does not: the row is deleted, and the next stop is told
-again. disk_low_soon, cpu_saturated and every other state send nothing. Offline has no heartbeat to catch it, so the
-pass, not the heartbeat, opens every stop.
-
-The notice carries ids and figures in its details, from which the web writes its words; its title and body are the
-English the hub's channels and push devices show. It links to the machine's page."""
+"""The notice machine_stopped, sent once when a machine stops taking runs."""
 
 from __future__ import annotations
 
@@ -43,7 +29,6 @@ WHY = {
 
 
 def link(key: str) -> str:
-    """The web page of machine ``key``."""
     return f"/workers/machines/{quote(key, safe='')}"
 
 
@@ -53,7 +38,6 @@ def _least(group: list[Worker], part: str, figure: str) -> float | None:
 
 
 def details(key: str, group: list[Worker], state: str) -> dict:
-    """What a notice of a stop of machine ``key`` (its workers ``group``) in ``state`` carries: ids and figures."""
     beats = [w.last_heartbeat_at for w in group if w.last_heartbeat_at is not None]
     found = {
         "machine": key,
@@ -91,8 +75,6 @@ async def _notify(conn, owner_id: int, found: dict) -> None:
 
 
 async def sweep(engine: AsyncEngine, now: datetime | None = None) -> dict:
-    """One pass of hub.machine_notices at ``now`` (the database's clock by default): end the stops that ended, open
-    those that began and tell their owners; how many of each."""
     async with UnitOfWork(engine) as conn:
         groups: dict[tuple[str, str], list[Worker]] = {}
         for worker in await workers(conn, *worker_store.live(False)):

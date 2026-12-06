@@ -12,14 +12,12 @@ from evo_agents.hub.tables import core as tables
 
 
 async def decided(conn: AsyncConnection, user_id: int, since) -> list[str]:
-    """The targets of the ledger's ``autonomy.decided`` rows whose principal is ``user_id``, since ``since``."""
     a = tables.audit
     query = select(a.c.target).where(a.c.action == audit.AUTONOMY_DECIDED, a.c.actor_id == user_id, a.c.at >= since)
     return list((await conn.execute(query)).scalars())
 
 
 async def asked(conn: AsyncConnection, user_id: int, since, categories: list[str]) -> list[tuple[str, int]]:
-    """(category, count) of the decisions of ``categories`` the runs of ``user_id`` asked since ``since``."""
     d, r = tables.decisions, tables.runs
     query = (
         select(d.c.category, func.count())
@@ -31,7 +29,6 @@ async def asked(conn: AsyncConnection, user_id: int, since, categories: list[str
 
 
 async def merges(conn: AsyncConnection, user_id: int, since):
-    """(id, state) of the merges of the runs of ``user_id`` since ``since``, a revert aside."""
     q, r = tables.merge_queue, tables.runs
     mine = (
         select(q.c.id, q.c.state)
@@ -42,7 +39,6 @@ async def merges(conn: AsyncConnection, user_id: int, since):
 
 
 async def rolled_back(conn: AsyncConnection, queue_ids: list[int]) -> int:
-    """How many of the merges ``queue_ids`` PROD was rolled back from."""
     e = tables.merge_events
     rolled = select(func.count(func.distinct(e.c.queue_id))).where(e.c.queue_id.in_(queue_ids), e.c.kind == "rollback")
     return (await conn.execute(rolled)).scalar_one()

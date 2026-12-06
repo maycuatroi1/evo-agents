@@ -3,12 +3,6 @@ import { csrfHeaders } from "./api/csrf";
 import { fromResponse, networkError } from "./api/errors";
 import type { Attachment } from "./attachments";
 
-/**
- * The upload of one file to the hub, from the browser: `POST {base}/attachments?name=NAME` with the file's bytes as the
- * body and its media type as Content-Type, on the hub's own origin (/v1, so the CSP's connect-src 'self' holds and
- * nothing is presigned). XMLHttpRequest, not fetch, because only it reports how much of the body went up. `base` is a
- * run's routes (`/v1/projects/{p}/runs/{id}`) or a chat's (`/v1/chats/{id}`).
- */
 export async function uploadAttachment(
   base: string,
   file: File,
@@ -43,7 +37,6 @@ export async function uploadAttachment(
   });
 }
 
-/** Deletes a file uploaded and not sent yet (`DELETE {base}/attachments/{id}`); a file already sent stays. */
 export async function deleteAttachment(base: string, id: number): Promise<void> {
   const headers = await csrfHeaders(browserApi());
   let response: Response;

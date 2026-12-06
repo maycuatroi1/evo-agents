@@ -9,15 +9,15 @@ from evo_agents.hub import decision_asks, hub_events
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.systems.models.traces import SystemRef
 
-CAP_NOTICE, PAUSED_NOTICE, DIGEST_NOTICE = "ops_cap", "ops_paused", "ops_digest"  # runs.NOTICE_KINDS
-RECURRING_TIMES, RECURRING_DAYS = 3, 7  # a cause key that closed this many batches in these days is recurring
-BREAKER_FAILURES = 2  # ops runs in a row failed of their agent that pause a system's ops
-CAP_HOURS = 24  # the window of limits.ops_daily_usd, and of the ops_cap notice
-DIGEST_HOURS = 24  # the most a digest tells of
-ITEMS_SHOWN = 30  # items a summary names
-STEPS_SHOWN = 10  # ready steps a plan.stalled item names
+CAP_NOTICE, PAUSED_NOTICE, DIGEST_NOTICE = "ops_cap", "ops_paused", "ops_digest"
+RECURRING_TIMES, RECURRING_DAYS = 3, 7
+BREAKER_FAILURES = 2
+CAP_HOURS = 24
+DIGEST_HOURS = 24
+ITEMS_SHOWN = 30
+STEPS_SHOWN = 10
 DIAGNOSIS_CHARS = 300
-KEY = "ops:batch:{id}"  # orchestrator_threads.key of a batch's thread
+KEY = "ops:batch:{id}"
 ACTIONS_LINE = (
     "Act with `evo-agents worker ops rerun|redeliver|answer-wait|answer-decision|curator-resume|read|finding|priority|"
     "plan-dispatch` (on the hub runtime, the tool ops_action), give work to an agent with `evo-agents worker triage "
@@ -37,20 +37,15 @@ RECURRING_LINE = (
 
 @dataclass(frozen=True)
 class OpsSystem:
-    """The default system of a project as the ops threads read it, with its owner: the person who wrote it (the
-    project's creator for a system of none), as ``hub_runtime.core`` tells about its cap."""
-
     ref: SystemRef
     paused: bool
     failures: int
     owner: int
-    lead: str | None  # the profile of its orchestrator node
+    lead: str | None
 
 
 @dataclass(frozen=True)
 class Digest:
-    """What the ops of a project did since ``since`` and what waits on a person."""
-
     tier0: int
     orchestrator: int
     threads: int
@@ -61,7 +56,6 @@ class Digest:
 
 
 def lead_of(spec: dict | None) -> str | None:
-    """The Orchestrator of a system: the profile of its orchestrator node; None for none."""
     for node in (spec or {}).get("nodes") or ():
         if isinstance(node, dict) and node.get("kind") == "orchestrator" and node.get("profile"):
             return str(node["profile"])
@@ -69,12 +63,10 @@ def lead_of(spec: dict | None) -> str | None:
 
 
 def flat(text: str | None, fallback: str) -> str:
-    """``text`` (``fallback`` when empty) on one line, clipped to DIAGNOSIS_CHARS."""
     return runs.clip(" ".join(str(text or fallback).split()), DIAGNOSIS_CHARS)
 
 
 def item_line(row) -> str:
-    """One item of a batch's summary: what it is, its cause, a diagnosis, and the inbox command that shows it."""
     if row.decision_id is not None:
         what = f"decision #{row.decision_id} ({row.category or 'decision'}) waits: {flat(row.question, 'no question')}"
         shown = f"evo-agents hub inbox --show d{row.decision_id}"
@@ -100,15 +92,13 @@ def item_line(row) -> str:
         message = f", message #{payload['message_id']}" if payload.get("message_id") is not None else ""
         what = f"@{payload.get('handle') or row.subject} refused, reason {row.cause}{message}"
         shown = "evo-agents hub inbox"
-    else:  # plan.stalled names its plan, mention.refused its agent, in the subject alone
+    else:
         what = f"{row.kind} of {row.subject}: {row.cause}"
         shown = "evo-agents hub inbox"
     return f"- {row.kind}, cause {row.cause}: {what}. Next: `{shown}`"
 
 
 def work_line(row) -> str:
-    """A ``work.stuck`` item: the plugin, what it names the work by, its state and since when, and where it shows. The
-    words of the work stay with the plugin: its page and its tools tell them."""
     payload = row.payload or {}
     plugin, ref = payload.get("plugin") or row.subject.removeprefix("plugin:"), payload.get("ref") or "?"
     what = (
@@ -124,8 +114,6 @@ def work_line(row) -> str:
 
 
 def stalled_line(row, trace) -> str:
-    """A ``plan.stalled`` item: the plan, its revision and ready steps, its last trace ``trace`` (None for none), and
-    the handoff command."""
     payload = row.payload or {}
     plan_id = payload.get("plan_id") or row.subject.removeprefix("plan:")
     steps = [str(step) for step in payload.get("steps") or ()]
@@ -149,8 +137,6 @@ def stalled_line(row, trace) -> str:
 
 
 def queued_line(row, ahead: str) -> str:
-    """A ``run.queued_long`` item: the run, the node it waits for, how many runs are ahead of it (``ahead``), its
-    priority."""
     agent = f", @{row.handle}" if row.handle else ""
     node = "any node of its pool" if row.worker_id is None else f"node #{row.worker_id} ({row.worker or 'gone'})"
     what = (

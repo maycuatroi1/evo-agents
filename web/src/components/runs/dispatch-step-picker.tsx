@@ -13,10 +13,6 @@ import { type PlanRunHold, planRunReason, splitSteps } from "./dispatch-steps";
 import { PlanRunHoldNote } from "./plan-run-hold";
 import type { StepReadiness } from "./queries";
 
-/**
- * The Dispatch dialog's steps: the pending steps of the plan in plan order, the ready ones to pick, the others with
- * the reason they cannot be picked yet, and the done, in progress and blocked ones folded away.
- */
 export function StepPicker({
   project,
   state,
@@ -102,10 +98,6 @@ export function StepPicker({
   );
 }
 
-/**
- * Why a step cannot be dispatched now, in the visitor's language where the hub's answer says enough. `planRun` is the
- * plan's active plan run, when ready-steps names one: a step it holds says so.
- */
 export function useNotReadyReason() {
   const t = useTranslations("runs.dispatch.reason");
   const tStatus = useStatusText("step");

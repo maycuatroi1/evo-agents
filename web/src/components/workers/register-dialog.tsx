@@ -44,18 +44,10 @@ import { FullPermissions, Steps, Step, CliSteps, Ended, Joined } from "./registe
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called once a machine joins with the code, for the page to say so after the dialog closes. */
   onJoined: (notice: Notice) => void;
-  /** Where focus goes once the dialog has closed, for a dialog opened without a trigger (the command palette). */
   onCloseAutoFocus?: (event: Event) => void;
 };
 
-/**
- * Registering a worker: a pairing code made on the web, which the machine trades for its own worker token, or the
- * CLI alone on a machine already signed in. The code is shown once, counts down to its expiry, and the dialog asks
- * the hub every 2 seconds whether a machine has joined with it. Its content mounts each time it opens, so a new
- * opening starts with an empty form; a code made before stays valid until it expires.
- */
 export function RegisterDialog({ open, onOpenChange, onJoined, onCloseAutoFocus }: Props) {
   const write = useWorkerWrite((api, body: PairingRequest) => createPairing(api, body));
   const pending = write.isPending;
@@ -96,7 +88,6 @@ function RegisterFlow({ write, onClose, onJoined }: { write: Write; onClose: () 
   const [tab, setTab] = useState("pairing");
   const failure = useWorkerFailure();
 
-  // One project to choose from: it is the one, unless the person has changed the choice.
   const chosen = !touchedProjects && form.projects.length === 0 && choices.length === 1 ? choices : form.projects;
   const current = { ...form, projects: chosen };
   const labels = parseLabels(form.labels).labels.slice(0, MAX_LABELS);
@@ -189,7 +180,6 @@ function RegisterFlow({ write, onClose, onJoined }: { write: Write; onClose: () 
 
 const CODE_SECONDS = 10 * 60; // a pairing code lasts 10 minutes (workers.PAIRING_TTL)
 
-/** Whole seconds until the code expires, never more than its life: the hub's clock may run a little ahead. */
 function remaining(expiresAt: string, now: number): number {
   return Math.min(CODE_SECONDS, Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 1000)));
 }
@@ -230,7 +220,6 @@ function PairingProgress({
       text: t("joinedNotice", { name: pairing.name }),
       link: workerId !== null ? { label: t("openWorker"), href: workerHref(workerId) } : null,
     });
-    // Once per pairing: the toast is the page's record that the machine joined.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
@@ -239,7 +228,6 @@ function PairingProgress({
       <h3 ref={heading} tabIndex={-1} className="sr-only">
         {t("codeHeading", { name: pairing.name })}
       </h3>
-      {/* Every change of state is announced: waiting, connected, expired, locked. */}
       <div role="status" aria-live="polite">
         {status === "joined" ? (
           <Joined name={pairing.name} usedAt={state.data?.used_at ?? null} workerId={workerId} />

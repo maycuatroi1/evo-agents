@@ -10,12 +10,6 @@ import { cn } from "@/lib/utils";
 import { isActiveState, type Run, runHref } from "./queries";
 import { readStepSessions } from "./sessions-model";
 
-/**
- * The sessions of a plan run with a session for each step, a card of the run's side column: a row per session with its
- * step, the agent session's id (to copy, for a session to go on with by hand), the largest context it read and its
- * cache reads, and the run that ran it when that is another one (a parked run this one resumes). The worker reports
- * the list with the run's end; until then the card says so, and the log notes each session as it starts.
- */
 export function RunSessions({ run }: { run: Pick<Run, "id" | "project" | "state" | "usage"> }) {
   const t = useTranslations("runs.detail.stepSessions");
   const format = useFormatter();

@@ -1,28 +1,5 @@
-"""The transcripts of Claude Code and Codex sessions: an index per transcript file, and the parts its content came in.
-
-Revision ID: 0052
-Revises: 0051
-Create Date: 2026-10-19
-
-``evo_agents.hub.server.transcripts`` describes the design; the bounds below are copies of the constants of
-``evo_agents.hub.transcripts`` as of this revision, never imports, so a later change to them takes a new revision.
-Every statement is an Alembic operation on SQLAlchemy Core expressions, as ``evo_agents.hub.tables_sessions``
-describes the tables.
-
-session_transcripts holds one row per transcript file of a session in a project: the session's own transcript
-(``file`` main) and each of its subagents' (``subagents/...``), with the member who uploaded it first, the machine,
-the runtime (claude-code or codex), the session's directory, the project's label it carries, how much of the file the
-hub holds (``source_bytes`` of the file on the machine, ``lines``), the parts and their bytes, the chain of the parts'
-hashes (``sha256``), when the session's lines start and end, and ``deleted_at`` once an admin or the retention deleted
-its content: the row stays, without parts, so a backfill does not upload it again.
-
-transcript_parts holds each part of a transcript in order: the bytes of the file on the machine it covers, its first
-line and how many lines it has, and the blob (kind transcript) that holds them, gzip of the redacted lines. A part
-starts where the one before it ended, so ``(transcript_id, source_start)`` is unique.
-
-Going back drops both tables, which is the schema 0051 runs on; the blobs of kind transcript stay as rows of their
-project until an admin deletes them.
-"""
+"""The transcripts of Claude Code and Codex sessions: an index per transcript file, and the parts its content came
+in."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -33,12 +10,12 @@ down_revision = "0051"
 branch_labels = None
 depends_on = None
 
-MAX_SESSION_ID = 100  # evo_agents.hub.digest.MAX_SESSION_ID
-FILE_KEY = r"^(main|subagents(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}){1,5})$"  # evo_agents.hub.transcripts.FILE_KEY
-MAX_FILE_KEY = 512  # evo_agents.hub.transcripts.MAX_FILE_KEY
-RUNTIMES = ("claude-code", "codex")  # evo_agents.hub.transcripts.RUNTIMES
-MACHINE = r"^[A-Za-z0-9-]{1,40}$"  # evo_agents.hub.memory_files.host_tag
-MAX_CWD = 4096  # evo_agents.hub.digest.MAX_CWD
+MAX_SESSION_ID = 100
+FILE_KEY = r"^(main|subagents(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}){1,5})$"
+MAX_FILE_KEY = 512
+RUNTIMES = ("claude-code", "codex")
+MACHINE = r"^[A-Za-z0-9-]{1,40}$"
+MAX_CWD = 4096
 SHA256 = r"^[0-9a-f]{64}$"
 
 col = sa.column

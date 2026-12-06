@@ -1,14 +1,4 @@
-"""The hub's calls to GitHub: whose a token is, whether it was issued to this OAuth App, and the web flow's code
-exchange. The base URLs come from the configuration, so tests and Playwright can point the hub at a fake GitHub.
-
-Every call has a timeout (EVO_HUB_GITHUB_TIMEOUT) and never follows a redirect. GitHub not answering, answering
-5xx or rate limiting raises ``GitHubUnavailable``, which the API turns into a 502 naming GitHub; GitHub turning
-down a token or a code raises ``GitHubRefused``. Tokens, codes and the client secret travel only in headers and
-form bodies, never in a URL, and the one log line per call carries the method, the path and the status.
-``GitHubClient`` holds those rules; ``GitHub`` here and the GitHub App of
-``evo_agents.hub.server.forge.client.github_app`` build on it. The errors and shapes are in
-``evo_agents.hub.server.forge.models.github``.
-"""
+"""The hub's calls to GitHub: whose a token is and the OAuth code exchange."""
 
 from __future__ import annotations
 
@@ -31,7 +21,7 @@ from evo_agents.hub.server.forge.models.github import (
 
 log = logging.getLogger(__name__)
 
-_ERROR_CODE = re.compile(r"[a-z_]{1,64}")  # an OAuth error code, safe to repeat in a message
+_ERROR_CODE = re.compile(r"[a-z_]{1,64}")
 
 
 def _error_code(value) -> str:
@@ -39,9 +29,6 @@ def _error_code(value) -> str:
 
 
 class GitHubClient:
-    """HTTP to GitHub as the hub calls it: a timeout per call, no redirect followed, one log line per call, and
-    GitHub failing, rate limiting or not answering as ``GitHubUnavailable``."""
-
     def __init__(self, config: HubConfig, transport: httpx.AsyncBaseTransport | None = None):
         self.config = config
         self._http = httpx.AsyncClient(
@@ -55,7 +42,6 @@ class GitHubClient:
         await self._http.aclose()
 
     async def _call(self, method: str, url: str, doing: str, *, redirect: bool = False, **kwargs) -> httpx.Response:
-        """One call; with ``redirect`` a 3xx is answered, not raised, for a caller that reads its Location."""
         path = urlsplit(url).path
         started = time.perf_counter()
         try:
@@ -80,9 +66,6 @@ class GitHubClient:
         return response
 
     async def tail_of(self, url: str, doing: str, *, keep: int, most: int) -> bytes:
-        """The last ``keep`` bytes of what ``url`` answers, asked without any credential of the hub (a link GitHub
-        signed, such as a job's log); ``GitHubUnavailable`` when it fails, answers anything but 200, or is longer than
-        ``most`` bytes."""
         path, tail, read = urlsplit(url).path, b"", 0
         try:
             async with self._http.stream("GET", url) as response:
@@ -111,10 +94,7 @@ class GitHubClient:
 
 
 class GitHub(GitHubClient):
-    """The hub's OAuth App: whose a token is, whether this app issued it, and the web flow's code exchange."""
-
     async def user(self, token: str) -> GitHubUser:
-        """The account behind ``token`` (GET /user)."""
         doing = "reading the signed-in user"
         headers = {**API_HEADERS, "Authorization": f"Bearer {token}"}
         response = await self._call("GET", f"{self.config.github_api_url}/user", doing, headers=headers)
@@ -129,8 +109,6 @@ class GitHub(GitHubClient):
         return GitHubUser(login, user_id)
 
     async def issued_to_app(self, token: str) -> bool:
-        """Whether ``token`` was issued to this hub's OAuth App (POST /applications/{client_id}/token, which needs
-        the client secret). False for a token of another app, a personal token, or one GitHub does not know."""
         client_id, secret = self.config.github_client_id, self.config.github_client_secret
         doing = "checking which app the token belongs to"
         response = await self._call(
@@ -150,7 +128,6 @@ class GitHub(GitHubClient):
         raise GitHubUnavailable(f"GitHub answered {response.status_code} while {doing}")
 
     async def exchange_code(self, code: str, verifier: str, redirect_uri: str) -> str:
-        """The user token for a web flow ``code``, proven by the PKCE ``verifier`` and the client secret."""
         doing = "exchanging the sign-in code"
         response = await self._call(
             "POST",

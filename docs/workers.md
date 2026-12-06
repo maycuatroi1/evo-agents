@@ -522,6 +522,13 @@ Each heartbeat carries the state of each runtime's login on the machine (`health
 fail at its first model call. A run runs a runtime when it asks for it, or asks for `any` and gets it: the claim puts
 the runtimes whose login works first, so a run asking for `any` that its profile lets run on one of them goes there.
 
+The daemon reads each login from the runtime's own status command, with a timeout (`claude auth status`, `codex login
+status`, `opencode auth list`), and reads only the exit status and the shape of the answer, never a credential.
+`leased` means the machine's login is not ok but the runtime's last agent on this worker ran on a hub lease that did
+not fail to authenticate; the daemon keeps that in `leased-logins.json` of its home, so a restart does not lose it.
+The heartbeat's `machine_key` is `m-` and 16 hex of the sha256 of /etc/machine-id (or the macOS IOPlatformUUID),
+never the raw id.
+
 A run still goes to that worker when the hub leases it an account of the runtime, as it then logs in with the account
 and not the machine's login:
 
@@ -1085,6 +1092,18 @@ ready: starting <runtime>."), then `opening` again for a repo the agent asks for
 `working` once it is open or refused. The hub reads the step from the run's state and those notes, by rule
 (`chat_runs.progress_step`), and the thread shows it under the message the run took (`docs/hub.md`, Group chats,
 Progress); a note without `setup` changes nothing there.
+
+### The base of a run branch's pull request
+
+A chat or task run tells the hub of each push with the branch of origin the run's branch was made from (`base`,
+`worker/runner/pull_base.py`), and the hub opens the draft pull request into it. The worktree starts from origin's
+default branch, but the agent may move the branch onto another one (a `git reset --hard origin/deploy/test`, a rebase, a
+cherry-pick), so the start is no base. The base is the branch of origin that lacks the fewest commits of HEAD, the
+run's branch and the hub's own branches (`chat/`, `task/`, `evo-run/`) left out. Ties go, in order, to the branches the
+worktree's reflog names (newest first), the default branch the hub lists, and origin's default branch; then to the
+branch with fewer commits HEAD lacks; then by name. A base the run's task names wins whatever the counts say. Git
+counts in one pass (`for-each-ref` with `%(ahead-behind:HEAD)`, git 2.41); an older git counts each of at most
+`FALLBACK_BRANCHES` branches with `rev-list`. A worktree git cannot read gives no base, and the hub picks one.
 
 ### Repos a chat run opens
 
@@ -2078,6 +2097,11 @@ The run keeps going. The daemon writes events to a spool on disk (at most 256 Mi
 a failed call is retried with a backoff that grows from 1 to 60 seconds. A daemon that cannot heartbeat for 300
 seconds loses its leases, and the reaper takes over from there.
 
+The daemon (`evo_agents.worker.hubapi`) counts as not answered: no answer at all, a 5xx, a 429, and a 401 or 403
+without the hub's own error body, which a proxy in front of the hub sent and which says nothing of the token. Any other
+4xx is a refusal, and 426 means the daemon must be upgraded. A `Retry-After` counts up to 300 seconds. The daemon
+follows no redirect, since it would hand the token to the host it names.
+
 ## Routes
 
 For the worker, with an `evw_` token and the version header:
@@ -2432,7 +2456,8 @@ page's own origin, under the CSP's `connect-src 'self'`.
 ## The daemon
 
 `evo-agents worker` turns the machine into a worker. It needs the worker extra, `uv tool install 'evo-ak[worker]'`
-(aiohttp, and the SDKs the runtime adapters use).
+(aiohttp, and the SDKs the runtime adapters use). Only `hubapi`, `daemon`, `run` and `runner` need it to load, so
+`evo-agents` starts on a core install and the commands name the extra when it is missing.
 
 | Command | What it does |
 | --- | --- |
@@ -2565,6 +2590,12 @@ stops the claim (`disk` of `Claimer.stops`) until its free space is back over th
 run waits or goes to another worker instead of failing at its
 checkout. The run's rerun candidates say how much is free and the reserve, and what the container engine holds there.
 
+Daemons whose homes lie side by side on one drive (`~/.evo/worker`, `~/.evo/worker-<name>`) share it. When its own
+ended runs' worktrees are gone and the drive is still under the reserve, a daemon goes on in the sibling homes, each
+with its `cleanup.lock` taken without waiting, by the same rules; a run that ended in the last 15 minutes stays, since
+its own daemon may still hold it. A daemon holds its own home's lock while it sweeps or makes room. Each run's
+temporary directory (its agent's `TMPDIR`) goes once the run ended more than 15 minutes ago and is not parked.
+
 Each removal removes the worktree from its checkout and prunes it, deletes the run's local `evo-run/` branch, and
 keeps every other branch (a plan's, a chat's, a task's and the Curator's), then removes the run's record.
 
@@ -2588,6 +2619,8 @@ from (the container label `com.docker.compose.project.working_dir`) and its imag
   every 10 minutes and only when the engine keeps its data on the drive of the worktrees (or in a virtual machine
   whose disk lies there, as Docker Desktop). A tagged image no container uses stays: it may be the only copy of a
   build, and the heartbeat's `engine_unused_gb` tells its owner how much they could free by hand.
+  On Docker it also prunes the anonymous volumes no container uses (`docker volume prune` with the label
+  `com.docker.volume.anonymous` of Docker 23 and later, so an older Docker prunes none); Podman's are left alone.
 
 A container the agent starts by itself (`docker run`, `docker create`) has no label of Compose, so a run's agent gets
 the engine's client through a shim first on its PATH (`<home>/engine/bin/docker`): what starts a container gets the
@@ -2639,6 +2672,16 @@ official SDK or API, never by parsing what its CLI prints, and takes the state o
 never from an exit code. Each starts its runtime in a session of its own, through a small launcher that calls
 `setsid`, so a Ctrl-C at the daemon's terminal does not reach the agent, and its process group, tools included, is
 killed once the agent has ended, or 20 seconds after an interrupt it did not end on.
+
+The daemon drives every adapter (`evo_agents.worker.adapter.Adapter`) in one order. `detect()` and `models()`, class
+methods, tell the heartbeat whether the runtime is there, its version and the models it offers. For a run the daemon
+makes the adapter from the run's context, calls `start()`, reads `events()` until the agent ends, meanwhile hands it
+the owner's messages with `send()` (queued until the turn ends when the runtime cannot take one mid-turn), and may call
+`stop_at_turn_boundary()` or `interrupt()`; `wait()` then gives the outcome: whether the last turn completed, the
+error, usage, the last message and the budget cap that stopped it. An adapter emits the event kinds of
+`WORKER_EVENT_KINDS` but `system`, which is the daemon's alone, and `output` for an event it does not map. stdin is the
+message channel or `/dev/null`, never a pipe left open, since some runtimes wait for its EOF. A plan run makes one
+adapter per turn, each resuming the same session.
 
 | Runtime | Through | Credential | Full permissions | A message of the owner | Interrupt | The turn ends |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2800,6 +2843,17 @@ and the package the adapter needs is installed at least at the version checked: 
 claude-agent-sdk 0.2.163, codex-cli 0.153.4 as the app-server with openai-codex 0.160.0 (whose bundled codex is not
 used), opencode 1.18.34 with aiohttp. Otherwise the heartbeat reports it unavailable with the reason, and the hub
 hands it no run.
+
+Claude Code's background commands (`run_in_background`) keep the session open. When such a command ends, the CLI
+opens a turn by itself while its input is open; when the input ended first, Claude Code either killed the command or
+kept it and refused every tool call of the turn it opened later. So the claude-code adapter ends the input at a
+`result` only when nothing the agent started in the background still runs; otherwise it waits for the CLI's own turn,
+writes to the agent itself (`FOLLOW_UP`) when none opens within `follow_up_after` seconds, and stops what still runs
+(`stop_task`) before the input ends, at the run's time cap, at `background_wait`, or at `finished_wait` once the agent
+wrote `.evo-run/result.json` in the current turn. A result file written before the turn began does not count. The
+run's flag settings set `attribution` over the owner's, so no commit or pull request of a run names a co-author, and
+the SDK reads stdout lines up to `MAX_MESSAGE_BYTES`, since a tool result with an image carries its base64 twice on one
+line.
 
 ### Model routing
 
@@ -3019,6 +3073,12 @@ author, its name with the email `<handle>@<host of the hub>`, and ends with the 
 such a run gets `GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL`, so the commits it makes itself name it too. Any other run
 under the default profile commits and starts its agent exactly as before. The daemon never rewrites a commit that is
 already there and never force-pushes.
+
+Every git command of a run (`evo_agents.worker.gitops`) runs with `GIT_TERMINAL_PROMPT=0`, so a push that would ask
+for a password fails instead of waiting, and `LC_ALL=C`, so the messages the daemon reads are in English. A refused
+credential fails with `GitAuthError`, and the run takes its leases again and tries once more. A push refuses a
+default branch unless a plan run's plan names it; a Curator Builder pushes a `curator/...` branch alone, a chat run its
+`chat/<run>` alone, and review, judge and author runs push nothing.
 
 A run with a snapshot of autonomy also commits through hooks that add the trailers `Evo-Principal: <login>` and
 `Evo-Agent: <handle>` to each of its commits, the agent's own included, and never a runtime's or a model's name
@@ -4114,8 +4174,10 @@ CLI's message and says to log in again.
 
 Each note of the run names an account by its secret's id, never by name or value. The agent in a terminal (a takeover,
 `--mode interactive`) is not stopped: the person at the pane sees the CLI's message and acts on it. Codex and opencode
-report no usage limit, so their runs fail on one as before, and so do the runs of a daemon older than this one, which
-never calls the route.
+report a usage limit from the error their turn ends with (`evo_agents.worker.runtimes.usage_limits`: its text, a code
+such as `usage_limit_reached` or `usageLimitExceeded`, or Anthropic's unified-limit headers, with the reset taken from
+the text, the body or `retry-after`); a 429 the runtime retries is no usage limit. The runs of a daemon older than
+this one never call the route.
 
 ### When the hub does not answer, and stopping
 
@@ -4372,6 +4434,12 @@ deletes the environment and builds it again on every `--force` install, even wit
 both cases a build that fails after the environment went, with no network to install the old version again, would
 leave no install at all. The copy takes as much disk as the environment while the update lasts: 709 MB for an install
 with the `graphify` and `worker` extras on a Mac, copied in about 2 seconds.
+
+uv runs with a cache of the updates' own (`~/.evo/installs/<install>/uv-cache`), and whatever an update ends in, that
+cache drops what it holds of evo-ak: `uv cache clean evo-ak` removes the wheel built of each commit, and the `git-v*`
+buckets the checkout of each commit; the dependencies stay. In the user's cache these took about 100 MB a commit and
+filled a worker's disk. The user's cache is never cleaned this way, since older plugins start `evo-ak==X` from it with
+`uvx --offline`.
 
 **Daemons that share an install.** Two workers of one machine may run from one install, as two services with their
 own `EVO_WORKER_HOME`. An update changes the code of both, so they meet in `~/.evo/installs/<install>/` (0700), where

@@ -15,12 +15,10 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.project_registry.service.projects import project_view
 from evo_agents.hub.server.security import Principal, holds
 
-MAX_NAMED_RUNS = 20  # the active runs a refusal to archive names; it counts the rest
+MAX_NAMED_RUNS = 20
 
 
 class Archived(autonomy_hold.Stopped):
-    """409: the project is archived, and what was asked of it starts nothing there."""
-
     def __init__(self, detail: str) -> None:
         HTTPException.__init__(self, 409, detail)
 
@@ -33,22 +31,17 @@ def refusal(name: str, refused: str) -> str:
 
 
 async def archived_name(conn: AsyncConnection, project_id: int) -> str | None:
-    """The name of project ``project_id`` when it is archived, else None; its row held FOR KEY SHARE until the
-    transaction ends, so it cannot be archived meanwhile."""
     row = await repository.archived_row(conn, project_id)
     return row.name if row is not None and row.archived_at is not None else None
 
 
 async def refuse_archived(conn: AsyncConnection, project_id: int, refused: str = "it takes no new run") -> None:
-    """``Archived`` when project ``project_id`` is archived; ``refused`` says what it does not take."""
     name = await archived_name(conn, project_id)
     if name is not None:
         raise Archived(refusal(name, f"{refused}; nothing was queued"))
 
 
 async def admin_of(conn: AsyncConnection, user: Principal, project: str, doing: str) -> int:
-    """The id of ``project``, its row locked FOR UPDATE, when ``user`` is an admin of it or a hub admin; 404 for a
-    project they do not see, 403 otherwise."""
     access = await project_access(conn, user, project)
     if user.acts_for_run is not None:
         raise HTTPException(403, f"{doing} project {project} is for an admin of it, never for the agent of a run")
@@ -68,7 +61,6 @@ def busy(project: str, active: list[int]) -> str:
 
 
 async def set_archived(conn: AsyncConnection, user: Principal, project: str, *, archive: bool) -> bool:
-    """Archive or unarchive ``project`` for ``user`` in ``conn``'s transaction; whether it changed."""
     doing = "archiving" if archive else "unarchiving"
     project_id = await admin_of(conn, user, project, doing)
     archived_at = await repository.archived_at(conn, project_id)
@@ -87,7 +79,6 @@ async def set_archived(conn: AsyncConnection, user: Principal, project: str, *, 
 
 
 async def archive(engine: AsyncEngine, user: Principal, project: str, *, archive: bool) -> tuple[bool, Project]:
-    """Archive or unarchive ``project`` for ``user``: whether it changed, and the project as ``user`` sees it."""
     async with UnitOfWork(engine) as conn:
         changed = await set_archived(conn, user, project, archive=archive)
         found = await project_view(conn, user, project)

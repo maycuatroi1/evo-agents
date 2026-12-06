@@ -20,10 +20,8 @@ def _owner_query(run_id: int):
 
 
 def _leases_query(run_id: int):
-    """Every lease of run ``run_id``, with the worker's name and the secret's name and kind (none for a GitHub token),
-    in the order they were made."""
     cl, w, s, ap, t = tables.credential_leases, tables.workers, tables.secrets, tables.agent_profiles, tables.tokens
-    owner = aliased(tables.agent_profiles)  # the agent that owns the secret, when one does
+    owner = aliased(tables.agent_profiles)
     return (
         select(
             cl.c.id,
@@ -52,7 +50,6 @@ def _leases_query(run_id: int):
 
 
 async def run_owner(conn: AsyncConnection, run_id: int) -> tuple[int, str]:
-    """(user id, login) of the member who dispatched run ``run_id``."""
     owner_id, login = (await conn.execute(_owner_query(run_id))).one()
     return owner_id, login
 

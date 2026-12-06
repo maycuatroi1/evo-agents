@@ -1,20 +1,4 @@
-"""A self-managed project, and the project a plugin was installed for.
-
-Revision ID: 0170
-Revises: 0169
-Create Date: 2026-10-28
-
-The names below are copies of ``evo_agents.hub.tables`` as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-projects gains ``self_managed``, which a hub admin turns on, and ``trusted_owners``, the GitHub owners whose releases the
-admins of that project install plugins from. plugins gains ``project_id``: a plugin an admin of a self-managed project
-installed from a release belongs to that project alone, and no other project enables or sees it; null for a plugin the
-hub admins installed, which every project may enable.
-
-Going back drops the three columns: the plugins that were scoped to a project become plugins of the hub, and every
-project stops being self-managed.
-"""
+"""A self-managed project, and the project a plugin was installed for."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -19,10 +19,8 @@ import { type AnswerProblem, isHubDecision, mayBeRule } from "./model";
 import { type Decision, MAX_ANSWER_BYTES } from "./queries";
 import { TakeOverButton } from "./take-over-button";
 
-/** The byte count shows once an answer passes this share of the limit. */
 const COUNT_FROM = 0.75;
 
-/** The owner's answer as state, which `useAnswerForm` (decision-view.tsx) keeps and a layout renders. */
 export type AnswerFormState = {
   decision: Decision;
   ids: string;
@@ -30,7 +28,6 @@ export type AnswerFormState = {
   pick: (key: string | null) => void;
   text: string;
   write: (value: string) => void;
-  /** Keep the answer as a rule of the project (`as_rule`); only sent where `mayBeRule` says the hub takes it. */
   asRule: boolean;
   setAsRule: (value: boolean) => void;
   problem: AnswerProblem;
@@ -39,10 +36,8 @@ export type AnswerFormState = {
   parked: boolean;
   pending: boolean;
   credential: ReturnType<typeof useCredentialAnswer>;
-  /** The send button's words: what a credential request's answer gives, or Send answer. */
   sendLabel: string;
   terminalHref: Route | null;
-  /** The form's own props: what it submits, Cmd or Ctrl with Enter, and its name. */
   formProps: {
     onSubmit: (event: FormEvent) => void;
     onKeyDown: (event: KeyboardEvent<HTMLFormElement>) => void;
@@ -53,12 +48,6 @@ export type AnswerFormState = {
   };
 };
 
-/**
- * The answer's fields: the options as radio cards with Clear the choice, the note (or the answer itself once no option
- * is chosen) with its byte count past three quarters of the limit, and what is wrong with the answer. `screen` is the
- * phone's decision screen: options with 14 px of padding and 15 px titles, and 16 px text in the field throughout, so
- * the phone does not zoom into it.
- */
 export function AnswerFields({ form, screen = false }: { form: AnswerFormState; screen?: boolean }) {
   const t = useTranslations("inbox.answer");
   const format = useFormatter();
@@ -145,11 +134,6 @@ export function AnswerFields({ form, screen = false }: { form: AnswerFormState; 
   );
 }
 
-/**
- * The card's answer form: the fields, then a footer with the hint, Take over when the owner may open the run's terminal,
- * and Send answer with its key (Cmd or Ctrl with Enter; from 768 px, where a keyboard is likely). `flush` keeps the
- * footer in view at the foot of a sheet that is the card.
- */
 export function AnswerFormView({ form, flush, onTakeOver }: { form: AnswerFormState; flush: boolean; onTakeOver?: () => void }) {
   const t = useTranslations("inbox.answer");
   const modifier = useModifierKey();

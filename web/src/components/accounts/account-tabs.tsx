@@ -13,7 +13,6 @@ import { PolicySection } from "./policy-section";
 import { type Account, policiesQuery } from "./queries";
 import { ServiceTable } from "./service-table";
 
-/** Service credentials: tokens and keys a run uses for something else than a model, with no cost. */
 export function ServicesTab({ accounts, shared, now, ...actions }: { accounts: Account[]; shared: Set<string>; now: number } & Actions) {
   const members = accounts.filter((account) => account.category === "service");
   return (
@@ -23,7 +22,6 @@ export function ServicesTab({ accounts, shared, now, ...actions }: { accounts: A
   );
 }
 
-/** The policies of rotation, from the projects the accounts are bound to and the policies the visitor set. */
 export function Policies({ accounts }: { accounts: Account[] }) {
   const t = useTranslations("accounts.policies");
   const policies = useQuery(policiesQuery(browserApi));

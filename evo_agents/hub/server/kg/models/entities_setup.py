@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub.server.kg.models.graph import Build
 
-ENTITY_STRATEGY = "entity-graph-api"  # the built-in prose strategy whose model the build calls itself, on the hub too
+ENTITY_STRATEGY = "entity-graph-api"
 DEFAULT_REASON = "entity graph view"
 IN_FLIGHT = ("queued", "running")
 NO_CONFIG = "project {project} has no knowledge config on the hub yet: `evo-agents hub kg push` sends it first"

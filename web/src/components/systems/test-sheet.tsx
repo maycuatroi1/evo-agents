@@ -18,10 +18,8 @@ import { systemTracesQuery } from "@/lib/systems-queries";
 import type { DesignerSlots } from "./slots";
 import { TraceView } from "./trace-view";
 
-/** Leeway for the clocks of the browser and the hub, when telling the traces of this test from earlier ones. */
 const SKEW_MS = 60_000;
 
-/** The newest trace the visitor opened since the test started, or null. */
 export function testTrace(traces: readonly TraceSummary[], login: string | null, since: number): TraceSummary | null {
   return traces.find((trace) => trace.opened_by === login && Date.parse(trace.started_at) >= since - SKEW_MS) ?? null;
 }
@@ -29,7 +27,6 @@ export function testTrace(traces: readonly TraceSummary[], login: string | null,
 type Props = {
   project: string;
   slug: string;
-  /** The handle of the entry agent of the saved revision. */
   entry: string;
   revision: number;
   dirty: boolean;
@@ -38,11 +35,6 @@ type Props = {
   slots: DesignerSlots;
 };
 
-/**
- * Test: the chat with the system's entry agent in a sheet (the chat home's frame, interactive answers included), so a
- * message goes in as a person's would and opens a trace of the saved revision. Once that trace exists, View trace
- * shows its runs and tool calls; the sheet keeps the chat a click away.
- */
 export function TestSheet({ project, slug, entry, revision, dirty, open, onOpenChange, slots }: Props) {
   const t = useTranslations("systems.test");
   const [since] = useState(() => Date.now());

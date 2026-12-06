@@ -1,23 +1,3 @@
-"""The plugin host as production runs it: ``evo-agents hub plugin-host``, its uvicorn entry with the event loop uvicorn
-picks (uvloop, which uvicorn[standard] of the hub-server extra installs), pulling its plugins from a hub.
-
-On agents.omelet.tech the backend of an installed plugin never started: the host ran on uvloop, whose subprocess_exec
-refused the user, group and extra_groups arguments the host passed to give a backend its user, while every test of
-the host ran on asyncio's own loop (``asyncio.run``). This test starts the service itself, as a subprocess, against a
-stand-in for the hub's /internal/plugin-host/ routes, and checks through the service's own routes that:
-
-- the sample, the hostile and the faulty fixtures start and answer;
-- a backend holds no file descriptor but 0, 1 and 2, although uvloop ignores close_fds and the host holds an
-  inheritable descriptor (the review of PR #72: one reached the backend as fd 12, with copies of its stdio);
-- as root (CI's plugin-host-root job, in the hub's image) each runs under a user of its own, and the hostile one
-  reads no secret, writes into no other plugin's directories and signals no other user's process; the limits hold;
-- stopping the service (SIGTERM, as Docker stops it) leaves no process of a plugin's user behind, a child that left
-  its backend's process group with setsid() included.
-
-Not as root, the service runs with ``--allow-shared-user``, as on a developer's machine, and the hostile check is the
-one isolation ``process`` promises (``test_plugin_isolation``). It needs the hub-server extra (uvicorn, fastapi).
-"""
-
 from __future__ import annotations
 
 import importlib.util
@@ -61,12 +41,10 @@ pytestmark = [
 LINUX = sys.platform.startswith("linux")
 TOKEN = HUB_SECRETS["EVO_HUB_PLUGIN_HOST_TOKEN"]
 PLUGINS = {"sample": (2, {"api_key": SIBLING_SECRET}), "hostile": (3, {"api_key": "its-own"}), "faulty": (4, {})}
-START_WITHIN = 180.0  # seconds for the three backends to run: three environments to build
+START_WITHIN = 180.0
 
 
 class Hub(BaseHTTPRequestHandler):
-    """The hub's routes for the plugin host (``evo_agents.hub.server.plugins.service.host``), serving the fixture plugins."""
-
     minted: list[str] = []
     reports: list[list[dict]] = []
 
@@ -111,8 +89,6 @@ class Hub(BaseHTTPRequestHandler):
 
 
 def _item(name: str, plugin_id: int, config: dict) -> dict:
-    """One plugin as GET /internal/plugin-host/plugins gives it: no token in ``init``, which the host asks for at
-    each start."""
     payload = init(name, plugin_id, config)
     del payload["hub"]["token"]
     return {"name": name, "tier": "isolated", "backend": manifest(name).backend, "init": payload}
@@ -142,15 +118,13 @@ def _call(port: int, plugin: str, method: str, params: dict) -> dict:
 
 
 class Service:
-    """``evo-agents hub plugin-host`` in a subprocess, its output in a file for the assertion messages."""
-
     def __init__(self, hub_url: str, data_dir: Path, log: Path, inherited: int):
         self.port, self.log = _free_port(), log
         command = [sys.executable, "-m", "evo_agents", "hub", "plugin-host", "--hub-url", hub_url]
         command += ["--data-dir", str(data_dir), "--host", "127.0.0.1", "--port", str(self.port)]
         if not as_root():
             command.append("--allow-shared-user")
-        source = str(Path(evo_agents.__file__).resolve().parents[1])  # this checkout, not an installed copy
+        source = str(Path(evo_agents.__file__).resolve().parents[1])
         env = {**os.environ, **HUB_SECRETS, "PYTHONPATH": source, "EVO_HUB_LOG_LEVEL": "INFO"}
         self.output = log.open("wb")
         self.proc = subprocess.Popen(
@@ -197,12 +171,12 @@ class Service:
 
 
 def test_plugin_isolation_host_service_runs_backends_as_production_does(plugin_root, tmp_path):
-    if os.environ.get(ROOT_VARIABLE):  # the hub's image: uvicorn[standard], so uvicorn picks uvloop, as in production
+    if os.environ.get(ROOT_VARIABLE):
         assert importlib.util.find_spec("uvloop") is not None, "the hub's image runs the plugin host on uvloop"
     Hub.minted, Hub.reports = [], []
     hub = ThreadingHTTPServer(("127.0.0.1", 0), Hub)
     threading.Thread(target=hub.serve_forever, daemon=True).start()
-    inherited = os.open(tmp_path / "inherited", os.O_CREAT | os.O_WRONLY, 0o600)  # the host's, inheritable there
+    inherited = os.open(tmp_path / "inherited", os.O_CREAT | os.O_WRONLY, 0o600)
     service = Service(f"http://127.0.0.1:{hub.server_address[1]}", plugin_root, tmp_path / "plugin-host.log", inherited)
     os.close(inherited)
     try:
@@ -212,7 +186,7 @@ def test_plugin_isolation_host_service_runs_backends_as_production_does(plugin_r
         report = json.loads(text(_call(service.port, "hostile", "tool", tool("probe"))))
         limits = json.loads(text(_call(service.port, "faulty", "tool", tool("limits")))) if LINUX else {}
         token = text(_call(service.port, "faulty", "tool", tool("token")))
-        if as_root():  # a child that left the backend's group: only killing the plugin's user (kill_user) ends it
+        if as_root():
             orphan = int(text(_call(service.port, "faulty", "tool", tool("orphan"))))
             assert orphan in processes_of(UID_BASE + PLUGINS["faulty"][0])
     finally:
@@ -220,12 +194,11 @@ def test_plugin_isolation_host_service_runs_backends_as_production_does(plugin_r
         hub.shutdown()
         hub.server_close()
 
-    # uvicorn shuts down (the lifespan stops every backend), then raises the SIGTERM it caught again
     assert code in (0, -signal.SIGTERM) and "Application shutdown complete" in service.tail(), (code, service.tail())
-    assert sorted(Hub.minted) == sorted(PLUGINS) and token.startswith("evp_service-")  # one token per start
+    assert sorted(Hub.minted) == sorted(PLUGINS) and token.startswith("evp_service-")
     assert Hub.reports, "the host reported no status to the hub"
-    assert report["fds"] == [0, 1, 2], report  # no descriptor of the host's, whatever its loop passed on
-    if not as_root():  # isolation process: a developer's machine; the host's /proc is readable, its env is not passed
+    assert report["fds"] == [0, 1, 2], report
+    if not as_root():
         assert {item["isolation"] for item in backends} == {"process"}
         assert not [where for where in report["found"] if where.startswith("env:")], report
         assert not [where for where, value in report["found"].items() if SIBLING_SECRET in value], report

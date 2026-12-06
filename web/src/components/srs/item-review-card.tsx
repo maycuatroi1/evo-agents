@@ -10,11 +10,6 @@ import type { SrsUseCase, VersionState } from "./api";
 import { CaseStateBadge, ChangeBadge } from "./badges";
 import { reviewHref } from "./links";
 
-/**
- * Where a use case stands in the review of the version the item page shows: what the version does to it, whether it is
- * pending, approved or asked for changes, who reviewed it, and the link to the review page where a writer reviews it.
- * Only a version that is a draft or in review has use cases to review, so any other version shows no card.
- */
 export function ItemReviewCard({
   project,
   slug,

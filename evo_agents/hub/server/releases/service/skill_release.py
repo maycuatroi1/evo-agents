@@ -1,28 +1,4 @@
-"""The global skills the hub publishes from the Curator's changes it merged, and the version before it publishes again.
-
-A change the hub merged because its replays won (``evo_agents.hub.server.changes.service.tiers``) keeps their verdict on
-its ledger line ``merged`` (``evo_agents.hub.server.curator.routes.ledger``) and, when it releases a skill, what (``wanted``): the one
-skill directory arm b of its replays ran with (``replay.verdict``'s paths), when the hub has a global skill of that
-directory's name whose latest version came from the change's repo, ``source_repo`` as ``evo-agents hub skills publish
---source-repo`` writes it. A skill of a project, or a global skill published from elsewhere or from nowhere named, is
-not released.
-
-``release`` is part of each pass of the job curator.changes, at most MAX_RELEASES changes a pass: for each such merge
-without a line ``skill_release`` of its change yet, it reads the skill's directory at the merge commit with the workers'
-App (contents: read: the commit's tree whole, then each file's blob; ``pulls.directory_files``), packs it as ``hub
-skills publish`` does (``evo_agents.hub.skills.pack``: the same bytes for the same files), puts the bundle in the blob
-store as the hub's own (a blob of no project, kind skill-bundle, under the blob lock shared, ``blob_gc``) and records
-it as the next version of the global skill, published by the owner of the project's night shift from the change's repo
-at the merge commit, audited as skill.publish. The version before it stays, as every version does, and the line
-``skill_release`` names both. A directory that cannot be a bundle, one GitHub does not hand whole, a repo with no origin
-on GitHub, a project with no night shift or a bundle that is the latest version already makes the line say why nothing
-was published; GitHub or the blob store failing leaves the change to the next pass.
-
-When the figures of such a change got worse after its merge, the job curator.outcomes proposes its revert and calls
-``republish`` in the same transaction: the version before the hub's becomes the latest again, a new version holding
-that version's bundle, published by the owner of the night shift, unless a version newer than the hub's came since,
-which it leaves as it is; a line ``skill_release`` again says what it did.
-"""
+"""The global skills the hub publishes from the Curator's merged changes."""
 
 from __future__ import annotations
 
@@ -51,9 +27,6 @@ log = logging.getLogger(__name__)
 
 
 async def wanted(conn: AsyncConnection, change, found: dict) -> dict | None:
-    """What the hub's merge of ``change`` (a row of curator_changes), whose replays won as ``found`` says
-    (``replay.verdict``), releases: {skill, directory, scope, version}, the global skill and its latest version now;
-    None when it releases none (see the module's docstring)."""
     directories = sorted({found for found in map(replay.skill_dir, found.get("paths") or []) if found})
     if len(directories) != 1:
         return None
@@ -65,7 +38,6 @@ async def wanted(conn: AsyncConnection, change, found: dict) -> dict | None:
 
 
 async def _line(conn: AsyncConnection, change, change_id: int, what: str, details: dict) -> None:
-    """The line ``skill_release`` of change ``change_id`` (``change`` holds its project, proposal and merge)."""
     await ledger_lines.append(
         conn,
         project_id=change.project_id,
@@ -79,12 +51,7 @@ async def _line(conn: AsyncConnection, change, change_id: int, what: str, detail
     )
 
 
-# Publishing from the merge commit
-
-
 def _pack(name: str, files: list[tuple[str, bool, bytes]]) -> skills.Bundle:
-    """The bundle of skill ``name`` holding ``files`` ((path, executable, bytes) each), packed from a directory of its
-    name as ``hub skills publish`` packs one."""
     with tempfile.TemporaryDirectory(prefix="evo-skill-release-") as scratch:
         root = Path(scratch) / name
         root.mkdir()
@@ -110,8 +77,6 @@ def _put(blobs, bundle: skills.Bundle) -> None:
 
 
 async def _version(conn: AsyncConnection, change, bundle: skills.Bundle, owner_id: int) -> tuple[int | None, int]:
-    """(the version of the global skill made from ``bundle``, None when it is the latest one already; the one before),
-    the skill's row locked so the version numbers follow one at a time."""
     skill = await skills_repo.latest_global(conn, bundle.name)
     latest = await skills_repo.lock_latest(conn, skill.id, bundle.name)  # pyright: ignore[reportOptionalMemberAccess]
     if latest.sha256 == bundle.sha256:
@@ -138,7 +103,7 @@ async def _store(engine: AsyncEngine, blobs, change, bundle: skills.Bundle, owne
     await asyncio.to_thread(_put, blobs, bundle)
     async with engine.begin() as conn:
         await blob_gc.lock_shared(conn)
-        if await blob_gc.revive(conn, [bundle.sha256]):  # its object may be gone: put the bytes back first
+        if await blob_gc.revive(conn, [bundle.sha256]):
             await asyncio.to_thread(_put, blobs, bundle)
         values = {"project_id": None, "sha256": bundle.sha256, "size": bundle.size, "kind": skills.KIND}
         await skills_repo.insert_blob(conn, {**values, "created_by": owner_id})
@@ -201,8 +166,6 @@ async def _publish(engine: AsyncEngine, app, blobs, change) -> str:
 
 
 async def release(engine: AsyncEngine, app, blobs, outcomes: Counter) -> None:
-    """Publish the global skills of the hub's merges that release one (see the module's docstring), counting what each
-    came to in ``outcomes``; nothing without the workers' App or a blob store."""
     if app is None or blobs is None:
         return
     async with engine.begin() as conn:
@@ -213,18 +176,12 @@ async def release(engine: AsyncEngine, app, blobs, outcomes: Counter) -> None:
         except (GitHubUnavailable, BlobStoreUnavailable) as exc:
             log.warning("a skill release waits", extra={"change_id": change.change_id, "why": str(exc)})
             outcomes["release_waits"] += 1
-        except Exception:  # one release failing leaves the others their turn
+        except Exception:
             log.exception("a skill release failed", extra={"change_id": change.change_id})
             outcomes["release_failed"] += 1
 
 
-# Publishing the version before again
-
-
 async def republish(conn: AsyncConnection, change, owner_id: int) -> str | None:
-    """After the figures of merged ``change`` (a row of curator_changes) got worse, make the version of its global skill
-    before the one the hub published from it the latest again (see the module's docstring), in the caller's
-    transaction, as ``owner_id``; what it did, in words for the ledger, or None when the change released no skill."""
     details = await skills_repo.release_details(conn, change.id)
     if not isinstance(details, dict) or details.get("kind") != "publish" or details.get("published") is not True:
         return None

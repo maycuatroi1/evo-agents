@@ -18,16 +18,12 @@ from evo_agents.hub.tables.areas.kg import INIT_ACTIVE
 
 
 class InitStore(RunStore):
-    """The kg_init runs, with the run that writes a run's starter questions and the profile each was given."""
-
     async def of_questions_run(self, conn: AsyncConnection, run_id: int):
-        """The kg_init run whose starter questions review run ``run_id`` (lens kg_questions) writes, None when none is."""
         t = self.table
         query = select(t).where(t.c.questions_run_id == run_id).order_by(t.c.id.desc()).limit(1)
         return (await conn.execute(query)).first()
 
     async def last_profile(self, conn: AsyncConnection, project_id: int) -> Mapping | None:
-        """The profile the project's newest kg_init run was given; None when it never had a run."""
         t = self.table
         found = await conn.scalar(
             select(t.c.profile)
@@ -38,8 +34,6 @@ class InitStore(RunStore):
         return found if isinstance(found, dict) else None
 
     async def create(self, conn: AsyncConnection, project_id: int, via: str, why: list[str], **row: Any):
-        """Queue a run of ``project_id`` given ``profile`` (a keyword of ``row``, None by default): (the row, True), or
-        (the run in flight, False)."""
         profile = row.pop("profile", None)
         return await super().create(
             conn, project_id, via, why, **row, profile=None if profile is None else dict(profile)
@@ -50,10 +44,6 @@ STORE = InitStore(tables.kg_init_runs, INIT_ACTIVE)
 
 
 class KgInit(KgRun):
-    """A build asks for a kg_init run when ``kg_init.wants_run`` says so: the project's first successful build with a
-    knowledge config, or a profile that moved far from the last run's. A project with no run yet and an earlier build
-    gets none: it waits to be called."""
-
     store = STORE
     queued = "kg init run queued"
     log = logging.getLogger(__name__)

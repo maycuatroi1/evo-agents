@@ -1,26 +1,4 @@
-"""The default system of a project, the pause of its ops, and the queue of a project's operations events.
-
-Revision ID: 0240
-Revises: 0239
-Create Date: 2026-11-11
-
-The names below are copies of ``evo_agents.hub.tables_ops`` and ``evo_agents.hub.ops_queue`` as of this revision,
-never imports, so a later change to them takes a new revision.
-
-ops_cursors holds one row per project whose queue ever read (plan hub-steward, criterion a7): the cursor on
-hub_events. ops_batches holds each batch of a cause key: its kind, cause and subject, its state (open, then ready or
-empty; at most one open per key), when it opened, when it closes and closed, and the run opened for it. ops_items holds
-each operations event a batch took, one per event: the ids it names, pending until tier 0 handled it. A project's rows
-go with the project; a run or event deleted under them leaves them, the link cleared.
-
-agent_systems gains is_default (at most one per project: agent_systems_default_key) and ops_paused_at with
-ops_paused_reason (its ops hold their batches while set). projects gains systems_seeded_at: when the hub gave the
-project its ``orchestrator`` system, or found it had one; a project the hub seeded once is not seeded again, so
-deleting its default leaves it with none. Here the oldest system of each project becomes its default and each
-project with a system counts as seeded; the hub seeds the others.
-
-Going back drops the three tables and the new columns.
-"""
+"""The default system of a project, the pause of its ops, and the queue of a project's operations events."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -32,7 +10,7 @@ depends_on = None
 
 BATCH_STATES = ("open", "ready", "empty", "running", "done")
 ITEM_STATES = ("pending", "handled")
-TABLES = ("ops_items", "ops_batches", "ops_cursors")  # in the order going back drops them
+TABLES = ("ops_items", "ops_batches", "ops_cursors")
 SYSTEM_COLUMNS = ("ops_paused_reason", "ops_paused_at", "is_default")
 
 col = sa.column

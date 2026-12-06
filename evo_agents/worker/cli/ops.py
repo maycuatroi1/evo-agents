@@ -1,27 +1,4 @@
-"""``evo-agents worker ops rerun|redeliver|answer-wait|answer-decision|curator-resume|read|finding|priority|plan-dispatch``: what the Orchestrator of a
-project's default system does in an ops thread the hub opened to it for a batch of the ops queue
-(``evo_agents.hub.server.ops.service.actions``; ``evo_agents.hub.server.ops.service.threads`` opens the threads).
-
-- ``rerun RUN --reason TEXT``: hand the work of a chat or task run of the batch that failed or was lost again, for a
-  new session, to any worker that fits.
-- ``redeliver RUN --reason TEXT``: the same, to a healthy worker of the project.
-- ``answer-wait DECISION --text TEXT --reason TEXT``: answer a stuck wait of the batch, which wakes its run; a
-  decision a person must make is never one.
-- ``curator-resume --reason TEXT``: let the Curator's schedules its breaker paused run again.
-- ``read NOTICE --reason TEXT``: mark a notice of the project read.
-- ``finding --lens LENS --severity low|medium|high --title TEXT --body TEXT --reason TEXT``: write a finding for the
-  Curator, with the batch as its evidence: a recurring cause is fixed in the system, not rerun.
-- ``priority RUN LEVEL --reason TEXT``: give a queued run of the project another priority (urgent, high, medium, low),
-  the order a worker claims its queue in: for a ``run.queued_long`` item.
-- ``plan-dispatch PLAN --reason TEXT``: hand a stalled plan of the batch (a ``plan.stalled`` item) again to the entry
-  agent of the default system, as ``evo-agents hub plan system-dispatch`` does for a person.
-
-Each is a ``ChatCommand`` (``evo_agents.worker.cli.base``): it reads the run from EVO_RUN_ID like ``worker chat`` and
-is for a chat run in an ops thread only. The
-hub refuses what is outside the frame, with the reason, and the command prints it on stderr and exits 1. Each success
-is one line, and the hub posts the ``Decision:`` line in the thread. TEXT ``-`` reads stdin. No ``--json``: this
-module may not import the hub's contract.
-"""
+"""``evo-agents worker ops ...``: what the Orchestrator of a project's default system does in an ops thread."""
 
 from __future__ import annotations
 

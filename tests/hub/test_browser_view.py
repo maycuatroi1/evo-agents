@@ -1,16 +1,3 @@
-"""The live view of a run's browser on the hub (plan agent-browser, criterion a5): the relay between the viewer's
-websocket and the worker's.
-
-Only the member who dispatched the run views it, on any worker: another member, the owner of the shared worker that
-runs it included, is closed with 4403, as the web terminal's checks close a bad Origin, a stale session and a wrong
-CSRF value. Frames pass both ways, the worker hears when someone starts or stops watching (so it screencasts only
-then) and whether the run waits on a login decision, and a viewer that joins gets the worker's last state. A frame is
-at most 512 KiB, while the terminal keeps its 64 KiB. The audit has browser.view and browser.control, with start and
-end marks and counts, never a key, a text or a frame.
-
-Both ends are websocket clients of one TestClient, as in ``tests.hub.test_terminal``.
-"""
-
 import json
 from contextlib import contextmanager
 
@@ -20,8 +7,6 @@ from evo_agents.hub import terminal as terminal_frames
 from evo_agents.hub.browser import view as frames
 from evo_agents.hub.terminal import FrameError
 from tests.hub import pg
-
-# The wire format needs no database.
 
 
 def test_browser_view_frames_round_trip():
@@ -133,9 +118,6 @@ VIEWER_ACTIONS = ("browser.view", "browser.control")
 
 
 def browser_run(client, hub, *, dispatcher: str = "owner", step: int = 2, state: str = "running", shared=False):
-    """A worker of owner with the feature browser (shared, or not), a node of the pool of the project's default agent,
-    and a run of ``step`` with a browser that ``dispatcher`` dispatched and that it claimed and moved to ``state``:
-    (worker, run id)."""
     worker = add_browser_worker(client, hub["owner"], f"lab-{step}")
     if shared:
         assert share(client, hub["owner"], worker).status_code == 200
@@ -166,8 +148,6 @@ def worker_end(client, worker: dict, run_id: int, headers: dict | None = None):
 
 @contextmanager
 def attached_end(client, worker: dict, run_id: int):
-    """The worker's end once the hub attached it: the hub accepts the socket before it checks the worker, and a viewer
-    that says its hello in between reads LINK {"worker": false} first."""
     with worker_end(client, worker, run_id) as end:
         wait_until(lambda: attached(client, run_id), "the worker's end attached")
         yield end
@@ -180,13 +160,11 @@ def body(data: bytes, kind: int) -> dict:
 
 
 def kept_state(client, run_id: int) -> bytes | None:
-    """The worker's last STATE the hub keeps for the run's channel, None while it has none."""
     channel = client.app.state.browser_views.get(run_id)
     return None if channel is None else channel.state
 
 
 def attached(client, run_id: int) -> bool:
-    """The hub has attached the worker's end: it accepts the socket first and attaches after checking the worker."""
     channel = client.app.state.browser_views.get(run_id)
     return channel is not None and channel.worker is not None
 
@@ -202,12 +180,8 @@ def state(mode: str = "agent", url: str = "https://northwind.example/") -> bytes
 
 
 def opened(client, ws, token: str, *, worker: bool) -> None:
-    """Say the hello on a viewer's socket and read the LINK it gets first."""
     hello(client, ws, token)
     assert body(received(ws), frames.LINK) == {"worker": worker}
-
-
-# Relaying
 
 
 def test_browser_view_relays_both_ways_and_the_worker_hears_who_watches(client, hub, hub_db):
@@ -218,13 +192,13 @@ def test_browser_view_relays_both_ways_and_the_worker_hears_who_watches(client, 
         wait_until(lambda: kept_state(client, run_id) is not None, "the worker's state kept")
         with viewer(client, run_id, token) as view:
             opened(client, view, token, worker=True)
-            assert received(view) == state()  # the worker's last state, as the viewer joins
+            assert received(view) == state()
             assert body(received(end), frames.VIEW) == {"viewing": True, "login": False}
 
             click = frames.message(frames.INPUT, {"type": "mouse", "action": "down", "x": 5, "y": 6, "button": "left"})
             view.send_bytes(click)
             assert received(end) == click
-            jpeg = b"\xff\xd8" + b"j" * (200 * 1024)  # above the terminal's 64 KiB, within the view's 512 KiB
+            jpeg = b"\xff\xd8" + b"j" * (200 * 1024)
             shot = frames.screen({"seq": 1, "width": 1280, "height": 800, "top": 0, "scale": 1}, jpeg)
             end.send_bytes(shot)
             assert received(view) == shot
@@ -244,18 +218,18 @@ def test_browser_view_waits_for_the_worker_and_tells_the_viewer_when_it_comes_an
     token = web_session(hub_db, OWNER)
     with viewer(client, run_id, token) as view:
         opened(client, view, token, worker=False)
-        view.send_bytes(frames.message(frames.INPUT, {"type": "reload"}))  # nobody takes it: lost, not an error
+        view.send_bytes(frames.message(frames.INPUT, {"type": "reload"}))
         with worker_end(client, worker, run_id) as end:
             assert body(received(view), frames.LINK) == {"worker": True}
             assert body(received(end), frames.VIEW) == {"viewing": True, "login": False}
-            end.close(code=1011)  # a drop: the viewer waits for the next connection
+            end.close(code=1011)
         assert body(received(view), frames.LINK) == {"worker": False}
         with worker_end(client, worker, run_id) as end:
             assert body(received(view), frames.LINK) == {"worker": True}
             assert body(received(end), frames.VIEW)["viewing"] is True
             end.send_bytes(state())
             assert received(view) == state()
-            end.close(code=1000)  # the daemon closed the run's browser: the view ends
+            end.close(code=1000)
         assert closed(view) == (1000, "the run's browser closed")
     wait_until(lambda: len(audit_rows(hub_db, "browser.view")) == 2, "the view's end audited")
     assert audit_rows(hub_db, "browser.view")[-1][1] == f"{target(run_id)} end=worker frames=0 inputs=0"
@@ -268,7 +242,7 @@ def test_browser_view_a_newer_viewer_or_worker_connection_takes_the_channel(clie
         with viewer(client, run_id, token) as first:
             opened(client, first, token, worker=True)
             assert body(received(end), frames.VIEW)["viewing"] is True
-            with viewer(client, run_id, token) as second:  # the phone, while the laptop's tab is still open
+            with viewer(client, run_id, token) as second:
                 opened(client, second, token, worker=True)
                 assert closed(first) == (4409, "the live view opened in another window")
                 assert body(received(end), frames.VIEW)["viewing"] is True
@@ -283,11 +257,8 @@ def test_browser_view_a_newer_viewer_or_worker_connection_takes_the_channel(clie
     assert ends[0] == f"{target(run_id)} end=replaced frames=0 inputs=0"
 
 
-# Who views
-
-
 def test_browser_view_only_the_dispatcher_views_on_any_worker(client, hub, hub_db):
-    worker, run_id = browser_run(client, hub, dispatcher="other", shared=True)  # owner's worker, someone-else's run
+    worker, run_id = browser_run(client, hub, dispatcher="other", shared=True)
     only = f"only {OTHER}, who dispatched run {run_id}, may view its browser"
     for login, reason in ((OWNER, only), (READER, only), (STRANGER, None)):
         token = web_session(hub_db, login)
@@ -353,7 +324,7 @@ def test_browser_view_worker_end_needs_the_token_of_the_worker_holding_the_run(c
         assert closed(end)[0] == 4426
     with worker_end(client, worker, run_id, {**worker["headers"], "Authorization": "Bearer evw_nope"}) as end:
         assert closed(end)[0] == 4401
-    with worker_end(client, worker, run_id, hub["owner"] | PROTOCOL) as end:  # a machine token, not the worker's
+    with worker_end(client, worker, run_id, hub["owner"] | PROTOCOL) as end:
         assert closed(end)[0] == 4403
 
 
@@ -402,11 +373,7 @@ def test_browser_view_an_idle_view_is_closed(client, hub, hub_db, monkeypatch):
     assert audit_rows(hub_db, "browser.view")[-1][1].startswith(f"{target(run_id)} end=idle ")
 
 
-# Control and login
-
-
 def asked(db, run_id: int, category: str) -> None:
-    """An open decision of ``category`` on the run, as its agent asks one."""
     project_id = sql(db, select(tables.runs.c.project_id).where(tables.runs.c.id == run_id))[0][0]
     row = {"run_id": run_id, "project_id": project_id, "category": category, "question": "Signed in at Northwind?"}
     sql(
@@ -418,7 +385,7 @@ def asked(db, run_id: int, category: str) -> None:
 
 
 def test_browser_view_audits_control_as_the_worker_state_says_and_never_what_was_typed(client, hub, hub_db):
-    worker, run_id = browser_run(client, hub, state="interactive")  # taken over: the broker says mode human
+    worker, run_id = browser_run(client, hub, state="interactive")
     token = web_session(hub_db, OWNER)
     secret = "hunter2-northwind"
     with attached_end(client, worker, run_id) as end, viewer(client, run_id, token) as view:
@@ -430,7 +397,7 @@ def test_browser_view_audits_control_as_the_worker_state_says_and_never_what_was
         for typed in ({"type": "paste", "text": secret}, {"type": "text", "text": "é"}):
             view.send_bytes(frames.message(frames.INPUT, typed))
             assert json.loads(received(end)[1:]) == typed
-        end.send_bytes(state("agent"))  # Hand back
+        end.send_bytes(state("agent"))
         assert received(view) == state("agent")
         wait_until(lambda: len(audit_rows(hub_db, "browser.control")) == 2, "control end audited")
         end.send_bytes(state("human"))
@@ -451,7 +418,6 @@ def test_browser_view_audits_control_as_the_worker_state_says_and_never_what_was
 
 
 def test_browser_view_a_run_waiting_on_a_login_decision_opens_in_human_mode(client, hub, hub_db, monkeypatch):
-    # the category login comes with the login decision (a later step); one the check constraint knows stands in
     monkeypatch.setattr(browser_view, "LOGIN_CATEGORY", "architecture")
     worker, run_id = browser_run(client, hub, state="running")
     asked(hub_db, run_id, "scope")
@@ -460,7 +426,7 @@ def test_browser_view_a_run_waiting_on_a_login_decision_opens_in_human_mode(clie
     with attached_end(client, worker, run_id) as end:
         with viewer(client, run_id, token) as view:
             opened(client, view, token, worker=True)
-            assert body(received(end), frames.VIEW) == {"viewing": True, "login": False}  # a decision, not a login
+            assert body(received(end), frames.VIEW) == {"viewing": True, "login": False}
         assert body(received(end), frames.VIEW) == {"viewing": False, "login": False}
         asked(hub_db, run_id, "architecture")
         with viewer(client, run_id, token) as view:
@@ -477,8 +443,6 @@ def test_browser_view_both_ends_check_their_own_credential():
 
 
 def test_browser_view_stays_open_through_a_takeover(client, hub, hub_db):
-    """Take control is the takeover the web terminal uses; the view stays open through it, and the broker's state
-    says the mode it made."""
     worker, run_id = browser_run(client, hub)
     token = web_session(hub_db, OWNER)
     with attached_end(client, worker, run_id) as end, viewer(client, run_id, token) as view:

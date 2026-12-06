@@ -14,7 +14,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { browserApi } from "@/lib/api/browser";
 import { opsKeys, pauseOps } from "@/lib/system-ops-queries";
 
-/** Pause the ops of a system with a reason, or resume them; the ops panel reads them again after either. */
 function usePause(project: string, slug: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -23,11 +22,6 @@ function usePause(project: string, slug: string) {
   });
 }
 
-/**
- * Pause the ops of a system, for an admin, after a dialog that asks why: paused, the hub still queues the project's
- * operations events, but opens no ops thread for them until someone resumes. The reason, optional, shows on the page;
- * without one the hub writes who paused them.
- */
 export function PauseOps({ project, slug }: { project: string; slug: string }) {
   const t = useTranslations("systems.ops.pause");
   const id = useId();
@@ -100,7 +94,6 @@ export function PauseOps({ project, slug }: { project: string; slug: string }) {
   );
 }
 
-/** Resume the ops of a system, for an admin: the queue opens threads again at once, so it needs no dialog. */
 export function ResumeOps({ project, slug }: { project: string; slug: string }) {
   const t = useTranslations("systems.ops.pause");
   const write = usePause(project, slug);

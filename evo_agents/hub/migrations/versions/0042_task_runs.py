@@ -1,29 +1,4 @@
-"""Agent types of plugins and task runs: the agent types projects enabled, and the run kind task a plugin dispatches.
-
-Revision ID: 0042
-Revises: 0041
-Create Date: 2026-10-18
-
-The names below are copies of ``evo_agents.hub.runs``, ``evo_agents.hub.task_runs`` and
-``evo_agents.hub.plugin_events`` as of this revision, never imports, so a later change to them takes a new revision.
-Every statement is an Alembic operation on SQLAlchemy Core expressions, as ``evo_agents.hub.tables_plugins`` describes
-the tables.
-
-project_agent_types holds each agent type of a plugin (``contributes.agent_types``) a project enabled: the plugin, the
-type's name, the agent profile the hub made for it in the project, the member whose name its runs go under
-(``run_as``), the names of that member's workers they may run on (none: any the profile allows), the cap of what its
-runs may cost in 24 hours (``daily_usd``), who enabled it and when, and when it was turned off (``disabled_at``). A
-project enables a type once: enabling it again changes that row.
-
-runs takes the kind ``task``: the work a plugin hands an agent type of its own, with its text in ``request`` like an
-author run's, no plan, and the repos of the project, none when it has none, like a chat run's. runs.agent_type_id names
-the agent type of a task run and only of one; runs.pulls lists the draft pull requests the hub opened of its branch,
-``{"repo", "url", "number"}`` each.
-plugin_deliveries takes the kind ``task.result``, the event the plugin gets when a task run ends.
-
-Going back deletes the task runs and the deliveries of task.result, drops the columns and the table, and puts the checks
-of 0041 back, which is the schema that schema 0041 runs on.
-"""
+"""Agent types of plugins and task runs: the agent types projects enabled, and the run kind task a plugin dispatches."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -34,16 +9,16 @@ down_revision = "0041"
 branch_labels = None
 depends_on = None
 
-KINDS_0041 = ("step", "plan", "review", "judge", "author", "chat", "local")  # local: evo_agents.hub.runs.LOCAL_KIND
-KINDS = (*KINDS_0041, "task")  # evo_agents.hub.runs.SHOWN_KINDS
+KINDS_0041 = ("step", "plan", "review", "judge", "author", "chat", "local")
+KINDS = (*KINDS_0041, "task")
 DELIVERY_KINDS_0041 = ("run.state", "chat.message", "plan.step", "notification")
-DELIVERY_KINDS = (*DELIVERY_KINDS_0041, "task.result")  # evo_agents.hub.plugin_events.KINDS
-DELIVERY_STATES = ("pending", "delivered", "failed")  # evo_agents.hub.plugin_events.STATES
-NAME_PATTERN = "^[a-z][a-z0-9_-]{0,62}$"  # a contribution's name
+DELIVERY_KINDS = (*DELIVERY_KINDS_0041, "task.result")
+DELIVERY_STATES = ("pending", "delivered", "failed")
+NAME_PATTERN = "^[a-z][a-z0-9_-]{0,62}$"
 MAX_ERROR_CHARS = 2000
-MAX_DAILY_USD = 1000  # evo_agents.hub.task_runs.MAX_DAILY_USD
-MAX_WORKERS = 16  # evo_agents.hub.task_runs.MAX_WORKERS
-MAX_PULLS = 50  # a run's repos, at most
+MAX_DAILY_USD = 1000
+MAX_WORKERS = 16
+MAX_PULLS = 50
 
 col = sa.column
 
@@ -54,14 +29,13 @@ def _replace(table: str, name: str, rule) -> None:
 
 
 def _checks(kinds, delivery_kinds, *, task: bool) -> None:
-    """The checks that name the kinds of runs and of deliveries: those of 0041 without ``task``, else with it."""
     kind = col("kind")
     _replace("runs", "runs_kind_check", kind.in_(kinds))
     no_plan = kind.in_(("review", "chat", "task") if task else ("review", "chat")) == col("plan_id").is_(None)
     _replace("runs", "runs_kind_plan_check", sa.or_(kind.in_(("author", "local")), no_plan))
     asked = kind.in_(("author", "task")) if task else kind == "author"
     _replace("runs", "runs_author_request_check", asked == col("request").is_not(None))
-    any_repos = kind.in_(("chat", "local", "task") if task else ("chat", "local"))  # a project may have no repo
+    any_repos = kind.in_(("chat", "local", "task") if task else ("chat", "local"))
     _replace("runs", "runs_kind_repos_check", sa.or_(any_repos, (kind == "step") == col("repos").is_(None)))
     _replace(
         "plugin_deliveries",

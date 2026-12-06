@@ -220,7 +220,6 @@ function Versions({
                 <Badge variant="secondary">{t("detail.latest")}</Badge>
               ) : null}
             </span>
-            {/* The SHA-256 column a phone hides, under the version instead. */}
             <span className="sm:hidden">
               <HashText sha256={info.row.original.sha256} />
             </span>

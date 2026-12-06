@@ -23,9 +23,6 @@ NO_PUBLIC_URL = "this hub has no EVO_HUB_PUBLIC_URL, so it cannot tell its own p
 
 
 def _from_this_hub(request: Request, user: CurrentUser) -> None:
-    """403 unless a write carries the Origin of the hub's public URL. An app session passes: it arrives only as
-    ``Authorization: Bearer``, which a browser never adds to another site's request, and its app is no page of this hub
-    (``security.Principal.app_session``)."""
     if request.method not in UNSAFE_METHODS or user.app_session:
         return
     expected = origin_of(request.app.state.config.public_url)

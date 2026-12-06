@@ -1,14 +1,5 @@
-"""A small JSON Schema validator.
-
-The core depends only on the standard library and PyYAML, so this module implements the subset of
-JSON Schema the harness and protocol schemas use: type, enum, const, pattern, required, properties,
-additionalProperties, items, minItems, uniqueItems, minimum, maximum, minLength, maxLength, anyOf, oneOf and local
-$ref.
-
-Two extensions keep readers lenient while writers stay strict: ``"x-unknown": "warn"`` on an object
-schema reports keys outside ``properties`` as warnings instead of errors, and ``"x-severity":
-"warning"`` downgrades every issue found under that schema node.
-"""
+"""A small JSON Schema validator: the subset the harness and protocol schemas use, on the standard library and PyYAML
+(docs/kg-setup.md)."""
 
 from __future__ import annotations
 
@@ -28,7 +19,7 @@ _TYPES = {
 class Issue:
     path: str
     message: str
-    severity: str = "error"  # error | warning
+    severity: str = "error"
 
     def __str__(self) -> str:
         where = self.path or "<root>"
@@ -53,7 +44,6 @@ def _join(path: str, key) -> str:
 
 
 def _check_type(value, schema: dict, path: str, issues: list[Issue]) -> bool:
-    """False, with the issue, when the value is none of the schema's types."""
     types = schema.get("type")
     if types is None:
         return True
@@ -130,7 +120,6 @@ class Validator:
             self._check_object(value, schema, path, issues)
 
     def _check_forms(self, value, schema: dict, path: str, issues: list[Issue]) -> bool:
-        """anyOf and oneOf; False when the value matches no form, or more than one form of a oneOf."""
         if "anyOf" not in schema and "oneOf" not in schema:
             return True
         options = schema.get("anyOf") or schema.get("oneOf")
@@ -141,7 +130,6 @@ class Validator:
         if "oneOf" in schema and len(matches) > 1:
             issues.append(Issue(path, "matches more than one form"))
             return False
-        # Re-run the matching option to collect its warnings.
         self._check(value, matches[0], path, issues)
         return True
 

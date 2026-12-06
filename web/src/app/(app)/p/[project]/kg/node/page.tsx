@@ -28,7 +28,6 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return { title: id ? `${id}: ${t("title")}` : t("title") };
 }
 
-/** /p/{project}/kg/node?id=&hops=: the node and its neighbourhood, prefetched with the visitor's cookie. */
 export default async function KgNodeRoute({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(project)) notFound();

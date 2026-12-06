@@ -1,18 +1,4 @@
-"""The routes of the org chart (plan org-chart, criteria a3 and a4), under /v1/org.
-
-- GET /v1/org: the whole chart for any member signed in: every unit and seat with its ceiling, its effective level and
-  the source of it, and the viewer's own (``evo_agents.hub.server.orgs.repository.chart``).
-- GET /v1/org/runs: each member's runs at work now, by project, counted over the projects the viewer holds a grant on
-  and as Home counts them (``evo_agents.hub.server.runs.routes.overview.running_by_member``), for the seats of the web's /org.
-- POST /v1/org/units, PATCH /v1/org/units/{slug}, POST /v1/org/units/{slug}/archive: create, edit and archive a unit.
-- POST /v1/org/seats, PATCH /v1/org/seats/{seat_id}, POST /v1/org/seats/{seat_id}/end: add, edit and end a seat.
-- PUT /v1/org/ceilings: the next ceiling revision of a unit, of a person's primary seat or of a seat.
-
-Who may write what is ``evo_agents.hub.org`` (403 naming why); the writes are ``evo_agents.hub.server.orgs.service.writes``,
-each one transaction under the chart's lock with its audit row. The agent of a run never writes the chart. Ending a
-seat, editing one or editing a unit takes back the leases of the people whose primary seat that ended
-(``evo_agents.hub.server.orgs.service.expiry``), as the hourly job does for the seats past their end date.
-"""
+"""The routes of the org chart, under /v1/org."""
 
 from __future__ import annotations
 

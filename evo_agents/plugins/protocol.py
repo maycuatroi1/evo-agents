@@ -1,36 +1,5 @@
-"""The ``plugin/1`` protocol between the hub's plugin host and the backend of an isolated plugin (docs/plugins.md).
-
-The backend is a process the host starts: JSON-RPC 2.0, one JSON object per line in UTF-8, the host's requests on
-the backend's stdin and the backend's responses on its stdout; stderr is for logs only, and anything else on stdout
-breaks the protocol. Every request carries an id and gets exactly one response with that id; the backend answers
-in any order. plugin/1 has no request from the backend to the host: a backend that needs the hub calls its HTTP API
-under /v1/plugin-api/ with the token ``initialize`` gives it, which carries only what the projects that enabled the
-plugin granted.
-
-Methods, each with the schema of its params and of its result (``PARAMS``, ``RESULTS``):
-
-- ``initialize``, first and once: the protocol, the plugin's id and version, the hub's URL and the plugin's token, the
-  effective config of the hub (``instance``) and of each project that enabled it (``projects``), secrets included,
-  and what each project granted. The result names the protocol and the plugin back, and the MCP tools it serves
-  with their input schemas;
-- ``ping``: an empty object back, while the backend serves;
-- ``route``, ``tool``, ``job``, ``event``, ``channel``: one call to a contribution to the extension point of the same
-  name in ``POINT_METHODS`` (an HTTP route under /v1/x/<plugin>/, an MCP tool, a periodic job, an event, a channel of
-  notifications), naming the contribution and the project. Their params are open objects, so a later minor version
-  adds keys without a new major. A ``job`` names the projects that enable the plugin (``projects``); an ``event``
-  names its kind (one of EVENT_KINDS) and an ``event`` or ``channel`` the hub's id of the delivery (``delivery``),
-  which stays the same when the hub delivers it again: the hub delivers at least once, so a backend that must act
-  once keeps the ids it has seen. A ``route`` or ``tool`` call whose project granted ``records:use`` carries a
-  ``caller.token``, the delegation for that call alone: sent as ``X-Evo-On-Behalf-Of`` with the plugin's token to the
-  records API, it makes the backend act as the caller; a call without it acts for no person (docs/plugins.md, Records);
-- ``shutdown``: an empty object back, then the backend exits; the host kills it when it does not.
-
-Errors are JSON-RPC's: -32700 for a line that is not JSON, -32600 for a message that is not a request, -32601 for a
-method the backend does not serve, -32602 for params it refuses, -32603 for its own failure; -32000 to -32099 are
-the backend's to give. A backend that cannot read a line answers -32700 with id null and keeps serving.
-
-Standard library only, besides ``evo_agents.schema``.
-"""
+"""The ``plugin/1`` protocol between the plugin host and an isolated plugin's backend: JSON-RPC 2.0, one object
+per line on stdin and stdout, and the schemas of each method (docs/plugins.md, The plugin/1 protocol)."""
 
 from __future__ import annotations
 
@@ -42,15 +11,10 @@ from evo_agents.schema import errors, validate
 PROTOCOL = "plugin/1"
 MAJOR = 1
 JSONRPC = "2.0"
-MAX_LINE = 4 * 1024 * 1024  # bytes of one message, its newline included
+MAX_LINE = 4 * 1024 * 1024
 PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS, INTERNAL_ERROR = -32700, -32600, -32601, -32602, -32603
 POINT_METHODS = {"routes": "route", "mcp_tools": "tool", "jobs": "job", "events": "event", "channels": "channel"}
-BACKEND_POINTS = tuple(POINT_METHODS)  # the extension points an isolated plugin serves from its backend
-# what an events contribution may take (``on``); task.result goes only to the plugin of the task's agent type; the
-# next three (plan living-lean-canvas) are a claim's rev, an approved baseline of a canvas, and a batch of signals; the
-# next two (plan loop-engine) an approved version of an SRS document and a task's status set or changed; agent.answer
-# goes to the core plugin that asked; chat.bridge (plan chat-bridges) to the core plugin of a chat's bridge alone;
-# srs.use_case.approved (plan srs-backlog-loop) is one use case of a version in review, approved
+BACKEND_POINTS = tuple(POINT_METHODS)
 EVENT_KINDS = (
     "run.state",
     "chat.message",
@@ -73,8 +37,6 @@ CALLER = {
         "login": {"type": "string"},
         "project": PROJECT,
         "role": {"type": "string"},
-        # the delegation of the call, only when the project granted records:use: the header X-Evo-On-Behalf-Of of the
-        # backend's calls to the records API (docs/plugins.md, Records)
         "token": {"type": "string"},
     },
 }

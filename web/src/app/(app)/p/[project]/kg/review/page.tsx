@@ -20,7 +20,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** /p/{project}/kg/review?rule=&cluster=&state=: the review queue, prefetched with the visitor's cookie. */
 export default async function KgReviewRoute({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(project)) notFound();

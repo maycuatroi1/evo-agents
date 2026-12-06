@@ -11,7 +11,6 @@ function lineCount(text: string): number {
   return text.replace(/\n$/, "").split("\n").length;
 }
 
-/** The lines an edit adds and removes, from its input (Claude Code, opencode, Codex) or its ACP diff content. */
 export function diffStat(input: unknown, content: unknown): DiffStat | null {
   let added = 0;
   let removed = 0;
@@ -44,7 +43,6 @@ export function diffStat(input: unknown, content: unknown): DiffStat | null {
 }
 
 
-/** An edit's change as lines of a diff (`- old`, `+ new`), for an edit whose output says nothing of it. Mirrors `diffStat`'s sources. */
 export function editText(input: unknown, content: unknown): string | null {
   const lines = (text: unknown, mark: string) => (typeof text === "string" && text ? text.replace(/\n$/, "").split("\n").map((line) => `${mark} ${line}`) : []);
   const out: string[] = [];

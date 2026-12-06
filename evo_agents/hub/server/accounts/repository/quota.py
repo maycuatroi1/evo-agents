@@ -38,19 +38,14 @@ def _rows(*where):
 
 
 async def quota_account(conn: AsyncConnection, secret_id: int):
-    """The row of the live account ``secret_id`` of a provider with a quota API, with its sealed key, base URL and
-    provider; None when there is none."""
     return (await conn.execute(_rows(tables.secrets.c.id == secret_id))).one_or_none()
 
 
 async def quota_ids(conn: AsyncConnection) -> list[int]:
-    """The secret ids of every live account of a provider with a quota API."""
     return list((await conn.execute(_rows().with_only_columns(tables.secrets.c.id))).scalars())
 
 
 async def keep(conn: AsyncConnection, secret_id: int, usage: dict, reason: str) -> None:
-    """Keep ``usage`` as the account's last, and cool it down (``reason``, one of ``quota_reason``) or end such a
-    cooldown, as ``service.quota`` says."""
     a = tables.accounts
     values = {"last_usage": usage, "last_usage_at": func.now()}
     statement = insert(a).values(secret_id=secret_id, **values)

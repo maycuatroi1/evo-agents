@@ -10,7 +10,6 @@ import { AuthorAvatar } from "./faces";
 
 type Size = "default" | "lg";
 
-/** The round of the face (32 or 40 px) and, for two members, each one's smaller round inside it. */
 const LOOK: Record<Size, { box: string; pair: string; icon: string }> = {
   default: { box: "size-8", pair: "size-5.5", icon: "size-4" },
   lg: { box: "size-10", pair: "size-7", icon: "size-5" },
@@ -26,8 +25,6 @@ function Members({ faces, size }: { faces: readonly ChatAuthor[]; size: Size }) 
       </span>
     );
   }
-  // Two members as Messenger draws a group: one up on the right, the other down on the left over it, cut out by the
-  // card's colour so the two read apart.
   return (
     <span className={cn("relative block shrink-0", look.box)} data-face-part="pair">
       <AuthorAvatar author={faces[0]} size="sm" className={cn("absolute top-0 right-0", look.pair)} />
@@ -36,12 +33,6 @@ function Members({ faces, size }: { faces: readonly ChatAuthor[]; size: Size }) 
   );
 }
 
-/**
- * A chat's face (web/DESIGN.md, Chats), round: a direct chat's agent (its avatar, or its initial on its colour); a
- * group's uploaded image, its members drawn until it loads and when it fails; else two of its other members, or the
- * one other member, or a neutral round with the people icon for a group of the visitor alone. Decorative: the chat's
- * name stands beside it.
- */
 export function ChatAvatar({ face, size = "default", className }: { face: ChatFace; size?: Size; className?: string }) {
   const look = LOOK[size];
   let body;

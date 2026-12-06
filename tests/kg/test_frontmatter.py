@@ -1,5 +1,3 @@
-"""A frontmatter ``id`` that is a code makes its document the place that code is defined."""
-
 import pytest
 
 from evo_agents.kg.build import multiple_definitions
@@ -45,8 +43,8 @@ def live_edges(project) -> dict[tuple, str]:
         ("---\r\nid: KB-01\r\n---\r\nbody\r\n", ("id: KB-01\r\n", 3)),
         ("﻿---\nid: KB-01\ntitle: t\n...\n", ("id: KB-01\ntitle: t\n", 4)),
         ("---\n---\n", ("", 2)),
-        ("---\nid: KB-01\n", None),  # never closed
-        ("\n---\nid: KB-01\n---\n", None),  # not at the start
+        ("---\nid: KB-01\n", None),
+        ("\n---\nid: KB-01\n---\n", None),
         ("# Title\n\n---\nid: KB-01\n---\n", None),
     ],
 )
@@ -74,11 +72,11 @@ def test_frontmatter_split_by_a_comment_heading_falls_back_to_the_item_unit():
 @pytest.mark.parametrize(
     "head",
     [
-        "id: KB-123",  # the pattern must match the whole value
+        "id: KB-123",
         "id: see KB-05",
         "id: 5",
         "title: KB-05",
-        "id: KB-05\nderived_from: docs/original.md",  # a marked copy defines nothing
+        "id: KB-05\nderived_from: docs/original.md",
     ],
 )
 def test_frontmatter_without_a_code_id_defines_nothing(head):
@@ -112,11 +110,11 @@ def test_frontmatter_definitions_count_places_not_sections():
     graph.nodes = {nid: {"kind": kind, "props": props} for nid, (kind, props) in nodes.items()}
     edges = [
         ("doc:a", "usecase:KB-01"),
-        ("doc:a#s", "usecase:KB-01"),  # its own section: still one place
+        ("doc:a#s", "usecase:KB-01"),
         ("doc:a", "usecase:KB-02"),
         ("doc:b", "usecase:KB-02"),
         ("doc:a", "symbol:x"),
-        ("doc:b", "symbol:x"),  # not a code kind
+        ("doc:b", "symbol:x"),
     ]
     graph.edges = {f"e{i}": {"src": s, "rel": "defines", "dst": d} for i, (s, d) in enumerate(edges)}
     assert multiple_definitions(graph, {"UseCase"}) == {
@@ -140,7 +138,7 @@ def test_frontmatter_status_lists_codes_defined_twice(tmp_path, kg_env):
         return f"harness:file:specs/{name}.md"
 
     assert edges[(doc("search"), "defines", "usecase:KB-05")] == "parsed"
-    assert (doc("search"), "mentions", "usecase:KB-05") not in edges  # defined, not also mentioned
+    assert (doc("search"), "mentions", "usecase:KB-05") not in edges
     assert (doc("search-copy"), "defines", "usecase:KB-05") not in edges
     assert (doc("search-copy"), "mentions", "usecase:KB-05") in edges
     assert (doc("export"), "defines", "usecase:KB-06") in edges
@@ -168,7 +166,6 @@ def test_frontmatter_status_caps_the_samples():
 
 
 def test_frontmatter_follows_identifier_changes(tmp_path, kg_env):
-    """The structure task's memo key covers the identifiers: a new pattern reaches unchanged documents."""
     project = make_project(tmp_path, kg_env)
     root = project.harness.root
     write(root / "screens.md", "---\nid: SCR-9\n---\n\n# Results screen\n")

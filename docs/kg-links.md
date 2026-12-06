@@ -78,3 +78,36 @@ with the probability and the rivals), with the decision revision it read; the se
 writer role. A refusal (a node the hub's build lacks, a stale revision, a proposal already made) is listed and the
 next proposal reads the revision again. The proposals wait in the hub's decisions; nothing changes the graph until one
 is accepted.
+
+## How the build links a name
+
+The link stage (`evo_agents/kg/pipeline/link.py`) writes an edge only from an explicit identifier. A mention is
+`parsed` when it is fully qualified (a URL of a known item, `repo:path`, `path::Symbol`, `plan#step`, a registered
+repo, seam or plan name) and `resolved` when it is bare but matches exactly one target. An ambiguous mention links
+nothing and is counted, so coverage shows how much prose is still unlinked; a path naming a directory of a repo links
+to its Directory node, `parsed`.
+
+- A short path is read from the directories above the document's own, then the package roots of its repo (a top-level
+  Python package, a tsconfig `baseUrl` or `paths` target), then other repos, and last as the tail of one path of the
+  project (its own repo first, then the files a commit or pull request changed). A path written from a root
+  (`/master-plan/x.md`) is the tail of one file of the document's repo.
+- A path whose names hold spaces, and a capitalised root document (`CLUSTER.md`), link only when the project holds
+  them as written. A plain lower-case word in backticks is prose. A short name several symbols share goes to the one
+  nearest the document (its repo, the files a commit changed, shared directories, the topic of its file name, outside
+  tests unless the text is a test's); it stays ambiguous only on a tie.
+- A path not found is not counted as dangling when it is outside the project (no repo holds its directory; a repo
+  harness.yaml declares but no source reads, named by `cd ~/github/<name>`, beside the path, in a table row or by a
+  plan step's repo), a placeholder or lockfile name, text of a test fixture, or `past`: a dated item (commit, pull
+  request, chat message, anything under `completed/` or an archive) naming a path some commit read. `x.py` that is
+  now `x/__init__.py`, and a plan moved between `plans/active/` and `plans/completed/`, name their new path.
+- A call of a method also links at confidence 0.6 to each method that overrides it, and a method of a
+  `typing.Protocol` to the method of each class defining all of the protocol's methods. A read of a function without
+  a call links as a call. Calls are counted (`calls_resolved`, `calls_ambiguous`, `calls_unresolved`) only when they
+  name a scope of the project.
+
+The per-item stages (`pipeline/stages.py`) yield facts as dicts: `node`, `edge`, `ref` (resolved by the link stage),
+`text` (free text it scans), `doc` (for search only), `ident` (a name the index learns) and `issue` (in coverage,
+never fatal). Each carries ownership `units` (`<item>#<anchor>`, `<item>#` for the whole item); an element lives while
+one of its derivations has every unit and every needed element alive. A link task notes which index entries it reads
+(`pipeline/link_reads.py`), and the memo keys it by them, so a changed file relinks only the items that looked up its
+names.

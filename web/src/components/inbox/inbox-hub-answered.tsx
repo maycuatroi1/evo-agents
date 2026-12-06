@@ -18,11 +18,6 @@ import { cn } from "@/lib/utils";
 import { useAnswerFailure, useInboxViewer } from "./hooks";
 import { answeredDecisionsQuery, type Decision, decisionKeys, hubAnswered, hubVia, inboxKeys, reverseDecision } from "./queries";
 
-/**
- * The Inbox's group of what was answered in the visitor's place (autopilot after the wait, a rule of the project, the
- * answer a person gave the same question, or the Orchestrator that did the step with their rights): the answered decisions asked of them whose answer they have not reversed. A row opens the decision in the
- * Inbox's sheet, where its source shows; Undo offers the other options and sends the one chosen as the reversal.
- */
 export function InboxHubAnswered({ href, selected, onOpen }: { href: (id: number) => Route; selected: number | null; onOpen: (id: number) => void }) {
   const t = useTranslations("inbox.hubAnswered");
   const { login } = useInboxViewer();
@@ -58,7 +53,6 @@ export function InboxHubAnswered({ href, selected, onOpen }: { href: (id: number
   );
 }
 
-/** Reverse one answer of the hub with the option chosen instead: the decision is the one the hub returned. */
 function useUndo(decision: Decision) {
   const t = useTranslations("inbox.hubAnswered");
   const failure = useAnswerFailure();

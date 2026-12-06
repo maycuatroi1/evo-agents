@@ -1,9 +1,4 @@
-"""Whether the hub's graph of a project is searched by meaning too (``evo_agents.kg.rank.semantic``): the project's row of
-kg_semantic, off without one. ``read`` gives the build its settings; ``write`` is how the KG optimize loop turns the
-search by meaning on, to ``on`` only when the holdout of its eval set says it helps (plan kg-retrieval-quality, a12):
-hit@5 at least five points above the search by words, tokens per answer file not up, p95 under a second.
-``index`` puts the vectors the settings ask for into the rows of a build, embedding only what the project's
-``HubCache`` lacks: its vectors by model and digest of their text, in kg_vector_cache."""
+"""Whether the hub searches a project's graph by meaning too, and the vectors a build puts into its rows."""
 
 from __future__ import annotations
 
@@ -23,11 +18,10 @@ from evo_agents.kg.packed import Packed
 from evo_agents.kg.rank import semantic
 from evo_agents.kg.snapshot.core import StoreRows
 
-DEFAULT_NEW_MODE = "index"  # a project registered now: vectors written, search by words until the holdout says on
+DEFAULT_NEW_MODE = "index"
 
 
 async def start(conn: AsyncConnection, project_id: int) -> None:
-    """Give a new project its row at mode index; a project that has a row keeps it (the owner's choice stands)."""
     t = tables.kg_semantic
     values = {"mode": DEFAULT_NEW_MODE, "model": semantic.DEFAULT_MODEL}
     await conn.execute(
@@ -44,24 +38,18 @@ async def read(conn: AsyncConnection, project_id: int) -> semantic.Settings:
 async def write(
     conn: AsyncConnection, project_id: int, settings: semantic.Settings, user_id: int | None = None
 ) -> None:
-    """Set the project's mode and model; its next build writes or drops the vectors."""
     t = tables.kg_semantic
     values = {"mode": settings.mode, "model": settings.model, "updated_by": user_id, "updated_at": func.now()}
     statement = pg_insert(t).values(project_id=project_id, **values)
     await conn.execute(statement.on_conflict_do_update(index_elements=[t.c.project_id], set_=values))
 
 
-EMBED_BUDGET_SECONDS = 300.0  # a build embeds for 5 minutes at most, so it frees its worker; the rest wait for the next
+EMBED_BUDGET_SECONDS = 300.0
 
 
 def index(
     rows: StoreRows, settings: semantic.Settings, cache: semantic.Cache | None
 ) -> tuple[StoreRows, semantic.Indexed]:
-    """``rows`` with the vectors ``settings`` asks for (``evo_agents.kg.graph.rows.RowsVectors``), and what was indexed;
-    embedded only when ``cache`` (a HubCache; None: every one) lacks them, for at most
-    EMBED_BUDGET_SECONDS (the model is downloaded first, here, never by a search). A model this call loaded is dropped
-    after: kept in a worker's process, it stayed on top of the next build's peak (some 1.2 GB for bge-m3), which a kg
-    worker's memory cap did not hold. Blocking."""
     loaded = semantic.is_loaded(settings.model)
     try:
         graph = graph_rows.RowsVectors(rows)
@@ -72,13 +60,10 @@ def index(
             semantic.forget_model(settings.model)
 
 
-UNREAD = ("nodes", "edges", "code", "units", "wheres", "derivations", "asked", "clusters", "review")  # by ``index``
+UNREAD = ("nodes", "edges", "code", "units", "wheres", "derivations", "asked", "clusters", "review")
 
 
 def set_aside(rows: StoreRows) -> tuple[StoreRows, Packed]:
-    """``rows`` without the parts ``index`` does not read, and those parts packed (``Packed``), for ``taken_back``.
-    Held as they are under the model of the vectors, they made a build's peak: on a corpus of some 25,000 items, about
-    1.6 GB of rows next to the model's 1.3 GB, against some 0.2 GB packed. The caller drops the ``rows`` it gave."""
     aside = Packed()
     for name in UNREAD:
         aside[name] = getattr(rows, name)
@@ -86,7 +71,6 @@ def set_aside(rows: StoreRows) -> tuple[StoreRows, Packed]:
 
 
 def taken_back(rows: StoreRows, aside: Packed) -> StoreRows:
-    """``rows`` with the parts ``set_aside`` packed in ``aside`` again."""
     return replace(rows, **{name: aside[name] for name in UNREAD})
 
 
@@ -94,14 +78,11 @@ def _indexed(graph: graph_rows.RowsVectors, settings: semantic.Settings, cache: 
     return semantic.index(graph, settings, cache, budget=EMBED_BUDGET_SECONDS)
 
 
-SEED_FILES = ("vectors.sqlite", "graph.sqlite")  # what a project's builds kept vectors in before kg_vector_cache
-PUT_ROWS = 1000  # vectors one insert of the cache writes
+SEED_FILES = ("vectors.sqlite", "graph.sqlite")
+PUT_ROWS = 1000
 
 
 class HubCache:
-    """The vectors of project ``project_id`` by model and digest of their text, in kg_vector_cache
-    (``semantic.Cache``). Its calls block: they run on ``loop``, the hub's, from the thread of a build."""
-
     def __init__(self, engine, loop: asyncio.AbstractEventLoop, project_id: int):
         self.engine, self.loop, self.project_id = engine, loop, project_id
 
@@ -118,17 +99,12 @@ class HubCache:
         self._run(self._keep(model, digests))
 
     def held(self, model: str) -> bool:
-        """Whether the cache has a vector of ``model``."""
         return self._run(self._held(model))
 
     def close(self) -> None:
         pass
 
     def seed(self, root: Path, model: str) -> int:
-        """When the cache has no vector of ``model``, take the ones the project's directory ``root`` kept of it, in
-        its vectors.sqlite and its graph.sqlite, so the first build after kg_vector_cache embeds nothing again. The
-        files stay, for step 7 of plan kg-centralized-on-hub to delete (``evo_agents.sqlite_legacy``). How many vectors
-        it took."""
         if self.held(model):
             return 0
         found = sqlite_legacy.vector_cache_rows(root / SEED_FILES[0], model)
@@ -190,7 +166,6 @@ class HubCache:
 
 
 def model_available(model: str) -> bool:
-    """Whether this process can load ``model`` without a download: what a search needs."""
     try:
         semantic.embedder(model)
     except semantic.SemanticUnavailable:

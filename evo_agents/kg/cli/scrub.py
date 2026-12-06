@@ -1,11 +1,6 @@
-"""``evo-agents kg scrub``: old copies of secrets of a project on the hub (``evo-agents hub kg scrub``, which a hub
-admin runs; ``evo_agents.hub.server.kg.repository.scrub``), for the project of the current directory, ``--project``, or every
-project with ``--all``.
+"""``evo-agents kg scrub``: old copies of secrets of a project on the hub (``evo-agents hub kg scrub``).
 
-By default it only reads: the graph in the hub's tables, and the old graph files and source blobs holding a secret, by
-hash, kind and the kinds of secret, never a value. ``--purge`` says what it is about to delete, asks (or takes
-``--yes``), and has the hub delete the old ones. A machine keeps no corpus, memo or graph to scrub.
-"""
+It reads by hash and kind, never a value, and deletes only with ``--purge``."""
 
 from __future__ import annotations
 

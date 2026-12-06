@@ -64,7 +64,6 @@ def move_files(moves: dict[str, str]) -> None:
 
 
 def split_names(names: str) -> tuple[list[tuple[str, str | None]], str]:
-    """The items of an import's name list and the comments it held, joined."""
     comments = " ".join(re.findall(r"#[^\n]*", names))
     body = re.sub(r"#[^\n]*", "", names).strip().strip("()").replace("\\\n", " ")
     items = []
@@ -97,8 +96,6 @@ def rewrite_imports(text: str, leaves: dict[tuple[str, str], str], noted: list[s
 
 
 def rewrite(text: str, moves: dict[str, str]) -> str:
-    """``text`` with each OLD as NEW, in one pass: a module that becomes a package of its own name (``x`` to
-    ``x.core``) leaves alone the ``x.gate`` another move just wrote."""
     olds = sorted(moves, key=len, reverse=True)
     dotted = "|".join(re.escape(old) for old in olds)
     text = re.sub(rf"(?<![\w.])({dotted})(?!\w)", lambda m: moves[m[1]], text)
@@ -127,7 +124,7 @@ def main() -> None:
     for path in tracked_text_files():
         before = path.read_text(encoding="utf-8")
         after = rewrite(before, moves)
-        if path.suffix == ".py":  # after rewrite, which would take the NEW parent x of x.py moved to x/core.py for x
+        if path.suffix == ".py":
             after = rewrite_imports(after, leaves, noted, str(path.relative_to(ROOT)))
         if after != before:
             path.write_text(after, encoding="utf-8")

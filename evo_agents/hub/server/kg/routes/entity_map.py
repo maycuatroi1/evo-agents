@@ -1,14 +1,4 @@
-"""The entity maps of strategy entity-graph-agent on the hub (``evo_agents.hub.kg.build.entity_maps``).
-
-- POST /v1/kg/{project}/entity-map {format: "evo-entity-map/1", model, entities, relations}: the agent of a run of
-  this project (a run's token, ``Principal.acts_for_run``) with the writer role posts the map it made of the project
-  (``evo_agents.kg.entities.map``). The hub checks each entry against its latest build as the run's sink reads it
-  (AGENT_SINK, the agents' sink, as ``kg_run_access.sink`` reads a KG run's): an entry that cites a node that build
-  lacks, or one above that sink's clearance, alike, is rejected with its reason, and the rest is kept as a blob of kind
-  kg-entity-map, stamped with the run, and a build is queued, which reads every map the project holds; the run's entity
-  map run, when it is one's (``kg_entity_map_run``), counts the map. A member's own credential is refused: a map comes
-  from a run.
-"""
+"""The entity maps that runs of strategy entity-graph-agent post to the hub."""
 
 from __future__ import annotations
 

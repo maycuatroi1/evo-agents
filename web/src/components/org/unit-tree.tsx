@@ -34,10 +34,6 @@ function useUnitItems(node: UnitNode): MenuItem[] {
   return items;
 }
 
-/**
- * One unit of the chart and everything below it: a row that opens and closes the unit (Enter or Space on its name),
- * its seats, then the units below it, each indented one step.
- */
 export function UnitBranch({ node }: { node: UnitNode }) {
   const t = useTranslations("org");
   const tKind = useTranslations("org.kinds");

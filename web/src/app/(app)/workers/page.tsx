@@ -13,10 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/**
- * The visitor's machines and workers (every one for a hub admin), refreshed in the browser every 10 seconds. The
- * machines are read alongside the workers, so the Machines view opens without a second round trip.
- */
 export default async function WorkersRoute() {
   const api = await serverApi();
   const client = getQueryClient();

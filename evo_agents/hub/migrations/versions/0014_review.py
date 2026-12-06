@@ -1,40 +1,5 @@
-"""The review run of the night shift: a run on no plan, the night's figures, and what the Reviewer finds and proposes.
-
-Revision ID: 0014
-Revises: 0013
-Create Date: 2026-10-08
-
-``evo_agents.hub.review``, ``evo_agents.hub.tiers`` and ``evo_agents.hub.server.proposals`` describe the design; the
-lists and bounds below are copies of their constants as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions, as
-``evo_agents.hub.tables`` describes the tables.
-
-runs.kind takes a third value, 'review', the Curator's Reviewer of one night of a project's charter. A review run works
-on no plan: its plan_id and plan_revision are NULL, exactly for that kind, so the foreign key to plan_revisions does
-not apply to it; it has repos as a plan run has, and no step key or repo; it belongs to a schedule; and a project has
-at most one review run active at a time (runs_active_review_key). The checks that tied step_key, repo and repos to the
-kind 'plan' now tie them to the kind 'step', which says the same of the two kinds there were. A run that is not of one
-step may take up to 24 hours of agent time, as a plan run may.
-
-workers.run_kinds lists the kinds of run the worker's daemon says it runs; a daemon that says none (an older one)
-takes no review run.
-
-curator_figures holds the figures the job curator.collect counted for one night of a project (a JSON object), the
-schedule it counted them for, the span of time they cover, and the review run queued on them.
-
-findings holds what a review run recorded: its lens, its severity, a title, a markdown body, the evidence the hub
-resolved (a JSON array of 1 to 50 objects) and the project's label. proposals holds what it proposed: the lens and the
-kind of change, the paths it would edit and the ones the knowledge graph says those reach (JSON arrays of {repo, path}),
-the tier the hub computed with its reasons, the findings and the evidence that support it and how many pieces they
-count, the draft plan (a JSON object), the fingerprint the rule of rejected proposals compares, and the owner's answer:
-state open, accepted, rejected, deferred (until deferred_until) or dropped (as the duplicate of a rejected one), who
-answered, when, and a note. inbox_at is when a tier 2 proposal became an Inbox item of the owner.
-
-notifications.kind takes a third value, 'proposal', with proposal_id naming the proposal, exactly for that kind.
-
-Going back deletes the review runs and the notifications of proposals, drops the three tables and the columns, and puts
-the checks of 0013 back, which is the schema that schema 0013 runs on.
-"""
+"""The review run of the night shift: a run on no plan, the night's figures, and what the Reviewer finds and
+proposes."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -46,14 +11,14 @@ branch_labels = None
 depends_on = None
 
 KINDS_0013 = ("step", "plan")
-KINDS = ("step", "plan", "review")  # evo_agents.hub.runs.RUN_KINDS
+KINDS = ("step", "plan", "review")
 ACTIVE = ("queued", "leased", "running", "interactive", "verifying", "waiting", "review", "parked")
-STEP_TIMEOUT = (5 * 60, 240 * 60)  # a run of one step, as in 0010
-LONG_TIMEOUT = 24 * 60 * 60  # a run of any other kind, as a plan run in 0010
+STEP_TIMEOUT = (5 * 60, 240 * 60)
+LONG_TIMEOUT = 24 * 60 * 60
 NOTIFICATION_KINDS_0013 = ("decision", "notice")
-NOTIFICATION_KINDS = ("decision", "notice", "proposal")  # evo_agents.hub.runs.NOTIFICATION_KINDS
+NOTIFICATION_KINDS = ("decision", "notice", "proposal")
 MAX_RUN_KINDS = 20
-LENSES = (  # evo_agents.hub.review.LENSES
+LENSES = (
     "tool_errors",
     "environment",
     "corrections",
@@ -66,8 +31,8 @@ LENSES = (  # evo_agents.hub.review.LENSES
     "security",
     "product_goals",
 )
-SEVERITIES = ("low", "medium", "high")  # evo_agents.hub.review.SEVERITIES
-CHANGE_KINDS = (  # evo_agents.hub.tiers.CHANGE_KINDS
+SEVERITIES = ("low", "medium", "high")
+CHANGE_KINDS = (
     "docs",
     "memory",
     "test_add",
@@ -89,14 +54,14 @@ CHANGE_KINDS = (  # evo_agents.hub.tiers.CHANGE_KINDS
     "credentials",
     "curator_rules",
 )
-STATES = ("open", "accepted", "rejected", "deferred", "dropped")  # evo_agents.hub.review.PROPOSAL_STATES
+STATES = ("open", "accepted", "rejected", "deferred", "dropped")
 ANSWERED = ("accepted", "rejected", "deferred")
-MAX_TITLE_CHARS = 200  # evo_agents.hub.review.MAX_TITLE_CHARS
-MAX_BODY_BYTES = 16 * 1024  # evo_agents.hub.review.MAX_BODY_BYTES
-MAX_EVIDENCE = 50  # evo_agents.hub.review.MAX_EVIDENCE
-MAX_PATHS = 100  # evo_agents.hub.tiers.MAX_PATHS
-MAX_NOTE_CHARS = 2000  # evo_agents.hub.review.MAX_NOTE_CHARS
-MAX_DRAFT_BYTES = 256 * 1024  # evo_agents.hub.review.MAX_DRAFT_BYTES
+MAX_TITLE_CHARS = 200
+MAX_BODY_BYTES = 16 * 1024
+MAX_EVIDENCE = 50
+MAX_PATHS = 100
+MAX_NOTE_CHARS = 2000
+MAX_DRAFT_BYTES = 256 * 1024
 
 col = sa.column
 
@@ -114,7 +79,6 @@ def _type(name: str, kind: str):
 
 
 def _line(name: str, most: int):
-    """1 to ``most`` characters of ``name``, without a control character."""
     return sa.and_(sa.func.char_length(col(name)).between(1, most), ~col(name).op("~")(r"[\x01-\x1f\x7f]"))
 
 
@@ -127,8 +91,6 @@ def _array(name: str, fewest: int, most: int):
 
 
 def _runs_checks(kinds, step_column: str) -> None:
-    """The checks of runs that name the kinds: the kinds themselves, and step_key, repo and repos tied to the kind
-    ``step_column`` says (0013: plan; 0014: step)."""
     op.create_check_constraint("runs_kind_check", "runs", col("kind").in_(kinds))
     if step_column == "plan":
         op.create_check_constraint(
@@ -156,7 +118,6 @@ def _drop_runs_checks() -> None:
 
 
 def upgrade() -> None:
-    # runs: a review run, on no plan
     _drop_runs_checks()
     op.alter_column("runs", "plan_id", existing_type=sa.Text(), nullable=True)
     op.alter_column("runs", "plan_revision", existing_type=sa.Integer(), nullable=True)
@@ -180,7 +141,6 @@ def upgrade() -> None:
         "workers_run_kinds_check", "workers", sa.func.cardinality(col("run_kinds")) <= MAX_RUN_KINDS
     )
 
-    # the night's figures
     op.create_table(
         "curator_figures",
         sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
@@ -205,7 +165,6 @@ def upgrade() -> None:
         sa.UniqueConstraint("project_id", "night", name="curator_figures_project_id_night_key"),
     )
 
-    # findings
     op.create_table(
         "findings",
         sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
@@ -231,7 +190,6 @@ def upgrade() -> None:
     op.create_index("findings_run_idx", "findings", ["run_id", "id"])
     op.create_index("findings_project_idx", "findings", [col("project_id"), col("id").desc()])
 
-    # proposals
     op.create_table(
         "proposals",
         sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
@@ -301,20 +259,19 @@ def upgrade() -> None:
     )
     op.create_index("proposals_run_idx", "proposals", ["run_id", "id"])
     op.create_index("proposals_project_idx", "proposals", [col("project_id"), col("id").desc()])
-    op.create_index(  # the rule of rejected proposals: the latest rejection of a fingerprint
+    op.create_index(
         "proposals_rejected_idx",
         "proposals",
         [col("project_id"), col("fingerprint"), col("answered_at").desc()],
         postgresql_where=col("state") == "rejected",
     )
-    op.create_index(  # the job that opens deferred proposals again
+    op.create_index(
         "proposals_deferred_idx", "proposals", ["deferred_until"], postgresql_where=col("state") == "deferred"
     )
-    op.create_index(  # the Inbox items of a day
+    op.create_index(
         "proposals_inbox_idx", "proposals", ["project_id", "inbox_at"], postgresql_where=col("inbox_at").is_not(None)
     )
 
-    # notifications of proposals
     op.add_column("notifications", sa.Column("proposal_id", sa.BigInteger(), nullable=True))
     op.create_foreign_key(
         "notifications_proposal_id_fkey", "notifications", "proposals", ["proposal_id"], ["id"], ondelete="CASCADE"

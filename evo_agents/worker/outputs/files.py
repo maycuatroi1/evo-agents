@@ -1,19 +1,4 @@
-"""The files a run's agent sends to the run's outputs on the hub: ``worker output`` (``evo_agents.worker.cli.output``)
-sends them for the people who read the run, and ``--attach FILE`` of ``worker ask`` and ``worker chat post`` has a
-question or a message carry them (:func:`attached`).
-
-:func:`checked_files` checks each file here (a regular file, a name the hub takes, at most the hub's limit of a file),
-and :func:`check_room` asks the hub, with the worker's token, how much the run may still take (GET
-/v1/worker/runs/{id}/output-settings): a file past a limit is a WorkerStateError naming it. A hub that does not answer
-then is no refusal: the worker sends the files once it does. The files go to the run's queue (``outputs.queue``), which
-the daemon sends in the background, a file of text redacted as the run's events are (``runner.outputs``);
-:func:`attached` waits, at most ATTACH_WAIT seconds, for the outputs the hub recorded, whose ids the question or the
-message names (``output_ids``). :func:`request_scan` has the daemon look at the run's .evo-run/outputs/ (``worker
-step``). The check with the hub needs the worker extra, and without it the files go unchecked.
-
-An interactive file is an interactive answer, which the web shows inside the chat message that carries it: an HTML
-file of at most ``outputs.MAX_INTERACTIVE_BYTES`` (``outputs.interactive_problem``). The hub checks it again.
-"""
+"""The files a run's agent sends to the run's outputs on the hub, checked against the hub's limits before they queue."""
 
 from __future__ import annotations
 
@@ -29,7 +14,7 @@ from evo_agents.hub.client import HubError
 from evo_agents.worker.home import WorkerHome, WorkerStateError
 from evo_agents.worker.outputs.queue import OutputQueue
 
-ATTACH_WAIT = 110.0  # seconds an attachment waits for the worker to send it, within the 2 minutes of a Bash call
+ATTACH_WAIT_SECONDS = 110.0  # under the 2-minute limit of an agent's Bash call
 WAIT_STEP = 0.1
 
 
@@ -42,8 +27,6 @@ class File:
 
 
 def checked_files(paths: list[str], most: int, *, interactive: bool = False) -> list[File]:
-    """The files of ``paths``, at most ``most`` of them, each a regular file of at most MAX_FILE_BYTES with a name the
-    hub takes, and an interactive answer when ``interactive``; WorkerStateError naming the first that is not."""
     if not paths or len(paths) > most:
         raise WorkerStateError(f"give 1 to {most} files")
     found = []
@@ -70,8 +53,6 @@ def checked_files(paths: list[str], most: int, *, interactive: bool = False) -> 
 
 
 def _settings(home: WorkerHome, run_id: int) -> dict | None:
-    """What the hub says of the run's outputs (output-settings); None when it does not answer or the worker extra is
-    missing; HubError when it refuses."""
     try:
         from evo_agents.worker import hubapi
     except ImportError:
@@ -91,8 +72,6 @@ def _settings(home: WorkerHome, run_id: int) -> dict | None:
 
 
 def check_room(home: WorkerHome, run_id: int, files: list[File]) -> None:
-    """WorkerStateError when ``files`` would take the run past a limit the hub names; nothing when it does not
-    answer, as the worker sends them once it does."""
     settings = _settings(home, run_id)
     if settings is None:
         print("warning: the hub did not answer; the worker sends the files once it does", file=sys.stderr)
@@ -111,16 +90,11 @@ def check_room(home: WorkerHome, run_id: int, files: list[File]) -> None:
 
 
 def request_scan(home: WorkerHome, run_id: int) -> None:
-    """Have the daemon send what the run's .evo-run/outputs/ holds that it has not sent: ``worker step`` reports a
-    step."""
     with contextlib.suppress(OSError):
         OutputQueue(home, run_id).put_scan()
 
 
 def attached(home: WorkerHome, run_id: int, paths: list[str] | None, *, interactive: bool = False) -> dict:
-    """``{"output_ids": [...]}`` of the files of ``paths``, once the worker sent them as outputs of the run, each an
-    interactive answer when ``interactive``; ``{}`` for none. WorkerStateError when one is refused, or not sent within
-    ATTACH_WAIT seconds."""
     if not paths:
         if interactive:
             raise WorkerStateError("--interactive marks the files of --attach: give the HTML file with --attach")
@@ -133,7 +107,7 @@ def attached(home: WorkerHome, run_id: int, paths: list[str] | None, *, interact
         for f in files
     }
     found: dict[str, int] = {}
-    deadline = time.monotonic() + ATTACH_WAIT
+    deadline = time.monotonic() + ATTACH_WAIT_SECONDS
     while len(found) < len(waiting):
         for item_id, file in waiting.items():
             answer = None if item_id in found else queue.answer(item_id)
@@ -144,7 +118,7 @@ def attached(home: WorkerHome, run_id: int, paths: list[str] | None, *, interact
             found[item_id] = answer["output_id"]
         if len(found) < len(waiting) and time.monotonic() > deadline:
             raise WorkerStateError(
-                f"the worker did not send the attachments within {ATTACH_WAIT:g}s (the hub did not answer, or the run "
+                f"the worker did not send the attachments within {ATTACH_WAIT_SECONDS:g}s (the hub did not answer, or the run "
                 "ended); it sends them to the run's outputs later: ask again without --attach"
             )
         time.sleep(WAIT_STEP)

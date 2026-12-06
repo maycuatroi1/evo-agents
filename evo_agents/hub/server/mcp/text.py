@@ -1,13 +1,4 @@
-"""The text the hub's MCP tools ``digest_show`` and ``run_events`` give the model (``mcp.HubMcp``), kept under
-TEXT_CHARS characters, the lines that name a memory in what ``memory_search``, ``memory_get`` and ``memory_write``
-give it, and the lines of a problem in what ``problem_list`` and ``problem_show`` give it (``problem_line``,
-``problem_lines``), and of a rule in what ``rule_list`` and ``rule_show`` give it (``rule_line``, ``rule_lines``).
-
-The envelope of ``kg serve`` cuts a text over CAP_CHARS and gives the rest through kg_more, and the spool hook of the
-evo-hub plugin leaves the hub's tools whole, so these two keep under the cut themselves: the Curator's review reads
-them whole. ``digest_show`` leaves out the last items of a digest's longest lists (``fit_digest``) and ``run_events``
-stops before the event whose line would pass it (``event_lines``).
-"""
+"""The text the hub's MCP tools give the model, kept under the envelope's cut where the review reads it whole."""
 
 from __future__ import annotations
 
@@ -17,16 +8,14 @@ from evo_agents.hub import intakes, problems, rules
 from evo_agents.hub.memory.files import FRONTMATTER, frontmatter
 from evo_agents.kg.serve.core import CAP_CHARS
 
-# Characters of the text of digest_show and run_events, under the envelope's cut: the Curator's review reads them
-# whole, without kg_more, and the spool hook leaves the tools of evo-hub whole.
+# under the envelope's cut: the Curator's review reads them whole, without kg_more
 TEXT_CHARS = CAP_CHARS - 1_000
-EVENT_CHARS = 500  # characters of one event's line in run_events
-EVENT_ROOM = 200  # characters run_events keeps for its first and last lines
-EXCERPT = 200  # characters of a memory shown by memory_search
+EVENT_CHARS = 500
+EVENT_ROOM_CHARS = 200
+EXCERPT = 200
 
 
 def one_line(text: str, limit: int) -> str:
-    """``text`` on one line, its runs of white space made one space, cut to ``limit`` characters with ``...``."""
     line = " ".join(text.split())
     return line if len(line) <= limit else line[: limit - 3].rstrip() + "..."
 
@@ -44,7 +33,6 @@ def memory_line(memory) -> str:
 
 
 def memory_about(body: str) -> str:
-    """The description of a memory's frontmatter, else the start of its text."""
     described = frontmatter(body).get("description")
     if isinstance(described, str) and described.strip():
         return one_line(described, EXCERPT)
@@ -53,16 +41,11 @@ def memory_about(body: str) -> str:
 
 
 def digest_json(body: dict) -> str:
-    """A digest as JSON, one key on each line, its value on one line."""
     fields = (f" {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}" for key, value in body.items())
     return "{\n" + ",\n".join(fields) + "\n}"
 
 
 def fit_digest(body: dict, budget: int) -> tuple[dict, dict[str, int]]:
-    """``body`` with the last items of its longest lists left out until ``digest_json`` of it fits in ``budget``
-    characters, and how many items each list lost. A kept item keeps its index, which session:ID:FIELD:INDEX
-    evidence names; the lists put the most called tools, the most repeated commands and errors and the earliest
-    user_turns first (``evo_agents.hub.sessions.digest``), so their last items go."""
     kept = dict(body)
     while (excess := len(digest_json(kept)) - budget) > 0:
         sizes = sorted(
@@ -73,14 +56,14 @@ def fit_digest(body: dict, budget: int) -> tuple[dict, dict[str, int]]:
             ),
             reverse=True,
         )
-        if not sizes or sizes[0][0] <= 2:  # nothing left to take off
+        if not sizes or sizes[0][0] <= 2:
             break
         (size, key), floor = sizes[0], (sizes[1][0] if len(sizes) > 1 else 0)
         items = list(kept[key])
         while items and excess > 0:
             taken = len(json.dumps(items.pop(), ensure_ascii=False)) + 2
             excess, size = excess - taken, size - taken
-            if size <= floor:  # another list is the longest now
+            if size <= floor:
                 break
         kept[key] = items
     left_out = {key: len(value) - len(kept[key]) for key, value in body.items() if isinstance(value, list)}
@@ -88,7 +71,6 @@ def fit_digest(body: dict, budget: int) -> tuple[dict, dict[str, int]]:
 
 
 def event_text(body: dict) -> str:
-    """What an event says, for one line: its text, the text of its content, else its JSON."""
     if isinstance(body.get("text"), str):
         return body["text"]
     content = body.get("content")
@@ -98,12 +80,10 @@ def event_text(body: dict) -> str:
 
 
 def event_lines(events) -> list[str]:
-    """One line for each of the first ``events`` (with ``seq``, ``at``, ``kind`` and ``body``) whose lines fit in
-    TEXT_CHARS, less EVENT_ROOM for the first and last lines of the text; the first event's line always."""
     lines, used = [], 0
     for event in events:
         line = f"{event.seq} {event.at:%H:%M:%S} {event.kind}: {one_line(event_text(event.body), EVENT_CHARS)}"
-        if lines and used + len(line) + 1 > TEXT_CHARS - EVENT_ROOM:
+        if lines and used + len(line) + 1 > TEXT_CHARS - EVENT_ROOM_CHARS:
             break
         lines.append(line)
         used += len(line) + 1
@@ -111,7 +91,6 @@ def event_lines(events) -> list[str]:
 
 
 def problem_line(problem: dict) -> str:
-    """A problem of ``problem_list`` in one line: its code, status, rank, owner, metric and statement."""
     return (
         f"{problem['code']} ({problems.status_text(problem)}, rank {problem['rank']}, owner {problem['owner']}, "
         f"{problems.metric_text(problem['metric'])}): {one_line(problem['statement'], EXCERPT)}"
@@ -119,15 +98,12 @@ def problem_line(problem: dict) -> str:
 
 
 def rule_line(rule: dict) -> str:
-    """A rule of ``rule_list`` in one line: its code, scope, status, recurrences and content."""
     where = rules.scope_text(rule) + (f" of {rule['project']}" if rule.get("project") else "")
     said = f"{rule['recurrences']} recurrences"
     return f"{rule['code']} ({where}, {rule['status']}, {said}): {one_line(rule['content'], EXCERPT)}"
 
 
 def rule_lines(rule: dict) -> list[str]:
-    """What ``rule_show`` says of a rule (its JSON, as RuleShown has it): its fields and content, its revisions and
-    its newest recurrences."""
     where = rules.scope_text(rule) + (f" of {rule['project']}" if rule.get("project") else "")
     source = rule["source"] + (f" ({rule['source_ref']})" if rule.get("source_ref") else "")
     lines = [
@@ -155,8 +131,6 @@ def _listed(title: str, none: str, lines: list[str]) -> list[str]:
 
 
 def problem_lines(project: str, problem: dict) -> list[str]:
-    """What ``problem_show`` says of a problem (its JSON, as ProjectProblemShown has it): its fields, then the goals
-    that answer it, the claims that link it and the plans that name it."""
     goals = [
         f"- {goal['code']} ({goal['status']}): {one_line(goal['statement'], EXCERPT)}" for goal in problem["goals"]
     ]
@@ -185,8 +159,6 @@ def problem_lines(project: str, problem: dict) -> list[str]:
 
 
 def evidence_lines(code: str, project: str, lines: list[dict]) -> list[str]:
-    """What ``problem_evidence`` says of a problem's evidence (its lines as ProblemEvidence has them): a header with the
-    count of lines and of independent sources, then a line each."""
     sources = problems.sources_of(lines)
     head = f"# Evidence of problem {code} of project {project}: {len(lines)} lines from {sources} independent sources"
     if not lines:
@@ -204,7 +176,6 @@ def evidence_lines(code: str, project: str, lines: list[dict]) -> list[str]:
 
 
 def intake_line(intake: dict) -> str:
-    """An intake of ``intake_list`` in one line: its code, status, requester, sources and what its result held."""
     held = ""
     if intake["status"] == intakes.DONE:
         held = f"; {intake['candidates']} candidates, {intake['promises']} promises, {intake['questions']} questions"
@@ -214,7 +185,6 @@ def intake_line(intake: dict) -> str:
 
 
 def intake_lines(intake: dict) -> list[str]:
-    """What ``intake_show`` says of an intake: a header, its sources and note, and what the hub made of its result."""
     lines = [
         f"# Intake {intake['code']} of project {intake['project']}: {intake['status']}, asked by {intake['requested_by']}"
     ]

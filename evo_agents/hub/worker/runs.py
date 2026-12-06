@@ -50,7 +50,7 @@ class HubTurn(Job):
 class MachineNotices(Job):
     name = jobs.MACHINE_NOTICES
     cron = "* * * * *"
-    locked = True  # one pass at a time, so two never tell the same stop
+    locked = True
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
         from evo_agents.hub.server.workers.service.machine_notices import sweep
@@ -90,7 +90,7 @@ class DeliverNotifications(Job):
 
 class ReleaseSchedules(Job):
     name = jobs.RELEASE_SCHEDULES
-    queue = jobs.LEASE  # a long job on the default queue held the watch of the tag's CI back for half an hour
+    queue = jobs.LEASE  # a long job on the default queue must not hold back the watch of a tag's CI
     cron = "* * * * *"
     locked = True
 

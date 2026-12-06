@@ -1,22 +1,5 @@
-"""What the model of the night's history run reads of a session or a run (``evo_agents.hub.curator.history``): an excerpt of
-its transcript, cut around its errors and the person's corrections rather than handed whole, since a model reading a
-long trace finds its faults badly (TRAIL, Deshpande et al. 2025). Pure functions over JSON values, standard library
-only.
-
-A transcript is read one line at a time into entries (``Entry``): what the person wrote, what the agent said, each tool
-call and its result, and the errors of the model's API, each with where it came (``L<line>`` of the session's own
-transcript file, ``#<seq>`` of a run's event) and its text cut to ENTRY_CHARS. A tool result that failed and an error of
-the API are anchors, and so is a turn of the person that reads as a correction (``review.is_correction``). A Claude Code
-transcript is read through its user and assistant lines, a Codex rollout through its items, a run through its events.
-
-``Cutter`` keeps an excerpt within EXCERPT_CHARS while the lines go by, holding no more than it may show: the whole
-transcript while it fits; else its first HEAD entries, each anchor with WINDOW entries before it and after it, the
-earliest anchors first, and its last TAIL entries, with ``[... n lines left out ...]`` where entries were left out.
-
-The same readers give the entries of each line with a longer text (``chars``: its start and its end, where a failed
-command says why), for the words the hub indexes for search and the lines a reader asks for around one
-(``evo_agents.hub.sessions.index``, ``evo_agents.hub.server.history.service.search``).
-"""
+"""What the model of the night's history run reads of a session or a run: an excerpt of its transcript cut around
+its errors and the person's corrections rather than the whole. Standard library only."""
 
 from __future__ import annotations
 
@@ -28,22 +11,19 @@ from dataclasses import dataclass
 from evo_agents.hub.curator import review
 from evo_agents.hub.sessions import digest
 
-EXCERPT_CHARS = 16_000  # of one item's excerpt
-ENTRY_CHARS = 400  # of one entry's text
-ANCHOR_CHARS = 1_000  # of an anchor's text
-HEAD = 3  # entries at the start: the task
-TAIL = 3  # entries at the end: how it ended
-WINDOW = 2  # entries before and after an anchor
-MAX_KEPT = 400  # entries a cut excerpt holds while it reads, at most
-MAIN = "main"  # the session's own transcript file (evo_agents.hub.sessions.transcripts.MAIN)
+EXCERPT_CHARS = 16_000
+ENTRY_CHARS = 400
+ANCHOR_CHARS = 1_000
+HEAD = 3
+TAIL = 3
+WINDOW = 2
+MAX_KEPT = 400
+MAIN = "main"
 INPUT_KEYS = ("command", "file_path", "path", "pattern", "query", "url", "description", "prompt", "skill")
 
 
 @dataclass(frozen=True)
 class Entry:
-    """One thing of a transcript: where it came, who (user, agent, call, result, error), its text, and whether it is
-    an anchor (an error or a correction)."""
-
     where: str
     role: str
     text: str
@@ -54,7 +34,6 @@ class Entry:
 
 
 def _cut(text, limit: int, ends: bool = False) -> str:
-    """``text`` on one line within ``limit``: its start, and with ``ends`` its start and its end."""
     line = " ".join(str(text or "").split())
     if len(line) <= limit:
         return line
@@ -65,13 +44,11 @@ def _cut(text, limit: int, ends: bool = False) -> str:
 
 
 def entry(where: str, role: str, text, *, anchor: bool = False, chars: int | None = None) -> Entry | None:
-    """An entry, its text within ENTRY_CHARS (ANCHOR_CHARS for an anchor), or its start and end within ``chars``."""
     text = _cut(text, chars, ends=True) if chars else _cut(text, ANCHOR_CHARS if anchor else ENTRY_CHARS)
     return Entry(where, role, text, anchor) if text else None
 
 
 def _brief(given) -> str:
-    """What a tool call was given, in a line: its command, path, pattern or query, else its input as JSON."""
     if isinstance(given, str):
         return given
     if not isinstance(given, Mapping):
@@ -91,19 +68,17 @@ def _texts(content) -> str:
 
 
 class Cutter:
-    """The excerpt of one transcript, its entries added one at a time (``add``), within EXCERPT_CHARS."""
-
     def __init__(self, limit: int = EXCERPT_CHARS):
         self.limit = limit
-        self.count = 0  # entries seen
+        self.count = 0
         self.anchors = 0
-        self.whole: list[tuple[int, Entry]] | None = []  # every entry while they fit
+        self.whole: list[tuple[int, Entry]] | None = []
         self.whole_chars = 0
         self.head: list[tuple[int, Entry]] = []
         self.before: deque = deque(maxlen=WINDOW)
         self.tail: deque = deque(maxlen=TAIL)
-        self.kept: dict[int, Entry] = {}  # the anchors and their windows
-        self.after = 0  # entries still to keep after the last anchor
+        self.kept: dict[int, Entry] = {}
+        self.after = 0
         self.kept_anchors = 0
 
     def add(self, item: Entry | None) -> None:
@@ -135,8 +110,6 @@ class Cutter:
         return self.whole is None
 
     def text(self) -> str:
-        """The excerpt: every entry while they fit, else the head, the windows of the anchors that fit, the earliest
-        first, and the tail."""
         if self.whole is not None:
             return "\n".join(item.render() for _, item in self.whole)
         fixed = dict(self.head) | dict(self.tail)
@@ -150,7 +123,7 @@ class Cutter:
                 break
             windows.append(index)
             used += size
-        while True:  # the marks of the cuts take room too: the latest windows give it back
+        while True:
             text = _rendered(fixed | {index: self.kept[index] for index in windows})
             if len(text) <= self.limit or not windows:
                 return text
@@ -167,14 +140,9 @@ def _rendered(chosen: dict[int, Entry]) -> str:
     return "\n".join(lines)
 
 
-# A Claude Code transcript
-
-
 class ClaudeEntries:
-    """The entries of the lines of a Claude Code session's transcript file, each text within ``chars`` when given."""
-
     def __init__(self, chars: int | None = None, *, sidechain: bool = False):
-        self.tools: dict[str, str] = {}  # the id of a call: its tool
+        self.tools: dict[str, str] = {}
         self.chars = chars
         self.sidechain = sidechain  # read the lines of a subagent too (its file is a sidechain throughout)
 
@@ -224,9 +192,6 @@ class ClaudeEntries:
         return found
 
 
-# A Codex rollout
-
-
 def _codex_failed(item: dict) -> bool:
     code = item.get("exit_code")
     if isinstance(code, int) and not isinstance(code, bool) and code != 0:
@@ -235,7 +200,6 @@ def _codex_failed(item: dict) -> bool:
 
 
 def codex_entries(number: int, line, chars: int | None = None) -> list[Entry | None]:
-    """The entries of one line of a Codex rollout, each text within ``chars`` when given."""
     if not isinstance(line, dict) or line.get("type") != "event_msg" or not isinstance(line.get("payload"), dict):
         return []
     payload = line["payload"]
@@ -271,8 +235,6 @@ def codex_entries(number: int, line, chars: int | None = None) -> list[Entry | N
 
 
 def session_excerpt(lines: Iterable[tuple[int, object]], limit: int = EXCERPT_CHARS) -> Cutter:
-    """The excerpt of a session's own transcript file, its lines as (number, JSON value): a Codex rollout when its
-    first line says so, else a Claude Code transcript."""
     cutter, claude, codex = Cutter(limit), ClaudeEntries(), None
     for number, line in lines:
         if codex is None:
@@ -280,9 +242,6 @@ def session_excerpt(lines: Iterable[tuple[int, object]], limit: int = EXCERPT_CH
         for item in codex_entries(number, line) if codex else claude.read(number, line):
             cutter.add(item)
     return cutter
-
-
-# A run
 
 
 def _event_text(body: dict) -> str:
@@ -295,10 +254,6 @@ def _event_text(body: dict) -> str:
 
 
 class RunEntries:
-    """The entries of a run's events, in seq order (each ``{seq, at, kind, body}``), into a Cutter (``add``, as
-    ``facet_readers.RunFacet`` takes them), or into ``cutter``, anything with ``add``, each text within ``chars``
-    when given."""
-
     def __init__(self, limit: int = EXCERPT_CHARS, *, chars: int | None = None, cutter=None):
         self.cutter = Cutter(limit) if cutter is None else cutter
         self.chars = chars

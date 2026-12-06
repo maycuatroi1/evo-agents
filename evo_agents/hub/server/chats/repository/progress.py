@@ -16,14 +16,12 @@ from evo_agents.hub.db import one_of
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
-RECENT_EVENTS = 200  # the events of a run its step is read from: its last move and its worker's notes since
-MAX_RUNS = 50  # the runs of one chat on their way whose progress shows
-INBOX_HEAD_CHARS = 200  # what is read of a message of the inbox: its first line names the chat message (inbox_text)
+RECENT_EVENTS = 200
+MAX_RUNS = 50
+INBOX_HEAD_CHARS = 200
 
 
 def _on_their_way(chat_id: int):
-    """The chat runs of chat ``chat_id`` on their way, oldest first: their project, agent, worker (the one that holds
-    it, else the one it is pinned to) and the thread of the message that started each."""
     r, p, ap, cm = tables.runs, tables.projects, tables.agent_profiles, tables.chat_messages
     held, pinned = tables.workers.alias("held"), tables.workers.alias("pinned")
     return (
@@ -55,13 +53,10 @@ def _on_their_way(chat_id: int):
 
 
 async def on_their_way(conn: AsyncConnection, chat_id: int) -> list:
-    """The rows of ``_on_their_way``."""
     return list((await conn.execute(_on_their_way(chat_id))).all())
 
 
 async def notes(conn: AsyncConnection, ids: list[int]) -> dict[int, tuple[list[dict], datetime | None]]:
-    """(the notes of its worker since its last move that name a step, oldest first, when that move was; None when its
-    last RECENT_EVENTS events hold no move) of each run of ``ids``, which ``progress_step`` reads its step from."""
     e, r = tables.run_events, tables.runs
     recent = (
         select(
@@ -78,7 +73,7 @@ async def notes(conn: AsyncConnection, ids: list[int]) -> dict[int, tuple[list[d
     notes: dict[int, list[dict]] = defaultdict(list)
     moved: dict[int, datetime] = {}
     for row in await conn.execute(recent):
-        if row.kind == "state":  # the notes before the run's last move are of a step it left
+        if row.kind == "state":
             notes[row.run_id] = []
             moved[row.run_id] = row.at
         elif row.setup is not None:
@@ -86,12 +81,10 @@ async def notes(conn: AsyncConnection, ids: list[int]) -> dict[int, tuple[list[d
     return {run_id: (notes.get(run_id, []), moved.get(run_id)) for run_id in ids}
 
 
-INPUT_CHARS = 300  # of each value of a tool call's input the activity is read from
+INPUT_CHARS = 300
 
 
 async def latest_calls(conn: AsyncConnection, ids: list[int]) -> dict[int, dict | None]:
-    """What the agent of each run of ``ids`` that made a tool call among its last RECENT_EVENTS events does in the
-    latest (``chat_runs.activity``), by run id."""
     e, r = tables.run_events, tables.runs
     raw = e.c.body["rawInput"]
     inputs = [func.left(raw[key].astext, INPUT_CHARS).label(key) for key in chat_runs.ACTIVITY_KEYS]
@@ -115,8 +108,6 @@ async def latest_calls(conn: AsyncConnection, ids: list[int]) -> dict[int, dict 
 
 
 async def inbox(conn: AsyncConnection, ids: list[int]) -> dict[int, list[tuple[int, datetime | None]]]:
-    """The chat messages that wait, or waited, in the inbox of each run of ``ids``: (message id, when the worker
-    handed it to the agent or None), oldest first."""
     i = tables.run_inbox
     query = (
         select(i.c.run_id, func.left(i.c.body, INBOX_HEAD_CHARS).label("head"), i.c.delivered_at)
@@ -132,8 +123,6 @@ async def inbox(conn: AsyncConnection, ids: list[int]) -> dict[int, list[tuple[i
 
 
 async def answered(conn: AsyncConnection, chat_id: int, sessions: list) -> dict[str, tuple[int, datetime]]:
-    """The latest message a run of each session of ``sessions`` (its runs on their way) wrote in its thread: (its id,
-    when), by the session's branch."""
     cm, by = tables.chat_messages, tables.runs.alias("by")
     branches = sorted({run.branch for run in sessions if run.branch})
     if not branches:

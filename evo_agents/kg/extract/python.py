@@ -1,28 +1,4 @@
-"""``python-ast`` code backend: symbols, imports and calls from the standard library parser.
-
-Everything here is a deterministic function of one file's text. Calls inside the file are resolved when the
-name is unambiguous, so they carry status ``resolved`` with a confidence below 1. A call into another
-module becomes an ``xref`` only when the file's imports name it: ``from m import f`` then ``f()``,
-``import m`` or ``import m as x`` then ``x.f()``, ``from pkg import mod`` then ``mod.f()``, relative
-imports, imports inside a function body and star imports. Each xref lists ``via`` entries,
-``["module", module, qualname]``, that the link stage resolves against the identifier index; a name the
-imports do not bind gets none.
-
-A class lists its ``bases`` as such ``via`` lists, ``["local", "", qualname]`` for a class of the same
-file. ``self.m()`` or ``cls.m()`` to a method the class does not define, and ``super().m()``, become xrefs
-``["self" | "super", class, "m"]`` that the link stage looks up along the class's chain.
-
-A call through a receiver whose class the file states (``extract.pytypes``: a variable assigned an instance or a
-call's result, an annotated parameter or variable, a ``self`` attribute, ``f().m()``, ``C.m()``) becomes an xref
-``["typed", type, "m"]``, and a call of a class ``C(...)`` (``_C(...)`` too) one to the ``__init__`` up its chain.
-A read of an attribute without a call (``self.p``, ``x.p``, ``self._m`` handed on as a callback) is looked up the same
-way and flagged ``ref``: the link stage keeps it only when it finds a function. ``self.m()`` to a method the class
-defines is also an xref flagged ``dispatch``, for the link stage to reach the methods of subclasses that override
-it. A module-level ``name = f`` for a def ``f`` of the file is an alias (``aliases``) other files import ``f`` by. A function
-carries the class its return annotation names as ``returns`` (``items`` for a tuple), a ``via`` list the link
-stage resolves once a build. A module-level assignment to an upper-case name (``MAX_DECISIONS = 25``,
-``RULES: tuple = ...``) is a symbol of kind ``constant``: what an agent asks for by name and imports name.
-"""
+"""``python-ast`` code backend: symbols, imports and calls from the standard library parser."""
 
 from __future__ import annotations
 
@@ -34,7 +10,7 @@ from evo_agents.kg.extract.pytypes import FileTypes, dotted, super_member
 
 DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 FUNCS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
-CONSTANT = re.compile(r"_?[A-Z][A-Z0-9_]*")  # MAX_DECISIONS, _CACHE: a module-level name written as a constant
+CONSTANT = re.compile(r"_?[A-Z][A-Z0-9_]*")
 
 
 def module_name(path: str) -> str | None:
@@ -60,15 +36,11 @@ def _resolve_relative(path: str, module: str | None, level: int) -> str | None:
 
 
 class _Env:
-    """The names imports bind in one scope: ``names[local] = (module, member)``, member None for a module
-    bound as a whole; ``stars`` are modules imported with ``*``."""
-
     def __init__(self, names: dict | None = None, stars: tuple = ()):
         self.names: dict[str, tuple[str, str | None]] = dict(names or {})
         self.stars: tuple[str, ...] = stars
 
     def child(self, func: ast.AST, path: str) -> _Env:
-        """The scope of a function: its own imports added, names it assigns or takes as parameters removed."""
         env = _Env(self.names, self.stars)
         for name in _assigned(func):
             env.names.pop(name, None)
@@ -81,7 +53,7 @@ class _Env:
             for alias in node.names:
                 if alias.asname:
                     self.names[alias.asname] = (alias.name, None)
-                else:  # `import a.b.c` binds `a`; `a.b.c.f()` walks down from it
+                else:
                     top = alias.name.split(".")[0]
                     self.names[top] = (top, None)
             return
@@ -95,9 +67,6 @@ class _Env:
                 self.names[alias.asname or alias.name] = (base, alias.name)
 
     def via(self, chain: list[str]) -> list[list[str]]:
-        """``[module, qualname]`` pairs a call through the name chain ``a.b.f`` may reach, the longest module
-        first: ``from m import C`` then ``C.f()`` gives (m, C.f); ``import a`` then ``a.b.f()`` gives
-        (a.b, f) and (a, b.f)."""
         head, rest = chain[0], chain[1:]
         if head not in self.names:
             return [["module", m, head] for m in self.stars] if not rest else []
@@ -105,14 +74,13 @@ class _Env:
         out = []
         if member is not None:
             out.append(["module", module, ".".join([member, *rest])])
-            module = f"{module}.{member}"  # `from pkg import mod`: the member may be a submodule
+            module = f"{module}.{member}"
         for i in range(len(rest) - 1, -1, -1):
             out.append(["module", ".".join([module, *rest[:i]]), ".".join(rest[i:])])
         return out
 
 
 def _imports_in(body: list) -> list:
-    """Import statements of a block and of the blocks nested in it (if, try, with), not of nested defs."""
     out = []
     for node in body:
         if isinstance(node, (ast.Import, ast.ImportFrom)):
@@ -124,7 +92,6 @@ def _imports_in(body: list) -> list:
 
 
 def _assigned(func: ast.AST) -> set[str]:
-    """Names a function binds itself: parameters, assignment and loop targets. They hide an import."""
     args = func.args
     names = {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
     names |= {a.arg for a in (args.vararg, args.kwarg) if a}
@@ -142,7 +109,6 @@ class _Extractor:
         self.calls: list[dict] = []
         self.xrefs: list[dict] = []
         self.top_names = {n.name for n in tree.body if isinstance(n, DEFS)}
-        # `print_json = _print_json`: a public name bound to a def of the file, what other modules import
         self.aliases = {
             n.targets[0].id: n.value.id
             for n in tree.body
@@ -154,13 +120,13 @@ class _Extractor:
             and n.targets[0].id not in self.top_names
         }
         self.quals: set[str] = set()
-        self.based: set[str] = set()  # classes with a base the imports or the file name
+        self.based: set[str] = set()
         self.module_env = _Env()
         for node in _imports_in(tree.body):
             self.module_env.bind(node, path)
         self.typing = FileTypes(self.top_names, {n.name for n in tree.body if isinstance(n, ast.ClassDef)})
         self.module_types = self.typing.scope(tree, self.module_env, None, {})
-        self.envs: dict[int, _Env] = {}  # a method's import scope, made once for its class's attributes and itself
+        self.envs: dict[int, _Env] = {}
 
     def visit_body(self, body, top: str, parent: str | None, cls: str | None, env: _Env, types: dict) -> None:
         for node in body:
@@ -170,8 +136,6 @@ class _Extractor:
                 self.collect_import(node, top)
 
     def constants(self, body: list) -> None:
-        """A symbol of kind ``constant`` for each upper-case name the module's top level assigns, at its first
-        assignment; not a name a def of the file holds or an alias."""
         for node in body:
             if not isinstance(node, (ast.Assign, ast.AnnAssign)):
                 continue
@@ -222,9 +186,7 @@ class _Extractor:
         self.visit_body(node.body, anchor, qual, None, inner, scope)
 
     def base_via(self, base: ast.expr, name: str, parent: str | None, env: _Env) -> list[list[str]]:
-        """``via`` entries of one base of a class: a class of this file (in the enclosing class's body, or
-        at the top), else what the imports bind."""
-        while isinstance(base, ast.Subscript):  # Generic[T], Base[int]
+        while isinstance(base, ast.Subscript):
             base = base.value
         chain = dotted(base)
         if chain is None:
@@ -258,16 +220,13 @@ class _Extractor:
                 self.xrefs.append({**call, "via": [["super", cls, member]]})
                 continue
             chain = dotted(node.func)
-            if chain is None:  # f().m(): through what f returns
+            if chain is None:
                 self.add_xref(call, self.typing.callee(node.func, env, cls, here))
                 continue
             self.named_call(call, chain, cls, env, here)
             self.constructor(call, chain, env, here)
 
     def reference(self, call: dict, node: ast.Attribute, cls: str | None, env: _Env, types: dict) -> None:
-        """A method read without a call, ``self.m`` or ``x.p``: found as the call ``self.m()`` or ``x.p()`` would be.
-        Most such reads are of data attributes and find nothing; the link stage keeps only those that find a function
-        (a property, a method passed on), never a class. ``self.a`` looks up the chain only when the class has bases."""
         member = super_member(node, cls) if cls else None
         chain = dotted(node)
         if member:
@@ -289,14 +248,12 @@ class _Extractor:
         elif len(chain) == 2 and head in ("self", "cls") and cls:
             self.calls.append({**call, "callee": f"{cls}.{chain[1]}", "member": [cls, chain[1]]})
         elif head in self.top_names or head in ("self", "cls"):
-            if len(chain) > 1:  # C.m() for a class C of the file, self.attr.m()
+            if len(chain) > 1:
                 self.add_xref(call, self.typing.named_callee(chain, env, cls, types))
         else:
             self.add_xref(call, self.typing.named_callee(chain, env, cls, types))
 
     def constructor(self, call: dict, chain: list[str], env: _Env, types: dict) -> None:
-        """A call of a class, ``C(...)``, runs the ``__init__`` nearest up the chain of ``C``. Only a name written
-        as a class is tried; the link stage keeps it when the name is a class."""
         if not chain[-1].lstrip("_")[:1].isupper() or chain[0] in types or chain[0] in ("self", "cls"):
             return
         if chain[0] in self.top_names:
@@ -318,18 +275,17 @@ class _Extractor:
             for c in self.calls
             if self.aliases.get(c["callee"], c["callee"]) in known
         ]
-        inherited = [  # self.m() to a method the class does not define: up its chain, in the link stage
+        inherited = [
             {k: c[k] for k in ("caller", "line", "top")} | {"via": [["self", *c["member"]]]}
             for c in self.calls
             if c["callee"] not in known and "member" in c
         ]
-        dispatch = [  # self.m() to a method the class defines may run the m of a subclass: the link stage knows them
+        dispatch = [
             {k: c[k] for k in ("caller", "line", "top")} | {"via": [["self", *c["member"]]], "dispatch": True}
             for c in self.calls
             if c["callee"] in known and "member" in c
         ]
         xrefs, seen = [], set()
-        # One per caller and target: the first line stands for the others, a call before a read.
         for x in sorted(self.xrefs + inherited + dispatch, key=lambda x: bool(x.get("ref"))):
             key = (x["caller"], repr(x["via"]))
             if key not in seen:
@@ -342,14 +298,6 @@ class _Extractor:
 
 
 def extract(text: str, path: str) -> dict | None:
-    """Return {"symbols", "imports", "calls", "xrefs", ["doc"]} or None if the file does not parse; doc is the
-    module's docstring.
-
-    symbols: {qualname, name, kind (class|function|method), top (top-level anchor), line, parent, [bases],
-    [returns], [items], [doc]}
-    imports: {module, top}; calls: {caller, callee, line, top}; xrefs: {caller, line, top, via};
-    [aliases]: {name: qualname} of module-level ``name = f`` for a def ``f`` of the file
-    """
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):

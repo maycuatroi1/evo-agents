@@ -261,6 +261,14 @@ principal or holds a string of neither form cannot be read, and counts as the hi
 the item is kept and nobody sees it (fail closed). The schema marks the key as a warning, so a sync keeps such an item
 instead of refusing its run.
 
+On the hub a reader's audience is computed from the database at each read
+(`evo_agents/hub/server/kg/service/audience.py`), so a change of members or grants counts at the next read with no
+build. The api process keeps what a kg_* call reads from Postgres (the grant, the kept builds, the audience, the
+tuning, the enabled plugins) between calls (`kg/service/held_reads.py`): a commit that writes one of those tables
+drops the copy in this process and, through the listener's wake-up, in every other; nothing is kept while the listener
+does not listen, and a copy lives at most `TTL_SECONDS` seconds, so a write the drops miss, such as raw SQL, still
+counts within that bound.
+
 ### Who reads an element several items derive
 
 A node or an edge that several items derive shows to a reader who may read one of its derivations whole. Its policy
@@ -1020,6 +1028,15 @@ tools. [docs/kg-eval.md](kg-eval.md) gives the format of the set, the methods an
 Edges a build left out, the names that matched several nodes or none, are scored by a graph model trained on the
 parsed edges: `kg links propose` proposes the likely ones to the hub, where a writer or the Curator accepts or rejects
 each ([docs/kg-links.md](kg-links.md)).
+
+`kg links calibrate` proposes the entities step's `synonym_threshold` from pairs a person can trust. True pairs are
+the names a model merged (`merged_from` edges a writer did not undo), or the pairs of a file given. Decoys come in two
+kinds: shuffled (each name of a true pair paired with a name of another pair) and random (two entities of one kind).
+For each cosine on a grid it measures the share of true pairs and of decoys at or above it, and proposes the lowest
+cosine whose true share is nonzero and at least a fixed ratio of the larger decoy share. Only the embedder runs, so
+the same graph and seed give the same numbers. Names fold into one entity when they match after case, accents, spaces
+and punctuation are folded, when one is the singular of the other in its last word, or when the model gave one as an
+alias of the other.
 
 ## The optimize loop
 

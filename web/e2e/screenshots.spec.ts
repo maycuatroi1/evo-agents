@@ -6,10 +6,6 @@ import { newAccount, registration, uniqueName } from "./support/hub";
 import { open } from "./support/plans";
 import { claimRun, dispatch, liveWorker, planRunUnderway, reportState, seedPlanRunPlan, seedRunPlan, startRun } from "./support/runs";
 
-/**
- * Review screenshots of the shell and Home, light and dark, written to E2E_SCREENSHOT_DIR. Skipped unless it is set; it
- * asserts nothing beyond the page being ready, so it never belongs in a verify command.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 test.describe("screenshots", () => {
@@ -62,7 +58,6 @@ test.describe("screenshots", () => {
         { role: "reader", maxLevel: "public" },
       ]);
       const project = me.projects[0];
-      // A plan run waiting for the member, a step at work, one queued and one that failed.
       await seedPlanRunPlan(me, project);
       await planRunUnderway(me, project, uniqueName("macbook"), { waiting: true });
       await seedRunPlan(me, project);

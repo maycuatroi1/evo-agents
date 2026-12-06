@@ -16,7 +16,7 @@ describe("contentSecurityPolicy", () => {
     const policy = directives(contentSecurityPolicy({ nonce: "abc123" }));
     expect(policy.get("script-src")).toEqual(["'self'", "'nonce-abc123'", "'strict-dynamic'", "'wasm-unsafe-eval'"]);
     expect(policy.get("frame-ancestors")).toEqual(["'none'"]);
-    expect(policy.get("frame-src")).toEqual(["'self'"]); // the sandboxed pages of plugins, served by the hub itself
+    expect(policy.get("frame-src")).toEqual(["'self'"]);
     expect(policy.get("object-src")).toEqual(["'none'"]);
     expect(policy.get("base-uri")).toEqual(["'self'"]);
     expect(policy.get("form-action")).toEqual(["'self'"]);
@@ -36,7 +36,6 @@ describe("contentSecurityPolicy", () => {
       expect(policy.get("media-src")).toEqual(["'self'"]);
       expect(policy.get("frame-src")).toEqual(["'self'"]);
       expect(policy.get("object-src")).toEqual(["'none'"]);
-      // No origin of a blob store (R2, S3) or anywhere else: the hub serves an output's bytes itself.
       for (const name of ["img-src", "media-src", "frame-src", "connect-src", "default-src"]) {
         const outside = (policy.get(name) ?? []).filter((source) => /^https?:/.test(source));
         expect(outside, name).toEqual(name === "img-src" ? ["https://avatars.githubusercontent.com"] : []);

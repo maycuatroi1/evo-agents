@@ -25,7 +25,6 @@ function Empty({ children }: { children: string }) {
   return <p className="px-4 py-4 text-[13px] text-muted-foreground">{children}</p>;
 }
 
-/** One line of evidence: what the source said, where it was read, who said it, whether a writer confirmed it. */
 function EvidenceLine({ line }: { line: OpportunityEvidence }) {
   const t = useTranslations("opportunities.evidence");
   return (
@@ -45,7 +44,6 @@ function EvidenceLine({ line }: { line: OpportunityEvidence }) {
   );
 }
 
-/** The evidence of the opportunity, a group for each signal it shows, with the lines of the group under it. */
 export function EvidenceSection({ project, opportunity }: { project: string; opportunity: ProjectOpportunityShown }) {
   const t = useTranslations("opportunities.evidence");
   const signals = useTranslations("opportunities.signals");
@@ -86,7 +84,6 @@ export function EvidenceSection({ project, opportunity }: { project: string; opp
   );
 }
 
-/** The problems the opportunity answers, and how many of other projects the reader may not see. */
 export function AnswersSection({ project, opportunity }: { project: string; opportunity: ProjectOpportunityShown }) {
   const t = useTranslations("opportunities.page");
   const total = opportunity.answers.length + opportunity.hidden_answers;
@@ -103,7 +100,6 @@ export function AnswersSection({ project, opportunity }: { project: string; oppo
   );
 }
 
-/** The goals whose newest revision answers the opportunity, each opening its page. */
 export function GoalsSection({ project, code }: { project: string; code: string }) {
   const t = useTranslations("opportunities.page");
   const state = useHubQuery(goalsQuery(browserApi, project));
@@ -133,7 +129,6 @@ export function GoalsSection({ project, code }: { project: string; code: string 
   );
 }
 
-/** The Loop's work items that go from the opportunity, by chain. */
 export function LoopSection({ project, code }: { project: string; code: string }) {
   const t = useTranslations("opportunities.page");
   const found = useHubQuery({
@@ -159,7 +154,6 @@ export function LoopSection({ project, code }: { project: string; code: string }
   );
 }
 
-/** Every revision of the opportunity, newest first: its number, status, who wrote it and when, what it changed and why. */
 export function RevisionsCard({ project, code }: { project: string; code: string }) {
   const t = useTranslations("opportunities.history");
   const fields = useTranslations("opportunities.fields");

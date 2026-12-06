@@ -1,26 +1,4 @@
-"""The sessions of the night's figures, counted from the facets (``evo_agents.hub.sessions.facets.job``): what
-``evo_agents.hub.server.collect`` puts under ``tools`` (the sessions' part), ``programs``, ``environment`` (the
-sessions' part), ``repeated_commands``, ``corrections`` and ``sessions``, and the weekly series ``weekly``.
-
-The sessions of a span are, the latest first, at most MAX_SESSIONS of:
-
-- the facet of each session of the project whose moment (``session_facets.at``: the last line of its transcripts, or
-  when its digest was pushed) falls in the span, when the label of its transcripts or digest lets the reader read it
-  through the project's hub sink;
-- the digest of each session pushed in the span that has no facet yet (the job had no turn since), read as its facet
-  would be (``facets.digest_facet``), with the same rule;
-- the facet of each local run (a session on a member's machine the hub watches) that ended in the span, only when its
-  member is ``owner_id``, the owner of the charter, and only when the hub holds neither a facet nor a digest of the
-  same session, which already count it.
-
-An entry of a session names its evidence ``session:ID:FIELD:INDEX``, the entry INDEX of the list FIELD of the session's
-facet (``evo_agents.hub.server.proposals`` resolves it there, else in its digest); an entry of a local run names
-``run:ID:SEQ``, the event it first came in.
-
-``weekly`` adds up the numbers of every facet the reader may read until the end of the span (``facets.summary``):
-sessions as above, and the runs that ended, of a plan the reader may read or a review run, a local run of the owner as
-above. A week starts on Monday, in UTC; the latest week comes first.
-"""
+"""The sessions of the night's figures, counted from their facets, and the weekly series."""
 
 from __future__ import annotations
 
@@ -36,16 +14,13 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.sessions.facets import core as facets
 from evo_agents.hub.tables import core as tables
 
-MAX_SESSIONS = 1000  # sessions one count reads, the latest first
+MAX_SESSIONS = 1000
 MAX_WEEKS = 520
 TOP = 30
 SAMPLES = 5
 SAMPLE_CHARS = 200
 LISTS = ("tools", "bash", "errors", "repeated_commands", "commands", "command_at", "user_turns", "kg")
-# The fields a digest counts its own way (friction.SkillTally): the facet's ``skills`` are the Skill calls it read.
 DIGEST_FIRST = frozenset({"skills"})
-# The parts of a facet the runtime and the harness of the figures read (evo_agents.hub.runtime_metrics); the harness
-# reads the characters of each skill's text from ``skills``, which the skills of the figures read from digests instead.
 RUNTIME_PARTS = ("usage", "cost_usd", "context", "compactions", "compaction", "hooks", "sources", "loaded", "skills")
 PARTS = (*LISTS, *RUNTIME_PARTS)
 WEEK_SUMS = (
@@ -80,8 +55,6 @@ def _list(value) -> list:
 
 @dataclass
 class Cause:
-    """The failures of one environment cause: how many, and a few of the sessions, runs, evidence and texts."""
-
     count: int = 0
     sessions: list = field(default_factory=list)
     runs: list = field(default_factory=list)
@@ -99,9 +72,7 @@ class Cause:
 
 @dataclass
 class Session:
-    """One session of the figures: the lists of its facet (PARTS), and whose evidence they are."""
-
-    source: str  # transcript, digest or local
+    source: str
     at: datetime
     key: str
     session: str | None
@@ -109,7 +80,7 @@ class Session:
     messages: int
     model: str | None
     lists: dict
-    numbers: dict | None = None  # the numbers of a digest that has no facet yet (facets.summary), for the weekly series
+    numbers: dict | None = None
 
     def evidence(self, name: str, index: int, item=None) -> str:
         if self.run is None:
@@ -120,9 +91,6 @@ class Session:
             where = listed[index] if index < len(listed) else None
         seq = where if isinstance(where, int) and not isinstance(where, bool) and where >= 1 else 1
         return f"run:{self.run}:{seq}"
-
-
-# The sessions of a span
 
 
 def _fields(body):
@@ -159,7 +127,6 @@ def _waiting_digests(project_id: int, since: datetime, until: datetime):
 
 
 def _counted_elsewhere(f):
-    """Whether the hub holds a facet or a digest of the session of local run facet ``f``."""
     other, d = tables.session_facets.alias("other"), tables.session_digests
     held = exists().where(
         other.c.kind == "session",
@@ -191,7 +158,6 @@ def _lists(row) -> dict:
 async def sessions_of(
     conn: AsyncConnection, access: ProjectAccess, since: datetime, until: datetime, owner_id: int | None
 ) -> list[Session]:
-    """The sessions of [since, until) as the module says, the latest first."""
     through = access.rules.hub_sink.sink if access.rules.hub_sink else None
     found: list[Session] = []
     if through is not None:
@@ -223,9 +189,6 @@ async def sessions_of(
 async def lists_of(
     conn: AsyncConnection, project_id: int, session_id: str, field: str | None = None
 ) -> tuple[str, dict] | None:
-    """Where the entries of session ``session_id`` that evidence names are: ("facet", its facet) when the hub made one,
-    else ("digest", its digest); None when the project holds neither. Evidence of a field of DIGEST_FIRST names the
-    digest's list, which the facet's list of that name does not mirror, so its digest comes first."""
     d, f = tables.session_digests, tables.session_facets
     pushed = select(d.c.body).where(d.c.project_id == project_id, d.c.session_id == session_id)
     if field in DIGEST_FIRST:
@@ -240,12 +203,7 @@ async def lists_of(
     return None if body is None else ("digest", body)
 
 
-# The figures of the sessions
-
-
 class _Counts:
-    """What the sessions add up to, one session at a time."""
-
     def __init__(self):
         self.tools: dict = defaultdict(Counter)
         self.programs: dict = defaultdict(Counter)
@@ -326,8 +284,6 @@ class _Counts:
 
 
 def session_figures(sessions: list[Session]) -> dict:
-    """tools, programs, environment (the sessions' part, by cause, as Cause), repeated_commands, corrections and
-    sessions, from ``sessions``."""
     counts = _Counts()
     for session in sessions:
         counts.add(session)
@@ -375,11 +331,7 @@ def session_figures(sessions: list[Session]) -> dict:
     }
 
 
-# The weekly series
-
-
 def week_of(moment: datetime) -> str:
-    """The Monday, in UTC, of the week of ``moment``."""
     day = moment.astimezone(UTC).date()
     return (day - timedelta(days=day.weekday())).isoformat()
 
@@ -449,8 +401,6 @@ async def weekly(
     owner_id: int | None,
     waiting: list[Session],
 ) -> list[dict]:
-    """The weekly series of every facet the reader may read before ``until``, and of the sessions of ``waiting`` whose
-    digest has no facet yet; the latest week first."""
     through = access.rules.hub_sink.sink if access.rules.hub_sink else None
     weeks: dict[str, _Week] = defaultdict(_Week)
     readable = set(plans)

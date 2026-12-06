@@ -7,20 +7,12 @@ import { claimRun, dispatch, leaseCredentials, liveWorker, openRunDetails, runPa
 import { putSecretByApi, runCredentialsOf, secretsOf, secretValue } from "./support/secrets";
 import { csrfHeader, registerWorker } from "./support/workers";
 
-/**
- * A secret belongs to the member who wrote it because the API says so, not because the web hides it: another member,
- * a hub admin included, sees nothing of it on the page and gets 404 deleting it; a reader cannot write one, in the
- * dialog or through the API; a secret binds only to its owner's own workers that are not revoked; a write without the
- * CSRF header is refused; a worker token reaches no secret route; and only the member who dispatched a run reads the
- * leases it got. The calls go straight to the API with the browser's session, CSRF header included.
- */
 test.skip(isDeployed, "writes secrets through the local stack");
 
 function main(page: Page) {
   return page.locator("#main");
 }
 
-/** A writer of a new project with a secret of theirs for it, under a name of its own. */
 async function ownerWithSecret(admin: HubAdmin) {
   const owner: Account = newAccount("owner");
   const project = uniqueName("vault");
@@ -51,7 +43,6 @@ test("another member sees nothing of my secrets, on the page or through the API"
   expect(removed.status()).toBe(404);
   expect((await removed.json()).error).toBe("not_found");
 
-  // The name is the other member's to use for a secret of their own; mine stays as it was.
   const theirs = await page.request.put(`/v1/secrets/${name}`, {
     headers,
     data: { kind: "env", env_var: "OTHER_TOKEN", projects: [project], value: secretValue("other") },
@@ -121,14 +112,12 @@ test("a hub admin sees only their own secrets and not the credentials of another
   const [run] = await dispatch(owner, project, ["2"]);
   expect((await claimRun(live))?.id).toBe(run.id);
   await startRun(live, run.id);
-  // The owner's secret, and the Claude account of the account pool of the project's default agent.
   const leased = (await leaseCredentials(live, run.id)).leases.map((lease) => lease.name);
   expect(leased).toHaveLength(2);
   expect(leased).toContain(name);
   expect(leased.filter((leaseName) => leaseName.startsWith(`@pool.${ACCOUNT_POOL}:`))).toHaveLength(1);
   await admin.grant(project, ADMIN_ACCOUNT.login, "reader", "internal");
 
-  // A worker token reaches no secret route, and no run's leases through the owner's route.
   const workerApi = bearerClient(live.token);
   expect((await workerApi.GET("/v1/secrets")).response.status).toBe(403);
 

@@ -7,8 +7,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-MAX_WINDOWS = 16  # windows of usage one report carries
-LIMITS = ("rejected", "unauthorized")  # the statuses that cool the account down and may move the run
+MAX_WINDOWS = 16
+LIMITS = ("rejected", "unauthorized")
 Name = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")]
 
 

@@ -1,37 +1,5 @@
 """The entity map an agent wrote of a project, read by the build of strategy ``entity-graph-agent`` instead of a model
-(docs/kg-strategies.md, "The entity-graph-agent strategy").
-
-A run of the Curator reads the project's documents, plans and code itself and posts what it found as one JSON object
-of FORMAT; the hub checks it against its latest build and keeps it (``evo_agents.hub.kg.build.entity_maps``), and every
-build of the project reads all the maps it kept (``read_maps``, the files of MAPS_DIR under the project's root). The
-build calls no model:
-
-    {"format": "evo-entity-map/1", "model": "claude-opus-5-5", "run": 1969,
-     "entities": [{"kind": "Component", "name": "Entity relay", "type": null, "description": "...",
-                   "aliases": ["relay"], "conf": 0.9,
-                   "mentions": [{"node": "<Document, Section, Plan or PlanStep id>", "hash": "<the item's hash read>",
-                                 "quote": "...", "line": 12}],
-                   "code": [{"node": "<Directory, File or Symbol id>", "reason": "...", "conf": 0.8}]}],
-     "relations": [{"src": "Entity relay", "dst": "Build", "keywords": "...", "description": "...", "strength": 7,
-                    "mentions": [...]}]}
-
-What the build states of it (``run``), every node and edge ``extracted``, so kg_impact never walks them:
-
-- one node ``entity:KIND:slug`` an entity, its names folded as ``entity_links.group`` folds them (so several maps, or
-  a map and its later parts, name one node), with its description, aliases and ``type``: a kind outside the strategy's
-  node kinds is OTHER, its own word in ``props.type``. Its label is the join of the labels of the items it cites;
-- an edge ``mentions`` from each Document, Section, Plan or PlanStep cited to the entity, with the quote and line; a
-  citation whose ``hash`` is not the hash the item has now is ``stale`` (the item changed since the agent read it);
-- an edge ``relates_to`` between two entities of the map, keywords, description and strength, its ends in order;
-- an edge IMPLEMENTED_BY from the entity to each Directory, File or Symbol it names, with the reason, conf, run and
-  model; its label joins the entity's items with the code's;
-- an edge ``refers_to`` when the entity's names name one Symbol or File, as the entities step links names
-  (``entity_links.code_link``).
-
-``check`` is the one rule of what a map may cite, used by the hub when it receives a map (the nodes the run's sink
-reads) and by the build (the nodes of the build): an entry that cites a node that is not there, or not of the kinds
-it may be, is dropped with a reason and the rest is kept. Standard library only.
-"""
+(docs/kg-strategies.md, "The entity-graph-agent strategy"); ``check`` is what a map may cite."""
 
 from __future__ import annotations
 
@@ -49,15 +17,15 @@ STATUS = "extracted"
 IMPLEMENTED_BY = "implemented_by"
 RELATES_TO = "relates_to"
 OTHER = "Other"
-MAPS_DIR = "entity-maps"  # under the project's root: one file per map the hub kept, ``<sha256>.json``
-MENTION_KINDS = ("Document", "Section", "Plan", "PlanStep")  # what an entity or a relation may cite
-CODE_KINDS = ("Directory", "File", "Symbol")  # what an entity may be implemented by
-DEFAULT_CONF = 0.8  # of an entity or a code link that gives none
-MAX_BYTES = 8 * 1024 * 1024  # one map
+MAPS_DIR = "entity-maps"
+MENTION_KINDS = ("Document", "Section", "Plan", "PlanStep")
+CODE_KINDS = ("Directory", "File", "Symbol")
+DEFAULT_CONF = 0.8
+MAX_BYTES = 8 * 1024 * 1024
 MAX_ENTITIES = 5000
 MAX_RELATIONS = 20000
-MAX_MENTIONS = 50  # of one entity or relation
-MAX_CODE = 50  # code links of one entity
+MAX_MENTIONS = 50
+MAX_CODE = 50
 MAX_NAME = 200
 MAX_DESCRIPTION = 1200
 MAX_QUOTE = 300
@@ -65,11 +33,11 @@ MAX_REASON = 600
 MAX_ALIASES = 10
 SAMPLES = 20
 
-Lookup = Callable[[str], "tuple[str, str] | None"]  # a node id -> (its stored id, its kind), None when not there
+Lookup = Callable[[str], "tuple[str, str] | None"]
 
 
 class EntityMapError(ValueError):
-    """A map that is not of FORMAT at all; an entry that is wrong is rejected alone (``parse``, ``check``)."""
+    pass
 
 
 def _text(value, limit: int) -> str | None:
@@ -118,7 +86,6 @@ def _code(raw, where: str, rejected: list) -> list[dict]:
 
 
 def _entity(e, where: str, rejected: list) -> dict | None:
-    """The entity ``e`` cut to what the build reads; None, with the reason in ``rejected``, when it has no name."""
     name = _text(e.get("name"), MAX_NAME) if isinstance(e, dict) else None
     if name is None or not links.key(name):
         rejected.append({"entry": where, "reason": "an entity needs a name"})
@@ -139,7 +106,6 @@ def _entity(e, where: str, rejected: list) -> dict | None:
 
 
 def _relation(r, where: str, rejected: list) -> dict | None:
-    """The relation ``r`` cut to what the build reads; None, with the reason in ``rejected``, without its two ends."""
     src = _text(r.get("src"), MAX_NAME) if isinstance(r, dict) else None
     dst = _text(r.get("dst"), MAX_NAME) if isinstance(r, dict) else None
     if src is None or dst is None:
@@ -160,8 +126,6 @@ def _relation(r, where: str, rejected: list) -> dict | None:
 
 
 def parse(data) -> tuple[dict, list[dict]]:
-    """(the map ``data`` holds, its values cut to what the build reads; the entries rejected, each ``{"entry",
-    "reason"}``). ``data`` is the object or its JSON bytes. EntityMapError when it is not a map of FORMAT."""
     if isinstance(data, (bytes, str)):
         try:
             data = json.loads(data)
@@ -187,9 +151,6 @@ def parse(data) -> tuple[dict, list[dict]]:
 
 
 def check(found: dict, lookup: Lookup) -> tuple[dict, list[dict]]:
-    """(``found``, a map ``parse`` read, with only what cites nodes ``lookup`` finds, of the kinds each may be, each
-    node by its stored id; the entries dropped, with their reason). A mention or a code link is dropped alone; an
-    entity left citing nothing, and a relation whose end is not an entity kept, are dropped whole."""
     rejected: list[dict] = []
     cache: dict[str, tuple[str, str] | None] = {}
 
@@ -247,7 +208,6 @@ def check(found: dict, lookup: Lookup) -> tuple[dict, list[dict]]:
 
 
 def encode(found: dict) -> tuple[bytes, str]:
-    """A map as the hub keeps it: its canonical JSON and the SHA-256 of that."""
     data = json.dumps(found, ensure_ascii=False, sort_keys=True).encode()
     return data, hashlib.sha256(data).hexdigest()
 
@@ -257,19 +217,16 @@ def maps_dir(root: Path) -> Path:
 
 
 def map_files(root: Path) -> list[Path]:
-    """The maps kept under the project's ``root``, in the order they are read."""
     found = maps_dir(root)
     return sorted(found.glob("*.json")) if found.is_dir() else []
 
 
 def digest(root: Path) -> list[str] | None:
-    """The SHA-256 of each map under ``root`` (``build_inputs``), None when there is none."""
     files = map_files(root)
     return [hashlib.sha256(p.read_bytes()).hexdigest() for p in files] or None
 
 
 def read_maps(root: Path) -> tuple[list[dict], list[str]]:
-    """(the maps under ``root`` that read, the errors of those that do not, by file name)."""
     maps, errors = [], []
     for path in map_files(root):
         try:
@@ -280,7 +237,6 @@ def read_maps(root: Path) -> tuple[list[dict], list[str]]:
 
 
 def kind_of(said: str, node_kinds: list[str], given_type: str | None = None) -> tuple[str, str | None]:
-    """The node kind of an entity said to be of ``said``, with its own type when that is OTHER."""
     folded = links.key(said).replace("-", "")
     for k in node_kinds:
         if links.key(k).replace("-", "") == folded:
@@ -288,11 +244,7 @@ def kind_of(said: str, node_kinds: list[str], given_type: str | None = None) -> 
     return OTHER, given_type or said
 
 
-# -- the build ----------------------------------------------------------------------------------------------------
-
-
 def node_index(first: dict[str, list[dict]]) -> dict[str, tuple[str, str]]:
-    """node id -> (its kind, the first item, in order, whose map facts state it)."""
     index: dict[str, tuple[str, str]] = {}
     for item in sorted(first):
         for f in first[item]:
@@ -302,9 +254,6 @@ def node_index(first: dict[str, list[dict]]) -> dict[str, tuple[str, str]]:
 
 
 def run(maps: list[dict], records, unit_labels: dict, first: dict[str, list[dict]], node_kinds: list[str]):
-    """The facts of ``maps`` by item and the coverage of the step. ``records`` the corpus state, ``unit_labels`` the
-    label of each unit, ``first`` the map stage's facts by item (the nodes a map may cite), ``node_kinds`` the kinds an
-    entity may be (the strategy's that the ontology holds)."""
     index = node_index(first)
     hashes = {rec.item_id: rec.record.get("hash") for rec in records}
     cov = _coverage(maps)
@@ -335,7 +284,6 @@ def run(maps: list[dict], records, unit_labels: dict, first: dict[str, list[dict
 
 
 def _checked(maps: list[dict], index: dict[str, tuple[str, str]], cov: dict) -> list[dict]:
-    """``maps`` with only what cites nodes of ``index`` (``check``), counting what was dropped in ``cov``."""
     from evo_agents.kg import refs
 
     def lookup(ref: str):
@@ -354,7 +302,6 @@ def _checked(maps: list[dict], index: dict[str, tuple[str, str]], cov: dict) -> 
 
 
 def _stated(checked: list[dict], index, unit_labels: dict, node_kinds: list[str]) -> tuple[list, list]:
-    """(the entities of ``checked`` as ``links.Stated``; each with its map, kind, own type and items)."""
     from evo_agents.kg.pipeline.stages import item_unit
 
     stated, said = [], []
@@ -371,11 +318,9 @@ def _stated(checked: list[dict], index, unit_labels: dict, node_kinds: list[str]
 
 
 def _entity_facts(said: list, groups, index, hashes: dict, cov: dict, out: dict, cited: set) -> tuple[dict, dict]:
-    """The node of each entity, its mentions and its code links into ``out``; (the units of each (map, entity id),
-    the code links by level)."""
     from evo_agents.kg.pipeline.stages import edge, item_unit, node
 
-    units_of: dict[tuple[int, str], list[str]] = {}  # (map, entity id) -> the units of its node
+    units_of: dict[tuple[int, str], list[str]] = {}
     levels: dict[str, int] = defaultdict(int)
     for m, e, kind, own_type, items in said:
         nid = groups.id_of(kind, e["name"])
@@ -406,7 +351,6 @@ def _entity_facts(said: list, groups, index, hashes: dict, cov: dict, out: dict,
 
 
 def _mention_props(x: dict, item: str, evidence: dict, hashes: dict, cov: dict) -> dict:
-    """The props of a mention edge; one cut from an older text of ``item`` is stale, and counted in ``cov``."""
     p = {**evidence, **({"evidence": x["quote"]} if x.get("quote") else {})}
     if x.get("line"):
         p["line"] = x["line"]
@@ -420,7 +364,6 @@ def _mention_props(x: dict, item: str, evidence: dict, hashes: dict, cov: dict) 
 
 
 def _relation_facts(checked: list[dict], groups, node_kinds, index, units_of: dict, out: dict, cited: set) -> set:
-    """The relations of ``checked`` between two distinct entities into ``out``; the (src, dst) pairs."""
     from evo_agents.kg.pipeline.stages import edge, item_unit
 
     relations = set()
@@ -450,8 +393,6 @@ def _relation_facts(checked: list[dict], groups, node_kinds, index, units_of: di
 
 
 def _name_links(groups, first: dict, checked: list[dict], units_of: dict, out: dict) -> tuple[int, int]:
-    """The code link of each entity whose name is a symbol's into ``out``; (the links made, the names that matched
-    several symbols)."""
     from evo_agents.kg.pipeline.stages import edge
 
     code_index, code_names = links.code_index(first)
@@ -459,7 +400,7 @@ def _name_links(groups, first: dict, checked: list[dict], units_of: dict, out: d
     for nid in sorted(groups.name):
         target, name, unclear = links.code_link(groups.names[nid], code_index)
         ambiguous += unclear
-        if target is None or name is None:  # code_link finds both or neither
+        if target is None or name is None:
             continue
         named += 1
         exact = name.strip().strip("`").removesuffix("()") in (code_names.get(target), target)
@@ -473,7 +414,6 @@ def _name_links(groups, first: dict, checked: list[dict], units_of: dict, out: d
 
 
 def _rank(label) -> tuple:
-    """How public a label is, lower more (``entities._rank``): what picks the name of a node several maps state."""
     return (label.level, label.location, len(label.audience))
 
 

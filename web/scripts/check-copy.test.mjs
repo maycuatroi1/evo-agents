@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { checkCopy, compareCopyBaselines, copyKeys, isCopyKey } from "../eslint/copy.mjs";
 
-// The rule on explanatory copy of eslint/copy.mjs, which scripts/check-copy.mjs runs in `pnpm lint`.
 const messages = {
   runs: { title: "Runs", emptyHint: "Start one with evo-agents hub run.", tokenHint: "Shown once.", lead: "Runs." },
   settings: { descriptionPlaceholder: "Describe it", saveLabel: "Save" },

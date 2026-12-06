@@ -10,18 +10,18 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub.kg.runs import optimize as model
 
-LOOP = "kg-optimize"  # the origin of its decisions (kg_review.LOOP)
-MAX_TUNE = 300  # tune questions asked at each weight
-SESSION_DAYS = 7  # the days of real searches a first run counts
-HOLD_REVIEW = timedelta(minutes=30)  # a night's review run waits this long for the first measure of its run
-NIGHT_LINK_WAIT = timedelta(hours=12)  # a night's run waits this long for the night's review run
-AFTER_WAIT = timedelta(hours=6)  # and this long for a build after the review run, then measures the latest
-MAX_DECISIONS = 25  # graph decisions a run applies
-MAX_LISTED = 10  # runs GET lists
+LOOP = "kg-optimize"
+MAX_TUNE = 300
+SESSION_DAYS = 7
+HOLD_REVIEW = timedelta(minutes=30)
+NIGHT_LINK_WAIT = timedelta(hours=12)
+AFTER_WAIT = timedelta(hours=6)
+MAX_DECISIONS = 25
+MAX_LISTED = 10
 ERROR_CHARS = 2000
-MAX_EXPLORED = 5000  # explored searches a run reads to estimate their reward
-NOTICE = "kg_optimize"  # runs.NOTICE_KINDS
-KG_OPTIMIZE = "kg.optimize"  # the audit action of an asked-for run
+MAX_EXPLORED = 5000
+NOTICE = "kg_optimize"
+KG_OPTIMIZE = "kg.optimize"
 
 
 class OptimizeRun(BaseModel):

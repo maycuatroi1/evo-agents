@@ -1,52 +1,5 @@
-"""The manifest of a plugin, ``evo-plugin.json`` at the top of its bundle, read against
-``evo_agents/harness/schemas/plugin.schema.json`` (the seam plugin-v1).
-
-``read_manifest`` takes the manifest as JSON bytes or as an object already parsed and gives a ``Manifest``, or raises
-ManifestError listing every problem: the schema's, then what a schema cannot say. Contributions to one extension
-point have distinct names; a contribution's ``python`` (``module:attribute`` of the code that implements it, run in
-the hub's or the worker's process) belongs to a core plugin only, and so does a ``backend`` to an isolated one; the
-paths a backend names stay inside the bundle; the ``engines`` range must read (``evo_agents.plugins.compat``); the
-config's ``required`` names its own properties.
-
-A core plugin implements its contributions to the points of the hub (channels, routes, MCP tools, jobs, events) in
-Python, which each names with ``python`` (one that names none does nothing there); a channel of a core plugin is a kind
-of members' channel, named as the hub names those (``CHANNEL_KIND``). Only a core plugin owns tables (``tables``), and
-each one's name starts with the plugin's table prefix (``table_prefix``): its id with ``_`` for ``-``, then ``_``. The
-tables come from a chain of migrations, never from the plugin at run time: the plugin's own (root key ``schema``, its
-``metadata``, its ``migrations`` package and the tables it ``adopts``, which ``evo-agents hub migrate`` runs after the
-hub's chain), or, for the tables of crm, pm and marketing, the hub's older chain. A core plugin's kinds of notification
-(``notice_kinds``) start with its table prefix too. Only a core plugin contributes a
-source of a project's knowledge graph (``kg_sources``), at most one, which the hub reads in its own process when it
-builds the graph of a project that enables the plugin (``evo_agents.hub.kg.sources.plugins``).
-
-A page (``pages``) of an isolated plugin names its HTML file in the bundle under ``pages/`` (``entry``), which the web
-shows in a sandboxed iframe. A core plugin's page names one too when the plugin has ``ui`` (``module:directory``, the
-directory of its package that holds ``pages/``), and is framed the same way; otherwise it is native, a page of the hub's
-web itself, and names no entry.
-
-A command (``cli``) is one of ``evo-agents hub <id> <name>``: its arguments, the route of the plugin it calls and how
-its answer prints (``evo_agents.hub.cli.extensions``); its path arguments appear in the route's path, a positional has no
-flag, and each argument has one name.
-
-A runtime (``runtimes``) names one of ``acp``, the command of an agent that speaks the Agent Client Protocol, which
-any plugin may declare (``evo_agents.plugins.runtimes``), and ``python``, a core plugin's adapter of a runtime of the
-worker; within the bounds of MAX_COMMAND_ITEMS, MAX_RUNTIME_MODELS and MAX_RUNTIME_SECRETS, each model and secret once.
-
-An environment (``environments``) is a container image pinned by its digest, its network and at most
-MAX_ENVIRONMENT_MOUNTS mounts (``evo_agents.plugins.run_environments``): a volume names itself and a tmpfs does not,
-only a tmpfs has a size, each target is a normalized absolute path, once, and none is ``/`` or under the kernel's
-file systems (FORBIDDEN_TARGETS).
-
-An agent pack (``agent_packs``) is a directory ``packs/<name>/`` of the bundle laid out as a Claude Code plugin, which
-an agent profile attaches; ``evo_agents.plugins.agent_packs`` reads it and ``bundle.read_bundle`` checks it.
-
-An agent type (``agent_types``) is the template of an agent profile with the packs, the environment, the jobs, the
-events and the pages it uses, each of them a contribution of the plugin itself, named once; no two types of a plugin
-share a handle (``evo_agents.hub.tasks.runs``).
-
-The schema file is read where the package installs it, next to the harness schemas, without importing
-``evo_agents.harness``. Standard library only, besides ``evo_agents.schema``.
-"""
+"""The manifest of a plugin, ``evo-plugin.json``, read against ``plugin.schema.json`` (seam plugin-v1) and then
+checked for what a schema cannot say (docs/plugins.md, Extension points)."""
 
 from __future__ import annotations
 
@@ -63,11 +16,10 @@ from evo_agents.schema import errors, validate
 
 MANIFEST_FILE = "evo-plugin.json"
 SCHEMA_FILE = Path(__file__).resolve().parent.parent / "harness" / "schemas" / "plugin.schema.json"
-MAX_MANIFEST = 256 * 1024  # bytes of evo-plugin.json
-PLUGIN_ID = r"^[a-z][a-z0-9-]{0,62}$"  # a manifest's id, as plugin.schema.json has it
+MAX_MANIFEST = 256 * 1024
+PLUGIN_ID = r"^[a-z][a-z0-9-]{0,62}$"
 TIERS = ("isolated", "core")
-EXTENSION_POINTS = tuple(POINT_VERSIONS)  # each with the versions of its contract this release serves
-# what a project enables a plugin for, besides its permissions, its config and its routes and runtimes of a project
+EXTENSION_POINTS = tuple(POINT_VERSIONS)
 PROJECT_POINTS = (
     "mcp_tools",
     "jobs",
@@ -80,17 +32,15 @@ PROJECT_POINTS = (
     "loop_rules",
     "rankers",
 )
-# the keys of an agent type that name contributions of the plugin's own, and the point of each
 AGENT_TYPE_POINTS = {"packs": "agent_packs", "jobs": "jobs", "events": "events", "pages": "pages"}
-CHANNEL_KIND = r"^[a-z][a-z0-9_-]{0,31}$"  # a kind of members' channel (notification_channels.kind)
-# never a kind of channel: the web, and the via of a message an isolated plugin posted (evo_agents.hub.chats.PLUGIN_VIA)
+CHANNEL_KIND = r"^[a-z][a-z0-9_-]{0,31}$"
 NOT_CHANNEL_KINDS = ("web", "plugin")
-MAX_LOOP_RULE_LISTS = {"on": 16, "emits": 16, "kinds": 8}  # the lists of a Loop rule
-MAX_COMMAND_ITEMS = 32  # the program and arguments of an ACP runtime's command
-MAX_RUNTIME_MODELS = 200  # the models an ACP runtime lists, as a worker's heartbeat bounds them
-MAX_RUNTIME_SECRETS = 20  # the variables an ACP runtime's agent needs
-MAX_ENVIRONMENT_MOUNTS = 8  # the mounts an environment declares, besides those the worker always makes
-FORBIDDEN_TARGETS = ("/proc", "/sys", "/dev")  # no mount of an environment goes there, nor under them, nor on /
+MAX_LOOP_RULE_LISTS = {"on": 16, "emits": 16, "kinds": 8}
+MAX_COMMAND_ITEMS = 32
+MAX_RUNTIME_MODELS = 200
+MAX_RUNTIME_SECRETS = 20
+MAX_ENVIRONMENT_MOUNTS = 8
+FORBIDDEN_TARGETS = ("/proc", "/sys", "/dev")
 PERMISSIONS = (
     "runs:read",
     "runs:dispatch",
@@ -107,8 +57,6 @@ PERMISSIONS = (
     "tasks:write",
     "docs:write",
 )
-# What each permission lets a plugin do on a project that enables it, as an admin of the project reads it before
-# granting it.
 PERMISSION_TEXT = {
     "runs:read": "read the project's runs, their events and their outcomes",
     "runs:dispatch": "dispatch runs in the project",
@@ -242,8 +190,6 @@ def is_per_project(data: dict) -> bool:
 
 
 def _semantics(data: dict) -> list[str]:
-    """What the schema cannot check: unique names per point and what each point's validator finds (``VALIDATORS``),
-    root keys of core plugins only, a range that reads, and a config whose required properties exist."""
     found = []
     core = data.get("tier", "isolated") == "core"
     for point, items in (data.get("contributes") or {}).items():
@@ -277,9 +223,6 @@ def _semantics(data: dict) -> list[str]:
     return found
 
 
-# The validators of the extension points
-
-
 @dataclass(frozen=True)
 class Contribution:
     """Contribution ``item``, the ``index``-th to extension point ``point`` of plugin ``plugin_id``, core (``core``)
@@ -302,8 +245,8 @@ class PointValidator:
     ``counted``, a ``prefix`` of a core plugin's route only) that finds something, else what the point's own check
     (``own``) finds. ``across`` checks the point's contributions against the rest of the manifest."""
 
-    core_only: str | None = None  # why only a core plugin contributes to the point; None when any plugin may
-    prefixed = False  # a core plugin's contribution names the path its router is included under (``prefix``)
+    core_only: str | None = None
+    prefixed = False
 
     def problems(self, c: Contribution) -> list[str]:
         if "python" in c.item and not c.core:
@@ -352,7 +295,7 @@ class PrefixedValidator(PointValidator):
     """A contribution of a core plugin whose name starts with the plugin's table prefix (``table_prefix``)."""
 
     def __init__(self, what: str, core_only: str):
-        self.what = what  # table: what a contribution is, as its message names it
+        self.what = what
         self.core_only = core_only
 
     def own(self, c: Contribution) -> list[str]:
@@ -597,8 +540,6 @@ class EnvironmentValidator(PointValidator):
         return found
 
 
-# extension point -> its validator, in the order ``across`` reports in; a point not here has the checks every point
-# shares alone
 VALIDATORS: dict[str, PointValidator] = {
     "rankers": RankerValidator(),
     "pages": PageValidator(),
@@ -615,7 +556,7 @@ VALIDATORS: dict[str, PointValidator] = {
         "notice kind", "only a core plugin adds kinds of notification, which it sends through the core plugin API"
     ),
 }
-SHARED = PointValidator()  # the validator of a point without checks of its own
+SHARED = PointValidator()
 CORE_ONLY_POINTS = tuple(point for point, validator in VALIDATORS.items() if validator.core_only)
 
 

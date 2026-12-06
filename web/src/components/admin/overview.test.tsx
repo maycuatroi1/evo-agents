@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
@@ -16,7 +15,6 @@ import { AdminOverviewPage } from "./overview-page";
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin", useRouter: () => ({ push: vi.fn() }) }));
 
 beforeAll(() => {
-  // Recharts measures its container; jsdom has no layout.
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -117,27 +115,25 @@ describe("the overview page", () => {
       storage: "/admin/diagnostics",
       audit: "/admin/audit",
     });
-    // The cell's link is named by its label and described by the figure and its line.
     const tokens = screen.getByRole("link", { name: "Token còn hiệu lực" });
     expect(tokens).toHaveAccessibleDescription(/1\.234.*3 token hết hạn/);
 
     const attention = screen.getByTestId("admin-attention");
     expect(within(attention).getByRole("heading", { level: 2, name: "Cần xử lý" })).toBeInTheDocument();
-    expect(within(attention).getByTestId("admin-attention-count")).toHaveTextContent("3"); // danger and attention rows
+    expect(within(attention).getByTestId("admin-attention-count")).toHaveTextContent("3");
     const rows = within(attention).getAllByTestId("attention-item");
     expect(rows.map((row) => row.dataset.kind)).toEqual(["builds", "offline", "expiring", "builds", "unused", "notSignedIn", "deletions"]);
     expect(rows[0]).toHaveTextContent("2 lần build đồ thị lỗi ở evo-agents");
     expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/p/evo-agents/kg/builds?builds=failed#build-history");
     expect(rows[3]).toHaveTextContent("Build mới nhất #41 đã thành công");
     expect(rows[6]).toHaveTextContent("Tổng 3 MB; lần dọn tiếp theo sẽ thử lại");
-    expect(within(rows[6]).queryByRole("link")).toBeNull(); // no page lists pending deletions
+    expect(within(rows[6]).queryByRole("link")).toBeNull();
 
     const access = within(screen.getByTestId("admin-access")).getAllByTestId("access-project");
     expect(access[0]).toHaveTextContent("1 người quản trị, 2 người ghi, 1 người đọc");
     expect(within(access[0]).getByRole("link", { name: "evo-agents" })).toHaveAttribute("href", "/admin/members?project=evo-agents");
     expect(access[1]).toHaveTextContent("Chưa ai có quyền");
     expect(screen.getByTestId("admin-diagnostics-link")).toHaveAttribute("href", "/admin/diagnostics");
-    // No table name on the overview.
     expect(screen.queryByText(/blob_deletions|kg_pending_runs/)).toBeNull();
   });
 

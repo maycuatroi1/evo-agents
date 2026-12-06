@@ -30,7 +30,6 @@ from evo_agents.schema.policy import Policy
 
 
 def _mapping(tuning, step_on: bool) -> dict:
-    """The entities mapping a build reads with: the project's own once the step is on, else ENTITY_STRATEGY's."""
     if step_on:
         return tuning.entities or {}
     return kg_strategy.builtins()[ENTITY_STRATEGY].settings.get("entities") or {}
@@ -66,7 +65,6 @@ async def _state(conn: AsyncConnection, access) -> SetupOut:
 
 
 async def setup(engine: AsyncEngine, user, project: str) -> SetupOut:
-    """Whether the project's builds read entities, and what a click would do."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
@@ -90,8 +88,6 @@ async def _turn_on(conn: AsyncConnection, user, access, reason: str) -> None:
 
 
 async def turn_on(engine: AsyncEngine, jobs, user, project: str, reason: str | None) -> SetupOut:
-    """Turn the entities step on when it is off, then queue a build that reads the entities, through the app's
-    ``jobs``."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await may_change(conn, user, access)

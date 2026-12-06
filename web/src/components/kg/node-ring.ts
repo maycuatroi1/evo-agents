@@ -3,13 +3,8 @@ import { NodeCircleProgram } from "sigma/rendering";
 import type { NodeDisplayData } from "sigma/types";
 import { floatColor } from "sigma/utils";
 
-/**
- * A sigma.js 3 node program that draws every node of the knowledge graph's canvases: sigma's disc, with a ring inside
- * its edge when the node's `ring` (a share of the radius) is above 0, in `ringColor`. A hollow node is a disc in the
- * surface colour with a ring. Needs WebGL: imported by sigma-canvas.tsx only, which loads in the browser.
- */
 // language=GLSL
-const VERTEX_SHADER = /*glsl*/ `
+const VERTEX_SHADER = `
 attribute vec4 a_id;
 attribute vec4 a_color;
 attribute vec2 a_position;
@@ -54,7 +49,7 @@ void main() {
 `;
 
 // language=GLSL
-const FRAGMENT_SHADER = /*glsl*/ `
+const FRAGMENT_SHADER = `
 precision highp float;
 
 varying vec4 v_color;

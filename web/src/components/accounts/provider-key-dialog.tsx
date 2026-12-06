@@ -15,10 +15,6 @@ import { useProviderFailure, useProviderWrite } from "./provider-hooks";
 import { keyBody, type KeySource, type ProviderProblems, keySourceProblems } from "./provider-model";
 import type { Account } from "./queries";
 
-/**
- * Change key of a provider account: a new key pasted, or an env secret of the visitor's to copy it from. Nothing
- * else of the account changes. The field is emptied as the form is sent, before the hub answers.
- */
 export function ProviderKeyDialog({ account, open, onOpenChange }: { account: Account; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("accounts.provider.keyForm");
   const tForm = useTranslations("accounts.provider.form");
@@ -99,7 +95,6 @@ export function ProviderKeyDialog({ account, open, onOpenChange }: { account: Ac
   );
 }
 
-/** Delete of a provider account, after a confirm that names it: its key goes with it, and its runs stop taking it. */
 export function ProviderDeleteDialog({ account, open, onOpenChange }: { account: Account; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("accounts.provider.deleteForm");
   const write = useProviderWrite();

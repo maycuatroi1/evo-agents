@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -161,7 +160,6 @@ describe("PlanRunDialog", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Chạy plan" });
     expect(dialog).toHaveAccessibleDescription("rollout");
-    // Every step not done, the repos of those steps on the plan's branches, the checkpoint, and where the agent merges.
     const summary = await within(dialog).findByTestId("plan-run-summary");
     expect(dialog).toHaveAccessibleDescription("Rollout");
     expect(within(summary).getByTestId("plan-run-steps")).toHaveTextContent("3 bước sẽ chạy");
@@ -172,10 +170,8 @@ describe("PlanRunDialog", () => {
     expect(within(summary).getByTestId("plan-run-checkpoints")).toHaveTextContent("3Checkpoint deploy");
     expect(within(summary).getByTestId("plan-run-push")).toHaveTextContent("Plan ghi nhánh mặc định của harness (main)");
 
-    // No worker is picked: the agent's own pool takes the run.
     expect(within(dialog).queryByTestId("dispatch-worker-select")).toBeNull();
 
-    // Each runtime has its mark; a model of a runtime's list picks that runtime too.
     expect(within(dialog).getByTestId("dispatch-runtime-claude-code").querySelector("svg[data-runtime='claude-code']")).not.toBeNull();
     const modelSelect = within(dialog).getByTestId("plan-run-model-select") as HTMLSelectElement;
     const group = within(modelSelect).getByRole("group", { name: "Claude Code" });
@@ -183,7 +179,6 @@ describe("PlanRunDialog", () => {
     await user.selectOptions(modelSelect, within(group).getByRole("option", { name: "sonnet" }));
     expect(within(dialog).getByRole("radio", { name: "Claude Code" })).toBeChecked();
 
-    // Any runtime clears the model; a model typed with any runtime needs one picked.
     await user.click(within(dialog).getByRole("radio", { name: "Bất kỳ" }));
     expect(modelSelect.value).toBe("");
     await user.selectOptions(modelSelect, "Model khác…");
@@ -274,7 +269,7 @@ describe("PlanRunDialog", () => {
     renderVi(<Harness onDispatched={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Chạy plan" });
     await within(dialog).findByTestId("plan-run-summary");
-    const sessions = await within(dialog).findByTestId("plan-run-sessions"); // its code loads when the dialog opens
+    const sessions = await within(dialog).findByTestId("plan-run-sessions");
     const toggle = within(sessions).getByRole("switch", { name: "Mỗi bước một phiên mới" });
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(within(sessions).getByTestId("plan-run-sessions-info")).toHaveAccessibleDescription(/Tắt: một phiên agent làm mọi bước/);

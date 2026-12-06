@@ -1,16 +1,3 @@
-"""``evo-agents hub srs list|show|import|export|submit|approve|reviews|withdraw|retire|archive|unarchive|findings|waive``
-(``evo_agents.hub.cli.srs``), as members run them against a hub that serves the core plugin srs: the commands and their
-``--json`` keys are in the contract (seam hub-cli-v1), an import prints its preview and the problems that refuse it, an
-export writes the Markdown imported, approving follows the hub's rules (criterion a2 of plan srs-tasks-plugins), a
-version in review is withdrawn by its author or an admin (criterion a2 of plan srs-document-lifecycle), an admin
-retires items by their codes, after a dry run that writes nothing (criterion a3 of that plan), and archives a document
-out of ``list`` (``list --all`` shows it) and unarchives it (criterion a1 of that plan). A member lists the findings of a
-document, an approval an open finding of level decide holds prints the finding, and an admin waives it (criteria a4
-and a5 of plan srs-conflicts-and-tasks); the findings are written in the table, as @ba's tool would.
-
-The parsing runs without Postgres or the hub-server extra, as the client does; everything that needs the hub skips
-without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -91,7 +78,7 @@ def test_srs_import_takes_no_slug_or_title_with_doc(monkeypatch, capsys, tmp_pat
     assert result.code == 2 and "--doc imports the next version" in result.err
 
 
-if pg.DSN:  # the hub-server extra is installed (tests/hub/conftest.py)
+if pg.DSN:
     import httpx
     from sqlalchemy import func, insert, select
 
@@ -105,8 +92,6 @@ if pg.DSN:  # the hub-server extra is installed (tests/hub/conftest.py)
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github):
-    """The hub under uvicorn, its project with plugin srs enabled, alice and bao writers, owner its admin, and a home
-    signed in for each."""
     app = create_app(live.hub_config(hub_db, tmp_path, github))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as client:
         admin = live.bearer(live.sign_in(client, github, live.ADMIN, 302)["token"])
@@ -314,7 +299,6 @@ def test_srs_archive_takes_a_document_out_of_list_and_unarchive_opens_it_again_f
 
 
 def written_finding(db, level: str) -> int:
-    """A finding of ``level`` on the latest version of demo-shop, about UC ORD-2, as @ba's tool writes one."""
     s = tables.srs
     d, v, i, f = s.documents, s.versions, s.items, s.findings
     ((doc, label, version),) = live.sql(

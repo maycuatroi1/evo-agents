@@ -1,32 +1,4 @@
-"""The confirmed answers in the prompt of a run (plan active-context-answers, criteria a1 to a4).
-
-When the project's policy sets ``context.answers`` (false by default), the prompt of each run ends, before the index of
-an agent's memories (``memories.service.upkeep.with_index``), with a block of what people already answered that matches the
-work: the decisions of the project that were answered (the question, the option chosen, the answerer's words, who and
-when) and its feedback memories of the project's scope. The block is built by rules, with no model:
-
-- scope: an item cites code as ``code:REPO:PATH`` (a decision's evidence, question, context and answer; a memory's
-  text). It matches a run by path (the run's prompt, which holds its plan step, names the path: 3), by directory (it
-  names a directory of the path: 2) or by repo (the run works in the repo: 1). A decision asked on the run's plan
-  matches it too, by its step (3) or by the plan (2), whatever it cites; a feedback memory that cites no code is a rule
-  of the whole project and matches every run of it (0). The project is always the run's own, the guest of the answer,
-  and a decision of category architecture or scope adds 1 to a run that works on a plan. An item that matches by none
-  of these is not in the block (a memory that cites code only of repos the run does not work in, a decision of no plan
-  of the run that cites none), and the block is empty when none is;
-- order: by match, then newest; the block stops at BLOCK_BYTES and at the room the prompt leaves under MAX_PROMPT_BYTES,
-  and each line names its source, to open with ``memory_get`` or ``decision show``.
-
-Never in the block: an item of another project; a decision of category credential, wait, release or loop (EXCLUDED); a
-memory the run's owner could not open with memory_get through the agent's sink (``AGENT_SINK``): deleted, archived, an
-agent's own, someone else's feedback, whose label the sink does not reach or whose audience the agent of the run does not
-hold (``kg_audience.agent_audience``); a decision whose run showed its agent an audience the agent of this run does not
-hold. The audiences it shows are noted to the run (``runs.repository.audience``). With the key off, or with no match, the prompt is
-returned as it came, byte for byte.
-
-``context_answer_loads`` records each answer loaded: the run, the source, its id and the scope key that matched
-(``repo:REPO``, ``dir:REPO:DIR``, ``path:REPO:PATH``, ``plan:PLAN``, ``step:PLAN:STEP`` or ``project:PROJECT``). ``load_counts`` counts them a day or a week, and ``week_counts``
-sets them against the runs queued (the daily signal and the weekly read: ``context_answer_reuse``).
-"""
+"""The block of confirmed answers (decisions and feedback memories) at the end of a run's prompt."""
 
 from __future__ import annotations
 
@@ -53,13 +25,13 @@ from evo_agents.schema.policy import audience_below
 
 log = logging.getLogger(__name__)
 
-BLOCK_BYTES = 4 * 1024  # the block in a prompt, at most
-CANDIDATES = 200  # answers of each source read, newest first
-EXCLUDED = frozenset({"credential", "wait", "release", "loop"})  # categories of decision that never load
-SOURCES = ("decision", "memory")  # context_answer_loads.source
-PATH, DIR, REPO = 3, 2, 1  # what a scope key weighs
-STEP, PLAN, PROJECT = 3, 2, 0  # a decision of the run's plan step, of its plan; a feedback memory that cites no code
-CATEGORY_BONUS = frozenset({"architecture", "scope"})  # categories that add 1 to a run on a plan
+BLOCK_BYTES = 4 * 1024
+CANDIDATES = 200
+EXCLUDED = frozenset({"credential", "wait", "release", "loop"})
+SOURCES = ("decision", "memory")
+PATH, DIR, REPO = 3, 2, 1
+STEP, PLAN, PROJECT = 3, 2, 0
+CATEGORY_BONUS = frozenset({"architecture", "scope"})
 QUESTION_CHARS, ANSWER_CHARS = 300, 500
 BUCKETS = ("day", "week")
 
@@ -79,7 +51,7 @@ _RUN = (
     .join(tables.projects, tables.projects.c.id == tables.runs.c.project_id)
     .join(tables.users, tables.users.c.id == tables.runs.c.dispatched_by)
     .where(tables.runs.c.id == bindparam("run_id", type_=BigInteger))
-)  # run :run_id, its project and the person who dispatched it
+)
 
 _DECISIONS = (
     select(
@@ -106,7 +78,7 @@ _DECISIONS = (
     )
     .order_by(tables.decisions.c.answered_at.desc(), tables.decisions.c.id.desc())
     .limit(CANDIDATES)
-)  # the answered decisions of project :project_id a block may carry, newest first
+)
 
 _FEEDBACK = (
     select(
@@ -122,7 +94,7 @@ _FEEDBACK = (
         tables.memories.c.scope == "project",
         tables.memories.c.project_id == bindparam("project_id", type_=BigInteger),
         tables.memories.c.type == "feedback",
-        tables.memories.c.owner_id == bindparam("owner_id", type_=BigInteger),  # memory_get opens feedback to its owner
+        tables.memories.c.owner_id == bindparam("owner_id", type_=BigInteger),
         ~tables.memories.c.deleted,
         tables.memories.c.profile_id.is_(None),
         tables.memories.c.archived_at.is_(None),
@@ -130,14 +102,11 @@ _FEEDBACK = (
     )
     .order_by(tables.memories.c.updated_at.desc(), tables.memories.c.id.desc())
     .limit(CANDIDATES)
-)  # the feedback memories of project :project_id that run's owner owns, newest first
+)
 
 
 @dataclass(frozen=True)
 class Answer:
-    """One answer that matches a run: its source and id, the key and weight of the match, when it was made, and the line
-    it takes in the block."""
-
     source: str
     source_id: int
     scope_key: str
@@ -145,7 +114,7 @@ class Answer:
     at: datetime
     line: str
     audience: frozenset[str] = frozenset()
-    run_id: int | None = None  # the run that asked a decision
+    run_id: int | None = None
 
 
 def _flat(text: str | None, chars: int) -> str:
@@ -154,9 +123,6 @@ def _flat(text: str | None, chars: int) -> str:
 
 
 def match(found: set[str], repos: set[str], text: str) -> tuple[int, str] | None:
-    """The strongest way the cited ``REPO:PATH`` items ``found`` match a run that works in ``repos`` and whose prompt
-    is ``text``: its weight and scope key; None when none does. An item of a repo the run does not work in (it is not in
-    ``repos`` and the prompt does not name it) never matches."""
     best: tuple[int, str] | None = None
     for item in sorted(found):
         repo, _, path = item.partition(":")
@@ -177,8 +143,6 @@ def match(found: set[str], repos: set[str], text: str) -> tuple[int, str] | None
 
 
 def on_plan(plan_id: str | None, step_key: str | None, run) -> tuple[int, str] | None:
-    """How a decision asked on plan ``plan_id``, step ``step_key``, matches ``run``: its weight and scope key, by the
-    run's step or else its plan; None when the decision is of no plan or of another than the run's."""
     if not plan_id or plan_id != run.plan_id:
         return None
     if step_key and step_key == run.step_key:
@@ -207,7 +171,6 @@ def _decision_line(row) -> str:
 
 
 async def enabled(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether the policy of project ``project_id`` sets ``context.answers`` now."""
     return (await effective_policy(conn, project_id))["context"]["answers"] is True
 
 
@@ -218,7 +181,7 @@ async def _decisions(conn, run, repos: set[str], text: str) -> list[Answer]:
         hits = [h for h in (match(refs, repos, text), on_plan(row.plan_id, row.step_key, run)) if h is not None]
         if not hits:
             continue
-        hit = max(hits, key=lambda h: h[0])  # the code it cites on a tie
+        hit = max(hits, key=lambda h: h[0])
         weight = hit[0] + (1 if row.category in CATEGORY_BONUS and run.kind in PLAN_KINDS else 0)
         found.append(
             Answer("decision", row.id, hit[1], weight, row.answered_at, _decision_line(row), run_id=row.run_id)
@@ -232,7 +195,7 @@ async def _memories(conn, run, access, repos: set[str], text: str) -> list[Answe
         if not access.visible(row.label, AGENT_SINK):
             continue
         refs = citations(row.body)
-        hit = match(refs, repos, text) if refs else (PROJECT, f"project:{run.project}")  # no code: the whole project
+        hit = match(refs, repos, text) if refs else (PROJECT, f"project:{run.project}")
         if hit is None:
             continue
         line = (
@@ -244,8 +207,6 @@ async def _memories(conn, run, access, repos: set[str], text: str) -> list[Answe
 
 
 async def block(conn: AsyncConnection, run_id: int, prompt: str) -> tuple[str, list[Answer]]:
-    """The block of confirmed answers for run ``run_id`` whose prompt is ``prompt``, and the answers in it; empty when
-    the key is off, the run's owner has no access, or no answer matches."""
     run = (await conn.execute(_RUN, {"run_id": run_id})).one_or_none()
     if run is None or not await enabled(conn, run.project_id):
         return "", []
@@ -269,7 +230,7 @@ async def block(conn: AsyncConnection, run_id: int, prompt: str) -> tuple[str, l
     held, lines, taken = None, [], []
     for answer in found:
         audience = answer.audience
-        if answer.run_id is not None:  # what the run that asked it showed its agent
+        if answer.run_id is not None:
             audience = await run_audience.seen(conn, answer.run_id)
         if audience:
             held = await agent_audience(conn, run.owner_id, run_id, run.kind) if held is None else held
@@ -287,8 +248,6 @@ async def block(conn: AsyncConnection, run_id: int, prompt: str) -> tuple[str, l
 
 
 async def with_answers(conn: AsyncConnection, run_id: int, prompt: str) -> str:
-    """``prompt``, the prompt of run ``run_id``, with the block of confirmed answers at its end when the policy sets
-    ``context.answers`` and some answer matches (recorded in ``context_answer_loads``); ``prompt`` as it is otherwise."""
     text, taken = await block(conn, run_id, prompt)
     if not taken:
         return prompt
@@ -310,9 +269,6 @@ async def with_answers(conn: AsyncConnection, run_id: int, prompt: str) -> str:
 
 @dataclass(frozen=True)
 class LoadCount:
-    """The answers loaded in one ``bucket`` (a day or a week, UTC) from ``start``: how many runs loaded some and how
-    many answers they loaded."""
-
     start: datetime
     runs: int
     answers: int
@@ -321,8 +277,6 @@ class LoadCount:
 async def load_counts(
     conn: AsyncConnection, project_id: int, since: datetime, until: datetime, bucket: str = "day"
 ) -> list[LoadCount]:
-    """The loads of project ``project_id`` from ``since`` up to ``until``, by ``bucket`` ("day" or "week", UTC),
-    oldest first; a bucket with no load is not listed."""
     if bucket not in BUCKETS:
         raise ValueError(f"bucket is one of {', '.join(BUCKETS)}, not {bucket!r}")
     c = tables.context_answer_loads
@@ -338,9 +292,6 @@ async def load_counts(
 
 @dataclass(frozen=True)
 class WeekCount:
-    """One week (UTC, from ``start``) of the runs queued in it: how many ran in all, how many loaded at least one
-    answer, and how many answers they loaded."""
-
     start: datetime
     runs: int
     runs_with_loads: int
@@ -348,11 +299,8 @@ class WeekCount:
 
 
 async def week_counts(conn: AsyncConnection, project_id: int, since: datetime, until: datetime) -> list[WeekCount]:
-    """The runs of project ``project_id`` queued from ``since`` up to ``until``, by week (UTC), oldest first, with the
-    answers those runs loaded; a week with no run is not listed. The loads count in the week their run was queued, so
-    ``runs_with_loads`` never passes ``runs``."""
     r, c = tables.runs, tables.context_answer_loads
-    week = func.date_trunc("week", func.timezone("UTC", r.c.queued_at)).label("start")  # a naive UTC time
+    week = func.date_trunc("week", func.timezone("UTC", r.c.queued_at)).label("start")
     found = {
         row.start.replace(tzinfo=UTC): WeekCount(row.start.replace(tzinfo=UTC), row.runs, 0, 0)
         for row in await conn.execute(

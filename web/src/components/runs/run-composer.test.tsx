@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -50,7 +49,7 @@ describe("RunComposer", () => {
     expect(screen.getByTestId("run-composer-problem")).toHaveTextContent("Hãy gõ tin nhắn trước.");
     expect(box).toHaveAttribute("aria-invalid", "true");
     await user.click(box);
-    await user.paste("ệ".repeat(MAX_MESSAGE_BYTES / 3 + 1)); // 3 bytes each: just over the limit
+    await user.paste("ệ".repeat(MAX_MESSAGE_BYTES / 3 + 1));
     expect(screen.getByText(/trên 8\.192 byte/)).toBeInTheDocument();
     await user.click(send);
     expect(screen.getByTestId("run-composer-problem")).toHaveTextContent("tối đa 8.192 byte");

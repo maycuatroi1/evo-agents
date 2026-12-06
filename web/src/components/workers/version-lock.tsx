@@ -11,14 +11,6 @@ import { useWorkerFailure, useWorkerWrite } from "./hooks";
 import type { Worker } from "./queries";
 import { updateWorker } from "./update-worker";
 
-/**
- * The owner's "Lock version" switch, at the foot of the Settings card: on, the daemon stays on the evo-agents it runs;
- * off, it updates itself to the tag nightly whenever it is idle. It saves as soon as it is flipped (PATCH
- * /v1/workers/{id} with version_locked) and shows what the hub holds: it moves once the hub answered and the worker
- * was read again, and the result is a toast. What the hub refuses stays under the switch until the next flip; a 404 or
- * 409 means the worker changed elsewhere (revoked, or no longer the visitor's), so the page reloads to what the hub
- * holds and the reason stays in a toast, as the header's actions do.
- */
 export function VersionLockSwitch({ worker }: { worker: Worker }) {
   const t = useTranslations("workers.versionLock");
   const id = useId();
@@ -28,7 +20,7 @@ export function VersionLockSwitch({ worker }: { worker: Worker }) {
   const change = async (locked: boolean) => {
     if (write.isPending) return;
     try {
-      await write.mutateAsync(locked); // resolves once the worker queries were reloaded
+      await write.mutateAsync(locked);
     } catch (error) {
       const failed = failure(error);
       if (failed.status === 404 || failed.status === 409) {

@@ -1,23 +1,4 @@
-"""Draft branches of a project's graph (plan kg-centralized-on-hub, criterion a5): a writer or a run's agent opens one
-from main, applies operations to it (``evo_agents.kg.branch_ops``) while main does not change, reads it, its
-structural diff and the ontology rules it breaks (``evo_agents.kg.ontology_rules``), then merges it into main or drops
-it. The routes are ``evo_agents.hub.server.kg.routes.branches``, the CLI ``evo-agents hub kg branch``.
-
-A branch is a row of kg_branches (its name, the build of main it was opened at, its status) and its operations in
-kg_branch_ops, in order. It keeps no copy of main's rows: its graph is main's as the tables hold it now with its
-operations applied. Each operation records the rows of main it reads (``before``) when it is applied.
-
-An apply, a diff, a check and a merge read only the rows of main the branch's operations reach
-(``kg_branch_scope``), not the whole graph: the rest is the same on main and on the branch.
-
-A merge runs in one transaction under the project's advisory lock (``BranchStore.lock``, which a build that writes main's
-graph takes as well, ``kg_build.keep_graph``): it is refused with 409 when a row an operation read on main is no
-longer what it read (main moved under it), or when the branch adds a violation of a hard rule (``HARD``) main does
-not have. Otherwise main's tables take the rows the branch changed (``GraphStore.write_changes``), a reader is
-notified as after a build and reads only those, and the branch's
-operations stay as a layer of main: each later build applies the operations of the merged branches, in the order
-they merged, to what it built (``BranchStore.overlay``), so a merge outlives the next build. Dropping a branch deletes it and its
-operations; a merged branch cannot be dropped."""
+"""Draft branches of a project's graph: open from main, apply operations, diff, check, merge or drop (docs/kg.md)."""
 
 from __future__ import annotations
 
@@ -40,14 +21,12 @@ log = logging.getLogger(__name__)
 
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,62}")
 RESERVED = ("main",)
-MERGED_OP = "merged"  # the marker a merge appends to a branch's operations: its id orders the merged branches
-HARD = ("wrong_endpoint", "cardinality", "cycle", "duplicate_key")  # rules a merge may not break anew
+MERGED_OP = "merged"
+HARD = ("wrong_endpoint", "cardinality", "cycle", "duplicate_key")
 LOCK_BASE = 0x6B67_0000_0000  # "kg" then the project id: the advisory lock of the writes to a project's main graph
 
 
 class BranchError(Exception):
-    """A branch operation refused: ``status`` is the HTTP status, ``detail`` what the caller reads."""
-
     def __init__(self, status: int, message: str, detail: dict | None = None):
         super().__init__(message)
         self.status = status
@@ -68,7 +47,7 @@ class Branch:
         return dataclasses.asdict(self)
 
 
-Reader = tuple[frozenset[str], tuple[int, int] | None]  # a reader's audience and its ceiling (level, location)
+Reader = tuple[frozenset[str], tuple[int, int] | None]
 
 
 def _ops_count():
@@ -93,8 +72,6 @@ def _plain(op: dict) -> dict:
 
 
 def _replayed(op: dict) -> dict:
-    """``op`` of a merged branch to apply on a new build: a ``node.put`` that changed a node main had then is marked
-    ``update``, so it is left out rather than re-creating the node once it left the sources."""
     plain = _plain(op)
     if plain.get("op") == "node.put" and (op.get("before") or {}).get(plain.get("id")) is not None:
         plain["update"] = True
@@ -113,7 +90,6 @@ def _applied(rows: StoreRows, ops: list[dict]) -> StoreRows:
 
 
 def _seen(main: StoreRows, rows: StoreRows, reader: Reader | None) -> set[str] | None:
-    """The node and edge ids ``reader`` reads on main and on the branch, wherever each is; None reads all."""
     if reader is None:
         return None
     every = {r[0] for r in (*main.nodes, *main.edges, *rows.nodes, *rows.edges)}
@@ -124,9 +100,6 @@ def _seen(main: StoreRows, rows: StoreRows, reader: Reader | None) -> set[str] |
 
 
 def violations(main: StoreRows, rows: StoreRows, rules: ontology_rules.Rules) -> dict:
-    """The ontology rule violations of ``rows`` (``ontology_rules.check``): all of them, those ``main`` does not have
-    (by rule and key), and of those the ones of a HARD rule. Blocking: it builds two snapshots, of a branch's reach
-    (``kg_branch_scope``), within which the violations are listed."""
     if not rules:
         return {"rules": False, "violations": [], "new": [], "hard": []}
     on_branch = ontology_rules.check(Snapshot.from_stored(rows), rules)
@@ -141,7 +114,6 @@ def _shown(violation: dict, seen: set[str]) -> bool:
 
 
 def _conflicts(main: StoreRows, ops: list[dict]) -> list[dict]:
-    """The rows an operation read on main that main no longer holds as it read them: (operation index, id)."""
     out = []
     for i, op in enumerate(ops):
         before = op.get("before") or {}
@@ -151,8 +123,6 @@ def _conflicts(main: StoreRows, ops: list[dict]) -> list[dict]:
 
 
 def merged_hash(content_hash: str, groups: list[list[dict]]) -> str:
-    """The content hash main gets from a graph of hash ``content_hash`` once ``groups`` (``BranchStore.merged``)
-    merged into it, one branch after the other, as ``BranchStore.merge`` hashed them."""
     for ops in groups:
         content_hash = branch_ops.ops_hash(content_hash, [_plain(op) for op in ops])
     return content_hash
@@ -166,19 +136,13 @@ def _overlaid(rows: StoreRows, groups: list[list[dict]], skipped: list[str]) -> 
 
 @dataclass(frozen=True)
 class BranchStore:
-    """The draft branches of one project's graph on the caller's connection: open, apply, read, diff, check, merge
-    and drop them, and the operations of the merged ones a build lays over main. Every write is within the caller's
-    transaction."""
-
     conn: AsyncConnection
     project_id: int
 
     async def lock(self) -> None:
-        """Take the project's ``kg:<project>`` advisory lock until the caller's transaction ends."""
         await self.conn.execute(select(func.pg_advisory_xact_lock(literal(LOCK_BASE, BigInteger) + self.project_id)))
 
     async def branches(self, status: str | None = None) -> list[Branch]:
-        """The project's branches, newest first, of ``status`` only when given."""
         b = tables.kg_branches
         query = select(b, _ops_count()).where(b.c.project_id == self.project_id).order_by(b.c.id.desc())
         if status is not None:
@@ -186,7 +150,6 @@ class BranchStore:
         return [_branch(row) for row in await self.conn.execute(query)]
 
     async def get(self, name: str) -> Branch:
-        """The branch ``name`` of the project. Raises BranchError 404."""
         b = tables.kg_branches
         query = select(b, _ops_count()).where(b.c.project_id == self.project_id, b.c.name == name)
         row = (await self.conn.execute(query)).first()
@@ -208,8 +171,6 @@ class BranchStore:
         return found is not None
 
     async def create(self, name: str, user_id: int | None) -> Branch:
-        """Open branch ``name`` from main as it is now. Raises BranchError: 422 for a name that is not one, 409 when
-        the project has no graph yet or a branch of that name."""
         if not NAME.fullmatch(name or "") or name in RESERVED:
             raise BranchError(
                 422,
@@ -230,7 +191,6 @@ class BranchStore:
         return await self.get(name)
 
     async def _ops(self, branch_id: int) -> list[dict]:
-        """The operations of a branch, in order, each with its ``before`` (``apply``)."""
         o = tables.kg_branch_ops
         rows = await self.conn.execute(
             select(o.c.payload).where(o.c.branch_id == branch_id, o.c.op != MERGED_OP).order_by(o.c.id)
@@ -244,10 +204,6 @@ class BranchStore:
         return branch
 
     async def apply(self, name: str, ops: list, user_id: int | None, writer: Reader) -> dict:
-        """Add ``ops`` to open branch ``name``, after its own, each checked and recording the rows of main it reads;
-        all or none, under the project's lock so no merge runs meanwhile. Raises BranchError: 422 for an operation
-        that is not one or names what the branch lacks, 403 for one that changes a row ``writer`` does not read,
-        labels one above its grant or lowers a label (``branch_ops.write_refusal``)."""
         await self.lock()
         branch = await self._open(name)
         if not isinstance(ops, list) or not ops or len(ops) > branch_ops.MAX_OPS:
@@ -261,7 +217,7 @@ class BranchStore:
         before = _applied(main, kept)
         branch_rows = _applied(before, fresh)
         touched = {key for op in fresh for ids in branch_ops.touched(op) for key in ids}
-        touched |= branch_ops.changed_ids(before, branch_rows)  # a merge moves edges, a delete takes them away
+        touched |= branch_ops.changed_ids(before, branch_rows)
         refused = branch_ops.write_refusal(before, branch_rows, touched, *writer)
         if refused:
             raise BranchError(403, refused)
@@ -291,22 +247,16 @@ class BranchStore:
     async def _scoped(
         self, name: str, rules: ontology_rules.Rules | None = None
     ) -> tuple[Branch, StoreRows, StoreRows, list[dict]]:
-        """(the branch, main's rows within its reach, the branch's rows there, its operations); a branch no longer
-        open reaches nothing."""
         branch = await self.get(name)
         ops = await self._ops(branch.id) if branch.status == "open" else []
         main = (await self._reach(ops, rules)).rows
         return branch, main, _applied(main, ops) if ops else main, ops
 
     async def changes(self, name: str) -> tuple[StoreRows, StoreRows]:
-        """(main's rows within branch ``name``'s reach, the branch's rows there): what a snapshot of the branch
-        changes of main's (``kg_branch_scope.delta``); the same rows twice for a branch no longer open. Raises
-        BranchError 404."""
         _, main, rows, _ = await self._scoped(name)
         return main, rows
 
     async def diff(self, name: str, reader: Reader | None = None) -> dict:
-        """The structural diff of branch ``name`` from main (``branch_ops.diff``), of what ``reader`` reads."""
         branch, main, rows, _ = await self._scoped(name)
         found = branch_ops.diff(main, rows)
         seen = _seen(main, rows, reader)
@@ -318,8 +268,6 @@ class BranchStore:
         return ontology_rules.rules_of(ontology if isinstance(ontology, dict) else None)
 
     async def check(self, name: str, reader: Reader | None = None) -> dict:
-        """The ontology rule violations of branch ``name`` (``violations``) and whether it would merge now; the
-        violations and conflicts listed are those of what ``reader`` reads, whether it merges counts them all."""
         rules = await self._rules()
         branch, main, rows, ops = await self._scoped(name, rules)
         found = await asyncio.to_thread(violations, main, rows, rules)
@@ -332,8 +280,6 @@ class BranchStore:
         return {"branch": branch.as_dict(), **found, "conflicts": conflicts, "mergeable": mergeable}
 
     async def merge(self, name: str, user_id: int | None) -> dict:
-        """Merge open branch ``name`` into main in the caller's transaction, under the project's lock. Raises
-        BranchError 409 on a conflict with main or a new violation of a hard rule."""
         await self.lock()
         branch = await self._open(name)
         ops = await self._ops(branch.id)
@@ -368,8 +314,6 @@ class BranchStore:
         }
 
     async def drop(self, name: str) -> dict:
-        """Delete open branch ``name`` and its operations, under the project's lock. Raises BranchError 409 for a
-        merged one."""
         await self.lock()
         branch = await self.get(name)
         if branch.status == "merged":
@@ -378,8 +322,6 @@ class BranchStore:
         return {"branch": name, "dropped": True, "ops": branch.ops}
 
     async def merged(self) -> list[list[dict]]:
-        """The operations of the project's merged branches, each with its ``before``: a list a branch, in the order
-        they merged."""
         b, o = tables.kg_branches, tables.kg_branch_ops
         merged_at = select(o.c.branch_id, o.c.id.label("at")).where(o.c.op == MERGED_OP).subquery()
         query = (
@@ -395,9 +337,6 @@ class BranchStore:
         return list(groups.values())
 
     async def overlay(self, rows: StoreRows, groups: list[list[dict]]) -> StoreRows:
-        """``rows`` a build made with ``groups``, the operations of the project's merged branches (``merged``),
-        applied in the order they merged and hashed as ``merge`` hashed them (``merged_hash``); an operation that no
-        longer applies (its node went from the sources) is left out. ``rows`` when none merged."""
         if not groups:
             return rows
         skipped: list[str] = []

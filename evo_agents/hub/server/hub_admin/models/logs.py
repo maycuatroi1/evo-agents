@@ -8,13 +8,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-LogService = Literal["api", "worker", "worker-kg", "deliver", "plugins"]  # evo_agents.hub.log_files.SERVICES
-SINCE = r"^[1-9][0-9]{0,5}[smhd]$"  # a duration: 30m, 72h, 7d
+LogService = Literal["api", "worker", "worker-kg", "deliver", "plugins"]
+SINCE = r"^[1-9][0-9]{0,5}[smhd]$"
 DEFAULT_SINCE = "72h"
-MAX_SINCE_DAYS = 14  # the files keep no more (evo_agents.hub.log_files.DAYS)
+MAX_SINCE_DAYS = 14
 DEFAULT_LIMIT = 1000
 MAX_LIMIT = 10000
-MAX_GREP = 200  # characters of the text searched for
+MAX_GREP = 200
 
 
 class LogLine(BaseModel):

@@ -23,11 +23,6 @@ import { type StatusLook, StatusPill, type StatusPillProps } from "@/components/
 import { licenseTone } from "./model";
 import type { MarketPlugin, MarketStatus } from "./queries";
 
-/**
- * The small parts the market pages share (web/DESIGN.md, Plugins): where a plugin stands on this hub as a pill, its
- * price and tier as tags, and the publisher with what signs its releases. Colour is for the state alone.
- */
-
 export const MARKET_LOOKS = {
   not_installed: { tone: "neutral", icon: CircleDashed },
   installed: { tone: "success", icon: CircleCheck },
@@ -66,7 +61,6 @@ export function TierTag({ tier }: { tier: MarketPlugin["tier"] }) {
   );
 }
 
-/** Why nothing can be installed from here, for a plugin that is not a free isolated one or whose release fails. */
 export function NoInstallReason({ plugin }: { plugin: MarketPlugin }) {
   const t = useTranslations("market.reason");
   const reason =
@@ -94,7 +88,6 @@ export function NoInstallReason({ plugin }: { plugin: MarketPlugin }) {
 
 const LICENSE_ICONS = { success: CircleCheck, attention: TriangleAlert, danger: CircleX, neutral: Clock } as const;
 
-/** A purchase's licence as a pill: pending until paid, active, in its grace week, lapsed, or the order cancelled. */
 export function LicenseBadge({ state }: { state: string }) {
   const t = useTranslations("market.licenses.state");
   const tone = licenseTone(state);

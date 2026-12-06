@@ -1,33 +1,5 @@
-"""What the entities step (``evo_agents.kg.entities.core``) asks its model about the answers of a whole build, as LightRAG
-does at merge time (plan kg-entity-relation-view, a2): which entities are one, and one description of what many items
-say of an entity or a relation.
-
-- Candidates. Two nodes of the build are a candidate pair when they are near in vectors (the ``synonym_of`` pairs of
-  ``entity_links.synonyms``, when the graph has vectors), when they share a name in two kinds, or when the names of two
-  nodes of one kind are near: the words of one are all words of the other, or the two read alike (``difflib``, NEAR
-  and above). At most MAX_PAIRS, the first two reasons first.
-- Merge. The model is asked about the pairs, MERGE_BATCH a call, with the name, kind and description each node has in
-  its most public item; it answers per pair whether they are one entity and why. Each answer is memoized by the pair
-  (kinds and names) and the model, so a later build asks only about new pairs. A pair the model calls one is folded
-  by ``entity_links.group`` (``joins``), and the step states an edge MERGE_REL from the node that stays to the
-  document of the most public item of the node folded in, with the model's reason: a writer who deprecates that edge
-  (a decision of kind deprecate, ``evo_agents.kg.pipeline.curation``) undoes the merge at the next build, and the edge
-  stays, marked deprecated, so the decision keeps applying (``undone``).
-- Aggregation. Every item that states a node or a relation is in the group of its label: the items of one label, and
-  only those, are read together. A relation stated more than once in a group (after the merge, and in the lightrag
-  style in either direction) gets the sum of its strengths as ``weight`` and the union of its keywords; a node or a
-  relation whose group holds SUMMARY_FRAGMENTS descriptions or more, or more than SUMMARY_TOKENS tokens of them, gets
-  a ``summary`` the model writes of that group's descriptions alone, memoized by the descriptions and the model. A
-  summary therefore mixes the descriptions of one label and carries that label, the highest of its sources; a group
-  without one keeps its ``descriptions``. Each item's node or edge, and its edge ``mentions`` to a node, carries what
-  its own group has. The graph shows on a node or a relation the props of the most public item that states it
-  (``evo_agents.kg.assembly``); the ``mentions`` edges, each labelled as its item, keep every group's, so a reader
-  finds there the summary of a label they read, else the descriptions they read.
-
-Every call goes through the step's ceiling and sink (``entities._Step.task``): an item's text reaches the model only
-when the sink clears its label, a call past the ceiling waits for a later build (``pending``), and a verification
-reads the memo only.
-"""
+"""What the entities step asks its model about the answers of a whole build, as LightRAG does at merge time:
+which entities are one, and one description of what many items say of an entity or a relation (docs/kg-strategies.md)."""
 
 from __future__ import annotations
 
@@ -42,23 +14,23 @@ from evo_agents.kg.protocol import canonical_json, sha256
 MERGE_REL = "merged_from"
 MERGE_STAGE = "entity_merge"
 MERGE_VERSION = "1"
-MERGE = Stage(MERGE_STAGE, MERGE_VERSION)  # whether two entities are one, as the model decided
+MERGE = Stage(MERGE_STAGE, MERGE_VERSION)
 SUMMARY_STAGE = "entity_summary"
 SUMMARY_VERSION = "1"
-SUMMARY = Stage(SUMMARY_STAGE, SUMMARY_VERSION)  # the model's summary of what items say of an entity
-MERGE_BATCH = 20  # pairs a call
-MAX_PAIRS = 2000  # candidate pairs a build asks about at most
-NEAR = 0.85  # how alike two names of one kind read (difflib) to be a candidate
-MAX_BUCKET = 50  # a word more nodes of one kind share than this pairs none of them
-SUMMARY_FRAGMENTS = 8  # LightRAG's force_llm_summary_on_merge
-SUMMARY_TOKENS = 1200  # LightRAG's summary_max_tokens; 4 characters a token
-MAX_SUMMARY = 1200  # characters of a summary kept
+SUMMARY = Stage(SUMMARY_STAGE, SUMMARY_VERSION)
+MERGE_BATCH = 20
+MAX_PAIRS = 2000
+NEAR = 0.85
+MAX_BUCKET = 50
+SUMMARY_FRAGMENTS = 8
+SUMMARY_TOKENS = 1200
+MAX_SUMMARY = 1200
 MAX_REASON = 300
-MAX_DESCRIPTIONS = 20  # descriptions a group without a summary keeps
+MAX_DESCRIPTIONS = 20
 MAX_KEYWORDS = 12
 WHY = ("vectors", "same name", "near names")
-TASKS = ("merge", "summary")  # what ``entities.call_task`` asks a command, as ``task``
-ANSWER_KEYS = ("decisions", "summary")  # what an answer to a task holds besides its usage
+TASKS = ("merge", "summary")
+ANSWER_KEYS = ("decisions", "summary")
 SYSTEM = (
     "You decide whether names are one entity and merge descriptions, and answer with one JSON object, nothing else."
 )
@@ -66,8 +38,6 @@ SYSTEM = (
 
 @dataclass(frozen=True)
 class Seen:
-    """A node as its most public item states it: what the model is shown of it, and that item."""
-
     kind: str
     name: str
     description: str
@@ -76,17 +46,11 @@ class Seen:
 
 
 def merge_on(config: dict) -> bool:
-    """Whether the step asks the model to merge and summarize: the mapping's ``merge``, by default on in the lightrag
-    style only, so a closed mapping builds as it did."""
     found = config.get("merge")
     return found if isinstance(found, bool) else (config.get("style") or "closed") == "lightrag"
 
 
-# -- candidates ---------------------------------------------------------------------------------------------------
-
-
 def candidates(groups: links.Groups, synonym_pairs, limit: int = MAX_PAIRS) -> list[tuple[str, str, str]]:
-    """(smaller id, larger id, why) of the pairs of nodes the model is asked about, in a stable order."""
     found: dict[tuple[str, str], tuple[int, float, str]] = {}
 
     def add(a: str, b: str, why: int, score: float) -> None:
@@ -114,8 +78,6 @@ def candidates(groups: links.Groups, synonym_pairs, limit: int = MAX_PAIRS) -> l
 
 
 def _near(groups: links.Groups):
-    """(a, b, how alike) of the nodes of one kind whose names are near: the words of one all in the other, or alike.
-    Only names that share a word or their first four letters are compared."""
     words: dict[str, list[str]] = {}
     bucket: dict[tuple[str, str], list[str]] = defaultdict(list)
     for nid in sorted(groups.name):
@@ -124,7 +86,7 @@ def _near(groups: links.Groups):
         for w in set(words[nid]):
             if len(w) >= 3:
                 bucket[(groups.kind[nid], w)].append(nid)
-        if len(k) >= 4:  # two spellings of one word share no word, but their start
+        if len(k) >= 4:
             bucket[(groups.kind[nid], "^" + k[:4])].append(nid)
     seen: set[tuple[str, str]] = set()
     for nids in bucket.values():
@@ -141,11 +103,7 @@ def _near(groups: links.Groups):
                     yield a, b, round(alike, 4)
 
 
-# -- the model's answers ------------------------------------------------------------------------------------------
-
-
 def pair_inputs(a: Seen, b: Seen, model: str) -> dict:
-    """What a pair's answer is memoized by: the two (kind, name), in order, and the model."""
     one, two = sorted([f"{a.kind}:{a.name}", f"{b.kind}:{b.name}"])
     return {"a": one, "b": two, "model": model}
 
@@ -167,7 +125,6 @@ def _shown(s: Seen) -> str:
 
 
 def read_decisions(answer: dict, count: int) -> dict[int, dict]:
-    """The pair number (from 1) -> {"same", "reason"} of an answer, those that read."""
     out = {}
     for d in answer.get("decisions") or []:
         if not isinstance(d, dict) or isinstance(d.get("pair"), bool) or not isinstance(d.get("pair"), int):
@@ -200,7 +157,6 @@ def needs_summary(fragments: list[str]) -> bool:
 
 
 def merged_keywords(said: list[str]) -> str | None:
-    """The keywords of the statements of one relation, each once (folded), in the order first stated."""
     out: dict[str, str] = {}
     for text in said:
         for word in text.split(","):
@@ -211,7 +167,6 @@ def merged_keywords(said: list[str]) -> str | None:
 
 
 def undone(records, body) -> set[tuple[str, str]]:
-    """The (from, to) of the MERGE_REL edges the active decisions of the build deprecate: merges a writer undid."""
     import yaml
 
     from evo_agents.kg.pipeline.curation import is_curation

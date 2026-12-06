@@ -1,12 +1,3 @@
-"""Shares of secrets and accounts (``evo_agents.hub.server.credentials.service.shares``), as criteria a1 and a2 of plan
-credential-sharing name them: schema 0105 and its constraints; only the owner shares, the owner or a hub admin
-revokes; a forge secret, a project the secret is not bound to, a missing member and a unit that is not live are
-refused; a personal subscription token is shared only with the acknowledgement of TERMS_WARNING, which the 409 and the
-audit row share.terms_ack hold word for word; GET /v1/secrets and GET /v1/accounts carry the live shares; no answer,
-audit row or table holds a value.
-
-Everything here needs the hub and skips without EVO_HUB_TEST_DSN."""
-
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -87,9 +78,6 @@ def to_user(login: str, *projects: str, **extra) -> dict:
     return {"grantee_kind": "user", "login": login, "projects": list(projects or ("demo",)), **extra}
 
 
-# Without the hub
-
-
 def test_credential_share_terms_classify_a_claude_token_as_a_subscription_and_need_the_acknowledgement():
     assert credential_class("env", "CLAUDE_CODE_OAUTH_TOKEN") == "subscription"
     assert credential_class("env", "ANTHROPIC_API_KEY") == "api_key"
@@ -98,9 +86,6 @@ def test_credential_share_terms_classify_a_claude_token_as_a_subscription_and_ne
     assert credential_class("env", "DATABASE_URL") == "env"
     assert [needs_terms_ack(c) for c in ("subscription", "api_key", "git", "env")] == [True, False, False, False]
     assert terms_refusal().startswith(TERMS_WARNING + " ")
-
-
-# Schema 0105 (criterion a1)
 
 
 @needs_pg
@@ -122,20 +107,17 @@ def test_credential_share_model_constraints_hold_in_the_database(client, hub, hu
     cs = tables.credential_shares
     for bad in (
         {"grantee_kind": "team"},
-        {"grantee_kind": "user"},  # a user share names its user
-        {"grantee_user_id": owner},  # all names none
+        {"grantee_kind": "user"},
+        {"grantee_user_id": owner},
         {"level": "A6"},
         {"budget_usd": 0},
         {"usage_ceiling_pct": 101},
         {"max_running": 0},
-        {"revoked_at": datetime.now(UTC)},  # revoked_at goes with revoked_by
+        {"revoked_at": datetime.now(UTC)},
     ):
         with pytest.raises(Exception, match="credential_shares_check"):
             sql(hub_db, insert(cs).values({**base, **bad}))
     sql(hub_db, insert(cs).values(base))
-
-
-# Who shares and revokes (criterion a1)
 
 
 @needs_pg
@@ -161,7 +143,6 @@ def test_credential_share_access_owner_shares_and_revokes_and_the_secret_lists_i
     assert [s["id"] for s in secret["shares"]] == [everyone["id"], made["id"]]
     [account] = client.get("/v1/accounts", headers=hub["owner"]).json()
     assert [s["id"] for s in account["shares"]] == [everyone["id"], made["id"]]
-    # nobody else sees, shares or revokes it; a hub admin revokes any share
     for who in ("other", "admin"):
         assert client.get("/v1/secrets/notes-key/shares", headers=hub[who]).status_code == 404
         share(client, hub[who], "notes-key", {"grantee_kind": "all", "projects": ["demo"]}, status=404)
@@ -184,17 +165,16 @@ def test_credential_share_access_owner_shares_and_revokes_and_the_secret_lists_i
 def test_credential_share_access_refuses_what_cannot_be_shared(client, hub, hub_db):
     written(client, hub["owner"], "notes-key", env_secret(sample(), env_var="NOTES_KEY"))
     owner = hub["owner"]
-    share(client, owner, "notes-key", to_user(OWNER), status=422)  # one's own login
+    share(client, owner, "notes-key", to_user(OWNER), status=422)
     share(client, owner, "notes-key", to_user("nobody-here"), status=422)
-    share(client, owner, "notes-key", to_user(OTHER, "docs"), status=422)  # not bound to docs
+    share(client, owner, "notes-key", to_user(OTHER, "docs"), status=422)
     share(client, owner, "notes-key", {"grantee_kind": "user", "unit": "root", "projects": ["demo"]}, status=422)
     share(client, owner, "notes-key", {"grantee_kind": "all", "login": OTHER, "projects": ["demo"]}, status=422)
     past = (datetime.now(UTC) - timedelta(days=1)).isoformat()
     share(client, owner, "notes-key", to_user(OTHER, expires_at=past), status=422)
     share(client, owner, "no-such-secret", to_user(OTHER), status=404)
     share(client, owner, "notes-key", to_user(OTHER))
-    share(client, owner, "notes-key", to_user(OTHER), status=409)  # a live share to them already
-    # a forge secret is never shared
+    share(client, owner, "notes-key", to_user(OTHER), status=409)
     grant = {"role": "admin", "max_level": "internal"}
     response = client.put(f"/v1/admin/projects/docs/grants/{OWNER}", json=grant, headers=hub["admin"])
     assert response.status_code == 200, response.text
@@ -239,9 +219,6 @@ def test_credential_share_access_deleting_the_secret_revokes_its_shares(client, 
     assert sql(hub_db, select(cs.c.revoked_at.is_not(None)).where(cs.c.id == made["id"])) == [(True,)]
 
 
-# The terms of a subscription token (criterion a2)
-
-
 @needs_pg
 def test_credential_share_terms_a_subscription_token_needs_the_acknowledgement(client, hub, hub_db):
     token = sample("oauth-")
@@ -256,7 +233,6 @@ def test_credential_share_terms_a_subscription_token_needs_the_acknowledgement(c
     assert audit[1][1].endswith(f"warning={TERMS_WARNING}")
     assert "credential=subscription" in audit[0][1]
     assert all(token not in target for _, target in audit)
-    # an API key needs none
     written(client, hub["owner"], "api-a", env_secret(sample("sk-ant-"), env_var="ANTHROPIC_API_KEY"))
     plain = share(client, hub["owner"], "api-a", to_user(OTHER))
     assert (plain["credential"], plain["terms_ack_at"]) == ("api_key", None)

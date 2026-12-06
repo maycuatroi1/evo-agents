@@ -41,12 +41,6 @@ function EvidenceItem({ link, screen }: { link: EvidenceLink; screen: boolean })
   );
 }
 
-/**
- * What a question rests on, under its context on the DecisionCard and on the phone's decision screen: what a credential
- * request asks for, why only the owner can answer it, why the agent recommends its option, whether the act it asks about can be undone and how, and its evidence, each ref a link to the
- * hub's page of it (a run, a run's files, a problem's evidence, a memory, a file in the knowledge graph) or to its
- * https page in a new tab. A question that says none of them shows nothing.
- */
 export function DecisionGrounds({ decision, screen = false }: { decision: Decision; screen?: boolean }) {
   const t = useTranslations("inbox.grounds");
   const ids = useId();

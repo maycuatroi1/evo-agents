@@ -11,15 +11,12 @@ from evo_agents.hub.tables import core as tables
 
 
 async def authors_between(conn: AsyncConnection, doc: DocumentRow, since: int, number: int) -> set[int]:
-    """The authors of the versions of ``doc`` after ``since``, up to ``number``."""
     v = tables.srs.versions
     query = select(v.c.author_id).where(v.c.document_id == doc.id, v.c.number > since, v.c.number <= number)
     return set((await conn.execute(query)).scalars())
 
 
 async def approved_before(conn: AsyncConnection, document_id: int, number: int) -> str | None:
-    """The ``previous`` of the newest event ``srs.version.approved`` of version ``number`` of the document, as
-    text; None when the event is not there."""
     e = tables.hub_events
     query = (
         select(e.c.payload["previous"].astext)
@@ -35,8 +32,6 @@ async def approved_before(conn: AsyncConnection, document_id: int, number: int) 
 
 
 async def reviews(conn: AsyncConnection, doc: DocumentRow, number: int) -> list:
-    """The reviews of use cases (with the use case's key, the reviewer's login and the version's number) recorded on
-    the versions after the one approved last, up to ``number``, oldest first."""
     s = tables.srs
     r, v, i, u = s.use_case_reviews, s.versions, s.items, tables.users
     query = (
@@ -60,7 +55,6 @@ async def reviews(conn: AsyncConnection, doc: DocumentRow, number: int) -> list:
 
 
 async def key_of(conn: AsyncConnection, item_id: int) -> str:
-    """The key of item ``item_id``."""
     i = tables.srs.items
     return (await conn.execute(select(i.c.key).where(i.c.id == item_id))).scalar_one()
 

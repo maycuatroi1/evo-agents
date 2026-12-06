@@ -1,14 +1,4 @@
-"""``evo-agents hub kg optimize``: start a KG optimize run of a project now, or read its runs.
-
-``optimize --project P`` asks the hub for a KG optimize run (POST /v1/kg/{project}/optimize, the writer role): at any
-hour, under the review cost cap of the project's charter. The hub measures the graph, gives a review run to the worker
-on duty, and measures again after the next build (``evo_agents.hub.server.kg.routes.optimize``); the owner of the night shift
-gets the report. One run of a project is in flight at a time: asked again, the hub answers with that run. ``--status``
-lists the project's runs, newest first, with each one's summary (GET). ``--json`` prints the hub's answer. Standard
-library only.
-
-:data:`OPTIMIZE` is a class command of ``evo_agents.clikit``; :class:`KgOptimize` is the gateway to its route.
-"""
+"""``evo-agents hub kg optimize``: start a KG optimize run of a project now, or read its runs."""
 
 from __future__ import annotations
 
@@ -39,8 +29,6 @@ OPTIMIZE_RUNS = ("active", "runs")
 
 
 class KgOptimize(KgResource):
-    """The KG optimize runs of a project: GET and POST /v1/kg/{p}/optimize."""
-
     collection = "optimize"
 
     def runs(self, limit: int) -> dict:

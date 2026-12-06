@@ -1,7 +1,3 @@
-"""The accounts a run of the Curator takes (``docs/credentials.md``, section "Accounts"): only those its charter lists,
-by the strategy of its owner's policy, and the same one on every ask; an account bound to the worker that the charter
-does not list stays out."""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -24,14 +20,12 @@ from tests.hub.test_curator import THE_NIGHT, written
 from tests.hub.test_review_runs import second_review
 from tests.hub.test_runs import report
 
-# the fixtures of test_curator_changes, as fixtures of this module
 app_key, world = credentials_api.app_key, curator_changes.world
 
 VAR = "CLAUDE_CODE_OAUTH_TOKEN"
 
 
 def taken(world, run_id: int) -> tuple[str, str]:
-    """The account run ``run_id`` got for VAR and how the hub chose it."""
     names = [
         item["name"] for item in leased(world.client, world.worker, run_id)["leases"] if item.get("env_var") == VAR
     ]
@@ -45,13 +39,12 @@ def test_a_curator_run_takes_the_accounts_of_its_charter_alone_in_turn(world):
     owner = world.headers["owner"]
     for name in ("claude-a", "claude-b"):
         env_secret(world.client, owner, name, VAR, sample(f"{name}-"))
-    # bound to the worker on duty, which would come first for a member's run, but the charter does not list it
     env_secret(world.client, owner, "claude-c", VAR, sample("claude-c-"), workers=["mac-mini"])
     written(world.client, owner, curator_changes.curator_charter(env_secrets=["claude-a", "claude-b"]))
 
     first = curator_changes.review_run(world)
     assert taken(world, first) == ("claude-a", "charter")
-    assert taken(world, first) == ("claude-a", "charter")  # the same account on every ask
+    assert taken(world, first) == ("claude-a", "charter")
     for state in ("verifying", "done"):
         assert report(world.client, world.worker, first, state).status_code == 200
 

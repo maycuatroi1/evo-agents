@@ -13,7 +13,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def review_run_row(conn: AsyncConnection, run_id: int):
-    """(state, worker_id, kind, project_id, name, dispatched_by, login) of run ``run_id``, locked; None without it."""
     r, p, u = tables.runs, tables.projects, tables.users
     query = (
         select(r.c.state, r.c.worker_id, r.c.kind, r.c.project_id, p.c.name, r.c.dispatched_by, u.c.login)
@@ -26,7 +25,6 @@ async def review_run_row(conn: AsyncConnection, run_id: int):
 
 
 async def local_run_row(conn: AsyncConnection, run_id: int):
-    """(state, kind, dispatched_by, project_id, name) of run ``run_id``, locked; None without it."""
     r, p = tables.runs, tables.projects
     query = (
         select(r.c.state, r.c.kind, r.c.dispatched_by, r.c.project_id, p.c.name)
@@ -43,7 +41,6 @@ async def project_repos(conn: AsyncConnection, project_id: int) -> set[str]:
 
 
 async def cited_run(conn: AsyncConnection, run_id: int, project_id: int):
-    """(event_seq, kind, plan_id, dispatched_by) of run ``run_id`` of the project; None without it."""
     r = tables.runs
     query = select(r.c.event_seq, r.c.kind, r.c.plan_id, r.c.dispatched_by).where(
         r.c.id == run_id, r.c.project_id == project_id
@@ -89,7 +86,6 @@ async def charter_body(conn: AsyncConnection, project_id: int) -> dict:
 
 
 async def finding_pieces(conn: AsyncConnection, project_id: int, ids: list[int]) -> list:
-    """(id, label, pieces) of findings ``ids`` of the project: how many pieces of evidence each holds."""
     f = tables.findings
     return list(
         (
@@ -167,8 +163,6 @@ async def proposal_row(conn: AsyncConnection, proposal_id: int):
 
 
 async def night_figures(conn: AsyncConnection, project_id: int, night):
-    """(night, since, until, run_id, figures, created_at) of the project's latest night, or ``night``'s; None
-    without one."""
     cf = tables.curator_figures
     query = select(cf.c.night, cf.c.since, cf.c.until, cf.c.run_id, cf.c.figures, cf.c.created_at).where(
         cf.c.project_id == project_id

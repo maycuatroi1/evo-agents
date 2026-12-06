@@ -8,7 +8,7 @@ from pydantic import AwareDatetime, Field, SecretStr
 from evo_agents.hub.credentials.core import MAX_SECRET_BYTES
 from evo_agents.hub.server.base.models import StrictModel
 
-OAUTH_ENV_VAR = "CLAUDE_CODE_OAUTH_TOKEN"  # the one variable an OAuth account sets
+OAUTH_ENV_VAR = "CLAUDE_CODE_OAUTH_TOKEN"
 MAX_IDENTITY_CHARS = 200
 
 

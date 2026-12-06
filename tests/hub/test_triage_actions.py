@@ -1,9 +1,3 @@
-"""What the agent of a triage thread does on its own (``evo_agents.hub.server.triage.service.actions``), as criteria a5 and a7 of
-the plan run-failure-triage name them: it reruns the failed step (on the pool of its agent: nobody picks the machine)
-and edits the plan of the failed run inside the frame the hub enforces, each act leaves a ``Decision:`` line in the
-thread and an audit row, and what is outside the frame is refused: a step that is done, a clause of the verify dropped,
-a chain of more than two reruns. What the chat's runs cost refuses nothing."""
-
 from __future__ import annotations
 
 import pytest
@@ -25,7 +19,6 @@ OWNER_LOGIN = "owner"
 
 
 def agent_of(client, worker, run_id: int, hub_db) -> int:
-    """Claim and start the chat run of the triage of ``run_id``; its id."""
     ((_, _, _, _, agent_run),) = row_of(hub_db, run_id)
     for _ in range(4):
         spec = claim(client, worker)
@@ -71,7 +64,7 @@ def test_triage_rerun_runs_the_failed_step_again_on_its_agents_pool_with_a_decis
     r = tables.runs
     columns = (r.c.parent_run_id, r.c.state, r.c.pinned_worker_id, r.c.selector)
     assert sql(hub_db, select(*columns).where(r.c.id == new_id)) == [
-        (run_id, "queued", None, [f"pool=agent-{PROJECT}"])  # any ready node of the pool, nobody picks one
+        (run_id, "queued", None, [f"pool=agent-{PROJECT}"])
     ]
     lines = said(client, hub, hub_db, run_id)
     assert lines[-1].startswith("Decision: ran run #") and f"run #{new_id}" in lines[-1]
@@ -141,14 +134,13 @@ def test_triage_plan_edit_that_drops_a_verify_clause_or_widens_the_what_or_names
     client, hub, hub_db
 ):
     worker, run_id, agent = setup(client, hub, hub_db, cause="verify_failed")
-    assert edit(client, hub, worker, agent, 2, verify="test -f").status_code == 201  # same count: one command
-    # step 2's verify now has one command, and an empty one has none
+    assert edit(client, hub, worker, agent, 2, verify="test -f").status_code == 201
     refused = edit(client, hub, worker, agent, 2, verify="")
     assert refused.status_code == 422 and "dropping a check" in refused.json()["message"]
     refused = edit(client, hub, worker, agent, 2, what="the queue, and much more besides")
     assert refused.status_code == 422 and "only narrowed" in refused.json()["message"]
     assert edit(client, hub, worker, agent, 99, verify="x").status_code == 422
-    assert edit(client, hub, worker, agent, 2, verify="x", if_revision=1).status_code == 409  # a stale revision
+    assert edit(client, hub, worker, agent, 2, verify="x", if_revision=1).status_code == 409
 
 
 def test_triage_plan_edit_with_a_rerun_writes_a_revision_as_the_owner_and_queues_the_step_again(client, hub, hub_db):
@@ -264,7 +256,7 @@ def test_triage_rerun_stops_at_two_reruns_in_a_chain_and_at_one_for_each_cause(c
     assert claim(client, worker)["id"] == third_id
     assert report(client, worker, third_id, "failed", error="502", failure_cause="runtime").status_code == 200
     ((_, _, _, _, agent3),) = row_of(hub_db, third_id)
-    assert agent3 is None  # the chain is full: the thread says so and asks no agent
+    assert agent3 is None
     assert any("2 times by itself already, the most" in line for line in said(client, hub, hub_db, third_id))
     assert len(audited(hub_db, "run.triage_rerun")) == 2
 
@@ -284,10 +276,6 @@ def test_triage_rerun_that_names_a_worker_is_refused_the_hub_places_it_on_the_ag
     assert audited(hub_db, "run.triage_rerun") == []
 
 
-# The thread of a stale run (plan hub-attention-runtime, step 5): its agent asks the worker to stop the run, then runs
-# it again once it has ended, with the actions a failed run's thread has.
-
-
 def cancel(client, holder, agent_run: int, reason="it said nothing for an hour"):
     return client.post(f"/v1/worker/runs/{agent_run}/triage/cancel", json={"reason": reason}, headers=holder["headers"])
 
@@ -305,7 +293,7 @@ def test_triage_cancel_asks_the_worker_of_a_stale_run_to_stop_it_then_rerun_runs
     assert done.json()["run_id"] == run_id
     r = tables.runs
     ((state, asked),) = sql(hub_db, select(r.c.state, r.c.cancel_requested_at).where(r.c.id == run_id))
-    assert state == "running" and asked is not None  # the worker stops it, as on its owner's cancel
+    assert state == "running" and asked is not None
     lines = said(client, hub, hub_db, run_id)
     assert lines[-1].startswith(f"Decision: asked the worker of run #{run_id} to stop it (cause stale)")
     (target,) = audited(hub_db, "run.triage_cancel")

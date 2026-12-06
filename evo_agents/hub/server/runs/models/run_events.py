@@ -13,10 +13,10 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.models import MAX_ID
 from evo_agents.hub.server.runs.models.attachment_parts import Attachment, AttachmentIds
 
-MAX_SEQ = 2**31 - 1  # run_events.seq and runs.events_acked are integers
-STREAM_BATCH = 500  # events a stream reads at a time
+MAX_SEQ = 2**31 - 1
+STREAM_BATCH = 500
 MAX_EVENTS_PAGE = 1000
-MAX_INBOX = 100  # messages one POST of the worker's inbox hands out
+MAX_INBOX = 100
 RUN_BLOB_KINDS = ("run-log", "run-diff")
 BLOB_COLUMNS = {"run-log": "log_sha256", "run-diff": "diff_sha256"}
 BATCH_TOO_LARGE = f"a batch of events is at most {runs.MAX_BATCH_BYTES} bytes of request; send fewer at a time"
@@ -28,8 +28,6 @@ RUN_FULL = (
 
 @dataclass(frozen=True)
 class RunFull:
-    """A refusal of a run past its MAX_RUN_EVENTS: the route answers it 413 with this message and detail."""
-
     message: str
     detail: list[dict] = field(default_factory=list)
 
@@ -85,9 +83,6 @@ class MessageIn(BaseModel):
 
 @dataclass
 class FollowUpRefused:
-    """A refusal of a follow-up of a finished run: the route answers it 409 with this message, and a detail whose
-    follow_up is refused, with the reason."""
-
     message: str
     reason: str
 

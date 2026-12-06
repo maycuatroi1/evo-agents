@@ -1,74 +1,5 @@
-"""The core plugin srs: a project's BA documents on the hub, with versions, coded items and approval (criterion a2 of
-plan srs-tasks-plugins; ``docs/plugins.md``, Core plugins).
-
-A document is an SRS written to a template (``srs-basic`` by default) or a free specification. Every part of it is an
-item with a key the hub gives and keeps: sections, use cases (``UC ORD-3``), business rules (``BR ORD3-2``), screens
-(``SCR-4``), non-functional requirements (``NFR-SEC-01``) and common business rules (``CBR 2``). A code is unique in the
-project, aliases included, stays when the item is renamed or moved, and is never given again once the item is dropped.
-
-Each save is a version, never changed after, in one straight line per document: draft, in review, approved, and
-superseded once a newer version is approved; or withdrawn, for good, when its author or an admin takes it out of
-review. A writer submits a version; a writer who wrote no version since the one approved last approves it or asks for
-changes, as many times per role as the config's ``approval_policy`` asks (one approval when it asks nothing). With
-the config's ``self_approval`` on, the author may give one of those reviews too. Two versions compare item by item.
-A Markdown file whose headings follow the template imports as a document or as its next version, and a version
-exports as Markdown with the same structure and codes.
-
-The routes are under /v1/x/srs/<project>/ (``routes``) for members with a grant on a project that enabled the plugin;
-readers read, writers write, admins drop coded items (by their codes too: ``retire``), archive documents and
-unarchive them. The hub's web shows them on the plugin's native pages (``PAGES``): the documents, a document's
-contents with each section read and edited in place, an item's page with the trace the knowledge graph holds, the
-versions, the comparison of two versions, the review and the comments.
-``evo-agents hub srs list|show|import|export|submit|approve|withdraw|retire|archive|unarchive|findings|waive`` is
-their client. The tables are the hub's (``evo_agents.hub.tables.areas.srs``, migrations 0046, 0064, 0069, 0070 and 0071),
-every row of a document carrying its label, the project's by default. The version of each document approved last, of the documents not archived, is a
-source of the project's knowledge graph (``kg``): its sections, and its use cases and requirements as nodes with the
-ids a mention of their codes gets.
-
-The plugin contributes the agent type ``ba`` (criterion a7): the profile @ba with the pack ``srs/ba`` (``packs/ba``:
-its instructions and the skills srs-writing, srs-review, srs-settle and srs-tasks), which a project's writers mention
-in a group chat. Its
-agent reads, searches and compares documents and proposes and comments with the plugin's tools on the hub's /mcp
-(``agent``): a proposal is the document's next version, in review at once, written as the person who mentioned @ba,
-who therefore never approves it unless the project turned ``self_approval`` on. The type declares ``chat_runs:
-run_as``: every run of @ba goes to a worker of the member the project enabled the type under. Each time a version
-enters review, in every round, from a member's submit or from a proposal, @ba reviews it in a task run on that worker
-(``auto_review``), while the type is on and within its cap; when it is not, the log says why and approval waits for no
-review. The review compares each use case the version changes with every use case of every document, drafts included,
-and with the project's knowledge graph (kg_search, kg_context), records each conflict it can show a source for as a
-finding, settles from the graph what a plan's Decision line, an approved item or a newer document already answers, and
-resolves the open findings the version settles. Its comments on the template are advice and block nothing.
-
-A conflict @ba finds is a finding (``findings``, criteria a4 and a5 of plan srs-conflicts-and-tasks): the agent of a
-run of @ba records it with its sources, which the hub looks up first, and resolves, waives or reopens it with the tool
-srs__finding. Members read them (``evo-agents hub srs findings``), an admin of the project waives an open one
-(``evo-agents hub srs waive``), and a version is not approved while its document has an open finding of level decide or
-@ba's review of its round is still queued or running. When that review ends with findings of level decide open, the
-hub opens a settle chat for the version (``settle``, criterion a7, through the plugin's events contribution
-``reviews``): the people the rules name, @ba woken by every message, and anyone there settles; @ba records the
-settling on the finding and proposes the next version as the author of the version the chat is for.
-
-An approved version emits the event ``srs.version.approved`` in the transaction of the approval (``events``, criterion
-a3 of plan loop-engine): the document, the version, the one approved before it, the approver and the codes of the
-items it added, changed and dropped, for plugins granted srs:read and for the hub's events the Loop reads. The plugin
-takes it itself, ungranted, through its events contribution ``approvals``: when the project enables the plugin tasks
-(``auto_tasks``, criterion a8 of plan srs-conflicts-and-tasks), each use case new in the version gets a frame task
-linked to it, the open tasks of a use case that changed get a comment, and those of a use case it dropped are
-cancelled; then @ba, in a task run, splits each frame task into child tasks with tasks__create, for the member who
-approved the version. A second delivery of the event does nothing (srs_approval_tasks).
-
-The hub imports this package for the manifest only. Its modules sit in layers, each importing only those below it
-(the import-linter contract hub-srs-layers): on top ``routes`` (the API), ``agent`` (@ba's tools), ``kg`` (the
-knowledge graph's approved versions) and ``handlers`` (the plugin's events contributions and the end of @ba's review);
-then ``service``, which checks and decides: ``reading`` and ``writing`` behind the routes, ``reviews`` decides versions
-and keeps comments, ``findings`` keeps the conflicts and gates approval, ``writes`` and ``edits`` make a version,
-``imports`` reads Markdown in, ``auto_review``, ``settle``, ``notices`` and ``threads`` are @ba's and the reviewers',
-``events`` emits an approval, ``auto_tasks`` keeps the tasks of an approved version, ``convert`` makes the API's
-models; then ``repository``, which holds every query: ``store``, ``versions`` (its VersionStore writes a version),
-``revisions``, ``reviews``, ``findings``, ``settle``, ``tasks``, ``people`` and ``use_case_reviews``; and at the
-bottom ``models``: ``api`` (the API's shapes), ``doc``, ``template`` and ``markdown`` read and write documents,
-``checks`` finds what is wrong with one, ``diff`` compares two versions.
-"""
+"""The core plugin srs: a project's BA documents on the hub, with versions, coded items and approval
+(``docs/srs-plugin.md``)."""
 
 from evo_agents.hub.server.base.tools import Tool, Tools
 
@@ -77,10 +8,8 @@ KG = "evo_agents.hub.server.srs.kg"
 AGENT = "evo_agents.hub.server.srs.agent"
 HANDLERS = "evo_agents.hub.server.srs.handlers"
 TEMPLATES = ("srs-basic",)
-ROLES = ("ba", "qa", "dev")  # evo_agents.hub.tables.areas.srs.REVIEW_ROLES
+ROLES = ("ba", "qa", "dev")
 CODED_KINDS = ("use_case", "business_rule", "screen", "nfr", "cbr")
-# The fields of a use case the templates name, in their order (markdown.ITEM_FIELDS reads them): the classic ones
-# (objective, pre- and post-condition), those of intent, context and expectation, or both.
 USE_CASE_FIELDS = (
     "id",
     "status",
@@ -93,7 +22,7 @@ USE_CASE_FIELDS = (
     "post_condition",
     "expectation",
 )
-DOCUMENT_KINDS = ("srs", "spec")  # evo_agents.hub.tables.areas.srs.DOCUMENT_KINDS
+DOCUMENT_KINDS = ("srs", "spec")
 
 _LOGINS = {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}}
 _ROLE_LIST = {"type": "array", "items": {"enum": list(ROLES)}}
@@ -183,7 +112,6 @@ CONFIG = {
     },
 }
 
-# @ba, the agent type (``agent``, ``auto_review``, ``packs/ba``)
 BA = "ba"
 BA_INSTRUCTIONS = (
     "You are @ba, the business analyst agent of this project's SRS documents on the evo-agents hub. You read, search, "
@@ -440,9 +368,6 @@ TABLES = (
     ("srs_use_case_releases", "Each approved revision of a use case: the newest of each is the approved baseline"),
 )
 
-# The native pages of the hub's web (web/src/app/(app)/p/[project]/x/srs, web/src/components/srs): the documents,
-# with a document's contents, items, versions, comparisons and reviews under it, in the Business cycle of the
-# project's menu, and the reviews with the conflicts found beside them; the import, reached from the documents.
 PAGES = {
     "documents": {
         "title": "SRS",

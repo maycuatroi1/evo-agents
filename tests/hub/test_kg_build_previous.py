@@ -1,7 +1,3 @@
-"""What a hub build holds of the graph it follows (``kg_build.build_graph``): its head and clusters only, the whole of
-its rows read only for a build that builds nothing; and ``write_graph`` makes the rows of one table at a time
-(``kg_graph_rows.table_rows``). Holding both at once had a build of some 25,000 items past a kg worker's memory cap."""
-
 from dataclasses import replace
 
 import pytest
@@ -33,7 +29,7 @@ def test_a_build_reads_the_whole_previous_graph_only_when_it_builds_nothing(fake
     kept, report = kg_build.build_graph(project, previous=head_of(rows), whole=whole)
     assert report.skipped and kept is rows and reads == [1]
 
-    stale = replace(rows, content_hash="sha256:other")  # the graph moved on since the head was read
+    stale = replace(rows, content_hash="sha256:other")
     built, report = kg_build.build_graph(project, previous=head_of(rows), whole=lambda: stale)
     assert not report.skipped and built.content_hash == rows.content_hash
 

@@ -30,7 +30,6 @@ import { type ItemKind, summaryOf, type TodayWindow, windowOf } from "./today-mo
 
 const SETTINGS_HREF = "/settings/notifications" as Route;
 
-/** Each kind of item, its icon and the tone of its mark (web/DESIGN.md, Iconography). */
 const LOOK: Record<ItemKind, { icon: LucideIcon; tone: string }> = {
   release: { icon: Tags, tone: "text-success" },
   step_done: { icon: CircleCheck, tone: "text-success" },
@@ -42,12 +41,6 @@ const LOOK: Record<ItemKind, { icon: LucideIcon; tone: string }> = {
   report: { icon: Info, tone: "text-muted-foreground" },
 };
 
-/**
- * Move the seen mark once the end of Today has shown, with the page in view: the line under the last item is on screen,
- * so every item above it was there to read. The mark goes to `seen_until`, the moment of the last item when the list
- * was cut, so nothing the page did not show is passed over. Once a reading; a failed write is tried again when the line
- * shows next.
- */
 function useMarkSeen(today: Today, end: RefObject<HTMLElement | null>) {
   const posted = useRef<string | null>(null);
   useEffect(() => {
@@ -78,7 +71,6 @@ function useMarkSeen(today: Today, end: RefObject<HTMLElement | null>) {
   }, [today.seen_until, end]);
 }
 
-/** The summary in the visitor's language: the hub's own sentence in English, the same counts in other words else. */
 function useSummary() {
   const t = useTranslations("home.today.summary");
   const locale = useLocale();
@@ -171,12 +163,6 @@ function TodayView({ today }: { today: Today }) {
   );
 }
 
-/**
- * Today, Home's first card (docs/notifications.md, Today): one sentence of what waits for the visitor and what changed
- * since they last looked, the things that changed (at most eight, each a link), and whether that is everything. It is
- * read once a visit, so what it lists stays while the visitor reads; once its last line has shown, the hub moves the
- * seen mark past what was listed. A failed read stays inside the card, with Try again.
- */
 export function TodayCard({ state }: { state: HubQueryState<Today> }) {
   const t = useTranslations("home.today");
   if (state.status === "success") return <TodayView today={state.data} />;

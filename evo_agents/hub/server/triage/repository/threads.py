@@ -15,19 +15,16 @@ from evo_agents.hub.tables import core as tables
 
 
 async def triage_row(conn: AsyncConnection, run_id: int):
-    """(chat_id, root_message_id) of the thread run ``run_id`` opened; None for none."""
     t = tables.run_triage
     return (await conn.execute(select(t.c.chat_id, t.c.root_message_id).where(t.c.run_id == run_id))).one_or_none()
 
 
 async def agent_run_of(conn: AsyncConnection, run_id: int) -> int | None:
-    """The chat run the thread of run ``run_id`` started for its agent; None for none."""
     t = tables.run_triage
     return (await conn.execute(select(t.c.agent_run_id).where(t.c.run_id == run_id))).scalar_one_or_none()
 
 
 async def insert_run_triage(conn: AsyncConnection, **values) -> None:
-    """Write the ``run_triage`` row of a thread."""
     await conn.execute(insert(tables.run_triage).values(**values))
 
 
@@ -37,11 +34,7 @@ async def triage_enabled(conn: AsyncConnection, project_id: int) -> bool:
 
 
 async def lock(conn: AsyncConnection, project_id: int) -> None:
-    """The lock of the triage chats of project ``project_id``, until the transaction ends."""
     await conn.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"triage:{project_id}", 0))))
-
-
-# The chats
 
 
 async def login_of(conn: AsyncConnection, user_id: int) -> str:
@@ -50,7 +43,6 @@ async def login_of(conn: AsyncConnection, user_id: int) -> str:
 
 
 async def plan_label(conn: AsyncConnection, project_id: int, plan_id: str | None):
-    """The stored label of plan ``plan_id`` of the project; None when the plan is not on the hub."""
     pl = tables.plans
     query = select(pl.c.label).where(pl.c.project_id == project_id, pl.c.plan_id == plan_id)
     return (await conn.execute(query)).scalar_one_or_none()
@@ -66,14 +58,12 @@ async def insert_triage_chat(conn: AsyncConnection, project_id: int, plan_id: st
 
 
 async def triage_chat_id(conn: AsyncConnection, project_id: int, plan_id: str | None) -> int | None:
-    """The triage chat of ``plan_id`` of the project (the project's for None); None for none."""
     tc = tables.triage_chats
     query = select(tc.c.chat_id).where(tc.c.project_id == project_id, tc.c.plan_id.is_not_distinct_from(plan_id))
     return (await conn.execute(query)).scalar_one_or_none()
 
 
 async def member_ids(conn: AsyncConnection, chat_id: int) -> list[int]:
-    """The people in chat ``chat_id`` now: its creator first, then by when they came."""
     c, m = tables.chats, tables.chat_members
     query = (
         select(m.c.user_id)
@@ -84,11 +74,7 @@ async def member_ids(conn: AsyncConnection, chat_id: int) -> list[int]:
     return list((await conn.execute(query)).scalars().all())
 
 
-# The facts of a run
-
-
 async def cause_inferred(conn: AsyncConnection, run_id: int) -> bool:
-    """Whether the hub guessed the failure cause of run ``run_id`` from its error."""
     e = tables.run_events
     guessed = e.c.body["failure_cause_inferred"].astext == "true"
     return bool(
@@ -97,7 +83,6 @@ async def cause_inferred(conn: AsyncConnection, run_id: int) -> bool:
 
 
 async def stopped_env_vars(conn: AsyncConnection, run_id: int) -> list[str]:
-    """The variables whose accounts the hub stopped run ``run_id`` on (an ``account_event`` stop), by name."""
     e = tables.run_events
     stopped = e.c.body["account_event"].astext == "stop"
     names = select(e.c.body["env_var"].astext).where(e.c.run_id == run_id, e.c.kind == "system", stopped)
@@ -105,8 +90,6 @@ async def stopped_env_vars(conn: AsyncConnection, run_id: int) -> list[str]:
 
 
 async def account_rows(conn: AsyncConnection, owner_id: int, project_id: int, env_var: str) -> list:
-    """(expires_at, oauth_sealed, paused_at, cooldown_until) of each account of ``owner_id`` for ``env_var`` bound to
-    the project."""
     s, a, b = tables.secrets, tables.accounts, tables.secret_bindings
     bound = exists().where(b.c.secret_id == s.c.id, b.c.project_id == project_id)
     query = (
@@ -131,7 +114,6 @@ async def role_of(conn: AsyncConnection, user_id: int, project_id: int) -> str |
 
 
 async def lease_row(conn: AsyncConnection, run_id: int):
-    """(state, lease_expires_at, finished_at, the worker's last_heartbeat_at, now) of run ``run_id``."""
     r, w = tables.runs, tables.workers
     return (
         await conn.execute(
@@ -143,8 +125,6 @@ async def lease_row(conn: AsyncConnection, run_id: int):
 
 
 async def last_event(conn: AsyncConnection, run_id: int, *, ended: bool):
-    """(seq, at, kind, body) of the last event of run ``run_id``, the hub's move to the end it is in and what it wrote
-    with it left out when ``ended``; None for none."""
     e = tables.run_events
     events = select(e.c.seq, e.c.at, e.c.kind, e.c.body).where(e.c.run_id == run_id)
     if ended:
@@ -160,31 +140,22 @@ async def parent_of(conn: AsyncConnection, run_id: int) -> int | None:
 
 
 async def reruns_of(conn: AsyncConnection, run_id: int):
-    """(cause, auto_reruns) of the thread of run ``run_id``; None for none."""
     t = tables.run_triage
     return (await conn.execute(select(t.c.cause, t.c.auto_reruns).where(t.c.run_id == run_id))).one_or_none()
 
 
 async def dispatched_via(conn: AsyncConnection, run_id: int, machine: str) -> str:
-    """The credential run ``run_id`` was dispatched with; ``machine`` without one."""
     r = tables.runs
     query = select(func.coalesce(r.c.dispatched_via, machine)).where(r.c.id == run_id)
     return (await conn.execute(query)).scalar_one()
 
 
 async def workers_of(conn: AsyncConnection, worker_ids) -> list:
-    """(id, name, owner_id) of workers ``worker_ids``."""
     w = tables.workers
     return list((await conn.execute(select(w.c.id, w.c.name, w.c.owner_id).where(w.c.id.in_(worker_ids)))).all())
 
 
-# The runs that stopped moving
-
-
 def stale_runs():
-    """The runs of KINDS running or verifying on a live worker that still heartbeats (within
-    ``runs.OFFLINE_AFTER_SECONDS``), of a project with triage on, with no thread yet, whose last event
-    (``last_event_at``), else start, is more than STALE_MINUTES old."""
     r, w, p, t = tables.runs, tables.workers, tables.projects, tables.run_triage
     quiet = func.coalesce(r.c.last_event_at, r.c.started_at, r.c.leased_at)
     return (
@@ -204,13 +175,11 @@ def stale_runs():
 
 
 async def stale_ids(conn: AsyncConnection, batch: int) -> list[int]:
-    """The first ``batch`` stale runs (``stale_runs``), by id."""
     r = tables.runs
     return list((await conn.execute(stale_runs().order_by(r.c.id).limit(batch))).scalars().all())
 
 
 async def lock_stale(conn: AsyncConnection, run_id: int) -> bool:
-    """Lock run ``run_id`` when it is still stale; whether it is (one another transaction holds is skipped)."""
     r = tables.runs
     query = stale_runs().where(r.c.id == run_id).with_for_update(of=r, skip_locked=True)
     return (await conn.execute(query)).one_or_none() is not None

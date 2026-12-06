@@ -1,15 +1,5 @@
-"""A question run (kind ``question``, ``QuestionRun``, ``evo_agents.hub.question_runs``): one headless turn of a core
-plugin's agent type on a question a person outside the hub asked, which reads only and answers in text.
-
-The daemon takes the run's leases for the repos of its project it has a checkout of (the others it leaves out, saying
-so, as a task run does), checks it can read each, and makes the directory ``~/.evo/worker/worktrees/<project>-<run>``
-with a worktree of each, detached at the commit origin's default branch has, as an author run does
-(``RunDirectory.prepare_detached``). The agent works in EVO_RUN_KIND ``question``, one turn that asks nobody anything
-(Claude Code's question tools are off) and reads the hub as a reader. When it ends, the daemon reads the answer the
-agent wrote in .evo-run/result.json under ``"answer"`` (``question_runs.answer_text``, cut to
-``question_runs.MAX_ANSWER_CHARS``) and reports ``done`` with it (StateReport.answer); without one the run fails with
-the cause ``no_answer``. Nothing is committed or pushed (``gitops.check_push`` refuses a question run), no pull request
-is opened, no diff is uploaded, and what the agent left in the worktrees goes with them at the cleanup of old runs.
+"""A question run (kind ``question``): one read-only headless turn of a core plugin's agent type, which
+answers in text.
 """
 
 from __future__ import annotations
@@ -33,26 +23,21 @@ if TYPE_CHECKING:
 
 
 async def _no_more_turns() -> list[dict]:
-    """A question run is one turn: nobody writes to its agent."""
     return []
 
 
 class QuestionRun(RunKind):
-    """A question run: a worktree of each repo of its project this worker has a checkout of, detached at origin's
-    default branch, one headless turn of the agent on the question, and its answer sent with the report of done;
-    nothing committed or pushed."""
-
     traits = run_kinds.KINDS["question"]
     chat = False
-    uploads_diff = False  # it changes nothing
+    uploads_diff = False
 
     def __init__(self, run: Run):
         self.run = run
         run.title = run.spec.get("title") or f"question run of {run.spec.get('project')}"
         self.directory = RunDirectory(run)
         self.conversation = Conversation(run, self.directory, after_turn=_no_more_turns)
-        self.left_out: list[str] = []  # repos of the run this worker has no checkout of
-        self.no_origin: list[str] = []  # repos of the run the project lists no origin for
+        self.left_out: list[str] = []
+        self.no_origin: list[str] = []
 
     async def steps(self) -> None:
         run, spec = self.run, self.run.spec
@@ -66,7 +51,7 @@ class QuestionRun(RunKind):
         if run.mode == "interactive":
             raise RunFailed("a question run runs headless only")
         names = [entry.get("repo") for entry in repos]
-        await access.take_credentials(run, names, best_effort=True)  # cloning those it lacks first
+        await access.take_credentials(run, names, best_effort=True)
         run.check()
         held = self.held_repos(repos)
         await access.check(run, [entry["repo"] for entry in held], path=access.run_path(run))
@@ -82,8 +67,6 @@ class QuestionRun(RunKind):
         await run.reports.end("done", answer=answer, summary=summary, usage=run.outcome.usage if run.outcome else None)
 
     def held_repos(self, repos: list[dict]) -> list[dict]:
-        """The repos of the run this worker has a checkout of and the project lists an origin for; the others are
-        noted and left out (``access.leaves_out``)."""
         held = []
         for entry in repos:
             name = entry.get("repo")
@@ -96,8 +79,6 @@ class QuestionRun(RunKind):
         return held
 
     def read_answer(self) -> tuple[str, str | None]:
-        """The answer the agent wrote in .evo-run/result.json, cut to its limit, and its summary when it wrote one;
-        RunFailed with the cause no_answer without one."""
         run = self.run
         path = self.directory.path / runs.RESULT_FILE
         if path.is_symlink() or not path.is_file():
@@ -121,8 +102,6 @@ class QuestionRun(RunKind):
         return answer, summary_of(data)
 
     def prompt(self) -> str:
-        """The run's prompt, with where each repo's worktree is when a folder is not named as its repo, and the repos
-        this worker has no checkout of."""
         prompt = self.run.spec.get("prompt") or ""
         moved = self.directory.moved()
         extra = ["", "Worktree folders that are not named as their repo:", *moved] if moved else []

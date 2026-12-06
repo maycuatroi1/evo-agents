@@ -64,13 +64,12 @@ def run_git(repo: Path, source_id="app", **keys):
 
 
 def items_by_path(messages):
-    """The file items of a run, by path; the commit items of its history have none."""
     return {m["props"]["path"]: m for m in messages if m["type"] == "item" and m["kind"] != "commit"}
 
 
 def test_git_connector_reads_committed_files(tmp_path):
     repo = make_repo(tmp_path / "app")
-    (repo / "docs/guide.md").write_text("uncommitted edit\n")  # the working tree must not leak in
+    (repo / "docs/guide.md").write_text("uncommitted edit\n")
     msgs = run_git(repo)
     items = items_by_path(msgs)
     assert sorted(items) == ["app/server.py", "config.yaml", "docs/guide.md", "logo.png"]
@@ -159,7 +158,7 @@ def test_git_source_exclude_wins_over_allow(tmp_path):
     items = items_by_path(run_git(repo, allow=[".claude/*"], exclude=[".claude/CLAUDE.md"]))
     assert sorted(items) == sorted([*BASE, ".claude/icon.png", ".claude/settings.json"])
     assert items[".claude/settings.json"]["kind"] == "config"
-    assert items[".claude/icon.png"]["kind"] == "asset"  # allowed but not text-selectable: a path-only asset
+    assert items[".claude/icon.png"]["kind"] == "asset"
 
 
 def test_missing_repo_is_a_config_error_not_an_empty_listing(tmp_path):
@@ -170,7 +169,6 @@ def test_missing_repo_is_a_config_error_not_an_empty_listing(tmp_path):
 
 
 def clone_behind(tmp_path) -> tuple[Path, Path]:
-    """(upstream, clone) where upstream has one commit, docs/new.md, the clone has not fetched."""
     upstream = make_repo(tmp_path / "upstream")
     clone = tmp_path / "clone"
     subprocess.run(["git", "clone", "-q", str(upstream), str(clone)], check=True, capture_output=True)
@@ -198,8 +196,6 @@ def test_git_fetch_reads_the_remote_branch(tmp_path, monkeypatch):
 
 
 def cursor_of(messages) -> dict:
-    """The cursor a run ended with, but for ``input``, the digest of its config and code, and ``at``, the time of the
-    read (both tested on their own)."""
     cursor = next(m for m in messages if m["type"] == "state")["cursor"]
     assert cursor["input"].startswith("sha256:")
     dt.datetime.strptime(cursor["at"], "%Y-%m-%dT%H:%M:%SZ")
@@ -211,7 +207,7 @@ def test_git_cursor_names_the_commit_read_and_how_far_behind_the_remote_default_
     monkeypatch.setattr(gitcli, "fetch", lambda *a, **kw: pytest.fail("fetched without fetch: true"))
     head, tip = sh(clone, "rev-parse", "HEAD").strip(), sh(upstream, "rev-parse", "HEAD").strip()
     assert cursor_of(run_git(clone)) == {"commit": head, "ref": "HEAD", "base": "origin/main", "behind": 0}
-    sh(clone, "fetch", "-q", "origin")  # origin/main moves one commit on; HEAD stays
+    sh(clone, "fetch", "-q", "origin")
     assert cursor_of(run_git(clone)) == {"commit": head, "ref": "HEAD", "base": "origin/main", "behind": 1}
     read = cursor_of(run_git(clone, ref="origin/main"))
     assert read == {"commit": tip, "ref": "origin/main", "base": "origin/main", "behind": 0}
@@ -226,7 +222,7 @@ def test_git_cursor_says_when_the_commit_was_read(tmp_path):
 
 
 def test_git_cursor_without_a_remote_branch_names_only_the_commit(tmp_path):
-    repo = make_repo(tmp_path / "app")  # an origin it never fetched: no origin/HEAD, no origin/main
+    repo = make_repo(tmp_path / "app")
     assert cursor_of(run_git(repo)) == {"commit": sh(repo, "rev-parse", "HEAD").strip(), "ref": "HEAD"}
 
 
@@ -245,7 +241,7 @@ def test_kg_node_links_to_the_commit_read_while_items_keep_their_branch_link(tmp
         "blob": {"branch": f"{blob}/main/", "commit": f"{blob}/{first}/"},
     }
     item = corpus.get("app:file:app/search.py")
-    assert item.record["uri"] == f"{blob}/main/app/search.py"  # by branch: the hash moves only with the file
+    assert item.record["uri"] == f"{blob}/main/app/search.py"
 
     session = hub_session(project, "wide")
     for node_id in ("app:file:app/search.py", "app:app/search.py::search"):
@@ -263,7 +259,7 @@ def test_kg_node_links_to_the_commit_read_while_items_keep_their_branch_link(tmp
     sync_project(project)
     assert built.build(project).ok
     second = git(app, "rev-parse", "HEAD").strip()
-    assert project.corpus().get("app:file:app/search.py").hash == item.hash  # a new commit alone changes no item
+    assert project.corpus().get("app:file:app/search.py").hash == item.hash
     found = hub_session(project, "wide").call("kg_node", {"id": "app:file:app/search.py"})
     assert found["structuredContent"]["node"]["props"]["uri"] == f"{blob}/{second}/app/search.py"
 
@@ -355,7 +351,6 @@ def test_harness_connector_classifies_files(harness_dir):
 
 
 def test_knowledge_yaml_moves_the_bindings_directory(harness_dir):
-    # A harness whose bindings/ holds another tool's format points evo-agents somewhere else.
     (harness_dir / "knowledge.yaml").write_text("version: 1\nproject: p\nbindings: kg/bindings\nsources: []\n")
     (harness_dir / "kg/bindings").mkdir(parents=True)
     (harness_dir / "kg/bindings/links.yaml").write_text("version: 1\nbindings: []\n")
@@ -390,8 +385,6 @@ def test_harness_repo_is_named_from_the_manifest_in_a_worktree(harness_dir):
 
 
 def harness_with_history(harness_dir: Path) -> list[str]:
-    """Two commits of the harness fixture: the first adds every file, the second edits the map; their SHAs, oldest
-    first."""
     sh(harness_dir, "init", "-q", "-b", "main")
     sh(harness_dir, "add", "-A")
     sh(harness_dir, "commit", "-qm", "init")
@@ -414,7 +407,7 @@ def test_harness_history_yields_its_commits_after_its_files(harness_dir):
     assert commits[second]["props"]["parents"] == [first] and commits[second]["props"]["repo"] == "h"
     assert "plans/active/p.yaml" in commits[first]["props"]["paths"]
     kinds = [m["kind"] for m in msgs if m["type"] == "item"]
-    assert kinds[-2:] == ["commit", "commit"] and "commit" not in kinds[:-2]  # every file item comes first
+    assert kinds[-2:] == ["commit", "commit"] and "commit" not in kinds[:-2]
     assert listing_of(msgs, "harness:commit:") == {
         "type": "listing",
         "scope": "harness:commit:",
@@ -444,12 +437,12 @@ def test_harness_history_reads_on_from_its_cursor_and_keeps_the_plans_of_the_hub
     later = list(ConnectorRun(ConnectorContext("p", HISTORY, harness, cursor, plans=hub_reader(None))))
     assert list(commits_of(later)) == [third] and listing_of(later, "harness:commit:")["complete"] is False
     state = next(m for m in later if m["type"] == "state")["cursor"]
-    assert state["plans"] == cursor["plans"]  # the hub was not read: its plans stay as the cursor held them
+    assert state["plans"] == cursor["plans"]
     assert state["history"] == {**cursor["history"], "commit": third}
 
     again = list(ConnectorRun(ConnectorContext("p", HISTORY, harness, state, plans=hub_reader({"plans": [entry]}))))
     assert commits_of(again) == {} and listing_of(again, "harness:commit:")["count"] == 0
-    assert next(m for m in again if m["type"] == "state")["cursor"] == state  # the hub's read keeps the history
+    assert next(m for m in again if m["type"] == "state")["cursor"] == state
 
 
 def test_harness_without_history_reads_no_commit_and_keeps_its_cursor(harness_dir):
@@ -470,9 +463,6 @@ def test_harness_history_of_a_harness_that_is_no_checkout_is_nothing(harness_dir
     msgs = list(ConnectorRun(ConnectorContext("p", HISTORY, Harness(harness_dir, {"name": "h"}))))
     assert "history" not in msgs[0]["capabilities"] and commits_of(msgs) == {}
     assert not any(m["type"] == "state" for m in msgs) and msgs[-1]["status"] == "ok"
-
-
-# The history of the ref and the pull requests of a repo on GitHub
 
 
 def commits_of(messages) -> dict[str, dict]:
@@ -501,14 +491,14 @@ def test_git_history_gives_each_commit_the_files_it_changed(tmp_path):
     commits = commits_of(msgs)
     assert len(commits) == 4
     assert commits[first]["props"]["paths"] == ["app/server.py", "config.yaml", "docs/guide.md", "logo.png"]
-    assert commits[feature]["props"]["paths"] == ["config.yaml"]  # node_modules/ is excluded, as from the tree
+    assert commits[feature]["props"]["paths"] == ["config.yaml"]
     merged = commits[merge]
-    assert merged["props"]["paths"] == ["config.yaml"] and merged["props"]["merge"] is True  # against main's side
+    assert merged["props"]["paths"] == ["config.yaml"] and merged["props"]["merge"] is True
     assert merged["id"] == f"app:commit:{merge}" and merged["rev"] == merge and merged["title"] == f"app@{merge[:10]}"
     assert merged["props"]["parents"][1] == feature and merged["props"]["files"] == 1
     assert merged["body"] == {"format": "text", "text": "Merge feature"} and merged["label"] == {"integrity": "U"}
-    assert commits[feature]["body"]["text"] == "feature: edit the config"  # the message is the item's text
-    assert "uri" not in merged  # a source by path has no forge to link to
+    assert commits[feature]["body"]["text"] == "feature: edit the config"
+    assert "uri" not in merged
     assert listing_of(msgs, "app:commit:") == {"type": "listing", "scope": "app:commit:", "complete": True, "count": 4}
 
 
@@ -517,7 +507,7 @@ def test_git_history_reads_a_message_holding_the_byte_that_opens_a_record(tmp_pa
 
     repo = make_repo(tmp_path / "app")
     (repo / "config.yaml").write_text("name: app2\n")
-    sh(repo, "commit", "-qam", "Deprecations\x01\n\n* Improve layout")  # as a commit of ansible/ansible holds
+    sh(repo, "commit", "-qam", "Deprecations\x01\n\n* Improve layout")
     newest, older = gitcli.history(repo, "HEAD")
     assert newest["message"] == "Deprecations\x01\n\n* Improve layout" and newest["paths"] == ["config.yaml"]
     assert older["parents"] == [] and newest["parents"] == [older["sha"]]
@@ -532,7 +522,6 @@ def test_git_history_caps_the_paths_of_a_sweep_and_counts_them_all(tmp_path, mon
 
 
 def commit_as(repo: Path, author: str, path: str, text: str) -> str:
-    """Commit ``text`` to ``path`` with ``author`` (``Name <email>``) as its author; its SHA."""
     write(repo / path, text)
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", f"edit {path}", "--author", author)
@@ -548,7 +537,6 @@ def test_commit_author_email_is_read_from_the_history_and_kept_on_the_commit_nod
 
     msgs = run_git(app)
     emails = {sha: item["props"].get("author_email") for sha, item in commits_of(msgs).items()}
-    # As the commit records it, case and all: the hub compares addresses without case.
     assert emails == {init: "t@example.test", lumen: "Lumen.Writer@Northwind.test", nobody: None}
 
     assert sync_project(project, ["app"])[0].ok
@@ -558,9 +546,8 @@ def test_commit_author_email_is_read_from_the_history_and_kept_on_the_commit_nod
     node = store.node(f"app:commit:{lumen}")
     assert node["kind"] == "Commit" and node["props"]["author_email"] == "Lumen.Writer@Northwind.test"
     assert "author_email" not in store.node(f"app:commit:{nobody}")["props"]
-    # Labelled as its source, like every other prop: the level of the git source, the label of its files.
     assert node["label"] == store.node("app:file:docs/notes.md")["label"]
-    assert node["label"][0] == 2  # customer, the third of the policy's levels
+    assert node["label"][0] == 2
     wide = hub_session(project, "wide").call("kg_node", {"id": f"app:commit:{lumen}"})
     assert wide["structuredContent"]["node"]["props"]["author_email"] == "Lumen.Writer@Northwind.test"
     narrow = hub_session(project, "agent").call("kg_node", {"id": f"app:commit:{lumen}"})
@@ -579,7 +566,7 @@ def test_commit_author_email_reaches_the_commits_in_the_corpus_at_the_first_sync
     def history_before(*args):
         return [{k: v for k, v in found.items() if k != "author_email"} for found in read(*args)]
 
-    with monkeypatch.context() as before:  # the build before this one: no author's email, and its own code digest
+    with monkeypatch.context() as before:
         before.setattr(gitcli, "history", history_before)
         before.setattr(git_connector, "_code", lambda: "sha256:the build before")
         assert sync_project(project, ["app"])[0].ok
@@ -589,16 +576,16 @@ def test_commit_author_email_reaches_the_commits_in_the_corpus_at_the_first_sync
     assert len(commits) == 2 and all("author_email" not in r.record["props"] for r in commits)
     assert "author_email" not in built.view_of(project).node(f"app:commit:{lumen}")["props"]
 
-    (result,) = sync_project(project, ["app"])  # the new build's code digest: the whole history again
+    (result,) = sync_project(project, ["app"])
     assert result.ok and not result.unchanged and result.removals == 0 and result.held == [], result.issues
     corpus = project.corpus()
     emails = {sha: corpus.get(f"app:commit:{sha}").record["props"].get("author_email") for sha in (init, lumen)}
     assert emails == {init: "t@example.test", lumen: "lumen@northwind.test"}
-    new = built.build(project, verify=True, cold=True)  # a cold rebuild of the same corpus gives the same hash
+    new = built.build(project, verify=True, cold=True)
     assert new.ok and new.verify["match"], new.verify
     assert built.view_of(project).node(f"app:commit:{lumen}")["props"]["author_email"] == ("lumen@northwind.test")
 
-    assert sync_project(project, ["app"])[0].unchanged  # the cursor holds the new input: nothing read again
+    assert sync_project(project, ["app"])[0].unchanged
     again = built.build(project, force=True)
     assert again.ok and again.content_hash == new.content_hash
 
@@ -614,11 +601,11 @@ def test_git_history_after_a_cursor_of_the_same_input_reads_only_the_new_commits
 
     later = list(ConnectorRun(ConnectorContext("p", source, cursor=cursor)))
     assert list(commits_of(later)) == [head] and warnings_of(later) == []
-    assert listing_of(later, "app:commit:")["complete"] is False  # what the first run read stays
+    assert listing_of(later, "app:commit:")["complete"] is False
     other = list(ConnectorRun(ConnectorContext("p", source, cursor={**cursor, "input": "sha256:other code"})))
     assert len(commits_of(other)) == 2 and listing_of(other, "app:commit:")["complete"] is True
     gone = list(ConnectorRun(ConnectorContext("p", source, cursor={**cursor, "commit": "0" * 40})))
-    assert len(commits_of(gone)) == 2 and gone[-1]["status"] == "ok"  # a commit the clone lacks: the whole history
+    assert len(commits_of(gone)) == 2 and gone[-1]["status"] == "ok"
     assert listing_of(gone, "app:commit:")["complete"] is True
     assert warnings_of(gone) == [
         "history of HEAD rewritten: 0000000000, the commit the last run read, is not in the clone; "
@@ -631,8 +618,6 @@ def warnings_of(messages) -> list[str]:
 
 
 def rewrite(repo: Path, keep: int) -> None:
-    """Give every commit of main after its first ``keep`` a new message, as filter-repo rewrites a history: new SHAs
-    from there on, and the old commits still in the clone with no ref that reaches them."""
     shas = sh(repo, "rev-list", "--reverse", "main").split()
     parent = shas[keep - 1] if keep else None
     for sha in shas[keep:]:
@@ -652,13 +637,12 @@ def test_git_history_is_read_whole_again_once_the_ref_no_longer_reaches_the_curs
     cursor = next(m for m in first if m["type"] == "state")["cursor"]
     rewrite(repo, keep=2)
     head = sh(repo, "rev-parse", "HEAD").strip()
-    # The old tip is still an object of the clone, so `git log <old>..<new>` runs and lists the new commits only.
     assert sh(repo, "cat-file", "-t", cursor["commit"]).strip() == "commit"
     assert len(sh(repo, "rev-list", f"{cursor['commit']}..{head}").split()) == 2
 
     later = list(ConnectorRun(ConnectorContext("p", source, cursor=cursor)))
     assert set(commits_of(later)) == set(sh(repo, "rev-list", "HEAD").split())
-    assert len(set(commits_of(later)) & set(commits_of(first))) == 2  # the two kept, then the two rewritten
+    assert len(set(commits_of(later)) & set(commits_of(first))) == 2
     assert listing_of(later, "app:commit:") == {"type": "listing", "scope": "app:commit:", "complete": True, "count": 4}
     assert warnings_of(later) == [
         f"history of HEAD rewritten: {cursor['commit'][:10]}, the commit the last run read, is not an ancestor of "
@@ -667,7 +651,7 @@ def test_git_history_is_read_whole_again_once_the_ref_no_longer_reaches_the_curs
     assert later[-1]["status"] == "ok"
 
     cursor = next(m for m in later if m["type"] == "state")["cursor"]
-    sh(repo, "reset", "-q", "--hard", "HEAD~1")  # back to an older commit: nothing new to read, one commit to drop
+    sh(repo, "reset", "-q", "--hard", "HEAD~1")
     back = list(ConnectorRun(ConnectorContext("p", source, cursor=cursor)))
     assert len(commits_of(back)) == 3 and listing_of(back, "app:commit:")["complete"] is True
     assert len(warnings_of(back)) == 1
@@ -688,32 +672,32 @@ def test_sync_after_a_rewrite_removes_the_old_commits_and_holds_a_rewrite_of_too
     files = {r.item_id: r.rev for r in project.corpus().items("app") if ":file:" in r.item_id}
 
     old = git(app, "rev-parse", "HEAD").strip()
-    git(app, "commit", "-q", "--amend", "-m", "notes 10, reworded")  # a force-push of the last commit
+    git(app, "commit", "-q", "--amend", "-m", "notes 10, reworded")
     (result,) = sync_project(project, ["app"])
     assert result.ok and result.removals == 1 and result.held == [], result.issues
     assert len(result.warnings) == 1 and result.warnings[0].startswith(f"history of HEAD rewritten: {old[:10]}")
     corpus = project.corpus()
-    assert commits_in(corpus) == set(git(app, "rev-list", "HEAD").split())  # 12, the old tip gone
+    assert commits_in(corpus) == set(git(app, "rev-list", "HEAD").split())
     assert corpus.get(f"app:commit:{old}").deleted
 
-    rewrite(app, keep=4)  # eight of the twelve commits get new SHAs
+    rewrite(app, keep=4)
     (result,) = sync_project(project, ["app"])
     assert result.ok and result.removals == 0 and len(result.warnings) == 1, result.issues
     reason = "would remove 8 of 12 item(s), above max_removal_ratio 0.3"
     assert result.held == [{"scope": "app:commit:", "reason": reason, "count": 8}]
     new = set(git(app, "rev-list", "HEAD").split())
     corpus = project.corpus()
-    assert len(commits_in(corpus)) == 20 and new <= commits_in(corpus)  # the old ones wait for a person
+    assert len(commits_in(corpus)) == 20 and new <= commits_in(corpus)
     assert [(h["scope"], len(h["ids"])) for h in corpus.held("app")] == [("app:commit:", 8)]
-    assert {r.item_id: r.rev for r in corpus.items("app") if ":file:" in r.item_id} == files  # the same trees
+    assert {r.item_id: r.rev for r in corpus.items("app") if ":file:" in r.item_id} == files
 
     assert accept_removals(project, "app") == 8
     corpus = project.corpus()
     assert commits_in(corpus) == new and corpus.held("app") == []
-    assert sync_project(project, ["app"])[0].unchanged  # the cursor names the new tip: nothing to read
+    assert sync_project(project, ["app"])[0].unchanged
 
 
-TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"  # made up: what a token looks like, never one
+TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
 
 
 def github_pull(number: int, updated: str, **extra) -> dict:
@@ -735,7 +719,6 @@ def github_pull(number: int, updated: str, **extra) -> dict:
 
 @pytest.fixture
 def github(monkeypatch):
-    """GitHub stood in for: the pages it answers, and the requests it got as (repo, page)."""
     fake = type("FakeGitHub", (), {})()
     fake.pages, fake.asked = [], []
 
@@ -778,7 +761,7 @@ def test_git_reads_the_pull_requests_of_a_repo_on_github_with_their_body_but_no_
     )
     assert corpus.cursor("app")["pulls"] == {"since": "2026-10-02T00:00:00Z"}
     written = gzip.decompress(Path(result.log).read_bytes()).decode()
-    assert "Free text" not in written and TOKEN not in written  # neither the body nor the token reach the log
+    assert "Free text" not in written and TOKEN not in written
     assert TOKEN not in json.dumps(corpus.cursor("app"))
 
     report = built.build(project)
@@ -811,7 +794,7 @@ def test_git_reads_only_the_pull_requests_updated_since_the_newest_it_saw(tmp_pa
     ]
     (result,) = sync_project(project, ["app"])
     assert result.ok and result.items - result.removals > 0
-    assert github.asked == [("acme/demo-app", 1)]  # page 1 ends below a full page, so page 2 is never asked for
+    assert github.asked == [("acme/demo-app", 1)]
     assert project.corpus().cursor("app")["pulls"] == {"since": "2026-10-03T00:00:00Z"}
     assert {r.item_id for r in project.corpus().items("app") if ":pr:" in r.item_id} == {
         "app:pr:6",
@@ -836,7 +819,7 @@ def test_git_run_stays_ok_when_github_cannot_be_read_and_keeps_its_cursor(tmp_pa
         "pulls not read: GitHub answered HTTP 401 for the pull requests of acme/demo-app"
     ]
     assert project.corpus().cursor("app")["pulls"] == {"since": "2026-10-02T00:00:00Z"}
-    assert not project.corpus().get("app:pr:7").deleted  # a pull request read before stays
+    assert not project.corpus().get("app:pr:7").deleted
 
 
 def history_of(corpus) -> set[str]:
@@ -844,13 +827,11 @@ def history_of(corpus) -> set[str]:
 
 
 def test_a_later_run_reads_on_from_the_commits_and_pull_requests_of_the_runs_before(tmp_path, kg_env, github):
-    """Later runs read only the commits and pull requests since the cursor's (``history_and_pulls``): the records of
-    the runs before stay in the merged state, or the graph would lose them for good."""
     project = make_project(tmp_path, kg_env)
     app = tmp_path / "demo-app"
     github.pages = [[github_pull(7, "2026-10-02T00:00:00Z"), github_pull(6, "2026-10-01T00:00:00Z")]]
     runs = [sync_project(project, ["app"])[0]]
-    github.pages = []  # no pull request updated since
+    github.pages = []
     for version in range(2):
         write(app / "docs/notes.md", f"# Notes\n\nVersion {version} of the notes.\n")
         commit(app, f"notes {version}")
@@ -859,7 +840,7 @@ def test_a_later_run_reads_on_from_the_commits_and_pull_requests_of_the_runs_bef
     first, second, third = (Path(r.log) for r in runs)
     corpus = project.corpus()
     history = history_of(corpus)
-    assert len(history) == 5  # three commits, two pull requests, each read by one run only
+    assert len(history) == 5
     state, cursor = corpus.state_digest(), corpus.cursor("app")
     corpus = project.corpus()
     assert [p.name for p in corpus.log_files()] == [first.name, second.name, third.name]
@@ -877,7 +858,7 @@ def test_a_later_run_reads_on_from_the_commits_and_pull_requests_of_the_runs_bef
     assert list(commits_of(read)) == [head] and listing_of(read, "app:commit:")["complete"] is False
     assert {m["id"] for m in read if m.get("type") == "item" and m["kind"] == "pr"} == {"app:pr:8"}
     corpus = project.corpus()
-    assert history_of(corpus) == history | {f"app:commit:{head}", "app:pr:8"}  # nothing read before was lost
+    assert history_of(corpus) == history | {f"app:commit:{head}", "app:pr:8"}
     report = built.build(project, verify=True, cold=True)
     assert report.ok and report.verify["match"], report.verify
 
@@ -902,11 +883,8 @@ def test_github_token_comes_from_the_source_then_the_environment(monkeypatch):
     monkeypatch.setenv("GITHUB_TOKEN", "from-env")
     assert github_api.token({"GH_TOKEN": "from-source"}) == "from-source"
     assert github_api.token({}) == "from-env"
-    assert github_api.enabled({}) is False  # the suite turns the reading off (tests/conftest.py)
+    assert github_api.enabled({}) is False
     assert github_api.enabled({"EVO_KG_PULLS": "1"}) is True
-
-
-# The plans of the hub, in a harness whose harness.yaml names a hub project
 
 
 HUB_BODY = {"id": "p", "steps": [{"id": 1, "what": "x", "status": "done"}]}
@@ -928,7 +906,7 @@ def hub_reader(answer, calls: list | None = None):
 
 def hub_harness(harness_dir: Path) -> Harness:
     (harness_dir / "harness.yaml").write_text("name: h\nrepos: []\nhub: {project: h}\n")
-    (harness_dir / "plans/active/draft.yaml").write_text("id: draft\nsteps: []\n")  # not on the hub
+    (harness_dir / "plans/active/draft.yaml").write_text("id: draft\nsteps: []\n")
     return Harness(harness_dir, {"name": "h", "hub": {"project": "h"}})
 
 
@@ -958,14 +936,14 @@ def test_harness_connector_reads_the_plans_the_hub_holds_instead_of_their_copies
     cursor = {"plans": {"project": "h", "held": {"p": {"revision": 3}}}}
     reader = hub_reader({"plans": [plan_entry()]}, calls)
     msgs = list(ConnectorRun(ConnectorContext("p", HARNESS, harness, cursor, plans=reader)))
-    assert calls == [("h", {"p": {"revision": 3}})]  # what the run before held, for this project
+    assert calls == [("h", {"p": {"revision": 3}})]
     items = items_by_path(msgs)
-    assert "plans/active/p.yaml" not in items  # the copy on disk is an older revision, in the other area
+    assert "plans/active/p.yaml" not in items
     plan = items["plans/completed/p.yaml"]
     assert plan["kind"] == "plan" and plan["body"]["text"] == HUB_TEXT
-    assert plan["label"] == {"level": "internal", "location": "any", "integrity": "U"}  # kg/1 labels name no project
+    assert plan["label"] == {"level": "internal", "location": "any", "integrity": "U"}
     assert plan["uri"] == "https://hub.test/p/h/plans/p" and plan["rev_time"] == "2026-10-18T15:59:04.611428Z"
-    assert items["plans/active/draft.yaml"]["kind"] == "plan"  # a plan the hub does not hold comes from disk
+    assert items["plans/active/draft.yaml"]["kind"] == "plan"
     state = next(m for m in msgs if m["type"] == "state")
     assert state["cursor"] == {"plans": {"project": "h", "held": {"p": held_of(plan_entry())}}}
     assert msgs[-2] == {"type": "listing", "scope": "harness:file:", "complete": True, "count": len(items)}
@@ -977,20 +955,20 @@ def test_a_copy_of_the_revision_the_cursor_holds_gives_the_same_item_without_the
     entry = plan_entry("active")
     with_hub = list(ConnectorRun(ConnectorContext("p", HARNESS, harness, plans=hub_reader({"plans": [entry]}))))
     cursor = next(m for m in with_hub if m["type"] == "state")["cursor"]
-    (harness_dir / "plans/active/p.yaml").write_text(HUB_TEXT)  # exported since: a later file time changes nothing
+    (harness_dir / "plans/active/p.yaml").write_text(HUB_TEXT)
     for reader in (None, hub_reader(None), hub_reader({"error": "the hub is down"})):
         without = list(ConnectorRun(ConnectorContext("p", HARNESS, harness, cursor, plans=reader)))
         assert items_by_path(without) == items_by_path(with_hub)
-        assert not any(m["type"] == "state" for m in without)  # the cursor stays as the hub left it
+        assert not any(m["type"] == "state" for m in without)
     (harness_dir / "plans/active/p.yaml").write_text(HUB_TEXT.replace("status: done", "status: pending"))
     edited = items_by_path(list(ConnectorRun(ConnectorContext("p", HARNESS, harness, cursor))))
-    assert "label" not in edited["plans/active/p.yaml"]  # no longer the revision held: read as any file
+    assert "label" not in edited["plans/active/p.yaml"]
 
 
 def test_harness_connector_reads_the_copies_without_a_hub_and_warns_when_the_hub_fails(harness_dir):
     harness = hub_harness(harness_dir)
     disk = items_by_path(list(ConnectorRun(ConnectorContext("p", HARNESS, harness))))
-    copy = (harness_dir / "plans/active/p.yaml").read_bytes().decode()  # its lines end in CRLF on Windows
+    copy = (harness_dir / "plans/active/p.yaml").read_bytes().decode()
     assert copy.replace("\r\n", "\n") == "id: p\nsteps: []\n"
     assert disk["plans/active/p.yaml"]["body"]["text"] == copy and "label" not in disk["plans/active/p.yaml"]
 
@@ -1003,6 +981,6 @@ def test_harness_connector_reads_the_copies_without_a_hub_and_warns_when_the_hub
         (warning,) = [m for m in msgs if m["type"] == "log"]
         assert warning["level"] == "warning" and "the plans of hub project h were not read" in warning["message"]
 
-    plain = Harness(harness_dir, {"name": "h"})  # no hub project: the reader is never asked
+    plain = Harness(harness_dir, {"name": "h"})
     reader = hub_reader(lambda project: pytest.fail("asked the hub"))
     assert items_by_path(list(ConnectorRun(ConnectorContext("p", HARNESS, plain, plans=reader)))) == disk

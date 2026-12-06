@@ -14,7 +14,6 @@ const MESSAGE_TOOLS = new Set(["agent_ask", "chat_mention", "agent_forward"]);
 const DATA_SOURCE = "gen_ai.data_source.id";
 const KG_RESULTS = "evo.kg.results";
 
-/** What a span is, for its icon and its words: a run of an agent, a kg query, a message to another agent, else a tool. */
 export function spanKind(span: TraceSpan): "run" | "kg" | "message" | "escalate" | "tool" {
   if (span.name === "invoke_agent") return "run";
   if (span.tool?.startsWith("kg_")) return "kg";
@@ -34,12 +33,6 @@ const BAR_TONE: Record<string, string> = {
 
 type Props = { spans: readonly TraceSpan[]; bars: ReadonlyMap<number, Bar>; chatId: number | null };
 
-/**
- * The waterfall of a trace: its spans in the order of their tree, each under the span that started it, with a bar on
- * the trace's time and what it was: the run of an agent (its node, model, tokens and cost, a link to the run), the
- * message it sent to another agent (a link to it in the chat), the knowledge graph it queried and how many results it
- * read, the tool it called. A span off the design is marked in the warning colour, a refusal says why.
- */
 export function TraceWaterfall({ spans, bars, chatId }: Props) {
   const t = useTranslations("systems.traceView");
   const format = useFormatter();

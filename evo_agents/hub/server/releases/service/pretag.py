@@ -1,31 +1,4 @@
-"""The CI of a release branch before the hub tags it: the schedule's pre-tag workflow (``pretag_workflow``, a workflow
-file such as ci.yml with the trigger workflow_dispatch), which must pass on release/<version> before the hub opens its
-pull request, merges it and tags the merge (``service.land``). A schedule without one lands as before.
-
-``gate`` is what ``service.land.land`` asks first of a release run done with its branch, while its cycle is open. It
-reads and keeps that CI on the run's row of release_runs (ci_*), in the steps the CI of a tag takes
-(``service.watch``, ``evo_agents.hub.release_ci``):
-
-- not dispatched yet: the hub dispatches the workflow on the branch with its GitHub App (``actions.dispatch``, the
-  token of use rerun, actions write) and begins to follow it (pending); an installation without actions write stops
-  the cycle with the problem ``actions_permission`` and tells the owner, GitHub refusing the dispatch (a workflow
-  without workflow_dispatch, or none of that name) stops it too (ci), and GitHub failing counts a try of the landing;
-- dispatched: the run of the workflow for the branch at the commit the run pushed (event workflow_dispatch), its jobs
-  and the logs of those that failed, as for a tag; passed once it completed with success, and the landing goes on in
-  the same pass;
-- failed of the infrastructure alone, run again fewer than INFRA_RERUNS times: its failed jobs run again;
-- failed otherwise: the failures kept; the cycle stops when a test id failed on the run this one fixes too
-  (same_test), else a fix run of the same branch is queued (``service.cycles.queue_run`` with ``fixes``): it starts at
-  the commit the run pushed, keeps the version, commits its fix on top and pushes the same branch, a fast-forward; the
-  run it fixes waits to land no more (``runs_repo.waiting``), and the fix run's own push is dispatched and followed in
-  its turn;
-- no run of the workflow NO_RUN_MINUTES after the dispatch: the hub dispatches it again on the next pass, as a retry of
-  the cycle (``service.cycles.retry``, kind no_run); once those are used up, or for a run going MAX_RUN_HOURS, the
-  cycle stops (timeout); a run that ended cancelled, or red with no job failed, stops it too (ci).
-
-What the owner's continue does then is ``service.cycles.go_on``. The CI of the tag the hub makes after (release.yml,
-the gate of PyPI) is followed as before.
-"""
+"""The pre-tag CI of a release branch, which must pass before the hub lands it."""
 
 from __future__ import annotations
 
@@ -53,7 +26,7 @@ from evo_agents.infra.times import instant
 
 log = logging.getLogger(__name__)
 
-EVENT = "workflow_dispatch"  # the event of the runs the hub dispatches
+EVENT = "workflow_dispatch"
 
 
 async def _event(conn, run_id: int, body: dict) -> None:
@@ -73,7 +46,6 @@ def _run_values(read: Read) -> dict:
 
 
 def passed(read: Read, row: Landing) -> bool:
-    """Whether ``read`` is a run of the workflow that completed with success, past the attempt the hub ran again."""
     run = read.run
     if run is None or not run.completed or run.conclusion != "success":
         return False
@@ -81,7 +53,6 @@ def passed(read: Read, row: Landing) -> bool:
 
 
 def overdue(row: Landing, read: Read, now: datetime) -> str | None:
-    """Why the CI of ``row``'s branch is overdue now, or None."""
     since = row.ci_since or now
     run = read.run
     if run is None:
@@ -102,7 +73,6 @@ def overdue(row: Landing, read: Read, now: datetime) -> str | None:
 
 
 async def _stop(engine: AsyncEngine, row: Landing, reason: str, cause: str, **values) -> str:
-    """Keep ``values`` on ``row`` and stop its cycle of ``cause``, while it is open; stopped, or waiting."""
     async with engine.begin() as conn:
         if await cycles_repo.lock_state(conn, row.cycle_id) != "open":
             return "waiting"
@@ -114,7 +84,6 @@ async def _stop(engine: AsyncEngine, row: Landing, reason: str, cause: str, **va
 
 
 async def _no_actions(engine: AsyncEngine, row: Landing, problem: str) -> str:
-    """Stop the cycle of ``row``: the installation grants no actions write, so the hub cannot dispatch its CI."""
     async with engine.begin() as conn:
         if await cycles_repo.lock_state(conn, row.cycle_id) == "open":
             await notify_release(
@@ -131,8 +100,6 @@ async def _no_actions(engine: AsyncEngine, row: Landing, problem: str) -> str:
 
 
 async def _dispatch(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], row: Landing) -> str:
-    """Dispatch the pre-tag workflow on ``row``'s branch and begin to follow it; GitHubUnavailable goes up, a try of
-    the landing."""
     try:
         await dispatch(app, *where, row.pretag_workflow or "", row.branch)
     except NoActions as exc:
@@ -163,8 +130,6 @@ async def _dispatch(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str],
 
 
 async def _rerun(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], row: Landing, read: Read) -> str | None:
-    """Run the failed jobs of the branch's run again, for a failure of the infrastructure alone; None when GitHub
-    refused, and the failure goes on as any other."""
     run = read.run
     assert run is not None
     try:
@@ -191,8 +156,6 @@ async def _rerun(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], ro
 
 
 async def _fix(engine: AsyncEngine, row: Landing) -> str:
-    """What the red CI of ``row``'s branch (its failures kept) leads to: a stop for a test that failed on the run it
-    fixes too, else a fix run of the branch; waiting while another release run of the project is active."""
     async with engine.begin() as conn:
         if await cycles_repo.lock_state(conn, row.cycle_id) != "open":
             return "waiting"
@@ -215,7 +178,6 @@ async def _fix(engine: AsyncEngine, row: Landing) -> str:
 
 
 async def _red(engine: AsyncEngine, row: Landing, read: Read) -> str:
-    """Keep the failed CI of ``row``'s branch, then stop on a run with no failed job, else ``_fix``."""
     run = read.run
     assert run is not None
     values = {"ci_state": "failed", "ci_failures": read.failures, "ci_problem": None, **_run_values(read)}
@@ -233,8 +195,6 @@ async def _red(engine: AsyncEngine, row: Landing, read: Read) -> str:
 
 
 async def _following(engine: AsyncEngine, row: Landing, read: Read, now: datetime) -> str:
-    """No verdict yet: keep where the CI stands (or why it is unread, telling the owner once of an installation that
-    grants no actions), and once it is overdue dispatch it again while the cycle has a retry left, else stop the cycle."""
     if read.problem:
         values: dict = {"ci_problem": releases.clip_reason(read.problem)}
         first = read.blocked and not (row.ci_problem or "").startswith(release_ci.ACTIONS_PERMISSION)
@@ -271,15 +231,13 @@ async def _following(engine: AsyncEngine, row: Landing, read: Read, now: datetim
 async def gate(
     engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], row: Landing, *, now: datetime | None = None
 ) -> str | None:
-    """Whether release run ``row`` may land now (see the module): None once the pre-tag workflow passed on its branch,
-    or when its schedule has none; else what this pass did: dispatched, waiting, rerun, fix, retried or stopped."""
     if not row.pretag_workflow or row.ci_state == "passed":
         return None
-    if row.ci_state == "failed":  # its fix not queued yet: another release run was active
+    if row.ci_state == "failed":
         return await _fix(engine, row)
     if row.ci_state is None:
         return await _dispatch(engine, app, where, row)
-    if row.ci_state not in release_ci.WATCHED:  # timeout: the cycle stopped, and its owner's continue moves it
+    if row.ci_state not in release_ci.WATCHED:
         return "waiting"
     read = await read_ci(
         app,

@@ -1,9 +1,3 @@
-"""The causes of a failure that is the remote's or the model's (step 4 of plan runs-survive-bad-machines): git's line of
-a remote it could not reach names its host and kind (``evo_agents.hub.runs.remote_failures``), the worker reports it as
-``remote_unavailable`` with ``remote <host> unavailable (<kind>)`` in the error, an older cause of the same line is read
-again, a refusal of the model is ``model_refusal`` and never rerun on the same model, and a probe of a remote says
-whether it answered."""
-
 import asyncio
 import subprocess
 from types import SimpleNamespace
@@ -50,7 +44,7 @@ def test_a_line_of_a_remote_that_could_not_be_reached_names_its_host_and_kind(li
     [
         "fatal: Authentication failed for 'https://git.northwind.test/lumen/lumen-api.git/'",
         "fatal: couldn't find remote ref feat/queue",
-        "SSL certificate problem: certificate has expired",  # names no host
+        "SSL certificate problem: certificate has expired",
         "",
     ],
 )

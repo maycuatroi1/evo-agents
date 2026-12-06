@@ -1,7 +1,4 @@
-"""The rows of the entity map runs (``kg_entity_map_runs``) and what asks for one after a build: the database half of
-``evo_agents.hub.kg.runs.entity_map``, kept outside the server package because ``evo_agents.hub.kg.build.build`` calls
-``on_build`` as it records a build. A failure here never fails the build: ``on_build`` runs in a savepoint and logs
-what it could not do."""
+"""The rows of the entity map runs and what asks for one after a build: the database half of ``runs.entity_map``."""
 
 from __future__ import annotations
 
@@ -19,11 +16,7 @@ from evo_agents.hub.tables.areas.kg import ENTITY_MAP_ACTIVE
 
 
 class EntityMapStore(RunStore):
-    """The entity map runs, with the snapshot each took of the items and the maps each posted."""
-
     async def last_revs(self, conn: AsyncConnection, project_id: int) -> dict | None:
-        """The snapshot of the newest ended run of the project that posted a map (what ``changed`` compares with);
-        None when no run did."""
         t = self.table
         found = await conn.scalar(
             select(t.c.revs)
@@ -34,7 +27,6 @@ class EntityMapStore(RunStore):
         return found if isinstance(found, dict) else None
 
     async def posted(self, conn: AsyncConnection, run_id: int) -> int | None:
-        """Count one map posted by review run ``run_id`` on its entity map run; that run's id, None when it is none's."""
         t = self.table
         return await conn.scalar(
             update(t)
@@ -48,9 +40,6 @@ STORE = EntityMapStore(tables.kg_entity_map_runs, ENTITY_MAP_ACTIVE)
 
 
 class EntityMap(KgRun):
-    """A build asks for an entity map run when ``model.wants_run`` says so: the first build under strategy
-    entity-graph-agent, or a map whose citations went stale or whose citable items went uncited."""
-
     store = STORE
     queued = "kg entity map run queued"
     log = logging.getLogger(__name__)

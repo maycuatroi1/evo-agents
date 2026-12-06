@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -130,14 +129,12 @@ describe("SecretDialog", () => {
     renderVi(<Harness onSaved={saved} taken={["gitlab-docs"]} />);
 
     const dialog = screen.getByRole("dialog", { name: "Thêm secret" });
-    // Writable projects only; the visitor's own workers that are not revoked only.
     const projects = await within(dialog).findByTestId("secret-projects");
     await waitFor(() => expect(within(projects).getAllByRole("checkbox")).toHaveLength(2));
     expect(within(projects).getAllByRole("checkbox").map((box) => (box as HTMLInputElement).value)).toEqual(["demo", "ops"]);
     const workers = within(dialog).getByTestId("secret-workers");
     await waitFor(() => expect(within(workers).getAllByRole("checkbox").map((box) => (box as HTMLInputElement).value)).toEqual(["mac-mini"]));
 
-    // The value field is a password field the browser never submits by itself.
     expect(valueField()).toHaveAttribute("type", "password");
     expect(valueField()).not.toHaveAttribute("name");
     expect(valueField()).toHaveValue("");
@@ -154,7 +151,7 @@ describe("SecretDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Thêm secret" }));
     expect(screen.getByText(/Bạn đã có secret tên này/)).toBeInTheDocument();
     expect(screen.getByText(/Biến này điều khiển shell/)).toBeInTheDocument();
-    expect(api.seen.some((request) => request.method === "PUT")).toBe(false); // nothing sent while the form is wrong
+    expect(api.seen.some((request) => request.method === "PUT")).toBe(false);
 
     await user.clear(screen.getByLabelText("Tên"));
     await user.type(screen.getByLabelText("Tên"), "claude-oauth");
@@ -197,7 +194,7 @@ describe("SecretDialog", () => {
     renderVi(<Harness secret={SECRET} onSaved={vi.fn()} />);
 
     const dialog = screen.getByRole("dialog", { name: "Thay secret gitlab-docs" });
-    expect(within(dialog).queryByLabelText("Tên")).toBeNull(); // a replace keeps its name
+    expect(within(dialog).queryByLabelText("Tên")).toBeNull();
     expect(within(dialog).getByRole("radio", { name: /Credential git/ })).toBeChecked();
     expect(within(dialog).getByLabelText("Tiền tố URL")).toHaveValue("https://gitlab.example.org/group");
     expect(within(dialog).getByLabelText("Username")).toHaveValue("oauth2");

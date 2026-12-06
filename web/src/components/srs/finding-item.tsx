@@ -17,10 +17,6 @@ import { documentHref, itemHref } from "./links";
 
 const LINK = "inline-flex items-center gap-1.5 text-[13px] text-brand underline-offset-4 hover:text-brand-hover hover:underline";
 
-/**
- * A finding's chat link: the settle chat's first message while it is open, the message that settled it after. A path
- * of the hub's web opens in place; an http(s) URL in a new tab, without an opener or a referrer.
- */
 export function ChatLink({ link, label, testId }: { link: string | null; label: string; testId?: string }) {
   const t = useTranslations("srs.findings");
   const target = chatTarget(link);
@@ -43,7 +39,6 @@ export function ChatLink({ link, label, testId }: { link: string | null; label: 
   );
 }
 
-/** One source of a finding: an item's code (linking to that item where the reader sees its document), a node of the knowledge graph, a file or a later version, with the note it carries. */
 function Source({ project, slug, source }: { project: string; slug: string; source: SrsFindingSource }) {
   const t = useTranslations("srs.findings.sourceKind");
   const { kind, ref } = source;
@@ -67,7 +62,6 @@ function Source({ project, slug, source }: { project: string; slug: string; sour
   );
 }
 
-/** The sources of a finding, one per line: what shows the conflict, or what settled it. */
 export function Sources({ project, slug, sources }: { project: string; slug: string; sources: SrsFindingSource[] }) {
   return (
     <ul className="flex min-w-0 flex-col gap-1" role="list">
@@ -78,7 +72,6 @@ export function Sources({ project, slug, sources }: { project: string; slug: str
   );
 }
 
-/** How a settled finding was settled: by whom (a member, the knowledge graph, @ba's waiver), when, its words and the message that settled it. */
 function Settlement({ project, slug, finding }: { project: string; slug: string; finding: SrsFinding }) {
   const t = useTranslations("srs.findings");
   const settler = settlerOf(finding);
@@ -113,10 +106,6 @@ function Settlement({ project, slug, finding }: { project: string; slug: string;
   );
 }
 
-/**
- * A finding as the Findings card lists it: its level, kind and state, its number and the version it was found on, its
- * summary, the item it is about and the sources that show it; once settled, how; while open, its settle chat.
- */
 export function FindingItem({ project, slug, finding }: { project: string; slug: string; finding: SrsFinding }) {
   const t = useTranslations("srs.findings");
   const about = finding.item_code ?? finding.item;

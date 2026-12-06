@@ -1,36 +1,4 @@
-"""Where the tag nightly points, and the update of an install to it.
-
-The lookup asks ``git ls-remote`` of the repository (no API quota), then the GitHub API when git fails.
-
-``uv tool install --force`` does not go over an install the same way in every uv release. uv 0.6.13 (checked
-2026-10-19 on a Mac) replaces the changed packages of an environment made from the same interpreter in place, file by
-file, and a build that fails over it leaves the install as it was; asked for another interpreter it deletes the
-environment first, and a build that then fails leaves nothing, not even the command. It also puts in place, without a
-word, an install whose code does not import. uv 0.12.24 (evo-worker-01, 2026-10-19) deletes the environment and builds
-it again on every such install, with the same interpreter and the same commit. Hence the update, which leans on
-neither:
-
-1. ``uv tool install`` of ``evo-ak[<extras>] @ git+<repo>@nightly`` (the receipt's extras and ``worker``) into a
-   staging directory, then the staged install started (``python -c 'import evo_agents.worker.daemon.core'`` and
-   ``evo-agents --version``) and its commit read. A failure there leaves the install untouched.
-2. A copy of the install and its commands (``backup``). When it cannot be made, the update stops there.
-3. The same install over the install, with ``--python`` its own interpreter and ``--reinstall-package``/
-   ``--refresh-package`` so a tag that moved is read again. The install is then started and its commit checked
-   against the staged one (or nightly read again, when the tag moved between the two).
-4. When that fails, the copy goes back in place of whatever uv left, and is started again. Only when the copy cannot
-   be put back is the old version installed again from its source: ``@<commit>`` for an install from git,
-   ``==<version>`` for one from PyPI. When that fails too, the copy, if whole, is kept for a person.
-
-uv runs with a cache of the updates' own (``UV_CACHE_DIR``), and whatever an update ends in, that cache then drops what
-it holds of evo-ak: ``uv cache clean evo-ak`` the wheel built of each commit, and the ``git-v*`` buckets the checkout of
-each commit, which no uv command but a whole ``uv cache clean`` removes. The dependencies stay for the next update. In
-the user's cache these piled up at every move of nightly, about 100 MB a commit: in two weeks they took 27 GB of a
-worker's disk, which filled, and its updates failed (2026-11-04). ``uv cache clean evo-ak`` is not for the user's
-cache, where it would drop the ``evo-ak==X`` that plugins of 0.56.2 and before start with ``uvx --offline`` (later ones
-run ``evo-agents`` from the PATH).
-
-The daemons of the install claim nothing meanwhile (``peers``), so no run's code changes under it.
-"""
+"""Where the tag nightly points, and the update of an install to it (see docs/workers.md)."""
 
 from __future__ import annotations
 
@@ -58,24 +26,22 @@ from evo_agents.worker.selfupdate.install import (
 )
 
 LOOKUP_TIMEOUT = 30.0
-INSTALL_TIMEOUT = 1200.0  # one uv tool install, from git, with its dependencies
+INSTALL_TIMEOUT = 1200.0
 PROBE_TIMEOUT = 120.0
-CLEAN_TIMEOUT = 300.0  # uv cache clean of the updates' cache
+CLEAN_TIMEOUT = 300.0
 API_URL = "https://api.github.com/repos/maycuatroi1/evo-agents/git/ref/tags/" + TAG
 PROBE = "import evo_agents.cli, evo_agents.worker.daemon.core"
-TAIL = 600  # characters of a command's output an error keeps
-DROPPED = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")  # of the daemon's environment, for uv and the probes
+TAIL = 600
+DROPPED = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")
 
 
 @dataclass(frozen=True)
 class Done:
-    code: int | None  # None: it did not start, or did not finish in time
+    code: int | None
     output: str
 
 
 async def run_command(argv: list[str], *, env: Mapping[str, str] | None, timeout: float) -> Done:
-    """Run ``argv`` with stdout and stderr together, in a session of its own (an install goes on when launchd stops
-    the daemon), and kill it after ``timeout`` seconds."""
     try:
         proc = await asyncio.create_subprocess_exec(
             *argv,
@@ -102,11 +68,7 @@ def tail(text: str) -> str:
     return text if len(text) <= TAIL else "..." + text[-TAIL:]
 
 
-# Where nightly points
-
-
 def parse_ls_remote(output: str) -> str | None:
-    """The commit of the tag in ``git ls-remote`` lines: the peeled ``^{}`` line of an annotated tag first."""
     found = {}
     for line in output.splitlines():
         sha, _, ref = line.strip().partition("\t")
@@ -132,7 +94,6 @@ def api_commit(fetch: Callable[[str], dict] = fetch_json) -> str:
 
 
 async def nightly_commit(env: Mapping[str, str], *, runner=run_command, fetch=fetch_json) -> str:
-    """The commit the tag nightly points to; LookupError says why it could not be read."""
     errors = []
     git = shutil.which("git", path=env.get("PATH"))
     if git:
@@ -152,15 +113,12 @@ async def nightly_commit(env: Mapping[str, str], *, runner=run_command, fetch=fe
     raise LookupError(f"cannot read where {TAG} points: {'; '.join(errors)}")
 
 
-# The update
-
-
 @dataclass(frozen=True)
 class Outcome:
     ok: bool
-    commit: str | None = None  # the commit installed, when ok
-    error: str | None = None  # what failed, when not
-    broken: bool = False  # the install may not start: putting the old one back failed too
+    commit: str | None = None
+    error: str | None = None
+    broken: bool = False
 
 
 class Installer:
@@ -191,7 +149,6 @@ class Installer:
         return f"{PACKAGE}{self.install.requirement_extras} @ git+{REPO_URL}@{revision}"
 
     def previous(self) -> str | None:
-        """The requirement that puts the install back as it was."""
         if self.install.from_git and self.install.commit:
             return self.requirement(self.install.commit)
         if self.install.from_pypi and self.install.version:
@@ -208,7 +165,6 @@ class Installer:
         return {"UV_CACHE_DIR": str(self.cache_dir), "NO_COLOR": "1"}
 
     async def _trim_cache(self) -> None:
-        """Drop the builds and checkouts of evo-ak from the updates' cache; a failure leaves them for the next update."""
         if not self.cache_dir.is_dir():
             return
         argv = [self.uv, "cache", "clean", "--no-progress", PACKAGE]
@@ -217,7 +173,6 @@ class Installer:
             await asyncio.to_thread(shutil.rmtree, bucket, ignore_errors=True)
 
     async def check(self, prefix: Path, entrypoint: Path) -> tuple[str | None, Identity]:
-        """Whether the install at ``prefix`` starts: what failed (None when it did), and what it holds."""
         python = prefix / "bin" / "python"
         for argv in ([str(python), "-c", PROBE], [str(entrypoint), "--version"]):
             done = await self.runner(argv, env=self.env, timeout=self.probe_timeout)
@@ -227,7 +182,6 @@ class Installer:
         return None, read_identity(prefix)
 
     async def _stage(self) -> tuple[str | None, str | None]:
-        """Install nightly into the staging directory and start it: what failed, and the commit staged."""
         shutil.rmtree(self.staging, ignore_errors=True)
         try:
             tools, bin_dir = self.staging / "tools", self.staging / "bin"
@@ -244,7 +198,6 @@ class Installer:
             shutil.rmtree(self.staging, ignore_errors=True)
 
     async def update(self, latest: Callable[[], Awaitable[str]]) -> Outcome:
-        """Update the install to nightly; ``latest`` reads where nightly points again, for a tag that moved."""
         if backup.kept(self.backup_dir) is not None:
             why = f"the copy of the install that an earlier update could not put back is kept at {self.backup_dir}"
             return Outcome(False, error=f"{why}; it waits for a person to put it back or remove it", broken=True)
@@ -275,7 +228,6 @@ class Installer:
             await asyncio.to_thread(backup.drop, self.backup_dir)
 
     async def _over(self, staged: str, latest: Callable[[], Awaitable[str]]) -> tuple[str | None, str | None]:
-        """Install nightly over the install and start it: what failed (None when it worked), and its commit."""
         install = self.install
         done = await self._uv_install(install.prefix.parent, install.entrypoint.parent, self.requirement())
         if done.code != 0:
@@ -295,7 +247,6 @@ class Installer:
         return version_of(found) == self.install.version and found.commit == self.install.commit
 
     async def _put_back(self, why: str) -> Outcome:
-        """The update over the install failed: put the copy back, else install the old version again."""
         install = self.install
         try:
             await asyncio.to_thread(backup.restore, self.backup_dir, install.prefix)

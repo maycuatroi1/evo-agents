@@ -1,18 +1,5 @@
-"""The job curator.replay_suite: each project's suite of replay tasks, made from its own history
-(``evo_agents.hub.curator.replay``).
-
-Every hour it reads the plans of each project that has a charter, and adds a row of replay_tasks for each step that
-gives a task (``replay.task_of``) and has none yet: a step done, with a verify of one line and a repo, whose evidence
-names the commits it made. A step whose evidence names none takes the commits the runs of it reported: a run of that one
-step that ended done, or a step report of a plan run (``step_report`` of its events, while they are kept). A task once
-in the suite is never changed by the job, nor dropped when its plan changes or goes, so the split of the suite holds:
-new tasks are only ever added, each with the split its plan and step give under the hub's session secret
-(``replay.split_of``), and the plan's label then. At most MAX_NEW_TASKS are added to a project in one pass; the next
-pass adds the rest. A hub without EVO_HUB_SESSION_SECRET adds none, since a split without the secret could be
-computed from the code.
-
-It lives outside ``evo_agents.hub.server``, so ``hub worker`` runs it without importing the server.
-"""
+"""The job curator.replay_suite: adds to each project's suite of replay tasks from its own plans, never changing
+one; outside ``evo_agents.hub.server`` so ``hub worker`` runs it without importing the server."""
 
 from __future__ import annotations
 
@@ -30,7 +17,7 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-MAX_NEW_TASKS = 500  # tasks one pass adds to one project
+MAX_NEW_TASKS = 500
 
 
 def _projects():
@@ -45,8 +32,6 @@ async def _known(conn: AsyncConnection, project_id: int) -> set[tuple[str, str]]
 
 
 async def run_commits(conn: AsyncConnection, project_id: int) -> dict[tuple[str, str], list[str]]:
-    """The commits the runs of each step of the project's plans reported, oldest run first: a run of one step that
-    ended done with a commit, then the step reports of plan runs that say done with one."""
     r, e = tables.runs, tables.run_events
     found: dict[tuple[str, str], list[str]] = defaultdict(list)
     steps = (
@@ -82,8 +67,6 @@ async def run_commits(conn: AsyncConnection, project_id: int) -> dict[tuple[str,
 
 
 def new_tasks(plans: Iterable, known: set[tuple[str, str]], commits: dict, secret: str) -> list[dict]:
-    """The tasks of ``plans`` (rows of plan_id, body and label) that ``known`` does not have yet, in plan order, split
-    under ``secret``."""
     found = []
     for plan in plans:
         steps = plan.body.get("steps") if isinstance(plan.body, dict) else None
@@ -98,8 +81,6 @@ def new_tasks(plans: Iterable, known: set[tuple[str, str]], commits: dict, secre
 
 
 async def build_suite(conn: AsyncConnection, project_id: int, secret: str) -> int:
-    """Add the new tasks of project ``project_id`` to its suite, split under ``secret``, at most MAX_NEW_TASKS; how
-    many were added."""
     pl = tables.plans
     plans = (
         await conn.execute(
@@ -121,9 +102,6 @@ async def build_suite(conn: AsyncConnection, project_id: int, secret: str) -> in
 
 
 async def build_suites(engine: AsyncEngine, secret: str | None) -> dict:
-    """One pass of curator.replay_suite over each project that has a charter, each in a transaction of its own, its
-    tasks split under ``secret`` (the hub's session secret); how many projects it read and how many tasks it added.
-    Without the secret it reads none."""
     if not secret:
         log.warning("replay suites not built: EVO_HUB_SESSION_SECRET keys their split and is not set")
         return {"projects": 0, "added": 0, "failed": 0}

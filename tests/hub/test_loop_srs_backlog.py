@@ -1,16 +1,3 @@
-"""The goal that aims at an SRS document, its ledger of what is delivered and its backlog, as criterion a2 of plan
-srs-backlog-loop names it (``evo_agents.hub.srs.backlog``, ``evo_agents.hub.server.loop.backlog`` and ``.delivery``,
-``evo-agents hub goal set --srs-document``).
-
-A goal names a document of the project and may limit itself to a heading of it; its backlog is the document's approved
-use cases (those of the approved version, and those a review approved in a version still in review) minus those the
-ledger says delivered, delivering or unknown. It is in groups: by the claim field of the use case, else by its direct
-parent heading, else one each; a group of more than 15 splits by heading. The metric ``srs.backlog.open`` is the size of
-the backlog, computed by the hub from the goal: no key of the registry of signals, no signal pushed. A goal with no
-SRS document is as before. The pure rules and the command line run without Postgres; the rest needs EVO_HUB_TEST_DSN.
-The sample is ``tests/hub/fixtures/srs/demo-shop-srs.md``.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -31,9 +18,6 @@ METRIC = {"key": srs_backlog.BACKLOG_METRIC, "aggregate": "last", "comparator": 
 
 def case(ref: str, claim: str | None = None, *headings: str) -> UseCase:
     return UseCase(ref, ref.title(), claim, headings[-1] if headings else None, headings)
-
-
-# The rules
 
 
 def test_the_backlog_leaves_out_what_the_ledger_delivered_delivers_or_does_not_know():
@@ -101,9 +85,6 @@ def test_a_plan_names_a_use_case_as_a_whole_word_outside_its_non_goals_and_holds
     assert srs_backlog.held(found, {}) == (found, [])
 
 
-# The command line
-
-
 def test_goal_set_takes_the_srs_document_and_its_heading_and_clears_them_together():
     def change(**given) -> goal_cli.GoalChange:
         names = [*goal_cli.GIVEN_FIELDS, *goal_cli.METRIC_OPTIONS, "if_revision", "note", "status"]
@@ -130,8 +111,6 @@ def test_goal_set_takes_the_srs_document_and_its_heading_and_clears_them_togethe
     flags = {flag for option in printed for flag in option["flags"]}
     assert {"--srs-document", "--no-srs-document", "--srs-heading", "--no-srs-heading"} <= flags
 
-
-# The Loop's rule (plan srs-backlog-loop, criterion a3): one build for each group, a round for each build of a group
 
 NOW = datetime(2026, 10, 28, 9, 0, tzinfo=UTC)
 GROUPS = tuple(
@@ -176,8 +155,6 @@ def test_no_build_is_made_for_a_goal_without_a_confirmed_backlog_a_paused_goal_o
     assert srs_rules.srs_builds(srs_view(goals={1: plain})) == []
 
 
-# On the hub
-
 if pg.DSN:
     from sqlalchemy import select
 
@@ -201,11 +178,10 @@ if pg.DSN:
     GOALS = f"/v1/projects/{PROJECT}/goals"
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
-CASES = ["UC ORD-1", "UC ORD-2", "UC RET-1"]  # of the sample, in the order of the document
+CASES = ["UC ORD-1", "UC ORD-2", "UC RET-1"]
 
 
 def run(client, fn, *args, **kwargs):
-    """``fn(conn, *args, **kwargs)`` on the hub's engine, in a transaction."""
 
     async def go():
         async with client.app.state.engine.begin() as conn:
@@ -220,7 +196,6 @@ def goal(client, hub, **fields):
 
 
 def ids(db) -> tuple[int, int, int]:
-    """(project, document, goal) ids."""
     project = sql(db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
     document = sql(db, select(tables.srs.documents.c.id).where(tables.srs.documents.c.slug == "demo-shop"))[0][0]
     return project, document, sql(db, select(tables.goals.c.id))[0][0]

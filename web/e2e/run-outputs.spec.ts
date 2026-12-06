@@ -26,16 +26,6 @@ import {
 import { expandInbox } from "./support/inbox";
 import { toast } from "./support/toast";
 
-/**
- * The files a run's agent made, on the web (plan run-outputs, criteria a3 to a7): the spec is the machine, sending a
- * run's outputs through the hub's routes as a worker's daemon and a local session's hooks do (e2e/support/outputs.ts),
- * with the tool calls they came from in the run's log. The run page lists them in its Outputs tab and under their calls
- * in the Trace, and its viewer shows each kind: an image zoomed and moved through with the keys, a video that seeks, a
- * PDF, text, Markdown, JSON, CSV and code, an HTML page in a sandbox that reaches neither the hub nor the cookies, and
- * a download for the rest. The run's dispatcher and the project's admins delete one; other readers do not, and people
- * without the run get no bytes. A question, a notice and a chat message carry their files the same way. At 375 and
- * 1440 px, light and dark, axe finds nothing serious and the page never scrolls sideways.
- */
 test.skip(isDeployed, "runs a fake worker against the local stack");
 
 const main = (page: Page) => page.locator("#main");
@@ -46,7 +36,6 @@ const READ = "read-home";
 const SEND = "send-report";
 const HOME: OutputFile = { name: "home.png", media_type: "image/png", data: pageShot(1280, 800, [17, 113, 61]), source: "tool", tool_call_id: READ };
 
-/** A run of step 2 that `me` dispatched, taken by their worker, with the agent started. */
 async function runningRun(me: Member) {
   const project = me.projects[0];
   await seedRunPlan(me, project);
@@ -57,7 +46,6 @@ async function runningRun(me: Member) {
   return { project, live, run };
 }
 
-/** The agent reads a screenshot (its image taken out as a tool output) and sends a report with `worker output`. */
 function calls(): WorkerEvent[] {
   return [
     { kind: "tool_call", body: { toolCallId: READ, title: "Read", kind: "read", rawInput: { file_path: "/tmp/shots/home.png" }, status: "in_progress" } },
@@ -67,10 +55,6 @@ function calls(): WorkerEvent[] {
   ];
 }
 
-/**
- * A run with a file of each kind, eleven in all: the screenshot under its Read call and the report under its `worker
- * output` call, recorded first, then the nine others, as a run's output folder sends them.
- */
 async function runWithFiles(me: Member) {
   const setup = await runningRun(me);
   await sendEvents(setup.live, setup.run.id, calls());
@@ -100,8 +84,6 @@ async function noSidewaysScroll(page: Page) {
 }
 
 test("a run's files show in its Outputs tab and under their calls in the Trace, and each opens in the viewer as its kind", async ({ page, member }) => {
-  // What the page's own policy refuses (a frame, an image, a video of the hub's origin); the probe page's refusals of its
-  // own calls, under the sandbox the hub serves it with, are the point and are checked below.
   const refused: string[] = [];
   page.on("console", (message) => {
     const own = !message.location().url.includes("/outputs/") && !message.text().includes("connect-src 'none'");
@@ -112,18 +94,15 @@ test("a run's files show in its Outputs tab and under their calls in the Trace, 
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, runPath(project, run.id));
 
-  // The Trace: the screenshot under its Read call, the report under the call that sent it, the rest under the hub's line.
   const trace = main(page).getByTestId("trace");
   await expect(trace.getByTestId("trace-group").filter({ hasText: "Explored" }).getByTestId("trace-group-files").getByTestId("output-chip")).toHaveAccessibleName(/^Open home\.png, Image/);
   const hub = trace.getByTestId("trace-group").filter({ has: page.getByTestId("trace-group-files").filter({ hasText: "report.md" }) });
   await expect(hub).toHaveCount(1);
   await hub.getByTestId("trace-group-toggle").click();
-  await expect(hub.getByTestId("trace-tool-arg")).toHaveText("report.md"); // the file it sent, not the command's path
-  // The hub's line of the first two is left out, as their calls show them; that of the nine others shows them.
+  await expect(hub.getByTestId("trace-tool-arg")).toHaveText("report.md");
   await expect(trace.getByTestId("trace-recorded-files").getByTestId("output-chip").or(trace.getByTestId("output-strip-more"))).toHaveCount(9);
   await expect(trace).not.toContainText("2 output(s) recorded");
 
-  // The Outputs tab: its count, every file newest first, chips by source.
   await expect(main(page).getByTestId("run-tab-outputs-count")).toHaveText("11");
   await main(page).getByTestId("run-tab-outputs").click();
   await expect(page).toHaveURL(/\?view=outputs$/);
@@ -136,7 +115,6 @@ test("a run's files show in its Outputs tab and under their calls in the Trace, 
   await expect(main(page).getByTestId("output-tile")).toHaveText([/home\.png/]);
   await facets.getByRole("button", { name: /^All/ }).click();
 
-  // An image: drawn from the hub's own origin, zoomed with the buttons and the keys, the arrows move on.
   let viewer = await openTile(page, "home.png");
   await expect(viewer.getByTestId("output-viewer-meta")).toContainText("From a tool's result");
   await expect.poll(() => viewer.getByTestId("output-image").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1280);
@@ -148,13 +126,12 @@ test("a run's files show in its Outputs tab and under their calls in the Trace, 
   await expect(viewer.getByTestId("output-viewer-name")).toHaveText("report.md");
   await page.keyboard.press("ArrowRight");
   await expect(viewer.getByTestId("output-viewer-name")).toHaveText("home.png");
-  await page.keyboard.press("ArrowRight"); // the oldest wraps round to the newest
+  await page.keyboard.press("ArrowRight");
   await expect(viewer.getByTestId("output-viewer-name")).toHaveText("bundle.zip");
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
   await expect(tile(page, "home.png")).toBeFocused();
 
-  // A video, which seeks: the hub answers byte ranges.
   viewer = await openTile(page, "checkout.webm");
   await expect(viewer.getByTestId("output-viewer-caption")).toHaveText("The checkout, recorded with the fix");
   const video = viewer.getByTestId("output-video");
@@ -169,7 +146,6 @@ test("a run's files show in its Outputs tab and under their calls in the Trace, 
   expect(seeked).toBeGreaterThan(1.5);
   await page.keyboard.press("Escape");
 
-  // Audio, a PDF in a frame (the hub serves it inline, its CSP lets only the hub's pages frame it).
   viewer = await openTile(page, "chime.wav");
   await expect(viewer.getByTestId("output-audio")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -183,7 +159,6 @@ test("a run's files show in its Outputs tab and under their calls in the Trace, 
   await expect(viewer.getByTestId("output-pdf-tab")).toHaveAttribute("target", "_blank");
   await page.keyboard.press("Escape");
 
-  // Text of every kind, read from the hub as text/plain and drawn as what it holds.
   viewer = await openTile(page, "report.md");
   await expect(viewer.getByRole("heading", { name: "Checkout findings" })).toBeVisible();
   await expect(viewer.getByTestId("output-viewer-caption")).toHaveText("What the checkout does now");
@@ -198,7 +173,6 @@ test("a run's files show in its Outputs tab and under their calls in the Trace, 
   await expect(viewer.getByTestId("output-pre")).toContainText("def total(items):");
   await page.keyboard.press("Escape");
 
-  // HTML runs in a sandbox: its script reads no cookie and reaches no route of the hub.
   viewer = await openTile(page, "probe.html");
   await expect(viewer.getByTestId("output-html")).toHaveAttribute("sandbox", "allow-scripts");
   const frame = page.frameLocator('[data-testid="output-html"]');
@@ -207,7 +181,6 @@ test("a run's files show in its Outputs tab and under their calls in the Trace, 
   await expect(frame.locator("#api")).toHaveText("api blocked");
   await page.keyboard.press("Escape");
 
-  // Anything else is a download, under its own name.
   viewer = await openTile(page, "bundle.zip");
   const link = viewer.getByTestId("output-no-preview").getByRole("link");
   const href = await link.getAttribute("href");
@@ -216,7 +189,6 @@ test("a run's files show in its Outputs tab and under their calls in the Trace, 
   expect(download.headers()["content-disposition"]).toContain('attachment; filename="bundle.zip"');
   await page.keyboard.press("Escape");
 
-  // Show in trace: the Trace tab, the screenshot's call open and focused.
   viewer = await openTile(page, "home.png");
   await viewer.getByTestId("output-show-in-trace").click();
   await expect(viewerOf(page)).toHaveCount(0);
@@ -235,7 +207,6 @@ test("the owner deletes a file, which leaves the tab, the trace and the hub", as
   await expect(confirm).toContainText("Delete bundle.zip?");
   await confirm.getByRole("button", { name: "Delete file" }).click();
   await expect(toast(page, "Deleted bundle.zip")).toBeVisible();
-  // The viewer goes on to the file beside it.
   await expect(viewer.getByTestId("output-viewer-name")).not.toHaveText("bundle.zip");
   await page.keyboard.press("Escape");
   await expect(main(page).getByTestId("output-tile")).toHaveCount(10);
@@ -294,7 +265,7 @@ test("on a phone the run page previews its files, opens them on the session's sc
   await expect(main(page).getByTestId("output-tile")).toHaveCount(11);
   const viewer = await openTile(page, "home.png");
   const box = (await viewer.getByTestId("output-viewer-body").boundingBox())!;
-  expect(box.width).toBe(375); // the viewer is the phone's whole width
+  expect(box.width).toBe(375);
   const image = viewer.getByTestId("output-image-box");
   const y = box.y + box.height / 2;
   await image.dispatchEvent("pointerdown", { pointerType: "touch", clientX: 300, clientY: y, isPrimary: true, bubbles: true });
@@ -302,7 +273,6 @@ test("on a phone the run page previews its files, opens them on the session's sc
   await expect(viewer.getByTestId("output-viewer-name")).not.toHaveText("home.png");
   await noSidewaysScroll(page);
   await page.keyboard.press("Escape");
-  // Back leaves the screen for the page, as with the trace's.
   await page.goBack();
   await expect(main(page).getByTestId("run-outputs-preview")).toBeVisible();
 });
@@ -330,14 +300,12 @@ test("another reader of the run sees its files but cannot delete one, an admin c
   });
   expect(refused.response.status).toBe(403);
 
-  // Someone without a grant on the project gets the 404 of a file that does not exist; the reader gets its bytes.
   const read = await fetch(`${API_URL}${outputs[0].url}`, { headers: { authorization: `Bearer ${await machineToken(reader)}` } });
   expect(read.status).toBe(200);
   expect(read.headers.get("x-content-type-options")).toBe("nosniff");
   const outsider = await fetch(`${API_URL}${outputs[0].url}`, { headers: { authorization: `Bearer ${await machineToken(newAccount("stranger"))}` } });
   expect(outsider.status).toBe(404);
 
-  // An admin of the project deletes it.
   const boss = newAccount("boss");
   await admin.grant(project, boss.login, "admin", "internal");
   await signOut(page);
@@ -360,7 +328,6 @@ test("a question carries its screenshot to the run page and the Inbox, and a not
   ]);
   const decision = await askDecision(live, run.id, "Deploy this build to staging?", "3", { output_ids: [shot.id] });
 
-  // The run page's card of the question.
   await open(page, runPath(project, run.id));
   const card = main(page).getByTestId("decision").filter({ hasText: "Deploy this build to staging?" });
   await card.getByTestId("decision-files").getByTestId("output-chip").click();
@@ -368,13 +335,11 @@ test("a question carries its screenshot to the run page and the Inbox, and a not
   await expect.poll(() => viewerOf(page).getByTestId("output-image").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(800);
   await page.keyboard.press("Escape");
 
-  // The Inbox: the question's row and its sheet, and the notice of the run's files.
   await open(page, "/inbox");
   const asked = main(page).getByTestId("inbox-waiting").getByTestId("notification").filter({ hasText: "Deploy this build to staging?" });
   await expect(asked.getByTestId("notification-files").getByTestId("output-chip")).toHaveCount(1);
   await expandInbox(main(page));
   const notice = main(page).getByTestId("notification").filter({ has: page.getByTestId("notice-kind").filter({ hasText: "Files from a run" }) });
-  // The file the question carries is told with the question; the notice tells the other one.
   await expect(notice.getByTestId("notification-files").getByTestId("output-chip")).toHaveAccessibleName(/^Open build\.log/);
   await open(page, `/inbox?decision=${decision}`);
   const sheet = page.getByTestId("decision-sheet");
@@ -382,9 +347,8 @@ test("a question carries its screenshot to the run page and the Inbox, and a not
   await expect(viewerOf(page).getByTestId("output-viewer-caption")).toHaveText("Staging, before the deploy");
   await page.keyboard.press("Escape");
   await expect(viewerOf(page)).toHaveCount(0);
-  await expect(sheet).toBeVisible(); // Esc closed the viewer only
+  await expect(sheet).toBeVisible();
 
-  // The member turns the notices of files off; questions still come.
   await open(page, "/inbox");
   await main(page).getByTestId("inbox-notice-settings").click();
   const settings = page.getByTestId("notice-settings-dialog");
@@ -407,7 +371,6 @@ test("an agent's message in a group chat carries the files its run sent", async 
   const { chat, runs } = await chatSession(me, handle, live, ["Draw the release chart"]);
   await sendOutputs(live, runs[0], [{ name: "chart.png", media_type: "image/png", data: pageShot(720, 480, [15, 140, 128]) }]);
   await agentSays(live, runs[0], "Here is the chart.");
-  // The agent answers in the thread of the mention.
   const [root] = (await chatPageOf(me, chat.id)).messages;
   await open(page, `/chats/${chat.id}?thread=${root.id}`);
   const files = page.getByTestId("chat-message").filter({ hasText: "Here is the chart." }).getByTestId("message-files");

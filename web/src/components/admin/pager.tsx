@@ -7,7 +7,6 @@ import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 
 type PagerProps = {
-  /** What is paged, for the navigation landmark's name. */
   label: string;
   page: number | null;
   count: number;
@@ -20,10 +19,6 @@ type PagerProps = {
   onFirst: () => void;
 };
 
-/**
- * A button that cannot act right now but keeps keyboard focus: `disabled` would drop focus to the page body the
- * moment the last page loads under the visitor's "next" press.
- */
 function PageButton({ unavailable, onClick, ...props }: ComponentProps<typeof Button> & { unavailable: boolean }) {
   return (
     <Button
@@ -39,10 +34,9 @@ function PageButton({ unavailable, onClick, ...props }: ComponentProps<typeof Bu
   );
 }
 
-/** Cursor paging: previous and next, the page number when it is known, and the rows on this page. */
 export function Pager({ label, page, count, hasNext, canGoBack, atStart, busy, onNext, onPrevious, onFirst }: PagerProps) {
   const t = useTranslations("admin.pager");
-  if (atStart && !hasNext && !busy) return null; // one page: nothing to turn
+  if (atStart && !hasNext && !busy) return null;
   return (
     <nav aria-label={t("label", { what: label })} className="flex flex-wrap items-center justify-between gap-3" data-testid="pager">
       <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite" aria-atomic="true">

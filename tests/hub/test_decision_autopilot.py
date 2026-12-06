@@ -1,9 +1,3 @@
-"""Decisions that do not wait on their person (step 1 of plan decisions-without-owner-waits): the project's autopilot
-answers a reversible decision with its recommended option once nobody answered it within
-``decisions.autopilot.after_minutes`` (a1), a person reverses that answer and the run that goes on gets it with the
-decision's undo (a2), and a decision open past ``decisions.escalate_after_hours`` is reminded to its person while the
-project's backup answerers are asked too, the first answer winning (a6)."""
-
 from datetime import timedelta
 
 import pytest
@@ -35,7 +29,6 @@ UNDO = "Point DATABASE_URL back at the SQLite file and drop the Postgres schema.
 
 
 def policy(client, hub, decisions: dict) -> None:  # noqa: F811
-    """The hub admin, made an admin of the project, writes ``decisions`` as the policy's next revision."""
     grant = {"role": "admin", "max_level": "internal"}
     response = client.put(f"/v1/admin/projects/{PROJECT}/grants/{ADMIN}", json=grant, headers=hub["admin"])
     assert response.status_code == 200, response.text
@@ -46,7 +39,6 @@ def policy(client, hub, decisions: dict) -> None:  # noqa: F811
 
 
 def running(client, hub) -> tuple[dict, int]:  # noqa: F811
-    """A worker of owner's and the plan run of fleet it runs in session SESSION, at step 2."""
     worker, run = started(client, hub)
     moved(client, worker, run["id"], "running", session_id=SESSION)
     reported(client, worker, run["id"], 2, "in_progress")
@@ -98,7 +90,6 @@ def audits(hub_db, action: str) -> list[str]:
 
 
 def notified(hub_db, login: str, decision_id: int) -> list[str]:
-    """The titles of what ``login`` was told of decision ``decision_id``: its notification and the notices naming it."""
     n, u = tables.notifications, tables.users
     query = (
         select(n.c.title)
@@ -111,7 +102,6 @@ def notified(hub_db, login: str, decision_id: int) -> list[str]:
 
 
 def autopiloted(client, hub, hub_db) -> tuple[dict, int, dict]:  # noqa: F811
-    """A run waiting on a reversible decision the autopilot answered with postgres; (worker, run id, decision)."""
     policy(client, hub, {"autopilot": {"after_minutes": 30}})
     worker, run_id = running(client, hub)
     asked = ask(client, worker, run_id)
@@ -123,20 +113,15 @@ def autopiloted(client, hub, hub_db) -> tuple[dict, int, dict]:  # noqa: F811
     return worker, run_id, found
 
 
-# a1: the autopilot
-
-
 def test_reversible_recommended_decision_is_answered_after_the_window(client, hub, hub_db):  # noqa: F811
     policy(client, hub, {"autopilot": {"after_minutes": 30}})
     worker, run_id = running(client, hub)
     asked = ask(client, worker, run_id)
     moved(client, worker, run_id, "waiting")
 
-    recover(client)  # asked just now: within the window
+    recover(client)
     assert decision(client, hub["owner"], asked["id"])["state"] == "open"
 
-    # Nobody answered for 31 minutes, and the run waited long enough to be parked: the hub answers in the person's
-    # place, and the parked run resumes with the answer in the inbox of the run that resumes it.
     asked_ago(hub_db, asked["id"], timedelta(minutes=31))
     set_run(hub_db, run_id, waiting_since=func.now() - timedelta(seconds=runs.DECISION_WAIT_SECONDS + 1))
     recover(client)
@@ -171,11 +156,11 @@ def test_irreversible_unrecommended_or_class_decisions_are_never_answered(client
         ask(client, worker, run_id, reversible=False, undo=None),
         ask(client, worker, run_id),
         ask(client, worker, run_id, recommended=None, recommended_reason=None, owner_only="owner_voice"),
-        ask(client, worker, run_id),  # made a class category below: never, and no policy lists one
-        ask(client, worker, run_id, category="scope"),  # a category the policy does not list
+        ask(client, worker, run_id),
+        ask(client, worker, run_id, category="scope"),
     ]
     d = tables.decisions
-    sql(hub_db, update(d).values(category="deploy").where(d.c.id == left[3]["id"]))  # as a gate's card would let ask
+    sql(hub_db, update(d).values(category="deploy").where(d.c.id == left[3]["id"]))
     sql(hub_db, update(d).values(reversible=None, undo=None).where(d.c.id == left[1]["id"]))
     moved(client, worker, run_id, "waiting")
     for asked in left:
@@ -186,7 +171,6 @@ def test_irreversible_unrecommended_or_class_decisions_are_never_answered(client
         assert (found["state"], found["answered_via"]) == ("open", None), asked
     assert audits(hub_db, "decision.answer") == []
 
-    # The policy refuses the class categories outright, and an autopilot window out of range.
     for decisions in ({"autopilot": {"categories": ["deploy"]}}, {"autopilot": {"after_minutes": 0}}):
         response = client.put(
             f"/v1/projects/{PROJECT}/policy", json={"policy": {"decisions": decisions}}, headers=hub["admin"]
@@ -208,9 +192,6 @@ def test_project_without_autopilot_waits_for_a_person(client, hub, hub_db):  # n
     assert effective["decisions"]["escalate_after_hours"] == 24
 
 
-# a2: reversing the hub's answer
-
-
 def test_reverse_sends_the_undo_to_a_live_run(client, hub, hub_db):  # noqa: F811
     worker, run_id, found = autopiloted(client, hub, hub_db)
     (first,) = inbox(client, worker, run_id)
@@ -229,7 +210,6 @@ def test_reverse_sends_the_undo_to_a_live_run(client, hub, hub_db):  # noqa: F81
     (target,) = audits(hub_db, "decision.reverse")
     assert f"decision:{found['id']}" in target and "option=sqlite reverses=autopilot:postgres sent=inbox" in target
 
-    # Once only, and only an answer the hub gave in the person's place.
     assert reverse(client, hub["owner"], found["id"], option="postgres").status_code == 409
     assert reverse(client, hub["other"], found["id"], option="postgres").status_code == 403
 
@@ -254,9 +234,6 @@ def test_reverse_of_a_finished_run_starts_a_follow_up(client, hub, hub_db):  # n
     assert f"sent=follow_up run:{follow_up}" in target
 
 
-# a6: reminders and backup answerers
-
-
 def test_unanswered_decision_reminds_and_asks_the_backups(client, hub, hub_db):  # noqa: F811
     policy(client, hub, {"escalate_after_hours": 2, "backup_answerers": [OTHER, "nobody-here"]})
     worker, run_id = running(client, hub)
@@ -265,7 +242,7 @@ def test_unanswered_decision_reminds_and_asks_the_backups(client, hub, hub_db): 
     body = {"option": "sqlite"}
     answer = f"/v1/projects/{PROJECT}/decisions/{first['id']}/answer"
 
-    recover(client)  # asked just now: nobody is reminded, and a backup may not answer yet
+    recover(client)
     assert decision(client, hub["owner"], first["id"])["reminded_at"] is None
     assert client.post(answer, json=body, headers=hub["other"]).status_code == 403
 
@@ -278,16 +255,14 @@ def test_unanswered_decision_reminds_and_asks_the_backups(client, hub, hub_db): 
     ]
     (target,) = audits(hub_db, "decision.remind")
     assert target == f"decision:{first['id']} run:{run_id} backups=1"
-    recover(client)  # once only
+    recover(client)
     assert len(audits(hub_db, "decision.remind")) == 1
 
-    # The backup answers first and wins; the person asked gets 409.
     response = client.post(answer, json=body, headers=hub["other"])
     assert response.status_code == 200, response.text
     assert response.json()["answered_by"] == OTHER
     assert client.post(answer, json={"option": "postgres"}, headers=hub["owner"]).status_code == 409
 
-    # A decision of a run parked to the end of its week is reminded before it expires, whatever the hours.
     moved(client, worker, run_id, "running")
     second = ask(client, worker, run_id, reversible=False, undo=None)
     moved(client, worker, run_id, "waiting")

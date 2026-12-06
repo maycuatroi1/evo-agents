@@ -1,6 +1,3 @@
-"""The claim of a run carries its origin (``runs.service.profiles.run_origin``): the login and GitHub id of the person
-who dispatched it, whom the worker names as co-author of the commits of a run its agent authors."""
-
 import pytest
 
 from tests.hub import pg
@@ -34,11 +31,11 @@ def test_claim_carries_the_origin_login_and_github_id_for_every_profile(client, 
     beat(client, worker, features=FEATURES)
     plain = dispatched(client, admin["owner"])
     spec = claim(client, worker)
-    assert spec["id"] == plain["id"] and spec["own_home"] is True  # a run of the default agent, of its account pool
+    assert spec["id"] == plain["id"] and spec["own_home"] is True
     assert spec["origin"] == {"login": OWNER, "github_id": OWNER_ID}
     assert report(client, worker, plain["id"], "failed", error="done").status_code == 200
     profile(client, admin["owner"], "evo-sandbox")
-    join_pool(client, worker, "evo-sandbox")  # a run of the agent goes to a node of its pool
+    join_pool(client, worker, "evo-sandbox")
     agent_run = dispatched(client, admin["owner"], "lumen-kb-docs", profile="evo-sandbox")
     spec = claim(client, worker)
     assert spec["id"] == agent_run["id"] and spec["own_home"] is True

@@ -1,21 +1,4 @@
-"""The answer jobs of ``hub kg answer`` and each question they ask.
-
-Revision ID: 0207
-Revises: 0206
-Create Date: 2026-11-05
-
-kg_answer_jobs and kg_answers are new (plan kg-zip-to-answers, step 5, ``evo_agents.hub.server.kg_answers``). A job is
-one file of questions a writer sent to a project: who sent it, the SHA-256 of its ids and questions in order
-(``digest``, which a second send of the same file finds), how many questions, how many go to one agent run, the run
-asking the current batch, how many runs it queued, since when it waits for a pool, and its state: running, then done
-or failed. kg_answers holds each question of a job at its position in the file, with its id, the run that asked it,
-the agent's answer and evidence, or the error it ended with. The tables start empty. No other table changes.
-
-The states below are copies of ``evo_agents.hub.tables_kg.ANSWER_STATES`` as of this revision, never imports, so a later
-change to them takes a new revision.
-
-Going back drops both tables.
-"""
+"""The answer jobs of ``hub kg answer`` and each question they ask."""
 
 import sqlalchemy as sa
 from alembic import op

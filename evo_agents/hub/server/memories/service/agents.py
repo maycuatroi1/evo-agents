@@ -1,27 +1,4 @@
-"""The memories of agents and the fences of memories in a run (plan agent-profile-workspace, criteria a1 and a2), for the
-service of ``evo_agents.hub.server.memories``.
-
-Namespaces: a memory of a project belongs to no agent (``memories.profile_id`` NULL: the project's shared memories and
-a person's own, as before) or to one agent profile of the project that is not its default. The agent of a run under
-such a profile (``RunScope.agent``) writes into its profile's namespace alone, and reads the shared memories with its
-own, never another profile's. A run under the default profile reads and writes as before. A member reads the memories
-of every agent of a project under the project's read rule, whatever their type, by id or by naming the agent
-(``?agent=``); a listing or a search that names no agent leaves them out, so ``evo-agents hub memory pull`` never
-brings them to a machine. A writer changes and deletes them like any memory of the project.
-
-Fences of a run, each a 403 whose message the agent reads through /mcp:
-
-- an agent under a profile that is not its project's default writes no shared memory: neither one at a name a shared
-  memory holds, nor a deletion of one; the Curator considers promoting an agent's memories into the shared ones;
-- a chat run, under any profile, neither reads nor writes memories of type user (the person's own); feedback stays
-  readable; an agent's own memories are never of type user;
-- a run at hop 2 or more (work an agent handed to another agent) writes no memory at all;
-- one run writes at most MAX_RUN_WRITES memories; changing one it wrote already is no new one.
-
-Provenance: each revision a run writes records the run, the profile and version it runs under, the person at its
-origin (the run's owner, runs.dispatched_by), its hop, and its chat and chat message (``provenance``). A revision of
-a shared memory an accepted proposal promoted agents' memories into names the proposal (``promotion``).
-"""
+"""Agents' memory namespaces, the fences a run's memory writes meet, and their provenance."""
 
 from __future__ import annotations
 
@@ -38,17 +15,12 @@ def _chat(scope: RunScope | None) -> bool:
 
 
 def readable(profile_id: int | None, kind: str, user: Principal) -> bool:
-    """The part of the read rule that namespaces and chats add: a run's agent reads no other namespace than its own
-    (none for a default profile) and, in a chat run, no memory of type user."""
     scope = user.scope
     if scope is None:
         return True
     if profile_id is not None and profile_id != scope.namespace:
         return False
     return not (_chat(scope) and kind == "user")
-
-
-# What a listing or a search reaches: the namespaces, then the conditions on memories (``repository.reach``).
 
 
 def _no_agent(handle: str) -> NotFound:
@@ -58,9 +30,6 @@ def _no_agent(handle: str) -> NotFound:
 async def reach(
     conn: AsyncConnection, user: Principal, agent: str | None, project: str | None
 ) -> tuple[str, int | None, str | None]:
-    """The namespaces a listing or a search of ``user`` reaches, the profile id they name, and the project to narrow
-    to (the agent's, when one is named). 404 when ``agent`` is no agent of a project the caller could read, a default
-    profile, or another profile than a run's own."""
     scope = user.scope
     if agent is None:
         return (BOTH if scope is not None and scope.namespace else NONE), scope and scope.namespace, project
@@ -70,9 +39,6 @@ async def reach(
     if scope is not None and found[0] != scope.namespace:
         raise _no_agent(agent)
     return (OWN if scope is None else LIVE), found[0], found[1]
-
-
-# Writes
 
 
 def _refused(message: str) -> Forbidden:
@@ -87,9 +53,6 @@ def promotion(scope: RunScope, project: str) -> str:
 
 
 async def namespace(conn: AsyncConnection, user: Principal, project_id: int, project: str, agent: str | None):
-    """The namespace a write of ``user`` naming ``agent`` (a handle, or None) goes into: the profile id, or None for
-    the shared memories and one's own. A run's agent under a profile that is not its project's default writes into its
-    own alone, one under the default into none; a member names the agent. 403 or 422 when that cannot be."""
     scope = user.scope
     if scope is not None and scope.agent is not None:
         if agent not in (None, scope.agent):
@@ -110,8 +73,6 @@ async def namespace(conn: AsyncConnection, user: Principal, project_id: int, pro
 async def check_write(
     conn: AsyncConnection, user: Principal, kind: str, memory_id: int | None, profile_id: int | None, project: str
 ) -> None:
-    """The fences of a run on a write of memory ``memory_id`` (None for a new one) of type ``kind`` in namespace
-    ``profile_id``: 403 with what the agent reads when it may not. Nothing for a principal of no run."""
     scope = user.scope
     if scope is None:
         return
@@ -138,7 +99,6 @@ async def check_write(
 
 
 def provenance(user: Principal) -> dict:
-    """The provenance columns of a revision ``user`` writes, as the parameters of the revision row (``prov_*``)."""
     scope = user.scope
     if scope is None:
         return dict.fromkeys(repository.PARAMETERS)
@@ -156,8 +116,6 @@ def provenance(user: Principal) -> dict:
 
 
 def provenance_of(values) -> Provenance | None:
-    """The provenance of a revision row of ``repository.provenance_columns``; None when neither a run nor a promotion
-    wrote it."""
     v = values._mapping
     if v["prov_run"] is None and v["prov_proposal"] is None:
         return None

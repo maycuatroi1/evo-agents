@@ -22,7 +22,6 @@ import { CLAUDE_TOKEN_VAR, type Account } from "./queries";
 
 const code = (chunks: ReactNode) => <code className="rounded-xs bg-muted px-1 font-mono text-xs text-foreground">{chunks}</code>;
 
-/** The accounts whose token ends within 30 days, soonest first, each with its day and a way to renew it. */
 function RenewNotice({ accounts, now, onRenew }: { accounts: Account[]; now: number; onRenew: (account: Account) => void }) {
   const t = useTranslations("accounts.renewNotice");
   const due = accounts
@@ -69,7 +68,6 @@ function RenewNotice({ accounts, now, onRenew }: { accounts: Account[]; now: num
   );
 }
 
-/** Said when the visitor has provider accounts and the hub runs no model gateway, or cannot reach it: none runs. */
 export function GatewayNotice({ state }: { state: "off" | "error" }) {
   const t = useTranslations("accounts.provider.gateway");
   return (
@@ -88,12 +86,6 @@ export function GatewayNotice({ state }: { state: "off" | "error" }) {
   );
 }
 
-/**
- * The Providers tab: a reminder of the tokens that end soon, then one card per provider the visitor's model accounts
- * call (Claude, a key of Anthropic or OpenAI set as an env secret, each provider account of the catalog), then the
- * accounts of the agents of their projects, each marked as an agent's. Without a model account, the empty state, whose
- * button opens the catalog.
- */
 export function ProvidersTab({
   accounts,
   now,

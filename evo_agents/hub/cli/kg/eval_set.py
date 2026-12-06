@@ -1,14 +1,4 @@
-"""``evo-agents hub kg eval-set``: the retrieval question set of a project, versioned on the hub.
-
-``eval-set push FILE --project P`` puts a set file of ``evo-agents kg eval`` (docs/kg-eval.md) on the hub (PUT
-/v1/kg/{project}/eval-set, the writer role): the next version, or the latest one again when its questions are the
-same. Every question needs an id there, since the id fixes its part, tune or holdout. ``eval-set pull --project P``
-writes the latest version (``--version N`` another) as a set file, header line first, to ``-o FILE`` or the standard
-output: ``--split tune`` for tuning, ``--split holdout`` for the list of holdout questions, which never carry their
-answers off the hub. ``--json`` prints the hub's answer. Standard library only.
-
-:data:`EVAL_SET` is a class command of ``evo_agents.clikit``; :class:`KgEvalSet` is the gateway to its route.
-"""
+"""``evo-agents hub kg eval-set``: the retrieval question set of a project, versioned on the hub."""
 
 from __future__ import annotations
 
@@ -26,8 +16,6 @@ EVAL_SET_PUT = ("set", "version", "digest", "questions", "holdout", "created")
 
 
 class KgEvalSet(KgResource):
-    """The retrieval question set of a project: GET and PUT /v1/kg/{p}/eval-set."""
-
     collection = "eval-set"
 
     def put(self, name: str, questions: list[dict]) -> dict:
@@ -38,7 +26,6 @@ class KgEvalSet(KgResource):
 
 
 def read_set_file(path: str) -> tuple[str | None, list[dict]]:
-    """(the header's set name, the question objects) of a set file; ValueError names a line that is no object."""
     from evo_agents.kg.eval.core import is_header
 
     try:
@@ -61,7 +48,6 @@ def read_set_file(path: str) -> tuple[str | None, list[dict]]:
 
 
 def set_lines(view: dict) -> list[str]:
-    """The set file of a GET answer: its header, then a question a line (without the split the hub adds)."""
     header = {"set": view["set"], "version": view["version"]}
     questions = [{k: v for k, v in q.items() if k != "split"} for q in view["questions"]]
     return [json.dumps(entry, ensure_ascii=False) for entry in [header, *questions]]
@@ -76,7 +62,6 @@ def pushed_line(project: str, found: dict) -> str:
 
 
 def pulled_view(found: dict, output: str | None) -> View:
-    """The set file of a pull on stdout, or written to ``output`` with a line on stderr that says so."""
     text = "".join(line + "\n" for line in set_lines(found))
     if not output:
         return Verbatim(text)

@@ -1,18 +1,5 @@
-"""The browser script of the CLI (``client`` browser_post of a plugin's command, ``evo_agents.hub.cli.extensions``):
-it posts one text a plugin's gate passed to a channel that has no posting API, in the logged-in browser session of the
-account. The core plugin marketing is the one that uses it (``docs/marketing-plugin.md`` of evo-agents-core-plugins, Browser adapter).
-
-It is deterministic code and no model drives the browser: a ``Profile`` names the page, the fields and the button of one
-channel, and ``run_post`` goes to the page, fills the text, presses the button and reads the address of the page it ends
-on. After each step it looks for what a person would stop at: a captcha, a lock or checkpoint, a warning of the platform,
-a 403 or 429, the login page. Any of them ends the run with the outcome ``captcha``, ``lockout`` or ``session_expired``
-and a screenshot; the script never tries again, never solves a captcha and never types a password. It only posts: it
-opens the compose page, the page of the post and nothing else, so it reads no feed, no comment and no number.
-
-``Page`` is what the script needs of a browser; ``evo_agents.hub.browser.post.pw`` wraps Playwright in it, a test
-passes a fake page that plays a local site. The selectors and addresses of ``PROFILES`` are [Unverified] against the live
-sites. Standard library only: nothing here imports Playwright.
-"""
+"""The browser script of the CLI: it posts one text a plugin's gate passed to a channel that has no posting API, in
+the logged-in browser session of the account."""
 
 from __future__ import annotations
 
@@ -22,7 +9,7 @@ from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 OUTCOMES = ("posted", "captcha", "lockout", "session_expired", "failed")
-MAX_SESSION_CHARS = 16 * 1024  # what a sealed field of the plugin's config holds
+MAX_SESSION_CHARS = 16 * 1024
 MAX_TITLE_CHARS = 120
 
 CAPTCHA_SELECTORS = (
@@ -37,7 +24,7 @@ CAPTCHA_SELECTORS = (
 LOCK_URL_PARTS = ("checkpoint", "challenge", "suspended", "locked", "captcha")
 LOGIN_URL_PARTS = ("/login", "/signin", "/sign-in", "/sign_in", "/accounts/login", "/i/flow/login")
 LOGIN_SELECTOR = 'input[type="password"]'
-LOCK_PHRASES = (  # lower case; English and Vietnamese, the languages of the project's accounts
+LOCK_PHRASES = (
     "account has been locked",
     "account is locked",
     "temporarily restricted",
@@ -59,10 +46,8 @@ LOCK_PHRASES = (  # lower case; English and Vietnamese, the languages of the pro
 
 
 class Page(Protocol):
-    """What the script asks of a browser page."""
-
     url: str
-    status: int  # the HTTP status of the last page the browser loaded, 0 when unknown
+    status: int
 
     def goto(self, url: str) -> None: ...
 
@@ -81,28 +66,25 @@ class Page(Protocol):
 
 @dataclass(frozen=True)
 class Profile:
-    """The page of a channel a post is made on. ``compose`` may hold ``{target}`` (a subreddit)."""
-
     channel: str
     origin: str
     compose: str
-    body: str  # selector of the field that takes the text
-    submit: str  # selector of the button that posts
-    done: str  # regular expression the address of the page after posting matches
-    domains: tuple[str, ...]  # the cookies of these domains are the session
-    login: str = "/login"  # where `evo-agents hub <plugin> login` opens the browser
-    title: str | None = None  # selector of the title field, when the form has one
-    needs_media: bool = False  # the form takes a file and no text alone
+    body: str
+    submit: str
+    done: str
+    domains: tuple[str, ...]
+    login: str = "/login"
+    title: str | None = None
+    needs_media: bool = False
 
     def compose_url(self, target: str | None) -> str:
         return self.origin + self.compose.format(target=(target or "").strip("/"))
 
     def at(self, origin: str) -> Profile:
-        """The same profile on another origin: a test's local site."""
         return replace(self, origin=origin, done=self.done.replace(re.escape(self.origin), re.escape(origin)))
 
 
-PROFILES: dict[str, Profile] = {  # [Unverified] against the live sites: the member checks them at step 22
+PROFILES: dict[str, Profile] = {  # unverified against the live sites
     "hackernews": Profile(
         "hackernews",
         "https://news.ycombinator.com",
@@ -172,8 +154,6 @@ PROFILES: dict[str, Profile] = {  # [Unverified] against the live sites: the mem
 
 @dataclass(frozen=True)
 class Post:
-    """What the script posts, from the claim of the plugin."""
-
     channel: str
     body: str
     target: str | None = None
@@ -181,8 +161,8 @@ class Post:
 
 @dataclass(frozen=True)
 class Result:
-    outcome: str  # one of OUTCOMES
-    url: str | None = None  # the page of the post, when posted
+    outcome: str
+    url: str | None = None
     detail: str = ""
     screenshot: bytes | None = field(default=None, repr=False)
 
@@ -192,8 +172,6 @@ def _path(url: str) -> str:
 
 
 def detect(page: Page, profile: Profile) -> tuple[str, str] | None:
-    """What stops the script on the page it is on: ``(outcome, detail)``, or None when nothing does. The checks use the
-    page's address, its status, its text and its elements; no model reads the page."""
     for selector in CAPTCHA_SELECTORS:
         if page.has(selector):
             return "captcha", "the page asks for a captcha"
@@ -212,7 +190,6 @@ def detect(page: Page, profile: Profile) -> tuple[str, str] | None:
 
 
 def title_and_text(body: str, titled: bool) -> tuple[str | None, str]:
-    """A channel with a title field takes the first line as the title and the rest as the text."""
     if not titled:
         return None, body
     first, _, rest = body.strip().partition("\n")
@@ -222,13 +199,11 @@ def title_and_text(body: str, titled: bool) -> tuple[str | None, str]:
 def _shot(page: Page) -> bytes | None:
     try:
         return page.screenshot()
-    except Exception:  # a page that cannot be photographed still ends the run with its outcome
+    except Exception:
         return None
 
 
 def run_post(page: Page, profile: Profile, post: Post) -> Result:
-    """Post ``post`` on ``page``: the compose page, the title, the text, the button, the page of the post. Ends at once on
-    anything ``detect`` finds, with a screenshot, and never goes on."""
 
     def stopped(found: tuple[str, str]) -> Result:
         return Result(found[0], None, found[1], _shot(page))
@@ -255,8 +230,6 @@ def run_post(page: Page, profile: Profile, post: Post) -> Result:
 
 
 def trim_session(state: str | dict, domains: tuple[str, ...], limit: int = MAX_SESSION_CHARS) -> str:
-    """The login session (Playwright's storage state) as JSON of at most ``limit`` characters: first the cookies of the
-    channel's domains alone, then without the local storage; ValueError when it still does not fit."""
     found = json.loads(state) if isinstance(state, str) else dict(state)
     cookies = [c for c in found.get("cookies", []) if _in_domains(str(c.get("domain", "")), domains)]
     kept = {"cookies": cookies, "origins": found.get("origins", [])}

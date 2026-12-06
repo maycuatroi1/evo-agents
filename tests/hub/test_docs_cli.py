@@ -1,13 +1,3 @@
-"""``evo-agents hub docs list|show|history|put`` (``evo_agents.hub.cli.docs``), as members run them against a hub that
-serves the feature docs: the commands and their ``--json`` keys are in the contract (seam hub-cli-v1); ``put`` uploads
-the images a Markdown file shows from beside it, once each, names a path the hub refuses under ``images/``, stops on a
-missing image before sending anything, takes the title from the first heading, and saves the next version, none when
-nothing changed; ``show --out`` writes the Markdown and its images back. An ``.html`` file is saved as it is, as an HTML
-page titled by its ``<title>``, and ``show`` prints it back as it is.
-
-The parsing runs without Postgres or the hub-server extra, as the client does; everything that needs the hub skips
-without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import secrets
@@ -77,7 +67,7 @@ def test_put_names_each_local_image_once_and_leaves_urls_and_code_alone(tmp_path
         "shots/board.png": (tmp_path / "doc" / "shots" / "board.png").resolve(),
         "images/my-board.gif": (tmp_path / "other" / "my board.gif").resolve(),
     }
-    assert prepared.body.startswith("Read the board.\n")  # the heading is the title
+    assert prepared.body.startswith("Read the board.\n")
     assert '![The board](shots/board.png "Tasks > Board")' in prepared.body
     assert """![Again](shots/board.png 'It says "Done"')""" in prepared.body
     assert "![Odd name](images/my-board.gif)" in prepared.body
@@ -95,7 +85,7 @@ def test_put_stops_on_a_missing_image_before_it_sends_anything(monkeypatch, caps
     assert bad.code == 2 and "is no slug" in bad.err
 
 
-if pg.DSN:  # the hub-server extra is installed (tests/hub/conftest.py)
+if pg.DSN:
     import httpx
 
     from evo_agents.hub.server.app import create_app
@@ -106,8 +96,6 @@ if pg.DSN:  # the hub-server extra is installed (tests/hub/conftest.py)
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github, s3):
-    """The hub under uvicorn with a blob store, its project with the feature docs on, alice a writer, eve a reader,
-    owner its admin, and a home signed in for each."""
     app = create_app(live.hub_config(hub_db, tmp_path, github, **s3.config()))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as client:
         admin = live.bearer(live.sign_in(client, github, live.ADMIN, 302)["token"])

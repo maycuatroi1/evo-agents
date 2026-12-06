@@ -6,12 +6,6 @@ import type { Decision } from "./queries";
 
 type ChannelDelivery = NonNullable<Decision["channel_deliveries"]>[number];
 
-/**
- * A decision's label and where its message stands on each channel of a core plugin (`channel_deliveries`): sent, sent
- * as a link alone because its label keeps its content off the channel, not sent yet and tried again, not sent and why,
- * or failed with the last error, and the edit of the message once the decision closed. docs/notifications.md
- * (Decisions on channels) is the design. A hub before schema 0265 sends neither: nothing shows.
- */
 export function DecisionChannels({ decision }: { decision: Decision }) {
   const t = useTranslations("inbox.decision");
   const channels = decision.channel_deliveries ?? [];

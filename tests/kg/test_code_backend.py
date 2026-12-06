@@ -1,6 +1,3 @@
-"""The code backend a build used is coverage data: ``auto`` without graphify warns, naming the extra and the
-non-Python items left without symbols; an explicit ``graphify-ast`` without graphify fails the build."""
-
 import json
 import sys
 
@@ -29,7 +26,6 @@ CHECKOUT = """export class Checkout {
 
 
 def make_billing(base, home, backend=None):
-    """A harness with one git source, ``billing``, over a repo holding one Python and one TypeScript file."""
     repo = base / "billing-service"
     write(repo / "billing/invoice.py", INVOICE)
     write(repo / "web/checkout.ts", CHECKOUT)
@@ -66,7 +62,6 @@ sources:
 
 @pytest.fixture
 def no_graphify(monkeypatch):
-    """graphify cannot be imported: None in sys.modules makes ``import graphify.extract`` raise ImportError."""
     monkeypatch.setitem(sys.modules, "graphify", None)
     monkeypatch.setitem(sys.modules, "graphify.extract", None)
     gfy.available.cache_clear()
@@ -82,10 +77,10 @@ def symbol_paths(project):
 
 def test_auto_without_graphify_warns_in_build_and_status(tmp_path, kg_env, no_graphify, capsys, monkeypatch):
     project = make_billing(tmp_path, kg_env)
-    sign_in(monkeypatch, project)  # kg status reads the hub's kg_status
+    sign_in(monkeypatch, project)
     root = str(project.harness.root)
 
-    report = built.build(project).to_json()  # the hub's build engine; kg build asks the hub
+    report = built.build(project).to_json()
     assert report["ok"] and report["warnings"] == [WARNING]
     code = next(s for s in report["coverage"]["sources"] if s["id"] == "billing")["code"]
     assert code["backend"] == "auto"
@@ -94,7 +89,7 @@ def test_auto_without_graphify_warns_in_build_and_status(tmp_path, kg_env, no_gr
     assert INSTALL in code["warning"]
     assert symbol_paths(project) == {"billing/invoice.py"}
 
-    assert main(["kg", "status", "--project", root, "--json"]) == 0  # a warning, not a failure
+    assert main(["kg", "status", "--project", root, "--json"]) == 0
     status = json.loads(capsys.readouterr().out)
     assert status["ok"] and status["warnings"] == [WARNING]
     sources = status["graph"]["coverage"]["sources"]

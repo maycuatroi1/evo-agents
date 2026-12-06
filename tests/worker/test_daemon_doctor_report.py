@@ -1,7 +1,3 @@
-"""The daemon sends its doctor report when it starts (plan credential-sharing, criterion a6): ``evo-agents worker
-run`` against a real hub (``tests.worker.test_daemon.make_stack``), whose list of workers then shows when the report
-came and what it found; nothing the hub keeps of it, and nothing the daemon logs, holds a token."""
-
 import pytest
 
 from tests.hub import pg

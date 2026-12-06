@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -46,7 +45,6 @@ function Shell({ client, children }: { client: QueryClient; children: ReactNode 
   );
 }
 
-/** Vietnamese, as `renderVi`, kept around the tree through `rerender`. */
 function renderVi(ui: ReactElement) {
   return render(ui, {
     wrapper: ({ children }) => (
@@ -61,7 +59,6 @@ const indicator = () => screen.getByTestId("live-indicator");
 const status = () => screen.getByRole("status");
 const detail = () => screen.getByTestId("live-detail");
 
-/** Lets the shared clock tick `ms` forward, a second at a time, as the browser would. */
 async function wait(ms: number) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -81,7 +78,7 @@ describe("stepLive", () => {
   it("goes Reconnecting on a failure, Offline after OFFLINE_AFTER_MS of failures, and stays there until data arrives", () => {
     const failing = stream({ failing: true });
     let machine = stepLive(INITIAL_LIVE, stream(), START);
-    expect(machine).toBe(INITIAL_LIVE); // nothing changed: the same object, so the indicator does not render again
+    expect(machine).toBe(INITIAL_LIVE);
     machine = stepLive(machine, failing, START + 1_000);
     expect(machine).toEqual({ state: "reconnecting", failingSince: START + 1_000 });
     machine = stepLive(machine, failing, START + 1_000 + OFFLINE_AFTER_MS - 1);
@@ -98,7 +95,6 @@ describe("stepLive", () => {
     expect(stepLive(INITIAL_LIVE, stream({ paused: true, failing: true }), START).state).toBe("paused");
     const degraded = stepLive(INITIAL_LIVE, stream({ degraded: true }), START);
     expect(degraded).toEqual({ state: "reconnecting", failingSince: null });
-    // Updates still arrive by the fallback: it never turns Offline on its own.
     expect(stepLive(degraded, stream({ degraded: true }), START + 10 * OFFLINE_AFTER_MS).state).toBe("reconnecting");
   });
 
@@ -118,12 +114,9 @@ describe("stepLive", () => {
       fetchStatus: "idle" as const,
     };
     expect(querySignal(base, 5_000)).toMatchObject({ failing: false, updatedAt: START, pollMs: 5_000, retryAt: null });
-    // A retry under way: failing, and the next try is now.
     expect(querySignal({ ...base, fetchFailureCount: 1, fetchStatus: "fetching" }, 5_000)).toMatchObject({ failing: true, retryAt: null });
-    // The retries gave up: the next try is one interval after the failure.
     const gaveUp = { ...base, errorUpdatedAt: START + 3_000, errorUpdateCount: 1, fetchFailureCount: 3 };
     expect(querySignal(gaveUp, 5_000)).toMatchObject({ failing: true, retryAt: START + 8_000 });
-    // The next interval's fetch starts afresh (no failure counted yet), but the last answer is still an error.
     expect(querySignal({ ...gaveUp, fetchFailureCount: 0, fetchStatus: "fetching" }, 5_000).failing).toBe(true);
     expect(querySignal({ ...base, fetchStatus: "paused" }, 5_000).offline).toBe(true);
   });
@@ -152,12 +145,10 @@ describe("LiveIndicator", () => {
 
     await wait(3_000);
     expect(detail()).toHaveTextContent("cập nhật 3 giây trước");
-    // The clock is outside the status region: the region and its words are the same, so nothing is read out.
     expect(status()).toBe(region);
     expect(region).toHaveTextContent("Cập nhật: Trực tiếp");
     expect(region).not.toHaveTextContent("giây");
 
-    // The stream breaks: Reconnecting, said once.
     rerender(
       <Shell client={client}>
         <Source signal={{ ...signal, failing: true }} retry={retry} />
@@ -168,7 +159,6 @@ describe("LiveIndicator", () => {
     expect(status()).toHaveTextContent("Cập nhật: Đang kết nối lại");
     expect(detail()).toHaveTextContent("đang nối lại luồng");
 
-    // Still failing after OFFLINE_AFTER_MS: Offline, with the time of the last update and Retry now.
     await wait(OFFLINE_AFTER_MS - 1_000);
     expect(indicator()).toHaveAttribute("data-state", "reconnecting");
     await wait(1_000);
@@ -178,7 +168,6 @@ describe("LiveIndicator", () => {
     fireEvent.click(screen.getByRole("button", { name: "Thử lại ngay" }));
     expect(retry).toHaveBeenCalledOnce();
 
-    // An update arrives again: Live.
     rerender(
       <Shell client={client}>
         <Source signal={stream()} retry={retry} />
@@ -238,14 +227,13 @@ describe("LiveIndicator", () => {
     expect(indicator()).toHaveAttribute("data-transport", "poll");
 
     up = false;
-    await wait(5_000); // the next poll fails
+    await wait(5_000);
     expect(indicator()).toHaveAttribute("data-state", "reconnecting");
     expect(detail()).toHaveTextContent("thử lại sau 5 giây, đọc lại mỗi 5 giây");
 
     await wait(OFFLINE_AFTER_MS);
     expect(indicator()).toHaveAttribute("data-state", "offline");
     expect(detail()).toHaveTextContent("lần cập nhật cuối 20 giây trước");
-    // The page keeps what it last read; the top bar is what says it is not current.
     expect(screen.getByTestId("page")).toHaveTextContent("success");
 
     up = true;

@@ -1,23 +1,4 @@
-"""The routes of the feature docs, under /v1/x/docs/<project>/ for a member with a grant on a project the feature is on
-in (the hub checks both first, ``evo_agents.hub.server.plugins.service.extension``; a project it is off in answers 404).
-
-Readers read: the documents (GET .../documents), a document with every version and one version whole, its Markdown
-and its images (GET .../documents/{slug}, ``version`` for an older one), the versions alone (GET .../versions), an
-image a version of the document shows (GET .../documents/{slug}/images/{sha256}), and an HTML version as a page of its
-own (GET .../documents/{slug}/page, ``version`` for an older one).
-
-A page is served from the hub's origin as an interactive answer of a chat is (``evo_agents.hub.outputs``): UTF-8
-text/html, ``nosniff``, no referrer, kept no longer than a revalidation, under a Content-Security-Policy whose
-``sandbox`` gives it an opaque origin, so it reads no cookie and calls nothing; only the hub's pages frame it. Its
-scripts, styles, fonts and images load from the CDNs of ``outputs.INTERACTIVE_POLICY`` when the project is not
-restricted (``service.cdn_allowed``), and from nowhere (``outputs.HTML_POLICY``) when it is. Writers upload images (POST
-.../images, the image's bytes as the body) and save a document's next version, creating it at version 1 (PUT
-.../documents/{slug}). Reads go through the sink X-Evo-Sink names, else the project's hub sink. A refusal is the hub's
-error body; nothing is written.
-
-Each handler parses the request and hands it to ``service`` in one transaction (``UnitOfWork``); the service
-checks and decides, and the repository reads and writes.
-"""
+"""The routes of the feature docs, under /v1/x/docs/<project>/."""
 
 from __future__ import annotations
 
@@ -67,7 +48,6 @@ router = APIRouter(tags=["plugins"], responses={401: {"model": ErrorBody}, **REF
 
 
 async def _answer(request: Request, work):
-    """``work(conn)`` in one transaction; a refusal as the hub's error body, nothing written."""
     try:
         async with UnitOfWork(request.app.state.engine) as conn:
             return await work(conn)
@@ -75,9 +55,6 @@ async def _answer(request: Request, work):
         return error_response(request, exc.status, exc.message)
     except IntegrityError:
         return error_response(request, 409, RACE)
-
-
-# Reading
 
 
 @router.get("/{project}/documents", response_model=list[DocsDocumentSummary])
@@ -134,7 +111,6 @@ async def show_image(
 
 
 def page_headers(cdn: bool) -> dict[str, str]:
-    """The headers of an HTML version's page (see the module); ``cdn`` lets it load libraries from the CDNs."""
     return {
         "Content-Security-Policy": outputs.INTERACTIVE_POLICY if cdn else outputs.HTML_POLICY,
         "X-Content-Type-Options": "nosniff",
@@ -159,9 +135,6 @@ async def show_page(
         return found
     body, cdn = found
     return Response(body, media_type="text/html; charset=utf-8", headers=page_headers(cdn))
-
-
-# Writing
 
 
 @router.post(

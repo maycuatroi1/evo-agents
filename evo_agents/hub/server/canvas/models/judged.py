@@ -9,16 +9,14 @@ from datetime import datetime
 
 from evo_agents.hub.tables.areas.canvas import MAX_JUDGED_TEXT_CHARS
 
-MAX_ITEMS = 50  # put before one judging run
-MAX_PASS_CHARS = 40_000  # of the text of the items of one judging run, so canvas__judge answers in one read
-MAX_TRIES = 2  # judging runs that may end without judging an item before it is left out
-FEEDBACK_KEY = "feedback"  # signal_keys.kind of the keys whose signals are judged
+MAX_ITEMS = 50
+MAX_PASS_CHARS = 40_000
+MAX_TRIES = 2
+FEEDBACK_KEY = "feedback"
 
 
 @dataclass(frozen=True)
 class Item:
-    """An item to put before a judging run: a piece of feedback (``signal``) or a claim's evidence."""
-
     claim_id: int
     source: str
     kind: str
@@ -37,8 +35,6 @@ class Item:
 
 @dataclass(frozen=True)
 class JudgingRow:
-    """An item a judging run had for a claim, and its verdict once judged."""
-
     id: int
     run_id: int | None
     source: str

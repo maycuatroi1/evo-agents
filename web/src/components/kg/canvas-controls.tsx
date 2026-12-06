@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 
-/** The zoom buttons in the corner of every graph canvas (./sigma-canvas.tsx): in, out, and the whole graph. */
 export function ZoomControls({ disabled, onZoom }: { disabled: boolean; onZoom: (how: "in" | "out" | "fit") => void }) {
   const t = useTranslations("kg.explorer");
   return (

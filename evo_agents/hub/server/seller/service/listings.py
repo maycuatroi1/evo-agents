@@ -44,7 +44,6 @@ async def listing_row(conn: AsyncConnection, plugin: str, *, lock: bool = False)
 
 
 async def listings(conn: AsyncConnection, plugin: str | None = None) -> list[Listing]:
-    """The listings (``plugin``'s alone, when given), with their versions and the licences that cover today."""
     rows, bundles = await repository.listings(conn, datetime.now(UTC).date(), plugin)
     return [
         Listing(
@@ -74,7 +73,6 @@ async def listings(conn: AsyncConnection, plugin: str | None = None) -> list[Lis
 
 
 async def all_listings(engine: AsyncEngine) -> Listings:
-    """Every listing, as ``listings`` reads them, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return Listings(listings=await listings(conn))
 
@@ -92,7 +90,6 @@ def _check_signer(publisher: str, signer: str) -> None:
 
 
 async def add_listing(engine: AsyncEngine, body: ListingIn, user: Principal) -> Listing:
-    """List ``body.plugin`` for sale, owned by ``user``, as a draft; 409 when it is listed already."""
     async with UnitOfWork(engine) as conn:
         _check_signer(body.publisher, body.signer)
         added = await repository.add_listing(
@@ -111,7 +108,6 @@ async def add_listing(engine: AsyncEngine, body: ListingIn, user: Principal) -> 
 
 
 async def change_listing(engine: AsyncEngine, plugin: str, body: ListingChange, user: Principal) -> Listing:
-    """Change the listing of ``plugin`` as ``body`` says, for its owner or a hub admin."""
     async with UnitOfWork(engine) as conn:
         row = await listing_row(conn, plugin, lock=True)
         _may_change(row, user)
@@ -134,8 +130,6 @@ async def change_listing(engine: AsyncEngine, plugin: str, body: ListingChange, 
 
 
 def _check_bundle(row, data: bytes, signature: dict, sigstore):
-    """The manifest of bundle ``data`` and who signed it: the listing's plugin, by its publisher, isolated, signed by
-    its signer; 422 (or 503 when the signature cannot be checked here) otherwise."""
     try:
         manifest = read_bundle(data).manifest
     except BundleError as exc:
@@ -159,8 +153,6 @@ def _check_bundle(row, data: bytes, signature: dict, sigstore):
 
 
 async def upload_bundle(request: Request, plugin: str, body: BundleIn, user: Principal) -> Listing:
-    """Check bundle ``body`` against the listing of ``plugin``, keep it and add it as a version; its first lists the
-    plugin, and a version uploaded again with another bundle is a 409."""
     state = request.app.state
     try:
         data = base64.b64decode(body.bundle, validate=True)

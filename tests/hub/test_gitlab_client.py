@@ -1,13 +1,3 @@
-"""The hub's GitLab client (``evo_agents.hub.server.forge.client.gitlab``) against the fake GitLab of ``tests.hub.fake_gitlab``.
-
-The checks step 3 of plan gitlab-merge-queue names: the client reads a merge request, its diff and the pipelines of a
-commit, rebases a merge request, merges it with the sha the hub checked, plays a manual job, and makes revert commits
-with a merge request of them. Around them: the token travels in the PRIVATE-TOKEN header alone and reaches no URL, log
-record, error or repr; lists are read whole, page by page, never cut; GitLab failing, rate limiting, redirecting or
-not answering is ``GitLabUnavailable``, and a refusal says why. No Postgres is needed, and the real GitLab is never
-called.
-"""
-
 import asyncio
 import json
 import logging
@@ -38,7 +28,6 @@ ENCODED = "northwind%2Flumen-app"
 
 
 def sample(prefix: str = "glpat-") -> str:
-    """A token drawn for this test, so that finding it anywhere cannot be a coincidence."""
     return prefix + secrets.token_hex(16)
 
 
@@ -48,7 +37,6 @@ def fake() -> FakeGitLab:
 
 
 def calls(fake: FakeGitLab, work, **client):
-    """The result of ``work(gl)`` with a client of the fake's API holding its token."""
 
     async def main():
         async with GitLab(API, client.pop("token", fake.token), transport=fake.transport(), **client) as gl:
@@ -62,9 +50,6 @@ def merge_request_of(fake: FakeGitLab, **fields):
     return project, fake.add_merge_request(project, "plan/lumen-report", **fields)
 
 
-# Where GitLab is
-
-
 @pytest.mark.parametrize(
     "origin, expected",
     [
@@ -75,15 +60,12 @@ def merge_request_of(fake: FakeGitLab, **fields):
             GitLabProject(API, "northwind/infra/lumen-app"),
         ),
         ("https://GitLab.Example.org:8443/northwind/lumen-app/", GitLabProject(f"https://{HOST}:8443/api/v4", PATH)),
-        ("https://gitlab.example.org/lumen-app", None),  # no namespace: not a project
+        ("https://gitlab.example.org/lumen-app", None),
         ("/srv/git/lumen-app", None),
     ],
 )
 def test_project_of_maps_an_origin_onto_its_api_and_project_path(origin, expected):
     assert project_of(origin) == expected
-
-
-# Reading
 
 
 def test_a_merge_request_is_read_with_its_head_pipeline_and_the_token_in_its_header_alone(fake):
@@ -132,7 +114,7 @@ def test_the_pipelines_of_a_commit_come_newest_first_with_their_jobs(fake):
     head = project.branches["main"]
     first = fake.add_pipeline(project, head, "main", status="failed")
     second = fake.add_pipeline(project, head, "main", jobs=[("uat_check", "success"), ("prod_deploy", "manual")])
-    fake.add_pipeline(project, mr.sha, mr.source_branch)  # another commit's
+    fake.add_pipeline(project, mr.sha, mr.source_branch)
 
     found = calls(fake, lambda gl: gl.pipelines(PATH, head, ref="main"))
     assert [(p.id, p.status) for p in found] == [(second["id"], "success"), (first["id"], "failed")]
@@ -152,7 +134,7 @@ def test_gate_zero_reads_how_the_project_merges_and_who_may_push_to_its_target_b
     assert settings.only_allow_merge_if_pipeline_succeeds and not settings.allow_merge_on_skipped_pipeline
     protection = calls(fake, lambda gl: gl.protected_branch(PATH, "main"))
     assert (protection.push_access_levels, protection.merge_access_levels) == ((0,), (40,))
-    assert calls(fake, lambda gl: gl.protected_branch(PATH, "release/1.0")) is None  # not protected
+    assert calls(fake, lambda gl: gl.protected_branch(PATH, "release/1.0")) is None
     assert fake.paths()[-1] == f"GET /api/v4/projects/{ENCODED}/protected_branches/release%2F1.0"
 
 
@@ -166,9 +148,6 @@ def test_merge_requests_are_listed_by_target_branch_and_labels(fake):
     assert [mr.source_branch for mr in found] == ["a", "b"]
 
 
-# Acting
-
-
 def test_a_rebase_then_a_merge_with_the_sha_checked_fast_forwards_the_target_branch(fake):
     project, mr = merge_request_of(fake, rebase_to=sha_of("rebased"))
 
@@ -180,7 +159,7 @@ def test_a_rebase_then_a_merge_with_the_sha_checked_fast_forwards_the_target_bra
     rebased, merged = calls(fake, work)
     assert rebased.sha == sha_of("rebased") and not rebased.rebase_in_progress
     assert merged.state == "merged" and project.branches["main"] == sha_of("rebased")
-    assert "plan/lumen-report" not in project.branches  # the source branch went with the merge
+    assert "plan/lumen-report" not in project.branches
     merge = fake.requests[-1]
     assert (merge.method, merge.url.raw_path.decode()) == ("PUT", f"/api/v4/projects/{ENCODED}/merge_requests/1/merge")
     assert json.loads(merge.content) == {
@@ -207,7 +186,7 @@ def test_a_merge_whose_head_moved_is_a_sha_mismatch_and_one_gitlab_will_not_merg
 def test_merge_queue_reads_the_head_of_a_branch_and_a_merge_request_behind_it_needs_a_rebase(fake):
     project, mr = merge_request_of(fake)
     assert calls(fake, lambda gl: gl.branch_head(PATH, "main")) == project.branches["main"]
-    assert calls(fake, lambda gl: gl.branch_head(PATH, "release/1.0")) is None  # no such branch
+    assert calls(fake, lambda gl: gl.branch_head(PATH, "release/1.0")) is None
     assert fake.paths()[-1] == f"GET /api/v4/projects/{ENCODED}/repository/branches/release%2F1.0"
     project.branches["main"] = sha_of("merged by hand")
     behind = calls(fake, lambda gl: gl.merge_request(PATH, mr.iid))
@@ -228,13 +207,13 @@ def test_merge_queue_reads_the_head_of_a_branch_and_a_merge_request_behind_it_ne
 def test_merge_queue_reads_whether_a_head_holds_its_target_branch_and_a_rebase_that_keeps_it_starts_a_pipeline(fake):
     project, mr = merge_request_of(fake, stale_reads=1)
     main = project.branches["main"]
-    assert calls(fake, lambda gl: gl.merge_base(PATH, mr.sha, main)) == main  # it sits on main: no rebase needed
+    assert calls(fake, lambda gl: gl.merge_base(PATH, mr.sha, main)) == main
     request = fake.requests[-1]
     assert request.url.path == f"/api/v4/projects/{PATH}/repository/merge_base"
     assert request.url.params.get_list("refs[]") == [mr.sha, main]
-    assert calls(fake, lambda gl: gl.merge_base(PATH, mr.sha, sha_of("not on GitLab"))) is None  # 400
+    assert calls(fake, lambda gl: gl.merge_base(PATH, mr.sha, sha_of("not on GitLab"))) is None
     project.branches["main"] = sha_of("merged by hand")
-    assert calls(fake, lambda gl: gl.merge_base(PATH, mr.sha, project.branches["main"])) == main  # behind it
+    assert calls(fake, lambda gl: gl.merge_base(PATH, mr.sha, project.branches["main"])) == main
 
     project.branches["main"] = main
     green = fake.add_pipeline(project, mr.sha, mr.source_branch, "success")
@@ -245,7 +224,7 @@ def test_merge_queue_reads_whether_a_head_holds_its_target_branch_and_a_rebase_t
         return [await gl.merge_request(PATH, mr.iid) for _ in range(2)]
 
     lagging, caught_up = calls(fake, rebased)
-    assert lagging.sha == caught_up.sha == mr.sha  # the rebase kept its head, and started a pipeline on it
+    assert lagging.sha == caught_up.sha == mr.sha
     assert (lagging.head_pipeline.id, lagging.detailed_merge_status) == (green["id"], "mergeable")
     assert caught_up.head_pipeline.status == "running" and caught_up.detailed_merge_status == "ci_still_running"
     with pytest.raises(NotMergeable, match="GitLab answered 405 while merging !1"):
@@ -287,7 +266,7 @@ def test_a_manual_job_is_played_with_its_variables_and_a_failed_job_retried(fake
 def test_a_revert_merge_request_reverts_each_commit_in_order_on_a_branch_of_its_own(fake):
     project, mr = merge_request_of(fake)
     main = project.branches["main"]
-    shas = [sha_of("step 2"), sha_of("step 1")]  # the newest first
+    shas = [sha_of("step 2"), sha_of("step 1")]
 
     revert = calls(
         fake,
@@ -304,7 +283,7 @@ def test_a_revert_merge_request_reverts_each_commit_in_order_on_a_branch_of_its_
     assert project.reverted == [(shas[0], "evo-revert/1"), (shas[1], "evo-revert/1")]
     assert (revert.source_branch, revert.target_branch, revert.labels) == ("evo-revert/1", "main", ("evo-revert",))
     assert revert.title == "Revert !1: Add the lumen report" and revert.iid == 2
-    assert project.branches["main"] == main  # nothing lands before the revert goes through the queue
+    assert project.branches["main"] == main
     with pytest.raises(GitLabRefused, match="Branch already exists"):
         calls(fake, lambda gl: gl.create_branch(PATH, "evo-revert/1", "main"))
 
@@ -316,9 +295,6 @@ def test_a_revert_gitlab_cannot_make_is_refused_with_its_error_code(fake):
     with pytest.raises(RevertRefused, match="cannot revert this commit automatically") as refused:
         calls(fake, lambda gl: gl.revert_commit(PATH, sha_of("step 1"), "evo-revert/1"))
     assert (refused.value.status, refused.value.code) == (400, "conflict")
-
-
-# GitLab failing
 
 
 @pytest.mark.parametrize(

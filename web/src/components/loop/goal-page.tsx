@@ -43,7 +43,6 @@ function canvasHref(project: string, slug: string): Route {
   return `/p/${encodeURIComponent(project)}/x/canvas/canvases/${encodeURIComponent(slug)}` as Route;
 }
 
-/** The goal's metric now: its value against its target, whether it is reached, and the key's series. */
 function MetricCard({ project, goal }: { project: string; goal: ProjectGoal }) {
   const t = useTranslations("loop.goal");
   const metricText = useMetricText();
@@ -71,7 +70,6 @@ function MetricCard({ project, goal }: { project: string; goal: ProjectGoal }) {
   );
 }
 
-/** The baseline and backlog of a goal that aims at an SRS document; an admin confirms the baseline here too. */
 function BacklogCard({ project, goal }: { project: string; goal: ProjectGoal }) {
   const t = useTranslations("loop.goal");
   const viewer = useLoopViewer(project);
@@ -126,7 +124,6 @@ function FactsCard({ project, goal }: { project: string; goal: ProjectGoal }) {
   );
 }
 
-/** The goal's work items, filtered by state with each state's count, by state then newest. */
 function GoalItems({ project, goal }: { project: string; goal: ProjectGoal }) {
   const t = useTranslations("loop.goal");
   const items = useTranslations("loop.items");
@@ -164,11 +161,6 @@ function GoalItems({ project, goal }: { project: string; goal: ProjectGoal }) {
   );
 }
 
-/**
- * One goal (/p/{project}/goals/{code}), for any member with a grant on the project: its statement and status, the
- * problem it answers, its metric now against its target, what else its revision says, and its work items by state. An admin writes it with
- * `evo-agents hub goal set`; this page only reads.
- */
 export function GoalPage({ project, code, initialError }: { project: string; code: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("loop.goal");
   const state = useHubQuery(goalQuery(browserApi, project, code), initialError);

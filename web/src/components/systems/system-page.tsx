@@ -23,13 +23,6 @@ import { SystemName } from "./system-name";
 export type SystemMode = "design" | "observe" | "ops";
 type Props = { project: string; slug: string; mode: SystemMode; initialError: ApiErrorInfo | null; slots: DesignerSlots };
 
-/**
- * One agent system of a project (web/DESIGN.md, Agent systems): its name, revision and entry agent over the designer.
- * Every member reads it and may test it; an admin of the project changes it, and renames it from the title. Three tabs: Design (the designer),
- * Observe (`?mode=observe`, the saved revision with the work going through it) and Ops (`?mode=ops`, how the
- * Orchestrator of the project's default system handles its operations events). The designer, once opened, stays
- * mounted under Observe, so a draft survives a look at the traces.
- */
 export function SystemPage({ project, slug, mode, initialError, slots }: Props) {
   const t = useTranslations("systems");
   const state = useHubQuery(systemQuery(browserApi, project, slug), initialError);

@@ -15,14 +15,6 @@ import { cn } from "@/lib/utils";
 
 import type { RunOutputsState } from "./use-run-outputs";
 
-/**
- * The Outputs tab of a run's page: the files the run's agent made, newest first, as a grid of tiles (an image as its
- * thumbnail, loaded lazily; any other file as its icon and extension) that open the page's viewer, with chips by source
- * (sent by the agent, taken out of tools' results, left in the run's output folder) and how many files and bytes the
- * run holds, said again to screen readers as files arrive. When the project keeps no images of tools' results it says
- * so, since a run's screenshots are then missing on purpose. `fill`, as the other tabs: the grid scrolls inside the
- * session from xl (at every width on a phone's screen).
- */
 export function RunOutputsPanel({ state, runId, fill }: { state: RunOutputsState; runId: number; fill: boolean | "always" }) {
   const t = useTranslations("runs.detail.outputs");
   const size = useByteSize();

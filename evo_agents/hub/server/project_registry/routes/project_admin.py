@@ -1,29 +1,4 @@
-"""A self-managed project: what a hub admin turns on, and what the admins of that project then do themselves (plan
-company-ops-on-hub, criteria a4 and a5; ``evo_agents.hub.self_managed`` holds the state).
-
-For hub admins:
-
-- GET /v1/admin/projects/{project}: ``self_managed``, ``trusted_owners``, the ladder and every grant of the project;
-- PUT /v1/admin/projects/{project}/self-managed: turn the state on with the GitHub owners they trust (at least one), or
-  off. Turning it off keeps the plugins installed and the grants given; the project's admins can no longer change them.
-  Audited as project.self_managed.
-
-For the admins of a self-managed project (anyone else gets 403, the 404 of ``project_access`` for a project they do not
-see, and the agent of a run never):
-
-- GET /v1/projects/{project}/admin: the same view as a hub admin's;
-- PUT and DELETE /v1/projects/{project}/admin/grants/{login}: give, change and take back a grant, never a role or a max
-  level above their own, nor touch a grant above their max level (``hub admin grant|revoke`` do it for any project);
-- POST /v1/projects/{project}/admin/invites: a one-time link that joins the project, with the same limits;
-- POST /v1/projects/{project}/plugins/install-github and POST .../plugins/{name}/remove: install, upgrade and remove an
-  isolated plugin from the release of a repository of a trusted owner. The release's signer must be a workflow of that
-  same repository (``sigstore:OWNER/REPO/.github/workflows/FILE.yml``), the hub trusts it for that release alone, and
-  the plugin belongs to this project (``plugins.project_id``): no other project sees or enables it, and a name the hub
-  or another project holds is refused. A plugin of any other owner still needs a hub admin.
-
-Each is audited as the same action a hub admin's route writes, in the project (grant.put, grant.delete, invite.create,
-plugin.install, plugin.upgrade, plugin.remove).
-"""
+"""A self-managed project: what a hub admin turns on, and what its own admins then do."""
 
 from __future__ import annotations
 

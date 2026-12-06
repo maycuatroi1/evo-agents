@@ -7,10 +7,10 @@ import re
 from dataclasses import dataclass, field
 
 TIMEOUT_S = 10.0
-MAX_BODY_BYTES = 1 << 20  # what the hub reads of one answer
+MAX_BODY_BYTES = 1 << 20
 MAX_ERROR_CHARS = 200
 ANTHROPIC_VERSION = "2023-06-01"
-NO_MODELS_PATH = (404, 405)  # an endpoint without GET /models
+NO_MODELS_PATH = (404, 405)
 BEARER = re.compile(r"(?i)(bearer\s+)[^\s\"']+")
 KEYISH = re.compile(r"(?i)\b(sk|key|api[_-]?key|token)[-_=:\s\"']*[A-Za-z0-9._-]{12,}")
 
@@ -19,5 +19,5 @@ KEYISH = re.compile(r"(?i)\b(sk|key|api[_-]?key|token)[-_=:\s\"']*[A-Za-z0-9._-]
 class Probe:
     ok: bool
     models: list[str] = field(default_factory=list)
-    status: int | None = None  # the endpoint's HTTP status; None when no answer came
+    status: int | None = None
     error: str | None = None

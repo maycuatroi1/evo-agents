@@ -17,7 +17,6 @@ from evo_agents.hub.client import HubError
 
 
 def read_json(file: str) -> Any:
-    """The JSON of ``file``, ``-`` for stdin; HubError when it cannot be read or is no JSON."""
     try:
         text = sys.stdin.read() if file == "-" else Path(file).expanduser().read_text(encoding="utf-8")
         return json.loads(text)

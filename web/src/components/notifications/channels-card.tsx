@@ -15,16 +15,11 @@ import { SettingsCard } from "./parts";
 import { useKindName } from "./tiers-card";
 import { useSettingsWrite } from "./use-settings-write";
 
-/** A channel's name: push, the chat channels this web knows in words, any other (a core plugin's) as the hub names it. */
 export function useChannelName() {
   const t = useTranslations("notifications.channels.name");
   return (channel: string) => (t.has(channel as never) ? t(channel as never) : channel);
 }
 
-/**
- * One kind on one channel: Now, Digest and Off as a group of pressed buttons, the kit's segmented control. The tier that
- * holds is pressed: filled when someone chose it, outlined when it is the suggested one. Pressing another sends it.
- */
 export function TierCellControl({
   label,
   cell,
@@ -78,12 +73,6 @@ export function TierCellControl({
 
 export type CellWrite = { column: string; kind: string; tier: ChannelTierValue };
 
-/**
- * The kinds of notification as rows in three groups by the tier the hub suggests (Needs you, Progress, For reference
- * only), a column for each channel; with `counts`, how many of each the member got in the last 10 days. A cell is
- * empty where the kind never reaches the channel. With `fold`, the kinds the member neither got lately nor chose wait
- * behind a button. Used by the member's settings and by a project's defaults.
- */
 export function KindTableView({
   table,
   counts,
@@ -187,7 +176,6 @@ export function KindTableView({
   );
 }
 
-/** What one channel would have done with the notifications of the last 10 days under the tiers shown. */
 function ChannelImpact({ channel, impact, state }: { channel: string; impact: Impact; state: { text: string; linked: boolean } | null }) {
   const t = useTranslations("notifications.channels");
   const channelName = useChannelName();
@@ -217,11 +205,6 @@ function ChannelImpact({ channel, impact, state }: { channel: string; impact: Im
   );
 }
 
-/**
- * The channels the member linked, push among them, each with what the notifications of the last 10 days would have
- * done there under the tiers the table shows: sent at once, kept for a digest (Today's summary on push), or left in
- * the Inbox alone.
- */
 export function ChannelCards({ settings, devices }: { settings: NotificationSettings; devices: number | null }) {
   const t = useTranslations("notifications.channels");
   const table = kindTable(settings.channel_tiers ?? [], settings.tiers, settings.recent_counts ?? []);
@@ -254,12 +237,6 @@ function useCellWrite() {
   });
 }
 
-/**
- * The tier of each kind of notification on each chat channel the member linked and on push (docs/notifications.md,
- * Channels): Now, Digest or Off, the Inbox keeping every one. A kind nobody chose shows the tier the hub suggests,
- * which a project's defaults may change for its notifications. A change applies at once; Back to suggested drops
- * every choice of the table in one write. Nothing shows for a member with no chat channel: push has its own card then.
- */
 export function ChannelsCard({ settings, className }: { settings: NotificationSettings; className?: string }) {
   const t = useTranslations("notifications.channels");
   const write = useCellWrite();

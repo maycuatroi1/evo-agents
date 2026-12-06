@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("versions", await documentParams(params)) };
 }
 
-/** A document's versions, the newest first, and a form that compares two. */
 export default async function SrsVersionsRoute({ params }: Props) {
   const { project, slug } = await documentParams(params);
   const api = await serverApi();

@@ -1,8 +1,4 @@
-"""The backend of the sample plugin: plugin/1 on stdin and stdout, standard library only (docs/plugins.md).
-
-It keeps its config in memory, answers ``hello`` with the greeting of the caller's project, echoes the arguments of
-``echo``, counts its jobs, events and notifications, and answers ``ping``. Logs go to stderr.
-"""
+"""The backend of the sample plugin: plugin/1 on stdin and stdout, standard library only (docs/plugins.md)."""
 
 import base64
 import json

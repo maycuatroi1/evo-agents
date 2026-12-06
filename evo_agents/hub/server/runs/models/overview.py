@@ -11,16 +11,16 @@ from pydantic import BaseModel, Field
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.curator.models.charter import CuratorOverview
 
-DAYS = 7  # the days of done_by_day and of the *_7d counts, today in UTC the last of them
+DAYS = 7
 MAX_ACTIVE = 20
 MAX_RECENT = 10
 MAX_DECISIONS = 20
 MAX_AUTHOR_WAITING = 20
-AUTHOR_WAITING_STATES = ("waiting", "parked")  # an author run's chat waits for its owner's reply (author.chat_status)
-RUNNING_STATES = runs.CLOCK_STATES  # an agent at work, headless or driven by a person, or its verify commands
-IN_FLIGHT = (*RUNNING_STATES, "waiting", "idle", "parked", "queued")  # in the order active_runs shows them
-RECENT_STATES = (*runs.TERMINAL_STATES, "ended")  # ended is a local run's end
-ENDED_COUNTED = ("done", "failed", "lost")  # the end states counts has a number for; a cancel is the owner's own
+AUTHOR_WAITING_STATES = ("waiting", "parked")
+RUNNING_STATES = runs.CLOCK_STATES
+IN_FLIGHT = (*RUNNING_STATES, "waiting", "idle", "parked", "queued")
+RECENT_STATES = (*runs.TERMINAL_STATES, "ended")
+ENDED_COUNTED = ("done", "failed", "lost")
 
 
 class OverviewCounts(BaseModel):

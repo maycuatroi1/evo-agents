@@ -1,30 +1,4 @@
-"""The tools of the plugin canvas on the hub's /mcp, which @strategist's agent reads, edits, proposes, adds evidence
-and judges with (criteria a5 and a4 of plan living-lean-canvas): ``canvas__read``, ``canvas__signals``,
-``canvas__edit``, ``canvas__undo``, ``canvas__propose``, ``canvas__evidence`` and ``canvas__judge``.
-
-The hub lists them in a session whose project enabled the plugin, and checks their arguments against the manifest's
-schemas first (``tools``). Each acts for a person (``acting``); a refusal is the tool's error text, and nothing is
-written.
-
-- ``read`` and ``signals`` answer anyone with a grant on the project, through the session's sink.
-- ``edit`` and ``undo`` answer the agent of a chat run of @strategist alone (the profile of the project's agent type
-  ``strategist``, while it is on), for a person who holds writer: the member's command applies at once, written as an
-  agent's rev for that member, with the run, its runtime and model and the message that asked for it. A claim it makes
-  starts as an assumption. ``undo`` without claims takes back the member's last command (``commands``).
-- ``propose`` and ``evidence`` answer the agent of a chat or task run of @strategist: a proposal changes nothing until
-  a writer accepts it, so a task run (a brainstorm) changes no claim; a new claim proposed carries a test card with a
-  hypothesis and a test. Evidence an agent adds counts toward validated only once a writer confirms it; a simulation
-  is always synthetic. ``propose`` also answers the agent of the Curator's review run on a night of the lens product
-  (``acting.proposing_run``; plan loop-engine, criterion a9), for the night shift's owner; every other tool that
-  writes refuses it.
-- ``judge`` answers the agent of a judging run alone, the task run the value check hands @strategist (``judging``):
-  the items of its run, and a verdict with why on each. A judging run calls no other tool of the plugin: each refuses
-  it, so it reads nothing but its items and changes, proposes and adds nothing.
-
-Nothing here moves a claim to validated (``rules.check`` refuses an agent that, whoever asked), confirms evidence,
-decides a proposal or a baseline: those routes refuse the token of a run. An edit or an undo queues a build of the
-project's knowledge graph, as the routes do.
-"""
+"""The MCP tools of the canvas that @strategist's agent reads, edits, proposes, adds evidence and judges with."""
 
 from __future__ import annotations
 
@@ -57,11 +31,11 @@ from evo_agents.hub.server.canvas.service.commands import undo_command, undone_t
 from evo_agents.hub.server.signals.service import readable
 from evo_agents.hub.tables.areas.canvas import CELLS
 
-SHOWN_REVS = 10  # of a claim, the latest
+SHOWN_REVS = 10
 SHOWN_PROPOSALS = 50
 DEFAULT_DAYS = 30
 DEFAULT_LIMIT = 50
-FEEDBACK_CHARS = 300  # of a piece of feedback a series shows
+FEEDBACK_CHARS = 300
 RACE = "another write in the project took a claim's number at the same moment: nothing was written; try again"
 CLAIM_FIELDS = ("cell", "text", "status", "confidence", "delivery", "position", "test_card", "archived", *LINKS)
 
@@ -86,7 +60,6 @@ def _conflict_lines(detail) -> list[str]:
 
 
 async def _not_judging(conn: AsyncConnection, who: Acting, tool: str | None) -> None:
-    """Refuse every tool but ``judge`` to the agent of a judging run: it sees its items alone, and changes nothing."""
     if who.run_id is not None and tool != "judge" and await judging.judging_run(conn, who.run_id):
         raise CanvasError(
             403,
@@ -95,7 +68,6 @@ async def _not_judging(conn: AsyncConnection, who: Acting, tool: str | None) -> 
 
 
 async def _answer(params: dict, context: CoreContext, work) -> dict:
-    """``work(conn, acting, arguments)`` in one transaction, its text the tool's answer; a refusal as its error."""
     if context.engine is None:
         raise RuntimeError("the plugin's tools of canvas run with the hub's engine")
     try:
@@ -107,9 +79,6 @@ async def _answer(params: dict, context: CoreContext, work) -> dict:
         return _text("\n".join([f"error: {exc.message}", *_conflict_lines(exc.detail)]), error=True)
     except IntegrityError:
         return _text(f"error: {RACE}", error=True)
-
-
-# Reading
 
 
 def _card_text(card: dict | None) -> str:
@@ -220,7 +189,6 @@ async def _read(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def read(params: dict, context: CoreContext) -> dict:
-    """The tool ``canvas__read``: the canvases, a canvas by cell, or one claim whole."""
     return await _answer(params, context, _read)
 
 
@@ -269,11 +237,7 @@ async def _signals(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def find_signals(params: dict, context: CoreContext) -> dict:
-    """The tool ``canvas__signals``: the registry of keys with their latest values, or one key's series."""
     return await _answer(params, context, _signals)
-
-
-# Writing
 
 
 def _change(item: dict) -> Change:
@@ -309,7 +273,6 @@ async def _edit(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 def _changing(context: CoreContext, work):
-    """``work``, then a build of the project's knowledge graph queued, whose claims the plugin's source gives."""
 
     async def changing(conn: AsyncConnection, who: Acting, args: dict) -> str:
         text = await work(conn, who, args)
@@ -321,7 +284,6 @@ def _changing(context: CoreContext, work):
 
 
 async def edit(params: dict, context: CoreContext) -> dict:
-    """The tool ``canvas__edit``: the member's command, applied at once as an agent's revs for them."""
     return await _answer(params, context, _changing(context, _edit))
 
 
@@ -341,7 +303,6 @@ async def _undo(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def undo(params: dict, context: CoreContext) -> dict:
-    """The tool ``canvas__undo``: the member's last command taken back, or the current rev of claims named."""
     return await _answer(params, context, _changing(context, _undo))
 
 
@@ -370,7 +331,6 @@ async def _propose(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def propose(params: dict, context: CoreContext) -> dict:
-    """The tool ``canvas__propose``: new claims or changes of claims, for members to accept or reject."""
     return await _answer(params, context, _propose)
 
 
@@ -394,15 +354,10 @@ async def _evidence(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def evidence(params: dict, context: CoreContext) -> dict:
-    """The tool ``canvas__evidence``: a piece of evidence of a claim, which a writer confirms."""
     return await _answer(params, context, _evidence)
 
 
-# Judging
-
-
 async def judge(params: dict, context: CoreContext) -> dict:
-    """The tool ``canvas__judge``: the items of the caller's judging run, and a verdict with why on some of them."""
 
     async def work(conn: AsyncConnection, who: Acting, args: dict) -> str:
         return await judging.judge(conn, who, args, context.config)

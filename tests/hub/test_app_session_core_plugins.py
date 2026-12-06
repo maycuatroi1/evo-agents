@@ -1,12 +1,3 @@
-"""An app session at a core plugin's write route (``core_plugin_api.routes.callers._from_this_hub``), as step 1 of plan
-creative-agentic-workspace names it: a write of an app session (``Principal.app_session``, Bearer) passes without the
-Origin of the hub's public URL, since a browser never adds that header to another site's request; a write of the
-session cookie still needs that Origin, and a machine token still gets 403 at a route of web sessions.
-
-The route is a plugin's ``WebSession`` route added to the hub of test_app_session_auth.py, whose fixtures register
-the app lumen-studio and sign the owner in on the web.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -32,7 +23,6 @@ async def put_doc(session: hub_api.WebSession) -> dict:
 
 @pytest.fixture
 def notes(client):  # noqa: F811
-    """The hub with a write route of web sessions, as the docs plugin's PUT of a document is."""
     client.app.router.add_api_route(DOC, put_doc, methods=["PUT"])
     return client
 

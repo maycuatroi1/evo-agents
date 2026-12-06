@@ -62,6 +62,10 @@ The code says what it does; a comment says only why, and only when the code cann
   comments that are not directives, no docstring outside these rules beyond the baseline, and a module docstring of 3
   lines; `tests/test_comments.py` runs it, and the baseline only shrinks (`python -m tests.comments tighten`).
   `python scripts/strip_comments.py [--check] PATH...` deletes what a machine can decide.
+- Web follows the same rules: JSDoc stays only where a tool reads it (`@type` in a `.mjs`). `pnpm lint` runs
+  `web/scripts/check-comments.mjs`, which counts comments with TypeScript's scanner and holds each file to
+  max(its number in `web/eslint/comments-baseline.json`, 2); `--report --json [PATH...]` counts, `--tighten` lowers
+  the baseline, and `node scripts/strip-comments.mjs [--check] PATH...` deletes what a machine can decide.
 
 ## Migrations
 

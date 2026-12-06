@@ -8,11 +8,6 @@ import { type StatusLook, StatusPill, TONE_TEXT } from "@/components/status/stat
 import type { WorkBrief, WorkStatus } from "@/lib/work";
 import { cn } from "@/lib/utils";
 
-/**
- * How a work's state looks (web/DESIGN.md, Work card): running in `running` (cobalt), waiting for a person in
- * `attention` (amber), failed in `danger`, done in `success`. Colour is only ever a state's, and always with its word
- * or its icon; nothing pulses, since the chat says it is live only when its stream drops.
- */
 export const WORK_LOOK = {
   running: { tone: "running", icon: CirclePlay, dot: "static" },
   needs_person: { tone: "attention", icon: MessageSquare },
@@ -30,7 +25,6 @@ export function WorkStatusPill({ status, size, testId = "work-status" }: { statu
   return <StatusPill look={WORK_LOOK[status]} label={text(status)} size={size} data-status={status} data-testid={testId} />;
 }
 
-/** The state as a dot, where a row has no room for a pill: hidden from assistive technology, so its row says it too. */
 export function WorkDot({ status, className }: { status: WorkStatus; className?: string }) {
   return (
     <span
@@ -42,7 +36,6 @@ export function WorkDot({ status, className }: { status: WorkStatus; className?:
   );
 }
 
-/** What the work waits for, in a line: the decision and who it asks, the person, the agent at work, or its end. */
 export function useWaitingLine() {
   const t = useTranslations("chats.work.waiting");
   return (work: Pick<WorkBrief, "status" | "agent" | "waiting">): string => {
@@ -56,7 +49,6 @@ export function useWaitingLine() {
   };
 }
 
-/** A work's time, from its start to its end or to now: "2 h 5 min", "12 min", "40 s". */
 export function useWorkTime() {
   const t = useTranslations("chats.work.time");
   return (seconds: number) => {
@@ -68,7 +60,6 @@ export function useWorkTime() {
   };
 }
 
-/** The totals of a work in one line: "3 runs, $0.42, 12 min". */
 export function useWorkTotals() {
   const t = useTranslations("chats.work");
   const money = useMoney();
@@ -76,7 +67,6 @@ export function useWorkTotals() {
   return (work: { runs: number; usd: number; seconds: number }) => t("totals", { runs: work.runs, cost: money(work.usd), time: time(work.seconds) });
 }
 
-/** A work chat's line in its row: its state as a dot and in words, then what it waits for. */
 export function WorkLine({ work }: { work: WorkBrief }) {
   const t = useTranslations("chats.work.list");
   const statusText = useWorkStatusText();

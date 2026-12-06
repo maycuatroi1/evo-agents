@@ -1,12 +1,3 @@
-"""The deterministic facets of sessions and runs (``evo_agents.hub.sessions.facets.core``, ``evo_agents.hub.sessions.facets.readers``).
-
-Step 3 of plan history-driven-curator, criterion a3 (its deterministic part): a facet made without any model from a
-session's transcripts (Claude Code and Codex, subagents' included), a run's events or a session's digest, holding the
-tools and the failures by cause, the commands and those run again, the files read and edited, the calls of the
-knowledge graph and whether the files edited after them were in their results, the context at the start and at its
-peak, the compactions, the output per tool, the tokens with cache reads and writes, the cost, the time of each hook,
-the skills loaded and the corrections; the same content makes the same facet."""
-
 import json
 
 from evo_agents.hub.sessions.facets import core as facets
@@ -49,8 +40,6 @@ def hooked(name: str, command: str, ms: int, kind: str = "hook_success", **extra
 
 
 def claude_session() -> list[dict]:
-    """session_lines and a knowledge graph search whose result names the file edited after it, an empty search and
-    the grep after it, two hooks, a skill, a compaction, the cost, an API error and a correction."""
     hook = "command -v uvx >/dev/null 2>&1 && uvx --offline --from evo-ak==0.21.0 evo-agents hub hook stop || true"
     return [
         hooked("SessionStart:startup", "python3 /Users/alice/.claude/skills/update/check.py --notice", 950),
@@ -89,7 +78,6 @@ def claude_session() -> list[dict]:
 
 
 def subagent() -> list[dict]:
-    """A subagent's transcript: its calls count, its context and its prompt do not."""
     return [
         said("Find where claim is defined.", 30) | {"isSidechain": True},
         used("msg_s1", 31, 700_000, tool_use("toolu_s1", "Bash", command="grep -rn claim /work/app"))
@@ -237,7 +225,7 @@ def run_events() -> list[dict]:
         event(5, "user_message", 6, text="don't retry, read the log first", **{"from": "owner"}),
         event(6, "tool_call", 7, toolCallId="t2", title="Edit", kind="edit", rawInput={"file_path": "/w/app.py"}),
         event(7, "tool_call_update", 8, toolCallId="t2", status="completed"),
-        event(8, "tool_call_update", 9, toolCallId="t2", status="completed"),  # once
+        event(8, "tool_call_update", 9, toolCallId="t2", status="completed"),
         event(
             9,
             "output",
@@ -358,7 +346,7 @@ def test_a_kg_result_in_text_names_its_nodes_by_their_readable_ids_and_is_empty_
         nodes
         == [
             ("app:app/queue.py::Queue.claim", "app/queue.py"),
-            ("app:app/queue.py::Queue.release", "app/queue.py"),  # a later symbol of the file, from ``::`` on
+            ("app:app/queue.py::Queue.release", "app/queue.py"),
             ("app:docs/queue.md#claiming", "docs/queue.md"),
             ("plan:jobs/step:2", None),
         ]
@@ -393,7 +381,6 @@ def test_the_files_a_shell_command_prints():
 
 
 def kg_session(*after: dict, text: str = SEARCH_TEXT) -> list[dict]:
-    """A kg_search whose result is ``text``, then the calls ``after``, each answered."""
     lines = [said("Where is a job claimed?", 0), answered("m0", 1, tool_use("k0", KG, query="claim a job"))]
     lines.append(result("k0", 2, text))
     for n, call in enumerate(after, start=1):

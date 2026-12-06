@@ -13,7 +13,6 @@ from evo_agents.hub.tasks import runs as task_runs
 
 class TaskStore:
     async def add(self, conn: AsyncConnection, run_id: int, project_id: int, input: dict, assets: list[str]) -> None:
-        """Make run ``run_id`` a task in no repo, on its own branch, and keep its input and assets."""
         r = tables.runs
         await conn.execute(
             update(r).values(branch=task_runs.branch_of(run_id), repos=null(), pulls=[]).where(r.c.id == run_id)
@@ -22,7 +21,6 @@ class TaskStore:
         await conn.execute(insert(tables.member_tasks).values(**task))
 
     async def shown(self, conn: AsyncConnection, project: str, task: int) -> MemberTask | None:
-        """Task ``task`` of ``project`` as its latest attempt has it; None for no such task."""
         r, m, p, u = tables.runs, tables.member_tasks, tables.projects, tables.users
         query = (
             select(
@@ -51,7 +49,7 @@ class TaskStore:
                 r.c.agent_type_id.is_(None),
                 r.c.branch == task_runs.branch_of(task),
             )
-            .order_by(r.c.id.desc())  # its last attempt, or the run that resumed it
+            .order_by(r.c.id.desc())
             .limit(1)
         )
         row = (await conn.execute(query)).one_or_none()

@@ -4,11 +4,6 @@ import { type ApiClient, call } from "../../src/lib/api/client";
 
 import { STACK_URL } from "./env";
 
-/**
- * Skills published through the real API, as `evo-agents hub skills publish` does: the bundle (packed by the
- * stack, which has the hub's packer) asked for, PUT to the presigned URL of the stack's moto S3, committed, then
- * published as the skill's next version.
- */
 export type Bundle = { data: Buffer; sha256: string; size: number };
 
 export async function packSkill(name: string, text: string, description?: string): Promise<Bundle> {

@@ -41,7 +41,7 @@ class WorkSetIn(BaseModel):
 
 FIELDS = ("title", "goal", "done_when", "outcome", "left")
 GIVE = "give --title, --goal, --done-when, --outcome or --left"
-COLUMNS = {"left": "outcome_left"}  # a field of WorkSetIn: its column of system_traces, where the name differs
+COLUMNS = {"left": "outcome_left"}
 NOT_WRITER = (
     "marking the work of chat {chat} handled needs the writer role on project {project}, whose system's work it is; "
     "you hold {role}"

@@ -1,28 +1,4 @@
-"""The checkouts of the worker's projects on this machine: the heartbeat's ``checkouts``, keyed ``<project>/<repo>``
-as the project and its repo are named on the hub, each ``{path, branch}``. A run of a repo is made from the checkout
-of that key, so a project's repo without one here is a run this worker cannot take, and the hub does not hand it.
-
-Three sources, the first that names a key winning:
-
-1. ``checkouts`` of config.json, ``{"<project>/<repo>": "/path"}``, set by hand.
-2. The project's repos as the hub lists them (``project_repos``: name and path), then its harness, keyed by its
-   directory name, kept in config.json when the machine registered, joined or started its daemon while signed in to
-   the hub (``evo-agents hub login``). Each path is placed in the workspace of the project's cluster in the harness
-   registry, else in the workspace the project was registered with, as ``evo-agents hub registry pull`` places it.
-3. The harness registry (``~/.evo/harness/registry.json``, then ``~/.claude/harness/registry.json``): the repos of the
-   cluster whose ``hub.project`` is the project (on the worker's hub, when the cluster names one), or of the cluster
-   named as the project when it names no hub, then its ``root``, the harness, each keyed by its directory name.
-
-The hub lists a project's harness apart from its repos, but a plan names it as a repo (its plans live there), and a
-plan run needs a checkout of every repo its plan names: without the harness here, no plan run of the project is ever
-claimed by this worker.
-
-Only a directory that is a git work tree counts. Standard library only.
-
-A run of a repo the worker has no checkout of clones it first (``evo_agents.worker.runner.clones``), where
-``clone_place`` puts it: as the project's repos are placed above, else under the worker's home; the clone is kept in
-``checkouts`` of config.json, so it is found again whatever registry or project names it.
-"""
+"""The checkouts of the worker's projects on this machine, keyed ``<project>/<repo>``, and where a clone goes."""
 
 from __future__ import annotations
 
@@ -36,13 +12,12 @@ from evo_agents.harness import REGISTRY_PATHS
 from evo_agents.hub.registration import place
 from evo_agents.worker.home import WorkerConfig
 
-KEY = re.compile(r"^[a-z0-9][a-z0-9-]{0,99}/[^\x00-\x1f\x7f/][^\x00-\x1f\x7f]{0,199}$")  # as the hub takes it
+KEY = re.compile(r"^[a-z0-9][a-z0-9-]{0,99}/[^\x00-\x1f\x7f/][^\x00-\x1f\x7f]{0,199}$")
 MAX_PATH_CHARS = 1024
 MAX_BRANCH_CHARS = 255
 
 
 def registry_clusters(paths: Iterable[Path] | None = None) -> list[dict]:
-    """The clusters of every registry file there is, in the order of ``paths``."""
     clusters = []
     for path in paths if paths is not None else REGISTRY_PATHS:
         with contextlib.suppress(OSError, ValueError):
@@ -57,7 +32,6 @@ def _same_hub(a: str, b: str) -> bool:
 
 
 def project_clusters(clusters: list[dict], project: str, hub_url: str) -> list[dict]:
-    """The clusters of ``project`` on the hub at ``hub_url``."""
     found = []
     for cluster in clusters:
         hub = cluster.get("hub")
@@ -71,7 +45,6 @@ def project_clusters(clusters: list[dict], project: str, hub_url: str) -> list[d
 
 
 def git_branch(path: Path) -> str | None:
-    """The branch checked out at the work tree ``path``, read from its HEAD; None when detached or unreadable."""
     dot_git = path / ".git"
     with contextlib.suppress(OSError, ValueError):
         if dot_git.is_file():  # a linked worktree or a submodule: "gitdir: <path>"
@@ -100,7 +73,6 @@ def _entry(path: Path) -> dict | None:
 
 
 def discover(config: WorkerConfig, clusters: list[dict] | None = None) -> dict[str, dict]:
-    """``{"<project>/<repo>": {"path", "branch"}}`` for the worker's projects (see the module's docstring)."""
     clusters = registry_clusters() if clusters is None else clusters
     found: dict[str, dict] = {}
 
@@ -136,7 +108,6 @@ def discover(config: WorkerConfig, clusters: list[dict] | None = None) -> dict[s
 
 
 def project_workspace(config: WorkerConfig, project: str, clusters: list[dict] | None = None) -> Path | None:
-    """The workspace the repos of ``project`` are placed in (see the module's docstring); None when nothing names one."""
     clusters = registry_clusters() if clusters is None else clusters
     own = project_clusters(clusters, project, config.url)
     workspace = next((c.get("workspace") for c in own if isinstance(c.get("workspace"), str)), None)
@@ -147,8 +118,6 @@ def project_workspace(config: WorkerConfig, project: str, clusters: list[dict] |
 def clone_place(
     config: WorkerConfig, project: str, repo: str, path: str | None, home: Path, clusters: list[dict] | None = None
 ) -> Path:
-    """Where a clone of ``repo`` of ``project`` goes: ``path`` as the hub registered it (else the repo's name) placed in
-    the project's workspace (``project_workspace``), else ``checkouts/<project>/<repo>`` in the worker's ``home``."""
     workspace = project_workspace(config, project, clusters)
     if workspace is not None:
         return place(path or repo, workspace)
@@ -156,7 +125,6 @@ def clone_place(
 
 
 def default_branch_of(config: WorkerConfig, project: str, repo: str) -> str | None:
-    """The repo's default branch as the hub lists it, when config.json holds the project's repos."""
     for entry in (config.repos.get(project) or {}).get("repos") or []:
         if isinstance(entry, dict) and entry.get("name") == repo and isinstance(entry.get("default_branch"), str):
             return entry["default_branch"]
@@ -164,8 +132,6 @@ def default_branch_of(config: WorkerConfig, project: str, repo: str) -> str | No
 
 
 def hub_repos(project: dict) -> dict:
-    """What config.json keeps of a project as GET /v1/projects/{p} answers it: the workspace it was registered with,
-    its repos (each with its path, default branch and origin), and the path of its harness."""
     harness = project.get("harness") if isinstance(project.get("harness"), dict) else {}
     repos = []
     for repo in project.get("repos") or []:

@@ -14,7 +14,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def active(today: date):
-    """The paid orders whose licence covers ``today``."""
     o = tables.market_orders.c
     return and_(o.state == "paid", o.valid_from <= today, o.valid_until > today)
 
@@ -29,8 +28,6 @@ def _orders_query():
 
 
 async def expire(conn: AsyncConnection, ttl: timedelta) -> Sequence[Any]:
-    """Cancel the orders left open ``ttl`` or longer, in the name of the owner of the listing each orders; the
-    (number, buyer_hub) of each."""
     o, m = tables.market_orders, tables.market_listings
     stale = and_(o.c.state == "open", o.c.created_at < func.now() - ttl)
     owner = select(m.c.owner_id).where(m.c.id == o.c.listing_id).scalar_subquery()
@@ -39,7 +36,6 @@ async def expire(conn: AsyncConnection, ttl: timedelta) -> Sequence[Any]:
 
 
 async def order(conn: AsyncConnection, number: str, *, lock: bool = False):
-    """Order ``number``, or None."""
     query = _orders_query().where(tables.market_orders.c.number == number)
     if lock:
         query = query.with_for_update(of=tables.market_orders)
@@ -47,7 +43,6 @@ async def order(conn: AsyncConnection, number: str, *, lock: bool = False):
 
 
 async def orders(conn: AsyncConnection, state: str | None = None) -> Sequence[Any]:
-    """The orders, the newest first; those in ``state`` alone, when given."""
     o = tables.market_orders
     query = _orders_query().order_by(o.c.id.desc())
     if state is not None:
@@ -56,7 +51,6 @@ async def orders(conn: AsyncConnection, state: str | None = None) -> Sequence[An
 
 
 async def last_valid_until(conn: AsyncConnection, row) -> date | None:
-    """The end of the last licence of order ``row``'s buying hub for its listing, other than its own."""
     o = tables.market_orders
     return await conn.scalar(
         select(func.max(o.c.valid_until)).where(
@@ -66,6 +60,5 @@ async def last_valid_until(conn: AsyncConnection, row) -> date | None:
 
 
 async def close(conn: AsyncConnection, order_id: int, **values) -> None:
-    """Close order ``order_id`` now with ``values`` (its state, who closed it and, when paid, its licence)."""
     o = tables.market_orders
     await conn.execute(update(o).where(o.c.id == order_id).values(**values, closed_at=func.now()))

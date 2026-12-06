@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,15 +9,12 @@ import { renderVi } from "@/test/render";
 import { BRIDGE } from "./bridge";
 import { GRANT_FRESH_MS, PluginFrame } from "./plugin-frame";
 
-// The hub as the frame reads it: each call's path and the plugin it names, and the plugin as the hub holds it now
-// (null once it is removed), which a test changes as a project or a hub admin would while the page is open.
 const api = vi.hoisted(() => ({
   calls: [] as string[],
   named: [] as (string | null)[],
   plugin: null as Record<string, unknown> | null,
 }));
 
-// The web's router and the page URL's query, which navigate and the context's location use.
 const router = vi.hoisted(() => ({ push: vi.fn(), search: "tab=open&q=northwind" }));
 
 vi.mock("next/navigation", () => ({
@@ -108,7 +104,6 @@ describe("PluginFrame", () => {
     const { frame, posted } = setup();
     send(frame.contentWindow, { bridge: BRIDGE, id: 1, method: "runs.list", params: { limit: 5 } });
     await waitFor(() => expect(posted).toHaveBeenCalledWith({ bridge: BRIDGE, id: 1, result: { runs: [], total: 0 } }, "*"));
-    // the grant read again first, then the runs, with the plugin named so the hub checks its grant too
     const runs = api.calls.indexOf("/v1/projects/demo/runs");
     expect(api.calls.indexOf("/v1/projects/demo/plugins/sample")).toBeLessThan(runs);
     expect(api.named[runs]).toBe("sample");
@@ -123,23 +118,21 @@ describe("PluginFrame", () => {
     await waitFor(() => expect(posted).toHaveBeenCalledWith(expect.objectContaining({ id: 1, result: expect.anything() }), "*"));
     send(frame.contentWindow, { bridge: BRIDGE, id: 2, method: "runs.list" });
     await waitFor(() => expect(posted).toHaveBeenCalledWith(expect.objectContaining({ id: 2, result: expect.anything() }), "*"));
-    // a read of the last GRANT_FRESH_MS stands: one read of the grant for both calls
     expect(api.calls.filter((path) => path === "/v1/projects/demo/plugins/sample")).toHaveLength(1);
 
     const cases = [
-      [3, { ...PLUGIN, enabled: false, granted: [] }], // disabled in the project
-      [4, { ...PLUGIN, granted: [] }], // upgraded to a version that asks for less
-      [5, { ...PLUGIN, state: "disabled" }], // turned off by the hub
-      [6, null], // removed from the hub
+      [3, { ...PLUGIN, enabled: false, granted: [] }],
+      [4, { ...PLUGIN, granted: [] }],
+      [5, { ...PLUGIN, state: "disabled" }],
+      [6, null],
     ] as const;
     for (const [id, plugin] of cases) {
-      // what the web holds still grants runs:read, read longer ago than GRANT_FRESH_MS
       client.setQueryData(pluginKeys.projectOne("demo", "sample"), PLUGIN, { updatedAt: Date.now() - GRANT_FRESH_MS - 1 });
       api.plugin = plugin;
       api.calls = [];
       send(frame.contentWindow, { bridge: BRIDGE, id, method: "runs.list" });
       await refused(posted, id, "not_granted");
-      expect(api.calls).toEqual(["/v1/projects/demo/plugins/sample"]); // read again, and the runs never asked for
+      expect(api.calls).toEqual(["/v1/projects/demo/plugins/sample"]);
     }
   });
 
@@ -228,7 +221,7 @@ describe("PluginFrame", () => {
     send(frame.contentWindow, { bridge: BRIDGE, id: 11, method: "resize", params: { height: 96 } });
     await waitFor(() => expect(posted).toHaveBeenCalledWith({ bridge: BRIDGE, id: 11, result: { height: 96 } }, "*"));
     await waitFor(() => expect(frame).toHaveAttribute("data-panel", "shown"));
-    expect(frame.style.height).toBe("96px"); // no floor of FRAME_HEIGHT.min for a panel
+    expect(frame.style.height).toBe("96px");
     expect(frame).not.toHaveAttribute("aria-hidden");
     send(frame.contentWindow, { bridge: BRIDGE, id: 12, method: "resize", params: { height: 0 } });
     await waitFor(() => expect(frame).toHaveAttribute("data-panel", "empty"));

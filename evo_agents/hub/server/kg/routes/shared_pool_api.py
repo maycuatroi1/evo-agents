@@ -1,13 +1,4 @@
-"""The routes of the shared KG pool (``evo_agents.hub.server.kg.repository.shared_pool``), a hub admin's
-(``evo-agents hub admin kg-pool``):
-
-- GET /v1/admin/kg-pool: the pool named now, its owner and the projects it serves; pool null while none is.
-- PUT /v1/admin/kg-pool with ``owner`` and ``pool``: name that member's pool, in place of the one named before. An
-  agent's pool, or a pool the owner does not have, is 422 and 404.
-- DELETE /v1/admin/kg-pool: name none; the KG runs of projects with no repo wait for their agent's pool again.
-
-Each change adds an audit row ``worker_pool.kg_shared``.
-"""
+"""A hub admin's routes that name the shared KG pool."""
 
 from __future__ import annotations
 

@@ -31,11 +31,6 @@ type Props = {
   testId: string;
 };
 
-/**
- * The confirmation every destructive admin action goes through. Focus starts on Cancel, so Enter does not destroy
- * anything by accident; the dialog stays open while the write runs (Escape and clicks outside are ignored), and a
- * failure shows inside it. The caller closes it on success.
- */
 export function ConfirmAction({
   open,
   onOpenChange,

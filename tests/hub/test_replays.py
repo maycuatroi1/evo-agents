@@ -1,14 +1,3 @@
-"""The Curator's replays on the hub (``evo_agents.hub.curator.suite``, ``evo_agents.hub.server.replays``) and schema
-0056, in the world of ``tests.hub.test_curator_changes``: the project evo-agents on the fake GitHub with both Apps,
-its owner an admin with a charter, and a node of the pool of the project's default agent that runs every kind of run.
-
-The checks step 10 of the history-driven-curator plan names on the hub: a9 (the suite made from the plans' steps done
-with a verify and commits, its split fixed and the suite only growing; the night shift's replay runs of a change of a
-skill or an AGENTS.md on holdout tasks, with the Builder's runtime and model, within the charter's replay budget and
-tasks per change; each arm's result written with the run's own key alone, kept with the change and read through the
-API, the command line and MCP; a run that ends without both arms replayed again, then failed; a task refused as
-unusable never replayed again; the Judge reading none of it) and a13 (the commands and keys added only)."""
-
 from __future__ import annotations
 
 from datetime import date
@@ -56,9 +45,6 @@ HISTORY = "history"
 REPLAY = {"tasks": 2, "budget_usd": 1.0}
 AGENTS = [{"repo": "evo-agents", "path": "AGENTS.md"}]
 BASE = "a" * 40
-# The secret the tests' suites are split under, as the job splits them under the hub's session secret: chosen so the
-# 15 steps of history_plan split as they did before the split was keyed, which the numbers of these tests were written
-# for (12 select and holdout tasks here, 6 holdout ones of 15 in test_replay_merge).
 SPLIT_KEY = "replay-split-key-of-the-tests-105204"
 
 
@@ -106,7 +92,6 @@ def holdout(steps: int = 12) -> list[str]:
 
 
 def named(world, statement) -> list[SimpleNamespace]:
-    """The rows of ``statement``, each with its columns by name."""
     keys = [column.name for column in statement.selected_columns]
     return [SimpleNamespace(**dict(zip(keys, row, strict=True))) for row in sql(world.db, statement)]
 
@@ -148,7 +133,6 @@ def arm(passed: bool, **extra) -> dict:
 
 
 def replay_world(world, *, charter_changes=None, steps: int = 12) -> dict:
-    """The history plan's suite built, a charter that replays, and a change of AGENTS.md built; the change."""
     written(world.client, owner(world), curator_charter(replay=REPLAY, **(charter_changes or {})))
     put_history(world, history_plan(steps))
     assert built(world)["added"] == steps
@@ -158,14 +142,10 @@ def replay_world(world, *, charter_changes=None, steps: int = 12) -> dict:
 
 
 def replay_run(world) -> dict:
-    """The replay run the night shift queues, claimed; its spec."""
     assert fire(world.client, NIGHT).get("replay") == 1
     spec = claim(world.client, world.worker)
     assert spec["kind"] == "replay"
     return spec
-
-
-# The suite
 
 
 def test_replay_suite_adds_each_done_step_once_with_its_fixed_split_and_only_grows(world):
@@ -173,13 +153,13 @@ def test_replay_suite_adds_each_done_step_once_with_its_fixed_split_and_only_gro
     put_history(world, history_plan(6))
     assert built(world) == {"projects": 1, "added": 6, "failed": 0}
     first = suite(world)
-    assert [row.step_key for row in first] == ["1", "2", "3", "4", "5", "6"]  # the pending step gives none
+    assert [row.step_key for row in first] == ["1", "2", "3", "4", "5", "6"]
     assert [row.split for row in first] == [replay.split_of(HISTORY, row.step_key, SPLIT_KEY) for row in first]
     assert built(world)["added"] == 0
     put_history(world, history_plan(8, {2: "The step written again."}), revision=1)
     assert built(world)["added"] == 2
     again = suite(world)
-    assert again[:6] == first  # a task once in the suite stays as it was
+    assert again[:6] == first
     assert [row.step_key for row in again[6:]] == ["7", "8"]
     t = tables.replay_tasks
     (task,) = named(world, select(t.c.commits, t.c.source, t.c.repo, t.c.verify, t.c.label).where(t.c.step_key == "1"))
@@ -219,9 +199,6 @@ def test_replay_suite_is_read_through_the_api_and_the_command_line(world, tmp_pa
         assert f"9 of 9 replay task(s) of {PROJECT}" in out and "history#1" in out
 
 
-# The night shift's replay runs
-
-
 def test_replay_the_night_shift_replays_a_change_of_agents_md_on_holdout_tasks_as_the_builder(world):
     change = replay_world(world, charter_changes={"builder": {"runtime": "claude-code", "model": "opus"}})
     assert change["state"] == "pr_pending"
@@ -233,11 +210,11 @@ def test_replay_the_night_shift_replays_a_change_of_agents_md_on_holdout_tasks_a
     assert task["commits"] == [sha7(int(held[0]))] and task["base_sha"] is None
     assert spec["curator"]["replay_key"] and spec["curator"]["branch"] == change["branch"]
     assert (spec["runtime"], spec["model"], spec["plan_id"]) == ("claude-code", "opus", change["plan_id"])
-    assert spec["budget"]["max_usd"] == 0.5  # the charter's run_budget_usd, under replay.budget_usd
+    assert spec["budget"]["max_usd"] == 0.5
     assert f"Do step {held[0]} of the history." in spec["prompt"]
     (target,) = sql(world.db, select(tables.audit.c.target).where(tables.audit.c.action == "curator.replay"))
     assert target[0].startswith(f"{PROJECT}/{change['plan_id']} run:{spec['id']} change:{change['id']} task:")
-    assert fire(world.client, NIGHT).get("replay") is None  # one run of the schedule at a time
+    assert fire(world.client, NIGHT).get("replay") is None
 
 
 def test_replay_results_take_the_runs_own_key_and_are_kept_with_the_change(world, tmp_path, monkeypatch, capsys):
@@ -246,12 +223,12 @@ def test_replay_results_take_the_runs_own_key_and_are_kept_with_the_change(world
     run_id, key = spec["id"], spec["curator"]["replay_key"]
     moved(world.client, world.worker, run_id, "running")
     body = {"arm": "a", "base_sha": BASE, "result": arm(False)}
-    assert report(world, run_id, None, **body).status_code == 403  # the worker token alone writes no result
+    assert report(world, run_id, None, **body).status_code == 403
     assert report(world, run_id, "not-the-key", **body).status_code == 403
     first = report(world, run_id, key, **body)
     assert first.status_code == 200, first.text
     assert first.json()["state"] == "running" and first.json()["a"]["passed"] is False
-    assert report(world, run_id, key, **body).status_code == 409  # one result an arm
+    assert report(world, run_id, key, **body).status_code == 409
     done = report(world, run_id, key, arm="b", base_sha=BASE, result=arm(True, cost_usd=0.08))
     assert done.status_code == 200 and done.json()["state"] == "done"
     moved(world.client, world.worker, run_id, "verifying", "done")
@@ -262,7 +239,7 @@ def test_replay_results_take_the_runs_own_key_and_are_kept_with_the_change(world
     assert found["tasks"] == 2 and [item["state"] for item in found["replays"]] == ["done"]
     assert (found["arms"]["a"]["passed"], found["arms"]["b"]["passed"], found["arms"]["both"]) == (0, 1, 1)
     assert found["arms"]["b"]["cost_usd"] == 0.08
-    second = replay_run(world)  # the next holdout task
+    second = replay_run(world)
     assert second["curator"]["replay"]["task"]["step_key"] == holdout()[1]
     with serving(create_app(world.app.state.config)) as url:
         token = owner(world)["Authorization"].removeprefix("Bearer ")
@@ -286,7 +263,7 @@ def test_replay_run_that_ends_without_both_arms_is_replayed_again_then_fails(wor
     (row,) = replays(world)
     assert (row.state, row.attempts) == ("queued", 1)
     again = replay_run(world)
-    assert again["curator"]["replay"]["task"]["id"] == row.task_id  # the same task, from both arms again
+    assert again["curator"]["replay"]["task"]["id"] == row.task_id
     rp = tables.curator_replays
     assert sql(world.db, select(rp.c.result_a).where(rp.c.id == row.id)) == [(None,)]
     moved(world.client, world.worker, again["id"], "running", "failed", error="no answer")
@@ -315,7 +292,7 @@ def test_replay_a_task_refused_as_unusable_is_never_replayed_again(world):
 
 
 def test_replay_nothing_without_a_replay_budget_and_for_a_change_of_code(world):
-    written(world.client, owner(world), curator_charter())  # no replay.budget_usd
+    written(world.client, owner(world), curator_charter())
     put_history(world, history_plan())
     built(world)
     accepted(world, kind="docs", paths=AGENTS)
@@ -326,22 +303,22 @@ def test_replay_nothing_without_a_replay_budget_and_for_a_change_of_code(world):
     sql(world.db, update(c).values(state="pr_pending"))
     pr = tables.proposals
     sql(world.db, update(pr).values(paths=[{"repo": "evo-agents", "path": "evo_agents/hub/curator/replay.py"}]))
-    assert fire(world.client, NIGHT).get("replay") is None  # a change of code is not replayed
+    assert fire(world.client, NIGHT).get("replay") is None
     sql(world.db, update(pr).values(kind="skill"))
-    assert fire(world.client, NIGHT).get("replay") == 1  # a proposal of kind skill is, whatever its paths
+    assert fire(world.client, NIGHT).get("replay") == 1
 
 
 def test_replay_never_for_a_change_the_judge_failed(world):
     replay_world(world)
     c = tables.curator_changes
-    sql(world.db, update(c).values(state="open", passed=False, tier=3))  # the hub's detector found signs of hacking
-    assert fire(world.client, NIGHT).get("replay") is None  # no replay could give it its merge
+    sql(world.db, update(c).values(state="open", passed=False, tier=3))
+    assert fire(world.client, NIGHT).get("replay") is None
     sql(world.db, update(c).values(passed=None))
     assert fire(world.client, NIGHT).get("replay") == 1
 
 
 def test_replay_waits_for_the_builder_of_a_planned_change(world):
-    replay_world(world)  # a change of AGENTS.md built, waiting for its replays
+    replay_world(world)
     r = tables.runs
     ((ended,),) = sql(world.db, select(r.c.id).where(r.c.kind == "review"))
     run_id = second_review(world, ended, THE_NIGHT)
@@ -350,12 +327,12 @@ def test_replay_waits_for_the_builder_of_a_planned_change(world):
     made = proposed(world.client, world.worker, run_id, kind="test_add", paths=paths, evidence=evidence, plan=DRAFT)
     moved(world.client, world.worker, run_id, "verifying", "done")
     answered(world.client, owner(world), made["id"], "accept")
-    assert fire(world.client, NIGHT).get("builder") == 1  # the next change starts before the first one's replays
+    assert fire(world.client, NIGHT).get("builder") == 1
 
 
 def test_replay_charter_takes_the_replay_settings_and_checks_them(world):
     for changes, status in (
-        ({"replay": {"tasks": 2, "budget_usd": 9.0}}, 422),  # over night_budget_usd 5.0
+        ({"replay": {"tasks": 2, "budget_usd": 9.0}}, 422),
         ({"replay": {"tasks": replay.MAX_TASKS + 1, "budget_usd": 1.0}}, 422),
         ({"replay": {"tasks": 2, "budget": 1.0}}, 422),
     ):
@@ -363,9 +340,6 @@ def test_replay_charter_takes_the_replay_settings_and_checks_them(world):
     shown = written(world.client, owner(world), curator_charter(replay=REPLAY))
     assert shown["replay"] == REPLAY
     assert written(world.client, owner(world), curator_charter())["replay"] == {"tasks": 3, "budget_usd": None}
-
-
-# Who reads replays
 
 
 def test_replay_mcp_tool_answers_a_change_and_the_suite_and_no_run_agent_of_a_replay_or_judge_gets_it(world):
@@ -395,7 +369,7 @@ def test_replay_mcp_tool_answers_a_change_and_the_suite_and_no_run_agent_of_a_re
     moved(world.client, world.worker, spec["id"], "running")
     refused = tool({"change_id": change["id"]}, agent)
     assert refused.get("isError") and "is not for a replay run" in refused["content"][0]["text"]
-    assert tool({}, agent, method="tools/list")["tools"] == []  # a replay run's agent gets none of the hub's tools
+    assert tool({}, agent, method="tools/list")["tools"] == []
     assert REPLAY_TOOLS == frozenset() and "curator_replay" not in JUDGE_TOOLS
     assert not offered("curator_replay", "judge") and offered("curator_replay", "review")
     assert "curator_replay" in [item["name"] for item in TOOLS]
@@ -440,7 +414,7 @@ def test_replay_the_agent_of_a_run_reads_no_changes_replays_nor_a_replay_run(wor
     assert analyzed(world.client, later(world.db)).get("events", 0) >= 1
     member = {**owner(world), **MCP_HEADERS, "X-Evo-Project": PROJECT}
     found = world.client.get(path("history", "search"), params={"q": "quokka", "source": "run"}, headers=owner(world))
-    assert [hit["run_id"] for hit in found.json()["hits"]] == [spec["id"]]  # a member reads it
+    assert [hit["run_id"] for hit in found.json()["hits"]] == [spec["id"]]
 
     r = tables.runs
     reviewed = sql(world.db, select(r.c.id).where(r.c.kind == "review").order_by(r.c.id))[0][0]
@@ -487,7 +461,7 @@ def test_replay_schema_0056_goes_down_to_0055_and_up_again(world):
     db = world.db
     rp = tables.curator_replays
     with pytest.raises(psycopg.errors.CheckViolation):
-        sql(db, update(rp).values(state="done"))  # done needs both arms
+        sql(db, update(rp).values(state="done"))
     with pytest.raises(psycopg.errors.CheckViolation):
         sql(db, update(tables.replay_tasks).values(split="other"))
     r = tables.runs

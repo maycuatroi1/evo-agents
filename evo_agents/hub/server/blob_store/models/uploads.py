@@ -13,8 +13,8 @@ from evo_agents.hub.server.base.models import PROJECT_NAME, Sha256
 
 MAX_ITEMS = 1000
 UNAVAILABLE = "the blob store did not answer; nothing was committed and the uploads are kept, try again shortly"
-GLOBAL = "(global)"  # the hub as the holder of blobs in logs and audit rows; no project name has parentheses
-GLOBAL_KINDS = frozenset({"skill-bundle", "plugin-bundle"})  # what the hub holds outside any project: skills, plugins
+GLOBAL = "(global)"  # no project name has parentheses
+GLOBAL_KINDS = frozenset({"skill-bundle", "plugin-bundle"})
 
 ProjectField = Annotated[str, Field(pattern=PROJECT_NAME)]
 
@@ -62,23 +62,17 @@ class Committed(BaseModel):
 
 @dataclass(frozen=True)
 class Holder:
-    """What holds a blob: a project, or the hub itself (``project_id`` None) for the bundles of global skills."""
-
     project_id: int | None
-    name: str  # the project's, or GLOBAL
+    name: str
 
 
 @dataclass(frozen=True)
 class OverLimit:
-    """The 413 of an upload request with an item over the size limit of its kind: its message and detail."""
-
     message: str
     detail: list[dict]
 
 
 class Mismatch(Exception):
-    """Uploads whose bytes are not what was declared; their objects and rows are gone already."""
-
     def __init__(self, problems: list[dict]):
         super().__init__(f"{len(problems)} upload(s) do not match what was declared")
         self.problems = problems

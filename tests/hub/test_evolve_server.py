@@ -1,12 +1,3 @@
-"""The evolve routes of the Curator on the hub (plan pareto-curator-evolution, step 2, criterion a2): an owner starts
-an evolution of a harness file of a repo, its run's claim hands the daemon a key of its own, whose SHA-256 alone the
-hub keeps, and the worker reads its inputs and posts its baseline arms, its candidates and its end with that key
-alone. Its inputs hold light tasks of the select split and active probes, never a holdout task; a baseline arm's
-result is cached for the next evolution; each candidate recomputes the Pareto front; a git evolution that ends done
-moves its proposal's planned change on as a Builder's would; the MCP tool curator_evolve shows neither holdout nor
-verify; the charter's evolve block goes out and back whole. Every name here is made up.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -59,8 +50,6 @@ def project_row(world):
 
 
 def suite(world, proposal_id: int | None = None) -> dict:
-    """Two replay tasks of the select split, one of the holdout split, and an active probe of ``proposal_id``; their
-    refs by name."""
     project_id, label = project_row(world)
     t, found = tables.replay_tasks, {}
     for n, split in ((1, "select"), (2, "select"), (3, "holdout")):
@@ -85,7 +74,6 @@ def started(world, **body):
 
 
 def evolve_run(world) -> dict:
-    """The evolve run, claimed and running; its spec."""
     spec = claim(world.client, world.worker)
     assert spec is not None and spec["kind"] == "evolve", spec
     moved(world.client, world.worker, spec["id"], "running")
@@ -148,8 +136,8 @@ def test_evolve_the_owner_starts_an_evolution_and_its_claim_hands_a_key_the_hub_
     assert sent["role"] == "evolve" and sent["evolve"] == {"evolve_id": found["id"], "target": "git"}
     key = sent["evolve_key"]
     assert key and evolution(world, found["id"]).evolve_key == hashlib.sha256(key.encode()).hexdigest() != key
-    assert spec["budget"]["max_usd"] <= 0.3  # the charter's evolve.budget.max_cost_usd caps the run
-    assert started(world).status_code == 201  # a second waits: one evolve run of a project is active at a time
+    assert spec["budget"]["max_usd"] <= 0.3
+    assert started(world).status_code == 201
     listed = world.client.get(path("evolve"), headers=world.headers["owner"]).json()["evolutions"]
     assert [item["state"] for item in listed] == ["queued", "running"], listed
     waiting = listed[0]
@@ -160,11 +148,11 @@ def test_evolve_a_path_the_charter_does_not_name_and_a_charter_without_evolve_st
     refused = started(world)
     assert refused.status_code == 409 and "does not enable evolve" in refused.text
     enabled(world)
-    for paths in (["src/app.py"], ["docs/AGENTS.md"]):  # no harness file, a harness file no glob names
+    for paths in (["src/app.py"], ["docs/AGENTS.md"]):
         refused = started(world, paths=paths)
         assert refused.status_code == 422 and "evolvable_paths" in refused.text, refused.text
     assert started(world, repo="no-such-repo").status_code == 422
-    assert started(world, system_id=1).status_code == 422  # target git takes repo and paths alone
+    assert started(world, system_id=1).status_code == 422
 
 
 def test_evolve_a_wrong_or_missing_key_is_refused(world):
@@ -211,13 +199,13 @@ def test_evolve_a_baseline_arm_is_cached_and_the_next_evolution_reads_it(world):
     assert made == {"key": key, "cached": False}
     assert posted(world, spec, "arm", {**body, "result": {"score": 0.0}}) == {"key": key, "cached": True}
     holdout_id = int(refs["holdout"].split(":")[1])
-    posted(world, spec, "arm", {**body, "task_id": holdout_id}, status=422)  # no task of the evolution
+    posted(world, spec, "arm", {**body, "task_id": holdout_id}, status=422)
     posted(world, spec, "report", {"state": "failed", "reason": "the test ends it"})
     assert evolution(world, first["id"]).state == "failed"
     moved(world.client, world.worker, spec["id"], "verifying", "done")
     started(world)
     found = inputs(world, evolve_run(world))
-    assert found["cached"] == {key: body["result"]}  # the first result stays
+    assert found["cached"] == {key: body["result"]}
 
 
 def test_evolve_each_candidate_recomputes_the_pareto_front(world):
@@ -229,7 +217,7 @@ def test_evolve_each_candidate_recomputes_the_pareto_front(world):
     seed = posted(world, spec, "candidate", candidate({one: 0.5, two: 0.5}, "seed", origin="seed", iteration=0))
     assert seed["frontier"] == [{"candidate_id": seed["candidate_id"], "freq": 2}]
     again = posted(world, spec, "candidate", candidate({one: 0.5, two: 0.5}, "seed", origin="seed", iteration=0))
-    assert again["candidate_id"] == seed["candidate_id"]  # the same components are the same candidate
+    assert again["candidate_id"] == seed["candidate_id"]
     left = posted(world, spec, "candidate", candidate({one: 1.0, two: 0.0}, "left", parents=[seed["candidate_id"]]))
     assert {item["candidate_id"] for item in left["frontier"]} == {seed["candidate_id"], left["candidate_id"]}
     best = posted(world, spec, "candidate", candidate({one: 1.0, two: 1.0}, "both", iteration=2))
@@ -239,7 +227,7 @@ def test_evolve_each_candidate_recomputes_the_pareto_front(world):
     assert fronts == {seed["candidate_id"]: False, left["candidate_id"]: False, best["candidate_id"]: True}
     row = evolution(world, evolve_id)
     assert row.iterations == 2 and row.frontier == best["frontier"]
-    posted(world, spec, "candidate", candidate({refs["holdout"]: 1.0}, "peek"), status=422)  # no holdout score
+    posted(world, spec, "candidate", candidate({refs["holdout"]: 1.0}, "peek"), status=422)
     posted(world, spec, "candidate", candidate({}, "orphan", parents=[10**9]), status=422)
 
 
@@ -263,13 +251,13 @@ def test_evolve_each_candidate_keeps_the_asi_of_each_task_bounded_and_show_retur
     shown_one = world.client.get(path("evolve", str(evolve_id)), headers=world.headers["owner"])
     assert shown_one.status_code == 200, shown_one.text
     (item,) = shown_one.json()["candidates"]
-    assert list(item["asi"]) == [one]  # a task the candidate was not measured on is left out
+    assert list(item["asi"]) == [one]
     kept = item["asi"][one]
     assert kept["checks"][0]["exit_code"] == 128 and kept["summary"] == "I could not find the repo."
     assert len(kept["checks"][0]["output_tail"]) == evolve.ASI_TEXT
     assert kept["checks"][0]["output_tail"].endswith("fatal: cannot change to '/home/lumen/github/evo-agents'\n")
     assert kept["failed_tools"] == asi["failed_tools"][-evolve.ASI_ITEMS :]
-    assert item["components"] == {"AGENTS.md": "seed"}  # the candidate itself is never cut
+    assert item["components"] == {"AGENTS.md": "seed"}
 
 
 def test_evolve_a_git_evolution_done_moves_its_proposals_planned_change_on(world):
@@ -293,7 +281,7 @@ def test_evolve_a_git_evolution_done_moves_its_proposals_planned_change_on(world
     assert (state, builder_run_id, head_sha) == ("pr_pending", spec["id"], HEAD)
     row = evolution(world, evolve_id)
     assert row.change_id == change["id"] and row.evolve_key is None and "the hub opens its pull request" in row.reason
-    posted(world, spec, "report", sent, status=409)  # an evolution ends once
+    posted(world, spec, "report", sent, status=409)
 
 
 def test_evolve_a_git_evolution_without_a_proposal_says_why_its_branch_waits(world):
@@ -366,7 +354,7 @@ def test_evolve_an_evolution_waits_while_the_night_shift_is_paused_and_the_night
     assert found["state"] == "queued" and found["run_id"] is None and "paused" in found["reason"]
     assert world.client.post(charter_path("resume"), headers=owner).status_code == 200
     words = []
-    for minutes in range(6):  # the night's other runs go first: each is cancelled for the next turn
+    for minutes in range(6):
         words.append(next(iter(fire(world.client, NIGHT + timedelta(minutes=minutes))), None))
         if words[-1] == "evolve":
             break

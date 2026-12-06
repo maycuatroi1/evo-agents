@@ -24,7 +24,7 @@ from evo_agents.hub.server.workers.service.pools import pool_row, target
 log = logging.getLogger(__name__)
 
 TOKEN_BYTES = 32
-MAX_NODE_NAME = 100  # as WORKER_NAME takes it
+MAX_NODE_NAME = 100
 
 
 def new_join_token() -> str:
@@ -46,7 +46,6 @@ def join_token(row, pool: str) -> JoinToken:
 
 
 async def create(engine: AsyncEngine, user: Principal, name: str, body: JoinTokenRequest) -> IssuedJoinToken:
-    """A join token of the pool ``name``; the token shown once."""
     async with UnitOfWork(engine) as conn:
         token = new_join_token()
         pool = await pool_row(conn, user, name)
@@ -65,7 +64,6 @@ async def listed(engine: AsyncEngine, user: Principal, name: str) -> list[JoinTo
 
 
 async def revoke(engine: AsyncEngine, user: Principal, name: str, token_id: int) -> JoinToken:
-    """Revoke join token ``token_id`` of the pool ``name``; 404 for none, 409 when it is revoked already."""
     async with UnitOfWork(engine) as conn:
         pool = await pool_row(conn, user, name)
         found = await store.locked_token(conn, pool.id, token_id)
@@ -81,13 +79,8 @@ async def revoke(engine: AsyncEngine, user: Principal, name: str, token_id: int)
         return join_token(row, pool.name)
 
 
-# Joining with a token (``join``)
-
-
 @dataclass(frozen=True)
 class Joining:
-    """What a node joining a pool takes from it."""
-
     pool_id: int
     pool: str
     owner_id: int
@@ -97,9 +90,6 @@ class Joining:
 
 
 async def take_token(conn: AsyncConnection, token: str) -> Joining | None:
-    """The pool a live join token ``token`` joins, with the join counted against it, its row and its pool's locked
-    (so the joins of one pool name their nodes one at a time); None for a token that is unknown, expired, revoked or
-    used up, which changes nothing."""
     if not token.startswith(TOKEN_PREFIX):
         return None
     row = await store.take_token(conn, hash_token(token))
@@ -110,14 +100,11 @@ async def take_token(conn: AsyncConnection, token: str) -> Joining | None:
 
 
 def host_part(hostname: str) -> str:
-    """The first label of ``hostname`` as a worker's name takes it: lowercase, other characters as hyphens."""
     first = hostname.strip().split(".")[0].lower()
     return re.sub(r"[^a-z0-9_-]+", "-", first).strip("-_") or "node"
 
 
 async def node_name(conn: AsyncConnection, joining: Joining, hostname: str) -> str:
-    """The name of a node of ``joining`` on ``hostname``: <pool>-<host>, or the host's own name when it starts with
-    the pool's; then -2, -3 and on while a live worker of the owner has the name already, in any case."""
     host = host_part(hostname)
     base = (
         host

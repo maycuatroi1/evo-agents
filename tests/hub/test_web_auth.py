@@ -1,9 +1,3 @@
-"""The web sign-in against a fake GitHub: the login redirect carries a state and a PKCE S256 challenge kept in a
-signed cookie, a callback whose state does not match is 400 and creates no session, the session cookie is
-HttpOnly, Secure and SameSite=Lax, a write made with the cookie needs the session's X-Evo-CSRF header, a cookie
-is 401 once its session is logged out or expired, the web routes answer 503 without the client secret while the
-device flow keeps working, and no log line holds the client secret, a code or a token."""
-
 import base64
 import hashlib
 import io
@@ -51,7 +45,6 @@ def client(config):
 
 
 def set_cookie(response, name: str) -> dict | None:
-    """The Set-Cookie of ``name`` in ``response`` as {value, attribute: value}, attribute names lowercased."""
     for header in response.headers.get_list("set-cookie"):
         first, *attributes = [part.strip() for part in header.split(";")]
         key, _, value = first.partition("=")
@@ -79,7 +72,6 @@ def start_login(client):
 
 
 def authorize(github, query: dict) -> dict:
-    """What a browser does at GitHub's authorize page: the query GitHub sends it back to the callback with."""
     answer = httpx.get(f"{github.url}/login/oauth/authorize?{urlencode(query)}", follow_redirects=False)
     assert answer.status_code == 302, answer.text
     assert answer.headers["location"].startswith(query["redirect_uri"] + "?")
@@ -87,7 +79,6 @@ def authorize(github, query: dict) -> dict:
 
 
 def web_sign_in(client, github, account: Account = OCTO) -> str:
-    """A full web sign-in; the session cookie's value. The client's cookie jar is left empty."""
     github.browser_account = account
     _, query = start_login(client)
     response = client.get(CALLBACK, params=authorize(github, query), follow_redirects=False)
@@ -142,9 +133,8 @@ def test_a_web_sign_in_sets_a_secure_session_cookie_that_works(client, github, h
     assert session_cookie["httponly"] is True and session_cookie["secure"] is True
     assert session_cookie["samesite"].lower() == "lax" and session_cookie["path"] == "/"
     assert session_cookie["max-age"] == str(int(TOKEN_TTL.total_seconds()))
-    assert is_deleted(set_cookie(response, LOGIN_COOKIE))  # spent
+    assert is_deleted(set_cookie(response, LOGIN_COOKIE))
 
-    # GitHub saw the client secret and the PKCE verifier in the POST body of the exchange, nowhere else.
     (exchange,) = github.calls("/login/oauth/access_token")
     form = dict(parse_qsl(exchange.body))
     assert form["client_secret"] == github.client_secret and form["code"] == back["code"]
@@ -167,7 +157,6 @@ def test_a_web_sign_in_sets_a_secure_session_cookie_that_works(client, github, h
     logins = select(audit.c.action, audit.c.target, audit.c.token_id).where(live.not_by_the_image())
     assert sql(hub_db, logins) == [("auth.login", "web", row[0])]
 
-    # The callback cannot be replayed: the code is spent at GitHub and the login cookie in the browser.
     replay = client.get(CALLBACK, params=back, follow_redirects=False)
     assert replay.status_code == 400 and set_cookie(replay, SESSION_COOKIE) is None
 
@@ -186,13 +175,13 @@ def test_a_callback_with_a_wrong_state_is_400_and_creates_no_session(client, git
 
     _, query = start_login(client)
     back = authorize(github, query)
-    refused({"code": back["code"], "state": "x" * 43})  # a state of another sign-in
-    refused({"code": back["code"]})  # no state at all
+    refused({"code": back["code"], "state": "x" * 43})
+    refused({"code": back["code"]})
 
     _, query = start_login(client)
     back = authorize(github, query)
     client.cookies.clear()
-    refused(back)  # the right state, but no login cookie to compare it with
+    refused(back)
 
     login_response, _ = start_login(client)
     body, _, mac = set_cookie(login_response, LOGIN_COOKIE)["value"].partition(".")
@@ -203,15 +192,15 @@ def test_a_callback_with_a_wrong_state_is_400_and_creates_no_session(client, git
 
     payload = {"state": state, "verifier": "v" * 43}
     for forged in (
-        sign(secret, LOGIN_PURPOSE, payload, ttl=-5),  # expired
-        sign("another-secret-" + "x" * 32, LOGIN_PURPOSE, payload, ttl=600),  # signed with another key
-        sign(secret, "csrf", payload, ttl=600),  # signed for another purpose
+        sign(secret, LOGIN_PURPOSE, payload, ttl=-5),
+        sign("another-secret-" + "x" * 32, LOGIN_PURPOSE, payload, ttl=600),
+        sign(secret, "csrf", payload, ttl=600),
     ):
         refused({"code": "c", "state": state}, cookie(forged, LOGIN_COOKIE))
 
     _, query = start_login(client)
     refused({"error": "access_denied", "state": query["state"]}, reason="GitHub did not authorize the sign-in")
-    assert github.calls("/login/oauth/access_token") == []  # nothing above reached the code exchange
+    assert github.calls("/login/oauth/access_token") == []
 
     _, query = start_login(client)
     refused({"code": "not-a-code", "state": query["state"]}, reason="GitHub refused the sign-in code")
@@ -230,13 +219,13 @@ def test_writes_with_the_session_cookie_need_the_csrf_header(client, github, hub
         assert response.json()["error"] == "forbidden" and "X-Evo-CSRF" in response.json()["message"]
     other_session = web_sign_in(client, github)
     response = client.delete(revoke_machine, headers={**cookie(session), "X-Evo-CSRF": csrf_for(client, other_session)})
-    assert response.status_code == 403  # the token is bound to its session
+    assert response.status_code == 403
     admin_write = client.put(
         "/v1/admin/projects/demo/grants/x", json={"role": "reader", "max_level": "public"}, headers=cookie(session)
     )
     assert admin_write.status_code == 403 and "X-Evo-CSRF" in admin_write.json()["message"]
     assert client.get("/v1/auth/whoami", headers=bearer(machine["token"])).status_code == 200
-    assert client.get("/v1/auth/whoami", headers=cookie(session)).status_code == 200  # reads need no header
+    assert client.get("/v1/auth/whoami", headers=cookie(session)).status_code == 200
 
     token = csrf_for(client, session)
     assert csrf_for(client, session) == token
@@ -244,7 +233,6 @@ def test_writes_with_the_session_cookie_need_the_csrf_header(client, github, hub
     assert response.status_code == 204, response.text
     assert client.get("/v1/auth/whoami", headers=bearer(machine["token"])).status_code == 401
 
-    # A Bearer request needs no CSRF header, and gets no CSRF token.
     second = live.sign_in(client, github, "octo", 101)
     other_id = token_id_of(client, other_session)
     assert client.delete(f"/v1/tokens/{other_id}", headers=bearer(second["token"])).status_code == 204
@@ -265,7 +253,7 @@ def test_the_session_cookie_is_401_after_logout(client, github, hub_db):
 
     after = client.get("/v1/auth/whoami", headers=cookie(session))
     assert after.status_code == 401 and "evo-agents hub login" in after.json()["message"]
-    assert is_deleted(set_cookie(after, SESSION_COOKIE))  # the browser is told to drop it
+    assert is_deleted(set_cookie(after, SESSION_COOKIE))
     again = client.post("/v1/auth/web/logout", headers={**cookie(session), "X-Evo-CSRF": token})
     assert again.status_code == 401
     tokens, audit = tables.tokens, tables.audit
@@ -273,7 +261,6 @@ def test_the_session_cookie_is_401_after_logout(client, github, hub_db):
     trail = select(audit.c.action, audit.c.target).order_by(audit.c.id)
     assert sql(hub_db, trail)[-1] == ("auth.logout", f"token:{token_id}")
 
-    # Expiry works for web sessions as for machine tokens.
     expiring = web_sign_in(client, github)
     sql(
         hub_db,
@@ -313,7 +300,7 @@ def test_without_its_configuration_the_web_sign_in_answers_503_and_the_device_fl
             assert github.client_secret not in response.text
         assert client.get("/v1/auth/config").json() == {"github_client_id": github.client_id, "web_login": False}
 
-        signed = live.sign_in(client, github, "octo", 101)  # what the CLI does once the device flow ends
+        signed = live.sign_in(client, github, "octo", 101)
         assert client.get("/v1/auth/whoami", headers=bearer(signed["token"])).status_code == 200
         assert client.get("/v1/auth/web/csrf", headers=bearer(signed["token"])).status_code == 503
     assert github.calls("/login/oauth/access_token") == []
@@ -321,7 +308,6 @@ def test_without_its_configuration_the_web_sign_in_answers_503_and_the_device_fl
 
 @pytest.fixture
 def hub_logs():
-    """Every record the hub logs at DEBUG, as the JSON lines ``hub serve`` writes and as raw records."""
     stream, records = io.StringIO(), []
 
     class Keep(logging.Handler):
@@ -383,7 +369,7 @@ def test_logs_hold_no_client_secret_code_or_token(client, github, config, hub_lo
         login_cookie,
         verifier,
         "Bad-Code-Never-Logged",
-        *github.secrets(),  # every GitHub token and code the fake handed out, and the client secret
+        *github.secrets(),
     }
     assert back["code"] in values and len(github.tokens) >= 3
     for value in values:

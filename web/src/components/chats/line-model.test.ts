@@ -33,7 +33,6 @@ function page(messages: GroupMessage[], lastSeq: number, more = false): ChatPage
 const ids = (messages: readonly GroupMessage[]) => messages.map((item) => item.id);
 
 describe("a chat's line", () => {
-  // Octo asks (1), the agent answers in its thread (2), Octo asks again (3), the agent answers 3 (4), then 1 again (5).
   const asked = message(1, 1, { reply_count: 2 });
   const answer = message(2, 2, { thread_root_id: 1, author: REVIEWER });
   const again = message(3, 3, { reply_count: 1 });
@@ -44,7 +43,6 @@ describe("a chat's line", () => {
     const feed = feedOf(page([asked, answer, again, answerAgain, late], 5));
     expect(ids(lineMessages(feed, "group"))).toEqual([1, 3]);
     expect(ids(lineMessages(feed, "direct"))).toEqual([1, 2, 3, 4, 5]);
-    // A reply that arrives live takes its place at the end of a direct chat's line.
     const later = withMessage(feed, message(7, 7, { thread_root_id: 3, author: REVIEWER }));
     expect(ids(lineMessages(later, "direct"))).toEqual([1, 2, 3, 4, 5, 7]);
   });
@@ -57,10 +55,8 @@ describe("a chat's line", () => {
   it("quotes what a reply answers only when another thread came between, the latest of someone else's", () => {
     const feed = feedOf(page([asked, answer, again, answerAgain, late], 5));
     const found = quotes(lineMessages(feed, "direct"), feed);
-    // 2 sits under 1 and 4 under 3: no quote. 5 comes after 4, of another thread: it answers Octo's 1, not its own 2.
     expect([...found.keys()]).toEqual([5]);
     expect(found.get(5)).toEqual({ root: 1, message: asked });
-    // Octo's own reply in the thread after the agent's answer answers that answer.
     const reply = message(6, 6, { thread_root_id: 3 });
     const more = withMessage(feed, reply);
     expect(quotes(lineMessages(more, "direct"), more).get(6)).toEqual({ root: 3, message: answerAgain });

@@ -7,11 +7,6 @@ import { cn } from "@/lib/utils";
 
 import { Hint } from "./secret-form-parts";
 
-/**
- * Where a secret goes, by name: the visitor's workers, or the visitor's pools. The hub takes one list or the other,
- * so while the other list holds a name, the names this one does not hold are locked. `choice` draws one checkbox: the
- * dialog passes the run form's, which this folder may not import.
- */
 type ChoiceProps = {
   type: "checkbox";
   name: string;

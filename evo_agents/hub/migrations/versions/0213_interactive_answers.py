@@ -1,19 +1,4 @@
-"""Interactive answers in chats: run_outputs.interactive and chat_messages.from_output_id.
-
-Revision ID: 0213
-Revises: 0212
-Create Date: 2026-11-06
-
-An agent marks an HTML file it sends as an interactive answer (``evo-agents worker output --interactive``): the hub
-keeps the mark on the output, and serves it in a chat that is not restricted under a policy that loads libraries from
-a fixed list of CDNs (``evo_agents.hub.outputs.INTERACTIVE_POLICY``). A message a person sends from such an answer
-(``POST /v1/chats/{id}/messages`` with ``from_answer``) keeps the output it came from, which also counts those messages
-of a person for the hub's rate limit (chat_messages_from_answer_idx); the mention that hands it to the agent that
-wrote the answer reaches it ``via`` answer (chat_mentions_via_check).
-
-Going back drops both columns and the index, and a mention ``via`` answer reads as ``via`` thread, how a message
-without an @ reached the agent of the sender's session in a thread before.
-"""
+"""Interactive answers in chats: run_outputs.interactive and chat_messages.from_output_id."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -24,7 +9,7 @@ branch_labels = None
 depends_on = None
 
 VIA_0070 = ("login", "handle", "project", "thread", "direct", "settle")
-VIA = (*VIA_0070, "answer")  # evo_agents.hub.chats.VIA
+VIA = (*VIA_0070, "answer")
 
 col = sa.column
 

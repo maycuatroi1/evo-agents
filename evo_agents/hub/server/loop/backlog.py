@@ -1,21 +1,4 @@
-"""The backlog of a goal that aims at an SRS document, read from the hub (plan srs-backlog-loop, criterion a2): the
-approved use cases of the goal's document that the ledger does not keep out, in groups. The rules are pure
-(``evo_agents.hub.srs.backlog``); this reads what they need.
-
-A use case is approved when the document's approved version holds it, or when a review approved it in a version still
-in review and ``srs.use_case.approved`` told of it (the newest event of a use case wins: one that says it was removed
-takes it out). The goal's heading limits them to those under it. The ledger is ``delivery``: a use case it says
-delivered, delivering or unknown is out of the backlog. A goal with no SRS document, or one that is not there any more,
-has no backlog: ``scope`` is None and ``open_of`` None, so a Loop with no goal of that kind does as it did.
-
-A group of the backlog that a plan of the project names one use case of (``srs_backlog.held``) gets no build: the plan
-is active or completed, no work item of the Loop has it (the deliver of a build or of ``loop adopt``), and the use
-case's ledger row, if any, is not an admin's. Such a plan delivers the use cases already, mostly one written before they
-were approved; the goal's owner adopts it (``loop adopt``, the decision board's ``srs_adopt``), or an admin sets the use
-case undelivered for a build to take it.
-
-``use_cases`` reads a document's approved use cases whatever a goal says, for the baseline.
-"""
+"""Reads the backlog of a goal that aims at an SRS document from the hub (rules: ``evo_agents.hub.srs.backlog``)."""
 
 from __future__ import annotations
 
@@ -42,13 +25,11 @@ from evo_agents.hub.srs.backlog import (
 from evo_agents.hub.tables import core as tables
 
 USE_CASE = "use_case"
-PLAN_AREAS = ("active", "completed")  # plans.AREAS
-REMOVED = "removed"  # use_case_reviews.REMOVED: the change an event tells of a use case a version drops
+PLAN_AREAS = ("active", "completed")
+REMOVED = "removed"
 
 
 async def _from_version(conn: AsyncConnection, document_id: int, number: int) -> list[UseCase]:
-    """The use cases of version ``number`` of the document, with the codes or titles of their ancestors; the tables of
-    srs are read here, as the feature srs is not imported by the Loop's callers (docs/structure.md)."""
     v, iv, i = tables.srs.versions, tables.srs.item_versions, tables.srs.items
     query = (
         select(iv.c.item_id, iv.c.parent_item_id, iv.c.title, iv.c.fields, i.c.kind, i.c.key, i.c.code)
@@ -78,8 +59,6 @@ async def _from_version(conn: AsyncConnection, document_id: int, number: int) ->
 
 
 async def _told(conn: AsyncConnection, document_id: int, since: int) -> list[UseCase]:
-    """The use cases ``srs.use_case.approved`` told of in versions after ``since``, those a later event removes left
-    out, in the order they were told."""
     e = tables.hub_events
     query = (
         select(e.c.payload)
@@ -113,8 +92,6 @@ async def _told(conn: AsyncConnection, document_id: int, since: int) -> list[Use
 
 
 async def use_cases(conn: AsyncConnection, project_id: int, document_id: int) -> list[UseCase]:
-    """The approved use cases of document ``document_id``, those of its approved version first, then those a review
-    approved in a newer version, once each."""
     d = tables.srs.documents
     number = await conn.scalar(select(d.c.approved_version).where(d.c.id == document_id, d.c.project_id == project_id))
     found = await _from_version(conn, document_id, number) if number else []
@@ -123,7 +100,6 @@ async def use_cases(conn: AsyncConnection, project_id: int, document_id: int) ->
 
 
 async def scope(conn: AsyncConnection, goal_id: int) -> tuple[int, int, str | None] | None:
-    """(project, document, heading) a goal aims at in its newest revision; None for a goal with no SRS document."""
     g, r = tables.goals, tables.goal_revisions
     query = (
         select(g.c.project_id, r.c.srs_document_id, r.c.srs_heading)
@@ -135,7 +111,6 @@ async def scope(conn: AsyncConnection, goal_id: int) -> tuple[int, int, str | No
 
 
 async def backlog_of(conn: AsyncConnection, goal_id: int) -> list[UseCase] | None:
-    """The backlog of goal ``goal_id``: its approved use cases the ledger does not keep out; None without a document."""
     aimed = await scope(conn, goal_id)
     if aimed is None:
         return None
@@ -145,8 +120,6 @@ async def backlog_of(conn: AsyncConnection, goal_id: int) -> list[UseCase] | Non
 
 
 async def naming(conn: AsyncConnection, project_id: int, cases: Sequence[UseCase]) -> dict[str, tuple[str, ...]]:
-    """The plans of the project, active or completed and of no work item of the Loop, that name each of ``cases``, by
-    the case's ``ref_key``; the database keeps the plans whose JSON holds the last word of a ref."""
     if not cases:
         return {}
     p, i = tables.plans, tables.loop_items
@@ -173,8 +146,6 @@ async def naming(conn: AsyncConnection, project_id: int, cases: Sequence[UseCase
 
 
 async def split_of(conn: AsyncConnection, goal_id: int) -> tuple[list[Group], list[Held]]:
-    """The backlog of goal ``goal_id`` in groups: those a build may take, and those a plan holds (see the module);
-    none without a document."""
     aimed = await scope(conn, goal_id)
     if aimed is None:
         return [], []
@@ -188,13 +159,10 @@ async def split_of(conn: AsyncConnection, goal_id: int) -> tuple[list[Group], li
 
 
 async def groups_of(conn: AsyncConnection, goal_id: int) -> list[Group]:
-    """The groups of the backlog of goal ``goal_id`` a build may take, one build each (``srs_backlog.groups``), those
-    a plan holds left out; none without a document."""
     return (await split_of(conn, goal_id))[0]
 
 
 async def open_of(conn: AsyncConnection, goal_id: int) -> int | None:
-    """The value of ``srs.backlog.open`` for goal ``goal_id``: its backlog's size; None without a document."""
     found = await backlog_of(conn, goal_id)
     return None if found is None else len(found)
 

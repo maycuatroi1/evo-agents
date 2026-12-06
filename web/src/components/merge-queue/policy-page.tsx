@@ -33,7 +33,6 @@ function usePolicyLinks(): PolicyLinks & { replace: (href: Route) => void } {
   return { revision, compare, replace };
 }
 
-/** Who wrote the revision shown, when, and why; or that the project has no policy yet. */
 function Provenance({ policy }: { policy: AutonomyPolicy }) {
   const t = useTranslations("policy");
   if (policy.revision === 0) return <span data-testid="policy-provenance">{t("noPolicySub")}</span>;
@@ -96,12 +95,6 @@ function PolicyBody({ project, policy, revision, admin, reader }: { project: str
   );
 }
 
-/**
- * A project's autonomy policy: what the hub may do on its own in the project's repos, above all whether it merges
- * their merge requests on GitLab. Any member reads it, at its newest revision or an older one (`?revision=N`), with
- * every revision and a comparison of two (`?from=N&to=M`); an admin of the project writes the next revision through the
- * form (`?edit=1`).
- */
 export function PolicyPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("policy");
   const params = useSearchParams();

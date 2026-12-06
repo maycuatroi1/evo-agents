@@ -21,7 +21,6 @@ import { kindTone, type Tone } from "@/lib/kg/graph";
 import type { BuildStatus, NodeLabel } from "@/lib/kg/types";
 import { cn } from "@/lib/utils";
 
-/** Each state as an icon and a word, so colour is never the only signal. */
 const BUILD_STATUS: Record<BuildStatus, { icon: LucideIcon; variant: "secondary" | "info" | "success" | "destructive" }> = {
   queued: { icon: Clock, variant: "secondary" },
   running: { icon: LoaderCircle, variant: "info" },
@@ -40,10 +39,6 @@ export function BuildStatusBadge({ status }: { status: BuildStatus }) {
   );
 }
 
-/**
- * A node's label as a tag: its visibility in words (Internal, the code in the tooltip with the location and the
- * integrity), and the location when it says more than "any".
- */
 export function LabelBadge({ label }: { label: NodeLabel }) {
   const t = useTranslations("kg.node");
   const visibility = useVisibilityName();
@@ -70,7 +65,6 @@ const TONE_BG: Record<Tone, string> = {
   5: "bg-chart-5",
 };
 
-/** The disc a kind of node is drawn with on every canvas of the graph, in its colour. Decoration: the kind is in text. */
 export function KindDot({ kind, className }: { kind: string; className?: string }) {
   return <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", TONE_BG[kindTone(kind)], className)} data-tone={kindTone(kind)} />;
 }
@@ -84,8 +78,6 @@ export function KindBadge({ kind }: { kind: string }) {
   );
 }
 
-/** A duration in words, from `kg.duration`. */
-/** A duration in words ("4 min 32 s"), for a figure that takes a string. */
 export function useDurationText() {
   const t = useTranslations("kg.duration");
   return (ms: number) => {
@@ -106,10 +98,6 @@ export function Duration({ ms }: { ms: number | null }) {
   return <span className="tabular-nums">{text(ms)}</span>;
 }
 
-/**
- * A date and time, with the full value in the markup for machines and on hover. Given `now` (the browser's clock,
- * see `useNow`), it reads as relative time; without it, as a date, which the server and the browser render alike.
- */
 export function When({ iso, now = null }: { iso: string | null | undefined; now?: number | null }) {
   const format = useFormatter();
   if (!iso) return <span className="text-muted-foreground">-</span>;
@@ -122,7 +110,6 @@ export function When({ iso, now = null }: { iso: string | null | undefined; now?
   );
 }
 
-/** Copies `value` and says so in a toast; the button keeps its name for screen readers. */
 export function CopyButton({ value, label }: { value: string; label: string }) {
   const t = useTranslations("kg");
   const { state, copy } = useClipboard(value, null, { copied: t("copied") });

@@ -19,24 +19,13 @@ import { ChatAvatar } from "./chat-avatar";
 import { ChatImageControl } from "./chat-image-control";
 import { ChatLabelControl } from "./chat-label-control";
 
-/**
- * What a page that frames a chat puts in a direct chat's head: `title` draws the name (given the name's element, which
- * keeps the id the chat's section is labelled by), in place of the agent's menu; `actions` stand before Details from
- * 768 px. In a group chat's head (a work chat's), `heading` replaces its title (the work's), `tags` stand after it and
- * `sub` before who is in it.
- */
 export type ChatHeadSlots = { title?: (name: ReactNode) => ReactNode; actions?: ReactNode; heading?: string; tags?: ReactNode; sub?: ReactNode };
 
-/** The levels of a chat's label, each once, as the hub sends them: every member clears them all. */
 function levelsOf(chat: Pick<Chat, "label">): string[] {
   const levels = chat.label.map((label) => (typeof label.level === "string" ? label.level : null)).filter((level): level is string => level !== null);
   return [...new Set(levels)];
 }
 
-/**
- * Where a chat's back control leads when a page frames the chat beside a list of its own: Home's rail, which the
- * control shows again under 768 px (where the rail and the chat take turns), in place of the link to Chats.
- */
 export const ChatBackContext = createContext<{ label: string; onBack: () => void } | null>(null);
 
 function BackLink() {
@@ -58,22 +47,6 @@ function BackLink() {
   );
 }
 
-/**
- * The head of a chat (web/DESIGN.md, Chats), its title the page's h1 beside its face, the visibility its agents'
- * projects give it. A group chat's face is a button that changes or removes its image (`ChatImageControl`), and its
- * head says who is in it, with Members, which opens the sheet that adds and takes them out, and to an admin of every
- * project of its agents the level of its label, which they set (`ChatLabelControl`). A direct chat's head is its
- * agent's, laid out as a messenger's: its avatar, its name on one line with Direct, under the name its @handle linking
- * to the agent's page, its project and the visibility, and Details at the end of the name's row, which opens the same
- * sheet without adding or taking out anyone; from 1024 px the name and that line share one row, so the head is one
- * slim row over the messages; its face and its name open the agent's menu (`AgentMenu`), as a group
- * chat's agents' faces do; below 768 px Details and Direct are their icons, so the name, Direct and
- * Details share one row on a phone. Under 1024 px a back link to the list stands before the face, in the row of the face and the
- * title, so it stays beside them when the head wraps at 375 px. A page that frames the chat with its own controls
- * (`slots`, Home's agent picker and its Today link) puts them in a direct chat's head instead of a bar of its own, so
- * the agent is named once: the name opens the picker (the face still opens the agent's menu), the actions stand before
- * Details, and below 768 px they give their room to the name.
- */
 export function ChatHeader({ chat, me, onMembers, slots }: { chat: Chat; me: string | null; onMembers: () => void; slots?: ChatHeadSlots }) {
   const [problem, setProblem] = useState<WriteFailure | null>(null);
   const agent = chat.kind === "direct" ? (chat.agents[0] ?? null) : null;

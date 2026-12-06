@@ -37,9 +37,6 @@ def _change_answer(project: str, found: ChangeReplay):
 
 
 async def mcp_answer(request: Request, project: str, user: Principal, arguments: dict, *, sink: str | None):
-    """(text, data) of the MCP tool curator_replay. The agent of a run (the Reviewer, a Builder) lists the select split
-    of the suite alone, and reads no change's replays, which are all of holdout tasks: the holdout split, which changes
-    are measured on, stays out of what shapes them."""
     split = arguments.get("split")
     if user.scope is not None:
         if "change_id" in arguments:

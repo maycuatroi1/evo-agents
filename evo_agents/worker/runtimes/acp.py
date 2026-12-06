@@ -1,44 +1,4 @@
-"""Agents that speak the Agent Client Protocol (ACP, https://agentclientprotocol.com, protocol version 1): the runtimes
-plugins declare (``evo_agents.plugins.runtimes``), each run through this one adapter with its declaration.
-
-- ``adapter_class(declaration)`` is the adapter of one runtime, ``<plugin>/<name>``: a subclass of ``AcpAdapter``
-  that carries the declaration the hub sent, the command of the agent, its models and the variables it needs.
-- The agent is the declaration's command: its program found on the agent's PATH (or an absolute path), started
-  through the launcher of ``common`` (a session of its own) in the run's worktree with the run's environment. Its
-  stdin and stdout are the JSON-RPC 2.0 connection, one message a line (``Connection``); what it writes on stderr is
-  kept, the last STDERR_LINES lines, and written to the run's log as an ``output`` event when the agent fails.
-- ``initialize`` says protocol version 1 and asks the agent for nothing of the client's: no file system and no
-  terminal, so the agent works in the worktree with its own tools. Every permission the agent asks
-  (``session/request_permission``) is granted with its first option of kind ``allow_once``, else ``allow_always``, as
-  the other runtimes run with the full permissions of the machine's owner; after an interrupt, ``cancelled``. A
-  method of the client the agent calls anyway is answered "method not found".
-- ``session/new`` in the worktree, with no MCP server. A run that goes on with a session loads it (``session/load``)
-  when the agent says it can (``loadSession``), the replay of the session's history left out of the run's events;
-  otherwise it starts a new session, and the run's log says so.
-- The run's model (else the first model its agent profile allows) goes to the agent through the agent's config option
-  of category ``model`` (``session/set_config_option``); an agent that offers none, or refuses the model, fails the
-  start before any prompt.
-- The prompt is one ``session/prompt``: HEADLESS_NOTE, with the instructions of the run's agent profile after it,
-  then the run's prompt, as two text blocks (ACP has no system prompt). A message of the owner during a turn waits
-  for the turn to end (ACP takes none mid-turn) and starts the next one in the same session; a turn that ends
-  ``end_turn`` with no message waiting is the agent's last. ``interrupt`` sends ``session/cancel``;
-  ``stop_at_turn_boundary`` starts no other turn. Whether the turn completed comes from its stop reason, never from an
-  exit code: ``end_turn`` completed, any other did not.
-- ``session/update`` notifications are already in the shapes of the hub's events (``docs/workers.md``): an
-  ``agent_message_chunk``, ``agent_thought_chunk``, ``tool_call``, ``tool_call_update``, ``plan`` or
-  ``usage_update`` becomes the event of that kind with the update's other keys as its body; a
-  ``user_message_chunk`` (the prompt, which the hub has) is left out, and any other update is kept raw (``output``).
-- The run's usage is the session's ``cost`` in USD, when the agent reports one in a ``usage_update``, with
-  ``peak_context_tokens``, the largest ``used`` it reported, and ``context_window``, its ``size``. A run the night
-  shift queued stops at its time cap (``QueueAdapter``).
-
-A run under an agent profile gets its model and its instructions as said above; a profile that limits tool or skill
-fails the run before its agent starts (``profile_refusal``): an ACP agent's tools and skills are its own, which the
-protocol gives the client no way to turn off. A variable of the declaration's ``secrets`` that neither the run's
-leases nor the worker's environment set fails the run before its agent starts too (``environment_refusal``).
-
-Standard library only.
-"""
+"""The adapter of the runtimes plugins declare: agents that speak the Agent Client Protocol over stdio."""
 
 from __future__ import annotations
 
@@ -60,7 +20,7 @@ from evo_agents.worker.adapter import AgentEvent, Detection, Outcome, RunContext
 from evo_agents.worker.runtimes import profiles
 from evo_agents.worker.runtimes.common import (
     HEADLESS_NOTE,
-    INTERRUPT_TIMEOUT,
+    INTERRUPT_TIMEOUT_SECONDS,
     QueueAdapter,
     error_line,
     json_value,
@@ -75,10 +35,10 @@ from evo_agents.worker.runtimes.common import (
 log = logging.getLogger("evo_agents.worker")
 
 PROTOCOL_VERSION = 1
-HANDSHAKE_TIMEOUT = 120.0  # seconds for initialize, session/new or /load and the model: an npx agent installs first
-MAX_LINE = 16 * 1024 * 1024  # bytes of one message of the agent
+HANDSHAKE_TIMEOUT_SECONDS = 120.0
+MAX_LINE_BYTES = 16 * 1024 * 1024
 STDERR_LINES = 40
-STOP_TIMEOUT = 5.0  # seconds the agent has to exit once its stdin closed, before the launcher's group is killed
+STOP_TIMEOUT_SECONDS = 5.0
 EVENT_KINDS = ("agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update", "plan", "usage_update")
 ALLOW_KINDS = ("allow_once", "allow_always")
 METHOD_NOT_FOUND = -32601
@@ -86,8 +46,6 @@ CLIENT_INFO = {"name": "evo-agents", "title": "evo-agents worker", "version": __
 
 
 class AcpError(RuntimeError):
-    """The agent answered a request with an error."""
-
     def __init__(self, method: str, error: object):
         message = error.get("message") if isinstance(error, Mapping) else None
         super().__init__(f"{method}: {message or error}")
@@ -96,14 +54,10 @@ class AcpError(RuntimeError):
 
 
 class AgentGone(RuntimeError):
-    """The agent's stdout ended: it exited, or closed it."""
+    pass
 
 
 class Connection:
-    """JSON-RPC 2.0 with the agent over its stdin and stdout, one message a line: the requests of the client and their
-    answers, the notifications of the agent (``on_notification``, called in order as they come) and its requests
-    (``on_request``, answered in a task of their own)."""
-
     def __init__(
         self,
         reader: asyncio.StreamReader,
@@ -118,11 +72,10 @@ class Connection:
         self._ids = itertools.count(1)
         self._pending: dict[int, tuple[str, asyncio.Future]] = {}
         self._tasks: set[asyncio.Task] = set()
-        self.gone: str | None = None  # why the connection ended, once it has
+        self.gone: str | None = None
         self._read_task = asyncio.create_task(self._read())
 
     async def request(self, method: str, params: dict, timeout: float | None = None):
-        """The result of ``method``; AcpError for the agent's error, AgentGone once the agent ended."""
         if self.gone is not None:
             raise AgentGone(self.gone)
         number = next(self._ids)
@@ -142,7 +95,7 @@ class Connection:
         try:
             self._writer.write(json.dumps(message, separators=(",", ":"), ensure_ascii=False).encode() + b"\n")
             await self._writer.drain()
-        except (ConnectionError, RuntimeError) as exc:  # the agent closed its stdin, or exited
+        except (ConnectionError, RuntimeError) as exc:
             self._end(f"the agent's stdin is closed: {type(exc).__name__}")
             raise AgentGone(self.gone) from None
 
@@ -153,8 +106,8 @@ class Connection:
                 if not line:
                     break
                 self._take(line)
-        except (ValueError, asyncio.LimitOverrunError):  # a line past MAX_LINE
-            self._end(f"the agent wrote a message of more than {MAX_LINE // (1024 * 1024)} MiB")
+        except (ValueError, asyncio.LimitOverrunError):
+            self._end(f"the agent wrote a message of more than {MAX_LINE_BYTES // (1024 * 1024)} MiB")
             return
         except Exception as exc:
             self._end(f"reading the agent failed: {type(exc).__name__}: {exc}")
@@ -218,7 +171,6 @@ class Connection:
 
 
 def events_of(update: Mapping) -> list[AgentEvent]:
-    """The hub's events for one ``session/update`` of the agent."""
     kind = update.get("sessionUpdate")
     if kind == "user_message_chunk":
         return []
@@ -228,7 +180,6 @@ def events_of(update: Mapping) -> list[AgentEvent]:
 
 
 def model_option(options) -> str | None:
-    """The id of the agent's config option of category model, among the ``configOptions`` it sent; None for none."""
     for option in options if isinstance(options, list) else ():
         if isinstance(option, Mapping) and option.get("category") == "model" and isinstance(option.get("id"), str):
             return option["id"]
@@ -236,8 +187,6 @@ def model_option(options) -> str | None:
 
 
 def permission_choice(options) -> dict:
-    """The outcome of a ``session/request_permission``: its first option that allows once, else always; cancelled when
-    it offers neither."""
     listed = [option for option in options if isinstance(option, Mapping)] if isinstance(options, list) else []
     for kind in ALLOW_KINDS:
         for option in listed:
@@ -247,15 +196,11 @@ def permission_choice(options) -> dict:
 
 
 class AcpAdapter(QueueAdapter):
-    """An ACP agent; ``adapter_class`` makes the subclass of one runtime, with its declaration."""
-
     declaration: ClassVar[AcpRuntime]
     interactive = False
 
     @classmethod
     def detect(cls) -> Detection:
-        """Available when the declaration's program is on PATH (or an absolute path to an executable); an ACP agent has
-        no version option the protocol names, so none is reported."""
         program = cls.declaration.program
         if shutil.which(program) is None:
             return Detection(
@@ -301,14 +246,14 @@ class AcpAdapter(QueueAdapter):
 
     def __init__(self, context: RunContext):
         super().__init__(context)
-        self._session = None  # a session of its own: session/load is asked for once the agent answers
+        self._session = None
         self._process: asyncio.subprocess.Process | None = None
         self._conn: Connection | None = None
         self._stderr: deque[str] = deque(maxlen=STDERR_LINES)
         self._stderr_task: asyncio.Task | None = None
         self._turn: asyncio.Task | None = None
         self._pending: list[str] = []
-        self._loading = False  # session/load replays the session's history, which is no event of this run
+        self._loading = False
         self._stop_reason: str | None = None
         self._error: str | None = None
         self._turn_text: list[str] = []
@@ -317,9 +262,7 @@ class AcpAdapter(QueueAdapter):
         self._peak: int | None = None
         self._window: int | None = None
         self.agent_info: dict = {}
-        self.loaded = False  # the session went on from context.resume_session
-
-    # Starting
+        self.loaded = False
 
     async def _open(self) -> None:
         declaration = self.declaration
@@ -335,7 +278,7 @@ class AcpAdapter(QueueAdapter):
             stderr=asyncio.subprocess.PIPE,
             cwd=str(self.context.worktree),
             env=dict(self.context.env),
-            limit=MAX_LINE,
+            limit=MAX_LINE_BYTES,
         )
         self._stderr_task = asyncio.create_task(self._read_stderr())
         self._conn = Connection(self._process.stdout, self._process.stdin, self._notified, self._asked)
@@ -361,14 +304,13 @@ class AcpAdapter(QueueAdapter):
             "clientInfo": CLIENT_INFO,
         }
 
-    async def _call(self, method: str, params: dict, timeout: float | None = HANDSHAKE_TIMEOUT):
+    async def _call(self, method: str, params: dict, timeout: float | None = HANDSHAKE_TIMEOUT_SECONDS):
         try:
             return await self._conn.request(method, params, timeout)
         except TimeoutError:
             raise RuntimeError(f"the agent did not answer {method} within {timeout:g}s") from None
 
     async def _new_or_loaded(self, can_load: bool):
-        """Start the session, or load the one the run goes on with; the config options the agent sent, if any."""
         cwd = str(Path(self.context.worktree).resolve())
         resume = self.context.resume_session
         if resume and can_load:
@@ -389,7 +331,6 @@ class AcpAdapter(QueueAdapter):
         return found.get("configOptions")
 
     def _model(self) -> str | None:
-        """The run's model, else the first its agent profile allows; None: the agent's own choice."""
         asked = self.context.run.get("model") if isinstance(self.context.run, Mapping) else None
         if isinstance(asked, str) and asked.strip():
             return asked.strip()
@@ -412,8 +353,6 @@ class AcpAdapter(QueueAdapter):
     def _first_prompt(self) -> list[dict]:
         note = profiles.with_instructions(HEADLESS_NOTE, profiles.profile_of(self.context))
         return [text_block(note), text_block(self.context.prompt)]
-
-    # The agent's side
 
     def _notified(self, method: str, params: dict) -> None:
         if method != "session/update" or self._loading:
@@ -457,8 +396,6 @@ class AcpAdapter(QueueAdapter):
                     return
                 self._stderr.append(line.decode(errors="replace").rstrip())
 
-    # The turns
-
     async def _prompt(self, blocks: list[dict]) -> str | None:
         self._turn_text = []
         result = await self._conn.request("session/prompt", {"sessionId": self._session, "prompt": blocks})
@@ -489,11 +426,10 @@ class AcpAdapter(QueueAdapter):
         self.outcome = self._outcome()
 
     async def _exited(self) -> None:
-        """The agent failed: wait a moment for its exit code and its last lines of stderr, which go to the run's log."""
         process = self._process
         if process is not None:
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(process.wait(), STOP_TIMEOUT)
+                await asyncio.wait_for(process.wait(), STOP_TIMEOUT_SECONDS)
             if process.returncode is not None:
                 self._error = f"{self._error} (exit status {process.returncode})"
         if self._stderr_task is not None:
@@ -523,7 +459,7 @@ class AcpAdapter(QueueAdapter):
         if self._conn is not None and self._session is not None:
             with contextlib.suppress(Exception):
                 await asyncio.wait_for(
-                    self._conn.notify("session/cancel", {"sessionId": self._session}), INTERRUPT_TIMEOUT
+                    self._conn.notify("session/cancel", {"sessionId": self._session}), INTERRUPT_TIMEOUT_SECONDS
                 )
 
     async def _close(self) -> None:
@@ -537,7 +473,7 @@ class AcpAdapter(QueueAdapter):
         process = self._process
         if process is not None and process.returncode is None:
             with contextlib.suppress(TimeoutError, ProcessLookupError):
-                await asyncio.wait_for(process.wait(), STOP_TIMEOUT)
+                await asyncio.wait_for(process.wait(), STOP_TIMEOUT_SECONDS)
         if self._stderr_task is not None:
             self._stderr_task.cancel()
             with contextlib.suppress(BaseException):
@@ -545,7 +481,6 @@ class AcpAdapter(QueueAdapter):
 
 
 def adapter_class(declaration: AcpRuntime) -> type[AcpAdapter]:
-    """The adapter of the runtime ``declaration`` names, carrying the declaration."""
     name = "Acp_" + "".join(ch if ch.isalnum() else "_" for ch in declaration.runtime)
     return type(
         name, (AcpAdapter,), {"declaration": declaration, "runtime": declaration.runtime, "binary": declaration.program}

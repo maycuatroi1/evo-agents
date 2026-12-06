@@ -2,77 +2,35 @@ import { contentText } from "./log-model";
 import type { RunEvent } from "./queries";
 import { commandGist, unwrapShell } from "./shell-command";
 
-/**
- * What a run has going besides its main thread: the subagents it started and the commands it left running in the
- * background, read from the task events Claude Code sends and the worker logs as `output` events (`{raw: {type:
- * "system", subtype, ...}}`, evo_agents/worker/runtimes/claude_code.py):
- *
- * - `task_started`: a task begins, or begins again (a subagent that ended its turn and was woken by a background
- *   command it started): `task_id`, `task_type` (`local_agent` for a subagent, `local_bash` for a command),
- *   `description`, `subagent_type`, `tool_use_id` (the call that started it), `parent_task_id` (the subagent a command
- *   belongs to) and `is_backgrounded`.
- * - `task_progress`: a subagent's running total (`usage.tool_uses`, `usage.total_tokens`) and what it does now
- *   (`description`, "Running " and its last call's description; `last_tool_name`).
- * - `task_updated`: a patch, `is_backgrounded` once a command is sent to the background, `status` once it ends.
- * - `task_notification`: the end, with `status` (completed, failed, stopped) and the task's `summary`: a background
- *   subagent's whole report, a command's description.
- *
- * Beside them, the tool calls that started the tasks: an `Agent` call (`Task` before Claude Code renamed it) holds the
- * subagent's brief (`rawInput.prompt`, which `task_started` may repeat as `prompt`) and, for a subagent in the
- * foreground, its report as the call's result; a `Bash` call holds the command a task runs. An `Agent` call no task
- * event names (a runtime that sends none) is a subagent of its own, its id the call's.
- *
- * Each event of a subagent names the `Agent` call that started it in its body's `_meta.parentToolCallId` (the worker
- * since step 1 of agent-centric-run-page, evo_agents/worker/runtimes/common.py `with_parent`); the main agent's name
- * none, and so do all the events of older runs. `eventsOfAgent` splits a run's events that way.
- *
- * Events are read in seq order, each seq once. Other runtimes send none of these, so their runs have no tasks. Pure
- * functions, shared by the page and its tests.
- */
-
 export type TaskKind = "agent" | "command" | "other";
 export type TaskStatus = "running" | "completed" | "failed" | "stopped";
 
 export type RunTask = {
   id: string;
   kind: TaskKind;
-  /** The runtime's own type ("local_agent", "local_bash", ...). */
   type: string;
-  /** What the agent called it when it started it. */
   name: string;
-  /** A subagent's type ("plan-step", "Explore"). */
   agentType: string | null;
-  /** The subagent this task belongs to, when a subagent started it. */
   parent: string | null;
   background: boolean;
-  /** The tool call that started it, the row the trace shows for it. */
   callId: string | null;
   status: TaskStatus;
-  /** When it first started, and when it last ended (null while it runs). */
   startedAt: string;
   endedAt: string | null;
-  /** A subagent's last call, as its last progress said it ("Wait for verify run"). */
   activity: string | null;
   lastTool: string | null;
   toolUses: number | null;
   tokens: number | null;
-  /** The first line of what it reported when it ended. */
   summary: string | null;
-  /** A subagent's brief, whole, as the main agent wrote it. */
   prompt: string | null;
-  /** A subagent's report, whole: its `task_notification`'s summary in the background, its call's result otherwise. */
   result: string | null;
-  /** A command's line as the trace names it (`commandName`, rule G1), from the call that started it. */
   command: string | null;
-  /** The seq of its first and its last event. */
   firstSeq: number;
   seq: number;
 };
 
-/** The key of an event's `_meta` that names the `Agent` call whose subagent the event is of. */
 export const PARENT_TOOL_CALL = "parentToolCallId";
 
-/** The `Agent` call whose subagent `event` is of, or null for an event of the main agent (and every older event). */
 export function parentOf(event: Pick<RunEvent, "body">): string | null {
   const body = event.body as Raw | null;
   const meta = body && typeof body === "object" ? (body as Raw)._meta : null;
@@ -80,30 +38,18 @@ export function parentOf(event: Pick<RunEvent, "body">): string | null {
   return text((meta as Raw)[PARENT_TOOL_CALL]);
 }
 
-/**
- * The events of one agent of the run: the main agent's (`call` null), which are all the events of a run older than
- * subagent ids, or those of the subagent that the `Agent` call `call` started.
- */
 export function eventsOfAgent<T extends Pick<RunEvent, "body">>(events: readonly T[], call: string | null): T[] {
   return events.filter((event) => parentOf(event) === call);
 }
 
-/** Whether any event of the run names a subagent: a run older than subagent ids has none. */
 export function namesAgents(events: readonly Pick<RunEvent, "body">[]): boolean {
   return events.some((event) => parentOf(event) !== null);
 }
 
-/** Claude Code's tool that starts a subagent, `Task` before it was renamed. */
 export const AGENT_TOOLS: ReadonlySet<string> = new Set(["Agent", "Task"]);
 
-/** Assignments to environment variables at the head of a command: `CI=1 FOO="a b" pytest` runs `pytest`. */
 const ASSIGNMENTS = /^(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|[^\s;&|]*)\s+)+/;
 
-/**
- * A command as a row names it, rule G1 of the run page: without a shell wrapper (`bash -lc '...'`), the `cd`, the
- * chain of `export`s and the other setup it starts with (`commandGist`), and the variables it assigns before the
- * program; a command that is all of that stays whole.
- */
 export function commandName(command: string): string {
   const whole = unwrapShell(command.trim());
   const gist = commandGist(whole);
@@ -113,27 +59,18 @@ export function commandName(command: string): string {
   return rest || gist;
 }
 
-/** Claude Code's result of an `Agent` call it runs in the background: no report, only how to reach the agent. */
 const LAUNCHED = /^Async agent launched/;
-/** What Claude Code adds after a foreground subagent's report: its id and usage, for the main agent. */
 const AGENT_TRAILER = /\n+agentId: [\s\S]*$/;
 
-/** A subagent's report as its `Agent` call returned it, or null when the call only launched it. */
 function callReport(output: string | null): string | null {
   if (!output || LAUNCHED.test(output.trim())) return null;
   return text(output.replace(AGENT_TRAILER, ""));
 }
 
-/** What a brief asks the subagent to report: its section that says so, at most this many lines. */
 const ASK_LINES = 16;
 const ASK_HEAD = /^\s*(?:#{1,6}\s+|\*\*)?\s*(?:report|return|reply|respond|deliverables?|output format|what to (?:report|return)|when (?:you are )?done|final (?:report|answer|message))\b/i;
 const HEADING = /^\s*#{1,6}\s+/;
 
-/**
- * The part of a subagent's brief that says what it should report: from the first line that starts with "Report",
- * "Return", "Reply", "Deliverables", "Output format" or "When done" (a heading or not) to the next heading, at most
- * ASK_LINES lines; null when the brief says nothing of the kind.
- */
 export function reportAsk(prompt: string | null): string | null {
   if (!prompt) return null;
   const lines = prompt.split("\n");
@@ -150,7 +87,6 @@ export function reportAsk(prompt: string | null): string | null {
   return text(taken.join("\n"));
 }
 
-/** The first lines of a brief, for a card: at most `lines` lines that are not blank, each cut at `chars`. */
 export function briefLines(prompt: string | null, lines = 3, chars = 240): string[] {
   if (!prompt) return [];
   return prompt
@@ -161,7 +97,6 @@ export function briefLines(prompt: string | null, lines = 3, chars = 240): strin
     .map((line) => (line.length > chars ? `${line.slice(0, chars - 1)}…` : line));
 }
 
-/** The task of a subagent or command by its id, or by the id of the call that started it. */
 export function taskOf(tasks: readonly RunTask[], id: string | null): RunTask | null {
   if (!id) return null;
   return tasks.find((task) => task.id === id) ?? tasks.find((task) => task.callId === id) ?? null;
@@ -182,7 +117,6 @@ function kindOf(type: string): TaskKind {
   return "other";
 }
 
-/** The task event an event holds, or null. */
 function taskEvent(event: RunEvent): Raw | null {
   if (event.kind !== "output") return null;
   const raw = (event.body as Raw | null)?.raw;
@@ -200,11 +134,6 @@ function firstLine(value: unknown): string | null {
 const FENCE = /^(?:`{3,}|~{3,})/;
 const FIELD = /^[a-z][a-z0-9_]*:(?:\s|$)/;
 
-/**
- * The line that says what a report found: its first line of prose, without a heading's `#` or bold `**`. Blank lines
- * and code fences do not count. A report written as fields (`step: 5`, `result: pass`, the plan-step contract) has no
- * such line, so null: the task's name says it better than its first field.
- */
 export function headline(value: unknown): string | null {
   const found = text(value);
   if (!found) return null;
@@ -215,7 +144,6 @@ export function headline(value: unknown): string | null {
   return line || null;
 }
 
-/** The run's tasks in the order they started. */
 export function runTasks(events: readonly RunEvent[]): RunTask[] {
   const tasks = new Map<string, Reading>();
   const calls = new Map<string, StartCall>();
@@ -310,7 +238,6 @@ export function runTasks(events: readonly RunEvent[]): RunTask[] {
   return finish([...tasks.values()], calls);
 }
 
-/** What the tool call that started a task says of it: a subagent's brief and report, a command's line. */
 type StartCall = {
   seq: number;
   at: string;
@@ -343,7 +270,6 @@ function readCall(event: RunEvent, calls: Map<string, StartCall>) {
   }
 }
 
-/** A subagent's report as its notification holds it, before `finish` picks the report. */
 type Reading = RunTask & { notified?: string | null };
 
 function finish(read: Reading[], calls: Map<string, StartCall>): RunTask[] {

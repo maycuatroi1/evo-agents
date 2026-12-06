@@ -33,7 +33,6 @@ log = logging.getLogger("evo_agents.hub.server.identity.routes.auth")
 
 @contextmanager
 def github_errors(refused_status: int, hint: str):
-    """GitHub's answers as API errors: refused becomes ``refused_status``, unavailable becomes 502."""
     try:
         yield
     except GitHubRefused as exc:
@@ -44,16 +43,15 @@ def github_errors(refused_status: int, hint: str):
 
 
 async def upsert_user(conn: AsyncConnection, user: GitHubUser) -> tuple[int, str]:
-    """The id and login of the users row for a GitHub account, created or brought up to date."""
     for _ in range(USER_RETRIES):
         own = await repository.own_row(conn, user.id)
         holder = await repository.login_holder(conn, user.login)
         if holder is not None and holder.github_id != user.id:
             holder_id, holder_github_id = holder
-            if holder_github_id is None and own is None:  # granted before the first sign-in: claim it
+            if holder_github_id is None and own is None:
                 await repository.claim(conn, holder_id, user.id, user.login)
                 return holder_id, user.login
-            if holder_github_id is None:  # granted to the new login of a known account: merge the grants into it
+            if holder_github_id is None:
                 await repository.merge_grants(conn, own.id, holder_id)  # pyright: ignore[reportOptionalMemberAccess]
                 await org_store.merge_user(conn, own.id, holder_id)  # pyright: ignore[reportOptionalMemberAccess]
                 await repository.delete_user(conn, holder_id)
@@ -70,9 +68,8 @@ async def upsert_user(conn: AsyncConnection, user: GitHubUser) -> tuple[int, str
 
 
 async def sign_in(conn: AsyncConnection, config: HubConfig, user: GitHubUser, kind: str, host: str | None) -> SignedIn:
-    """A new token of ``kind`` for the GitHub ``user``, with its audit row, in the caller's transaction."""
     user_id, login = await upsert_user(conn, user)
-    await bind_admin(conn, config.admins, user_id, login)  # the account keeps the role through a rename
+    await bind_admin(conn, config.admins, user_id, login)
     admin = await admin_of(conn, config, user_id)
     issued = await issue_token(conn, user_id, kind, host)
     target = f"machine:{host}" if kind == MACHINE else "web"
@@ -88,13 +85,11 @@ async def sign_in(conn: AsyncConnection, config: HubConfig, user: GitHubUser, ki
 
 
 async def web_sign_in(engine: AsyncEngine, config: HubConfig, user: GitHubUser) -> SignedIn:
-    """A new web session for the GitHub ``user``, in its own transaction."""
     async with UnitOfWork(engine) as conn:
         return await sign_in(conn, config, user, WEB, None)
 
 
 async def sign_out(engine: AsyncEngine, user: Principal) -> None:
-    """Revoke the credential the request came with."""
     async with UnitOfWork(engine) as conn:
         if await revoke_token(conn, user.token_id, user.user_id):
             target = audit.token_target(user.token_id)
@@ -103,8 +98,6 @@ async def sign_out(engine: AsyncEngine, user: Principal) -> None:
 
 
 async def github_login(engine: AsyncEngine, config: HubConfig, github, github_token: str, host: str) -> SignedIn:
-    """Trade the GitHub token of the CLI's device flow for a machine token of the hub; with the client secret set,
-    GitHub must first confirm the token was issued to this hub's OAuth App."""
     with github_errors(401, LOGIN_HINT):
         if config.github_client_id and config.github_client_secret:
             if not await github.issued_to_app(github_token):
@@ -116,7 +109,6 @@ async def github_login(engine: AsyncEngine, config: HubConfig, github, github_to
 
 
 async def whoami(engine: AsyncEngine, user: Principal) -> WhoAmI:
-    """The caller, the token the request came with and the grants they hold."""
     async with UnitOfWork(engine) as conn:
         token = await repository.token_info(conn, user.token_id)
         grant_rows = await repository.grants_of(conn, user.user_id)

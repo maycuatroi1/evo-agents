@@ -1,13 +1,4 @@
-"""Saving edits: the changes a member made to the items of a version they opened (``base``), applied to the latest
-version of the document, which the next version is built on.
-
-A change edits an item (its title, body, the steps of a business rule, its links), drops it (with its subtree), or adds
-one under a parent and after a sibling. When an item a change touches changed between the version the member opened
-and the latest one, the save is a conflict (409) whose detail holds both texts, and the member merges by hand; edits of
-different items merge. A use case's and a screen's fields are read again from the body; a table row's code, title and
-fields from its line. ``retiring`` turns codes into the changes that drop their items, for an admin who retires items
-by their codes rather than by their keys.
-"""
+"""Saving edits: the changes a member made to a version they opened, applied to the document's latest version."""
 
 from __future__ import annotations
 
@@ -22,7 +13,7 @@ from evo_agents.hub.server.srs.models.template import ROW_KINDS, code_key, tidy
 from evo_agents.hub.server.srs.repository.store import Snapshot
 from evo_agents.hub.tables.areas.srs import ITEM_KINDS, REF_RELS
 
-KEPT_FIELDS = {  # the fields an item's heading or place holds, which editing its body leaves
+KEPT_FIELDS = {
     "business_rule": ("steps", "step_label", "dash"),
     "section": ("tail",),
     "glossary": ("tail",),
@@ -31,8 +22,6 @@ KEPT_FIELDS = {  # the fields an item's heading or place holds, which editing it
 
 @dataclass(frozen=True)
 class NewItem:
-    """An item to add: its kind, title, body and code, its parent and the sibling it follows (keys), its level."""
-
     kind: str
     title: str
     body: str = ""
@@ -45,13 +34,11 @@ class NewItem:
 
 @dataclass(frozen=True)
 class Change:
-    """One change: of the item ``key`` (its title, body, steps or links, or ``retire`` it), or ``new`` to add."""
-
     key: str | None = None
     title: str | None = None
     body: str | None = None
     steps: list[str] | None = None
-    refs: list[tuple[str, str]] | None = None  # (rel, the code or key of the item it links to)
+    refs: list[tuple[str, str]] | None = None
     retire: bool = False
     new: NewItem | None = None
 
@@ -72,7 +59,6 @@ def _row_check(kind: str, body: str, code: str | None) -> tuple[str, str, dict]:
 
 
 def refresh(item: Item) -> None:
-    """Read again the fields (and for a row its code and title) that an item's body gives."""
     if item.kind in ROW_KINDS:
         item.code, item.title, item.fields = _row_check(item.kind, item.body, item.code)
         return
@@ -88,8 +74,6 @@ def _conflict(key: str, base: Item, latest: Item) -> dict:
 
 
 class Draft:
-    """The latest version's items as a list naming parents by key, while changes apply to it."""
-
     def __init__(self, latest: Document):
         self.items = copy.deepcopy(latest.items)
         self.parents = [latest.items[item.parent].key if item.parent is not None else None for item in latest.items]
@@ -101,7 +85,6 @@ class Draft:
         return found
 
     def subtree_end(self, at: int) -> int:
-        """The index just past the item at ``at`` and its descendants, which follow it."""
         inside, end = {self.items[at].key}, at + 1
         while end < len(self.items) and self.parents[end] in inside:
             inside.add(self.items[end].key)
@@ -114,7 +97,6 @@ class Draft:
         del self.items[at:end], self.parents[at:end]
 
     def place(self, new: NewItem) -> int:
-        """Where ``new`` goes: after its sibling's subtree, a row after its parent's rows, else at its parent's end."""
         if new.kind in ROW_KINDS:
             if new.parent is None:
                 raise SrsError(422, f"a {new.kind} is a row of a section's table: name the section as its parent")
@@ -200,9 +182,6 @@ def _conflicts(latest: Snapshot, base: Snapshot, changes: list[Change], preamble
 
 
 def retiring(latest: Document, codes: list[str]) -> tuple[list[Change], list[str]]:
-    """The changes that drop the items of ``latest`` holding ``codes`` (each a code or an alias, compared as srs_codes
-    compares them, ``code_key``), each with its subtree, and the codes no item of ``latest`` holds. A code of an item
-    under another one retired, or a second code of the same item, adds no change: its item goes with the first."""
     at = {code_key(code): index for index, item in enumerate(latest.items) for code in item.codes()}
     unknown = list(dict.fromkeys(tidy(code) for code in codes if code_key(code) not in at))
     chosen = {at[code_key(code)] for code in codes if code_key(code) in at}
@@ -211,8 +190,6 @@ def retiring(latest: Document, codes: list[str]) -> tuple[list[Change], list[str
 
 
 def edited(latest: Snapshot, base: Snapshot, changes: list[Change], preamble: str | None = None) -> Document:
-    """The content of the next version: ``changes``, made by a member who opened ``base``, applied to ``latest``.
-    SrsError 409 with both texts of each item that changed since ``base``, 422 for a change that cannot apply."""
     found = _conflicts(latest, base, changes, preamble)
     if found:
         version = latest.version.number

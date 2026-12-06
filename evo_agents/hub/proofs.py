@@ -1,28 +1,5 @@
 """The proof of each acceptance criterion a step names: one line per criterion when the step is reported done.
-
-A step names criteria of the plan's ``acceptance`` by id in its own ``acceptance`` (``[a4, a9]``); only ``a<number>``
-words that a criterion of the plan has as its id count, as ``harness._criteria_issues`` reads them, so a step of an
-older plan that holds sentences there, or none, has no criteria and keeps the behaviour it had. Each criterion gets a
-proof, given as ``ID=VALUE`` (``evo-agents worker step KEY done --proof``, or ``"proofs"`` of a step run's result
-file):
-
-- a test, ``path::name`` (``tests/hub/test_runs.py::test_x``, ``path::Class::test_y``): kind ``test``;
-- ``n/a`` and why the criterion does not apply to this step (``n/a: an invariant this step leaves alone``): kind
-  ``n/a``;
-- a file the run left under its ``.evo-run/outputs/``, by its path there, and the environment it was checked on
-  (``output:orders/ord-1.png env: staging``): kind ``output``, which the hub keeps as every output of the run;
-- a page that shows it, and the environment (``https://lumenops.example/orders/1 env: staging``): kind ``url``;
-- anything else on one line is a command that shows it holds: kind ``command``.
-
-A criterion of the plan whose words name a criterion of a use case (``UC ORD-1 ac2``, ``use_case_criteria``) is
-proved by an output or a URL alone, never ``n/a``: the hub records its proof as the passed result of that use case's
-criterion, the run as its recorder (``evo_agents.hub.server.srs.service.acceptance.record_proofs``).
-
-The plan's step keeps them as ``proofs``, a list of ``{"id", "kind", "locator"}`` (``{"id", "kind": "n/a",
-"reason"}``; an output or a URL also has ``environment``, and an output the id of the run's output, ``output_id``, when
-the worker knew it). A Judge reads the criterion of the plan and only the locator, a path or a command; never the
-reason, which the Builder wrote. Standard library only: the worker and the hub both import it.
-"""
+Standard library only: the worker and the hub both import it."""
 
 from __future__ import annotations
 
@@ -39,24 +16,22 @@ Kind = Literal["test", "command", "n/a", "output", "url"]
 KINDS: tuple[str, ...] = get_args(Kind)
 NA = "n/a"
 OUTPUT, URL = "output", "url"
-EVIDENCE = (OUTPUT, URL)  # the kinds that prove a criterion of a use case
+EVIDENCE = (OUTPUT, URL)
 OUTPUT_PREFIX = "output:"
 ENVIRONMENT = re.compile(r"\s+env:\s*")
 WEB = re.compile(r"https?://\S+")
-MAX_ENVIRONMENT_CHARS = 200  # tables.areas.srs.MAX_ENVIRONMENT_CHARS
-# A criterion of a use case as a plan's criterion names it: the use case's code (``UC ORD-1``), then its id (``ac2``).
+MAX_ENVIRONMENT_CHARS = 200
 USE_CASE_CRITERION = re.compile(r"\b(?P<use_case>UC\s+[A-Za-z0-9][\w.-]*\w)\s+(?P<criterion>ac[1-9]\d{0,3})\b")
-MAX_PROOF_CHARS = 2000  # one proof's locator or reason
+MAX_PROOF_CHARS = 2000
 MAX_PROOFS = 50
-CRITERION_CHARS = 600  # the criterion of the plan, as a prompt shows it
-# A test: a path with an extension, then ``::`` and the test's name (a class, a method, parameters in brackets).
+CRITERION_CHARS = 600
 TEST = re.compile(r"(?P<path>[^\s:]+\.\w+)::(?P<name>[\w.:-]+(?:\[[^\]\s]*\])?)")
 FLAG = "--proof"
-RESULT_KEY = "proofs"  # the key of a step run's result file
+RESULT_KEY = "proofs"
 
 
 class ProofProblem(ValueError):
-    """A proof, or the proofs of a report, that cannot be taken; ``str`` says why."""
+    pass
 
 
 def _line(value, limit: int) -> str:
@@ -65,8 +40,6 @@ def _line(value, limit: int) -> str:
 
 
 def criteria(plan: Mapping | None, step: Mapping | None) -> list[tuple[str, str]]:
-    """``(id, criterion)`` of each criterion of ``plan``'s acceptance that ``step``'s acceptance names, in the step's
-    order, once each; empty for a step that names none."""
     named = step.get("acceptance") if isinstance(step, Mapping) else None
     if named is None:
         return []
@@ -87,7 +60,6 @@ def criteria(plan: Mapping | None, step: Mapping | None) -> list[tuple[str, str]
 
 
 def parse(given: str) -> dict:
-    """The proof ``ID=VALUE`` stands for; ProofProblem when it is not one."""
     key, sep, value = given.partition("=")
     key, value = key.strip(), value.strip()
     if not sep or not CRITERION_ID.fullmatch(key):
@@ -99,8 +71,6 @@ def parse(given: str) -> dict:
 
 
 def proof(key: str, value: str) -> dict:
-    """The proof of criterion ``key`` that ``value`` gives; ProofProblem for an empty, multi-line or long one, and for
-    ``n/a`` without a reason."""
     if not value or "\n" in value or len(value) > MAX_PROOF_CHARS:
         raise ProofProblem(f"the proof of {key} is one line of 1 to {MAX_PROOF_CHARS} characters")
     if value.lower().startswith(NA):
@@ -115,8 +85,6 @@ def proof(key: str, value: str) -> dict:
 
 
 def _evidence(key: str, value: str) -> dict:
-    """The proof ``output:FILE env: ENV`` or ``URL env: ENV`` of criterion ``key``; ProofProblem without the
-    environment, for a path that leaves .evo-run/outputs/, and for a URL with no host."""
     parts = ENVIRONMENT.split(value, maxsplit=1)
     where, environment = parts[0].strip(), (parts[1].strip() if len(parts) == 2 else "")
     kind = OUTPUT if where.lower().startswith(OUTPUT_PREFIX) else URL
@@ -141,19 +109,15 @@ def _evidence(key: str, value: str) -> dict:
 
 
 def use_case_criteria(text) -> list[tuple[str, str]]:
-    """``(use case, criterion)`` of each criterion of a use case ``text`` names (``UC ORD-1 ac2``), once each."""
     found = USE_CASE_CRITERION.finditer(str(text or ""))
     return list(dict.fromkeys((" ".join(m["use_case"].split()), m["criterion"]) for m in found))
 
 
 def linked(wanted: list[tuple[str, str]]) -> list[str]:
-    """The ids of the criteria ``wanted`` (``criteria``) whose words name a criterion of a use case."""
     return [key for key, text in wanted if use_case_criteria(text)]
 
 
 def unproved(ids: Iterable[str], proofs: list[dict]) -> str | None:
-    """Why ``proofs`` do not prove the criteria ``ids``, each of which names a criterion of a use case: one is proved
-    otherwise than by an output or a URL; None when none is."""
     by_id = {item.get("id"): item for item in proofs}
     wrong = [key for key in ids if key in by_id and by_id[key].get("kind") not in EVIDENCE]
     if not wrong:
@@ -166,9 +130,6 @@ def unproved(ids: Iterable[str], proofs: list[dict]) -> str | None:
 
 
 def use_case_results(plan: Mapping | None, step: Mapping | None, given: Iterable[Mapping]) -> list[tuple]:
-    """``(use case, criterion, proof)`` for each criterion of a use case that a criterion ``step`` names names in the
-    plan's words, whole, with the proof of that criterion when it is an output or a URL: what the hub records as
-    passed."""
     held = plan.get("acceptance") if isinstance(plan, Mapping) else None
     texts = {
         str(item["id"]): item.get("criterion")
@@ -185,15 +146,12 @@ def use_case_results(plan: Mapping | None, step: Mapping | None, given: Iterable
 
 
 def parse_all(given: Iterable[str]) -> list[dict]:
-    """The proofs of ``--proof`` given once per criterion; ProofProblem for one given twice."""
     proofs = [parse(item) for item in given]
     _once(proofs)
     return proofs
 
 
 def from_result(data) -> list[dict] | None:
-    """The proofs of a step run's result file (``"proofs"``: an object of criterion id to proof); None when it has
-    none."""
     given = data.get(RESULT_KEY) if isinstance(data, Mapping) else None
     if given is None:
         return None
@@ -218,8 +176,6 @@ def _once(proofs: list[dict]) -> None:
 
 
 def problem(wanted: list[tuple[str, str]], proofs: list[dict]) -> str | None:
-    """Why ``proofs`` do not prove the criteria ``wanted`` (``criteria``): one is missing, or one proves a criterion
-    the step does not name; None when there is one proof for each."""
     try:
         _once(proofs)
     except ProofProblem as exc:
@@ -245,8 +201,6 @@ def problem(wanted: list[tuple[str, str]], proofs: list[dict]) -> str | None:
 
 
 def missing_output(item: Mapping, base) -> str | None:
-    """Why the output ``item`` proves with is not a file under ``base``, the run's .evo-run/outputs/; None for one
-    that is, and for any other kind."""
     if item.get("kind") != OUTPUT:
         return None
     if base is None:
@@ -259,8 +213,6 @@ def missing_output(item: Mapping, base) -> str | None:
 
 
 def missing_test(item: Mapping, root) -> str | None:
-    """Why the test ``item`` proves with is not in the worktree ``root``: its file is not there (or not under it), or
-    holds no test of its name; None for a test that is, and for any other kind."""
     found = TEST.fullmatch(str(item.get("locator") or "")) if item.get("kind") == "test" else None
     if found is None:
         return None
@@ -279,7 +231,6 @@ def missing_test(item: Mapping, root) -> str | None:
 
 
 def stored(proofs: Iterable[Mapping]) -> list[dict]:
-    """The proofs as the plan's step keeps them: the keys of their kind alone."""
     keep = {
         "test": ("id", "kind", "locator"),
         "command": ("id", "kind", "locator"),
@@ -295,7 +246,6 @@ def stored(proofs: Iterable[Mapping]) -> list[dict]:
 
 
 def locator(item: Mapping) -> str:
-    """What a Judge reads of a proof: the test or the command, or n/a without the Builder's reason."""
     kind = item.get("kind")
     if kind == "test":
         return f"test {_line(item.get('locator', ''), 400)}"
@@ -309,8 +259,6 @@ def locator(item: Mapping) -> str:
 
 
 def judge_lines(plan: Mapping | None, step: Mapping) -> list[str]:
-    """The criteria ``step`` names, with the plan's words, each followed by the locator of its proof when the step
-    holds one; empty for a step that names none."""
     wanted = criteria(plan, step)
     if not wanted:
         return []
@@ -326,7 +274,6 @@ def judge_lines(plan: Mapping | None, step: Mapping) -> list[str]:
     return lines
 
 
-# How a criterion that names a criterion of a use case is proved, as the prompts of a step say it.
 EVIDENCE_HOW = (
     f"A criterion that names a criterion of a use case (UC ORD-1 ac2) is proved by checking it on its environment, "
     f"never by n/a, a test or a command: leave what the check showed in {outputs.OUTPUTS_DIR}/ and give "
@@ -336,7 +283,6 @@ EVIDENCE_HOW = (
 
 
 def prompt_lines(wanted: list[tuple[str, str]], how: str) -> list[str]:
-    """The heading, the criteria and ``how`` the agent reports a proof of each, as a step's prompt shows them."""
     if not wanted:
         return []
     return [
@@ -348,7 +294,6 @@ def prompt_lines(wanted: list[tuple[str, str]], how: str) -> list[str]:
 
 
 def worker_how() -> str:
-    """How the agent of a plan run, or of a step's session, reports the proofs: with ``worker step KEY done``."""
     return (
         f"Report done with one {FLAG} ID=VALUE for each criterion above: the test that proves it (path::test_name), "
         f"the command that shows it, or n/a: why; done without a line for each is refused."
@@ -356,7 +301,6 @@ def worker_how() -> str:
 
 
 def result_how() -> str:
-    """How the agent of a step run reports them: in its result file."""
     return (
         f'Add "{RESULT_KEY}" to the result file: an object with one entry for each criterion above, its id to the test '
         'that proves it ("path::test_name"), the command that shows it, or "n/a: why"; without one for each, the '

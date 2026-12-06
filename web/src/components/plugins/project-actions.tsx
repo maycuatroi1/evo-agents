@@ -22,12 +22,6 @@ import { type ProjectPlugin, projectPluginHref } from "@/lib/plugin-queries";
 import { useDisablePlugin, useEnablePlugin, usePluginFailure } from "./data";
 import { PermissionList } from "./parts";
 
-/**
- * The consent (web/DESIGN.md, Plugins): before an admin of the project enables a plugin, or grants what an upgrade
- * added, the dialog lists every permission the installed version asks for in words, the new ones marked, and the pages
- * it adds to the project's menu. Granting names back exactly that list, as the hub requires, so nobody grants what they
- * did not read. A refusal stays in the dialog; the result is a toast.
- */
 function ConsentDialog({
   project,
   plugin,
@@ -105,11 +99,6 @@ function ConsentDialog({
   );
 }
 
-/**
- * Enable (through the consent), Review what an upgrade asks for, and Disable a plugin in a project, for an admin of the
- * project. Disabling asks first: the plugin's pages, routes and tools stop answering in the project and its grants go,
- * while its config and data stay for when it is enabled again. A plugin the hub turned off offers neither.
- */
 export function ProjectActions({ project, plugin, size = "default" }: { project: string; plugin: ProjectPlugin; size?: "sm" | "default" }) {
   const t = useTranslations("plugins.project");
   const disable = useDisablePlugin(project);

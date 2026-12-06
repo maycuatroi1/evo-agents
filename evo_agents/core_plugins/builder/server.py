@@ -1,26 +1,5 @@
-"""The server side of the core plugin builder (``evo_agents.core_plugins.builder``): the tool its agent proposes a
-change with, the event that reads an admin's answer in the thread, and the routes of the proposals.
-
-- ``propose`` is the tool ``builder__propose`` of the hub's /mcp. It answers the agent of a chat run of @builder:
-  the run (X-Evo-Run) is a chat run whose profile is the one the project's agent type builder created, the type is on,
-  and the member who dispatched the run is an admin of the project still. It checks the change against the setting as
-  it is now, keeps it pending, shows it in the thread and tells each member who may approve it (a notice
-  ``builder_proposal`` in the Inbox). It applies nothing. It also answers the agent of the Curator's review run on a
-  night of the lens product (plan loop-engine, criterion a9), for a change of the autonomy policy alone, while the
-  night shift's owner the run proposes for holds the writer role: the proposal has no thread, and its notice links to
-  the run.
-- ``on_message`` takes ``chat.message``: a member's message in the thread of a proposal that is only ``approve N``,
-  ``reject N`` or ``rollback N`` answers it, as that member, then the hub says what happened in the thread. A member
-  who may not decide it gets the hub's refusal there. A delivery made again finds the answer done, or the refusal
-  said, and says nothing.
-- ``router`` lists and shows a project's proposals, and answers and rolls one back, under /v1/x/builder/<project>/
-  for a member with a grant on the project; the agent of a run never answers one. ``proposals/waiting`` lists the
-  pending ones the caller may decide, where the web and ``evo-agents hub intake proposal`` find those an intake made,
-  which have no thread.
-
-Approving a proposal of kind plugin_install installs the release from GitHub (``market.service.install.install_github``) with
-what the request's app holds, or, in the thread, with the hub's engine, config, blob store and Sigstore.
-"""
+"""The server side of the core plugin builder: the tool ``builder__propose``, the event that reads an answer in the
+thread, and the routes of the proposals (docs/plugins.md, Builder)."""
 
 from __future__ import annotations
 
@@ -60,9 +39,9 @@ from evo_agents.plugins.signing import default_sigstore
 
 log = logging.getLogger(__name__)
 
-TYPE = "builder"  # the agent type of the manifest
-REVIEW = "review"  # the kind of the Curator's review run, which proposes through the lens product
-CURATOR = "The Curator"  # who proposes, in the title of the notice of a proposal of a review run
+TYPE = "builder"
+REVIEW = "review"
+CURATOR = "The Curator"
 COMMAND = re.compile(r"\s*(approve|reject|roll\s*back)\s+#?([1-9][0-9]{0,17})\s*[.!]?\s*", re.IGNORECASE)
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 422)}
 ProjectName = Annotated[str, Path(pattern=PROJECT_NAME)]
@@ -74,7 +53,6 @@ def _text(text: str, *, error: bool = False) -> dict:
 
 
 async def _member(conn: AsyncConnection, user_id: int, config) -> Principal:
-    """Member ``user_id`` as the hub sees a request of theirs that carries no token."""
     return await member_principal(conn, user_id, config)
 
 
@@ -85,11 +63,7 @@ async def _access(conn: AsyncConnection, member: Principal, project: str) -> Pro
         raise ProposalError(403, f"{member.login} holds no grant on project {project} now") from None
 
 
-# The tool
-
-
 async def _builder_run(conn: AsyncConnection, context: CoreContext) -> ChatRun:
-    """The chat run of @builder the tool is called from; ProposalError (403) for any other caller."""
     refused = ProposalError(
         403, f"only the agent of a chat run of @{TYPE} in project {context.project} proposes a change"
     )
@@ -107,8 +81,6 @@ async def _builder_run(conn: AsyncConnection, context: CoreContext) -> ChatRun:
 
 @dataclass(frozen=True)
 class ReviewRun:
-    """The Curator's review run a proposal comes from, as ``proposals.store`` reads a run: no chat and no thread."""
-
     run_id: int
     dispatcher_id: int
     chat_id: None = None
@@ -144,8 +116,6 @@ async def _tell_approvers(
 
 
 async def _review_run(conn: AsyncConnection, context: CoreContext) -> ReviewRun | None:
-    """The Curator's review run the tool is called from, on a night of the lens product; None when the caller is no
-    review run; ProposalError (403) for a review run of another night."""
     if context.run_id is None or context.project_id is None:
         return None
     r = tables.runs
@@ -162,7 +132,6 @@ async def _review_run(conn: AsyncConnection, context: CoreContext) -> ReviewRun 
 
 
 async def _propose_for_review(conn: AsyncConnection, change: kinds.Change, context: CoreContext, run: ReviewRun) -> str:
-    """Keep ``change`` as a proposal of the Curator's review run ``run``, for the night shift's owner."""
     if change.kind != kinds.POLICY:
         raise ProposalError(
             403, f"the Curator's review run proposes a change of the autonomy policy alone, not of {change.kind}"
@@ -220,7 +189,6 @@ async def _propose(conn: AsyncConnection, change: kinds.Change, context: CoreCon
 
 
 async def propose(params: dict, context: CoreContext) -> dict:
-    """The tool ``builder__propose``: keep a change of a setting as a proposal an admin decides; apply nothing."""
     try:
         change = proposals.change_of(params.get("arguments") or {})
         async with context.engine.begin() as conn:
@@ -229,11 +197,7 @@ async def propose(params: dict, context: CoreContext) -> dict:
         return _text(f"error: {exc.message}", error=True)
 
 
-# Answers in the thread
-
-
 def outcome(found: BuilderProposal) -> str:
-    """What the hub says in the thread once proposal ``found`` was decided or rolled back."""
     head = f"Proposal {found.id}"
     if found.state == proposals.APPLIED and found.kind in proposals.ACTIONS:
         return f"{head} is approved by {found.decided_by}: {found.outcome}."
@@ -266,8 +230,6 @@ async def answer_as(
     hub_version: str,
     install: plugin_changes.Install | None = None,
 ) -> BuilderProposal:
-    """Decide (APPROVE, REJECT) or roll back (ROLLBACK) proposal ``proposal_id`` as ``member``, ``install``
-    installing a release for one of kind plugin_install; ProposalError when they may not, or the hub cannot."""
     if member.acts_for_run is not None:
         raise ProposalError(403, "the agent of a run never answers a proposal of @builder: an admin does")
     access = await _access(conn, member, project)
@@ -277,7 +239,6 @@ async def answer_as(
 
 
 def installer(hub: Installing, transport=None) -> plugin_changes.Install:
-    """Installing a GitHub release with what ``hub`` holds, reading GitHub through ``transport``."""
 
     async def install(user: Principal, body: GitHubInstallIn, scope: ProjectScope | None = None):
         return await install_github(hub, transport, user, body, scope)
@@ -286,7 +247,6 @@ def installer(hub: Installing, transport=None) -> plugin_changes.Install:
 
 
 def _context_installer(context: CoreContext) -> plugin_changes.Install:
-    """Installing a GitHub release from the event's context, as the worker's jobs install one."""
 
     async def install(user: Principal, body: GitHubInstallIn, scope: ProjectScope | None = None):
         store = BlobStore.from_config(context.config)
@@ -300,8 +260,6 @@ def _context_installer(context: CoreContext) -> plugin_changes.Install:
 
 
 async def _refused_already(conn: AsyncConnection, payload: dict, seq: int, text: str) -> bool:
-    """Whether the hub said refusal ``text`` in the thread after the message of sequence ``seq``: a delivery of the
-    same message made again."""
     m = tables.chat_messages
     query = select(m.c.id).where(
         m.c.chat_id == payload["chat_id"],
@@ -344,8 +302,6 @@ async def _thread_answer(conn: AsyncConnection, payload: dict, context: CoreCont
 
 
 async def on_message(params: dict, context: CoreContext) -> dict:
-    """The event ``answers`` (``chat.message``): a member's ``approve N``, ``reject N`` or ``rollback N`` in the thread
-    of proposal N of the project."""
     payload = params.get("payload") or {}
     if payload.get("by") != "person" or not payload.get("thread_root_id") or context.project_id is None:
         return {"answered": False}
@@ -354,9 +310,6 @@ async def on_message(params: dict, context: CoreContext) -> dict:
     async with context.engine.begin() as conn:
         text = await _thread_answer(conn, payload, context)
     return {"answered": text is not None}
-
-
-# Routes
 
 
 class BuilderProposalAnswer(BaseModel):

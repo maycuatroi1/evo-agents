@@ -1,15 +1,3 @@
-"""The core plugin builder on the hub (``evo_agents.core_plugins.builder``), as criterion a12 of the plan
-hub-agent-plugins names it: an admin of a project enables its agent type, which makes the profile @builder with the
-pack builder/builder that the hub's image ships; a writer who mentions @builder gets the hub's refusal, and an admin's
-mention makes a chat run whose claim hands the pack. The run's agent proposes a change of a setting with the tool
-builder__propose of /mcp: the hub checks it, keeps it pending, shows it in the thread and tells the members who may
-approve it, and applies nothing. An admin approves it, in the thread or with the plugin's routes, and the hub applies
-it as the setting's next version while the setting is still where the proposal found it, or keeps why it could not;
-an applied proposal rolls back to a copy of the version before. The agent that runs on the worker is a stand-in: the
-test calls the tool with the worker's token and the run, as its MCP client would. The pack's files and the CI
-template are ``tests.worker.test_builder``'s.
-"""
-
 from __future__ import annotations
 
 import dataclasses
@@ -47,7 +35,7 @@ from tests.hub.test_plugin_points import install, on_hub, rpc, sample_manifest, 
 from tests.hub.test_plugin_runtimes import message, set_plugins
 from tests.hub.test_runs import PROJECT, audit_rows, claim, moved
 
-app_key = credentials_api.app_key  # a fixture
+app_key = credentials_api.app_key
 OWNER, OTHER, READER = credentials_api.OWNER, credentials_api.OTHER, "reader"
 ADMIN_GRANT = {"role": "admin", "max_level": "internal"}
 READ_ONLY = {"role": "reader", "max_level": "internal"}
@@ -59,7 +47,6 @@ WAITS = re.compile(r"Proposal (\d+) waits for ")
 
 @pytest.fixture
 def builder_core(monkeypatch):
-    """The entry points of the core plugins with builder's, as the package installed declares it."""
     points = [point for point in core.entry_points(group=ENTRY_POINT_GROUP) if point.name != "builder"] + [BUILDER]
     monkeypatch.setattr(core, "entry_points", lambda *, group: list(points) if group == ENTRY_POINT_GROUP else [])
     plugin_calls.core_registry.cache_clear()
@@ -76,9 +63,6 @@ def client(hub_db, tmp_path, github, app_key, s3, builder_core):  # noqa: F811
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The project of ``test_credentials_api``, owner its admin, someone-else a writer, reader and the hub admin
-    readers; plugin builder enabled there, its agent type on under owner's name, and the agent @reviewer; @builder and
-    @reviewer each with an account pool, so their runs are dispatched and claimed. The headers of each."""
     headers = {
         "admin": bearer(live.sign_in(client, github, ADMIN, credentials_api.ADMIN_ID)["token"]),
         "owner": bearer(live.sign_in(client, github, OWNER, credentials_api.OWNER_ID)["token"]),
@@ -113,16 +97,12 @@ def hub(client, github) -> dict:
 
 
 def owners_worker(client, hub, name: str = "studio", pool: str = "builder") -> dict:
-    """A worker of owner that runs chat runs and builds the packs of plugin builder, a node of the pool of agent
-    ``pool`` (@builder's by default)."""
     worker = chat_worker(client, hub["owner"], name, pool=pool)
     assert set_plugins(client, hub["owner"], worker, ["builder"]).status_code == 200
     return worker
 
 
 def started(client, hub, text: str = "@builder rename the hub and make it blue", worker: dict | None = None) -> dict:
-    """Owner's mention of @builder in a chat with someone-else and the hub admin, its run claimed by owner's worker
-    and running: the chat, the mention, the claim, and the headers of the run's agent on the hub's /mcp."""
     worker = owners_worker(client, hub) if worker is None else worker
     chat = created(client, hub["owner"], "Hub setup", people=[OTHER, ADMIN], agents=("builder",))
     mention = sent(client, hub["owner"], chat["id"], text)
@@ -134,7 +114,6 @@ def started(client, hub, text: str = "@builder rename the hub and make it blue",
 
 
 def proposed(client, agent: dict, **arguments) -> str:
-    """The text of the tool's answer to the run's agent."""
     result = rpc(client, agent, call(5, TOOL, arguments), project=None)
     return result["content"][0]["text"]
 
@@ -161,7 +140,6 @@ def shown(client, headers, proposal_id: int) -> dict:
 
 
 def deliver(client) -> dict:
-    """One pass of the event deliveries, with the hub's config, as the job does."""
     return on_hub(
         client,
         lambda app: plugin_events.deliver(app.state.engine, config=app.state.config, host=app.state.plugin_host),
@@ -169,7 +147,6 @@ def deliver(client) -> dict:
 
 
 def said_after(client, headers, run: dict, before: int) -> list[str]:
-    """The bodies of the hub's messages in the run's thread after the first ``before`` messages of it."""
     messages = thread(client, headers, run["chat"]["id"], run["mention"]["id"])[before:]
     return [item["body"] for item in messages if item["author"]["kind"] == "hub"]
 
@@ -191,9 +168,6 @@ def profile(client, headers, handle: str) -> dict:
     return response.json()
 
 
-# The agent type and its runs
-
-
 def test_builder_is_a_core_plugin_whose_agent_type_takes_work_from_admins_alone_and_hands_its_pack(
     client, hub, hub_db, s3
 ):
@@ -203,7 +177,6 @@ def test_builder_is_a_core_plugin_whose_agent_type_takes_work_from_admins_alone_
     made = profile(client, hub["reader"], "builder")
     assert (made["name"], made["version"]) == ("Builder", 1)
     assert made["packs"] == [{"pack": "builder/builder", "plugin": "builder", "name": "builder", "version": "1.0.0"}]
-    # a writer's mention is refused in the thread, with no run
     worker = chat_worker(client, hub["other"], "theirs")
     assert set_plugins(client, hub["other"], worker, ["builder"]).status_code == 200
     chat = created(client, hub["owner"], "Hub setup", people=[OTHER], agents=("builder",))
@@ -215,7 +188,6 @@ def test_builder_is_a_core_plugin_whose_agent_type_takes_work_from_admins_alone_
     assert thread(client, hub["owner"], chat["id"], refused["id"])[-1]["body"] == refusal
     r = tables.runs
     assert sql(hub_db, select(func.count()).select_from(r).where(r.c.kind == "chat")) == [(0,)]
-    # an admin's mention makes the run, and its claim hands the pack the image ships
     run = started(client, hub)
     (pack,) = run["spec"]["packs"]
     bundle = core.image_bundle(next(p for p in core.core_plugins() if p.manifest.id == "builder"))
@@ -227,9 +199,6 @@ def test_builder_is_a_core_plugin_whose_agent_type_takes_work_from_admins_alone_
     )
     assert f"blobs/sha256/{bundle.sha256}" in pack["url"] and s3.bucket in pack["url"]
     assert TOOL in tool_names(client, run["agent"], project=None)
-
-
-# Proposals of the project's admins
 
 
 def test_builder_agent_proposal_waits_for_a_project_admin_then_applies_as_a_new_version_and_rolls_back(
@@ -258,11 +227,9 @@ def test_builder_agent_proposal_waits_for_a_project_admin_then_applies_as_a_new_
     assert shown_in_thread.startswith(f"Proposal {proposal_id} of @builder: Ask @reviewer to name the failing test")
     assert f"reply `approve {proposal_id}` or `reject {proposal_id}`" in shown_in_thread
     assert notices(hub_db) == [(OWNER, proposal_id, "agent")]
-    # neither a writer nor the run's agent decides it
     assert "needs the admin role on project" in message(answer(client, hub["other"], proposal_id, "approve"), 403)
     assert answer(client, run["agent"], proposal_id, "approve").status_code in (401, 403)
     assert shown(client, hub["reader"], proposal_id)["state"] == "pending"
-    # owner approves it: the profile's next version
     approved = answer(client, hub["owner"], proposal_id, "approve")
     assert approved.status_code == 200, approved.text
     assert (approved.json()["state"], approved.json()["applied_version"], approved.json()["decided_by"]) == (
@@ -273,7 +240,6 @@ def test_builder_agent_proposal_waits_for_a_project_admin_then_applies_as_a_new_
     after = profile(client, hub["reader"], "reviewer")
     assert (after["version"], after["instructions"]) == (2, "Read the diff. Name the failing test.")
     assert "is applied already" in message(answer(client, hub["owner"], proposal_id, "approve"), 409)
-    # rolled back: a third version, a copy of the first
     back = rollback(client, hub["owner"], proposal_id)
     assert back.status_code == 200, back.text
     assert (back.json()["state"], back.json()["rollback_version"]) == ("rolled_back", 3)
@@ -317,7 +283,6 @@ def test_builder_plugin_config_proposal_fails_when_the_layer_moved_and_never_set
         target=target,
         set={"greeting": "bonjour"},
     )
-    # the layer moves before the approval: the proposal fails, saying why, and changes nothing
     written = client.post(config, json={"values": {"greeting": "hi"}}, headers=hub["owner"])
     assert written.status_code == 200, written.text
     failed = answer(client, hub["owner"], first, "approve")
@@ -328,7 +293,6 @@ def test_builder_plugin_config_proposal_fails_when_the_layer_moved_and_never_set
         "so propose the change again; nothing changed"
     )
     assert client.get(config, headers=hub["owner"]).json()["values"] == {"greeting": "hi"}
-    # proposed again, approved, rolled back
     second = made_proposal(
         client,
         run["agent"],
@@ -347,9 +311,6 @@ def test_builder_plugin_config_proposal_fails_when_the_layer_moved_and_never_set
     assert "only an applied one rolls back" in message(rollback(client, hub["owner"], first), 409)
 
 
-# Proposals of a change of the autonomy policy
-
-
 def policy(client, headers) -> dict:
     response = client.get(f"/v1/projects/{PROJECT}/policy", headers=headers)
     assert response.status_code == 200, response.text
@@ -358,7 +319,7 @@ def policy(client, headers) -> dict:
 
 def test_builder_proposal_of_the_autonomy_policy_writes_its_next_revision_and_rolls_back(client, hub, hub_db):
     run = started(client, hub, "@builder let the hub merge the docs")
-    docs = "lumen-kb-docs"  # on GitLab; evo-agents and lumen-identity are on github.com
+    docs = "lumen-kb-docs"
     for arguments, said in (
         ({"set": {"merge.max_diff_lines": 500}}, "merge.max_diff_lines: the policy has no such key; nothing changed"),
         ({"set": {"repos.evo-agents.mode": "auto"}}, "repos.evo-agents.mode: evo-agents is on github.com, where "),
@@ -381,7 +342,6 @@ def test_builder_proposal_of_the_autonomy_policy_writes_its_next_revision_and_ro
     )
     assert policy(client, hub["reader"])["revision"] == 0, "nothing is applied yet"
     assert notices(hub_db) == [(OWNER, first, "policy")]
-    # a writer does not decide it; the project's admin approves it as the policy's first revision
     assert "needs the admin role on project" in message(answer(client, hub["other"], first, "approve"), 403)
     approved = answer(client, hub["owner"], first, "approve")
     assert (approved.json()["state"], approved.json()["applied_version"]) == ("applied", 1), approved.text
@@ -389,7 +349,6 @@ def test_builder_proposal_of_the_autonomy_policy_writes_its_next_revision_and_ro
     made = {"repos": {docs: {"mode": "auto", "target_branch": "dev"}}, "merge": {"hold_until": "uat_check"}}
     assert (now["revision"], now["policy"], now["created_by"]) == (1, made, OWNER)
     assert now["note"] == f"proposal {first} of @builder: Let the hub merge the docs repo"
-    # the policy moves past a pending proposal: approved, it fails and changes nothing
     second = made_proposal(
         client,
         run["agent"],
@@ -409,7 +368,6 @@ def test_builder_proposal_of_the_autonomy_policy_writes_its_next_revision_and_ro
         "propose the change again; nothing changed",
     )
     assert "it changed since the proposal was applied" in message(rollback(client, hub["owner"], first), 409)
-    # one applied and rolled back: the next revision copies the one before it
     third = made_proposal(
         client, run["agent"], kind="policy", summary="Trip sooner", set={"breaker.judge_misses_7d": 1}
     )
@@ -433,9 +391,6 @@ def test_builder_proposal_of_the_autonomy_policy_writes_its_next_revision_and_ro
     ]
 
 
-# Proposals of a goal
-
-
 def goal(client, headers, ref: str) -> dict:
     response = client.get(f"/v1/projects/{PROJECT}/goals/{ref}", headers=headers)
     assert response.status_code == 200, response.text
@@ -446,7 +401,7 @@ def test_builder_proposal_of_a_goal_makes_it_writes_its_next_revision_and_rolls_
     run = started(client, hub, "@builder add a goal for the search")
     for arguments, said in (
         ({"set": {"statement": "x", "budget_usd": 5}}, "budget_usd: a goal has no such field; nothing changed"),
-        ({"set": {"rank": 2}}, "statement: Field required; nothing changed"),  # a new goal needs a statement
+        ({"set": {"rank": 2}}, "statement: Field required; nothing changed"),
         ({"set": {"rank": 2}, "unset": ["statement"]}, "statement: a goal always has one"),
         ({"target": {"goal": "G-4"}, "set": {"statement": "x"}}, f"project {PROJECT} has no goal G-4; a new goal"),
         ({"target": {"goal": "Search"}, "set": {"statement": "x"}}, "bad arguments for builder__propose: target.goal"),
@@ -465,11 +420,10 @@ def test_builder_proposal_of_a_goal_makes_it_writes_its_next_revision_and_rolls_
         "goal",
         0,
         "project_admin",
-        {"goal": "G-1"},  # the code the hub picked for the new goal
+        {"goal": "G-1"},
     )
     assert client.get(f"/v1/projects/{PROJECT}/goals", headers=hub["reader"]).json() == [], "nothing is applied yet"
     assert notices(hub_db) == [(OWNER, first, "goal")]
-    # a writer does not decide it; the project's admin approves it as the goal's first revision
     assert "needs the admin role on project" in message(answer(client, hub["other"], first, "approve"), 403)
     approved = answer(client, hub["owner"], first, "approve")
     assert (approved.json()["state"], approved.json()["applied_version"]) == ("applied", 1), approved.text
@@ -482,7 +436,6 @@ def test_builder_proposal_of_a_goal_makes_it_writes_its_next_revision_and_rolls_
         OWNER,
     )
     assert made["note"] == f"proposal {first} of @builder: A goal for the search"
-    # a change of it, applied and rolled back to a copy of the revision before
     second = made_proposal(
         client,
         run["agent"],
@@ -504,7 +457,6 @@ def test_builder_proposal_of_a_goal_makes_it_writes_its_next_revision_and_rolls_
     assert (again["revision"], again["status"], again["rank"], again["deadline"]) == (3, "active", 1, "2026-12-31")
     assert again["note"] == f"rollback of proposal {second} of @builder: a copy of revision 1"
     assert "it changed since the proposal was applied" in message(rollback(client, hub["owner"], first), 409)
-    # a new goal the proposal made is closed when it rolls back
     third = made_proposal(client, run["agent"], kind="goal", summary="Tickets", set={"statement": "Answer in a day"})
     assert answer(client, hub["owner"], third, "approve").json()["applied_version"] == 1
     assert rollback(client, hub["owner"], third).json()["rollback_version"] == 2
@@ -531,8 +483,6 @@ def test_builder_proposal_of_a_goal_makes_it_writes_its_next_revision_and_rolls_
     ]
 
 
-# Proposals of a problem (plan problem-oriented-hub, criterion a1), and of the problem a goal answers (a2)
-
 PROBLEM = {
     "statement": "Searches find nothing",
     "who": "shoppers of lumen",
@@ -553,7 +503,7 @@ def test_builder_proposal_of_a_problem_waits_for_a_writer_makes_it_writes_its_ne
     run = started(client, hub, "@builder note the problem of the search")
     for arguments, said in (
         ({"set": {**PROBLEM, "budget_usd": 5}}, "budget_usd: a problem has no such field; nothing changed"),
-        ({"set": {"statement": "x"}}, "who: Field required"),  # a new problem says who, when and the workaround
+        ({"set": {"statement": "x"}}, "who: Field required"),
         ({"set": {"rank": 2}, "unset": ["who"]}, "who: a problem always has one"),
         ({"target": {"problem": "P-4"}, "set": PROBLEM}, f"project {PROJECT} has no problem P-4; a new problem"),
         ({"target": {"problem": "p-1"}, "set": PROBLEM}, "bad arguments for builder__propose: target.problem"),
@@ -576,11 +526,10 @@ def test_builder_proposal_of_a_problem_waits_for_a_writer_makes_it_writes_its_ne
         "problem",
         0,
         "project_writer",
-        {"problem": "P-1"},  # the code the hub picked for the new problem
+        {"problem": "P-1"},
     )
     assert client.get(f"/v1/projects/{PROJECT}/problems", headers=hub["reader"]).json() == [], "nothing applied yet"
-    assert notices(hub_db) == [(OWNER, first, "problem"), (OTHER, first, "problem")]  # its writers and admins
-    # a reader does not decide it; a writer approves it as the problem's first revision
+    assert notices(hub_db) == [(OWNER, first, "problem"), (OTHER, first, "problem")]
     assert "needs the writer role on project" in message(answer(client, hub["reader"], first, "approve"), 403)
     approved = answer(client, hub["other"], first, "approve")
     assert (approved.json()["state"], approved.json()["applied_version"]) == ("applied", 1), approved.text
@@ -593,7 +542,6 @@ def test_builder_proposal_of_a_problem_waits_for_a_writer_makes_it_writes_its_ne
         "open",
     )
     assert made["note"] == f"proposal {first} of @builder: The search finds nothing"
-    # a change of it, applied and rolled back to a copy of the revision before
     second = made_proposal(
         client,
         run["agent"],
@@ -611,7 +559,6 @@ def test_builder_proposal_of_a_problem_waits_for_a_writer_makes_it_writes_its_ne
     again = problem(client, hub["reader"], "P-1")
     assert (again["revision"], again["status"], again["close_reason"]) == (3, "open", None)
     assert again["note"] == f"rollback of proposal {second} of @builder: a copy of revision 1"
-    # a new problem the proposal made is dropped when it rolls back
     third = made_proposal(
         client, run["agent"], kind="problem", summary="Tickets", set={**PROBLEM, "statement": "Tickets wait a week"}
     )
@@ -626,7 +573,6 @@ def test_builder_proposal_of_a_problem_waits_for_a_writer_makes_it_writes_its_ne
         f"{PROJECT}/problem P-2 revision=1 fields=statement,who,when,workaround,rank,owner,status proposal={third}",
         f"{PROJECT}/problem P-2 revision=2 fields=status,close_reason proposal={third} copy-of=0",
     ]
-    # a goal proposal names the problem it answers, one that is not dropped
     refused = proposed(client, run["agent"], kind="goal", summary="Tickets", set={"statement": "x", "problem": "P-2"})
     assert refused.startswith("error: problem: problem P-2 is dropped"), refused
     goal_id = made_proposal(
@@ -677,7 +623,6 @@ def test_builder_proposal_of_a_problem_carries_evidence_made_with_it_or_alone_an
         problem(client, hub["reader"], "P-1")["evidence_count"],
         problem(client, hub["reader"], "P-1")["source_count"],
     ) == (1, 1)
-    # a proposal of lines alone names the problem, writes no revision and adds its lines
     second = made_proposal(
         client,
         run["agent"],
@@ -694,9 +639,6 @@ def test_builder_proposal_of_a_problem_carries_evidence_made_with_it_or_alone_an
     assert [e["code"] for e in lines_of(client, hub["reader"], "P-1")] == ["E-1"]
     no_target = proposed(client, run["agent"], kind="problem", summary="Alone", evidence=[line])
     assert no_target.startswith("error:"), no_target
-
-
-# Proposals of a hub admin, answered in the thread
 
 
 def test_builder_hub_wide_proposals_are_decided_by_a_hub_admin_in_the_thread(client, hub, hub_db):
@@ -722,7 +664,6 @@ def test_builder_hub_wide_proposals_are_decided_by_a_hub_admin_in_the_thread(cli
     deliver(client)
     before = len(thread(client, hub["owner"], run["chat"]["id"], run["mention"]["id"]))
     root = run["mention"]["id"]
-    # the project's admin is no hub admin: the hub refuses in the thread
     sent(client, hub["owner"], run["chat"]["id"], f"approve {renamed}", reply_to=root)
     deliver(client)
     assert said_after(client, hub["owner"], run, before) == [
@@ -730,7 +671,6 @@ def test_builder_hub_wide_proposals_are_decided_by_a_hub_admin_in_the_thread(cli
     ]
     assert shown(client, hub["owner"], renamed)["state"] == "pending"
     assert client.get("/v1/branding").json()["name"] is None
-    # the hub admin approves one and rejects the other, in the thread
     sent(client, hub["admin"], run["chat"]["id"], f"Approve #{renamed}.", reply_to=root)
     sent(client, hub["admin"], run["chat"]["id"], f"reject {knowledge}", reply_to=root)
     assert deliver(client)["delivered"] >= 2
@@ -743,7 +683,6 @@ def test_builder_hub_wide_proposals_are_decided_by_a_hub_admin_in_the_thread(cli
     assert (branding["name"], branding["colors"]["light"]) == ("Acme hub", colors)
     layer = client.get(f"/v1/admin/projects/{PROJECT}/features", headers=hub["admin"]).json()
     assert (layer["version"], layer["values"]) == (0, {})
-    # a delivery made again finds each answer done, and says nothing
     d = tables.plugin_deliveries
     with live.engine(hub_db).begin() as conn:
         conn.execute(
@@ -751,7 +690,6 @@ def test_builder_hub_wide_proposals_are_decided_by_a_hub_admin_in_the_thread(cli
         )
     deliver(client)
     assert len(said_after(client, hub["owner"], run, before)) == 3
-    # rolled back in the thread: the hub's layer of branding unsets what version 1 set
     sent(client, hub["admin"], run["chat"]["id"], f"roll back {renamed}", reply_to=root)
     deliver(client)
     assert said_after(client, hub["owner"], run, before)[-1] == (
@@ -760,14 +698,10 @@ def test_builder_hub_wide_proposals_are_decided_by_a_hub_admin_in_the_thread(cli
     assert client.get("/v1/branding").json()["name"] is None
 
 
-# Who may call the tool
-
-
 def test_builder_tool_answers_the_agent_of_a_builder_run_of_an_admin_alone(client, hub, hub_db):
     change = {"kind": "features", "summary": "Market off", "target": {"layer": "hub"}, "set": {"market": False}}
     refused = f"error: only the agent of a chat run of @builder in project {PROJECT} proposes a change"
     assert rpc(client, hub["owner"], call(3, TOOL, change))["content"][0]["text"] == refused, "no run"
-    # the agent of another profile's run, on a node of @reviewer's pool
     worker = owners_worker(client, hub, "reviewing", pool="reviewer")
     review = created(client, hub["owner"], "Review", agents=("reviewer",))
     sent(client, hub["owner"], review["id"], "@reviewer look at the diff")
@@ -796,7 +730,6 @@ def test_builder_tool_answers_the_agent_of_a_builder_run_of_an_admin_alone(clien
         assert proposed(client, run["agent"], **arguments).startswith(f"error: {said}"), arguments
     b = tables.builder_proposals
     assert sql(hub_db, select(func.count()).select_from(b)) == [(0,)], "a refused change is never kept"
-    # the dispatcher is no admin of the project any more
     demoted = client.put(
         f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=credentials_api.WRITER, headers=hub["admin"]
     )
@@ -849,8 +782,6 @@ def test_builder_proposals_table_refuses_a_row_whose_state_and_columns_disagree(
     ]
 
 
-# Proposals an intake made (plan problem-intake): no run, no chat; approving one writes the problem and its lines
-
 INTAKE_LINE = {
     "source_kind": "messenger",
     "source_uri": "messenger://shop-group/1",
@@ -874,7 +805,6 @@ INTAKE_CANDIDATE = {
 
 
 def intake_proposal(client, hub) -> int:
-    """The writer someone-else starts intake I-1 and puts one new candidate problem; the id of its pending proposal."""
     base = f"/v1/projects/{PROJECT}/intakes"
     sources = [{"kind": "messenger", "label": "internal", "name": "Shop group"}]
     assert client.post(base, json={"sources": sources}, headers=hub["other"]).status_code == 201
@@ -902,7 +832,7 @@ def test_builder_waiting_proposals_show_an_intake_s_to_a_writer_and_not_to_a_rea
     assert client.get(f"{waiting}?kind=problem", headers=hub["other"]).json() == found
     assert client.get(f"{waiting}?kind=opportunity", headers=hub["other"]).json() == []
     assert [p["id"] for p in client.get(waiting, headers=hub["owner"]).json()] == [proposal_id]
-    assert client.get(waiting, headers=hub["reader"]).json() == []  # a reader decides no proposal
+    assert client.get(waiting, headers=hub["reader"]).json() == []
     assert client.get(f"{waiting}?kind=nothing", headers=hub["other"]).status_code == 422
     assert answer(client, hub["reader"], proposal_id, "approve").status_code == 403
     assert answer(client, hub["other"], proposal_id, "approve").json()["state"] == "applied"
@@ -911,8 +841,6 @@ def test_builder_waiting_proposals_show_an_intake_s_to_a_writer_and_not_to_a_rea
 
 
 class MemberHub:
-    """``evo_agents.hub.client.Hub`` over the in-process app, as the member whose headers it has."""
-
     def __init__(self, client, headers: dict):
         self.client, self.headers = client, headers
 
@@ -925,7 +853,6 @@ class MemberHub:
 
 
 def intake_cli(monkeypatch, member: MemberHub, *argv: str) -> int:
-    """``evo-agents hub intake ARGV --project PROJECT`` as ``member``; its exit status."""
     monkeypatch.setattr(cli_base, "signed_in", lambda: (member, None))
     args = build_parser().parse_args(["hub", "intake", *argv, "--project", PROJECT])
     return args.func(args)
@@ -951,11 +878,9 @@ def test_builder_proposals_of_an_intake_are_listed_and_answered_with_the_cli(cli
     assert capsys.readouterr().out.strip() == f"Approved proposal {proposal_id}: new problem P-1 is made."
     found = problem(client, hub["reader"], "P-1")
     assert (found["statement"], found["evidence_count"]) == (INTAKE_CANDIDATE["statement"], 2)
-    assert intake_cli(monkeypatch, writer, "proposal", "reject", str(proposal_id)) != 0  # applied already: 409
+    assert intake_cli(monkeypatch, writer, "proposal", "reject", str(proposal_id)) != 0
     assert "applied already" in capsys.readouterr().err
 
-
-# Proposals of an opportunity (plan opportunity-intake, criteria a1 and a2)
 
 OPPORTUNITY = {
     "statement": "Sell the shelf scanner to the depot",
@@ -1015,7 +940,7 @@ def test_builder_proposal_of_an_opportunity_waits_for_a_writer_makes_it_writes_i
     assert rollback(client, hub["owner"], changed).json()["state"] == "rolled_back"
     back = opportunity(client, hub["reader"], "O-1")
     assert (back["revision"], back["status"], back["close_reason"]) == (3, "open", None)
-    assert rollback(client, hub["owner"], new).status_code == 409  # it changed since: roll back by hand
+    assert rollback(client, hub["owner"], new).status_code == 409
 
 
 def test_builder_proposal_of_an_opportunity_carries_evidence_made_with_it_or_alone_and_removed_on_rollback(client, hub):
@@ -1060,9 +985,6 @@ def test_builder_proposal_of_an_opportunity_carries_evidence_made_with_it_or_alo
     assert alone.startswith("error:") and "target.opportunity" in alone, alone
 
 
-# Proposals of an action (plan plugin-market, criterion a8): a new plugin, its install, its listing
-
-
 NEW_PLUGIN = {
     "name": "northwind-stock",
     "industry": "retail",
@@ -1075,7 +997,6 @@ NEW_PLUGIN = {
 
 
 def run_inbox(client, run: dict) -> list[str]:
-    """The texts the hub put in the inbox of the run of @builder, taken and acknowledged."""
     path, headers = f"/v1/worker/runs/{run['spec']['id']}/inbox", run["worker"]["headers"]
     held = client.post(path, json={}, headers=headers).json()["messages"]
     if held:
@@ -1112,9 +1033,7 @@ def test_builder_plugin_proposal_hands_the_run_its_task_once_an_admin_approves_a
     assert shown_in_thread.endswith("Approving does it once; it does not roll back.")
     assert notices(hub_db) == [(OWNER, proposal_id, "plugin")]
     assert run_inbox(client, run) == [], "nothing is handed before an approval"
-    # a writer decides none
     assert "needs the admin role on project" in message(answer(client, hub["other"], proposal_id, "approve"), 403)
-    # owner approves it in the thread: the hub hands the running session of @builder the task
     deliver(client)
     sent(client, hub["owner"], run["chat"]["id"], f"approve {proposal_id}", reply_to=run["mention"]["id"])
     deliver(client)
@@ -1130,10 +1049,9 @@ def test_builder_plugin_proposal_hands_the_run_its_task_once_an_admin_approves_a
     assert "EVO_SELLER_PUBLISH=true" in task and "You set no secret yourself." in task
     assert "kind plugin_install (repo northwind/northwind-stock, tag v0.1.0)" in task
     assert said == f"Proposal {proposal_id} is approved by {OWNER}: {done['outcome']}."
-    approval, handed = run_inbox(client, run)  # the session reads the thread: owner's reply, then the hub's task
+    approval, handed = run_inbox(client, run)
     assert approval.endswith(f"approve {proposal_id}") and handed.startswith("the hub wrote in the thread")
     assert "gh repo create northwind/northwind-stock --template maycuatroi1/evo-plugin-template" in handed
-    # the hub installed nothing, added no repo, and the action never rolls back
     plugins, repos = tables.plugins, tables.project_repos
     assert sql(hub_db, select(plugins.c.name).where(plugins.c.name == "northwind-stock")) == []
     assert sql(hub_db, select(repos.c.name).where(repos.c.name == "northwind-stock")) == []
@@ -1141,7 +1059,6 @@ def test_builder_plugin_proposal_hands_the_run_its_task_once_an_admin_approves_a
         rollback(client, hub["owner"], proposal_id), 409
     )
     assert "is applied already" in message(answer(client, hub["owner"], proposal_id, "approve"), 409)
-    # rejected, another hands nothing
     other = made_proposal(
         client, run["agent"], kind="plugin", summary="A second one", set={**NEW_PLUGIN, "name": "northwind-till"}
     )
@@ -1228,14 +1145,12 @@ def test_builder_plugin_install_of_a_trusted_owner_is_decided_by_the_admin_of_a_
     asked = {"repo": LUMEN_REPO, "tag": "v1.0.0"}
     before = made_proposal(client, run["agent"], kind="plugin_install", summary="Install lumen notes", set=asked)
     assert shown(client, hub["owner"], before)["approver"] == "hub_admin"
-    # a hub admin turns the state on for another owner: the install of this repo stays a hub admin's
     body = {"enabled": True, "trusted_owners": ["northwind"]}
     url = f"/v1/admin/projects/{PROJECT}/self-managed"
     assert client.put(url, json=body, headers=hub["admin"]).status_code == 200
     other_owner = made_proposal(client, run["agent"], kind="plugin_install", summary="Install again", set=asked)
     assert shown(client, hub["owner"], other_owner)["approver"] == "hub_admin"
     assert "needs a hub admin" in message(answer(client, hub["owner"], other_owner, "approve"), 403)
-    # lumen-labs trusted (written in capitals: owners are compared without case): the project's admin decides
     body = {"enabled": True, "trusted_owners": ["Lumen-Labs"]}
     assert client.put(url, json=body, headers=hub["admin"]).status_code == 200
     own = made_proposal(client, run["agent"], kind="plugin_install", summary="Install a third time", set=asked)

@@ -1,8 +1,3 @@
-"""The ``scip`` code backend: a SCIP index read by the connector rides on its code items (``props.scip``), and the build
-turns it into ``calls``, ``implements`` and ``references`` edges at ``introspected``, confidence 1, that the base
-extractors cannot see (a call through an untyped variable, a loop variable, ``with ... as``, a callback, a method of a
-TypeScript interface). Without an index, or without the tools, the build reads the code as before."""
-
 import json
 import pathlib
 
@@ -16,8 +11,6 @@ from tests.kg import built
 from tests.kg.projects import commit, git, write
 
 SCHEMA = pathlib.Path(__file__).parents[2] / "evo_agents/harness/schemas/knowledge.schema.json"
-
-# --- a protobuf writer: the three wire types the SCIP messages use -----------------------------------------------
 
 
 def varint(n: int) -> bytes:
@@ -64,8 +57,6 @@ def index(*docs: bytes) -> bytes:
     return message(1, text(2, "evo-test")) + b"".join(docs)
 
 
-# --- the Python fixture ------------------------------------------------------------------------------------------
-
 REPO = "scip-python python app 0.1 `app.models`/Repo#"
 SAVE = REPO + "save()."
 RUN = "scip-python python app 0.1 `app.service`/run()."
@@ -91,16 +82,14 @@ def python_index() -> bytes:
             "app/service.py",
             occurrence([3, 4, 7], RUN, definition=True, enclosing=[3, 0, 8, 14]),
             occurrence([4, 8, 9], "local 1"),
-            occurrence([5, 10, 14], SAVE),  # r.save(): r is the untyped variable of a loop
-            occurrence([7, 11, 15], SAVE),  # r2.save(): r2 is bound by with ... as
-            occurrence([8, 10, 12], CB),  # apply(cb): a callback
+            occurrence([5, 10, 14], SAVE),
+            occurrence([7, 11, 15], SAVE),
+            occurrence([8, 10, 12], CB),
             occurrence([11, 4, 6], CB, definition=True, enclosing=[11, 0, 12, 16]),
-            occurrence([12, 11, 15], REPO),  # a use of the class in cb
+            occurrence([12, 11, 15], REPO),
         ),
     )
 
-
-# --- the TypeScript fixture --------------------------------------------------------------------------------------
 
 PAYER = "scip-typescript npm shop 1.0 src/`checkout.ts`/Payer#"
 PAYER_PAY = PAYER + "pay()."
@@ -133,11 +122,7 @@ def typescript_index() -> bytes:
     )
 
 
-# --- the project ---------------------------------------------------------------------------------------------------
-
-
 def make(base, home, code: str, files: dict[str, str | bytes], scip: dict[str, bytes] | None = None):
-    """A harness with one git source, ``billing``, over a repo of ``files``, and the SCIP index files of ``scip``."""
     repo = base / "billing-service"
     for name, body in files.items():
         write(repo / name, body)
@@ -185,9 +170,6 @@ def no_graphify(monkeypatch):
     gfy.available.cache_clear()
 
 
-# --- the reader ----------------------------------------------------------------------------------------------------
-
-
 def test_wire_format_decodes_the_documents():
     parsed = parse_scip_bytes(python_index())
     paths = [d["path"] for d in parsed["documents"]]
@@ -229,9 +211,6 @@ def test_symbols_name_their_qualified_name_and_skip_locals():
 def test_file_data_attributes_each_use_to_the_innermost_definition():
     data = scip_index.files_data(parse_scip_bytes(python_index()))["app/service.py"]
     assert data["refs"] == [[RUN, SAVE, 6], [RUN, CB, 9], [CB, REPO, 13]]
-
-
-# --- the build -----------------------------------------------------------------------------------------------------
 
 
 def python_project(tmp_path, kg_env, code="{backend: scip, scip_index: index.scip}", scip=None):
@@ -296,7 +275,7 @@ def test_auto_reads_a_default_index_and_falls_back_cleanly_without_one(tmp_path,
 
 
 def test_explicit_scip_without_an_index_reads_with_python_ast_and_says_so(tmp_path, kg_env, no_graphify, monkeypatch):
-    monkeypatch.setattr(scip_index.shutil, "which", lambda _tool: None)  # no scip-python, no scip-typescript
+    monkeypatch.setattr(scip_index.shutil, "which", lambda _tool: None)
     project = python_project(tmp_path, kg_env, code="{backend: scip, scip_index: gone.scip}", scip={})
     report = built.build(project).to_json()
     assert report["ok"]
@@ -308,9 +287,6 @@ def test_explicit_scip_without_an_index_reads_with_python_ast_and_says_so(tmp_pa
     assert ("symbol:billing:app/models.py::Repo", "symbol:billing:app/models.py::Repo.save") not in edges(
         project, "calls"
     )
-
-
-# --- the manifest --------------------------------------------------------------------------------------------------
 
 
 def test_schema_takes_scip_and_stays_compatible():

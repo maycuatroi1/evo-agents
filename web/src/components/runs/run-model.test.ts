@@ -102,7 +102,6 @@ describe("timelineModel", () => {
       ["verifying", "todo", null, false],
       ["done", "todo", null, false],
     ]);
-    // On the server nothing ticks: the current gap waits for the browser's clock.
     expect(timelineModel(run(), [], null).phases[2]).toMatchObject({ gapMs: null, live: false });
   });
 
@@ -138,7 +137,6 @@ describe("timelineModel", () => {
       ["done", "todo", "todo", null, null],
     ]);
     expect(timeline.phases[2].state).toBe("failed");
-    // Lost and cancelled are no failure of the agent's: a neutral node.
     expect(timelineModel(run({ state: "cancelled", leased_at: null, started_at: null }), [], null).phases[0]).toMatchObject({ tone: "ended", state: "cancelled" });
   });
 

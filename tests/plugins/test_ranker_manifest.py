@@ -1,7 +1,3 @@
-"""The extension point rankers, version 1 (plan jev-decisions, criterion a3): a core plugin's manifest contributes the
-rankers the hub's searches call; only a core plugin contributes one, it declares the egress sink the hits go through,
-and a manifest without the point reads as before (seam plugin-v1 only gains)."""
-
 from __future__ import annotations
 
 import pytest

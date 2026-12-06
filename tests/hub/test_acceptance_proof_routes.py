@@ -1,12 +1,3 @@
-"""One line of proof for each acceptance criterion, through the hub's routes (step 4 of the super-board-parity-2
-plan), with Postgres.
-
-A step run's claim names the criteria of its step, and the proofs of its state report land on the plan's step when
-the run is done. A plan run's step report with proofs is refused (422) when one is missing, naming it, and keeps
-them on the step when there is one for each; a report without proofs, from an older worker, is taken as before. A step
-done with a URL proving a criterion that names a use case's criterion queues the job hub.srs_proofs, which records that
-criterion passed (plan delivered-means-verified, criterion a4)."""
-
 import asyncio
 from types import SimpleNamespace
 
@@ -50,7 +41,6 @@ def with_acceptance(body: dict, key: int) -> dict:
 
 @pytest.fixture
 def hub(client, github, monkeypatch) -> dict:  # noqa: F811
-    """test_runs' members with step 2 of rollout and of fleet naming a4 and a9."""
     monkeypatch.setattr(runs, "plan_body", lambda: with_acceptance(ROLLOUT(), 2))
     headers = members(client, github)
     push(client, headers["owner"], with_acceptance(plan_runs.plan_body(), 2))
@@ -68,7 +58,7 @@ def test_acceptance_proof_a_step_run_names_its_criteria_and_its_proofs_reach_the
     assert bad.status_code == 422, bad.text
     review = moved(client, worker, run_id, "review", verify=PASSED, commit_sha=SHA, proofs=PROOFS)
     assert review["state"] == "review" and step(client, hub["owner"], 2).get("proofs") is None
-    assert control(client, hub["owner"], run_id, "approve").status_code == 200  # kept on the run until done
+    assert control(client, hub["owner"], run_id, "approve").status_code == 200
     finished = step(client, hub["owner"], 2)
     assert finished["status"] == "done" and finished["proofs"] == PROOFS
 
@@ -112,9 +102,6 @@ def test_acceptance_proof_a_step_done_with_a_url_for_a_use_case_criterion_record
     hub,
     hub_db,
 ):
-    """Step 2 of fleet names a4, which names UC ORD-1 ac1 of demo-shop: the plan run's step report done with a URL as
-    its proof queues hub.srs_proofs in the same transaction, and the job, run as the hub worker runs it, records ac1
-    passed with that URL as its evidence, the environment given and the run as its recorder; ac2 stays unchecked."""
     from sqlalchemy import column, select, table
     from sqlalchemy.ext.asyncio import create_async_engine
 

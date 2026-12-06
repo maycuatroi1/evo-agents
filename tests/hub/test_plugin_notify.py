@@ -1,11 +1,3 @@
-"""The notice an isolated plugin sends the members of a project (``evo_agents.hub.server.plugin_notify``), as criterion
-a1 of the plan plugin-notify-pm-workdays names it, and schema 0097, on the hub with Postgres.
-
-The plugin, granted notifications:send, sends with its token to logins and roles: each member with a grant gets a
-notification of kind notice, notice_kind plugin_notice, with the plugin, version, topic and key in its details and the
-deliveries of the outbox in the same transaction; a login without a grant is dropped and named; a key sends once; a
-call without a live token is 401, a project without the grant 403, a wrong body or a link outside the pages 422."""
-
 from __future__ import annotations
 
 import pytest
@@ -45,7 +37,6 @@ PAGES = {"pages": [{"name": "board", "title": "Board", "entry": "pages/board.htm
 
 @pytest.fixture
 def herald(client, hub, hub_db) -> dict:  # noqa: F811
-    """Plugin herald, with a page, enabled in the project with notifications:send granted; the headers of its token."""
     plugin_id = install(hub_db, name=PLUGIN, version="2.3.0", contributes=PAGES, permissions=[SEND])
     enable_plugin(client, hub["owner"], PLUGIN, [SEND])
     return {**hub, "key": plugin_key(client, plugin_id), "herald_id": plugin_id}
@@ -93,7 +84,6 @@ def test_plugin_notify_roles_reach_only_who_holds_them_and_a_plugin_without_page
     everyone = send(client, herald["key"], to=["members", "members"]).json()
     assert {OWNER, OTHER, READER} <= set(everyone["recipients"])
     assert send(client, herald["key"], to=[OTHER]).json()["sent"] == 1
-    # a plugin that contributes no page links to the project
     quiet_id = install(hub_db, name="quiet", contributes={"events": []}, permissions=[SEND])
     enable_plugin(client, herald["owner"], "quiet", [SEND])
     assert send(client, plugin_key(client, quiet_id), to=[OTHER]).status_code == 201
@@ -107,7 +97,7 @@ def test_plugin_notify_a_key_sends_once_and_answers_the_first_result(client, her
     assert len(stored(hub_db)) == 1
     assert send(client, herald["key"], to=[OTHER], key="week-2").status_code == 201
     assert len(stored(hub_db)) == 2
-    for _ in range(2):  # no key: every call sends, and there is no rate limit
+    for _ in range(2):
         assert send(client, herald["key"], to=[OTHER]).status_code == 201
     assert len(stored(hub_db)) == 4
 
@@ -120,16 +110,14 @@ def test_plugin_notify_needs_a_live_plugin_token_and_the_grant_each_call(client,
     other_id = install(hub_db, name="helpers", contributes={"events": []}, permissions=[SEND])
     assert "with notifications:send granted" in message(send(client, plugin_key(client, other_id)), 403), "not enabled"
     asks_nothing = install(hub_db, name="mute", contributes={"events": []})
-    enable_plugin(client, herald["owner"], "mute", [])  # enabled; it asks for nothing, so nothing is granted
+    enable_plugin(client, herald["owner"], "mute", [])
     assert "with notifications:send granted" in message(send(client, plugin_key(client, asks_nothing)), 403)
-    # the grant is checked at each call, against what the installed version still asks for
     p = tables.plugin_versions
     old = sql(hub_db, select(p.c.manifest).where(p.c.plugin_id == herald["herald_id"]))[0][0]
     sql(hub_db, update(p).where(p.c.plugin_id == herald["herald_id"]).values(manifest={**old, "permissions": []}))
     assert send(client, herald["key"]).status_code == 403
     sql(hub_db, update(p).where(p.c.plugin_id == herald["herald_id"]).values(manifest=old))
     assert send(client, herald["key"]).status_code == 201
-    # a new token revokes the old one
     old_key, herald["key"] = herald["key"], plugin_key(client, herald["herald_id"])
     assert send(client, old_key).status_code == 401 and send(client, herald["key"]).status_code == 201
 

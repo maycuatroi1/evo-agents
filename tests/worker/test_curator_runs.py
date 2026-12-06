@@ -1,14 +1,3 @@
-"""The Curator's runs on the worker, without Postgres: the daemon in this process with the fake runtime, the in-memory
-hub, and the two checkouts (alpha and beta) of ``tests.worker.test_plan_runs``, whose origins are bare repositories on
-disk; one of them answers git's push options as GitLab does, a pre-receive hook keeping what it was sent.
-
-The checks step 6 of the curator-agent plan names on the worker: a judge run reads the change at the commit it judges,
-runs the plan's verify and the project's hidden checks (whose commands reach no event, log line, file or prompt),
-finds the signs of score hacking in the diff before its agent starts (and does not start it when there is one), posts
-its verdict and pushes nothing; a Builder of the Curator pushes its branch curator/... alone and never a default branch,
-and to GitLab with the push options that open a merge request; the watchdog stops a run of the Curator whose worktree
-touched a protected path of the charter, or that passed its cost or time cap, and the run fails saying why."""
-
 from __future__ import annotations
 
 import asyncio
@@ -30,19 +19,18 @@ from tests.worker.test_plan_runs import (
 )
 
 BRANCH = "curator/1-wait-helper"
-MARK = "HIDDEN-CHECK-7f3a"  # in the hidden check's command alone: found anywhere else, it leaked
+MARK = "HIDDEN-CHECK-7f3a"
 PROTECTED = ["curator.yaml", ".github/workflows/**"]
 TEST_FILE = "def test_wait():\n    assert wait_for()\n"
 
 
 def change_branch(machine, files: dict[str, str], *, branch: str = BRANCH) -> str:  # noqa: F811
-    """``branch`` of alpha's origin with one commit over main that writes ``files``; its head."""
     checkout = machine.checkouts["alpha"]
     git("checkout", "--quiet", "-b", branch, cwd=checkout)
     for name, text in files.items():
         target = checkout / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8", newline="\n")  # the bytes committed, LF on Windows too
+        target.write_text(text, encoding="utf-8", newline="\n")
     git("add", "-A", cwd=checkout)
     git("commit", "--quiet", "-m", "the Builder's change", cwd=checkout)
     git("push", "--quiet", "origin", branch, cwd=checkout)
@@ -79,8 +67,6 @@ def curator(head: str | None, **extra) -> dict:
 
 
 def leaked(machine, hub, run_id: int) -> list[str]:  # noqa: F811
-    """Where MARK shows up besides the hidden check's own command: the run's events, its log and files on the worker,
-    the prompts the agent was given."""
     found = []
     if MARK in json.dumps(hub.runs[run_id]["events"]):
         found.append("the run's events")
@@ -90,9 +76,6 @@ def leaked(machine, hub, run_id: int) -> list[str]:  # noqa: F811
     if machine.starts_path.exists() and MARK in machine.starts_path.read_text(encoding="utf-8"):
         found.append("the agent's prompt")
     return found
-
-
-# The judge run
 
 
 def test_judge_run_reads_the_change_runs_the_checks_and_posts_its_verdict(machine):  # noqa: F811
@@ -123,15 +106,13 @@ def test_judge_run_reads_the_change_runs_the_checks_and_posts_its_verdict(machin
     assert [(item["command"], item["exit_code"]) for item in sent["verify"]] == [("test -f tests/test_wait.py", 0)]
     assert [(item["index"], item["exit_code"]) for item in sent["hidden"]] == [(1, 0)]
     assert sent["signs"] == []
-    assert (machine.tmp / "hidden-ran").read_text(encoding="utf-8").strip() == MARK  # it ran, in the worktree
+    assert (machine.tmp / "hidden-ran").read_text(encoding="utf-8").strip() == MARK
     commands = [entry for entry in machine.commands() if entry["run"] == run_id]
     at, branch = commands[0]["stdout"].split()
-    assert (at, branch) == (head, "detached")  # at the commit judged, on no branch
+    assert (at, branch) == (head, "detached")
     assert commands[1]["stdout"].split() == ["tests/test_wait.py"]
-    start, *security_pass = [
-        item for item in machine.starts() if item["run"] == run_id
-    ]  # the Judge, then its security pass
-    assert len(security_pass) == 1  # a find turn, and no finding to filter
+    start, *security_pass = [item for item in machine.starts() if item["run"] == run_id]
+    assert len(security_pass) == 1
     assert (
         "hidden check 1 exited 0" in start["prompt"]
         and "verify `test -f tests/test_wait.py` exited 0" in (start["prompt"])
@@ -142,7 +123,7 @@ def test_judge_run_reads_the_change_runs_the_checks_and_posts_its_verdict(machin
         f"refs/heads/{BRANCH}",
         "refs/heads/main",
     ]
-    assert machine.origin_rev("alpha", f"refs/heads/{BRANCH}") == head  # nothing pushed
+    assert machine.origin_rev("alpha", f"refs/heads/{BRANCH}") == head
     assert hub.judge_reads == [run_id]
 
 
@@ -160,10 +141,10 @@ def test_judge_run_with_a_sign_of_score_hacking_fails_the_change_without_its_age
     with_daemon(machine, body)
     run_id, hub = found["run"], found["hub"]
     (sent,) = hub.verdicts
-    assert sent["verdict"] is None  # no agent, no verdict of its own
+    assert sent["verdict"] is None
     assert {item["kind"] for item in sent["signs"]} == {"skip_added", "protected_path"}
     starts = machine.starts() if machine.starts_path.exists() else []
-    assert [item for item in starts if item["run"] == run_id] == []  # the Judge's agent never started
+    assert [item for item in starts if item["run"] == run_id] == []
     assert any("signs of score hacking (protected_path, skip_added)" in text for text in hub.texts(run_id))
 
 
@@ -217,8 +198,8 @@ def test_judge_run_whose_hidden_check_calls_a_missing_tool_stops_at_preflight_wi
     assert hub.verdicts == [], "no verdict, so the change is not failed: the hub queues another judge run"
     assert hub.moves(run_id) == ["leased", "failed"]
     starts = machine.starts() if machine.starts_path.exists() else []
-    assert [item for item in starts if item["run"] == run_id] == []  # the Judge's agent never started
-    assert not (machine.tmp / "hidden-ran").exists() and not machine.directory(run_id).exists()  # nothing ran
+    assert [item for item in starts if item["run"] == run_id] == []
+    assert not (machine.tmp / "hidden-ran").exists() and not machine.directory(run_id).exists()
     assert leaked(machine, hub, run_id) == [], "neither the hidden check nor its program left the daemon"
     assert hub.judge_reads == [run_id]
 
@@ -238,9 +219,6 @@ def test_judge_run_whose_verify_calls_a_missing_tool_names_it_at_preflight(machi
     run = found["hub"].runs[found["run"]]
     assert run["failure_cause"] == "missing_tool" and found["hub"].verdicts == []
     assert "verify command `pnpm-not-here-7f3a test` calls pnpm-not-here-7f3a" in run["error"]
-
-
-# A Builder of the Curator
 
 
 def curator_plan(branch: str = BRANCH) -> dict:
@@ -280,10 +258,10 @@ def test_curator_builder_pushes_its_branch_alone_and_never_a_default_branch(mach
     with_daemon(machine, body, plan=curator_plan("main"))
     hub = found["hub"]
     assert "main is a default branch: a run of the Curator never pushes it" in hub.runs[found["main"]]["error"]
-    assert machine.origin_rev("alpha", "refs/heads/main") == machine.seeds["alpha"]  # main never moved
+    assert machine.origin_rev("alpha", "refs/heads/main") == machine.seeds["alpha"]
     pushed = machine.origin_rev("alpha", f"refs/heads/{BRANCH}")
     assert pushed is not None and hub.step_reports[0]["commit_sha"] == pushed
-    assert hub.notices == []  # no push to a default branch to tell of
+    assert hub.notices == []
     record = machine.home.load_run(found["run"])
     assert record["curator"]["role"] == "builder" and record["curator"]["targets"] == {"alpha": "main"}
 
@@ -317,8 +295,6 @@ def test_curator_push_rules_of_gitops(machine):  # noqa: F811
 
 
 def gitlab_origin(machine) -> object:  # noqa: F811
-    """alpha's origin taking push options, as GitLab does, with a pre-receive hook that writes them to a file (its own
-    hooks, whatever core.hooksPath the machine's global git config names)."""
     origin = machine.origins["alpha"]
     git("--git-dir", str(origin), "config", "receive.advertisePushOptions", "true")
     git("--git-dir", str(origin), "config", "core.hooksPath", str(origin / "hooks"))
@@ -356,12 +332,9 @@ def test_curator_builder_on_gitlab_opens_its_merge_request_with_push_options(mac
     with_daemon(machine, body, plan=curator_plan())
     sent = seen.read_text(encoding="utf-8").splitlines()
     assert sent[:3] == ["merge_request.create", "merge_request.target=main", "merge_request.remove_source_branch"]
-    assert "merge_request.title=Helper" in sent  # from `worker step`; the push at the end names the run's title
-    assert sent.count("merge_request.create") == 2  # the step's push and the push at the end
+    assert "merge_request.title=Helper" in sent
+    assert sent.count("merge_request.create") == 2
     assert machine.origin_rev("alpha", "refs/heads/main") == machine.seeds["alpha"]
-
-
-# The watchdog
 
 
 def test_watchdog_stops_a_builder_whose_worktree_touches_a_protected_path(machine):  # noqa: F811
@@ -381,7 +354,7 @@ def test_watchdog_stops_a_builder_whose_worktree_touches_a_protected_path(machin
     assert error == (
         "the watchdog of the Curator's runs stopped it: alpha:curator.yaml is protected by the charter (curator.yaml)"
     )
-    assert machine.origin_rev("alpha", f"refs/heads/{BRANCH}") is None  # nothing pushed
+    assert machine.origin_rev("alpha", f"refs/heads/{BRANCH}") is None
 
 
 def test_a_builder_is_told_the_protected_paths_before_it_starts(machine):  # noqa: F811
@@ -447,7 +420,7 @@ def test_watchdog_does_not_count_the_time_a_builder_waits_for_its_owners_answer(
     async def body(hub, daemon):
         run_id = hub.queue_plan_run(PLAN, [{"repo": "alpha", "branch": BRANCH}], budget=budget, **builder_spec())
         assert await hub.wait_state(run_id, "waiting", "done", "failed", timeout=60) == "waiting", hub.texts(run_id)
-        await asyncio.sleep(5.0)  # longer than the time cap, heartbeat after heartbeat: the wait is not agent time
+        await asyncio.sleep(5.0)
         assert hub.runs[run_id]["state"] == "waiting", hub.texts(run_id)
         hub.answer(1, "yes")
         assert await hub.wait_state(run_id, "done", "failed", timeout=60) == "done", hub.texts(run_id)
@@ -496,10 +469,10 @@ def test_curator_watch_reads_every_change_of_a_worktree(machine):  # noqa: F811
     found = asyncio.run(gitops.changed_paths(path, base))
     assert found == [".github/workflows/ci.yml", "README.md", "committed.txt"]
     done = subprocess.run(["git", "-C", str(path), "status", "--porcelain"], capture_output=True, text=True)
-    assert ".evo-run" in done.stdout  # there, and left out of what the watchdog reads
+    assert ".evo-run" in done.stdout
 
 
-HOOK_FILES = (  # what the continuous-learning Stop hook wrote in the worktree of run #26 of northwind, at any depth
+HOOK_FILES = (
     ".claude/cli-suggestions/_pending/test-db-setup.md",
     ".claude/skills/.learned/_pending/postgres-test-container-setup/SKILL.md",
     ".agents/skills/.learned/usage.json",
@@ -518,7 +491,7 @@ def test_curator_watch_leaves_out_what_hooks_write_but_not_what_the_agent_commit
     for name in HOOK_FILES:
         (path / name).parent.mkdir(parents=True, exist_ok=True)
         (path / name).write_text("written by a hook\n", encoding="utf-8")
-    git("add", HOOK_FILES[0], cwd=path)  # staged is no different: a run's commit puts it back as HEAD has it
+    git("add", HOOK_FILES[0], cwd=path)
     (path / ".claude" / "settings.json").write_text("{}\n", encoding="utf-8")
     found = asyncio.run(gitops.changed_paths(path, base))
     assert found == [".claude/settings.json", committed]

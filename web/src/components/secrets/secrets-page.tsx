@@ -36,7 +36,6 @@ const NARROW_HIDDEN = {
 
 const KIND_ICONS: Record<SecretKind, typeof Variable> = { env: Variable, git: GitBranch, forge: GitMerge };
 
-/** A secret's kind as a tag, an icon and a word: it names what the secret is, never a state. */
 export function SecretKindBadge({ kind }: { kind: SecretKind }) {
   const t = useTranslations("secrets.kind");
   const Icon = KIND_ICONS[kind];
@@ -51,10 +50,6 @@ export function SecretKindBadge({ kind }: { kind: SecretKind }) {
 const MONO = (chunks: ReactNode) => <span className="font-mono">{chunks}</span>;
 const PLAIN = (chunks: string) => chunks;
 
-/**
- * What the secret is for, the row's second line: the variable it sets, the origins it answers for and the user git
- * sends, or the GitLab projects whose merge requests the hub drives with it, with the same words as its tooltip.
- */
 function useTarget() {
   const t = useTranslations("secrets");
   return useCallback(
@@ -71,7 +66,6 @@ function useTarget() {
   );
 }
 
-/** When the secret ends, and whether it has: read against the browser's clock once the page hydrated. */
 function Expiry({ secret }: { secret: Secret }) {
   const t = useTranslations("secrets");
   const now = useNow(secret.expires_at !== null);
@@ -90,7 +84,6 @@ function Expiry({ secret }: { secret: Secret }) {
   );
 }
 
-/** Expired, beside a secret's name in a phone's list, once its end is past by the browser's clock. */
 function MobileExpired({ secret }: { secret: Secret }) {
   const t = useTranslations("secrets");
   const now = useNow(secret.expires_at !== null);
@@ -213,8 +206,6 @@ function SecretsTable({
       initialSorting={[{ id: "name", desc: false }]}
       columnClassNames={NARROW_HIDDEN}
       testId="secrets-table"
-      // On a phone: the name, its kind, what it sets, Expired once past, and Replace and Delete as icons with their
-      // names. A secret has no page of its own; where it applies is in its Replace form.
       mobile={(secret) => {
         const target = targetOf(secret);
         return {
@@ -270,7 +261,7 @@ function DeleteSecret({ secret, open, onOpenChange }: { secret: Secret | null; o
   const confirm = async () => {
     if (!secret) return;
     try {
-      await write.mutateAsync(secret.name); // resolves once the list shows the hub's new state
+      await write.mutateAsync(secret.name);
     } catch (error) {
       const failed = failure(error, { 404: t("notFound") });
       if (failed.status === 404) {
@@ -307,11 +298,6 @@ function DeleteSecret({ secret, open, onOpenChange }: { secret: Secret | null; o
   );
 }
 
-/**
- * The visitor's secrets: what each one is for, where it goes and when it ends, never its value. Add opens an empty
- * form; Replace opens the form of a secret without its value, which the visitor types again; Delete asks first. Each
- * result is a toast. Under the list, the secrets' shares with other members.
- */
 export function SecretsPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("secrets");
   const state = useHubQuery(secretsQuery(browserApi), initialError);

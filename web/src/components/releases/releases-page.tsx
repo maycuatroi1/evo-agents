@@ -15,10 +15,8 @@ import { ReleaseHeader } from "./release-header";
 import { ChecksTable, LastCheckCard, ScheduleCard } from "./schedule-card";
 import { releaseStatusQuery, type ReleaseStatus } from "./queries";
 
-/** The CLI command that sets a schedule, for the empty state: the page itself does not set one. */
 const SET_COMMAND = "evo-agents hub release set --project";
 
-/** A project without a release schedule: what the daily release does, and the command an admin sets it with. */
 function NoSchedule({ project }: { project: string }) {
   const t = useTranslations("releases.empty");
   return (
@@ -59,12 +57,6 @@ function Release({ project, status }: { project: string; status: ReleaseStatus }
   );
 }
 
-/**
- * A project's daily release: its schedule (paused or not, the next check, its owner and cap), the newest check and
- * those before it, the cycle open now (its tags with their CI and workflow runs, its cut and fix runs, its cost against
- * its cap, and why it stopped), and the cycles that ended. Read every 10 seconds while the cycle has work in flight,
- * every minute otherwise; a state shows only when something needs a word: paused, stopped, failed.
- */
 export function ReleasesPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const status = useHubQuery(releaseStatusQuery(browserApi, project), initialError, { live: true });
   return (

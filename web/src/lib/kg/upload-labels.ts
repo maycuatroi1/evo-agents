@@ -1,11 +1,5 @@
 import type { Project } from "@/lib/api/client";
 
-/**
- * The labels an upload may carry. In a project: the levels of its ladder up to what its hub sink clears, since the
- * hub refuses a label above that before any byte is sent (`ProjectRules.check_push`). In a new project: the default
- * ladder (`evo_agents.kg.policy.DEFAULT_LEVELS`), whose hub sink the hub sets to clear the level picked
- * (`kg_upload_project`), `internal` by default.
- */
 export const NEW_PROJECT_LEVELS = ["public", "internal", "customer", "secret"] as const;
 export const NEW_PROJECT_LEVEL = "internal";
 

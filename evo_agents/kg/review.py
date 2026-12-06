@@ -1,59 +1,5 @@
-"""The review queue of a build: what in a project's knowledge graph a person should look at, computed by seven rules
-over a build that has clusters (``evo_agents.kg.clusters``), with no model.
-
-- ``dangling_mention``: an item (a document, a plan) mentions code the graph does not hold, the dangling mentions its
-  source's coverage counts (``evo_agents.kg.pipeline.link``). A dated item (a commit, a pull request, a chat message,
-  a plan or document under ``completed/`` or an archive directory) wrote of the tree as it was and nobody edits it, so
-  its dangling or ambiguous mentions open an item only when a fix links them (DATED_KINDS);
-- ``unmentioned_document``: a Document no other node mentions or links to, its own sections aside;
-- ``cluster_without_knowledge``: a level-1 cluster with code (File, Symbol) and no Document, Plan, Problem or Claim;
-- ``possible_duplicate``: nodes of one kind whose normalised names are the same and whose ids differ, unless they are
-  each repo's own file at one path (``AGENTS.md`` of two repos);
-- ``ambiguous_match``: an item with mentions whose name matched several nodes, or a path edge resolved to one of
-  several files with that path;
-- ``bulk_noise``: images, generated files and plan steps whose name repeats across plans, BULK or more of a kind in
-  one place;
-- ``conflicting_claim``: two ``extracted`` edges (``evo_agents.kg.entities.core``) with one subject and one relation and
-  two objects, stated by two different documents, each with conf CLAIM_CONF or more. The item is about the pair: its
-  evidence is the subject, both objects and one source document of each edge, all required, and ``detail.claims``
-  holds both edges. The relations the entity step adds itself (CLAIM_SKIP: ``mentions``, ``refers_to``,
-  ``synonym_of``) and ``relates_to``, the one relation of the lightrag style, state no claim. A subject and relation
-  with many objects open at most CLAIM_PAIRS items.
-
-An item holds its rule, the ids of the nodes it is about (``evidence``), the level-1 cluster its first node counts in,
-with the level-1 cluster of each of its nodes, the action it suggests and what it found (``detail``: a count, samples).
-Its fingerprint hashes the rule with what the item is about (a node id, an edge id, a cluster id, a kind
-and name, a directory) and nothing that changes from build to build, so a dismissal kept by fingerprint holds across
-builds. A reader sees an item only through its nodes: the first ``required`` nodes of its evidence must all be
-visible, the rest are shown when visible, and the item needs ``least`` visible nodes (``visible_item``).
-
-The queue respects the decisions writers took (``evo_agents.kg.pipeline.curation``), which the build applied before
-the review: a deprecated node or edge, two node ids merged into one, a node a decision linked.
-
-- An item whose required node is deprecated is not open; the deprecated nodes of an item about several drop out of
-  it, and an item left with too few (a duplicate alone, noise below BULK, a cluster without code) is not open.
-- Merged ids are one node (the other is an alias), so a duplicate pair a merge joined is no item.
-- An item about the mentions of a node is not open once decision links leave that node, as many as its mentions, or
-  once every link of its fix (below) is in the graph and the fix covers each of its mentions. A document a decision
-  links to is mentioned. A path edge to one of several files is not open once a decision declares it, deprecates
-  it, or links its source to one of the files with the same relation.
-
-Each open item may carry its fix in ``detail.fix``: the decisions that would close it, each ``{kind, src, rel, dst,
-reason}`` as the hub takes one (``evo_agents.hub.kg.sources.decisions``), proposed only when one target is plausible.
-
-- ``dangling_mention``, ``ambiguous_match`` of mentions: link the item (``mentions``) to the one file whose base name
-  and directory name are a sample's (a moved file), the one symbol of the item's repo with a sample's name, or for
-  ``path::name`` the one symbol of that name in the one file of that path;
-- ``ambiguous_match`` of a path edge: when one of the files lives in the source's repo, declare the edge to it, and
-  deprecate the edge the resolver chose when that was another;
-- ``unmentioned_document``: deprecate a document under an archive directory (ARCHIVE), else link the nearest
-  directory document of its repo (README, index, INSTRUCTIONS, SKILL or AGENTS) at most DOC_LEVELS directories up
-  to it;
-- ``possible_duplicate``: merge the nodes of one label, unless two are files at different paths;
-- ``bulk_noise``: deprecate each node of it;
-- ``cluster_without_knowledge``: no decision; ``detail.report`` says the item is for a person to read, in a report;
-- ``conflicting_claim``: no decision; which claim holds is for a person to say.
-"""
+"""The review queue of a build: what in a project's knowledge graph a person should look at, computed by rules with
+no model."""
 
 from __future__ import annotations
 
@@ -68,7 +14,6 @@ from evo_agents.kg.graph.model import Clusters, Graph
 from evo_agents.kg.pipeline.link import DATED_DIR
 from evo_agents.kg.protocol import sha256
 
-# the rules an ontology states (``evo_agents.kg.ontology_rules``); a graph whose ontology states none has no item of them
 ONTOLOGY_RULES = ("wrong_endpoint", "cardinality", "cycle", "duplicate_key", "missing_prop")
 RULES = (
     "dangling_mention",
@@ -96,13 +41,12 @@ ACTIONS = {
 }
 KNOWLEDGE_KINDS = frozenset({"Document", "Plan", "Problem", "Claim"})
 CODE_KINDS = frozenset({"File", "Symbol"})
-# Kinds whose names repeat by design: a symbol or a section is named within its file, a file by its base name.
 UNIQUE_SKIP = frozenset(
     {"Symbol", "Section", "File", "Directory", "Source", "Repo", "Commit", "ChatMessage", "PlanStep", "PullRequest"}
 )
-DATED_KINDS = frozenset({"Commit", "PullRequest", "ChatMessage"})  # items that wrote of the tree as it was
-BULK = 3  # nodes of one kind of noise in one place that make an item
-EVIDENCE = 50  # node ids an item keeps; ``detail.count`` says how many there were
+DATED_KINDS = frozenset({"Commit", "PullRequest", "ChatMessage"})
+BULK = 3
+EVIDENCE = 50
 SAMPLES = 5
 GENERATED = re.compile(
     r"(^|/)(node_modules|dist|build|vendor|__generated__|generated|\.next|coverage)/"
@@ -111,26 +55,22 @@ GENERATED = re.compile(
     re.IGNORECASE,
 )
 ARCHIVE = re.compile(r"(^|/)(archive|archived|attic|deprecated|legacy|old|obsolete)/", re.IGNORECASE)
-PARENT_DOCS = ("readme", "index", "instructions", "skill", "agents")  # a directory's document names, as stems
-DOC_LEVELS = 2  # an unmentioned document looks this many directories up for its parent document
-FIX_REL = "mentions"  # what a fix links an item to its target by
-CLAIM_STATUS = "extracted"  # the status of what a model stated (``evo_agents.kg.entities.core.STATUS``)
-CLAIM_CONF = 0.6  # the least conf of an edge of a conflicting claim: the conf the entity step gives a relation
-# relations of the entity step that state no claim; relates_to, a lightrag relation, has no predicate, so two objects
-# of one subject are two links, not two answers
+PARENT_DOCS = ("readme", "index", "instructions", "skill", "agents")
+DOC_LEVELS = 2
+FIX_REL = "mentions"
+CLAIM_STATUS = "extracted"
+CLAIM_CONF = 0.6
 CLAIM_SKIP = frozenset({"mentions", "refers_to", "synonym_of", "merged_from", "relates_to"})
-CLAIM_PAIRS = 20  # items one subject and relation open at most
+CLAIM_PAIRS = 20
 
 Visible = Callable[[tuple], bool]
 
 
 def fingerprint(rule: str, key: str) -> str:
-    """The id of an item across builds: its rule and what it is about."""
     return "r:" + sha256(f"{rule}\x1f{key}")[7:23]
 
 
 def normal(name: str | None) -> str:
-    """A name as duplicates compare it: accents dropped, case folded, letters and digits only."""
     folded = unicodedata.normalize("NFKD", name or "").casefold()
     return "".join(ch for ch in folded if ch.isalnum())
 
@@ -144,8 +84,6 @@ def _deprecated(x: dict) -> bool:
 
 
 def _dated(node: dict) -> bool:
-    """Whether an item wrote of the tree as it was then: a commit, a pull request, a chat message, a plan or document
-    under ``completed/`` or an archive directory (``evo_agents.kg.pipeline.link.DATED_DIR``)."""
     return node["kind"] in DATED_KINDS or bool(DATED_DIR.search(_path(node)))
 
 
@@ -158,17 +96,14 @@ SYMBOLISH = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 
 def decision(kind: str, src: str, rel: str | None, dst: str | None, reason: str) -> dict:
-    """One decision of a fix, as the hub takes one (``evo_agents.hub.kg.sources.decisions``)."""
     return {"kind": kind, "src": src, "rel": rel, "dst": dst, "reason": reason}
 
 
 def fix_nodes(fix: list[dict]) -> set[str]:
-    """The node ids the decisions of a fix name."""
     return {x for d in fix for x in (d["src"], d["dst"]) if x}
 
 
 def fix_edges(fix: list[dict]) -> list[tuple[str, str, str]]:
-    """The (src, rel, dst) edges the decisions of a fix deprecate."""
     return [(d["src"], d["rel"], d["dst"]) for d in fix if d["kind"] == "deprecate" and d["rel"] and d["dst"]]
 
 
@@ -178,13 +113,11 @@ def _clean(text: str) -> str:
 
 
 class _Fixer:
-    """The one plausible target of what an item names, among the nodes no decision deprecated."""
-
     def __init__(self, graph: Graph, deprecated: set[str]):
         self.nodes = graph.nodes
-        self.by_base: dict[str, list[str]] = defaultdict(list)  # a file's base name -> files and documents
-        self.by_name: dict[str, list[str]] = defaultdict(list)  # a symbol's name, and its last part -> symbols
-        self.docs: dict[tuple, list[str]] = defaultdict(list)  # (repo, directory) -> documents
+        self.by_base: dict[str, list[str]] = defaultdict(list)
+        self.by_name: dict[str, list[str]] = defaultdict(list)
+        self.docs: dict[tuple, list[str]] = defaultdict(list)
         for nid, n in sorted(graph.nodes.items()):
             if nid in deprecated:
                 continue
@@ -210,8 +143,6 @@ class _Fixer:
         return self.repo(up) if up and up != nid else None
 
     def target(self, text: str, repo: str | None) -> str | None:
-        """The one file a path names (its base name and the name of its directory), the one symbol of ``repo``
-        with a name, or the one symbol with that name of the one file of ``path::name``."""
         text = _clean(text)
         if not text or " " in text:
             return None
@@ -241,7 +172,6 @@ class _Fixer:
         return self.by_name.get(name, []) if len(name) >= 3 and SYMBOLISH.fullmatch(name) else []
 
     def mentions(self, item_id: str, samples: list[str], what: str) -> tuple[list[dict], bool]:
-        """The links that fix the samples of an item's mentions, and whether each sample has one."""
         repo, out, every = self.repo(item_id), [], bool(samples)
         for text in dict.fromkeys(samples):
             target = self.target(text, repo)
@@ -252,7 +182,6 @@ class _Fixer:
         return out, every
 
     def edge(self, e: dict, files: list[str]) -> list[dict]:
-        """Declare a path edge to the one of ``files`` in its source's repo; deprecate the one chosen if another."""
         repo = self.repo(e["src"])
         near = [f for f in files if repo and self.repo(f) == repo]
         if len(near) != 1:
@@ -263,15 +192,13 @@ class _Fixer:
         return out
 
     def document(self, nid: str) -> list[dict]:
-        """Deprecate an archived document; else link to it the nearest directory document (README, index ...) above it,
-        in its repo; none when one level holds several."""
         path = _path(self.nodes[nid])
         if ARCHIVE.search(path):
             return [decision("deprecate", nid, None, None, "a document under an archive directory")]
         repo = self.repo(nid)
         stem = posixpath.splitext(posixpath.basename(path))[0].lower()
         directory = posixpath.dirname(path)
-        if stem in PARENT_DOCS:  # a directory's own document is mentioned from above
+        if stem in PARENT_DOCS:
             directory = posixpath.dirname(directory) if directory else None
         for _level in range(DOC_LEVELS):
             if directory is None:
@@ -290,7 +217,6 @@ class _Fixer:
         return []
 
     def merge(self, ids: list[str]) -> list[dict]:
-        """Merge the duplicates of one label, unless two are files at different paths."""
         groups: dict[str, list[str]] = defaultdict(list)
         for nid in ids:
             groups[repr(self.nodes[nid]["label"])].append(nid)
@@ -304,9 +230,6 @@ class _Fixer:
 
 
 def compute(graph: Graph) -> list[dict]:
-    """The review items of ``graph`` (with clusters) left open by its decisions, by fingerprint, each with its fix when
-    it has one; ``graph.mentions`` holds, per item id, its dangling and ambiguous mentions with samples. Empty when
-    the graph has no clusters."""
     found = graph.clusters
     if found is None or not found.clusters:
         return []
@@ -322,15 +245,12 @@ def compute(graph: Graph) -> list[dict]:
 
 
 class _Review:
-    """The items of one graph, rule by rule, with what the rules share: the deprecated nodes, the degree of each node,
-    the documents something mentions and the edges decisions linked."""
-
     def __init__(self, graph: Graph, found: Clusters):
         self.graph, self.found, self.nodes = graph, found, graph.nodes
         self.deprecated = {nid for nid, n in self.nodes.items() if _deprecated(n)}
         self.degree: Counter = Counter()
         self.mentioned: set[str] = set()
-        self.linked: dict[str, set[tuple[str, str]]] = defaultdict(set)  # src -> (rel, dst) of edges decisions link
+        self.linked: dict[str, set[tuple[str, str]]] = defaultdict(set)
         for e in graph.edges.values():
             if e["rel"] in STRUCTURAL or _deprecated(e):
                 continue
@@ -344,7 +264,6 @@ class _Review:
         self.items: dict[str, dict] = {}
 
     def _mentions_document(self, e: dict) -> bool:
-        """Whether an edge goes to a document from something other than one of its own sections."""
         dst = self.nodes.get(e["dst"])
         if dst is None or dst["kind"] != "Document":
             return False
@@ -399,7 +318,6 @@ class _Review:
         }
 
     def mentions(self) -> None:
-        """1 and 5: the mentions of each item that matched nothing, or several nodes."""
         for item_id, m in sorted(self.graph.mentions.items()):
             if item_id not in self.nodes or item_id in self.deprecated:
                 continue
@@ -412,14 +330,13 @@ class _Review:
                 fix, whole = self.fixer.mentions(item_id, every, what)
                 fixed = whole and len(every) >= count and all((d["rel"], d["dst"]) in links for d in fix)
                 if len(links) >= count or fixed:
-                    continue  # decisions linked it
+                    continue
                 fix = [d for d in fix if (d["rel"], d["dst"]) not in links]
                 if not fix and _dated(self.nodes[item_id]):
-                    continue  # history nobody edits, and no link to take
+                    continue
                 self.add(rule, item_id, [item_id], {"mentions": count, "samples": every[:SAMPLES]}, fix=fix)
 
     def path_edges(self) -> None:
-        """5: path edges resolved to one of several files with that path."""
         by_path: dict[str, list[str]] = defaultdict(list)
         for nid, n in self.nodes.items():
             if n["kind"] == "File" and _path(n) and nid not in self.deprecated:
@@ -434,7 +351,7 @@ class _Review:
                 continue
             others = [c for c in sorted(by_path[_path(dst)]) if c != e["dst"]]
             if any((e["rel"], f) in self.linked.get(e["src"], ()) for f in [e["dst"], *others]):
-                continue  # a decision linked its source to one of the files
+                continue
             self.add(
                 "ambiguous_match",
                 eid,
@@ -446,7 +363,6 @@ class _Review:
             )
 
     def unmentioned_documents(self) -> None:
-        """2: documents no other node mentions."""
         for nid, n in sorted(self.nodes.items()):
             if n["kind"] != "Document" or nid in self.mentioned:
                 continue
@@ -454,7 +370,6 @@ class _Review:
                 self.add("unmentioned_document", nid, [nid], {"path": _path(n) or None}, fix=self.fixer.document(nid))
 
     def clusters_without_knowledge(self) -> None:
-        """3: clusters with code and no knowledge."""
         kinds_of: dict[str, set[str]] = defaultdict(set)
         code_of: dict[str, list[str]] = defaultdict(list)
         for nid, (top, _sub) in self.found.members.items():
@@ -471,7 +386,6 @@ class _Review:
             self.add("cluster_without_knowledge", cid, self.ranked(code_of[cid]), detail, required=0)
 
     def duplicates(self) -> None:
-        """4: nodes of one kind with the same normalised name."""
         named: dict[tuple[str, str], list[str]] = defaultdict(list)
         for nid, n in self.nodes.items():
             key = normal(n["name"])
@@ -480,7 +394,7 @@ class _Review:
         for (kind, key), ids in sorted(named.items()):
             paths = [_path(self.nodes[i]) for i in ids]
             if all(paths) and len(set(paths)) == 1:
-                continue  # each repo's own file at one path (AGENTS.md, CLAUDE.md), not one thing twice
+                continue
             if len(ids) >= 2:
                 order = self.ranked(ids)
                 self.add(
@@ -494,7 +408,6 @@ class _Review:
                 )
 
     def bulk_noise(self) -> None:
-        """6: bulk noise, per directory or per repeated step name."""
         noise: dict[tuple[str, str], list[str]] = defaultdict(list)
         step_plans: dict[str, set[str]] = defaultdict(set)
         for e in self.graph.edges.values():
@@ -526,7 +439,6 @@ class _Review:
         self.add("bulk_noise", key, order, detail, required=0, fix=fix)
 
     def conflicting_claims(self) -> None:
-        """7: two documents that state different objects of one subject and relation."""
         graph = self.graph
         for (src, rel), objects in sorted(_claims(graph, self.deprecated).items()):
             for a, b, docs in _pairs(objects):
@@ -542,7 +454,6 @@ class _Review:
 
 
 def _sources(graph: Graph, eid: str, e: dict) -> set[str]:
-    """The items (documents) that stated edge ``eid``: those of its derivations' units, else its ``props.item``."""
     found = {
         graph.units[u]["item_id"]
         for d in graph.derivations.get(eid) or []
@@ -554,8 +465,6 @@ def _sources(graph: Graph, eid: str, e: dict) -> set[str]:
 
 
 def _claims(graph: Graph, deprecated: set[str]) -> dict[tuple[str, str], dict[str, tuple[str, set[str]]]]:
-    """(subject, relation) -> object -> (edge id, the documents that stated it), for the extracted edges that state a
-    claim with conf CLAIM_CONF or more, between nodes and by documents no decision deprecated."""
     out: dict[tuple[str, str], dict[str, tuple[str, set[str]]]] = defaultdict(dict)
     for eid, e in graph.edges.items():
         if e["status"] != CLAIM_STATUS or e["rel"] in CLAIM_SKIP or e["rel"] in STRUCTURAL or _deprecated(e):
@@ -576,8 +485,6 @@ def _claims(graph: Graph, deprecated: set[str]) -> dict[tuple[str, str], dict[st
 
 
 def _pairs(objects: dict[str, tuple[str, set[str]]]) -> list[tuple[str, str, tuple[str, str]]]:
-    """The pairs of objects (by id order) two different documents stated, with one document of each, at most
-    CLAIM_PAIRS: the pairs of the objects most documents stated first."""
     order = sorted(objects, key=lambda o: (-len(objects[o][1]), o))
     out = []
     for i, x in enumerate(order):
@@ -592,7 +499,6 @@ def _pairs(objects: dict[str, tuple[str, set[str]]]) -> list[tuple[str, str, tup
 
 
 def _two_sources(a: set[str], b: set[str]) -> tuple[str, str] | None:
-    """One document of each side, two different ones, the first by order; None when both sides are one document."""
     for x in sorted(a):
         rest = sorted(b - {x})
         if rest:
@@ -601,23 +507,17 @@ def _two_sources(a: set[str], b: set[str]) -> tuple[str, str] | None:
 
 
 def _claim(graph: Graph, eid: str, src: str, rel: str, dst: str, doc: str) -> dict:
-    """One edge of a conflicting claim, with the words the model quoted when they are of ``doc``."""
     props = graph.edges[eid].get("props") or {}
     quote = props.get("evidence") if props.get("item") == doc and isinstance(props.get("evidence"), str) else None
     return {"edge": eid, "src": src, "rel": rel, "dst": dst, "item": doc, **({"evidence": quote} if quote else {})}
 
 
 def counts(items: list[dict]) -> dict[str, int]:
-    """How many items each rule has, every rule named."""
     found = Counter(item["rule"] for item in items)
     return {rule: found.get(rule, 0) for rule in RULES}
 
 
 def visible_item(item: dict, labels: dict[str, tuple], visible: Visible) -> dict | None:
-    """``item`` as a reader sees it, ``labels`` holding the label of each of its nodes the reader's audience holds:
-    None when a required node is not visible or fewer than ``least`` are; else with its evidence cut to the visible
-    nodes, its cluster that of the first of them in one and, when some were cut, its count to theirs. Its fix is
-    left out when a node it names is not visible, or when it was cut (a fix is over every node of the item)."""
     detail = item["detail"]
     required, least = detail.get("required", 1), detail.get("least", 1)
     seen = [nid for nid in item["evidence"] if nid in labels and visible(labels[nid])]

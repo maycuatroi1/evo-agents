@@ -1,24 +1,4 @@
-"""A plan run waits for a time or an event of the hub, and a decision stays open on an answer that says not yet.
-
-Revision ID: 0140
-Revises: 0139
-Create Date: 2026-10-24
-
-The names below are copies of ``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-decisions.category takes ``wait``: what the agent of a plan run opens with ``evo-agents worker wait``, which the hub
-answers itself when its time or its event comes (``evo_agents.hub.server.run_waits``). decisions gains ``wake_at``, when
-a wait wakes at the latest, ``wake_on``, the event it wakes on sooner (a kind of hub_events, the payload it contains and
-the cursor past which it is looked for), and ``held_at``, when the person asked last chose an option that leaves the
-decision open (an option stored with ``"waits": true``). Every column is NULL for a decision made before.
-
-The hub answers a wait as nobody, so the check of 0010 that an answered decision has answered_by and only an answered
-one does (decisions_check2) becomes two: answered_by only on an answered decision, and on every answered decision but
-a wait.
-
-Going back deletes the decisions of category wait, drops the three columns, and puts the checks of 0010 and 0121 back.
-"""
+"""A plan run waits for a time or an event of the hub, and a decision stays open on an answer that says not yet."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -29,7 +9,7 @@ down_revision = "0139"
 branch_labels = None
 depends_on = None
 
-CATEGORIES_0121 = (  # decisions_category_check as 0121 set it
+CATEGORIES_0121 = (
     "deploy",
     "delete_data",
     "live_migration",
@@ -48,7 +28,7 @@ CATEGORIES_0121 = (  # decisions_category_check as 0121 set it
     "login",
 )
 CATEGORY = "wait"
-CATEGORIES = (*CATEGORIES_0121, CATEGORY)  # evo_agents.hub.runs.SHOWN_DECISION_CATEGORIES
+CATEGORIES = (*CATEGORIES_0121, CATEGORY)
 TABLE = "decisions"
 ANSWERED_BY_0010 = "decisions_check2"  # (state = 'answered') = (answered_by IS NOT NULL), as 0010 named it
 ANSWERED_BY = "decisions_answered_by_check"

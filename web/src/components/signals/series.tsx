@@ -27,7 +27,6 @@ const SeriesChart = dynamic(() => import("./series-chart"), {
   loading: () => <Skeleton className="w-full rounded-md" style={{ height: SERIES_HEIGHT }} />,
 });
 
-/** The tenant a series is read for: a field that applies on Enter, and a button that clears it. */
 function TenantFilter({ tenant, onChange }: { tenant: string | null; onChange: (tenant: string | null) => void }) {
   const t = useTranslations("signals.series");
   const id = useId();
@@ -64,7 +63,6 @@ function TenantFilter({ tenant, onChange }: { tenant: string | null; onChange: (
   );
 }
 
-/** The values of a series as a table, the newest first: when, the value or the feedback, the tenant, the source. */
 function ValuesTable({ signals, signalKey }: { signals: readonly Signal[]; signalKey: SignalKey }) {
   const t = useTranslations("signals.series");
   const format = useFormatter();
@@ -105,10 +103,6 @@ function ValuesTable({ signals, signalKey }: { signals: readonly Signal[]; signa
   );
 }
 
-/**
- * One key's signals over the span picked (7, 30 or 90 days, or a year) and of one tenant when given: numbers as a line
- * over time and as a table; feedback as the table of what people said. It shows values and their series, no analysis.
- */
 export function Series({
   project,
   signalKey,

@@ -37,7 +37,5 @@ def _holder_query(digest: bytes):
 
 
 async def holder_row(engine: AsyncEngine, digest: bytes):
-    """The key row whose token hash is ``digest``, not revoked and holding its key, of a run held on the worker the
-    lease was made for, none of whose accounts' leases is revoked; None without one."""
     async with engine.connect() as conn:
         return (await conn.execute(_holder_query(digest))).first()

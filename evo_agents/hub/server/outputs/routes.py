@@ -1,31 +1,4 @@
-"""The routes of the outputs of runs on the hub (``evo_agents.hub.outputs``): what a machine sends, what readers list,
-deleting one, a project's switch of tool images, their bytes, and the notification settings of a member. Each handler
-passes the request's parts to the service.
-
-A machine sends the outputs of a run in two calls, its uploads (``.../output-uploads``, the presigned PUTs of the
-bytes the project does not hold yet) and the outputs (``.../outputs``, which commit those uploads and record the
-files), and reads how much the run may still take (``.../output-settings``):
-
-- the worker that claimed the run, with its token: POST /v1/worker/runs/{id}/output-uploads, POST
-  /v1/worker/runs/{id}/outputs and GET /v1/worker/runs/{id}/output-settings, while it holds the run and after, as its
-  log is taken (``run_events``);
-- the member whose local session it is, with their token: the same under /v1/projects/{p}/local-runs/{id}/.
-
-Readers of a run list its outputs with GET /v1/projects/{p}/runs/{id}/outputs and read one with GET .../outputs/{oid};
-its dispatcher, or an admin of the project, deletes one with DELETE .../outputs/{oid} (``service.run_outputs``).
-GET /v1/projects/{p}/output-settings answers any member the project's switch of tool images and the limits; PUT, for
-an admin of the project, switches it.
-
-The bytes (``service.content``, ``service.serving``):
-
-- GET /v1/projects/{p}/runs/{id}/outputs/{oid}/content, to the run's readers;
-- GET /v1/projects/{p}/decisions/{id}/outputs/{oid}/content, to the decision's readers, for an output the decision
-  carries;
-- GET /v1/chats/{id}/outputs/{oid}/content, to a member of the chat who reads a message of it that carries the output;
-- GET /v1/projects/{p}/runs/{id}/outputs/{oid}/link, to the run's readers: a presigned GET of the bytes.
-
-GET and PUT /v1/me/notification-settings read and set the caller's notification settings (``service.notices``).
-"""
+"""The routes of the outputs of runs and of a member's notification settings."""
 
 from __future__ import annotations
 
@@ -71,9 +44,6 @@ content_router = APIRouter(prefix="/v1/projects", tags=["run outputs"], response
 chat_router = APIRouter(prefix="/v1/chats", tags=["chats"], responses={401: {"model": ErrorBody}})
 
 
-# The notification settings of a member
-
-
 @notice_router.get("/notification-settings", response_model=NotificationSettings)
 async def show_notification_settings(request: Request, user: CurrentUser) -> NotificationSettings:
     """The kinds of notice the caller may turn off and whether each is on, the tier of each kind of notification, their
@@ -90,9 +60,6 @@ async def set_notification_settings(
     return await notices.set_settings(request, user, body)
 
 
-# Settings
-
-
 @router.get("/{project}/output-settings", response_model=OutputSettings, responses=READ_REFUSALS)
 async def show_settings(request: Request, project: ProjectName, user: CurrentUser) -> OutputSettings:
     """The project's switch of tool images and the limits of outputs, for any member of it."""
@@ -103,9 +70,6 @@ async def show_settings(request: Request, project: ProjectName, user: CurrentUse
 async def put_settings(request: Request, project: ProjectName, body: OutputSettingsIn, user: CurrentUser):
     """Switch the images taken out of tools' results on or off for the project; an admin of it only."""
     return await run_outputs.put_settings(request, user, project, body)
-
-
-# Readers
 
 
 @router.get("/{project}/runs/{run_id}/outputs", response_model=RunOutputs, responses=READ_REFUSALS)
@@ -138,9 +102,6 @@ async def delete_output(
     return await run_outputs.delete(request, user, project, run_id, output_id, sink)
 
 
-# The worker of a run
-
-
 @worker_router.get("/runs/{run_id}/output-settings", response_model=RunOutputSettings, responses=READ_REFUSALS)
 async def worker_settings(request: Request, run_id: RunId, user: CurrentUser) -> RunOutputSettings:
     """The switch of tool images of the run's project, the limits, and what the run holds, for its worker."""
@@ -157,9 +118,6 @@ async def worker_uploads(request: Request, run_id: RunId, body: OutputUploadRequ
 async def worker_outputs(request: Request, run_id: RunId, body: OutputBatch, user: CurrentUser):
     """Commit the uploads of outputs of a run this worker claimed and record the outputs."""
     return await store.record(request, user, run_outputs.worker_reach(user, run_id), body)
-
-
-# The member's local session
 
 
 @router.get(
@@ -195,9 +153,6 @@ async def local_uploads(
 async def local_outputs(request: Request, project: ProjectName, run_id: RunId, body: OutputBatch, user: CurrentUser):
     """Commit the uploads of outputs of the member's local run and record the outputs."""
     return await store.record(request, user, run_outputs.local_reach(user, project, run_id), body)
-
-
-# The bytes
 
 
 @content_router.get("/{project}/runs/{run_id}/outputs/{output_id}/content", response_class=Response, responses=CONTENT)

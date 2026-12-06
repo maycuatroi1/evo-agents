@@ -1,18 +1,4 @@
-"""The answers of a file of questions asked of a project's graph (plan kg-zip-to-answers, criterion a6), without the
-database. ``evo_agents.hub.server.kg.routes.answers`` holds the routes, the job that asks them, and ``evo_agents.hub.
-cli.kg.answer`` the command ``evo-agents hub kg answer``.
-
-A writer sends a file of up to MAX_QUESTIONS questions, one JSON object a line with ``id`` and ``question``. The hub
-keeps them as a job and asks them in batches of ``batch`` (DEFAULT_BATCH), each batch a review run without a repo on
-the project's KG pool, under the charter's review cost cap: a Claude Code agent that reads the hub's graph with the
-kg_* tools within the clearance of the agents' sink and sends an answer, with its evidence, or an error for each
-question back to the hub as it goes (``check_reply``). One batch runs at a time, as one review run of a project is
-active at a time. A question the run ended without answering keeps an error. Sending the same file again (same ids and
-questions in the same order, ``digest``) asks again only the questions without an answer from an agent.
-
-The questions are data the hub never judges: no score, never a question of the project's eval set, never in the
-Curator's prompt or its night's figures.
-"""
+"""The answers of a file of questions asked of a project's graph by an agent run on the hub, without the database."""
 
 from __future__ import annotations
 
@@ -26,26 +12,24 @@ DEFAULT_BATCH = 50
 MAX_BATCH = 200
 MAX_ID_CHARS = 200
 MAX_QUESTION_CHARS = 4000
-BATCH_BYTES = 20 * 1024  # the questions of one run's prompt, as JSON lines: a batch ends before it would pass this
+BATCH_BYTES = 20 * 1024
 MAX_ANSWER_CHARS = 20000
-MAX_EVIDENCE = 50  # items of a reply's evidence
+MAX_EVIDENCE = 50
 MAX_EVIDENCE_CHARS = 500
 MAX_ERROR_CHARS = 1000
 MAX_PROBLEMS = 20
-QUEUE_WAIT = timedelta(hours=24)  # a job whose next batch no pool could take in this long fails
+QUEUE_WAIT = timedelta(hours=24)
 TITLE = "KG answers of {project}"
 AUDIT = "kg.answer"
 
-RUNNING, DONE, FAILED = "running", "done", "failed"  # the states of a job (``tables.areas.kg.ANSWER_STATES``)
+RUNNING, DONE, FAILED = "running", "done", "failed"
 
 
 class Refused(ValueError):
-    """The file of questions cannot be asked; its message says why, never with a question's text."""
+    pass
 
 
 def questions(lines: list) -> list[tuple[str, str]]:
-    """(id, question) of each entry of ``lines``, in order: an id is a string or an integer (kept as its digits), unique
-    in the file; a question a string of 1 to MAX_QUESTION_CHARS characters. Raises Refused naming the lines."""
     if not lines:
         raise Refused("the file holds no question")
     if len(lines) > MAX_QUESTIONS:
@@ -74,7 +58,6 @@ def questions(lines: list) -> list[tuple[str, str]]:
 
 
 def digest(asked: list[tuple[str, str]]) -> str:
-    """The SHA-256 of the ids and questions in order: what finds the job of the same file sent again."""
     sha = hashlib.sha256()
     for qid, text in asked:
         sha.update(json.dumps([qid, text], ensure_ascii=False).encode())
@@ -83,8 +66,6 @@ def digest(asked: list[tuple[str, str]]) -> str:
 
 
 def batch(pending: list[tuple[str, str]], size: int) -> list[tuple[str, str]]:
-    """The first questions of ``pending`` a run asks: at most ``size``, ending before their JSON lines pass
-    BATCH_BYTES (one at least)."""
     taken: list[tuple[str, str]] = []
     used = 0
     for qid, text in pending[: max(size, 1)]:
@@ -101,8 +82,6 @@ def _line(qid: str, text: str) -> str:
 
 
 def prompt(*, project: str, job_id: int, asked: list[tuple[str, str]]) -> str:
-    """The text the run of a batch starts with: how to read the graph, how to answer, how to send, then the
-    questions as JSON lines."""
     return "\n".join(
         [
             f"You answer questions about the data of project {project} on the evo-agents hub (answer job #{job_id}): "
@@ -142,7 +121,6 @@ def _evidence(found) -> list[str] | None:
 
 
 def check_reply(entry) -> tuple[str | None, dict | None, str | None]:
-    """(id, {answer, evidence, error}, None) of one line of an agent's reply, or (id or None, None, why)."""
     if not isinstance(entry, Mapping):
         return None, None, "is not an object"
     qid = entry.get("id")
@@ -164,7 +142,6 @@ def check_reply(entry) -> tuple[str | None, dict | None, str | None]:
 
 
 def shares(total: int, n: int) -> list[int]:
-    """``total`` tokens split over ``n`` questions, the first ones taking the remainder."""
     if n <= 0:
         return []
     base, rest = divmod(max(int(total or 0), 0), n)
@@ -172,7 +149,6 @@ def shares(total: int, n: int) -> list[int]:
 
 
 def usage_tokens(usage: Mapping | None) -> tuple[int, int]:
-    """(input, output) tokens of a run's usage: its input counts what was written to and read from the cache too."""
     usage = usage if isinstance(usage, Mapping) else {}
 
     def n(key: str) -> int:
@@ -184,5 +160,4 @@ def usage_tokens(usage: Mapping | None) -> tuple[int, int]:
 
 
 def ended_error(run_id: int | None, state: str | None) -> str:
-    """The error of a question whose run ended without an answer to it."""
     return f"run #{run_id} ended {state or 'gone'} without an answer to this question"

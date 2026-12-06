@@ -1,19 +1,4 @@
-"""A decision says why its option is recommended, whether its act can be undone and how, and what it rests on.
-
-Revision ID: 0155
-Revises: 0154
-Create Date: 2026-10-25
-
-decisions gains ``recommended_reason``, why the agent recommends the option it marks recommended (1 to 500
-characters, and only on a decision with an option marked so), ``reversible``, whether the act the decision asks about
-can be undone, ``undo``, how (1 to 500 characters, and only when ``reversible`` is true), and ``evidence``, the refs
-of what the question rests on: a JSON array of 1 to 20 texts that are not empty, each in a form
-``evo_agents.hub.decision_asks`` reads, which the hub checks before it stores them. Every column is NULL for a
-decision made before, and for one asked without them. The bounds below are copies of ``evo_agents.hub.decision_asks``
-as of this revision, never imports, so a later change to them takes a new revision.
-
-Going back drops the four columns, which is the schema 0154 runs on: its hub shows no reason, undo or evidence.
-"""
+"""A decision says why its option is recommended, whether its act can be undone and how, and what it rests on."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -25,11 +10,11 @@ branch_labels = None
 depends_on = None
 
 TABLE = "decisions"
-MAX_REASON_CHARS = 500  # evo_agents.hub.decision_asks.MAX_REASON_CHARS
-MAX_UNDO_CHARS = 500  # evo_agents.hub.decision_asks.MAX_UNDO_CHARS
-MAX_EVIDENCE = 20  # evo_agents.hub.decision_asks.MAX_EVIDENCE
-RECOMMENDED = "$[*] ? (@.recommended == true)"  # an option the agent recommends
-NOT_A_REF = '$[*] ? (@.type() != "string" || @ == "")'  # an item that is no text, or an empty one
+MAX_REASON_CHARS = 500
+MAX_UNDO_CHARS = 500
+MAX_EVIDENCE = 20
+RECOMMENDED = "$[*] ? (@.recommended == true)"
+NOT_A_REF = '$[*] ? (@.type() != "string" || @ == "")'
 REASON, UNDO, EVIDENCE = "decisions_recommended_reason_check", "decisions_undo_check", "decisions_evidence_check"
 COLUMNS = ("recommended_reason", "reversible", "undo", "evidence")
 

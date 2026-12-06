@@ -254,7 +254,6 @@ describe("the ink on a catalog colour", () => {
     expect(inkOn("#5B21B6")).toBe("light");
     expect(inkOn("#000000")).toBe("light");
     expect(inkOn("#F5D90A")).toBe("dark");
-    // A mid colour takes the higher contrast: black at 4.7:1 on this indigo, where white has 4.47:1.
     expect(inkOn("#6366F1")).toBe("dark");
     expect(inkOn("teal")).toBe("light");
   });

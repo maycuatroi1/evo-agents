@@ -26,7 +26,8 @@ RULES = "AGENTS.md, section Comments and docstrings"
 COMMENT_LIMIT = 2
 MODULE_DOC_LINES = 3
 SECTIONS = ("comment_lines", "disallowed_docstrings", "long_module_docstrings")
-SKIP_DIRS = frozenset({".venv", "venv", "build", "dist", "node_modules", ".git", "__pycache__", ".evo-run"})
+SKIP_DIRS = frozenset({".venv", "venv", "node_modules", ".git", "__pycache__", ".evo-run"})
+SKIP_TOP_DIRS = frozenset({"build", "dist"})
 DIRECTIVE = re.compile(
     r"(noqa\b|type:|pyright:|basedpyright:|mypy:|pragma:|fmt:|ruff:|isort:|nosec\b|pylint:|-\*-|coding[:=])", re.I
 )
@@ -216,7 +217,12 @@ def python_files(root: Path = ROOT) -> list[str]:
     if listed is None:
         listed = [str(path.relative_to(root)) for path in root.rglob("*.py")]
     return sorted(
-        path for path in set(listed) if path and not SKIP_DIRS & set(Path(path).parts[:-1]) and (root / path).is_file()
+        path
+        for path in set(listed)
+        if path
+        and not SKIP_DIRS & set(Path(path).parts[:-1])
+        and Path(path).parts[0] not in SKIP_TOP_DIRS
+        and (root / path).is_file()
     )
 
 

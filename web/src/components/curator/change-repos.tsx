@@ -30,11 +30,6 @@ function RepoPull({ item }: { item: ChangeRepo }) {
   );
 }
 
-/**
- * The repos of a change that works in several (docs/curator.md, A change in several repos), in plan order: an owner of
- * a seam before the repos that consume it, each with the repos merged before it, its own state and pull request. A
- * change in one repo shows nothing here.
- */
 export function ChangeRepos({ change }: { change: Change }) {
   const t = useTranslations("curator.proposal.change");
   const repos = change.repos ?? [];

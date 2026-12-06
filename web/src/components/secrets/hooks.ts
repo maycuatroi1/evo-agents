@@ -15,12 +15,6 @@ function signInAgainOn401(error: unknown) {
   if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);
 }
 
-/**
- * A secret's PUT from the browser. It does not go through TanStack Query's mutations, which keep their variables (here
- * the value) in the mutation cache after the write: the body lives only for the call, and the hook keeps no more than
- * whether a write runs and how the last one failed. Success and failure alike reload the list, so the page shows what
- * the hub holds; a 401 sends the visitor to sign in.
- */
 export function usePutSecret() {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
@@ -49,7 +43,6 @@ export function usePutSecret() {
 
 export type PutSecret = ReturnType<typeof usePutSecret>;
 
-/** A secret's DELETE from the browser: the name is all it carries. The list is read again either way. */
 export function useDeleteSecret() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -61,10 +54,6 @@ export function useDeleteSecret() {
 
 type Overrides = Partial<Record<403 | 404 | 409 | 422, string>>;
 
-/**
- * What to say when a write of a secret fails: the shared wording, with the secrets' own texts for 403 to 503. The hub's
- * message goes below as a detail: it names the project or worker it refused, never a value.
- */
 export function useSecretFailure() {
   const failure = useWriteFailure();
   const t = useTranslations("secrets.errors");

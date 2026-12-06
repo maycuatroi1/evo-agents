@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 import { ItemStateBadge, KindIcon, useItemTitle, useWaitingText } from "./badges";
 import { type Chain, chainsOf } from "./model";
 
-/** One work item in its chain's list: indented under the one it came of, its title opening its chain's page. */
 export function ChainItemRow({ project, item, depth, current = false }: { project: string; item: LoopItem; depth: number; current?: boolean }) {
   const title = useItemTitle();
   const waiting = useWaitingText();
@@ -70,11 +69,6 @@ function ChainCard({ project, chain }: { project: string; chain: Chain }) {
   );
 }
 
-/**
- * The listed work items by chain: each chain from the first work item to the last that came of it, the chain changed
- * last first. A chain whose first work item is not listed (filtered out, or older than the list) starts from the
- * first one listed.
- */
 export function ChainList({ project, items }: { project: string; items: LoopItem[] }) {
   const t = useTranslations("loop.items");
   const chains = chainsOf(items);

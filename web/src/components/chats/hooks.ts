@@ -10,17 +10,11 @@ import { isApiError } from "@/lib/api/errors";
 import { LOGIN_PATH } from "@/lib/config";
 import { whoamiQuery } from "@/lib/queries";
 
-/** The signed-in visitor's login; null until whoami answered. */
 export function useMe(): string | null {
   const { data } = useQuery(whoamiQuery(browserApi));
   return data?.login ?? null;
 }
 
-/**
- * What to tell the visitor when a write of a chat fails. A chat's refusals say exactly what to change (who is not
- * signed in to the hub, whose grant does not clear the chat's label, which agent is not in it), so the hub's own
- * message comes under the sentence for every refusal, not only 422. On a 401 the page goes to sign in.
- */
 export function useChatFailure() {
   const t = useTranslations("chats.errors");
   const failure = useWriteFailure();

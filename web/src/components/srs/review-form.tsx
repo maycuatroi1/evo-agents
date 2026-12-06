@@ -25,10 +25,6 @@ const MAX_REVIEW_CHARS = 10_000; // evo_agents.hub.tables.areas.srs.MAX_REVIEW_C
 type Decision = SrsReviewIn["decision"];
 const DECISIONS: Decision[] = ["approve", "request_changes"];
 
-/**
- * Why Approve is locked, under the choices: the open findings to decide, with the chat they are settled in, in
- * `attention` since a person settles them; or @ba's review of the round, which names its run and its state.
- */
 export function LockNote({ id, project, round, lock }: { id: string; project: string; round: number; lock: ApproveLock }) {
   const t = useTranslations("srs.review.lock");
   return (
@@ -52,13 +48,6 @@ export function LockNote({ id, project, round, lock }: { id: string; project: st
   );
 }
 
-/**
- * A writer's review of a version in review: approve it, or ask for changes, which sends it back to draft and needs a
- * note saying what to change. The role it counts for is the hub's pick unless the reviewer holds several and picks one.
- * While `lock` says the hub would refuse an approval (open findings to decide, @ba's review still running), Approve is
- * disabled with the reason under the choices and Request changes is the one taken; the hub stays the gate, and its 409
- * shows as any refusal does while the page reads the document and its findings again.
- */
 export function ReviewForm({
   project,
   slug,
@@ -83,7 +72,6 @@ export function ReviewForm({
   const [busy, setBusy] = useState(false);
   const [missingNote, setMissingNote] = useState(false);
   const [refused, setRefused] = useState<WriteFailure | null>(null);
-  // Locked, Approve is never the one taken; it is again once the lock goes, unless the reviewer picked the other.
   const chosen: Decision = lock && decision === "approve" ? "request_changes" : decision;
 
   const submit = async (event: FormEvent) => {

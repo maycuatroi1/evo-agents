@@ -258,7 +258,14 @@ the goal and the problem the goal answers (`docs/problems.md`).
 
 **What @strategist never does**: move a claim to `validated`, confirm evidence, accept or reject a proposal, decide an
 item of a baseline, approve a baseline, archive a canvas or change the plugin's config. The routes for those refuse the
-token of a run.
+token of a run. The tools' schemas leave these out too, but only as a help to the agent: the checks in code are the guard.
+
+**Who a tool acts for.** The agent of a chat run acts for the person who mentioned @strategist, also when the run went
+to a worker of `run_as`; the agent of a task run acts for the member who dispatched it (`run_as` for a brainstorm or a
+judging run, the night shift's owner for the Curator's review run). A canvas is read when that person sees it through
+the session's sink and, when the run's worker is another member's, when that member does too, since what a tool answers
+reaches the machine the agent runs on. A piece of evidence is read under its own label, so one above what the member
+may read is counted, never shown.
 
 ## On the web
 
@@ -351,7 +358,9 @@ Every write that changes a canvas or its claims queues a build of the project's 
 The plugin's source `canvases` gives each canvas that is not archived as a Document of the graph, with the product's
 name and the canvas's label. Each cell that holds a claim is a Section, and each claim a fragment under its cell: its
 text, status, confidence, test card and signal keys, so search finds a claim by what it says. Each claim is a Claim node
-`claim:CL-3` that holds its code alone, so a mention of `CL-3` in a chat, a plan or a document links to it:
+`claim:CL-3` that holds its code alone, so a mention of `CL-3` in a chat, a plan or a document links to it. A mention
+in a document of a lower label shows the node at that label, which is why the text and status stay in the fragment,
+under the canvas's label:
 
 - the claim's fragment `defines` it;
 - each use case the claim links `implements` it while the project enables srs, so kg_path goes from a claim to its use

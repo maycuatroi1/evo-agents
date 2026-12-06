@@ -1,6 +1,3 @@
-"""``kg eval`` with line answers: parsing ``lines``, the line scores, Acc@k, and that a set without ``lines`` keeps
-the columns it had. Synthetic fixtures only."""
-
 import math
 
 import pytest
@@ -48,12 +45,11 @@ def test_scores_count_distinct_lines_within_the_budget():
     q = question(lines={"r:a.py": [[1, 10]]})
     items = [("r", "a.py", 1, 5), ("r", "a.py", 3, 8), ("r", "b.py", 1, 10)]
     got = ev.score_lines(q, items, budget=100)
-    # returned lines: 5 + 6 + 10 = 21 with the repeats; distinct 18, of which 8 are in the answer
     assert got["returned"] == 21
     assert got["precision"] == round(8 / 18, 4) and got["recall"] == 0.8
     assert got["context_efficiency"] == round(11 / 21, 4)
     ideal = sum(1 / math.log2(i + 1) for i in range(1, 11))
-    dcg = sum(1 / math.log2(i + 1) for i in [1, 2, 3, 4, 5, 9, 10, 11])  # the repeated lines 3-5 gain nothing
+    dcg = sum(1 / math.log2(i + 1) for i in [1, 2, 3, 4, 5, 9, 10, 11])
     assert got["ndcg"] == round(dcg / ideal, 4)
     cut = ev.score_lines(q, items, budget=5)
     assert cut["returned"] == 5 and cut["precision"] == 1.0 and cut["recall"] == 0.5 and cut["f1"] == round(2 / 3, 4)
@@ -63,8 +59,8 @@ def test_a_result_that_is_only_a_file_counts_the_whole_file():
     q = question(lines={"r:a.py": [[1, 2]]})
     whole = [("r", "a.py", None, None)]
     assert ev.score_lines(q, whole, 500, lambda repo, path: 20)["precision"] == 0.1
-    assert ev.score_lines(q, whole, 500)["returned"] == 500  # length unknown: the room that is left
-    other_repo = ev.score_lines(q, [("x", "a.py", 1, 2)], 500)  # same path, another repo, is not the answer
+    assert ev.score_lines(q, whole, 500)["returned"] == 500
+    other_repo = ev.score_lines(q, [("x", "a.py", 1, 2)], 500)
     assert other_repo["recall"] == 0.0 and other_repo["returned"] == 2
     assert ev.score_lines(q, [], 500) == {
         "returned": 0,
@@ -104,8 +100,8 @@ def test_a_set_with_lines_reports_line_scores_and_acc_in_table_and_json():
 def test_acc_needs_every_answer_file_in_the_first_k():
     report = run({"r:a.py": [[1, 4]], "r:b.py": [[1, 2]], "r:c.py": [[1, 2]]})
     row = report.rows[-1]
-    assert row["acc_file@1"] == row["acc_file@5"] == row["acc_file@10"] == 0.0  # c.py is never returned
-    assert row["acc_func@1"] is None  # no nodes in the question
+    assert row["acc_file@1"] == row["acc_file@5"] == row["acc_file@10"] == 0.0
+    assert row["acc_func@1"] is None
     assert run({"r:a.py": [[1, 4]], "r:b.py": [[1, 2]]}).rows[-1]["acc_file@5"] == 1.0
     assert run({"r:a.py": [[1, 4]], "r:b.py": [[1, 2]]}).rows[-1]["acc_file@1"] == 0.0
 

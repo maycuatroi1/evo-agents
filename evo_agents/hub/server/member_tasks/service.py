@@ -27,7 +27,7 @@ from evo_agents.hub.server.runs.service.views import readable_run, run_view
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tasks import runs as task_runs
 
-log = logging.getLogger("evo_agents.hub.server.member_tasks")  # the name the module had before it was a package
+log = logging.getLogger("evo_agents.hub.server.member_tasks")
 
 
 def _title(body: MemberTaskIn) -> str:
@@ -40,8 +40,6 @@ def _handle(profile: str | None) -> str | None:
 
 
 async def _on_hub(conn: AsyncConnection, user: Principal, access: ProjectAccess, chosen: Chosen) -> dict:
-    """The columns of a task run of ``chosen``'s profile, which runs on the hub: runtime hub, which no worker claims,
-    and the prefix its model goes through the gateway with, as ``chats.service.runs`` gives a chat turn of the agent."""
     profile = chosen.profile
     owned = not profile.is_default
     asker = Asker(0, user.user_id, user.user_id, access.project_id, profile.id, profile.project_id, agent_owned=owned)
@@ -52,7 +50,6 @@ async def _on_hub(conn: AsyncConnection, user: Principal, access: ProjectAccess,
 async def _columns(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, body: MemberTaskIn, chosen: Chosen
 ) -> dict:
-    """The columns of the run of the task ``body`` hands, under ``user`` and ``chosen``'s profile."""
     on_hub = chosen.profile.runs_on == runs.HUB_RUNTIME
     return {
         "kind": "task",
@@ -73,8 +70,6 @@ async def _columns(
 
 
 async def dispatch(engine: AsyncEngine, user: Principal, project: str, body: MemberTaskIn) -> MemberTask:
-    """Queue the task ``body`` hands as a run of kind task in no repo under ``user``, a writer of ``project``; the task
-    as it then is."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         check_dispatcher(access)
@@ -85,7 +80,7 @@ async def dispatch(engine: AsyncEngine, user: Principal, project: str, body: Mem
         await notify_queued(conn, run_id)
         target = f"{project}/task run:{run_id} assets={len(body.assets)}{chosen.audit_text()}"
         await audit_run(conn, user, access, audit.RUN_DISPATCH_TASK, target)
-        if chosen.profile.runs_on != runs.HUB_RUNTIME:  # no worker takes a run of the hub runtime, so none is missing
+        if chosen.profile.runs_on != runs.HUB_RUNTIME:
             await warned(conn, await run_view(conn, run_id))
         shown = await STORE.shown(conn, project, run_id)
     log.info("member task run dispatched", extra={"project": project, "run_id": run_id, "assets": len(body.assets)})
@@ -94,11 +89,10 @@ async def dispatch(engine: AsyncEngine, user: Principal, project: str, body: Mem
 
 
 async def shown(engine: AsyncEngine, user: Principal, project: str, task: int) -> MemberTask:
-    """Task ``task`` of ``project`` as its latest attempt has it, to ``user`` when they read its run."""
     async with UnitOfWork(engine) as conn:
         found = await STORE.shown(conn, project, task)
         if found is None:
-            await project_access(conn, user, project)  # 404 for a project the caller has no grant on
+            await project_access(conn, user, project)
             raise HTTPException(404, NO_TASK.format(project=project, task=task))
         await readable_run(conn, user, project, found.run_id, None)
     return found

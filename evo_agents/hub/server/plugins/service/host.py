@@ -25,7 +25,6 @@ from evo_agents.plugins.manifest import read_manifest
 
 
 async def backend_plugins(engine: AsyncEngine, sealer: Sealer | None, hub_url: str) -> list[BackendPlugin]:
-    """Every installed isolated plugin with a backend, its bundle and its ``initialize`` payload."""
     out = []
     async with UnitOfWork(engine) as conn:
         for row in await repository.installed_isolated(conn):
@@ -48,8 +47,6 @@ async def backend_plugins(engine: AsyncEngine, sealer: Sealer | None, hub_url: s
 
 
 async def backend_token(engine: AsyncEngine, name: str) -> str:
-    """A fresh token for the backend of ``name``, its older tokens revoked; 404 unless it is an installed, turned-on
-    isolated plugin with a backend. The plugin's row stays locked until the token is written."""
     async with UnitOfWork(engine) as conn:
         rows = await repository.installed_isolated(conn, name, lock=True)
         row = next((row for row in rows if row.manifest.get("backend")), None)
@@ -59,7 +56,6 @@ async def backend_token(engine: AsyncEngine, name: str) -> str:
 
 
 async def installed_bundle_row(engine: AsyncEngine, name: str):
-    """The version row of the installed version of plugin ``name``; 404 when it is not installed."""
     async with UnitOfWork(engine) as conn:
         row = await store_rows.find(conn, name)
         if row is None or row.installed_version is None:
@@ -72,7 +68,6 @@ async def bundle_of(store: BlobStore, version) -> bytes:
 
 
 async def report(engine: AsyncEngine, body: list[BackendStatusIn]) -> None:
-    """Keep each backend's state as the host reports it; a plugin the store does not hold is passed over."""
     async with UnitOfWork(engine) as conn:
         ids = await repository.plugin_ids(conn)
         for item in body:

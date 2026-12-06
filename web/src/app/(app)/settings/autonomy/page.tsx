@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** The visitor's own autonomy: their level and preference, the ceiling over it, each class's mode and figures. */
 export default async function AutonomyRoute() {
   const api = await serverApi();
   const client = getQueryClient();

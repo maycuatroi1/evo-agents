@@ -153,9 +153,6 @@ class StepWritten(BaseModel):
     written: bool = Field(description="whether the report wrote a revision; false for a resend that changed nothing")
 
 
-# Listing runs and their stats
-
-
 class RunFigures(BaseModel):
     """The runs that ended in a span of UTC days, of the plans the caller may read."""
 
@@ -196,9 +193,6 @@ class RunStats(BaseModel):
     total: RunFigures = Field(
         description="the whole span: its counts and tokens are by_day's added up, its percentiles over every run"
     )
-
-
-# A plan run's plan
 
 
 class AuthoredPlan(BaseModel):

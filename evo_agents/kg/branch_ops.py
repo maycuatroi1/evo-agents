@@ -1,23 +1,4 @@
-"""The operations of a draft branch of a graph (plan kg-centralized-on-hub, criterion a5), applied to the rows of its
-main branch (``evo_agents.kg.snapshot.core.StoreRows``) without changing them.
-
-A branch holds a list of operations, each a JSON object with ``op``:
-
-- ``node.put``: a node (``id``, ``kind``, ``name``, ``props``), new or in place of one; a new node takes ``label``
-  ([level, location]) and ``audience`` when given, else the top label of the graph, with integrity U;
-- ``node.delete``: node ``id`` and every edge that ends at it;
-- ``edge.put``: an edge (``src``, ``rel``, ``dst``, ``props``, ``status``, by default ``declared``) between two nodes
-  the branch holds;
-- ``edge.delete``: the edge ``src``, ``rel``, ``dst``;
-- ``entity_map``: ``entity`` mapped to ``code``, an edge ``implemented_by`` (``rel`` may name another) declared;
-- ``decision``: what a decision of ``evo_agents.hub.kg.sources.decisions`` does to the graph: ``deprecate`` a node (``src``)
-  or an edge (``src``, ``rel``, ``dst``), ``merge`` node ``dst`` into ``src`` (its edges move to ``src``, its id becomes
-  an alias of it) or ``link`` two nodes (an edge declared).
-
-``normalize`` checks an operation and gives it in one form; ``apply`` gives the rows of main with the operations
-applied, in order, and a content hash of their own; ``diff`` the structural difference of two such rows; ``touched``
-the nodes and edges an operation reads, which a merge compares with main (``evo_agents.hub.kg.store.branches``). A node a
-branch adds is searchable by its name: it gets a full-text row as a build gives one."""
+"""The operations of a draft branch of a graph, applied to the rows of its main branch without changing them."""
 
 from __future__ import annotations
 
@@ -34,16 +15,15 @@ OPS = ("node.put", "node.delete", "edge.put", "edge.delete", "entity_map", "deci
 DECISIONS = ("deprecate", "merge", "link")
 DECLARED = "declared"
 ENTITY_REL = "implemented_by"
-MAX_OPS = 1000  # the most operations one call applies
+MAX_OPS = 1000
 MAX_PROPS_CHARS = 20_000
 
 
 class OpError(ValueError):
-    """An operation that is not one of OPS or lacks what it needs."""
+    pass
 
 
 def edge_id(src: str, rel: str, dst: str) -> str:
-    """The id a store gives the edge ``src`` ``rel`` ``dst`` (``evo_agents.kg.graph.model.edge_id``)."""
     return "e:" + sha256(f"{src}\x1f{rel}\x1f{dst}".encode()).hexdigest()[:16]
 
 
@@ -89,7 +69,6 @@ def _edge_op(op: dict, name: str) -> dict:
 
 
 def normalize(op) -> dict:
-    """``op`` checked and in one form. Raises OpError."""
     if not isinstance(op, dict) or op.get("op") not in OPS:
         raise OpError(f"an operation is an object whose op is one of {', '.join(OPS)}")
     name = op["op"]
@@ -116,7 +95,6 @@ def normalize(op) -> dict:
 
 
 def touched(op: dict) -> tuple[list[str], list[str]]:
-    """(the node ids, the edge ids) whose row on main an operation reads or replaces."""
     name = op["op"]
     if name in ("node.put", "node.delete"):
         return [op["id"]], []
@@ -130,8 +108,6 @@ def touched(op: dict) -> tuple[list[str], list[str]]:
 
 
 class _Graph:
-    """The node and edge rows of main as dicts the operations change, and the full-text rows of added nodes."""
-
     def __init__(self, rows: StoreRows):
         self.nodes = {r[0]: node_dict(r) for r in rows.nodes}
         self.edges = {r[0]: edge_dict(r) for r in rows.edges}
@@ -140,7 +116,7 @@ class _Graph:
         self.top = (level, location)
         self.top_audience = audience
         self.texts: dict[str, tuple] = {}
-        self.dropped: set[str] = set()  # nodes whose full-text rows go
+        self.dropped: set[str] = set()
 
     def label(self, op: dict, like: dict | None) -> tuple:
         if like is not None and "label" not in op and "audience" not in op:
@@ -155,7 +131,7 @@ class _Graph:
 
     def put_node(self, op: dict) -> None:
         old = self.nodes.get(op["id"])
-        if old is None and op.get("update"):  # it changed a node of main that left the sources since
+        if old is None and op.get("update"):
             raise OpError(f"no node {op['id']} on the branch")
         name = op.get("name") or (old or {}).get("name") or op["id"]
         props = {**((old or {}).get("props") or {}), **op["props"]} if old else dict(op["props"])
@@ -216,7 +192,7 @@ class _Graph:
             if src != dst:
                 self.put_edge({"props": e["props"], "status": e["status"]}, src, e["rel"], dst)
                 moved_to = self.edges[edge_id(src, e["rel"], dst)]
-                moved_to["label"] = _label_join(moved_to["label"], e["label"])  # it keeps the label of what it holds
+                moved_to["label"] = _label_join(moved_to["label"], e["label"])
 
     def decide(self, op: dict) -> None:
         kind = op["kind"]
@@ -256,7 +232,6 @@ def _labelled(x: dict) -> dict:
 
 
 def ops_hash(content_hash: str, ops: list[dict]) -> str:
-    """The content hash of a graph of hash ``content_hash`` with ``ops`` applied."""
     digest = sha256(json.dumps([content_hash, ops], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return f"sha256:{digest}"
 
@@ -264,10 +239,6 @@ def ops_hash(content_hash: str, ops: list[dict]) -> str:
 def apply(
     rows: StoreRows, ops: list[dict], skipped: list[str] | None = None, hashed: list[dict] | None = None
 ) -> StoreRows:
-    """The rows of ``rows`` with ``ops`` (normalized) applied in order; ``rows`` unchanged. Raises OpError for an
-    operation that names a node or edge the branch lacks by then, unless ``skipped`` is given: such an operation is
-    then left out and why goes in it. The content hash is that of ``rows`` and the operations, ``hashed`` in their
-    place when given (``ops_hash``), so a branch with no operation hashes as main."""
     if not ops:
         return rows
     graph = _Graph(rows)
@@ -314,8 +285,6 @@ def _edge_shown(row: tuple) -> dict:
 
 
 def diff(base: StoreRows, branch: StoreRows) -> dict:
-    """The structural difference of ``branch`` from ``base``: nodes and edges added, changed (before and after) and
-    removed, each by id, and their counts."""
     nodes = _side({r[0]: r for r in base.nodes}, {r[0]: r for r in branch.nodes}, _node_shown)
     edges = _side({r[0]: r for r in base.edges}, {r[0]: r for r in branch.edges}, _edge_shown)
     counts = {
@@ -325,8 +294,6 @@ def diff(base: StoreRows, branch: StoreRows) -> dict:
 
 
 def visible(rows: StoreRows, reader: frozenset[str], ceiling: tuple[int, int] | None) -> set[str]:
-    """The ids of the nodes and edges of ``rows`` a reader of audience ``reader`` reads at most ``ceiling`` (level,
-    location): none for a None ceiling, a reader without a grant."""
     labels = _labels(rows)
     return {key for key, label in labels.items() if _reads(label, reader, ceiling)}
 
@@ -338,14 +305,10 @@ def _labels(rows: StoreRows) -> dict[str, tuple]:
 
 
 def _reads(label: tuple, reader: frozenset[str], ceiling: tuple[int, int] | None) -> bool:
-    """Whether a reader reads a row by its own label (``Visibility.reads``). A row with guards is read by its label, its
-    first guard, not by any of them: a diff shows a row's own props and a write keeps its own label, both of that first
-    guard, so a reader of a later guard alone neither sees nor changes it here."""
     return Visibility.reads(label, reader, ceiling)
 
 
 def changed_ids(before: StoreRows, after: StoreRows) -> set[str]:
-    """The ids of the nodes and edges ``after`` adds, changes or removes from ``before``."""
     old = {r[0]: r for r in (*before.nodes, *before.edges)}
     new = {r[0]: r for r in (*after.nodes, *after.edges)}
     return {key for key in old.keys() | new.keys() if old.get(key) != new.get(key)}
@@ -354,9 +317,6 @@ def changed_ids(before: StoreRows, after: StoreRows) -> set[str]:
 def write_refusal(
     main: StoreRows, rows: StoreRows, ids, reader: frozenset[str], ceiling: tuple[int, int] | None
 ) -> str | None:
-    """Why a writer of audience ``reader`` and grant ``ceiling`` may not make ``rows`` from ``main`` for these
-    node and edge ids, None when it may: it changes a row it does not read, leaves one above its grant, or lowers a
-    row's label (level, location or audience); a branch may raise a label, never lower it."""
     before, after = _labels(main), _labels(rows)
     for key in sorted(set(ids)):
         old, new = before.get(key), after.get(key)
@@ -370,7 +330,6 @@ def write_refusal(
 
 
 def _label_join(a: tuple, b: tuple) -> tuple:
-    """The label of a row that holds what rows of labels ``a`` and ``b`` held: the higher of each part."""
     integrity = "U" if "U" in (a[2], b[2]) else a[2]
     return (max(a[0], b[0]), max(a[1], b[1]), integrity, audience_join(frozenset(a[3]), frozenset(b[3])))
 
@@ -380,7 +339,6 @@ def _lowered(old: tuple, new: tuple) -> bool:
 
 
 def shown_diff(found: dict, seen: set[str]) -> dict:
-    """``found`` (``diff``) without the nodes and edges whose id is not in ``seen``, its counts made again."""
     nodes, edges = (
         {side: [x for x in items if _id(x) in seen] for side, items in found[k].items()} for k in ("nodes", "edges")
     )
@@ -393,7 +351,6 @@ def _id(entry: dict) -> str:
 
 
 def rows_of(rows: StoreRows, node_ids, edge_ids) -> dict[str, tuple | None]:
-    """The rows of ``rows`` of these node and edge ids, None for one it lacks: what a merge compares."""
     nodes = {r[0]: r for r in rows.nodes}
     edges = {r[0]: r for r in rows.edges}
     out: dict[str, tuple | None] = {nid: nodes.get(nid) for nid in node_ids}

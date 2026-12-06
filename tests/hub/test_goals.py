@@ -1,14 +1,3 @@
-"""The goals of a project (``evo_agents.hub.goals``, ``evo_agents.hub.server.goals`` and ``evo_agents.hub.cli.goal``),
-as criterion a2 of plan loop-engine names it: a goal has a statement, a key of the project's signals as its metric with
-a target, a deadline, the canvas it drives, an owner and a status, and no budget; an admin of the project writes it
-whole as its next revision, every revision is kept and audited; ``evo-agents hub goal list|show|set|close``. The
-Curator reads the goals of the project, and a goal of an older charter (``{id, what}``) becomes a goal without a
-metric when the goals are read, its id kept as the alias. Proposals of a goal by @builder are in
-``tests.hub.test_builder``.
-
-The model and the command line's parsing run without Postgres; everything that needs the hub skips without
-EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import re
@@ -28,9 +17,6 @@ from tests.hub.test_secrets_cli import run_cli
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 METRIC = {"key": "search.zero_rate", "aggregate": "p50", "window_days": 30, "comparator": "<=", "target": 0.05}
-
-
-# The model
 
 
 def test_goal_codes_are_never_aliases_and_a_goal_reads_with_its_metric():
@@ -59,7 +45,7 @@ def test_goal_codes_are_never_aliases_and_a_goal_reads_with_its_metric():
         "drives canvas northwind",
     }
     assert goals.changed({"rank": 1, "metric": None}, {"rank": 2, "status": "active"}) == ["rank", "status"]
-    assert not [name for name in goals.FIELDS if "budget" in name]  # a goal has no budget (checkpoint of step 1)
+    assert not [name for name in goals.FIELDS if "budget" in name]
 
 
 def test_goal_commands_are_in_the_contract():
@@ -91,8 +77,6 @@ def test_goal_set_names_a_metric_it_cannot_make_before_asking_the_hub(monkeypatc
     assert result.code == 2 and "--no-deadline, --no-canvas and --no-problem each go without" in result.err
 
 
-# On the hub
-
 if pg.DSN:
     from sqlalchemy import func, insert, select
 
@@ -105,7 +89,6 @@ if pg.DSN:
 
 
 def _signal_keys(client, headers) -> None:
-    """The registry of the project: a key of kind number, one of kind feedback, and one archived."""
     for name, kind in (("search.zero_rate", "number"), ("support.tickets", "feedback"), ("search.old_rate", "number")):
         made = client.post(f"/v1/projects/{PROJECT}/signal-keys", json={"name": name, "kind": kind}, headers=headers)
         assert made.status_code == 201, made.text
@@ -145,14 +128,12 @@ def test_goals_are_written_by_an_admin_as_revisions_kept_audited_and_listed_by_r
     _signal_keys(hub.client, hub.headers["owner"])
     _canvas(hub_db, "northwind")
     assert _get(hub, "reader") == []
-    # a writer, a reader and the hub admin without a grant write nothing; the hub admin reads nothing
     first_body = {"statement": "  Fewer searches find nothing ", "metric": METRIC, "deadline": "2026-12-31"}
     first_body |= {"canvas": "northwind", "note": " zero   results first "}
     assert "needs the admin role on it; alice holds writer" in _put(hub, "alice", "G-1", first_body).json()["message"]
     assert _put(hub, "reader", "G-1", first_body).status_code == 403
     refused = hub.client.get(f"/v1/projects/{PROJECT}/goals", headers=hub.headers["admin"])
     assert refused.status_code == 403 and "needs a grant on it" in refused.json()["message"]
-    # the first goal, ranked first and owned by its writer; the same goal again writes nothing
     first = _written(_put(hub, "owner", "G-1", first_body))
     assert (first["code"], first["number"], first["alias"], first["revision"], first["changed"]) == (
         "G-1",
@@ -177,7 +158,6 @@ def test_goals_are_written_by_an_admin_as_revisions_kept_audited_and_listed_by_r
     )
     again = _written(_put(hub, "owner", "G-1", first_body))
     assert (again["revision"], again["changed"]) == (1, False)
-    # a new goal takes the next code, never an alias
     skipped = _put(hub, "owner", "G-3", {"statement": "Answer every ticket in a day"})
     assert skipped.status_code == 422
     assert skipped.json()["message"] == f"the next goal of project {PROJECT} is G-2, not G-3; nothing changed"
@@ -186,7 +166,6 @@ def test_goals_are_written_by_an_admin_as_revisions_kept_audited_and_listed_by_r
     assert alias.json()["message"] == f"project {PROJECT} has no goal tickets; a new goal takes the code G-2"
     second = _written(_put(hub, "owner", "G-2", {"statement": "Answer every ticket in a day", "owner": "alice"}))
     assert (second["rank"], second["owner"], second["metric"], second["deadline"]) == (2, "alice", None, None)
-    # the next revision of the first goal, while it is at revision 1 alone
     later = {**first_body, "metric": None, "rank": 3, "status": "paused"}
     stale = _put(hub, "owner", "G-1", {**later, "if_revision": 0})
     assert stale.status_code == 409
@@ -194,7 +173,6 @@ def test_goals_are_written_by_an_admin_as_revisions_kept_audited_and_listed_by_r
     paused = _written(_put(hub, "owner", "G-1", {**later, "if_revision": 1}))
     assert (paused["revision"], paused["status"], paused["rank"], paused["metric"]) == (2, "paused", 3, None)
     assert paused["owner"] == "owner", "the owner is kept when the body leaves it out"
-    # every revision kept and read back
     revisions = _get(hub, "reader", "/G-1/revisions")
     assert [(item["revision"], item["status"], item["changed"]) for item in revisions] == [
         (2, "paused", ["metric", "rank", "status"]),
@@ -203,15 +181,13 @@ def test_goals_are_written_by_an_admin_as_revisions_kept_audited_and_listed_by_r
     assert _get(hub, "reader", "/G-1?revision=1")["metric"] == {**METRIC, "tenant": None}
     missing = hub.client.get(f"/v1/projects/{PROJECT}/goals/G-1?revision=9", headers=hub.headers["reader"])
     assert missing.status_code == 404 and missing.json()["message"] == f"project {PROJECT} has no goal G-1 revision 9"
-    assert [goal["code"] for goal in _get(hub, "reader")] == ["G-2", "G-1"]  # by rank
+    assert [goal["code"] for goal in _get(hub, "reader")] == ["G-2", "G-1"]
     assert [goal["code"] for goal in _get(hub, "reader", "?status=paused")] == ["G-1"]
-    # closing is a revision too, once
     closed = _written(_close(hub, "owner", "G-2", {"reason": "achieved", "note": "a day, every day"}))
     assert (closed["revision"], closed["status"], closed["close_reason"]) == (2, "closed", "achieved")
     twice = _close(hub, "owner", "G-2", {"reason": "dropped"})
     assert twice.status_code == 409 and "is closed already (achieved)" in twice.json()["message"]
     assert _close(hub, "alice", "G-1", {"reason": "dropped"}).status_code == 403
-    # each revision audited, by its fields and never a value
     assert audit_rows(hub_db, "goal") == [
         (
             "goal.set",
@@ -253,16 +229,15 @@ def test_goal_writes_name_each_problem_of_their_metric_canvas_and_owner(hub, hub
         assert response.status_code == 422 and said in response.json()["message"], response.text
     for shape in (
         {"statement": "   "},
-        {"statement": "x", "status": "closed"},  # a closed goal names its reason
-        {"statement": "x", "close_reason": "achieved"},  # and only a closed one does
-        {"statement": "x", "budget_usd": 50},  # a goal has no budget
+        {"statement": "x", "status": "closed"},
+        {"statement": "x", "close_reason": "achieved"},
+        {"statement": "x", "budget_usd": 50},
         {"statement": "x", "metric": {**METRIC, "aggregate": "max"}},
         {"statement": "x", "metric": {**METRIC, "window_days": 91}},
         {"statement": "x" * 2001},
     ):
         assert _put(hub, "owner", "G-1", shape).status_code == 422, shape
     assert _get(hub, "reader") == []
-    # a key or a canvas archived since a revision named it may stay
     kept = _written(_put(hub, "owner", "G-1", {"statement": "x", "metric": {**METRIC, "key": "search.old_rate"}}))
     archived = hub.client.post(
         f"/v1/projects/{PROJECT}/signal-keys/search.old_rate/archive", headers=hub.headers["owner"]
@@ -278,7 +253,6 @@ def test_goal_writes_name_each_problem_of_their_metric_canvas_and_owner(hub, hub
 def test_curator_charter_goals_become_goals_once_and_the_review_prompt_lists_the_active_goals(review, hub_db):
     client, headers = review.client, review.headers
     goals_path = f"/v1/projects/{PROJECT}/goals"
-    # the charter's goal night-shift becomes G-1 when the goals are read, once
     listed = client.get(goals_path, headers=headers["reader"]).json()
     assert [(g["code"], g["alias"], g["metric"], g["rank"], g["owner"], g["created_by"]) for g in listed] == [
         ("G-1", "night-shift", None, 1, OWNER, OWNER)
@@ -289,19 +263,18 @@ def test_curator_charter_goals_become_goals_once_and_the_review_prompt_lists_the
     a = tables.audit
     made = live.sql(hub_db, select(a.c.actor_id, a.c.target).where(a.c.action == "goal.set"))
     assert made == [(None, f"{PROJECT}/goal G-1 revision=1 fields=statement,rank,owner,status charter=1")]
-    # its alias names it; a goal by hand goes first, and a later charter's new goal comes after the others
     by_alias = client.get(f"{goals_path}/night-shift", headers=headers["reader"]).json()
     assert (by_alias["code"], by_alias["revision"]) == ("G-1", 1)
     first = {"statement": "Answer every decision from a phone", "rank": 1, "deadline": "2026-11-30"}
     response = client.put(f"{goals_path}/G-2", json=first, headers=headers["owner"])
     assert response.status_code == 200, response.text
     charter_goals = [
-        {"id": "night-shift", "what": "Run every approved plan at night."},  # a goal already: the charter's text stays
+        {"id": "night-shift", "what": "Run every approved plan at night."},
         {"id": "brief", "what": "A brief each morning."},
     ]
     written(client, headers["owner"], charter_body(goals=charter_goals, night_plans=[], max_decisions_per_day=1))
     paused = {"statement": "Keep the old dashboard", "status": "paused", "if_revision": 0}
-    taken = client.put(f"{goals_path}/G-3", json=paused, headers=headers["owner"])  # a write makes none of the charter
+    taken = client.put(f"{goals_path}/G-3", json=paused, headers=headers["owner"])
     assert taken.status_code == 200 and taken.json()["revision"] == 1, taken.text
     listed = client.get(goals_path, headers=headers["reader"]).json()
     assert [(g["code"], g["alias"], g["rank"], g["status"]) for g in listed] == [
@@ -312,7 +285,6 @@ def test_curator_charter_goals_become_goals_once_and_the_review_prompt_lists_the
     ]
     assert listed[3]["note"] == "made from goal brief of the Curator's charter, revision 2"
     assert listed[0]["statement"] == "Run the plans the owner approved while the owner sleeps."
-    # the review run's prompt lists the active goals by rank, from the goals
     assert collected(client, NIGHT)["review"] == 1
     prompt = claim(client, review.worker)["prompt"]
     assert (
@@ -387,8 +359,6 @@ def test_goals_from_the_command_line(hub_db, tmp_path, github, monkeypatch, caps
         assert_json_keys("hub goal close", as_json(goal("owner", "close", "G-2", "--reason", "dropped", "--json")))
 
 
-# The problem a goal answers (plan problem-oriented-hub, criterion a2)
-
 PROBLEM = {
     "statement": "Searches find nothing",
     "who": "shoppers of lumen",
@@ -410,7 +380,6 @@ def test_a_goal_answers_one_problem_of_its_project_that_is_not_dropped_and_one_w
     _problem(hub, "P-1")
     _problem(hub, "P-2", statement="Tickets wait a week")
     _problem(hub, "P-3", statement="Old search", status="dropped", close_reason="the old search is gone")
-    # a goal without a problem reads and writes as before: its problem is null
     plain = _written(_put(hub, "owner", "G-1", {"statement": "Fewer searches find nothing"}))
     assert plain["problem"] is None and _get(hub, "reader", "/G-1")["problem"] is None
     for ref, said in (
@@ -419,9 +388,8 @@ def test_a_goal_answers_one_problem_of_its_project_that_is_not_dropped_and_one_w
     ):
         refused = _put(hub, "owner", "G-1", {"statement": "Fewer searches find nothing", "problem": ref})
         assert refused.status_code == 422 and said in refused.json()["message"], refused.text
-    assert _put(hub, "owner", "G-1", {"statement": "x", "problem": "G-1"}).status_code == 422  # a problem's code
-    assert _put(hub, "owner", "G-1", {"statement": "x", "problem": ["P-1", "P-2"]}).status_code == 422  # one, at most
-    # it names one, changes it, and clears it; each a revision whose changed fields name problem
+    assert _put(hub, "owner", "G-1", {"statement": "x", "problem": "G-1"}).status_code == 422
+    assert _put(hub, "owner", "G-1", {"statement": "x", "problem": ["P-1", "P-2"]}).status_code == 422
     named = _written(_put(hub, "owner", "G-1", {"statement": "Fewer searches find nothing", "problem": "P-1"}))
     assert (named["revision"], named["problem"]) == (2, "P-1")
     moved = _written(_put(hub, "owner", "G-1", {"statement": "Fewer searches find nothing", "problem": "P-2"}))
@@ -430,7 +398,6 @@ def test_a_goal_answers_one_problem_of_its_project_that_is_not_dropped_and_one_w
         (3, ["problem"]),
         (2, ["problem"]),
     ]
-    # a problem dropped since the goal named it may stay named: the goal is written and closed as before
     closed = hub.client.post(
         f"/v1/projects/{PROJECT}/problems/P-2/close",
         json={"status": "dropped", "reason": "tickets go to lumen's own desk"},
@@ -441,7 +408,7 @@ def test_a_goal_answers_one_problem_of_its_project_that_is_not_dropped_and_one_w
     assert (kept["revision"], kept["problem"]) == (4, "P-2")
     done = _written(_close(hub, "owner", "G-1", {"reason": "achieved"}))
     assert (done["status"], done["problem"]) == ("closed", "P-2")
-    assert _put(hub, "owner", "G-2", {"statement": "y", "problem": "P-2"}).status_code == 422  # a new one may not
+    assert _put(hub, "owner", "G-2", {"statement": "y", "problem": "P-2"}).status_code == 422
     assert audit_rows(hub_db, "goal")[1][1] == f"{PROJECT}/goal G-1 revision=2 fields=problem"
 
 
@@ -482,8 +449,6 @@ def test_goal_set_problem_and_no_problem_from_the_command_line(hub_db, tmp_path,
         assert_json_keys("hub goal list", as_json(goal("reader", "list", "--json")))
 
 
-# The opportunity a goal answers (plan opportunity-intake, criterion a5)
-
 OPPORTUNITY = {
     "statement": "Sell the shelf scanner to the depot",
     "beneficiary": "the depot's night shift",
@@ -510,7 +475,6 @@ def test_a_goal_answers_a_problem_or_an_opportunity_never_both_and_a_goal_of_a_p
         headers=hub.headers["alice"],
     )
     assert closed.status_code == 200, closed.text
-    # a goal of a problem keeps its behaviour: the opportunity is null
     of_problem = _written(_put(hub, "owner", "G-1", {"statement": "Fewer searches find nothing", "problem": "P-1"}))
     assert (of_problem["problem"], of_problem["opportunity"]) == ("P-1", None)
     for body, said in (
@@ -520,16 +484,12 @@ def test_a_goal_answers_a_problem_or_an_opportunity_never_both_and_a_goal_of_a_p
     ):
         refused = _put(hub, "owner", "G-2", {"statement": "Sell the scanner", **body})
         assert refused.status_code == 422 and said in refused.json()["message"], refused.text
-    assert (
-        _put(hub, "owner", "G-2", {"statement": "x", "opportunity": "P-1"}).status_code == 422
-    )  # an opportunity's code
-    # a goal answers an opportunity; moving it from the problem takes the problem away in the same revision
+    assert _put(hub, "owner", "G-2", {"statement": "x", "opportunity": "P-1"}).status_code == 422
     named = _written(_put(hub, "owner", "G-1", {"statement": "Fewer searches find nothing", "opportunity": "O-1"}))
     assert (named["revision"], named["problem"], named["opportunity"]) == (2, None, "O-1")
     assert _get(hub, "reader", "/G-1")["opportunity"] == "O-1"
     newest = _get(hub, "reader", "/G-1/revisions")[0]
     assert (newest["revision"], newest["changed"]) == (2, ["problem", "opportunity"])
-    # the opportunity dropped since may stay; closing the goal keeps it
     hub.client.post(
         f"/v1/projects/{PROJECT}/opportunities/O-1/close",
         json={"status": "dropped", "reason": "the depot left"},

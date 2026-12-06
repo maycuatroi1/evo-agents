@@ -8,12 +8,6 @@ import { spanParts, type WaitSubject } from "@/lib/waits";
 
 import { StatusPill } from "./status-badge";
 
-/**
- * What a run waits for as a neutral pill (web/DESIGN.md, The wait panel): "Waiting on deploy 6/10", "Waiting on
- * northwind-launch step 8", "Waiting on @ea-researcher", "Waiting until 09:00". A wait asks nobody anything, so the pill
- * is never `attention`: a person is not needed. The run's header, its banner, Home's In flight and the Inbox's group of
- * waits show it.
- */
 export function WaitPill({ subject, size, className, ...props }: { subject: WaitSubject; size?: "default" | "lg"; className?: string } & Omit<ComponentProps<"span">, "children">) {
   const label = useWaitLabel()(subject);
   return (
@@ -30,7 +24,6 @@ export function WaitPill({ subject, size, className, ...props }: { subject: Wait
   );
 }
 
-/** The words of a wait's pill, for a subject (`waitSubject`). */
 export function useWaitLabel() {
   const t = useTranslations("wait.pill");
   const format = useFormatter();
@@ -56,10 +49,6 @@ export function useWaitLabel() {
   };
 }
 
-/**
- * A span of time in the wait's words: "45s", "4m 12s", "1 h 29 min". The seconds show under an hour, where a build's
- * time moves by them.
- */
 export function useWaitSpan() {
   const t = useTranslations("wait.span");
   return (spanMs: number): string => {

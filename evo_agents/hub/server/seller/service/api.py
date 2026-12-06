@@ -1,23 +1,4 @@
-"""The seller's API for buying hubs (plan plugin-market, criterion a7), public under ``/v1/seller-api``
-(``security.SELLER_PREFIX``): another hub calls it with no account here, so each route checks itself that the feature
-seller is on (404 otherwise) and that the hub can sell (503 without EVO_HUB_SELLER_ID and EVO_HUB_SELLER_KEY).
-``evo_agents.hub.seller_client`` is its client.
-
-- GET /v1/seller-api/info: the seller's id and key, and the plugins it lists with their price;
-- POST /v1/seller-api/orders: a buying hub orders a listed plugin for a number of months, naming its stable id
-  (``hub_`` and 32 hex digits), its address and a contact. The answer is the order's number, ``ORD-YYYY-NNNN``, its
-  secret, which this hub keeps only the SHA-256 of, the total, and how to pay it (``evo_agents.hub.payments``). The
-  address an order came from (``codes.client_address``), not the hub id it names, has at most MAX_OPEN_PER_BUYER
-  orders open, and the seller MAX_OPEN in all, counted before and again under the order lock; an order left open
-  ``ORDER_TTL`` (``evo_agents.hub.server.seller.models.seller``) is cancelled;
-- GET /v1/seller-api/orders/{number}: with the secret in X-Evo-Order-Secret, the order's state and, once a seller admin
-  marked it paid, its licence;
-- GET /v1/seller-api/bundles/{plugin}[/{version}]: with ``Authorization: License <token>`` and the hub's id in
-  X-Evo-Hub-Id, the signed bundle, in base64 with its signature, for a licence this seller signed, of that exact hub
-  and plugin, of a paid order, that covers today or ended less than GRACE_DAYS ago.
-
-Every refusal says why without naming a secret, and the seller logs no secret or token.
-"""
+"""The seller's public API for buying hubs, under /v1/seller-api."""
 
 from __future__ import annotations
 
@@ -61,7 +42,6 @@ log = logging.getLogger(__name__)
 
 
 async def check_selling(request: Request, conn: AsyncConnection) -> None:
-    """404 while the feature seller is off, 503 while the hub cannot sell."""
     instance, _ = await hub_settings.feature_values(conn)
     if not features.enabled(features.BY_ID["seller"], instance):
         raise NotFound("this hub sells no plugins")
@@ -74,7 +54,6 @@ def _newest(versions: list[str]) -> str | None:
 
 
 async def info(request: Request) -> SellerApiInfo:
-    """The seller's id and key, and what it sells with its newest version."""
     async with request.app.state.engine.begin() as conn:
         await check_selling(request, conn)
         rows, versions = await repository.listed(conn)
@@ -97,7 +76,6 @@ async def info(request: Request) -> SellerApiInfo:
 
 
 async def _room(conn: AsyncConnection, address: str) -> None:
-    """429 when ``address`` or the seller has as many orders open as it may."""
     from_address, in_all = await repository.open_counts(conn, address)
     if from_address >= MAX_OPEN_PER_BUYER:
         raise HTTPException(
@@ -108,7 +86,6 @@ async def _room(conn: AsyncConnection, address: str) -> None:
 
 
 async def place_order(request: Request, body: OrderIn) -> OrderPlaced:
-    """Place order ``body`` of a listed plugin from the request's address; its secret is shown once."""
     config = request.app.state.config
     address = client_address(request)
     async with request.app.state.engine.begin() as conn:
@@ -157,7 +134,6 @@ async def place_order(request: Request, body: OrderIn) -> OrderPlaced:
 
 
 async def order_state(request: Request, number: str, secret: str) -> OrderState:
-    """Order ``number``, read with its secret, and its licence once paid; 404 for a wrong secret too."""
     async with request.app.state.engine.begin() as conn:
         await check_selling(request, conn)
         await expire_orders(conn)
@@ -197,7 +173,6 @@ def _licence(request: Request, authorization: str | None, hub: str, plugin: str)
 
 
 async def bundle(request: Request, plugin: str, version: str | None, authorization: str | None, hub: str):
-    """Version ``version`` of ``plugin`` (its newest when None), for a licence of hub ``hub`` that covers today."""
     async with request.app.state.engine.begin() as conn:
         await check_selling(request, conn)
         granted = _licence(request, authorization, hub, plugin)

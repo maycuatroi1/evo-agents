@@ -1,53 +1,4 @@
-"""A Claude Code config dir of its own for the agent of a run under an agent profile that is not its project's default
-(the claim's ``own_home``, which the hub sends only to a daemon of feature ``runs.AGENT_HOME``), and of a run whose
-model goes through the hub's gateway route (``runtimes.gateway``), whose dir holds no login at all.
-
-Such an agent runs with CLAUDE_CONFIG_DIR set to CONFIG_DIR of the run's directory, so the session loads none of the
-owner's user-level settings, hooks, plugins, skills, agents, CLAUDE.md or memory; what the hub delivers (the skills
-under ``.claude/skills`` of the run's directory, the agent packs) and what the profile sets (tools, skills,
-allowedMcpServers, availableModels, its PreToolUse hook) go to the session as before. The dir lives in the run's
-directory, so it follows the session wherever the run's directory goes: a resumed session, another account, a chat
-continuation run or a parked run that adopts the directory, the terminal UI of an interactive run or a takeover. It is
-under ``runs.RESULT_DIR``, which never goes in a commit (``gitops.RUN_COMMIT_EXCLUDES``), and holds a ``.gitignore``
-that ignores all of it, even when the run's directory is a step run's worktree.
-
-``prepare`` writes it before each agent starts:
-
-- ``.claude.json``: onboarding done, and the hub's MCP server (``hub_tools.home_server``) under ``mcpServers`` when the
-  run's profile allows it, so headless and terminal UI sessions both get it;
-- the login, in this order: the lease's CLAUDE_CODE_OAUTH_TOKEN, which needs nothing in the dir; else a copy of the
-  owner's (the credentials file of the owner's config dir, CLAUDE_CONFIG_DIR of the daemon's environment or
-  ~/.claude, or the macOS keychain item), mode 0600, written again at each agent start so it carries the owner's
-  latest access token. The copy leaves out the refresh token: the owner's is single-use, and a refresh in the run's
-  dir would spend it and leave the owner signed out. With neither, there is no login and the run fails before the
-  agent starts, with cause credentials (``REFUSAL``).
-- before that copy, the owner's login refreshed first (owner decision #337, refresh_first) when it is the credentials
-  file and its access token expires within REFRESH_BEFORE or has expired (``refresh_owner``): the daemon refreshes it
-  itself, once, under a file lock its runs share (``REFRESH_LOCK`` in the worker's home), as Claude Code does
-  (Claude Code 2.1.295: a POST of grant_type refresh_token, the stored refresh token, CLIENT_ID and the stored scopes
-  to TOKEN_URL), and writes the new tokens back to the owner's credentials file, whole or not at all, keeping its
-  mode, so the owner's own Claude Code goes on with them. A run waiting on the lock reads the file again and finds it
-  fresh. A refresh that fails fails the run before the agent starts, with cause credentials (``RefreshFailed``),
-  unless another process (the owner's Claude Code) made the file fresh meanwhile. A login of the keychain item is
-  copied as it is: the daemon writes no keychain item. No token value is ever logged.
-- for a run of an agent in pool mode (the claim's ``account_pool``), the lease's token alone: no copy of the owner's
-  login, no refresh of it, and no login of this machine (``POOL_REFUSAL`` when none was leased);
-- for such a run of its project's default agent (the claim's ``owner_setup``), a link to each entry of OWNER_SETUP the
-  owner's config dir has (``link_owner_setup``): the agent keeps the owner's ``CLAUDE.md``, settings, skills, agents,
-  commands and plugins, as a run of the default agent did before pool mode, and its login alone is the lease's. Without
-  them its plan runs had no execute-plan skill nor plan-step agent and its triage threads no triaging-failed-runs
-  (runs #1490 and #1526 of evo-agents against #1426). Plugins add skills, agents and hooks; their MCP servers stay out
-  under ``--strict-mcp-config`` (Claude Code 2.1.295), so the hub's server is not offered twice;
-- ``gh-config``, an empty dir beside the config dir: the agent's GH_CONFIG_DIR (``gh_dir``), so ``gh`` in the run
-  sees none of the owner's logins (``~/.config/gh``) and speaks with GH_TOKEN of the run's leases alone.
-
-Claude Code, headless and in the terminal UI, gets the MCP servers the daemon names on its command line alone
-(``--strict-mcp-config``, ``mcp_config``): the hub's server, when the profile allows it, and those of the agent packs;
-never a project's ``.mcp.json`` in the run's directory or above it, nor one of the owner's.
-
-The agent of a run in a container of a plugin's environment keeps the container's home; one of another runtime
-(Codex, opencode) keeps the owner's home, which the run's log says once (``OWNER_HOME_NOTE``).
-"""
+"""A Claude Code config dir of its own for a run's agent, with its login (docs/workers.md)."""
 
 from __future__ import annotations
 
@@ -66,20 +17,17 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.infra import lock as file_lock
 
 RUNTIME = "claude-code"
-CONFIG_DIR = f"{runs.RESULT_DIR}/claude-config"  # in the run's directory
+CONFIG_DIR = f"{runs.RESULT_DIR}/claude-config"
 CREDENTIALS_FILE = ".credentials.json"
 GLOBAL_FILE = ".claude.json"
 KEYCHAIN_ITEM = "Claude Code-credentials"
 KEYCHAIN_TIMEOUT = 10.0
 SERVER = "evo-hub"
 OAUTH_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"
-GH_DIR = f"{runs.RESULT_DIR}/gh-config"  # the agent's GH_CONFIG_DIR, empty
+GH_DIR = f"{runs.RESULT_DIR}/gh-config"
 STRICT_MCP = "--strict-mcp-config"
 OAUTH_KEY = "claudeAiOauth"
-# The entries of the owner's config dir a pooled run of its project's default agent links (``link_owner_setup``): its
-# user-level setup, never the login (CREDENTIALS_FILE), the sessions, transcripts nor anything else Claude Code writes.
 OWNER_SETUP = ("CLAUDE.md", "settings.json", "skills", "agents", "commands", "plugins", "output-styles", "rules")
-# How Claude Code 2.1.295 refreshes its claude.ai login (its bundled config: TOKEN_URL, CLIENT_ID, the scopes it asks)
 TOKEN_URL = "https://platform.claude.com/v1/oauth/token"
 CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
 SCOPES = (
@@ -90,11 +38,9 @@ SCOPES = (
     "user:file_upload",
     "user:plugins",
 )
-REFRESH_BEFORE = 3600.0  # seconds: an owner's access token expiring within this is refreshed before it is copied
+REFRESH_BEFORE_SECONDS = 3600.0
 REFRESH_TIMEOUT = 30.0
-REFRESH_LOCK = (
-    "claude-refresh.lock"  # in the worker's home: the runs of the daemon refresh the owner's login one at a time
-)
+REFRESH_LOCK = "claude-refresh.lock"
 REFUSAL = (
     "a run under an agent profile that is not its project's default runs Claude Code with a config dir of its own, "
     f"and this machine has no login to give it: no {OAUTH_TOKEN} leased to the run, no {CREDENTIALS_FILE} in the "
@@ -114,13 +60,10 @@ OWNER_HOME_NOTE = (
 
 
 class RefreshFailed(RuntimeError):
-    """The owner's login expires within REFRESH_BEFORE and its refresh failed: the run fails with cause credentials."""
+    pass
 
 
 def wanted(spec: Mapping, runtime: str, gateway: bool = False) -> bool:
-    """Whether the agent of the run of claim ``spec`` on ``runtime`` gets a config dir of its own: a claude-code run
-    the claim says ``own_home`` of, or one through the gateway route (``gateway``), on this machine (not in a
-    container)."""
     return (
         (bool(spec.get("own_home")) or bool(spec.get("account_pool")) or gateway)
         and runtime == RUNTIME
@@ -129,19 +72,14 @@ def wanted(spec: Mapping, runtime: str, gateway: bool = False) -> bool:
 
 
 def pooled(spec: Mapping) -> bool:
-    """Whether the claim says the run is one of an agent in pool mode (``account_pool``): its login is the lease's alone,
-    never one stored on this machine nor a copy of the owner's."""
     return bool(spec.get("account_pool"))
 
 
 def keeps_owner_setup(spec: Mapping, runtime: str) -> bool:
-    """Whether the agent of the run of claim ``spec`` on ``runtime`` gets the owner's setup in its config dir of its own
-    (``link_owner_setup``): a pooled run (``pooled``) the claim says ``owner_setup`` of, its project's default agent's."""
     return pooled(spec) and bool(spec.get("owner_setup")) and wanted(spec, runtime)
 
 
 def keeps_owner_home(spec: Mapping, runtime: str) -> bool:
-    """Whether the run is one ``own_home`` names whose runtime keeps the owner's home (OWNER_HOME_NOTE)."""
     return bool(spec.get("own_home")) and runtime != RUNTIME and not spec.get("environment")
 
 
@@ -154,21 +92,16 @@ def gh_dir(worktree: Path | str) -> Path:
 
 
 def isolated(run: Mapping, runtime: str, env: Mapping[str, str], worktree: Path | str) -> bool:
-    """Whether the agent of claim ``run`` on ``runtime`` with ``env`` runs in a config dir of its own (``wanted``, the
-    daemon's alone sets CLAUDE_CONFIG_DIR to that dir), so it gets the MCP servers the daemon names alone
-    (``mcp_config``)."""
     configured = env.get("CLAUDE_CONFIG_DIR") or ""
     return wanted(run, runtime, True) and bool(configured) and Path(configured) == config_dir(worktree)
 
 
 def mcp_config(servers: Mapping[str, dict]) -> list[str]:
-    """The arguments of a ``claude`` command that give the session ``servers`` and no other MCP server."""
     given = ["--mcp-config", json.dumps({"mcpServers": dict(servers)})] if servers else []
     return [*given, STRICT_MCP]
 
 
 def owner_dir(env: Mapping[str, str]) -> Path:
-    """The owner's Claude Code config dir: CLAUDE_CONFIG_DIR of ``env``, else ~/.claude."""
     configured = env.get("CLAUDE_CONFIG_DIR") or ""
     if os.path.isabs(configured):
         return Path(configured)
@@ -176,7 +109,6 @@ def owner_dir(env: Mapping[str, str]) -> Path:
 
 
 def keychain_secret() -> str | None:
-    """The secret of the macOS keychain item of Claude Code's login; None elsewhere, or when there is none."""
     if platform.system() != "Darwin":
         return None
     user = os.environ.get("USER") or ""
@@ -190,8 +122,6 @@ def keychain_secret() -> str | None:
 
 
 def owner_login(env: Mapping[str, str], keychain: Callable[[], str | None] | None = None) -> tuple[str, str] | None:
-    """The owner's Claude Code login and where it was read: the credentials file of ``owner_dir``, else the keychain
-    item (``keychain`` reads it; tests hand their own); None when there is neither."""
     path = owner_dir(env) / CREDENTIALS_FILE
     try:
         return path.read_text(encoding="utf-8"), str(path)
@@ -202,7 +132,6 @@ def owner_login(env: Mapping[str, str], keychain: Callable[[], str | None] | Non
 
 
 def without_refresh(credentials: str) -> str:
-    """``credentials`` with ``claudeAiOauth.refreshToken`` left out (see the module)."""
     try:
         data = json.loads(credentials)
     except ValueError:
@@ -215,7 +144,6 @@ def without_refresh(credentials: str) -> str:
 
 
 def _expires_at(credentials: str) -> float | None:
-    """When the access token of ``credentials`` expires, in seconds since the epoch; None when it does not say."""
     try:
         oauth = json.loads(credentials).get(OAUTH_KEY)
     except (ValueError, AttributeError):
@@ -225,14 +153,11 @@ def _expires_at(credentials: str) -> float | None:
 
 
 def expiring(credentials: str, now: float | None = None) -> bool:
-    """Whether the access token of ``credentials`` expires within REFRESH_BEFORE, or has expired."""
     expires = _expires_at(credentials)
-    return expires is not None and expires - (time.time() if now is None else now) < REFRESH_BEFORE
+    return expires is not None and expires - (time.time() if now is None else now) < REFRESH_BEFORE_SECONDS
 
 
 def post_token(body: dict) -> dict:
-    """POST ``body`` to TOKEN_URL as Claude Code does; the JSON it answers. RefreshFailed naming the HTTP status and
-    the OAuth error code, never a token, when it fails."""
     request = urllib.request.Request(
         TOKEN_URL,
         data=json.dumps(body).encode(),
@@ -254,7 +179,6 @@ def post_token(body: dict) -> dict:
 
 
 def _refreshed(credentials: str, answer: Mapping, now: float) -> str:
-    """``credentials`` with the tokens of ``answer``, the token endpoint's, in place of its own."""
     data = json.loads(credentials)
     oauth = data[OAUTH_KEY]
     token, lifetime = answer.get("access_token"), answer.get("expires_in")
@@ -272,7 +196,6 @@ def _refreshed(credentials: str, answer: Mapping, now: float) -> str:
 
 
 def _write_keeping_mode(path: Path, text: str) -> None:
-    """Write ``text`` over ``path``, whole or not at all, with the mode ``path`` has."""
     mode = path.stat().st_mode & 0o777
     part = path.with_name(path.name + ".evo-part")
     fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
@@ -289,9 +212,6 @@ def _write_keeping_mode(path: Path, text: str) -> None:
 
 
 class _Lock:
-    """An exclusive flock of ``path``, which the runs of a daemon (threads of one process, each its own open file)
-    take one at a time."""
-
     def __init__(self, path: Path | None):
         self.path, self.fd = path, None
 
@@ -311,15 +231,12 @@ class _Lock:
 def refresh_owner(
     env: Mapping[str, str], lock: Path | None, post: Callable[[dict], dict] | None = None, now: float | None = None
 ) -> bool:
-    """Refresh the owner's login in the credentials file of ``owner_dir`` when its access token expires within
-    REFRESH_BEFORE (see the module), under the lock of file ``lock``; whether it did. RefreshFailed when it should and
-    could not, and the file is not fresh by now either. ``post`` sends the request (tests hand their own)."""
     path = owner_dir(env) / CREDENTIALS_FILE
     with _Lock(lock):
         try:
             credentials = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
-            return False  # no file: the keychain item, or no login, as before
+            return False
         if not expiring(credentials, now):
             return False
         try:
@@ -352,7 +269,6 @@ def refresh_owner(
 
 
 def _write_private(path: Path, text: str) -> None:
-    """Write ``text`` to ``path`` with mode 0600, whole or not at all."""
     part = path.with_name(path.name + ".part")
     fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -362,9 +278,6 @@ def _write_private(path: Path, text: str) -> None:
 
 
 def link_owner_setup(directory: Path, owner_env: Mapping[str, str], keep: bool = True) -> list[str]:
-    """Link each entry of OWNER_SETUP that the owner's config dir (``owner_dir``) has into ``directory``, in place of
-    what is there; the names linked. With ``keep`` false, take out the links an earlier start made instead, so an agent
-    that gets no owner's setup never keeps one."""
     owner = owner_dir(owner_env)
     if owner.resolve() == directory.resolve():
         return []
@@ -376,7 +289,7 @@ def link_owner_setup(directory: Path, owner_env: Mapping[str, str], keep: bool =
         if not keep or not target.exists():
             continue
         if link.is_dir():
-            shutil.rmtree(link)  # one Claude Code wrote in the run's own dir before
+            shutil.rmtree(link)
         elif link.exists():
             link.unlink()
         link.symlink_to(target)
@@ -385,8 +298,6 @@ def link_owner_setup(directory: Path, owner_env: Mapping[str, str], keep: bool =
 
 
 def _global_config(directory: Path, server: dict | None) -> str:
-    """The ``.claude.json`` of the dir: what it holds already (the terminal UI writes it too), onboarding done, and
-    the hub's server under ``mcpServers``, or none when ``server`` is None."""
     try:
         data = json.loads((directory / GLOBAL_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -415,14 +326,6 @@ def prepare(
     pooled: bool = False,
     owner_setup: bool = False,
 ) -> str | None:
-    """Write the config dir ``directory`` for an agent that starts now (see the module): ``leased`` says a lease of
-    the run sets CLAUDE_CODE_OAUTH_TOKEN, ``gateway`` that the run goes through the gateway route, which gives the dir
-    no login (GATEWAY_LOGIN), ``owner_env`` is the daemon's environment, whose config dir has the owner's
-    login, refreshed first under the lock of file ``lock`` when it expires soon (``refresh_owner``). Where the
-    agent's login comes from; None when there is none (``REFUSAL``). OSError when the dir is not written,
-    RefreshFailed when the owner's login expires soon and was not refreshed. A ``pooled`` run (``pooled``) takes the
-    lease's login or none: it never copies nor refreshes the owner's. With ``owner_setup`` the dir links the owner's
-    setup (``link_owner_setup``), its login aside."""
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     (directory / ".gitignore").write_text("*\n", encoding="utf-8")
     _write_private(directory / GLOBAL_FILE, _global_config(directory, server))
@@ -450,11 +353,6 @@ def prepare(
 
 
 def carry_session(directory: Path, owner_env: Mapping[str, str], session_id: str) -> Path | None:
-    """Copy the transcript of session ``session_id`` from the owner's config dir into ``directory`` when only the
-    owner's has it: a session a run began before its runs had a config dir of their own (or with
-    ``keeps_owner_home``), which ``claude --resume`` in ``directory`` would not find ("No conversation found"). The
-    transcript ``projects/<cwd>/<id>.jsonl`` and its directory of subagent transcripts go to the same place under
-    ``directory``; the copy found there, or None when neither dir has the session."""
     name = f"{session_id}.jsonl"
     mine = directory / "projects"
     if mine.is_dir():
@@ -475,7 +373,6 @@ def carry_session(directory: Path, owner_env: Mapping[str, str], session_id: str
 
 
 def note(directory: Path, login: str, owner_setup: bool = False) -> str:
-    """What the run's log says once of the agent's config dir."""
     if owner_setup:
         return (
             f"Claude Code runs with a config dir of its own, {directory}, as the agent's account pool asks: it links "

@@ -1,9 +1,4 @@
-"""The default system of a project and the ops of a system (plan hub-steward, criteria a7 and a11; ``docs/hub.md``,
-Agent systems): what the routes of ``routes.ops`` read and change.
-
-Every member of the project reads; changing needs the admin role on it, and is audited as ``system.default``,
-``system.ops-pause`` or ``system.ops-resume``. Paused, the queue still gathers; a closed batch opens no thread.
-"""
+"""The default system of a project and the ops of a system."""
 
 from __future__ import annotations
 
@@ -63,17 +58,12 @@ async def _record(conn, user, access: ProjectAccess, action: str, held: system_s
     await Auditor.of(conn, user, access).record(action, f"{access.name} system={held.slug} revision={held.revision}")
 
 
-# The default system
-
-
 async def default_shown(conn: AsyncConnection, user: Principal, project: str) -> DefaultSystem:
-    """The project's default system, its ops and limits; ``slug`` null when it has none."""
     access = await reader(conn, user, project)
     return _default_out(access, await system_store.default_of(conn, access.project_id))
 
 
 async def set_default(engine: AsyncEngine, user: Principal, project: str, slug: str) -> DefaultSystem:
-    """Make system ``slug`` the project's default system, and no other."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         admin_only(access, "setting the default of")
@@ -85,17 +75,12 @@ async def set_default(engine: AsyncEngine, user: Principal, project: str, slug: 
         return _default_out(access, await system_store.default_of(conn, access.project_id))
 
 
-# The ops of a system
-
-
 async def ops_shown(conn: AsyncConnection, user: Principal, project: str, slug: str) -> SystemOps:
-    """The ops of a system: its spec's ops, its ops budget, its pause, and the batches of its queue by state."""
     access = await reader(conn, user, project)
     return await _ops_out(conn, access, await held_system(conn, access, slug))
 
 
 async def pause(engine: AsyncEngine, user: Principal, project: str, slug: str, reason: str | None) -> SystemOps:
-    """Pause the ops of a system for ``reason``, or resume them when it is None."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         admin_only(access, "pausing or resuming the ops of")
@@ -110,7 +95,6 @@ async def pause(engine: AsyncEngine, user: Principal, project: str, slug: str, r
 async def batches(
     conn: AsyncConnection, user: Principal, project: str, slug: str, state: str | None, limit: int
 ) -> list[OpsBatch]:
-    """The batches of the project's queue, the newest first; none for a system that is not the default."""
     access = await reader(conn, user, project)
     held = await held_system(conn, access, slug)
     if not held.is_default:

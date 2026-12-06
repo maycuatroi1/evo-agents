@@ -1,9 +1,5 @@
-"""The prompt a run hands its agent: a run of one step's (``build_prompt``), a plan run's (``build_plan_prompt``) and
-the prompt of a step's session in a plan run with a session per step (``build_step_session_prompt``). Each holds the
-rules the agent works by, the plan's goal and context, the step or the steps not done yet, and the evidence of the
-steps a step depends on, each part cut to its own budget and the whole to ``runs.MAX_PROMPT_BYTES``. Pure functions
-over JSON values, so the api and the worker daemon share them; the states of a run and the protocol they move by are
-``evo_agents.hub.runs.core``."""
+"""The prompt a run hands its agent: a step run's, a plan run's and a step session's, each part cut to its budget.
+Pure functions over JSON values, shared by the api and the worker daemon."""
 
 from __future__ import annotations
 
@@ -32,7 +28,6 @@ from evo_agents.hub.runs.core import (
     text_of,
 )
 
-# Said to the agent of a run of one step, a plan run, a step's session, a chat run and a review run.
 OUTPUTS_RULE = (
     "- To show the people who read this run a file you made (a screenshot, a video, a report), send it with "
     f"`{OUTPUT_COMMAND} FILE --caption TEXT` (several files at once if you like), or leave it in {OUTPUTS_DIR}/ "
@@ -46,17 +41,14 @@ CONTEXT_BYTES = 4 * 1024
 WHAT_BYTES = 10 * 1024
 VERIFY_BYTES = 3 * 1024
 NOTE_BYTES = 2 * 1024
-ACCEPTANCE_BYTES = 4 * 1024  # the criteria a step names, with the plan's words, and how to prove each
-EVIDENCE_BYTES = 1536  # the evidence of one step this one depends on
-DEPENDENCIES_BYTES = 5 * 1024  # all of it
-LIST_TITLE_BYTES = 120  # the title of a step in a plan run's list of steps
-LIST_DEPENDS_BYTES = 120  # and its depends_on
-STEP_LIST_BYTES = 12 * 1024  # the whole list; the steps past it are counted, and the plan file has them
-REPOS_BYTES = 3 * 1024  # a plan run's repos with their branches and worktrees
-CONTEXT_REPOS_BYTES = 1024  # and the repos it only reads, with their worktrees
-
-
-# The prompt of a run of one step
+ACCEPTANCE_BYTES = 4 * 1024
+EVIDENCE_BYTES = 1536
+DEPENDENCIES_BYTES = 5 * 1024
+LIST_TITLE_BYTES = 120
+LIST_DEPENDS_BYTES = 120
+STEP_LIST_BYTES = 12 * 1024
+REPOS_BYTES = 3 * 1024
+CONTEXT_REPOS_BYTES = 1024
 
 
 def _short(value, missing: str) -> str:
@@ -103,9 +95,6 @@ def _dependencies(plan: dict, step: dict) -> list[str]:
 
 
 def _step_lines(step: dict, key: str, plan: dict | None = None, how: str = "") -> list[str]:
-    """The step's title, what, verify, the criteria of ``plan``'s acceptance it names with ``how`` the agent proves
-    each (none when it names none), and its note, each cut to its own budget, as the prompt of a run of one step has
-    them."""
     lines = ["", f"# Step {key}: {_short(step.get('title'), 'untitled')}"]
     for heading, value, budget in (
         ("## What to do", step.get("what"), WHAT_BYTES),
@@ -122,10 +111,6 @@ def _step_lines(step: dict, key: str, plan: dict | None = None, how: str = "") -
 
 
 def build_prompt(plan: dict, step: dict, repo: dict | None) -> str:
-    """The prompt of a run of ``step``, one of the steps of ``plan``, in the checkout of ``repo`` (an entry of the
-    plan's ``repos``, as ``plan_repo`` finds it): what the agent must and must not do, the plan's goal and its
-    context, shortened, the step's what, verify and note, and the evidence of the steps it depends on. Each part is
-    cut to its own budget, and the whole to MAX_PROMPT_BYTES, with TRUNCATION_MARK where something was cut."""
     index = next((position for position, other in enumerate(plan_steps(plan)) if other is step), 0)
     key = _short(step_key(step, index), "?")
     repo = repo or {}
@@ -150,16 +135,7 @@ def build_prompt(plan: dict, step: dict, repo: dict | None) -> str:
     return clip("\n".join(lines) + "\n", MAX_PROMPT_BYTES)
 
 
-# The prompt of a plan run
-
-
 def _push_rule(autonomy) -> str:
-    """The rule of a plan run on its pushes and merges. The merge of a pull request the run opened into a repo's
-    default branch is K5: the agent's with no question when merging is its own (``autonomy_card.ships``), and as its
-    card says when it is not; run #820 asked its owner twice whether it might merge its own pull request, at A5. Runs
-    #1404, #1414 and #1415 asked their owner to merge release pull requests gh called blocked: the workers' App is an
-    "Always allow" bypass actor of evo-agents' main ruleset, which gh shows it as BLOCKED until it merges with
-    ``--admin``."""
     if ships((autonomy or {}).get("modes")):
         merge = (
             ", and merge a pull request you opened into that repo's default branch with no question to the owner: "
@@ -186,8 +162,6 @@ def _push_rule(autonomy) -> str:
     )
 
 
-# A decision the agent of a plan run must not ask: one that only asks the owner to answer another (run #820 asked its
-# owner to answer the hub's release decision #462, which the owner had in the Inbox already).
 RELAY_RULE = (
     "- Never ask the owner to answer another open decision (one the hub asked, such as a stopped release cycle's, or "
     "one of another run): they have it already. Wait for what it brings instead, with `evo-agents worker wait "
@@ -195,7 +169,6 @@ RELAY_RULE = (
 )
 
 
-# How the agent of a plan run waits for a time or an event of the hub (``server.runs.routes.run_waits``) instead of asking.
 WAIT_RULE = (
     "- When the work waits for a time, or for something that happens on the hub (a step of another plan done, a "
     "baseline of a canvas approved, a claim or a task changing, signals posted), wait for it rather than ask the owner "
@@ -225,9 +198,6 @@ WAIT_RULE = (
 )
 
 
-# How the agent of a plan or chat run waits for a network of the project its worker does not reach (a wait of kind
-# ``core.NETWORK_WAIT``), never changing the worker's networks (``evo_agents.worker.guards.networks``). ``{step}`` is
-# the run's ``--step`` option with a space before it, empty in a chat run.
 NETWORK_RULE = (
     "- When a host of a network of the project (`evo-agents hub project network list --project P` names them and "
     "their hosts) is unreachable from this worker, do not bring a VPN, an interface or a route up or down (openvpn, "
@@ -237,8 +207,6 @@ NETWORK_RULE = (
     "NAME is green again, or, after an hour, another node that reaches NAME takes the rest of the work over."
 )
 
-# How the agent of a plan run asks for a credential it lacks (``credential_requests``), rather than asking the owner to
-# sign in on the worker's machine or to run `evo cred` there (plan owner-run-access).
 CREDENTIAL_RULE = (
     "- When a command lacks a credential, a variable such as an API key or a sign-in to the hub (`evo-agents hub` "
     "says not signed in), never ask the owner to sign in on this machine or to put it into `evo cred` here: ask for "
@@ -294,11 +262,8 @@ def _plan_rules(autonomy) -> list[str]:
 
 
 def _line(value, limit: int, missing: str) -> str:
-    """``value`` as one line of at most ``limit`` UTF-8 bytes: blanks collapsed, and a longer one cut on a character
-    boundary and ended with "...", since a list keeps one line per entry; ``missing`` when it is empty. Only the start
-    of a long value is read, so a list of many long values costs little."""
     text = value.lstrip() if isinstance(value, str) else text_of(value)
-    head = 4 * limit  # characters enough to fill the line, unless the value is mostly blanks
+    head = 4 * limit
     cut = len(text) > head
     text = " ".join("".join(ch if ch.isprintable() else " " for ch in text[:head]).split())
     if not text:
@@ -310,7 +275,6 @@ def _line(value, limit: int, missing: str) -> str:
 
 
 def _packed(lines: list[str], budget: int, rest: str) -> list[str]:
-    """As many of ``lines`` as fit in ``budget`` bytes, whole, then ``rest`` formatted with how many were left out."""
     kept, used = [], 0
     for shown, line in enumerate(lines):
         if used + len(line.encode()) + 1 > budget:
@@ -324,7 +288,7 @@ def _repo_lines(repos: list, worktrees: dict) -> list[str]:
     lines = []
     for entry in repos:
         entry = entry if isinstance(entry, dict) else {"repo": entry}
-        if read_only(entry):  # listed apart, by _context_lines
+        if read_only(entry):
             continue
         name = text_of(entry.get("repo"))
         branch = _line(entry.get("branch"), SHORT_BYTES, "the branch checked out")
@@ -344,8 +308,6 @@ CONTEXT_REPOS_RULE = (
 
 
 def _context_lines(repos: list, worktrees: dict) -> list[str]:
-    """The repos of the run it only reads (``runs.READ_ONLY``), each with its worktree, after what the agent must know
-    of them; none when it has none."""
     lines = []
     for entry in repos:
         if not read_only(entry):
@@ -370,7 +332,7 @@ def _step_line(step, index: int) -> str:
     depends_on = step.get("depends_on")
     if isinstance(depends_on, list) and depends_on:
         names, used = [], 0
-        for dep in depends_on:  # as many as the line shows, and one more so that it ends with "..."
+        for dep in depends_on:
             names.append(_line(dep, SHORT_BYTES, "?"))
             used += len(names[-1].encode()) + 2
             if used > LIST_DEPENDS_BYTES:
@@ -383,8 +345,6 @@ def _step_line(step, index: int) -> str:
 
 
 def _step_list(plan: dict, room: int = STEP_LIST_BYTES) -> list[str]:
-    """The heading of the steps not done yet and a line for each, within ``room`` UTF-8 bytes and STEP_LIST_BYTES,
-    the line saying how many were left out included."""
     steps = plan_steps(plan)
     open_steps = [
         (index, step) for index, step in enumerate(steps) if not isinstance(step, dict) or step_status(step) != "done"
@@ -400,12 +360,6 @@ def _step_list(plan: dict, room: int = STEP_LIST_BYTES) -> list[str]:
 
 
 def build_plan_prompt(plan: dict, repos: list, worktrees: dict | None = None, autonomy=None) -> str:
-    """The prompt of a plan run of ``plan`` over ``repos`` (the run's repos, each ``{"repo", "branch"}`` as the
-    plan's ``repos`` names them), each checked out in the directory ``worktrees`` maps its name to (the repo's name,
-    under the agent's directory, when it maps none): what the agent must and must not do, the repos, the plan's goal
-    and its context, shortened, and a line for each step not done yet. The steps' what, verify and note stay in
-    PLAN_FILE, which the daemon writes, so the prompt stays within MAX_PROMPT_BYTES however long the plan is. The
-    autonomy card of the run (``autonomy``, ``autonomy_card.Card.spec``) opens it and says what the agent asks."""
     worktrees = worktrees or {}
     lines = [
         f"You are running the plan {_line(plan.get('id'), SHORT_BYTES, 'without an id')} from the evo-agents hub, as "
@@ -428,9 +382,6 @@ def build_plan_prompt(plan: dict, repos: list, worktrees: dict | None = None, au
     room = MAX_PROMPT_BYTES - len(with_card("\n".join(lines) + "\n\n", autonomy).encode())
     lines += ["", *_step_list(plan, room)]
     return clip(with_card("\n".join(lines) + "\n", autonomy), MAX_PROMPT_BYTES)
-
-
-# The prompt of a step's session in a plan run with a session per step
 
 
 def _step_session_rules(key: str, autonomy) -> list[str]:
@@ -472,12 +423,6 @@ def _step_session_rules(key: str, autonomy) -> list[str]:
 def build_step_session_prompt(
     plan: dict, step: dict, repos: list, worktrees: dict | None = None, handoff: str | None = None, autonomy=None
 ) -> str:
-    """The prompt of the session a plan run with a session per step gives ``step``, one of the steps of ``plan``,
-    over ``repos`` checked out in ``worktrees`` (as ``build_plan_prompt`` takes them): what the agent must and must not
-    do in that session, the repos, the plan's context, shortened, the step's what, verify and note as the prompt of a
-    run of one step has them, and ``handoff``, the handoff of the plan for the step (``evo_agents.hub.handoff``), which
-    holds the plan's goal and what the steps before it did. The whole within MAX_PROMPT_BYTES; the worker builds the
-    handoff in the room the rest leaves it (``handoff_room``)."""
     index = next((position for position, other in enumerate(plan_steps(plan)) if other is step), 0)
     key = _short(step_key(step, index), "?")
     lines = [
@@ -500,6 +445,4 @@ def build_step_session_prompt(
 
 
 def handoff_room(prompt: str) -> int:
-    """The UTF-8 bytes a handoff may take in the prompt ``prompt``, built by build_step_session_prompt without one,
-    so that the prompt with it stays within MAX_PROMPT_BYTES whole."""
     return max(0, MAX_PROMPT_BYTES - len(prompt.encode()) - 2)

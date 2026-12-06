@@ -1,29 +1,4 @@
-"""The accounts of an agent: PUT, PATCH and DELETE /v1/projects/{p}/agents/{handle}/accounts/{name}, where an admin of the
-project gives an agent profile env secrets of its own, which the hub keeps sealed and never hands back
-(``docs/credentials.md``, section "Accounts of an agent").
-
-An account of an agent is a row of ``secrets`` that the profile owns (``secrets.profile_id``, no member owner, migration
-0104), kind env here, unique by name among the profile's live accounts; a provider account of the agent, kind provider,
-shares that name space and has its routes (``evo_agents.hub.server.agent_accounts.service.provider_accounts``), so these neither list
-nor change one, and a PUT of its name answers 409. It is bound to the profile's project and to
-at least one worker the admin names: a worker of the admin's own that is not revoked, or a shared worker of another
-member, and in both cases one that serves the project. Weight, priority and pause are those of any account
-(``evo_agents.hub.accounts``), kept in the ``accounts`` row of the secret.
-
-PUT creates the account, or replaces the one of that name whole, value included: the secret keeps its id, so its weight,
-priority, rotation and the runs that hold it go on. PATCH changes what it is given: ``value`` renews it (the same
-account, a new value), ``weight``, ``priority``, ``workers``, ``expires_at`` (null drops the end) and ``paused``. DELETE
-deletes it softly: the row stays for the leases and audit lines that name it, while its sealed value and bindings go and
-the leases of it not given back are marked revoked. Deleting the profile does the same to all its accounts
-(``retire_profile_accounts``). The default profile @<project> and a deleted profile take none (422); a writer or a
-reader who writes gets 403, and a hub admin without a grant on the project too.
-
-The value is sealed under the associated data of its profile and name (``sealing.agent_secret_aad``), which no member's
-secret has, so a sealed value copied between the two kinds of row does not open. Without EVO_HUB_SECRETS_KEY a write
-answers 503 and keeps nothing. Each write adds one audit row in the project, agent-account.put, .set or .delete, whose
-target names the agent and the account by its id (``<project>/@<handle> secret:<id>``), never a value or the account's
-name. No route, log line, audit row or error holds a value.
-"""
+"""Writing the env accounts of an agent profile: sealed secrets an admin gives the agent (``docs/credentials.md``)."""
 
 from __future__ import annotations
 
@@ -59,11 +34,8 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
-# Reading
-
 
 def view_of(row, figures: Figures | None) -> dict:
-    """The fields of ``AgentAccount`` from a row of ``account_rows`` and the account's figures."""
     values = dict(row._mapping)
     now = values.pop("now")
     del values["profile_id"]
@@ -74,13 +46,9 @@ def view_of(row, figures: Figures | None) -> dict:
 
 
 async def view(conn: AsyncConnection, profile_id: int, name: str) -> dict:
-    """The fields of ``AgentAccount`` of the live account ``name`` of the profile, which exists."""
     row = await repository.account_of(conn, bound_names, profile_id, name)
     figures = await agent_account_figures(conn, [profile_id], [row.id])
     return view_of(row, figures.get(row.id))
-
-
-# Checks
 
 
 def value_of(secret: SecretStr) -> str:
@@ -107,8 +75,6 @@ def unique(values: list[str]) -> list[str]:
 
 
 async def admin_agent(conn: AsyncConnection, user: Principal, project: str, handle: str) -> tuple[ProjectAccess, int]:
-    """The access to ``project`` and the id of its live, non-default profile ``handle``, its row locked; 404 for a
-    project or an agent the caller cannot see, 403 without the admin role, 422 for the default or a deleted profile."""
     access = await project_access(conn, user, project)
     if not holds(access.role, "admin"):
         held = access.role or "no grant"
@@ -126,8 +92,6 @@ async def admin_agent(conn: AsyncConnection, user: Principal, project: str, hand
 
 
 async def agent_workers(conn: AsyncConnection, user: Principal, access: ProjectAccess, names: list[str]) -> list[int]:
-    """The ids of the workers ``names``, each the caller's own and not revoked or a shared one of another member, and
-    serving the project; the caller's own first when two share a name. 422 for any other, naming it."""
     found: dict[str, list] = {}
     for row in await repository.usable_workers(conn, user.user_id, access.project_id, names):
         found.setdefault(row.name, []).append(row)
@@ -152,9 +116,6 @@ def agent_target(project: str, handle: str, secret_id: int, fields: list[str] | 
     return f"{project}/@{handle} secret:{secret_id}{named}"
 
 
-# Writing
-
-
 async def put(
     engine: AsyncEngine,
     request: Request,
@@ -164,7 +125,6 @@ async def put(
     name: str,
     body: AgentAccountWrite,
 ) -> AgentAccountWritten:
-    """Give the agent the account ``name``, or replace it whole, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         if (refusal := env_name_refusal(body.env_var)) is not None:
             raise Unprocessable(refusal)
@@ -194,7 +154,6 @@ async def put(
 
 
 async def _change(conn: AsyncConnection, sealer, profile_id: int, name: str, body: AgentAccountChange) -> int:
-    """The changes of ``body`` to the live account ``name``; its id."""
     secret_id = await repository.locked_env_account(conn, profile_id, name)
     if secret_id is None:
         raise NotFound(f"the agent has no account named {name}")
@@ -218,7 +177,6 @@ async def change(
     name: str,
     body: AgentAccountChange,
 ) -> tuple[AgentAccount, list[str]]:
-    """The account after the changes of ``body``, and the names of what changed."""
     async with UnitOfWork(engine) as conn:
         named = sorted(body.model_fields_set)
         if not named:
@@ -243,7 +201,6 @@ async def change(
 
 
 async def delete(engine: AsyncEngine, user: Principal, project: str, handle: str, name: str) -> int:
-    """Delete the account ``name`` of the agent; the number of its leases revoked."""
     async with UnitOfWork(engine) as conn:
         access, profile_id = await admin_agent(conn, user, project, handle)
         secret_id = await repository.locked_env_account(conn, profile_id, name)
@@ -257,5 +214,4 @@ async def delete(engine: AsyncEngine, user: Principal, project: str, handle: str
 
 
 async def retire_profile_accounts(conn: AsyncConnection, profile_id: int) -> int:
-    """Delete every live account of the profile, as deleting the profile does; how many there were."""
     return await repository.retire_profile_accounts(conn, profile_id)

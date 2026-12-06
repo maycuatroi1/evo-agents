@@ -1,16 +1,3 @@
-"""The hub's SQLAlchemy engine on its psycopg pool (``evo_agents.hub.db``).
-
-SQLAlchemy and the psycopg connection under it (``driver``) work in one transaction: each sees the other's rows, both
-report the same transaction id, and both commit or roll back together. A connection the engine used goes back to the
-pool idle. jsonb, timestamptz, bytea, bigint[] and text[] read through SQLAlchemy as they read through psycopg, which
-the code not yet on the engine relies on. A job deferred on an engine connection exists only once its transaction
-commits, and a defer refused because one waits already leaves the transaction usable. A pooled connection holds the
-dialect's notice handler only while the engine has it, however many checkouts it serves, so a server notice is
-logged once.
-
-The statements psycopg runs here are SQLAlchemy statements compiled by the engine's dialect: no SQL is written out.
-"""
-
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -38,7 +25,6 @@ from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.tables import core as tables
 
-# A table of this test's own, holding each type the hub keeps and the bridge must read the same either way.
 SAMPLES = Table(
     "bridge_samples",
     MetaData(),
@@ -72,11 +58,9 @@ VALUES = [
         "names": ["日本語"],
     },
 ]
-# Never created: dropping it only if it exists makes the server send a notice that it does not.
 ABSENT = Table("bridge_absent", MetaData(), Column("id", Integer))
-NOTICES = "sqlalchemy.dialects.postgresql"  # the logger of the notice handler the psycopg dialect adds on connect
+NOTICES = "sqlalchemy.dialects.postgresql"
 CHECKOUTS = 100
-# The part of procrastinate's job table this test reads.
 QUEUE = Table(
     "procrastinate_jobs",
     MetaData(),
@@ -90,12 +74,11 @@ QUEUE = Table(
 
 
 class Rollback(Exception):
-    """Raised to leave an ``engine.begin()`` block, which then rolls back."""
+    pass
 
 
 @asynccontextmanager
 async def hub(db, max_size: int = 2):
-    """The pool and the engine on it, as the api opens and closes them."""
     pool = await open_pool(HubConfig(dsn=db.dsn, data_dir=Path("."), pool_min_size=1, pool_max_size=max_size))
     engine = make_engine(pool)
     try:
@@ -106,7 +89,6 @@ async def hub(db, max_size: int = 2):
 
 
 async def on_driver(conn: AsyncConnection, engine: AsyncEngine, statement) -> list[tuple]:
-    """``statement`` run on the psycopg connection under ``conn``, compiled by the engine's dialect."""
     compiled = statement.compile(dialect=engine.dialect)
     params = {
         name: Jsonb(value) if isinstance(compiled.binds[name].type, JSONB) else value
@@ -117,8 +99,6 @@ async def on_driver(conn: AsyncConnection, engine: AsyncEngine, statement) -> li
 
 
 def notice_handlers(conn) -> int:
-    """How many notice handlers the psycopg connection ``conn`` has: psycopg keeps them in a list it does not
-    expose."""
     return len(conn._notice_handlers)
 
 
@@ -139,12 +119,12 @@ def test_sqlalchemy_and_the_driver_connection_share_one_transaction(hub_db):
                 ours = (await conn.execute(select(func.txid_current()))).scalar_one()
                 assert await on_driver(conn, engine, select(func.txid_current())) == [(ours,)]
                 assert (await driver(conn)).info.transaction_status == TransactionStatus.INTRANS
-            with pytest.raises(Rollback):  # both roll back together
+            with pytest.raises(Rollback):
                 async with engine.begin() as conn:
                     await conn.execute(insert(tables.users).values(login="carol"))
                     await on_driver(conn, engine, insert(tables.users).values(login="dave"))
                     raise Rollback
-            async with engine.connect() as conn:  # a connection of its own: what committed, and only that
+            async with engine.connect() as conn:
                 return (await conn.execute(logins())).all()
 
     assert asyncio.run(check()) == [("alice",), ("bob",)]
@@ -170,13 +150,13 @@ def test_the_pool_gets_back_every_connection_the_engine_used(hub_db, caplog):
                 async with engine.begin() as conn:
                     await conn.execute(insert(tables.users).values(login=f"user-{n}"))
 
-            await asyncio.gather(*(one(n) for n in range(12)))  # more than the pool holds: they wait their turn
-            for _ in range(50):  # a connection the pool grew may still be on its way in
+            await asyncio.gather(*(one(n) for n in range(12)))
+            for _ in range(50):
                 stats = pool.get_stats()
                 if stats["pool_available"] == stats["pool_size"]:
                     break
                 await asyncio.sleep(0.1)
-            async with pool.connection() as conn:  # what the code on pool.connection() gets next is idle
+            async with pool.connection() as conn:
                 status = conn.info.transaction_status
             return idle, taken, after_commit, after_rollback, stats, status
 
@@ -195,7 +175,6 @@ def test_types_read_through_sqlalchemy_as_through_psycopg(hub_db):
         async with hub(hub_db) as (pool, engine):
             async with engine.begin() as conn:
                 await conn.run_sync(SAMPLES.metadata.create_all)
-                # rows 1 to 3 written with SQLAlchemy, 11 to 13 with psycopg, as the code not on the engine writes
                 await conn.execute(insert(SAMPLES), [{"id": n, **v} for n, v in enumerate(VALUES, 1)])
                 for n, value in enumerate(VALUES, 11):
                     await on_driver(conn, engine, insert(SAMPLES).values(id=n, **value))
@@ -211,7 +190,7 @@ def test_types_read_through_sqlalchemy_as_through_psycopg(hub_db):
     assert through_sqlalchemy == expected
     for row, psycopg_row in zip(through_sqlalchemy, through_psycopg, strict=True):
         assert [type(value) for value in row] == [type(value) for value in psycopg_row]
-        assert row[2].utcoffset() == psycopg_row[2].utcoffset()  # the session's time zone, either way
+        assert row[2].utcoffset() == psycopg_row[2].utcoffset()
         assert isinstance(row[3], bytes)
 
 
@@ -223,13 +202,13 @@ def test_a_job_deferred_on_an_engine_connection_exists_only_once_it_commits(hub_
             queue = await JobQueue.open(pool)
             async with engine.begin() as conn:
                 kept = await queue.defer_kg(jobs.PING, "alpha", connection=conn, note="kept")
-                async with engine.connect() as other:  # not visible outside the transaction before it commits
+                async with engine.connect() as other:
                     unseen = (await other.execute(select(QUEUE.c.id))).all()
             with pytest.raises(Rollback):
                 async with engine.begin() as conn:
                     await queue.defer_kg(jobs.PING, "beta", connection=conn)
                     raise Rollback
-            async with engine.begin() as conn:  # alpha waits already: refused, and the transaction goes on
+            async with engine.begin() as conn:
                 refused = await queue.defer_kg(jobs.PING, "alpha", connection=conn, note="again")
                 await conn.execute(insert(tables.users).values(login="after-the-refusal"))
                 other = await queue.defer_kg(jobs.PING, "gamma", connection=conn)
@@ -249,7 +228,7 @@ def test_a_job_deferred_on_an_engine_connection_exists_only_once_it_commits(hub_
 
 def test_a_pooled_connection_holds_one_notice_handler_however_many_checkouts_it_serves(hub_db, caplog):
     async def check():
-        async with hub(hub_db, max_size=1) as (pool, engine):  # one connection: every checkout gets the same one
+        async with hub(hub_db, max_size=1) as (pool, engine):
             async with pool.connection() as conn:
                 pooled, before = conn, notice_handlers(conn)
             held = []
@@ -261,14 +240,14 @@ def test_a_pooled_connection_holds_one_notice_handler_however_many_checkouts_it_
             with caplog.at_level(logging.INFO, logger=NOTICES):
                 async with engine.begin() as conn:
                     await conn.execute(DropTable(ABSENT, if_exists=True))
-            async with pool.connection() as conn:  # what procrastinate and the code on the pool get
+            async with pool.connection() as conn:
                 assert conn is pooled
                 after = notice_handlers(conn)
             return before, held, after
 
     before, held, after = asyncio.run(check())
     assert before == 0
-    assert held == [1] * CHECKOUTS  # the dialect's handler, once, on each checkout
-    assert after == before  # the pool gets the connection back as it gave it
+    assert held == [1] * CHECKOUTS
+    assert after == before
     notices = [r.getMessage() for r in caplog.records if r.name == NOTICES]
     assert len(notices) == 1 and "bridge_absent" in notices[0], notices

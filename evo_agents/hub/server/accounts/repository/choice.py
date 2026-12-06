@@ -16,7 +16,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def account_policy(conn: AsyncConnection, owner_id: int, project_id: int) -> dict:
-    """The policy of ``owner_id`` for ``project_id``: their account_policies row, else DEFAULT_POLICY."""
     p = tables.account_policies
     row = (
         await conn.execute(
@@ -34,8 +33,6 @@ async def account_policy(conn: AsyncConnection, owner_id: int, project_id: int) 
 
 
 async def pool_policy(conn: AsyncConnection, pool_id: int | None) -> dict:
-    """The policy the accounts of account pool ``pool_id`` are chosen by: its strategy and thresholds, DEFAULT_POLICY
-    for the rest (and for all of it with no pool)."""
     if pool_id is None:
         return dict(DEFAULT_POLICY)
     ap = tables.account_pools
@@ -48,8 +45,6 @@ async def pool_policy(conn: AsyncConnection, pool_id: int | None) -> dict:
 
 
 async def lock_accounts(conn: AsyncConnection, ordered: list[int]) -> list:
-    """The accounts rows of the secrets ``ordered`` (sorted ids), made when missing and locked until the transaction
-    ends, in that order."""
     a = tables.accounts
     await conn.execute(insert(a).values([{"secret_id": i} for i in ordered]).on_conflict_do_nothing())
     rows = await conn.execute(
@@ -71,7 +66,6 @@ async def lock_accounts(conn: AsyncConnection, ordered: list[int]) -> list:
 
 
 async def kept(conn: AsyncConnection, run_id: int) -> dict[str, int]:
-    """Variable -> the secret run ``run_id`` took for it, or the run it resumes took."""
     ra, r = tables.run_accounts, tables.runs
     resumed = select(r.c.resume_of_run_id).where(r.c.id == run_id).scalar_subquery()
     rows = await conn.execute(
@@ -86,9 +80,6 @@ async def kept(conn: AsyncConnection, run_id: int) -> dict[str, int]:
 
 
 async def left_cooling(conn: AsyncConnection, run_id: int) -> set[str]:
-    """The variables whose account run ``run_id`` keeps from the run it resumes alone (it took none of its own), not
-    picked by hand, and cooling now: a run that waited for an account (``runs.service.rate_limits``) takes the one
-    ready instead, as a new choice."""
     ra, r, a = tables.run_accounts, tables.runs, tables.accounts
     resumed = select(r.c.resume_of_run_id).where(r.c.id == run_id).scalar_subquery()
     own = select(ra.c.env_var).where(ra.c.run_id == run_id)
@@ -108,8 +99,6 @@ async def left_cooling(conn: AsyncConnection, run_id: int) -> set[str]:
 async def record(
     conn: AsyncConnection, run_id: int, env_var: str, choice: Choice, failovers: int | None = None
 ) -> None:
-    """Record that run ``run_id`` took ``choice`` for ``env_var``: the account's lease time and place, the run_accounts
-    row."""
     a, ra = tables.accounts, tables.run_accounts
     assert choice.secret is not None
     values: dict = {"last_leased_at": func.now()}
@@ -124,7 +113,6 @@ async def record(
 
 
 async def taken(conn: AsyncConnection, run_id: int, env_var: str) -> tuple[int | None, str | None, int]:
-    """(secret id, how, failovers) of the account run ``run_id`` took for ``env_var``, or the run it resumes took."""
     ra, r = tables.run_accounts, tables.runs
     resumed = select(r.c.resume_of_run_id).where(r.c.id == run_id).scalar_subquery()
     row = (
@@ -141,7 +129,6 @@ async def taken(conn: AsyncConnection, run_id: int, env_var: str) -> tuple[int |
 
 
 async def cool(conn: AsyncConnection, secret_id: int, until: datetime, reason: str) -> datetime:
-    """Put the account in cooldown until ``until`` at least; the end of its cooldown."""
     a = tables.accounts
     statement = (
         update(a)
@@ -157,7 +144,6 @@ async def cool(conn: AsyncConnection, secret_id: int, until: datetime, reason: s
 
 
 async def clear_relogin(conn: AsyncConnection, secret_id: int) -> None:
-    """A new sign-in of account ``secret_id`` ends the cooldown ``mark_relogin`` set; a cooldown of a usage limit stays."""
     a = tables.accounts
     await conn.execute(
         update(a)
@@ -167,10 +153,6 @@ async def clear_relogin(conn: AsyncConnection, secret_id: int) -> None:
 
 
 async def end_cooldown(conn: AsyncConnection, secret_id: int) -> bool:
-    """The owner's resume of account ``secret_id`` ends its cooldown, whatever limit set it, save the one only a new
-    sign-in ends (``mark_relogin``): the owner knows the limit reset before the time its runtime gave. The last usage
-    goes too, since the report that cooled the account no longer holds; the next run reports it again. True when a
-    cooldown ended."""
     a = tables.accounts
     ended = await conn.execute(
         update(a)
@@ -185,7 +167,6 @@ async def end_cooldown(conn: AsyncConnection, secret_id: int) -> bool:
 
 
 async def revoke_secret_lease(conn: AsyncConnection, run_id: int, secret_id: int) -> None:
-    """Revoke run ``run_id``'s live lease of secret ``secret_id``."""
     cl = tables.credential_leases
     await conn.execute(
         update(cl)

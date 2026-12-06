@@ -1,10 +1,4 @@
-"""What a build changed of a branch's graph, read back for the snapshot the api holds (plan kg-sound-fast-optimal,
-criterion a3): the notice a build sends (``kg_graph_rows.change_note``) names the rows it touched, and the coordinator
-(``kg_snapshots.SnapshotCoordinator``) reads only those rows from the tables (``read``) and applies them to the
-snapshot it holds (``applied``, ``Snapshot.apply_changes``), instead of reading every row again.
-
-The rows are read in one transaction under REPEATABLE READ, with the head: when the head is no longer the build the
-notice names, a later build wrote meanwhile, and ``read`` answers None so the caller reads the rows whole."""
+"""What a build changed of a branch's graph, read back so the api applies it to the snapshot it holds."""
 
 from __future__ import annotations
 
@@ -34,21 +28,18 @@ from evo_agents.kg.snapshot.delta.core import Delta
 
 @dataclass(frozen=True)
 class Note:
-    """What a notice says a build changed (``kg_graph_rows.change_note``)."""
-
-    base: str  # the content hash of the rows before it
-    content_hash: str  # the build's
+    base: str
+    content_hash: str
     nodes: tuple[str, ...]
     edges: tuple[str, ...]
-    text: tuple[tuple[str, str, str | None], ...]  # (kind, key, digest of the row now or None)
-    provenance: tuple[str, ...]  # the elements whose provenance rows changed
+    text: tuple[tuple[str, str, str | None], ...]
+    provenance: tuple[str, ...]
     asked: bool
     review: bool
-    vectors: tuple[str, ...] = ()  # the keys of the vector rows it embedded or deleted
+    vectors: tuple[str, ...] = ()
 
 
 def note_of(changes: str | None) -> Note | None:
-    """The ``Note`` of a notice's ``changes``; None without one or for one this cannot read."""
     if not changes:
         return None
     try:
@@ -69,15 +60,11 @@ def note_of(changes: str | None) -> Note | None:
 
 
 def unchanged(content_hash: str) -> Note:
-    """The note of no change to the rows of ``content_hash``: what a reader with no notice reads when the head may
-    still be the snapshot it holds (``read`` answers None once it is not), so it names the head's build and no row."""
     return Note(content_hash, content_hash, (), (), (), (), False, False)
 
 
 @dataclass(frozen=True)
 class Read:
-    """The rows ``read`` read of what a build changed, to be put together in a thread (``applied``)."""
-
     note: Note
     build_id: int | None
     head: object
@@ -85,8 +72,6 @@ class Read:
 
 
 async def read(conn: AsyncConnection, project_id: int, note: Note) -> Read | None:
-    """The rows of the main branch ``note`` names, as they are now; None when the head is another build's. Runs its
-    own transaction on ``conn`` under REPEATABLE READ, so the rows are those of the head it read."""
     conn = await conn.execution_options(isolation_level="REPEATABLE READ")
     async with conn.begin():
         heads = tables.kg_graph_heads
@@ -123,8 +108,6 @@ async def read(conn: AsyncConnection, project_id: int, note: Note) -> Read | Non
 
 
 async def _by(conn: AsyncConnection, project_id: int, name: str, column, values) -> dict[str, tuple]:
-    """The rows of table ``name`` of the main branch whose ``column`` is one of ``values``, by key, as
-    ``GraphStore.table_rows`` reads them."""
     table = getattr(tables, name)
     columns = read_columns(name)
     values = list(values)
@@ -138,11 +121,10 @@ async def _by(conn: AsyncConnection, project_id: int, name: str, column, values)
 
 
 def delta_of(found: Read) -> Delta:
-    """The ``Delta`` of the rows ``read`` read."""
     note = found.note
     rows: StoreRows = assembled_rows(found.head, found.rows)
     summary = dict(rows.summary)
-    if found.build_id is not None:  # as ``kg_snapshots.hub_build`` names it
+    if found.build_id is not None:
         summary["build_id"] = found.build_id
     provenance: dict[str, tuple[list, list, list]] = {elem: ([], [], []) for elem in note.provenance}
     for unit in rows.units:
@@ -177,6 +159,4 @@ def delta_of(found: Read) -> Delta:
 
 
 def applied(snap: Snapshot, found: Read) -> Snapshot:
-    """``snap`` with the rows ``read`` read applied (``Snapshot.apply_changes``); raises ValueError
-    (``snapshot_delta.DeltaError``) when they do not apply to it. Runs in a thread."""
     return snap.apply_changes(delta_of(found))

@@ -19,11 +19,6 @@ type Props = {
   canChange: boolean;
 };
 
-/**
- * The side panel of a selected edge: what it means (its kind, from which node to which), what the hub finds wrong
- * with it, its description, which the agents at its ends read (written into the spec when the field loses the focus,
- * one undo step), Reverse when the kinds take it the other way, and Remove.
- */
 export function EdgePanel({ edge, index, problems, designer, canChange }: Props) {
   const t = useTranslations("systems.designer");
   const format = useFormatter();

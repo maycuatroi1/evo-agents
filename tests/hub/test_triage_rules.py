@@ -1,6 +1,3 @@
-"""The frame of the agent of a triage thread as pure rules (``evo_agents.hub.triage_rules``): what an edit of a plan may
-change, and when a chain of reruns is full. Criterion a5 and a7 of the plan run-failure-triage."""
-
 from __future__ import annotations
 
 import copy

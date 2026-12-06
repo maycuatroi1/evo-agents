@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** The visitor's own secrets, a hub admin's too: names, kinds, targets, bindings and dates, never a value. */
 export default async function SecretsRoute() {
   const api = await serverApi();
   const client = getQueryClient();

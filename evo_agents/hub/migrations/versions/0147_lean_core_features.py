@@ -1,25 +1,4 @@
-"""canvas, srs and tasks become features of the hub.
-
-Revision ID: 0147
-Revises: 0146
-Create Date: 2026-10-25
-
-plugins.builtin marks a plugin the hub registers itself as one of its features, not as a plugin of the store: true for
-canvas, srs and tasks, false for every other. A project has those on through its features (hub_settings, kind
-features), no longer through project_plugins: for each project that enabled one or more of them, this revision writes
-one new version of the project's layer of its features, a copy of its current values (none when it had no layer) with
-each of them true, written by whoever enabled the first of them, when they did (or when the version before was
-written, were that later): the feature is on since then. The rows of project_plugins of the three go to
-retired_project_plugins as they were, with the version written (``settings_version``), and leave project_plugins. The
-configs (plugin_configs), agent types (project_agent_types) and runs of the three keep their plugin and stay.
-
-Going back puts each row of retired_project_plugins back in project_plugins with the permissions it had, deletes the
-versions of the features this revision wrote, takes the keys canvas, srs and tasks out of every version of the
-features (0146 knows none of them), and drops retired_project_plugins and plugins.builtin. A project that turned one
-of them on through its features after this revision has it off below 0147, where only project_plugins says so.
-
-The names below are a copy of ``evo_agents.hub.plugin_calls.BUILTIN`` as of this revision, never an import.
-"""
+"""canvas, srs and tasks become features of the hub."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -30,8 +9,8 @@ down_revision = "0146"
 branch_labels = None
 depends_on = None
 
-BUILTIN = ("canvas", "srs", "tasks")  # evo_agents.hub.plugin_calls.BUILTIN
-FEATURES = "features"  # hub_settings.kind
+BUILTIN = ("canvas", "srs", "tasks")
+FEATURES = "features"
 RETIRED = "retired_project_plugins"
 
 col = sa.column

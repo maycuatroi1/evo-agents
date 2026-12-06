@@ -1,30 +1,24 @@
-"""The kg tools as MCP lists them: names, descriptions and input schemas, the instructions a server sends with its
-handshake, and the argument names each tool takes. ``kg serve`` (``evo_agents.kg.serve.core``) answers them on this machine;
-the hub lists them unchanged (``evo_agents.hub.mcp.tools``) and answers them with the same code.
-
-The instructions and descriptions name only what a graph holds: the statuses its stages give (``parsed`` and
-``resolved``) and the forms of its ids.
-"""
+"""The kg tools as MCP lists them: names, descriptions, input schemas, server instructions and argument names."""
 
 from __future__ import annotations
 
-IMPACT_LIMIT = 20  # dependents kg_impact lists per hop, and a quarter as many documents, unless a call passes limit
+IMPACT_LIMIT = 20
 IMPACT_MAX_LIMIT = 500
-GRAPH = {  # a named graph of the project on the hub: some of its sources (``evo_agents.kg.graph.scope``)
+GRAPH = {
     "type": "string",
     "description": (
         "only nodes and edges of this named graph of the project, a set of its sources (`evo-agents hub kg graph "
         "list`); default: every source"
     ),
 }
-BRANCH = {  # a draft branch of the project's graph on the hub (``evo_agents.hub.kg.store.branches``)
+BRANCH = {
     "type": "string",
     "description": (
         "read this draft branch of the graph (`evo-agents hub kg branch list`): main with its operations applied; "
         "default: main"
     ),
 }
-DEPRECATED = {  # the argument that shows what a writer deprecated on the hub too (``evo_agents.kg.pipeline.curation``)
+DEPRECATED = {
     "type": "boolean",
     "default": False,
     "description": "also show nodes and edges a decision deprecated",
@@ -178,7 +172,6 @@ TOOLS = [
     },
 ]
 
-# Per tool: its argument names, and those that take a list.
 SIGNATURES = {
     tool["name"]: (
         set(tool["inputSchema"]["properties"]),

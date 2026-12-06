@@ -16,7 +16,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: decodeURIComponent((await params).name) };
 }
 
-/** A skill of a project: every version, its source, and its bundle to download. */
 export default async function ProjectSkillPage({ params }: Props) {
   const { project: rawProject, name: rawName } = await params;
   const project = decodeURIComponent(rawProject);

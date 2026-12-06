@@ -22,7 +22,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaCharter", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** A project's charter, at its newest revision or the one the URL names, and its revisions, read on the server. */
 export default async function ProjectCharterPage({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

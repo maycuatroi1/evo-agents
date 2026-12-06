@@ -46,7 +46,6 @@ async def _audit(conn, user, access: ProjectAccess, project: str, name: str, kin
 
 
 async def list_networks(engine: AsyncEngine, user, project: str) -> NetworksOut:
-    """The networks of the project, for anyone with a grant on it."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if access.role is None:
@@ -56,7 +55,6 @@ async def list_networks(engine: AsyncEngine, user, project: str) -> NetworksOut:
 
 
 async def set_network(engine: AsyncEngine, user, project: str, name: str, body: NetworkWrite) -> NetworkOut:
-    """Set the network ``name`` of the project as ``body`` says, for its admin; 409 past the most a project holds."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         _admin(access, project, "setting")
@@ -78,7 +76,6 @@ async def set_network(engine: AsyncEngine, user, project: str, name: str, body: 
 
 
 async def delete_network(engine: AsyncEngine, user, project: str, name: str) -> None:
-    """Delete the network ``name`` of the project, for its admin; 404 without it."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         _admin(access, project, "deleting")

@@ -1,19 +1,4 @@
-"""``evo-agents hub signal push|list``, ``hub signal keys list|add|archive`` and ``hub signal ingest
-create|list|revoke``: a project's signals, the registry of its keys and its ingest keys, through the hub's routes
-(``evo_agents.hub.server.signals``; ``docs/signals.md``).
-
-``push`` sends one signal (``--key`` with ``--value`` for a number or ``--text`` for feedback) or a batch from
-``--file``, JSON ``{"items": [...]}`` or the list alone, as the member signed in; it prints how many the hub stored and
-each item it refused, and exits 1 when it refused one. ``list`` prints the newest signals the member may read, of one
-``--key`` or all, in a range of measured times. ``keys add`` declares a key (an admin of the project), ``keys archive``
-stops it taking signals. ``ingest create`` makes an ingest key for a service and prints its ``evi_`` token, the one
-time the hub shows it; ``ingest revoke ID`` revokes one. A service sends its batches itself, with its ingest key, to
-POST /v1/signals/<project>; this client always speaks as the member. ``--json`` prints what the hub answered. Standard
-library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Commands): :class:`Signals`,
-:class:`SignalKeys` and :class:`IngestKeys` are the gateways to the three collections of a project.
-"""
+"""``evo-agents hub signal``: a project's signals, the registry of its keys and its ingest keys."""
 
 from __future__ import annotations
 
@@ -31,7 +16,7 @@ from evo_agents.hub.client import HubError
 
 EXIT_REFUSED = 1
 KINDS = ("number", "feedback")
-TEXT_SHOWN = 60  # characters of feedback a line of ``list`` shows
+TEXT_SHOWN = 60
 BATCH_KEYS = ("batch_id", "accepted", "duplicates", "rejected")
 SIGNAL_KEYS = (
     "id",
@@ -59,15 +44,11 @@ PROJECT = Arg("--project", required=True, metavar="PROJECT", help="the project o
 
 
 class ProjectCollection(ProjectResource):
-    """A collection of a project's API whose query leaves out a value of None or False."""
-
     def path(self, *parts: Any, **query: Any) -> str:
         return super().path(*parts, query={key: value for key, value in query.items() if value not in (None, False)})
 
 
 class Signals(ProjectCollection):
-    """A project's signals: GET /v1/projects/{p}/signals, and POST /v1/signals/{p}, where a batch goes (Gateway)."""
-
     collection = "signals"
 
     def push(self, batch: dict) -> Any:
@@ -78,8 +59,6 @@ class Signals(ProjectCollection):
 
 
 class SignalKeys(ProjectCollection):
-    """The registry of a project's signal keys: /v1/projects/{p}/signal-keys (Gateway)."""
-
     collection = "signal-keys"
 
     def list(self, archived: bool) -> list[dict]:
@@ -93,8 +72,6 @@ class SignalKeys(ProjectCollection):
 
 
 class IngestKeys(ProjectCollection):
-    """The ingest keys of a project: /v1/projects/{p}/signal-ingest-keys (Gateway)."""
-
     collection = "signal-ingest-keys"
 
     def create(self, body: dict) -> dict:
@@ -117,11 +94,7 @@ def read_json(file: str) -> Any:
         raise HubError(f"{file} is no JSON: {exc}") from None
 
 
-# Signals
-
-
 def item_of(args: argparse.Namespace) -> dict:
-    """The one item the options of ``push`` give."""
     if not args.key or (args.value is None) == (args.text is None):
         raise HubError("push takes --file, or --key with one of --value (a number) and --text (feedback)")
     item = {"key": args.key, "synthetic": args.synthetic}
@@ -148,9 +121,6 @@ def batch_of(args: argparse.Namespace) -> dict:
 
 @dataclass(frozen=True)
 class Pushed(Result):
-    """What ``push`` found: ``refused``, the items the hub refused, goes to stderr after what is shown, with
-    ``--json`` too."""
-
     refused: View = Text()
 
     def show(self, out: TextIO, as_json: bool) -> None:
@@ -226,9 +196,6 @@ class SignalList(HubCommand):
         return Result(found, Table(header, rows, f"No signal in project {ctx.project} that you can read."))
 
 
-# The registry of keys
-
-
 def key_lines(key: dict) -> list[str]:
     archived = " (archived)" if key["archived_at"] else ""
     unit = f" in {key['unit']}" if key["unit"] else ""
@@ -292,9 +259,6 @@ class KeysArchive(HubCommand):
     def run(self, ctx: HubContext) -> Result:
         found = SignalKeys.of(ctx).archive(ctx.args.name)
         return Result(found, Text(*key_lines(found)))
-
-
-# Ingest keys
 
 
 def ingest_line(key: dict) -> str:

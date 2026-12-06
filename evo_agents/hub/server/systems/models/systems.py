@@ -110,8 +110,6 @@ WRITE_REFUSALS: dict[int | str, dict[str, Any]] = {
 
 
 class Refused(Exception):
-    """A write refused with the body ``SystemConflict``: its status, message, error code, detail and the system."""
-
     def __init__(self, status: int, message: str, *, code=None, detail=None, current=None):
         super().__init__(message)
         self.status, self.message, self.code, self.detail, self.current = status, message, code, detail, current

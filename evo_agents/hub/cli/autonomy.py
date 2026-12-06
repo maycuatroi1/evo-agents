@@ -1,27 +1,4 @@
-"""``evo-agents hub autonomy show|set|ceiling set|run-reach``: the autonomy levels A0 to A5 of people and agents (plan
-autonomy-levels, criteria a2 and a3), over GET /v1/autonomy, PUT /v1/autonomy/prefs and PUT /v1/org/ceilings, and what
-the caller's runs that run as them reach, over GET and PUT /v1/autonomy/run-reach.
-
-``autonomy show`` prints the effective level of a person (the caller without ``--login``), alone or running an agent
-profile (``--agent``) on a repo (``--repo``) of a project (``--project``): each class K1 to K12 with its mode and the
-source that sets it, and the environments and workers allowed. ``--json`` prints the hub's answer: principal, project,
-agent, level, classes (each {mode, source, detail}), environments, workers.
-
-``autonomy set`` writes the caller's own preference: a level, class overrides (``--class K6=deny``, merged onto those
-before), or ``--reset`` to drop them. A preference above the ceilings is stored; the ceilings still decide.
-``autonomy ceiling set`` writes the next ceiling revision of a unit, of a person's primary seat or of a seat, with its
-class overrides and the environments and workers it allows; each revision is whole, so what it leaves out it drops.
-
-``autonomy run-reach`` prints the groups a run's token (``evr_...``) of the caller reaches besides what every run's
-token reaches, of agents (a project's agent profiles and agent types), workers (workers, worker pools, join tokens) and
-curator (the Curator's writes); ``--allow agents,workers`` replaces them with those named, ``--none`` clears them.
-``--json`` prints login and groups, and previous too after ``--allow`` or ``--none``. No run's token reads or sets it.
-A refusal (403, 404, 409, 422) prints the hub's reason and exits 1.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Autonomy` is
-the gateway to their routes, which belong to the hub and not to a project. Standard library only, like the rest of
-the client.
-"""
+"""``evo-agents hub autonomy``: autonomy levels of people and agents, ceilings, and what runs reach."""
 
 from __future__ import annotations
 
@@ -36,8 +13,6 @@ from evo_agents.hub.autonomy.levels import CLASSES, LEVELS
 from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, call_object
 from evo_agents.hub.credentials.core import RUN_REACH_GROUPS
 
-# The keys of the hub's answers these commands print with --json (``evo_agents.hub.server.autonomy.models.levels`` and
-# ``.org_models``).
 SHOW_KEYS = ("principal", "project", "agent", "level", "classes", "environments", "workers")
 PREF_KEYS = ("login", "revision", "level", "previous", "classes")
 CEILING_KEYS = (
@@ -59,7 +34,6 @@ CLASS_HELP = (
 
 
 def overrides(given: list[str] | None) -> dict[str, str]:
-    """``Kn=mode`` flags as a map in class order; UsageError naming the first wrong one or a class given twice."""
     found: dict[str, str] = {}
     for text in given or ():
         try:
@@ -73,7 +47,6 @@ def overrides(given: list[str] | None) -> dict[str, str]:
 
 
 def reach_groups(text: str) -> list[str]:
-    """``--allow agents,workers`` as the groups it names, once each in the hub's order; UsageError naming a wrong one."""
     names = [name.strip() for name in text.split(",") if name.strip()]
     choices = ", ".join(RUN_REACH_GROUPS)
     if not names:
@@ -93,7 +66,6 @@ def _places(given: list[str] | None) -> list[str]:
 
 
 def show_lines(view: dict) -> list[str]:
-    """The effective autonomy as the terminal prints it."""
     who = view["principal"] + (f" running {view['agent']}" if view["agent"] else "")
     lines = [f"{who}{' in ' + view['project'] if view['project'] else ''}: level {view['level']}", ""]
     for klass in CLASSES:
@@ -106,9 +78,6 @@ def show_lines(view: dict) -> list[str]:
 
 
 class Autonomy(HubRoutes):
-    """The autonomy routes of the hub: GET /v1/autonomy, PUT /v1/autonomy/prefs, GET and PUT
-    /v1/autonomy/run-reach, and PUT /v1/org/ceilings (Gateway)."""
-
     base = "autonomy"
 
     def view(self, **named: str | None) -> dict:
@@ -153,7 +122,6 @@ class AutonomyShow(HubCommand):
 
 
 def pref_body(args) -> dict:
-    """The body of PUT /v1/autonomy/prefs for the command line ``args``; UsageError when it sets nothing."""
     classes = overrides(args.klass)
     if args.level is None and not classes and not args.reset:
         raise UsageError("nothing to set: pass --level, --class or --reset")
@@ -190,7 +158,6 @@ class AutonomySet(HubCommand):
 
 
 def ceiling_body(args) -> dict:
-    """The body of PUT /v1/org/ceilings for the command line ``args``; UsageError naming a wrong --class."""
     body: dict = {"level": args.level, "note": args.note, "classes": overrides(args.klass)}
     body |= {"environments": _places(args.environment), "workers": _places(args.worker)}
     if args.unit is not None:
@@ -203,7 +170,6 @@ def ceiling_body(args) -> dict:
 
 
 def ceiling_line(written: dict) -> str:
-    """What the terminal prints of a ceiling written."""
     limits = _modes(written["classes"])
     for name in ("environments", "workers"):
         limits += f"; {name} {', '.join(written[name])}" if written[name] else ""
@@ -238,7 +204,7 @@ class CeilingSet(HubCommand):
     output = returns_object(*CEILING_KEYS, schema="CeilingWritten")
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        scope = parser.add_mutually_exclusive_group(required=True)  # first, before --level
+        scope = parser.add_mutually_exclusive_group(required=True)
         for arg in CEILING_SCOPES:
             scope.add_argument(*arg.flags, **arg.options)
         super().configure(parser)
@@ -252,7 +218,6 @@ class CeilingSet(HubCommand):
 
 
 def chosen_groups(args) -> list[str] | None:
-    """The groups ``--allow`` or ``--none`` sets; None when the command only reads them."""
     return [] if args.none else None if args.allow is None else reach_groups(args.allow)
 
 

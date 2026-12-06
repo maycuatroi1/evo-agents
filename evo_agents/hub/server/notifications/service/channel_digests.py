@@ -1,30 +1,4 @@
-"""The digest of a chat channel: the job hub.channel_digests, every minute, which ``brief.send_channel_digests`` runs,
-as the summary push of Today (``digests.service.today``) is the pattern of a job at a member's local time.
-``docs/notifications.md`` (Digests, gathering and quiet hours of chat channels) is the design.
-
-A notification of the digest tier on a chat channel (``channel_tiers``) is a delivery in state digest, which the job of
-deliveries never takes. A pass reads the channels that hold such deliveries. For each, in a transaction of its own, it
-takes the member's local time in their time zone (EVO_HUB_WEB_TIME_ZONE until they choose one; UTC, logged, for a zone
-Postgres no longer knows) and the slot due then: the latest of their ``digest_times`` (DEFAULT_DIGEST_TIMES until they
-choose others) that opened today at most DIGEST_GRACE ago, none on a Saturday or a Sunday while ``digest_skip_weekend``
-holds (the default). A slot is claimed on the channel (``notification_channels.digest_slot``) before anything is read,
-so a second pass or a second hub worker sends nothing for it, and a slot the hub missed for longer than DIGEST_GRACE
-leaves what waits for the next one.
-
-The claimed slot takes the channel's deliveries kept for its digest, at most DIGEST_ITEMS, oldest first, locked: one
-of a project the member holds no grant on any more fails with NO_GRANT, and one of a decision or proposal closed since
-fails with ITEM_CLOSED; the others become one notification of the
-notice ``channel_digest`` to the member, of no project, read already (the Inbox holds each notification it gathers),
-its title how many it gathers, its body one line a kind of notification under each project with how many and their
-short codes (``text``), its link the Inbox, and one delivery on that channel alone, due now. Each delivery it takes is
-then carried by that one (state carried, ``carried_by``), so no later digest takes it again. A slot with nothing left
-sends nothing. The digest goes out as any delivery does: the member's quiet hours hold it on a channel they hold
-(``push.service.tiers.held_until``), and the channel's class renders it as a notice. A channel turned off fails what
-waits for its digest, as the job of deliveries fails what waits for it.
-
-``text`` is the body, and ``member_channels.prepare`` writes it again for the channel it goes to: a project the
-channel's clearance keeps off (``member_channels.kept_from``) shows its kinds and counts without codes.
-"""
+"""The digest of a chat channel: the job hub.channel_digests, sent at the member's local time."""
 
 from __future__ import annotations
 
@@ -47,22 +21,17 @@ from evo_agents.hub.tables.areas.push import DEFAULT_DIGEST_TIMES
 
 log = logging.getLogger(__name__)
 
-DIGEST_GRACE = timedelta(hours=3)  # a slot the hub could not send this long after it opened leaves it to the next
-DIGEST_ITEMS = 1000  # deliveries one digest takes; the rest wait for the next slot
-CODES = 5  # short codes a line names; the rest it counts
+DIGEST_GRACE = timedelta(hours=3)
+DIGEST_ITEMS = 1000
+CODES = 5
 INBOX = "/inbox"
 TITLE = "Digest: {count} notification{s}"
-NO_PROJECT = "Hub"  # the heading of the notifications of no project
+NO_PROJECT = "Hub"
 TURNED_OFF = "the channel was turned off before its digest went out"
 WORDS = {"decision": "Decisions", "proposal": "Proposals of the Curator"}
 
 
-# The slot
-
-
 def due_slot(local_now: datetime, times, skip_weekend: bool) -> datetime | None:
-    """The digest slot due at ``local_now`` (a local time without zone) for ``times`` (HH:MM): the latest that opened
-    today at most DIGEST_GRACE ago, none on a weekend when ``skip_weekend``; None when none is due."""
     if skip_weekend and local_now.weekday() >= 5:
         return None
     opened = []
@@ -76,18 +45,12 @@ def due_slot(local_now: datetime, times, skip_weekend: bool) -> datetime | None:
 
 
 def digest_times(row) -> list[str]:
-    """The digest times a member chose (their preferences' ``digest_times``), else DEFAULT_DIGEST_TIMES."""
     found = row.digest_times if row is not None else None
     chosen = [text for text in found if isinstance(text, str)] if isinstance(found, list) else []
     return sorted(chosen) if chosen else list(DEFAULT_DIGEST_TIMES)
 
 
-# What a digest says
-
-
 def kind_word(kind: str) -> str:
-    """How a line of a digest names a kind of notification: as the Inbox does, a core plugin's kind by its manifest's
-    title, else its name."""
     if kind in WORDS:
         return WORDS[kind]
     if kind in telegram.NOTICE_WORDS:
@@ -99,8 +62,6 @@ def kind_word(kind: str) -> str:
 
 
 def code_of(row) -> str | None:
-    """The short code of one notification in a digest: the piece of work its details name (``details.group``), else
-    its decision's, proposal's or run's number."""
     details = row.details if isinstance(row.details, dict) else {}
     group = details.get(runs.NOTICE_GROUP)
     if isinstance(group, str) and group.strip():
@@ -110,9 +71,6 @@ def code_of(row) -> str | None:
 
 
 def summary(kind: str, rows: list) -> dict:
-    """The details of the digest of channel kind ``kind`` gathering ``rows`` (``repository.take``): how many, and each
-    project (None for no project), most first, with each kind of notification in it, most first, its count and its
-    short codes, oldest first, each once."""
     projects: dict = defaultdict(lambda: defaultdict(list))
     for row in rows:
         key = row.notice_kind if row.kind == "notice" and row.notice_kind else row.kind
@@ -135,7 +93,6 @@ def title(details: dict) -> str:
 
 
 def projects_of(details) -> list[str]:
-    """The projects a digest's details name."""
     found = details.get("projects") if isinstance(details, dict) else None
     return [p["project"] for p in found or [] if isinstance(p, dict) and isinstance(p.get("project"), str)]
 
@@ -150,8 +107,6 @@ def _line(line: dict, coded: bool) -> str:
 
 
 def text(details, kept=frozenset()) -> str:
-    """The body of a digest from its details: under each project in bold, one line a kind of notification with how
-    many and their short codes; a project of ``kept`` (one the channel's clearance keeps off) without the codes."""
     lines = []
     projects = details.get("projects") if isinstance(details, dict) else None
     for project in projects if isinstance(projects, list) else []:
@@ -164,12 +119,7 @@ def text(details, kept=frozenset()) -> str:
     return runs.clip("\n".join(lines), runs.MAX_NOTICE_BODY_BYTES)
 
 
-# The job
-
-
 async def _local_now(conn: AsyncConnection, zone: str | None, now: datetime, config, zones: dict) -> datetime:
-    """The local time at ``now`` in ``zone`` (the hub's web time zone when None), known zones remembered in ``zones``
-    for the pass."""
     name = zone or getattr(config, "web_time_zone", None) or DEFAULT_WEB_TIME_ZONE
     if name not in zones:
         known = name
@@ -181,7 +131,6 @@ async def _local_now(conn: AsyncConnection, zone: str | None, now: datetime, con
 
 
 async def _digest(conn: AsyncConnection, row, now: datetime, config, zones: dict) -> str:
-    """The digest of channel ``row`` at ``now``, in the caller's transaction; a word for the job's summary."""
     if not row.enabled:
         failed = await repository.fail_waiting(conn, row.channel_id, TURNED_OFF)
         log.info("channel digest dropped", extra={"channel_id": row.channel_id, "failed": failed})
@@ -220,8 +169,6 @@ async def _digest(conn: AsyncConnection, row, now: datetime, config, zones: dict
 
 
 async def send(engine: AsyncEngine, *, config=None, now: datetime | None = None) -> dict:
-    """One pass of ``hub.channel_digests`` at ``now`` (the database's now when None), each channel in a transaction
-    of its own; how many channels ended in each outcome."""
     async with engine.begin() as conn:
         if now is None:
             now = await repository.now(conn)
@@ -232,7 +179,7 @@ async def send(engine: AsyncEngine, *, config=None, now: datetime | None = None)
         try:
             async with engine.begin() as conn:
                 outcomes[await _digest(conn, row, now, config, zones)] += 1
-        except Exception:  # one channel failing leaves the others their digest
+        except Exception:
             log.exception("a channel digest failed", extra={"login": row.login, "channel": row.kind})
             outcomes["failed"] += 1
     return dict(sorted(outcomes.items()))

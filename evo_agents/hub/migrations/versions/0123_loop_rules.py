@@ -1,20 +1,4 @@
-"""The kinds and the reason of the work items a core plugin's Loop rules make: extension point loop_rules.
-
-Revision ID: 0123
-Revises: 0122
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.server.loop.model`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-loop_items.kind takes the five kinds of the growth plugin (growth_idea, growth_draft, growth_publish, growth_invite,
-growth_review), all of cycle business; loop_items.reason and loop_item_events.reason take plugin_off, the reason of a
-work item cancelled because the plugin that made it is turned off in the project. The core kinds, cycles and reasons
-stand as 0093 has them, so every row of the older revision still satisfies the new checks.
-
-Going back puts the checks of 0093 again and first deletes the work items of the new kinds (their ledger rows go with
-them), and the ledger rows and work items with the reason plugin_off take reason manual.
-"""
+"""The kinds and the reason of the work items a core plugin's Loop rules make: extension point loop_rules."""
 
 import sqlalchemy as sa
 from alembic import op

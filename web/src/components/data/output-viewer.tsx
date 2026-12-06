@@ -14,22 +14,11 @@ import { OutputView, ZOOMS } from "./output-views";
 import { useByteSize } from "./byte-size";
 import { SOURCE_ICON } from "./output-source";
 
-/**
- * The viewer of a list of outputs, a dialog over the page: the file's name as its title, its size, kind, source and
- * when it came under it, then the file itself as its kind is shown (output-views.tsx), and its caption under that.
- * The arrow keys (and on a touch screen a swipe) move to the file before or after, Esc closes, and an image zooms with
- * its buttons, `+`, `-` and `0`, or a double click. Download saves the file under its own name; `actions` adds what
- * the surface offers for the file shown (on a run's page: Show in trace, Delete), at the foot under 768 px. Full screen
- * under 640 px. Loaded on demand (`next/dynamic`), so a page that never opens a file carries none of it.
- */
 export type OutputViewerProps<F extends ViewedFile = ViewedFile> = {
   outputs: readonly F[];
-  /** The output shown; null closes the viewer. An id the list no longer holds (deleted) closes it too. */
   openId: number | null;
   onOpenChange: (id: number | null) => void;
-  /** What the surface adds for the output shown; `show` moves the viewer to another output, or closes it (null). */
   actions?: (output: F, show: (id: number | null) => void) => ReactNode;
-  /** What takes focus once the viewer closes: the button that opened it, when it is still on the page. */
   returnFocus?: () => HTMLElement | null;
 };
 
@@ -49,7 +38,6 @@ export function OutputViewer<F extends ViewedFile>({ outputs, openId, onOpenChan
   const current = index >= 0 ? outputs[index] : null;
   if (current && current !== last) setLast(current);
   const output = current ?? last;
-  // An image's zoom belongs to the image shown: another output starts fitted.
   const [zoomOf, setZoomOf] = useState({ id: -1, zoom: 1 });
   const zoom = output && zoomOf.id === output.id ? zoomOf.zoom : 1;
   const setZoom = (next: number) => output && setZoomOf({ id: output.id, zoom: next });
@@ -164,7 +152,6 @@ export function OutputViewer<F extends ViewedFile>({ outputs, openId, onOpenChan
             <SafeMarkdown className="text-[13px] leading-5 text-muted-foreground [&_p]:my-0 [&_p+p]:mt-2">{output.caption}</SafeMarkdown>
           </div>
         ) : null}
-        {/* On a phone the file's actions sit at the foot, in reach of the thumb, above the safe area. */}
         {phone ? <footer className="shrink-0 border-t bg-popover px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">{fileActions}</footer> : null}
       </DialogContent>
     </Dialog>

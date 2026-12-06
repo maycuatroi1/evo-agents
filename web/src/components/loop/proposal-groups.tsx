@@ -22,10 +22,6 @@ import { idsByCanvas, type ProposalGroup, type ProposalItem, type ProposalRun, p
 
 const MAX_REASON = 1_000; // tables_canvas.MAX_REASON_CHARS
 
-/**
- * Proposals rejected together: one call per canvas they belong to, with one reason for all; then the board and the
- * reads of the canvases again. A refusal stops at the canvas it came from and is kept for the form.
- */
 function useRejectTogether(project: string) {
   const t = useTranslations("loop.decide.proposals");
   const queryClient = useQueryClient();
@@ -56,7 +52,6 @@ function useRejectTogether(project: string) {
   return { busy, refused, reject };
 }
 
-/** The reason asked once for every proposal of a goal or of a run, and the button that rejects them. */
 function RejectTogetherForm({ project, items, onClose }: { project: string; items: readonly ProposalItem[]; onClose: () => void }) {
   const t = useTranslations("loop.decide.proposals");
   const id = useId();
@@ -88,7 +83,6 @@ function RejectTogetherForm({ project, items, onClose }: { project: string; item
   );
 }
 
-/** One proposal: its cell and sentence, its test card, and the link to it on its canvas, where it is accepted. */
 function ProposalLine({ item, reasonShown }: { item: ProposalItem; reasonShown: boolean }) {
   const t = useTranslations("loop.decide.proposals");
   const cells = useTranslations("canvas.cell");
@@ -140,7 +134,6 @@ function ProposalLine({ item, reasonShown }: { item: ProposalItem; reasonShown: 
   );
 }
 
-/** The proposals one run made: which run, since when, the reason they share once, and rejecting them together. */
 function RunBlock({ project, run, writer, alone }: { project: string; run: ProposalRun; writer: boolean; alone: boolean }) {
   const t = useTranslations("loop.decide.proposals");
   const [rejecting, setRejecting] = useState(false);
@@ -180,7 +173,6 @@ function RunBlock({ project, run, writer, alone }: { project: string; run: Propo
   );
 }
 
-/** The proposals of the brainstorms of one goal (or of no goal): the goal as it reads now, then its runs. */
 function GoalGroup({ project, group, writer }: { project: string; group: ProposalGroup; writer: boolean }) {
   const t = useTranslations("loop.decide.proposals");
   const bodyId = useId();
@@ -252,11 +244,6 @@ function GoalGroup({ project, group, writer }: { project: string; group: Proposa
   );
 }
 
-/**
- * The proposals of claims on the Decisions page, read in place: by the goal whose brainstorm by the Loop made them,
- * then by run, each with its cell, its sentence and its test card. Who may decide them is said once; a writer rejects
- * a goal's or a run's proposals together with one reason, and opens one on its canvas to accept it.
- */
 export function ProposalGroups({ project, items, login }: { project: string; items: readonly BoardItem[]; login: string | null }) {
   const t = useTranslations("loop.decide");
   const decidedBy = useTranslations("loop.decidedBy");

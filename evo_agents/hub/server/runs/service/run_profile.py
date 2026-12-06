@@ -1,14 +1,4 @@
-"""The change of the agent profile of a queued run by a writer of its project (``change_profile``: POST
-/v1/projects/{p}/runs/{id}/profile, ``evo-agents hub run profile``), which replaces the SQL an admin ran on the
-hub's database to move a run to another agent.
-
-The new profile is checked as a dispatch checks the one it names (``profiles.choose``: the project, runtime,
-environment and model axes, a profile of another project, a deleted one), with the run's runtime and model; the run
-takes its id, version, model and gateway, and is placed again on the new agent's pool (``agent_placement.stamp``):
-the old pool's selector and taints are dropped, the new pool's added, and a pin to a worker outside it is dropped. Its
-principal and autonomy snapshot stay those of its dispatch. A run held by a worker already is 409: only a queued run
-moves. The run's log and the audit row (``run.profile``) say who moved it, from which profile to which.
-"""
+"""A writer's change of the agent profile of a queued run, checked as a dispatch checks the profile it names."""
 
 from __future__ import annotations
 
@@ -30,11 +20,10 @@ from evo_agents.hub.server.runs.service.views import run_view
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables import core as tables
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger
+log = logging.getLogger("evo_agents.hub.server.runs")
 
 
 async def _unplaced(conn, profile_id: int | None, selector, tolerations) -> tuple[list[str], list[str]]:
-    """The selector and tolerations of a run without the pool label and the taints of agent ``profile_id``'s pool."""
     home = await agent_placement.home_of(conn, profile_id)
     taints = set() if home is None else set(home.taints)
     kept = [label for label in normalized(selector) if not label.startswith(f"{POOL_KEY}=")]
@@ -42,10 +31,6 @@ async def _unplaced(conn, profile_id: int | None, selector, tolerations) -> tupl
 
 
 async def change_profile(engine, user: Principal, project: str, run_id: int, handle: str) -> Run:
-    """Move queued run ``run_id`` of ``project`` to the agent profile ``handle``, for a writer of the project: 404 for a
-    run of another project or one the caller cannot see, 403 below writer, 409 for a run that is not queued, and the
-    refusals of a dispatch that names the profile (404, 403, 422, 409). The same profile at the same version changes
-    nothing and is not audited."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         r = tables.runs

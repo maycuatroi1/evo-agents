@@ -1,10 +1,3 @@
-"""``evo-agents hub loop adopt PLAN --goal G-n --use-cases ...`` (plan srs-backlog-loop, criterion a6): a plan that is on
-the hub becomes a deliver of the Loop for use cases of the document a goal aims at. The use cases are being delivered
-(in no backlog, so no build takes them) and delivered once the deliver is done; for a plan already completed they are
-delivered at once. The command line runs without Postgres; the rest needs EVO_HUB_TEST_DSN. The sample is
-``tests/hub/fixtures/srs/demo-shop-srs.md``.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -52,7 +45,7 @@ if pg.DSN:
 
     ADOPT = f"/v1/projects/{PROJECT}/loop/adopt"
     BOARD = f"/v1/projects/{PROJECT}/decision-board"
-    MID_MONTH = datetime(2026, 11, 16, 12, tzinfo=UTC)  # no goal_review then
+    MID_MONTH = datetime(2026, 11, 16, 12, tzinfo=UTC)
 
     def pushed(client, hub, plan_id: str = PLAN, status: str = "pending", what: str = "the change", **extra) -> None:
         step = {"id": 1, "title": "Coding", "repo": "evo-agents", "what": what, "status": status}
@@ -81,7 +74,6 @@ if pg.DSN:
         assert client.portal.call(partial(tick, client.app.state.engine, project, dispatch=None)) is not None
 
     def built(db) -> list[str]:
-        """The codes of the use cases of the builds the Loop made."""
         i = tables.loop_items
         details = sql(db, select(i.c.detail).where(i.c.kind == "build"))
         return sorted(case["code"] for (detail,) in details for case in detail["backlog"]["use_cases"])
@@ -123,7 +115,6 @@ def test_adopting_a_plan_makes_a_deliver_of_the_goal_and_holds_its_use_cases(cli
     ticked = client.portal.call(partial(tick, client.app.state.engine, project, dispatch=None))
     assert ticked is not None and deliver(hub_db).state == "queued", "a tick leaves an adopted deliver as it is"
     assert states(client, document)["uc ord-1"] == "delivering"
-    # the deliver done: the use cases are delivered with the plan as evidence
     sql(
         hub_db,
         update(tables.loop_items).where(tables.loop_items.c.id == row.id).values(state="done", finished_at=func.now()),
@@ -181,8 +172,6 @@ def test_the_writer_who_owns_the_goal_may_adopt(client, hub, hub_db):
 def test_a_plan_not_adopted_that_names_a_use_case_holds_its_group_out_of_any_build_and_asks_for_adopt(
     client, hub, hub_db
 ):
-    """Use cases approved after the baseline that a plan written by hand already delivers make no build (and so no
-    author run) of their own: the plan's group waits on the board and its owner hears of it once, until it is adopted."""
     project, document, goal_id = approved(client, hub, hub_db, owner=CHI)
     confirm(hub_db, document, goal_id)
     pushed(client, hub, what="Place an order (UC ORD-1, BR ORD1-2) through the cart.")
@@ -210,9 +199,6 @@ def test_a_plan_not_adopted_that_names_a_use_case_holds_its_group_out_of_any_bui
 
 @needs_pg
 def test_what_a_plan_does_not_deliver_does_not_hold_a_use_case(client, hub, hub_db):
-    """A plan that names a use case only among its non-goals, or a code that only starts the same, holds nothing; nor
-    does the plan of a deliver of the Loop; a completed plan holds as an active one; an admin who sets a use case
-    undelivered lets a build take it whatever plan names it."""
     project, document, goal_id = approved(client, hub, hub_db)
     confirm(hub_db, document, goal_id)
     pushed(client, hub, "aside", what="Like UC ORD-10, not this document.", non_goals=["UC RET-1 is later."])
@@ -235,10 +221,6 @@ def test_what_a_plan_does_not_deliver_does_not_hold_a_use_case(client, hub, hub_
 
 @needs_pg
 def test_builds_a_plan_written_after_them_covers_end_with_one_deliver_of_that_plan(client, hub, hub_db):
-    """Work items 200, 201, 211 and 217 (2026-11-19): the Loop made builds, then a member's
-    author run wrote a plan for the same use cases before any build's author run ran. A plan that names only some of a
-    build's use cases, or one abandoned, covers nothing; the plan that names every use case of both builds ends both
-    with its one deliver, and the use cases of both are delivered through it."""
     from evo_agents.hub.server.loop import covering
 
     project, document, goal_id = approved(client, hub, hub_db)
@@ -279,8 +261,6 @@ def test_builds_a_plan_written_after_them_covers_end_with_one_deliver_of_that_pl
 
 @needs_pg
 def test_the_loop_ends_an_author_run_that_wrote_no_plan_when_a_plan_covers_its_build(client, hub, hub_db):
-    """The author run of a build whose turn ends with no plan of its own and no decision open: a question while no
-    plan covers the build, ended by the hub (as one that put a plan) once a plan names every use case it holds."""
     from evo_agents.hub.server.loop import author_mode
     from evo_agents.hub.server.loop.model import DISPATCHED
     from evo_agents.hub.server.runs.service.dispatch import insert_run

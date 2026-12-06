@@ -16,7 +16,6 @@ import { useSettingsWrite } from "./use-settings-write";
 type Watch = NotificationSettings["watch"];
 const WATCHES = ["mine", "all"] as const satisfies readonly Watch[];
 
-/** Whether the notifications that reach the member only as a watcher of the work (not theirs to do) go to the channels. */
 function WatchRow({ watch }: { watch: Watch }) {
   const t = useTranslations("notifications.watch");
   const id = useId();
@@ -48,12 +47,6 @@ function WatchRow({ watch }: { watch: Watch }) {
   );
 }
 
-/**
- * What reaches the member's chat channels (docs/notifications.md, Channels): whether notices of work they only watch
- * go there, whether notices about one piece of work go out as one message (they then wait up to 10 minutes), and one
- * switch for each project they hold a grant on, each with a link to the project's defaults. The Inbox keeps everything
- * either way. A change applies at once.
- */
 export function ProjectsCard({ settings, className }: { settings: NotificationSettings; className?: string }) {
   const t = useTranslations("notifications.projects");
   const digest = useTranslations("notifications.digest");

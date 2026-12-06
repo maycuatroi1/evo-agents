@@ -14,22 +14,16 @@ import type { Feed } from "@/components/chats/feed-model";
 import type { MessageSlot } from "@/components/chats/message-item";
 import { createElement } from "react";
 
-/** The decisions card (the inbox's DecisionCard and its answer form) loads when a decision first shows. */
 const MessageDecisions = dynamic(() => import("./message-decisions").then((module) => module.MessageDecisions), { ssr: false });
 
-/** The runs whose decisions a chat reads: the latest ones, since an older run's question was answered or expired. */
 const MAX_RUNS = 12;
-/** Of those, how many are read again every few seconds while the chat has not ended. */
 const LIVE_RUNS = 3;
 
 export type ChatDecisions = {
-  /** The decisions the agent of this message asked in its run, when it is the message that ended the run's turn. */
   of: (message: GroupMessage) => Decision[];
-  /** A decision as an answer here (or a 409) left it, until the list says it is no longer open. */
   keep: (decision: Decision) => void;
 };
 
-/** The agent message of each run that comes last: the one a decision of the run is shown under. */
 export function lastOfRun(messages: Iterable<GroupMessage>): Map<number, GroupMessage> {
   const last = new Map<number, GroupMessage>();
   for (const message of messages) {
@@ -40,11 +34,6 @@ export function lastOfRun(messages: Iterable<GroupMessage>): Map<number, GroupMe
   return last;
 }
 
-/**
- * The decisions of the agents' runs in a chat (docs/workers.md, Failure triage): a chat run that asks ends its turn with
- * the decision open, and the card shows right under the agent's last message of that run, in the chat or in its thread,
- * so one click answers it. Read for the latest runs only; the newest are read again while the chat has not ended.
- */
 export function useChatDecisions(feed: Feed, ended: boolean): MessageSlot {
   const last = useMemo(() => lastOfRun([...feed.entries.values()].map((entry) => entry.message)), [feed.entries]);
   const runs = useMemo(

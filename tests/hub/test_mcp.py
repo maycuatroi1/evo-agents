@@ -1,21 +1,3 @@
-"""MCP on the hub (POST /mcp, ``evo_agents.hub.server.mcp.core``) and the stdio proxy ``evo-agents hub mcp``
-(``evo_agents.hub.mcp.proxy``).
-
-Checked here, as step 8 asks: tools/list names exactly the 48 tools, the kg_* ones with the schemas of ``kg serve``;
-kg_* answer as ``kg serve`` does on the same store (the graph a machine built is the artifact the hub answers from); a
-memory alice writes with memory_write reaches bob's memory_search only when the read rule lets it through; POST /mcp
-without the trailing slash answers 200, never a 307; a request without a Bearer token is 401; a Host outside the
-allow-list is refused; and ``printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\\n' | evo-agents hub mcp`` prints
-the 48 tools against ``hub serve``. Also the failure paths around them: a web session cookie, a revoked token, a
-foreign Origin, malformed session headers, an oversized body and Postgres away at the gate; an undeclared sink, a
-missing project, a reader writing, a stale revision and bad arguments at the tools; and for the proxy, a hub that
-does not answer, refuses the token, restarts, or answers too slowly, and credentials that are missing. Neither the
-logs nor stderr ever carry a token or what a call held, and nothing is written on the machine.
-
-The proxy tests run against a fake hub (``http.server`` in this process) and need no Postgres; the others run the app
-in this process (TestClient), and the CLI ones run ``hub serve`` as a process of its own.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -59,7 +41,7 @@ REGISTRATION = {
     "locations": ["any"],
     "default_label": {"level": "internal"},
     "sinks": SINKS,
-    "repos": [{"name": "app", "path": "app", "origin": "https://git.example.org/alpha/app.git"}],  # runs need it
+    "repos": [{"name": "app", "path": "app", "origin": "https://git.example.org/alpha/app.git"}],
     "harness": {"name": PROJECT, "workspace": "~/ws", "path": "alpha-harness"},
 }
 MEMBERS = {
@@ -89,7 +71,7 @@ sources:
     config: {{file: '{deals}'}}
     label: {{level: customer, integrity: U}}
 """
-SECRET = "Okapi-Marmoset-Memory-Text"  # in memory bodies and plan evidence only: never in a log line or on stderr
+SECRET = "Okapi-Marmoset-Memory-Text"
 TOOLS_LIST = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
 HUB_TOOL_NAMES = [
     "memory_search",
@@ -140,14 +122,11 @@ def doc(key: str, body: str) -> dict:
     return {"key": key, "text": f"# {key}\n\n{body}\n\n## Details of {key}\n\nSee KB-01 in {key}.\n", "rev": "1"}
 
 
-# The tool list
-
-
 def test_the_endpoint_has_forty_eight_tools_and_the_kg_ones_are_those_of_kg_serve():
     names = [tool["name"] for tool in mcp_tools.TOOLS]
     assert len(names) == len(set(names)) == 48
     assert names == [tool["name"] for tool in serve.TOOLS] + HUB_TOOL_NAMES
-    assert mcp_tools.TOOLS[:7] == serve.TOOLS  # same objects: names and schemas cannot drift
+    assert mcp_tools.TOOLS[:7] == serve.TOOLS
     for tool in mcp_tools.HUB_TOOLS + mcp_tools.REVIEW_TOOLS + mcp_tools.HISTORY_READ_TOOLS + mcp_tools.CHAT_TOOLS:
         assert tool["inputSchema"]["type"] == "object" and tool["inputSchema"]["additionalProperties"] is False
         assert tool["description"] and tool["name"] in mcp_tools.SCHEMAS
@@ -158,7 +137,7 @@ def test_tools_list_offers_the_agent_of_a_run_only_what_it_may_call():
     assert [name for name in names if mcp_tools.offered(name, None)] == names
     graph = [tool["name"] for tool in serve.TOOLS]
     assert [name for name in names if mcp_tools.offered(name, "judge")] == [*graph, "hub_projects"]
-    for kind in ("step", "plan", "review", "author", "chat"):  # ask_member is a local session's: a run never has one
+    for kind in ("step", "plan", "review", "author", "chat"):
         assert [name for name in names if mcp_tools.offered(name, kind)] == [n for n in names if n != "ask_member"]
     assert mcp_tools.offered("telegram__send", "plan") and not mcp_tools.offered("telegram__send", "judge")
 
@@ -171,16 +150,7 @@ def test_names_follow_the_hub_s_patterns():
     assert mcp_tools.NAME_PATTERN == PROJECT_NAME == PLAN_ID
 
 
-# The proxy, against a fake hub
-
-
 class FakeHub:
-    """A hub on a local port whose /mcp answers with ``reply(message, headers) -> (status, body)``; the requests it
-    received, with their headers. With ``keep_alive`` it speaks HTTP/1.1 and keeps connections open, as uvicorn does;
-    ``connections`` counts those it accepted. ``reply`` may return CLOSE_IDLE with its answer to close the connection
-    once the answer is sent, without saying so, as a server does when a connection was idle too long, or HANG_UP alone
-    to close it without answering."""
-
     def __init__(self, reply, port: int | None = None, delay: float = 0.0, keep_alive: bool = False):
         self.reply = reply
         self.delay = delay
@@ -222,7 +192,7 @@ class FakeHub:
 
         class Server(ThreadingHTTPServer):
             def handle_error(self, request, client_address):
-                pass  # a client that gave up on a slow answer closed the connection: expected here
+                pass
 
         self.server = Server(("127.0.0.1", port or 0), Handler)
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
@@ -230,7 +200,6 @@ class FakeHub:
         self.thread.start()
 
     def stop(self):
-        """Stop as a process does: the open connections go with it."""
         self.server.shutdown()
         self.server.server_close()
         for sock in self.sockets:
@@ -244,7 +213,6 @@ CLOSE_IDLE = object()
 
 
 def mcp_reply(message, headers):
-    """What the SDK answers: a result per request, 202 and no body for a notification."""
     if "id" not in message:
         return 202, None
     method = message["method"]
@@ -282,7 +250,6 @@ def request(id_, method, params=None) -> dict:
 
 
 def call(id_, tool, arguments=None, *, data=False) -> dict:
-    """A tools/call; with ``data`` it asks for the structuredContent, which an agent's client does not."""
     meta = {"_meta": {serve.DATA_META: True}} if data else {}
     return request(id_, "tools/call", {"name": tool, "arguments": arguments or {}, **meta})
 
@@ -303,19 +270,19 @@ def test_the_proxy_streams_every_message_to_the_hub_with_the_session_headers():
         )
     finally:
         hub.stop()
-    assert len(replies) == 5  # the notification gets no line
+    assert len(replies) == 5
     answered = by_id(replies)
     assert answered[1]["result"] == {"protocolVersion": "2025-06-18"}
-    assert answered[2]["result"] == {"tools": [{"name": "from-the-hub"}]}  # as the hub wrote it
+    assert answered[2]["result"] == {"tools": [{"name": "from-the-hub"}]}
     assert answered[3]["result"]["content"][0]["text"] == "called kg_status"
-    assert answered[4]["error"]["code"] == -32601  # the hub's refusal, given the id it could not read
+    assert answered[4]["error"]["code"] == -32601
     assert answered[None]["error"] == {"code": -32700, "message": "parse error"}
     assert len(hub.requests) == 5
     for headers, message in hub.requests:
         assert headers["authorization"] == f"Bearer {TOKEN}"
         assert headers["x-evo-project"] == "alpha" and headers["x-evo-sink"] == "low"
         assert headers["content-type"] == "application/json" and "application/json" in headers["accept"]
-        if message.get("method") != "initialize":  # sent after the handshake settled it
+        if message.get("method") != "initialize":
             assert headers["mcp-protocol-version"] == "2025-06-18"
         else:
             assert "mcp-protocol-version" not in headers
@@ -341,8 +308,8 @@ def test_a_message_of_the_2026_revision_gets_the_headers_of_its_http_binding():
     sent = {m.get("id"): h for h, m in hub.requests}
     assert sent[1]["mcp-protocol-version"] == "2026-07-28" and sent[1]["mcp-method"] == "tools/call"
     assert sent[1]["mcp-name"] == "kg_search"
-    assert sent[2]["mcp-name"] == "=?base64?bmHDr3ZlIHRvb2w=?="  # not ASCII: base64, as the binding encodes it
-    assert sent[3]["mcp-protocol-version"] == "2025-06-18" and "mcp-method" not in sent[3]  # a handshake-era call
+    assert sent[2]["mcp-name"] == "=?base64?bmHDr3ZlIHRvb2w=?="
+    assert sent[3]["mcp-protocol-version"] == "2025-06-18" and "mcp-method" not in sent[3]
 
 
 def test_while_the_hub_does_not_answer_the_proxy_answers_for_it_and_tools_name_the_hub():
@@ -370,13 +337,12 @@ def test_while_the_hub_does_not_answer_the_proxy_answers_for_it_and_tools_name_t
     assert replies[5]["error"]["code"] == -32000 and url in replies[5]["error"]["message"]
     assert len(replies) == 5
     report = err.getvalue()
-    assert report.count("\n") == 1 and url in report  # one line for the outage, not one per message
+    assert report.count("\n") == 1 and url in report
     assert TOKEN not in report and SECRET not in report
 
 
 STAMP = {"io.modelcontextprotocol/serverInfo": {"name": "evo-hub", "version": __version__}}
 CACHEABLE = {"cacheScope": "private", "ttlMs": 0, "resultType": "complete", "_meta": STAMP}
-# What the hub answers to the server/discover of a 2026-07-28 session: the instructions arrive here, not in initialize.
 DISCOVERED = {
     "capabilities": {
         "prompts": {"listChanged": False},
@@ -390,7 +356,6 @@ DISCOVERED = {
 
 
 def hub_like(message, headers):
-    """``mcp_reply`` with the handshake, the discovery and the tool list the hub gives."""
     if message.get("method") == "initialize":
         result = {"protocolVersion": "2025-06-18", "instructions": mcp_tools.INSTRUCTIONS, "capabilities": {}}
         return 200, {"jsonrpc": "2.0", "id": message["id"], "result": result}
@@ -403,7 +368,6 @@ def hub_like(message, headers):
 
 
 def modern(id_, method, params=None) -> dict:
-    """A request of the 2026-07-28 revision, which has no handshake: its version rides in every message's _meta."""
     return request(id_, method, {**(params or {}), "_meta": MODERN})
 
 
@@ -419,8 +383,8 @@ def test_a_session_with_evo_kg_gets_no_kg_tool_and_no_graph_paragraph_from_the_p
     assert both[1]["result"]["instructions"] == mcp_tools.HUB_INSTRUCTIONS
     assert serve.INSTRUCTIONS not in both[1]["result"]["instructions"] and serve.INSTRUCTIONS in mcp_tools.INSTRUCTIONS
     assert [t["name"] for t in both[2]["result"]["tools"]] == HUB_TOOL_NAMES
-    assert both[3]["result"]["content"][0]["text"] == "called kg_search"  # a call still goes through
-    assert alone[1]["result"]["instructions"] == mcp_tools.INSTRUCTIONS  # without evo-kg: as the hub wrote it
+    assert both[3]["result"]["content"][0]["text"] == "called kg_search"
+    assert alone[1]["result"]["instructions"] == mcp_tools.INSTRUCTIONS
     assert alone[2]["result"]["tools"] == mcp_tools.TOOLS
 
     standing = by_id(
@@ -428,13 +392,11 @@ def test_a_session_with_evo_kg_gets_no_kg_tool_and_no_graph_paragraph_from_the_p
             Proxy("alpha", kg=False, credentials=signed_in(dead), err=io.StringIO(), sleep=lambda s: None), *session[:2]
         )
     )
-    assert standing[1]["result"]["instructions"] == mcp_tools.HUB_INSTRUCTIONS  # the proxy's own answers too
+    assert standing[1]["result"]["instructions"] == mcp_tools.HUB_INSTRUCTIONS
     assert [t["name"] for t in standing[2]["result"]["tools"]] == HUB_TOOL_NAMES
 
 
 def kg_reply(read: dict):
-    """``mcp_reply`` whose tool results carry ``read`` as the READ_META of their text block, as the hub's kg_* do;
-    kg_node answers an error."""
 
     def reply(message, headers):
         if message.get("method") != "tools/call":
@@ -459,9 +421,9 @@ def test_a_kg_result_the_hub_serves_joins_the_session_label_as_the_evo_kg_hook_w
         monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", mine)
         calls = [call(1, "kg_search", {"query": "x"}), call(2, "memory_search", {"query": "x"}), call(3, "kg_node")]
         replies = run_proxy(Proxy("alpha", credentials=signed_in(hub.url), err=io.StringIO()), *calls)
-        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", theirs)  # evo-kg serves this session's kg_*, so none are listed,
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", theirs)
         hidden = run_proxy(Proxy("alpha", kg=False, credentials=signed_in(hub.url), err=io.StringIO()), calls[0])
-        monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")  # not a Claude Code session: no label to join
+        monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")
         run_proxy(Proxy("alpha", credentials=signed_in(hub.url), err=io.StringIO()), calls[0])
     finally:
         hub.stop()
@@ -470,7 +432,7 @@ def test_a_kg_result_the_hub_serves_joins_the_session_label_as_the_evo_kg_hook_w
         "called memory_search",
         "called kg_node",
     ]
-    record = sessions.read_session(mine)  # kg_search alone: memory_search is no graph read, kg_node failed
+    record = sessions.read_session(mine)
     assert (record["level"], record["integrity"], record["projects"], record["results_read"]) == (
         "customer",
         "U",
@@ -479,10 +441,9 @@ def test_a_kg_result_the_hub_serves_joins_the_session_label_as_the_evo_kg_hook_w
     )
     block = {"type": "text", "text": "called kg_search", "_meta": {READ_META: read}}
     payload = {"session_id": hooked, "tool_name": "mcp__plugin_evo-kg_evo-kg__kg_search", "tool_response": [block]}
-    by_hook = sessions.post_tool(payload)  # what evo-kg's hook records for the same result
+    by_hook = sessions.post_tool(payload)
     drop = ("session_id", "last_updated")
     assert {k: v for k, v in record.items() if k not in drop} == {k: v for k, v in by_hook.items() if k not in drop}
-    # but a call to one still reaches the hub: it is a read of the graph like any other, labelled the same
     assert [r["result"]["content"][0]["text"] for r in hidden] == ["called kg_search"]
     unlisted = sessions.read_session(theirs)
     assert {k: v for k, v in unlisted.items() if k not in drop} == {k: v for k, v in record.items() if k not in drop}
@@ -513,12 +474,10 @@ def test_a_kg_result_that_cannot_join_the_session_label_still_goes_back_with_a_n
     }
     assert err.getvalue().splitlines() == [
         "evo-agents hub mcp: session label not updated for this result (PermissionError)"
-    ]  # the type alone: no path or text from the message
+    ]
 
 
 def claude_config(root: Path, enabled: dict, installed=("evo-kg@evo-agents", "evo-hub@evo-agents")) -> dict:
-    """A configuration directory of Claude Code under ``root`` with the evo-hub plugin installed and ``enabled`` as
-    the user's enabledPlugins; the environment its plugin's MCP server starts with."""
     config = root / "claude"
     plugin = config / "plugins" / "cache" / "evo-agents" / "evo-hub" / "0.18.0"
     plugin.mkdir(parents=True)
@@ -536,13 +495,13 @@ def test_whether_the_session_has_evo_kg_comes_from_claude_code_s_settings(tmp_pa
     on = {"evo-kg@evo-agents": True, "evo-hub@evo-agents": True}
     env = claude_config(tmp_path / "a", on)
     assert session_has("evo-kg", env)
-    assert not session_has("evo-kg", {k: v for k, v in env.items() if k != "CLAUDE_PLUGIN_ROOT"})  # no plugin's server
-    assert not session_has("evo-kg", {**env, "CLAUDE_PLUGIN_ROOT": str(tmp_path)})  # --plugin-dir, Codex: not installed
+    assert not session_has("evo-kg", {k: v for k, v in env.items() if k != "CLAUDE_PLUGIN_ROOT"})
+    assert not session_has("evo-kg", {**env, "CLAUDE_PLUGIN_ROOT": str(tmp_path)})
     local = Path(env["CLAUDE_PROJECT_DIR"]) / ".claude" / "settings.local.json"
-    local.write_text(json.dumps({"enabledPlugins": {"evo-kg@evo-agents": False}}))  # the project turns it off
+    local.write_text(json.dumps({"enabledPlugins": {"evo-kg@evo-agents": False}}))
     assert not session_has("evo-kg", env)
     local.write_text("{not json")
-    assert session_has("evo-kg", env)  # a file that does not parse says nothing
+    assert session_has("evo-kg", env)
     assert not session_has("evo-kg", claude_config(tmp_path / "b", {"evo-hub@evo-agents": True}))
     assert not session_has("evo-kg", claude_config(tmp_path / "c", on, installed=("evo-hub@evo-agents",)))
     assert session_has("evo-kg", claude_config(tmp_path / "d", {"evo-kg@a-fork": True}, installed=("evo-kg@a-fork",)))
@@ -564,7 +523,7 @@ def test_hub_mcp_started_by_the_evo_hub_plugin_leaves_the_kg_tools_to_evo_kg(tmp
         both = session(env)
         assert both[1]["result"]["instructions"] == mcp_tools.HUB_INSTRUCTIONS
         assert [t["name"] for t in both[2]["result"]["tools"]] == HUB_TOOL_NAMES
-        env.pop("CLAUDE_PLUGIN_ROOT")  # started by hand or by another runtime: the hub's list as it is
+        env.pop("CLAUDE_PLUGIN_ROOT")
         alone = session(env)
         assert alone[1]["result"]["instructions"] == mcp_tools.INSTRUCTIONS
         assert [t["name"] for t in alone[2]["result"]["tools"]] == [t["name"] for t in mcp_tools.TOOLS]
@@ -586,11 +545,11 @@ def test_a_2026_session_with_evo_kg_gets_the_short_instructions_from_server_disc
     finally:
         hub.stop()
     assert both[1]["result"]["instructions"] == both[2]["result"]["instructions"] == mcp_tools.HUB_INSTRUCTIONS
-    assert {**both[2]["result"], "instructions": mcp_tools.INSTRUCTIONS} == DISCOVERED  # the rest as the hub wrote it
+    assert {**both[2]["result"], "instructions": mcp_tools.INSTRUCTIONS} == DISCOVERED
     assert [t["name"] for t in both[3]["result"]["tools"]] == HUB_TOOL_NAMES
     assert {k: v for k, v in both[3]["result"].items() if k != "tools"} == CACHEABLE
-    assert both[4]["result"]["content"][0]["text"] == "called kg_search"  # a call still goes through
-    assert alone[2]["result"] == DISCOVERED  # without evo-kg: as the hub wrote it
+    assert both[4]["result"]["content"][0]["text"] == "called kg_search"
+    assert alone[2]["result"] == DISCOVERED
     assert alone[3]["result"] == {"tools": mcp_tools.TOOLS, **CACHEABLE}
 
 
@@ -604,17 +563,17 @@ def test_while_the_hub_does_not_answer_a_2026_session_still_discovers_the_proxy_
             modern(1, "server/discover"),
             modern(2, "tools/list"),
             modern(3, "tools/call", {"name": "memory_search", "arguments": {"query": "x"}}),
-            request(4, "server/discover"),  # no envelope: no 2026-07-28 message, which the hub refuses as well
+            request(4, "server/discover"),
             modern(5, "prompts/list"),
         )
     )
     discovered, listed, called = (replies[n]["result"] for n in (1, 2, 3))
     assert discovered["instructions"] == (mcp_tools.INSTRUCTIONS if kg else mcp_tools.HUB_INSTRUCTIONS)
     assert discovered["supportedVersions"] == ["2026-07-28"]
-    assert discovered["capabilities"] == {"tools": {"listChanged": False}}  # so no prompts/list or resources/list
+    assert discovered["capabilities"] == {"tools": {"listChanged": False}}
     assert [t["name"] for t in listed["tools"]] == ([t["name"] for t in mcp_tools.TOOLS] if kg else HUB_TOOL_NAMES)
     for result in (discovered, listed):
-        assert (result["cacheScope"], result["ttlMs"]) == ("private", 0)  # stale at once: the hub's answer replaces it
+        assert (result["cacheScope"], result["ttlMs"]) == ("private", 0)
     for result in (discovered, listed, called):
         assert result["resultType"] == "complete" and result["_meta"] == STAMP
     assert called["isError"] and dead in called["content"][0]["text"]
@@ -626,7 +585,7 @@ def test_the_proxy_s_own_2026_answers_have_what_that_revision_requires():
     from mcp_types.methods import validate_server_result
     from mcp_types.version import HANDSHAKE_PROTOCOL_VERSIONS, MODERN_PROTOCOL_VERSIONS
 
-    assert mcp_tools.MODERN_VERSIONS == MODERN_PROTOCOL_VERSIONS  # the versions the hub's SDK serves
+    assert mcp_tools.MODERN_VERSIONS == MODERN_PROTOCOL_VERSIONS
     assert mcp_tools.HANDSHAKE_VERSIONS == HANDSHAKE_PROTOCOL_VERSIONS
     dead = f"http://127.0.0.1:{pg.free_port()}"
     for kg in (False, True):
@@ -637,7 +596,7 @@ def test_the_proxy_s_own_2026_answers_have_what_that_revision_requires():
             modern(3, "tools/call", {"name": "kg_status", "arguments": {}}),
         ]
         for message, reply in zip(messages, sorted(run_proxy(proxy, *messages), key=lambda r: r["id"]), strict=True):
-            validate_server_result(message["method"], "2026-07-28", reply["result"])  # raises when a field is missing
+            validate_server_result(message["method"], "2026-07-28", reply["result"])
 
 
 def test_a_hub_that_restarts_is_reached_again_and_says_so_once():
@@ -661,7 +620,7 @@ def test_a_refused_connection_is_tried_again_and_a_request_that_may_have_been_se
     port = pg.free_port()
     started = []
 
-    def start_meanwhile(seconds):  # the hub comes up while the client waits to retry
+    def start_meanwhile(seconds):
         started.append(FakeHub(mcp_reply, port=port))
 
     client = McpClient(f"http://127.0.0.1:{port}", TOKEN, "alpha", AGENT, sleep=start_meanwhile)
@@ -702,7 +661,7 @@ def test_the_proxy_sends_every_message_over_one_kept_alive_connection():
         proxy = Proxy("alpha", credentials=signed_in(hub.url), err=io.StringIO(), workers=1, connections=connections)
         replies = run_proxy(proxy, request(1, "initialize", HELLO), *(call(i, "kg_status") for i in range(2, 12)))
         assert len(replies) == 11 and all("result" in reply for reply in replies)
-        assert hub.connections == 1 and len(hub.requests) == 31  # a proxy carries on over the same connection
+        assert hub.connections == 1 and len(hub.requests) == 31
         for headers, _ in hub.requests:
             assert headers["authorization"] == f"Bearer {TOKEN}" and headers["x-evo-project"] == "alpha"
     finally:
@@ -711,10 +670,6 @@ def test_the_proxy_sends_every_message_over_one_kept_alive_connection():
 
 
 def wait_for_the_close(connections, timeout: float = 10.0) -> None:
-    """Wait until every connection idle in ``connections`` shows that the hub closed it, as ``Connections`` checks
-    before it reuses one. The close of a loopback peer reaches this side a moment after the hub's close() returned (on
-    macOS the kernel hands it over asynchronously, later still on a busy runner), and a request sent in between leaves
-    on a connection the hub already closed, which the client must fail rather than send twice."""
     from evo_agents.hub.client import _dropped
 
     deadline = time.monotonic() + timeout
@@ -733,7 +688,7 @@ def test_a_kept_alive_connection_the_hub_closed_is_replaced_and_no_request_goes_
 
     sent = []
 
-    def close_after_the_second(message, headers):  # then the server closes the connection, as when it was idle
+    def close_after_the_second(message, headers):
         sent.append(message["id"])
         status, body = mcp_reply(message, headers)
         return (status, body, CLOSE_IDLE) if len(sent) == 2 else (status, body)
@@ -745,13 +700,12 @@ def test_a_kept_alive_connection_the_hub_closed_is_replaced_and_no_request_goes_
         for id_ in range(1, 6):
             client.post(call(id_, "kg_status"), "2025-06-18")
             if id_ == 2:
-                wait_for_the_close(connections)  # the server's close reaches this side
-        assert sent == [1, 2, 3, 4, 5]  # every call answered, none sent twice
+                wait_for_the_close(connections)
+        assert sent == [1, 2, 3, 4, 5]
         assert hub.connections == 2 and connections.opened == 2
     finally:
         hub.stop()
 
-    # the hub restarts on the same port: once its close reaches this side, the next call reaches it on a new connection
     wait_for_the_close(connections)
     restarted = FakeHub(mcp_reply, port=int(hub.url.rsplit(":", 1)[1]), keep_alive=True)
     try:
@@ -761,7 +715,6 @@ def test_a_kept_alive_connection_the_hub_closed_is_replaced_and_no_request_goes_
         connections.close()
         restarted.stop()
 
-    # a connection the hub drops once it has the request is not sent again: the request may have been carried out
     answered = []
 
     def hang_up_on_the_second(message, headers):
@@ -837,7 +790,7 @@ def test_without_credentials_the_session_starts_and_every_tool_says_how_to_sign_
             call(2, "plan_list"),
         )
     )
-    assert replies[1]["result"]["protocolVersion"] == mcp_tools.PROTOCOL_VERSION  # one it does not know: the latest
+    assert replies[1]["result"]["protocolVersion"] == mcp_tools.PROTOCOL_VERSION
     assert "evo-agents hub login" in replies[2]["result"]["content"][0]["text"]
 
 
@@ -854,18 +807,13 @@ def test_the_session_project_comes_from_the_flag_or_the_directory(tmp_path, monk
     monkeypatch.chdir(harness / "src")
     assert hub_project(None) == "alpha"
     assert hub_project(str(harness)) == "alpha"
-    assert hub_project("beta") == "beta"  # a project only the hub knows, by name
+    assert hub_project("beta") == "beta"
     monkeypatch.chdir(tmp_path)
     assert hub_project(None) is None and hub_project("./nowhere") is None
 
 
-# The endpoint, in this process
-
-
 @pytest.fixture
 def hub(hub_db, tmp_path, monkeypatch):
-    """The app on ``hub_db`` behind https://hub.test, with project alpha registered, its members and their Bearer
-    headers, and a graph of alpha built on a machine (``laptop``), installed as the latest successful build."""
     from fastapi.testclient import TestClient
 
     from evo_agents.hub.config.core import HubConfig
@@ -916,8 +864,6 @@ def build_graph_on_a_machine(root: Path, monkeypatch) -> SimpleNamespace:
 
 
 def install_graph(db, cache: Path, laptop) -> None:
-    """The laptop's graph as the hub's latest successful build of alpha, its rows in the hub's graph tables; ``cache``
-    is not written."""
     from sqlalchemy import func, insert, literal, select
 
     from evo_agents.hub.tables import core as tables
@@ -939,7 +885,6 @@ def install_graph(db, cache: Path, laptop) -> None:
 
 
 def keep_rows(db, project_id: int, build_id: int, rows) -> None:
-    """The rows of a build (``StoreRows``) in the hub's graph tables (``kg_graph_rows``) as build ``build_id``."""
     import asyncio
 
     from evo_agents.hub.kg.store import rows as kg_graph_rows
@@ -969,7 +914,6 @@ def rpc(hub, member: str, message: dict, *, project=PROJECT, sink=None, path="/m
 
 
 def tool(hub, member: str, name: str, arguments: dict | None = None, *, data=True, **options) -> dict:
-    """The result of one tool call, with its structuredContent unless ``data`` is false (an agent's view)."""
     response = rpc(hub, member, call(7, name, arguments, data=data), **options)
     assert response.status_code == 200, response.text
     answer = response.json()
@@ -1027,7 +971,7 @@ def test_mcp_needs_a_live_machine_token_as_bearer(hub):
     assert bare.json()["error"] == "unauthorized" and "evo-agents hub login" in bare.json()["message"]
     session = live.insert_token(hub.db, "alice", kind="web")
     cookie = hub.client.post("/mcp", content=body, headers={**MCP_HEADERS, "Cookie": f"evo_hub_session={session}"})
-    assert cookie.status_code == 401  # the web session is for the web, never for MCP
+    assert cookie.status_code == 401
     as_bearer = hub.client.post("/mcp", content=body, headers={**MCP_HEADERS, "Authorization": f"Bearer {session}"})
     assert as_bearer.status_code == 401
     basic = hub.client.post("/mcp", content=body, headers={**MCP_HEADERS, "Authorization": "Basic YWxpY2U6eA=="})
@@ -1090,7 +1034,7 @@ def test_postgres_away_at_the_gate_is_503_and_back_again_200(hub):
     finally:
         pg.set_reachable(hub.db, True)
     assert down.status_code == 503 and down.json()["error"] == "unavailable"
-    for _ in range(20):  # the pool reconnects on its own
+    for _ in range(20):
         if rpc(hub, "alice", request(2, "tools/list")).status_code == 200:
             break
         time.sleep(0.25)
@@ -1098,20 +1042,13 @@ def test_postgres_away_at_the_gate_is_503_and_back_again_200(hub):
         pytest.fail("/mcp did not recover after Postgres came back")
 
 
-# kg_*
-
-
 def plain(result: dict) -> dict:
-    """A tool result as JSON carries it, its isError flag spelled out: MCP adds false where kg serve leaves it out."""
     data = json.loads(json.dumps(result))
     data["isError"] = bool(data.get("isError"))
     return data
 
 
 def unnumbered(result: dict) -> dict:
-    """``result`` without the number of the build it read, which the hub gives its snapshot and a build in memory
-    does not share (``tests.kg.built``), and without the time the hub's call took (``call_timing``): the rest of it
-    is the same on the same build."""
     data = json.loads(json.dumps(result))
     (data.get("structuredContent") or {}).pop("build", None)
     (data.get("structuredContent") or {}).pop("timing_ms", None)
@@ -1122,7 +1059,7 @@ def unnumbered(result: dict) -> dict:
 
 
 def unnumbered_text(text: str) -> str:
-    text = re.sub(r"^(\d+ results? in \S+ build )\d+", r"\1", text)  # kg_search's header
+    text = re.sub(r"^(\d+ results? in \S+ build )\d+", r"\1", text)
     return re.sub(r"\(build \d+([,)])", r"(build\1", text)
 
 
@@ -1130,11 +1067,11 @@ def unnumbered_text(text: str) -> str:
 def test_kg_tools_answer_as_the_hubs_engine_does_on_the_same_build(hub):
     from tests.kg.hub_graph import hub_session
 
-    local = hub_session(hub.laptop.project, AGENT)  # the hub's engine on the build in memory the hub's tables hold
+    local = hub_session(hub.laptop.project, AGENT)
 
     def same(name: str, arguments: dict) -> dict:
         here = plain(local.call(name, dict(arguments)))
-        there = plain(tool(hub, "dora", name, arguments))  # dora's grant reaches customer, as the sink does
+        there = plain(tool(hub, "dora", name, arguments))
         assert unnumbered(there) == unnumbered(here), name
         return there
 
@@ -1147,8 +1084,8 @@ def test_kg_tools_answer_as_the_hubs_engine_does_on_the_same_build(hub):
     same("kg_context", {"query": "guide", "hops": 1})
     same("kg_path", {"from": first})
     same("kg_impact", {"ids": [first]})
-    same("kg_node", {"id": "no-such-node"})  # an error, the same one
-    same("kg_search", {"query": "x", "unknown": 1})  # bad arguments, the same message
+    same("kg_node", {"id": "no-such-node"})
+    same("kg_search", {"query": "x", "unknown": 1})
     status = ok(hub, "dora", "kg_status")["structuredContent"]
     report = hub.laptop.report
     assert status["backend"] == "hub"
@@ -1158,7 +1095,6 @@ def test_kg_tools_answer_as_the_hubs_engine_does_on_the_same_build(hub):
 
 @needs_pg
 def test_an_agent_gets_the_text_alone_with_the_labels_in_its_meta(hub, monkeypatch):
-    # Claude Code shows the model a result's structuredContent instead of its text: an agent's client never gets one.
     calls = (("kg_search", {"query": "guide"}), ("kg_context", {"query": "guide"}), ("hub_projects", {}))
     for name, arguments in calls:
         shown = tool(hub, "dora", name, arguments, data=False)
@@ -1170,7 +1106,7 @@ def test_an_agent_gets_the_text_alone_with_the_labels_in_its_meta(hub, monkeypat
     assert found["content"][0]["_meta"] == {
         READ_META: {"project": PROJECT, "label": data["label"], "results_read": len(data["results"])}
     }
-    assert "_meta" not in tool(hub, "dora", "hub_projects", data=False)["content"][0]  # reveals no graph element
+    assert "_meta" not in tool(hub, "dora", "hub_projects", data=False)["content"][0]
 
     monkeypatch.setattr(serve, "CAP_CHARS", 300)
     cut = tool(hub, "dora", "kg_context", {"query": "guide", "budget_tokens": 4000}, data=False)
@@ -1188,9 +1124,9 @@ def test_kg_tools_read_through_the_grant_and_the_session_sink(hub):
         return [node["name"] for node in result["structuredContent"]["results"]]
 
     assert "acme" in names("dora", "acme")
-    assert "acme" not in names("alice", "acme") and "guide" in names("alice", "guide")  # alice reaches internal
-    assert names("carol", "guide") == []  # carol reaches public: nothing, exactly as if there were nothing
-    assert names("dora", "guide", sink="low") == []  # the low sink clears public
+    assert "acme" not in names("alice", "acme") and "guide" in names("alice", "guide")
+    assert names("carol", "guide") == []
+    assert names("dora", "guide", sink="low") == []
     undeclared = failed(hub, "dora", "kg_search", {"query": "guide"}, sink="codex@openai")
     assert "not declared" in undeclared
     assert "has no project" in failed(hub, "dora", "kg_search", {"query": "guide"}, project=None)
@@ -1212,7 +1148,7 @@ def test_results_over_cap_chars_are_cut_and_kg_more_continues_them_for_their_own
     assert unnumbered(there)["content"][0]["text"] == unnumbered(here)["content"][0]["text"].replace(
         here["structuredContent"]["handle"], handle
     )
-    assert "unknown or expired handle" in failed(hub, "alice", "kg_more", {"handle": handle})  # not alice's
+    assert "unknown or expired handle" in failed(hub, "alice", "kg_more", {"handle": handle})
 
     def whole(first: dict, more) -> str:
         text, handle = first["content"][0]["text"], first["structuredContent"]["handle"]
@@ -1227,9 +1163,8 @@ def test_results_over_cap_chars_are_cut_and_kg_more_continues_them_for_their_own
     assert unnumbered_text(whole(there, lambda args: ok(hub, "dora", "kg_more", args))) == unnumbered_text(
         whole(here, lambda a: local.call("kg_more", a))
     )
-    assert "unknown or expired handle" in failed(hub, "dora", "kg_more", {"handle": handle})  # read to the end
+    assert "unknown or expired handle" in failed(hub, "dora", "kg_more", {"handle": handle})
 
-    # the hub's own tools go through the same envelope
     long_body = "---\nname: Long\ndescription: a long one\nmetadata:\n  type: project\n---\n" + "word " * 400
     written = ok(hub, "alice", "memory_write", {"name": "long.md", "body": long_body})
     memory_id = written["structuredContent"]["memory"]["id"]
@@ -1238,9 +1173,6 @@ def test_results_over_cap_chars_are_cut_and_kg_more_continues_them_for_their_own
     text = cut["content"][0]["text"]
     rest = whole(cut, lambda args: ok(hub, "bob", "kg_more", args))
     assert rest.startswith(text[: text.index("\n[truncated:")]) and rest.count("word") == 400
-
-
-# Memories
 
 
 @needs_pg
@@ -1267,11 +1199,11 @@ def test_memory_write_from_one_token_reaches_memory_search_of_another_only_as_th
         result = ok(hub, member, "memory_search", {"query": "kangaroo"}, **options)
         return sorted(item["name"] for item in result["structuredContent"]["results"])
 
-    assert found("alice") == ["private.md", "shared.md"]  # her own user memory; the customer one is above her grant
-    assert found("bob") == ["shared.md"]  # not alice's user memory, not the customer one
+    assert found("alice") == ["private.md", "shared.md"]
+    assert found("bob") == ["shared.md"]
     assert found("dora") == ["deal.md", "shared.md"]
-    assert found("carol") == []  # her grant reaches public
-    assert found("bob", sink="low") == []  # the low sink clears public
+    assert found("carol") == []
+    assert found("bob", sink="low") == []
     assert "not declared" in failed(hub, "bob", "memory_search", {"query": "kangaroo"}, sink="codex@openai")
     assert "no project alpha that you can see" in failed(hub, "eve", "memory_search", {"query": "kangaroo"})
     personal = ok(hub, "alice", "memory_search", {"query": "kangaroo", "scope": "personal"})
@@ -1293,7 +1225,7 @@ def test_memory_write_from_one_token_reaches_memory_search_of_another_only_as_th
     private_id = live.sql(hub.db, select(memories.c.id).where(memories.c.name == "private.md"))[0][0]
     hidden = failed(hub, "bob", "memory_get", {"id": private_id})
     missing = failed(hub, "bob", "memory_get", {"id": 999999})
-    assert hidden.replace(str(private_id), "N") == missing.replace("999999", "N")  # as if it did not exist
+    assert hidden.replace(str(private_id), "N") == missing.replace("999999", "N")
 
 
 @needs_pg
@@ -1326,9 +1258,6 @@ def test_memory_write_refuses_what_the_write_rule_and_revisions_refuse_and_write
     assert changed["structuredContent"]["memory"]["revision"] == 2 == first["revision"] + 1
     same = ok(hub, "alice", "memory_write", {"name": "n.md", "body": body + "x\n"})
     assert "unchanged" in same["content"][0]["text"]
-
-
-# Plans
 
 
 def plan_body(plan_id: str = "rollout") -> dict:
@@ -1369,7 +1298,6 @@ def test_plan_step_with_the_local_run_header_records_the_revision_as_that_runs(h
     rev, runs = tables.plan_revisions, tables.runs
     assert live.sql(hub.db, select(rev.c.run_id).where(rev.c.plan_id == "rollout", rev.c.revision == 2)) == [(run,)]
     assert live.sql(hub.db, select(runs.c.plan_id, runs.c.step_key).where(runs.c.id == run)) == [("rollout", "1")]
-    # A run that is nobody's, and a header that is no id, leave the step written as it is without them.
     ok(hub, "alice", "plan_step", {**sent, "step": 2}, headers={mcp_tools.LOCAL_RUN_HEADER: "99999"})
     ok(hub, "alice", "plan_step", {**sent, "step": 3}, headers={mcp_tools.LOCAL_RUN_HEADER: "abc"})
     stored = live.sql(
@@ -1440,7 +1368,7 @@ def test_plan_tools_list_show_and_mark_steps_on_the_hub(hub, monkeypatch):
         .join_from(trail, projects, projects.c.id == trail.c.project_id, isouter=True)
         .where(trail.c.action == "plan.patch"),
     )
-    assert audit == [("plan.patch", f"{PROJECT}/rollout@2", PROJECT)]  # filed under the plan's project
+    assert audit == [("plan.patch", f"{PROJECT}/rollout@2", PROJECT)]
 
     assert "writer role" in failed(hub, "bob", "plan_step", {"plan_id": "rollout", "step": 2, "status": "done"})
     stale = failed(hub, "alice", "plan_step", {"plan_id": "rollout", "step": 2, "status": "done", "if_revision": 1})
@@ -1450,7 +1378,6 @@ def test_plan_tools_list_show_and_mark_steps_on_the_hub(hub, monkeypatch):
     )
     assert "bad arguments" in failed(hub, "alice", "plan_step", {"plan_id": "rollout", "step": 2, "status": "gone"})
 
-    # another write lands between the read and the patch: retried on the new revision, nothing lost
     from evo_agents.hub.server.mcp import core as hub_mcp
 
     real_show, reads = hub_mcp.plans.show, []
@@ -1458,7 +1385,7 @@ def test_plan_tools_list_show_and_mark_steps_on_the_hub(hub, monkeypatch):
     async def stale_first(request, project, plan_id, user, sink):
         found = await real_show(request, project, plan_id, user, sink)
         reads.append(found["revision"])
-        if len(reads) == 1:  # another writer, between this read and the patch
+        if len(reads) == 1:
             other = hub_mcp.plans.PlanPatch(
                 section="steps", step=3, updates={"note": "by another writer"}, if_revision=2
             )
@@ -1475,9 +1402,6 @@ def test_plan_tools_list_show_and_mark_steps_on_the_hub(hub, monkeypatch):
 
 @needs_pg
 def test_plan_complete_moves_a_plan_whose_steps_are_all_done_and_refuses_one_left_undone(hub):
-    """A chat run marked every step of six plans done, then could not move them to completed: the hub CLI inside a
-    run has no sign-in, and MCP had plan_step alone. plan_complete does what `hub plan complete` does, for a writer,
-    and never marks a step done itself."""
     put = hub.client.put(f"/v1/projects/{PROJECT}/plans/rollout", json={"body": plan_body()}, headers=hub.alice)
     assert put.status_code in (200, 201), put.text
 
@@ -1490,7 +1414,6 @@ def test_plan_complete_moves_a_plan_whose_steps_are_all_done_and_refuses_one_lef
         hub, "alice", "plan_complete", {"plan_id": "rollout", "if_revision": 1}
     )
 
-    # the step that closed the last one completed the plan (revision 5); plan_complete then changes nothing
     again = ok(hub, "alice", "plan_complete", {"plan_id": "rollout"})
     assert again["structuredContent"]["revision"] == 5
     assert "was already completed" in again["content"][0]["text"] and not again["structuredContent"]["changed"]
@@ -1528,7 +1451,7 @@ def test_rule_tools_list_and_show_the_rules_one_sees_and_never_anothers_personal
 @needs_pg
 def test_problem_tools_list_and_show_the_projects_problems_with_the_goals_that_answer_them(hub):
     assert ok(hub, "bob", "problem_list")["content"][0]["text"] == f"project {PROJECT} has no problem on the hub"
-    grant = {"role": "admin", "max_level": "internal"}  # the hub admin, an admin of alpha to add a key and a goal
+    grant = {"role": "admin", "max_level": "internal"}
     granted = hub.client.put(f"/v1/admin/projects/{PROJECT}/grants/{live.ADMIN}", json=grant, headers=hub.admin)
     assert granted.status_code == 200, granted.text
     texts = {"who": "shoppers", "when": "a brand has two names", "workaround": "they ask support"}
@@ -1656,9 +1579,6 @@ def test_opportunity_tools_list_and_show_the_opportunities_of_a_project_and_the_
     assert "bad arguments for opportunity_evidence" in failed(hub, "bob", "opportunity_evidence", {"code": "G-1"})
 
 
-# Skills, projects, arguments
-
-
 @needs_pg
 def test_skill_list_and_hub_projects_show_what_the_caller_may_see(hub):
     projects = ok(hub, "alice", "hub_projects")
@@ -1695,8 +1615,6 @@ def test_no_log_line_carries_a_token_arguments_or_results(hub, caplog):
             assert headers["Authorization"].removeprefix("Bearer ") not in line
 
 
-# The agent of a run: its worker's token and X-Evo-Run
-
 WORKER_PROTOCOL = {"X-Evo-Worker-Protocol": "1"}
 LISTING = request(1, "tools/list")
 
@@ -1708,7 +1626,6 @@ def grant(hub, login: str, role: str, max_level: str, project: str = PROJECT) ->
 
 
 def register_beta(hub) -> None:
-    """Project beta, alpha's twin, which no member holds a grant on yet."""
     beta = {**REGISTRATION, "harness": {"name": "beta", "workspace": "~/ws", "path": "beta-harness"}}
     assert hub.client.put("/v1/projects/beta", json=beta, headers=hub.admin).status_code == 200
 
@@ -1719,8 +1636,6 @@ def push_plan(hub) -> None:
 
 
 def worker_of(hub, member: str, name: str) -> SimpleNamespace:
-    """A worker of ``member`` serving alpha, registered with the member's machine token, after a first heartbeat that
-    reports Claude Code and a checkout of app."""
     host = {"hostname": f"{name}.local", "os": "darwin", "arch": "arm64", "agent_version": "0.4.0"}
     body = {"name": name, "projects": [PROJECT], "slots": 4, **host}
     response = hub.client.post("/v1/workers", json=body, headers=getattr(hub, member))
@@ -1739,8 +1654,6 @@ def worker_of(hub, member: str, name: str) -> SimpleNamespace:
 
 
 def home_node(hub, worker) -> None:
-    """``worker`` made a ready node of the pool of alpha's default agent, which gets an account pool of alice's
-    unless it has one: where a run of rollout goes."""
     from sqlalchemy import select, update
 
     from evo_agents.hub.tables import core as tables
@@ -1760,8 +1673,6 @@ def home_node(hub, worker) -> None:
 
 
 def run_on(hub, member: str, worker, step: int) -> int:
-    """The run of ``step`` of rollout that ``member`` dispatched, approval auto, and ``worker``, a node of the pool of
-    alpha's default agent, claimed."""
     home_node(hub, worker)
     body = {"plan_id": "rollout", "steps": [step], "approval": "auto"}
     response = hub.client.post(f"/v1/projects/{PROJECT}/runs", json=body, headers=getattr(hub, member))
@@ -1778,8 +1689,6 @@ def report(hub, worker, run_id: int, state: str, **body):
 
 
 def agent(hub, worker, run_id, message: dict, *, project=None, headers=None):
-    """``message`` from the agent of run ``run_id`` on ``worker``, as `evo-agents hub mcp` sends it inside a run: the
-    worker's token and X-Evo-Run (none when ``run_id`` is None), and no X-Evo-Project unless ``project``."""
     sent = {**live.bearer(worker.token), **MCP_HEADERS, **(headers or {})}
     if run_id is not None:
         sent["X-Evo-Run"] = str(run_id)
@@ -1795,7 +1704,6 @@ def agent_tool(hub, worker, run_id: int, name: str, arguments: dict | None = Non
 
 
 def agent_principal(hub, worker, run_id: int):
-    """The principal the gate gives the agent of run ``run_id`` on ``worker``."""
     from evo_agents.hub.server.mcp.run import run_principal
     from evo_agents.hub.server.security import WORKER, authenticate
 
@@ -1820,10 +1728,10 @@ def test_a_worker_token_opens_mcp_only_with_x_evo_run_naming_a_run_its_worker_ho
 
     opened = agent(hub, mine, run_id, LISTING)
     assert opened.status_code == 200, opened.text
-    listed = [t["name"] for t in opened.json()["result"]["tools"]]  # all a run's agent may call: no ask_member
+    listed = [t["name"] for t in opened.json()["result"]["tools"]]
     assert listed == [t["name"] for t in mcp_tools.TOOLS if t["name"] != "ask_member"]
 
-    bare = agent(hub, mine, None, LISTING)  # a worker token without X-Evo-Run
+    bare = agent(hub, mine, None, LISTING)
     assert bare.status_code == 403 and bare.json()["error"] == "forbidden" and "X-Evo-Run" in bare.json()["message"]
     for value in ("abc", "0", "-3", "1" * 19):
         malformed = agent(hub, mine, None, LISTING, headers={"X-Evo-Run": value})
@@ -1831,14 +1739,12 @@ def test_a_worker_token_opens_mcp_only_with_x_evo_run_naming_a_run_its_worker_ho
     machine = rpc(hub, "alice", LISTING, headers={"X-Evo-Run": str(run_id)})
     assert machine.status_code == 400 and "worker token" in machine.json()["message"]
 
-    # The run of another worker, of the same owner or another member's, and a run that does not exist: one 403.
     for worker in (spare, theirs):
         refused = agent(hub, worker, run_id, LISTING)
         assert refused.status_code == 403 and refused.json()["message"] == NOT_HELD.format(run=run_id), refused.text
     assert agent(hub, mine, 999_999, LISTING).json()["message"] == NOT_HELD.format(run=999_999)
     unknown = agent(hub, SimpleNamespace(token="evw_" + "x" * 43), run_id, LISTING)
     assert unknown.status_code == 401 and "evo-agents worker join" in unknown.json()["message"]
-    # /v1 outside the worker's routes still refuses the worker token, with or without the header.
     assert (
         hub.client.get("/v1/projects", headers={**live.bearer(mine.token), "X-Evo-Run": str(run_id)}).status_code == 403
     )
@@ -1857,12 +1763,11 @@ def test_a_run_scope_binds_the_session_to_the_run_s_project_and_every_tool_to_it
     assert other.status_code == 403 and other.json()["error"] == "forbidden", other.text
     assert f"run {run_id} is of project {PROJECT}" in other.json()["message"]
     assert agent(hub, worker, run_id, LISTING, project=PROJECT).status_code == 200
-    projects = agent_tool(hub, worker, run_id, "hub_projects")  # without X-Evo-Project: the run's project
+    projects = agent_tool(hub, worker, run_id, "hub_projects")
     assert projects["structuredContent"]["session_project"] == PROJECT
     assert [p["name"] for p in projects["structuredContent"]["projects"]] == [PROJECT]
     assert [p["name"] for p in ok(hub, "alice", "hub_projects")["structuredContent"]["projects"]] == [PROJECT, "beta"]
 
-    # alice herself writes into beta and keeps a personal memory; her run's agent reaches neither.
     body = f"---\nname: n\n---\n{SECRET}\n"
     ok(hub, "alice", "memory_write", {"project": "beta", "name": "beta.md", "body": body})
     diary = ok(hub, "alice", "memory_write", {"scope": "personal", "location": "notes", "name": "d.md", "body": body})
@@ -1883,7 +1788,6 @@ def test_a_run_scope_binds_the_session_to_the_run_s_project_and_every_tool_to_it
     hidden = agent_tool(hub, worker, run_id, "memory_get", {"id": diary["structuredContent"]["memory"]["id"]})
     assert hidden["isError"] and "no memory" in hidden["content"][0]["text"]
 
-    # In alpha it reads and writes as alice would, and the audit trail names the worker's token.
     caplog.set_level(logging.INFO)
     caplog.clear()
     written = agent_tool(hub, worker, run_id, "memory_write", {"name": "agent.md", "body": body})
@@ -1912,8 +1816,6 @@ def test_a_run_scope_binds_the_session_to_the_run_s_project_and_every_tool_to_it
 
 @needs_pg
 def test_a_run_scope_is_never_a_hub_admin_and_at_most_a_writer(hub):
-    """The run's owner is a hub admin with the admin role on alpha; its agent is neither, and whatever needs either is
-    refused to it."""
     from fastapi import HTTPException
     from starlette.requests import Request
 
@@ -1921,7 +1823,7 @@ def test_a_run_scope_is_never_a_hub_admin_and_at_most_a_writer(hub):
     from evo_agents.hub.server.skill_bundles.routes import skills
 
     push_plan(hub)
-    register_beta(hub)  # where the hub admin holds no grant
+    register_beta(hub)
     grant(hub, live.ADMIN, "admin", "internal")
     worker = worker_of(hub, "admin", "admin-box")
     run_id = run_on(hub, "admin", worker, 2)
@@ -1932,12 +1834,10 @@ def test_a_run_scope_is_never_a_hub_admin_and_at_most_a_writer(hub):
     shown = agent_tool(hub, worker, run_id, "hub_projects")
     assert shown["content"][0]["text"].startswith("alpha (this session): role writer, max level internal;")
     assert [p["role"] for p in shown["structuredContent"]["projects"]] == ["writer"]
-    # What a hub admin reaches without a grant answers its agent as a project that does not exist.
     assert "needs a grant on it" in failed(hub, "admin", "plan_list", {"project": "beta"})
     beta = agent_tool(hub, worker, run_id, "plan_list", {"project": "beta"})
     assert beta["isError"] and "no project beta that you can see" in beta["content"][0]["text"]
 
-    # The hub's own checks of the admin role and of a hub admin refuse the agent's principal.
     principal = agent_principal(hub, worker, run_id)
     assert (principal.admin, principal.scope.role, principal.scope.max_level) == (False, "writer", "internal")
     request = Request(
@@ -1960,8 +1860,6 @@ def test_a_run_scope_is_never_a_hub_admin_and_at_most_a_writer(hub):
 
 @needs_pg
 def test_the_agent_of_a_run_on_a_shared_worker_acts_as_the_member_who_dispatched_it(hub):
-    """alice, a writer up to internal, shares her worker; bob, a writer up to customer, dispatches to it. His run's
-    agent is bob within his grant, never alice, and alice's own run on her worker stays hers."""
     push_plan(hub)
     grant(hub, "bob", "writer", "customer")
     worker = worker_of(hub, "alice", "lab")
@@ -1975,7 +1873,7 @@ def test_the_agent_of_a_run_on_a_shared_worker_acts_as_the_member_who_dispatched
     shown = agent_tool(hub, worker, run_id, "hub_projects")
     assert shown["content"][0]["text"].startswith("alpha (this session): role writer, max level customer;")
 
-    grant(hub, "bob", "reader", "customer")  # bob's grant, not alice's, bounds his run's agent
+    grant(hub, "bob", "reader", "customer")
     assert agent_principal(hub, worker, run_id).scope.role == "reader"
     assert report(hub, worker, run_id, "failed", error="the agent gave up").status_code == 200
     own = run_on(hub, "alice", worker, 2)
@@ -1996,11 +1894,10 @@ def test_a_run_scope_holds_while_the_run_is_held_and_ends_with_it(hub):
     def status() -> int:
         return agent(hub, worker, run_id, LISTING).status_code
 
-    assert status() == 200  # leased
+    assert status() == 200
     for state in ("running", "verifying"):
         assert report(hub, worker, run_id, state).status_code == 200, state
         assert status() == 200, state
-    # waiting is a held state; review and parked are not. A run of one step reaches neither so: set in place.
     from sqlalchemy import func, update
 
     from evo_agents.hub.tables import core as tables
@@ -2028,7 +1925,7 @@ def test_a_run_scope_holds_while_the_run_is_held_and_ends_with_it(hub):
     revoked = run_on(hub, "alice", worker, 3)
     assert agent(hub, worker, revoked, LISTING).status_code == 200
     assert hub.client.post(f"/v1/workers/{worker.id}/revoke", headers=hub.alice).status_code == 200
-    assert agent(hub, worker, revoked, LISTING).status_code == 401  # the worker's token went with it
+    assert agent(hub, worker, revoked, LISTING).status_code == 401
 
 
 def test_inside_a_run_the_proxy_sends_the_worker_token_and_x_evo_run_instead_of_the_machine_one(tmp_path, monkeypatch):
@@ -2056,11 +1953,11 @@ def test_inside_a_run_the_proxy_sends_the_worker_token_and_x_evo_run_instead_of_
 
         inside = sent("42")
         assert inside["authorization"] == f"Bearer {worker_token}" and inside["x-evo-run"] == "42"
-        assert "x-evo-project" not in inside  # the hub binds the session to the run's project
+        assert "x-evo-project" not in inside
         for outside in (sent(None), sent("0"), sent("not-a-run")):
             assert outside["authorization"] == f"Bearer {TOKEN}" and "x-evo-run" not in outside
             assert outside["x-evo-project"] == "alpha"
-        state.token_path.unlink()  # a run's variables on a machine that is no worker: its own machine token
+        state.token_path.unlink()
         fallback = sent("42")
         assert fallback["authorization"] == f"Bearer {TOKEN}" and "x-evo-run" not in fallback
     finally:
@@ -2068,15 +1965,13 @@ def test_inside_a_run_the_proxy_sends_the_worker_token_and_x_evo_run_instead_of_
 
 
 def test_inside_a_run_kg_serve_asks_the_hub_as_the_agent_of_the_run(tmp_path, monkeypatch):
-    """evo-kg serves the kg_* tools of a run whose session has it: on a machine that is not signed in and knows no
-    project for the worktree, it still reads the run's graph on the hub, as evo-hub did."""
     from evo_agents.hub.kg.client.remote import BACKENDS, RemoteSession, open_session
     from evo_agents.worker.home import WorkerConfig, WorkerHome
 
     fake = FakeHub(mcp_reply)
     worker_token = "evw_" + "W" * 43
     try:
-        monkeypatch.setenv("HOME", str(tmp_path / "home"))  # no machine token here at all
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
         monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
         monkeypatch.delenv("EVO_KG_PROJECT", raising=False)
         monkeypatch.chdir(tmp_path)
@@ -2086,23 +1981,20 @@ def test_inside_a_run_kg_serve_asks_the_hub_as_the_agent_of_the_run(tmp_path, mo
         )
         monkeypatch.setenv("EVO_WORKER_HOME", str(state.root))
         monkeypatch.setenv("EVO_RUN_ID", "42")
-        assert BACKENDS == ("auto", "hub")  # graphs are built on the hub only: no backend reads this machine's store
+        assert BACKENDS == ("auto", "hub")
         for backend in BACKENDS:
             session = open_session(backend, None, AGENT)
             assert isinstance(session, RemoteSession) and session.run == 42, backend
             assert session.call("kg_search", {"query": "x"})["content"][0]["text"] == "called kg_search"
         monkeypatch.delenv("EVO_RUN_ID")
-        assert not isinstance(open_session("auto", None, AGENT), RemoteSession)  # outside the run: no hub, no project
+        assert not isinstance(open_session("auto", None, AGENT), RemoteSession)
     finally:
         fake.stop()
     assert len(fake.requests) == 2
     for headers, message in fake.requests:
         assert headers["authorization"] == f"Bearer {worker_token}" and headers["x-evo-run"] == "42"
-        assert "x-evo-project" not in headers  # the hub binds the session to the run's project
+        assert "x-evo-project" not in headers
         assert message["params"]["_meta"] == {serve.DATA_META: True}
-
-
-# The CLI against `hub serve`
 
 
 def sign_in(home: Path, url: str, login: str, token: str) -> Path:
@@ -2139,10 +2031,9 @@ def test_printf_tools_list_into_evo_agents_hub_mcp_prints_the_forty_eight_tools(
         answer = json.loads(line)
         assert answer["id"] == 1 and len(answer["result"]["tools"]) == 48
         assert [t["name"] for t in answer["result"]["tools"]] == [t["name"] for t in mcp_tools.TOOLS]
-        assert "the hub at" not in listed.stderr  # the hub answered: no outage was reported
+        assert "the hub at" not in listed.stderr
         assert '"path": "/mcp"' in served.log() and '"status": 200' in served.log()
 
-        # a whole session: the handshake, a notification, a refusal, a write that stays on the hub
         admin = live.bearer(live.insert_token(hub_db, live.ADMIN))
         session = [
             request(1, "initialize", HELLO),
@@ -2168,12 +2059,12 @@ def test_printf_tools_list_into_evo_agents_hub_mcp_prints_the_forty_eight_tools(
         replies = by_id([json.loads(line) for line in ran.stdout.splitlines()])
         assert sorted(replies) == [1, 2, 3, 4, 5]
         assert replies[1]["result"]["serverInfo"]["name"] == "evo-hub"
-        assert "structuredContent" not in replies[2]["result"]  # what an agent gets: the text alone
+        assert "structuredContent" not in replies[2]["result"]
         assert f"{PROJECT} (this session)" in replies[2]["result"]["content"][0]["text"]
         assert "Nothing was written on this machine" in replies[3]["result"]["content"][0]["text"]
         assert "has no graph on the hub yet" in replies[4]["result"]["content"][0]["text"]
         assert replies[5]["error"]["code"] == -32601
-        assert not (home / ".claude").exists()  # memory_write wrote nothing here
+        assert not (home / ".claude").exists()
         assert sorted(p.name for p in (home / ".evo" / "hub").iterdir()) == ["config.json", "token"]
         from sqlalchemy import select
 
@@ -2186,7 +2077,7 @@ def test_printf_tools_list_into_evo_agents_hub_mcp_prints_the_forty_eight_tools(
         down = hub_mcp(env, "".join(json.dumps(m) + "\n" for m in session[:3]), "--project", PROJECT, cwd=tmp_path)
     assert down.returncode == 0, down.stderr
     replies = by_id([json.loads(line) for line in down.stdout.splitlines()])
-    assert replies[1]["result"]["serverInfo"]["name"] == "evo-hub"  # answered by the proxy
+    assert replies[1]["result"]["serverInfo"]["name"] == "evo-hub"
     text = replies[2]["result"]["content"][0]["text"]
     assert replies[2]["result"]["isError"] and served.url in text
     assert down.stderr.count("evo-agents hub mcp:") == 1 and served.url in down.stderr
@@ -2197,14 +2088,13 @@ def test_printf_tools_list_into_evo_agents_hub_mcp_prints_the_forty_eight_tools(
 
 @needs_pg
 def test_hub_mcp_in_a_2026_session_with_evo_kg_hands_on_the_hub_s_discovery_without_the_graph(hub_db, tmp_path):
-    # What Claude Code 2.1.296 sends to a server it starts: server/discover, then the lists, each with the envelope.
     session = [modern(1, "server/discover"), modern(2, "prompts/list"), modern(3, "tools/list")]
     lines = "".join(json.dumps(m) + "\n" for m in [*session, request(4, "initialize", HELLO)])
 
     def started(env: dict) -> dict:
         ran = hub_mcp(env, lines, cwd=tmp_path)
         assert ran.returncode == 0, ran.stderr
-        assert "the hub at" not in ran.stderr  # the hub answered: these are its answers, not the proxy's
+        assert "the hub at" not in ran.stderr
         return by_id([json.loads(line) for line in ran.stdout.splitlines()])
 
     with live.running_hub(hub_db, tmp_path) as served:
@@ -2212,7 +2102,7 @@ def test_hub_mcp_in_a_2026_session_with_evo_kg_hands_on_the_hub_s_discovery_with
         plugin = claude_config(tmp_path, {"evo-kg@evo-agents": True, "evo-hub@evo-agents": True})
         env = pg.clean_env(HOME=str(home), EVO_KG_HOME=str(tmp_path / "kg-home"), **plugin)
         both = started(env)
-        env.pop("CLAUDE_PLUGIN_ROOT")  # no plugin's server: the hub's answers as they are
+        env.pop("CLAUDE_PLUGIN_ROOT")
         alone = started(env)
     discovered = both[1]["result"]
     assert discovered["instructions"] == mcp_tools.HUB_INSTRUCTIONS
@@ -2220,7 +2110,7 @@ def test_hub_mcp_in_a_2026_session_with_evo_kg_hands_on_the_hub_s_discovery_with
     assert discovered["supportedVersions"] == ["2026-07-28"] and discovered["_meta"] == STAMP
     assert [t["name"] for t in both[3]["result"]["tools"]] == HUB_TOOL_NAMES
     assert both[3]["result"]["resultType"] == "complete" and both[2]["result"]["prompts"] == []
-    assert both[4]["result"]["instructions"] == mcp_tools.HUB_INSTRUCTIONS  # a client of an older revision
+    assert both[4]["result"]["instructions"] == mcp_tools.HUB_INSTRUCTIONS
     assert alone[1]["result"] == {**discovered, "instructions": mcp_tools.INSTRUCTIONS}
     assert [t["name"] for t in alone[3]["result"]["tools"]] == [t["name"] for t in mcp_tools.TOOLS]
     assert alone[4]["result"]["instructions"] == mcp_tools.INSTRUCTIONS
@@ -2230,7 +2120,7 @@ def test_hub_mcp_in_a_2026_session_with_evo_kg_hands_on_the_hub_s_discovery_with
 def test_plan_step_whose_last_attempt_meets_a_run_the_hub_lacks_is_written_without_it(hub, monkeypatch):
     from evo_agents.hub.server.mcp import core as mcp
 
-    monkeypatch.setattr(mcp, "ATTEMPTS", 1)  # the 404 must not use up the attempt the write needs
+    monkeypatch.setattr(mcp, "ATTEMPTS", 1)
     put = hub.client.put(f"/v1/projects/{PROJECT}/plans/rollout", json={"body": plan_body()}, headers=hub.alice)
     assert put.status_code in (200, 201), put.text
     sent = {"plan_id": "rollout", "step": 1, "status": "in_progress"}
@@ -2317,11 +2207,7 @@ def test_the_proxy_names_the_local_run_on_ask_member_too(monkeypatch):
     assert [headers.get(mcp_tools.LOCAL_RUN_HEADER.lower()) for headers, _ in hub.requests] == ["41", None]
 
 
-# What the Curator's review reads, under the envelope's cut
-
-
 def big_digest(cwd: str = "/work/alpha") -> dict:
-    """A digest with every list at the length and its items at the size the hub takes at most."""
     from evo_agents.hub.sessions import digest
 
     tool = digest.TOOL_NAME
@@ -2339,7 +2225,6 @@ def big_digest(cwd: str = "/work/alpha") -> dict:
 
 
 def test_fit_digest_leaves_out_the_last_items_of_the_longest_lists_until_the_text_fits():
-    # mcp_text, not mcp: this test needs no database, and mcp imports what needs the hub-server extra (psycopg)
     from evo_agents.hub.server.mcp.text import TEXT_CHARS, digest_json, fit_digest
 
     body = big_digest()

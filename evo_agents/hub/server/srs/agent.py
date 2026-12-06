@@ -1,40 +1,4 @@
-"""The tools of the plugin srs on the hub's /mcp, which @ba's agent reads, proposes and comments with (criterion a7 of
-plan srs-tasks-plugins): ``srs__read``, ``srs__search``, ``srs__diff``, ``srs__propose`` and ``srs__comment``; and
-``srs__finding``, which it records and settles conflicts with (criterion a4 of plan srs-conflicts-and-tasks).
-
-The hub lists them in a session whose project enabled the plugin, and checks their arguments against the manifest's
-schemas first. Each acts for a person (``acting``): the agent of a chat run for the person who mentioned the agent,
-the origin of the chain (``chats.models.runs.ChatRun.dispatcher_id``), also when the run went to the worker of the type's
-run_as; the agent of any other run for the member who dispatched it; anyone else for themselves. A document is read
-when that person sees it through the session's sink and, when the run's worker is another member's, when that member
-does too: what a tool answers reaches the machine the agent runs on.
-
-- ``read``, ``search`` and ``diff`` answer anyone with a grant on the project. ``search`` reads the latest version of
-  each document, a draft or a version in review included. ``read`` of a version lists the open findings of its
-  document, which @ba's review goes over (``auto_review``). An archived document is out of ``read``'s list of
-  documents and of ``search``, and still read by its slug; ``propose`` and ``comment`` refuse it.
-- ``propose`` answers the agent of a chat run of @ba (the profile of the project's agent type ``ba``, while it is on),
-  and of a task run of @ba the Loop handed out for a use case (plan loop-engine), whose version is written as the
-  owner of the work item's goal. Its changes, checked as a save is, become the document's next version, written as
-  the person and drafted by the run, and go to review at once; the person, its author, never approves it unless the
-  project turned the config's ``self_approval`` on, and the answer says which. In the settle chat of a version of the
-  document (``settle``) the version is written as the author of that version instead, who must hold writer, whoever
-  woke @ba there: a member who settled a conflict keeps the right to approve what follows from it. Its schema takes no drop,
-  and a code an item holds never changes (``writes.store_problems``). A version it sends to review is reviewed by @ba
-  in turn (``auto_review``), as every version is each time it enters review.
-- ``comment`` answers the agent of a run of @ba: a chat run, or the review run of ``auto_review``. The comment is the
-  person's, drafted by the run (``srs_comments.run_id``).
-- ``finding`` answers the agent of a run of @ba too, whatever the role of the person it acts for: a reader who wakes
-  @ba where conflicts are settled gets them settled. It records a finding with the sources that show it, resolves or
-  waives an open one, or reopens one settled at most 24 hours ago (``findings``). Every source is looked up before
-  anything is written: its nodes and paths in the project's knowledge graph on the hub as the run reads it, before the
-  document is locked, then its codes and versions; one not found refuses the call. A resolution names the member who
-  settled it, who holds a grant on the project, or the sources that settled it. The finding is the run's
-  (``srs_findings.run_id``).
-
-Nothing here approves or returns a version: the review route refuses the agent of a run. A refusal is the tool's
-error text, and nothing is written.
-"""
+"""The tools of the plugin srs on the hub's /mcp, which @ba reads, proposes, comments and records findings with."""
 
 from __future__ import annotations
 
@@ -73,9 +37,9 @@ from evo_agents.hub.server.srs.service.writes import give_screen_codes, write_ve
 
 log = logging.getLogger(__name__)
 
-MAX_HITS = 50  # of a search
+MAX_HITS = 50
 SHOWN_PROBLEMS = 10
-SHOWN_FINDINGS = 50  # the open findings srs__read prints whole; the others by id
+SHOWN_FINDINGS = 50
 CHANGES = TypeAdapter(list[SrsChange])
 RACE = "another save in the project took a code or a version number at the same moment: nothing was written; try again"
 
@@ -84,14 +48,8 @@ def _text(text: str, *, error: bool = False) -> dict:
     return {"content": [{"type": "text", "text": text}], "is_error": error}
 
 
-# Who a tool acts for
-
-
 @dataclass(frozen=True)
 class Acting:
-    """The person a tool acts for, their access to the project, the session's sink, and for the agent of a run: the
-    run, its kind, whether it is a run of @ba, and the access of the member whose worker runs it when another."""
-
     access: ProjectAccess
     person: Principal
     sink: str | None
@@ -101,7 +59,6 @@ class Acting:
     worker: ProjectAccess | None = None
 
     def sees(self, doc: store.DocumentRow) -> bool:
-        """Whether the member whose worker runs the agent sees ``doc`` too (always without a run of another's)."""
         if self.worker is None:
             return True
         through = store.sink_of(self.worker, self.sink)
@@ -120,7 +77,6 @@ async def _access(conn: AsyncConnection, person: Principal, project: str) -> Pro
 
 
 async def _is_ba(conn: AsyncConnection, context: CoreContext, profile_id: int | None) -> bool:
-    """Whether ``profile_id`` is the profile of the project's agent type ba, enabled and on."""
     plugin = await enabled_in(conn, context.plugin, context.project_id)
     kind = await enabled_type(conn, context.project_id, plugin.id, BA) if plugin is not None else None
     return (
@@ -132,7 +88,6 @@ async def _is_ba(conn: AsyncConnection, context: CoreContext, profile_id: int | 
 
 
 async def acting(conn: AsyncConnection, params: dict, context: CoreContext) -> Acting:
-    """Who the tool of ``params`` acts for (see the module)."""
     if context.run_id is None:
         login = (params.get("caller") or {}).get("login") or ""
         user_id = await people.user_id(conn, login)
@@ -162,8 +117,7 @@ async def _document(conn: AsyncConnection, who: Acting, slug: str, *, lock: bool
 
 
 async def _answer(params: dict, context: CoreContext, work) -> dict:
-    """``work(conn, acting)`` in one transaction, its text the tool's answer; a refusal as the tool's error."""
-    assert context.engine is not None  # the hub calls a tool of its own feature with its engine
+    assert context.engine is not None
     try:
         async with UnitOfWork(context.engine) as conn:
             return _text(await work(conn, await acting(conn, params, context), params.get("arguments") or {}))
@@ -173,14 +127,11 @@ async def _answer(params: dict, context: CoreContext, work) -> dict:
         for conflict in exc.detail or []:
             if isinstance(conflict, dict) and "latest" in conflict:
                 lines.append(f"- {conflict.get('code') or conflict.get('item')} now reads:\n{conflict['latest']}")
-            elif isinstance(conflict, str):  # each source a finding names that was not found
+            elif isinstance(conflict, str):
                 lines.append(f"- {conflict}")
         return _text("\n".join(lines), error=True)
     except IntegrityError:
         return _text(f"error: {RACE}", error=True)
-
-
-# Reading
 
 
 def _version_line(doc: store.DocumentRow, row: store.VersionRow) -> str:
@@ -209,7 +160,6 @@ async def _documents(conn: AsyncConnection, who: Acting) -> str:
 
 
 def _rev_text(known: revisions.History | None, key: str, number: int) -> str:
-    """`` r5 (the approved baseline holds r4)`` for a use case, empty for another item."""
     revision = known.at(key, number) if known is not None else None
     if revision is None or revision.dropped:
         return ""
@@ -241,7 +191,6 @@ def _item_text(
 
 
 def _open_lines(slug: str, rows: list[findings.FindingRow]) -> list[str]:
-    """The open findings of document ``slug``, each on one line, the first SHOWN_FINDINGS of them whole."""
     if not rows:
         return []
     lines = [f"Open findings of {slug} ({len(rows)}):"]
@@ -255,7 +204,6 @@ def _open_lines(slug: str, rows: list[findings.FindingRow]) -> list[str]:
 
 
 def _threads_lines(found: list[threads.Thread], content: Document) -> list[str]:
-    """The open threads of an item and the items under it, one line each."""
     lines = []
     for thread in found:
         root = thread.root
@@ -304,7 +252,6 @@ async def _read(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def read(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__read``: the documents, a version as Markdown, or an item with the items under it."""
     return await _answer(params, context, _read)
 
 
@@ -331,7 +278,6 @@ async def _search(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def search(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__search``: items of the latest versions by code, alias or words."""
     return await _answer(params, context, _search)
 
 
@@ -352,11 +298,7 @@ async def _diff(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def diff(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__diff``: what changed between two versions, item by item."""
     return await _answer(params, context, _diff)
-
-
-# Writing
 
 
 def _ba_run(who: Acting, tool: str, kinds: tuple[str, ...]) -> None:
@@ -366,8 +308,6 @@ def _ba_run(who: Acting, tool: str, kinds: tuple[str, ...]) -> None:
 
 
 async def _loop_author(conn: AsyncConnection, who: Acting) -> int | None:
-    """The goal's owner, for a task run of @ba the Loop handed out for a use case (``loop.runs_of``); 403 for any
-    other task run, which proposes nothing."""
     if who.run_kind != "task":
         return None
     author_id = await use_case_author(conn, who.run_id)
@@ -381,9 +321,6 @@ async def _loop_author(conn: AsyncConnection, who: Acting) -> int | None:
 
 
 async def _author(conn: AsyncConnection, who: Acting, doc: store.DocumentRow) -> tuple[Principal, ProjectAccess]:
-    """(who a version @ba proposes of ``doc`` is written as, their access): the author of the version whose settle
-    chat the run is in (``repository.settle.proposer``); for the Loop's use case, the goal's owner; else the person the run acts
-    for."""
     author_id = await _loop_author(conn, who) or await proposer(conn, who.run_id, doc.id)
     if author_id is None or author_id == who.person.user_id:
         return who.person, who.access
@@ -393,7 +330,7 @@ async def _author(conn: AsyncConnection, who: Acting, doc: store.DocumentRow) ->
 
 async def _propose(conn: AsyncConnection, who: Acting, args: dict) -> str:
     if who.ba and who.run_kind == "task":
-        await _loop_author(conn, who)  # a task run of @ba proposes only for the Loop
+        await _loop_author(conn, who)
     else:
         _ba_run(who, "propose", ("chat",))
     try:
@@ -419,7 +356,7 @@ async def _propose(conn: AsyncConnection, who: Acting, args: dict) -> str:
     doc = await store.document(conn, access, slug, who.sink)
     sent = await reviews.submit(conn, access, doc, made, settings)
     review = await review_entered(conn, access, doc, sent)
-    if review is None or not settings.wait_for_ba:  # nothing of @ba to wait for: the reviewers learn of it now
+    if review is None or not settings.wait_for_ba:
         await notices.tell_reviewers(conn, access.project_id, doc, sent)
     new = await store.snapshot(conn, sent)
     since = latest.version.number
@@ -439,7 +376,6 @@ async def _propose(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def propose(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__propose``: a document's next version from @ba's changes, in review at once."""
     return await _answer(params, context, _propose)
 
 
@@ -448,7 +384,7 @@ async def _comment(conn: AsyncConnection, who: Acting, args: dict) -> str:
     doc = await _document(conn, who, args["document"], lock=True)
     asked = reviews.CommentRequest(args["body"], args.get("version"), args.get("item"), args.get("parent_id"))
     row = await reviews.comment(conn, who.access, who.person, doc, asked, run_id=who.run_id)
-    if row.parent_id is not None:  # an answer: the people of the thread learn of it
+    if row.parent_id is not None:
         thread = next(one for one in threads.threads(await reviews.comments(conn, doc)) if one.root.id == row.parent_id)
         await threads.told(conn, who.access, doc, thread, row)
     where = f"item {row.item_code or row.item}" if row.item else f"version {row.version}" if row.version else "it"
@@ -456,15 +392,10 @@ async def _comment(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def comment(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__comment``: a comment of the person the run works for, drafted by the run."""
     return await _answer(params, context, _comment)
 
 
-# Findings
-
-
 async def _settler(conn: AsyncConnection, who: Acting, login: str | None) -> int | None:
-    """The id of the member ``login`` names as having settled a finding, who must hold a grant on the project."""
     if login is None:
         return None
     user_id = await people.user_id(conn, login)
@@ -529,13 +460,12 @@ async def _finding(conn: AsyncConnection, who: Acting, args: dict, graph_refs) -
     settler = await _settler(conn, who, args.get("settled_by"))
     how = findings.Settling(status, args["resolution"], settler, sources, link)
     row = await findings.settle(conn, who.access, doc, args["finding"], how)
-    if row.level == findings.DECIDE:  # the last one settled lets the reviewers know (``notices``)
+    if row.level == findings.DECIDE:
         await notices.findings_settled(conn, who.access.project_id, doc)
     return _finding_text(row, doc.slug, f"is {status}")
 
 
 async def finding(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__finding``: record a finding with its sources, or resolve, waive or reopen one."""
     return await _answer(params, context, lambda conn, who, args: _finding(conn, who, args, context.graph_refs))
 
 

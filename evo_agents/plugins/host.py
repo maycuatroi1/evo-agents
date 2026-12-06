@@ -1,32 +1,5 @@
-"""The supervisor of one isolated plugin's backend: it places the bundle, builds the environment, starts the backend,
-calls it with a timeout, and starts it again with a backoff when it dies or hangs (docs/plugins.md).
-
-``Backend`` holds the plugin's name, version, bundle and the ``initialize`` payload the host gives it (its config and
-what each project granted). Starting runs in a task of its own (``kick``), so placing a bundle and installing its
-wheels, which may take minutes, never holds a call: ``call`` waits for a start at most its own timeout, then raises
-``BackendUnavailable``, and the start goes on. Placing runs in a thread, which cancelling the start does not end:
-``stop`` kills what runs under the plugin's user (pip) and waits for that thread, and a start waits for the one before,
-so the host never touches a plugin's directories while a process of its user runs beside it, and a start refuses to
-go on while one still does. When the host has a hub, it asks the hub for a fresh token just before
-each start (``mint``) and puts it in ``initialize``, so a token lives as long as the backend it was made for and an
-unchanged plugin is never restarted for a new one. ``call`` sends one request and, on ``BackendTimeout`` or
-``BackendGone``, stops the backend and schedules a restart, raising ``BackendUnavailable`` so the caller answers an
-error within the timeout rather than waiting. Restarts back off (``RESTARTS``, a ``RetryPolicy``: ``BACKOFF``, then
-``MAX_BACKOFF``); ``status`` says the state, the process id, how many restarts, since when it runs, the last failure
-and when it is tried again, for an admin to read. Whatever a start raises is a failed start that backs off, a bug of
-the host's included.
-
-A backend starts only under a user of its own, which the host can give it as root (``environment.identity``). A host
-that is not root refuses to start one, unless it was made with ``allow_shared_user`` for a developer's machine: then
-every backend runs under the host's own user, which keeps their environments apart but not their files nor the
-host's /proc (``environment``, isolation ``process``).
-
-``Host`` holds the backends by plugin name. It never holds the hub's DSN, its secrets key or any other plugin's
-secrets: a backend gets its own config in ``initialize`` and nothing else, in a process built from nothing
-(``environment.backend_env``). This module imports neither the hub nor the worker.
-
-Standard library only (asyncio).
-"""
+"""The supervisor of isolated plugins' backends: it places a bundle, builds its environment, starts the backend,
+calls it with a timeout and restarts it with a backoff (docs/plugins.md)."""
 
 from __future__ import annotations
 
@@ -69,16 +42,16 @@ from evo_agents.plugins.protocol import RemoteError
 
 log = logging.getLogger(__name__)
 
-BACKOFF = (1.0, 2.0, 5.0, 15.0, 30.0)  # seconds before the n-th restart
+BACKOFF = (1.0, 2.0, 5.0, 15.0, 30.0)
 MAX_BACKOFF = 60.0
-RESTARTS = RetryPolicy(Steps(BACKOFF, MAX_BACKOFF), tries=None)  # of a backend, and the kills of a retired one's user
-CALL_TIMEOUT = 30.0  # seconds one call to a backend may take
+RESTARTS = RetryPolicy(Steps(BACKOFF, MAX_BACKOFF), tries=None)
+CALL_TIMEOUT = 30.0
 INIT_TIMEOUT = 30.0
-KILL_INTERVAL = 0.5  # seconds between kills of a plugin's user while its placing winds down
+KILL_INTERVAL = 0.5
 STATES = ("placing", "starting", "running", "backoff")
-MAX_ERROR = 2000  # characters of a failure kept in the status
-MIN_HOST_TOKEN = 32  # characters of the secret the api and the plugin host share
-EXAMPLE_HOST_TOKENS = frozenset({"dev-only-plugin-host-secret-change-me-000000"})  # once in deploy/hub/.env.example
+MAX_ERROR = 2000
+MIN_HOST_TOKEN = 32
+EXAMPLE_HOST_TOKENS = frozenset({"dev-only-plugin-host-secret-change-me-000000"})
 SHARED_USER_REFUSED = (
     "the plugin host does not run as root, so it cannot give this backend a user of its own, and it does not run "
     "third-party code under a user it shares with the host and the other backends: run the host as root with the "
@@ -99,7 +72,7 @@ NO_KILLER_USER = (
     "below {limit}, so it runs no backend for this one"
 )
 
-Mint = Callable[[str], Awaitable[str]]  # a fresh hub token for the backend of the named plugin
+Mint = Callable[[str], Awaitable[str]]
 
 
 class BackendUnavailable(RuntimeError):
@@ -144,8 +117,6 @@ class BackendStatus:
 
 
 async def _clean(name: str, stopping: Awaitable[bool]) -> bool:
-    """What the stop of a retired plugin, or a kill of its user, says: whether no process of that user is left. An
-    error counts as processes left, so the host kills them again with its backoff rather than let the error end it."""
     try:
         return await stopping
     except Exception as exc:
@@ -187,8 +158,6 @@ class Backend:
         return self.process is not None and self.process.alive
 
     def _owner(self) -> Identity | None:
-        """The user the backend runs under; PlacementError when the host can give it none and may not share its own,
-        or when the plugin's id is too high for its killer to have a user of its own (``environment.killer_uid``)."""
         plugin_id = self.init.get("plugin_id", 0)
         owner = identity(plugin_id)
         if owner is None and not self.allow_shared_user:
@@ -198,8 +167,6 @@ class Backend:
         return owner
 
     async def _place(self, owner: Identity | None) -> None:
-        """Place the bundle, the data directory and the environment, in a thread. Cancelling the start leaves the
-        thread running to its end, so it is kept: the next start and ``stop`` wait for it."""
         self.status.state = "placing"
         self._building = asyncio.ensure_future(asyncio.to_thread(self._place_now, owner))
         await asyncio.shield(self._building)
@@ -210,44 +177,37 @@ class Backend:
         build_env(self.where, self.manifest.backend.get("requirements"), owner)
 
     async def _replaced(self) -> None:
-        """Wait for the stop of the backend this one replaces, whatever it ends with. Shielded: cancelling this start
-        must not cancel that stop half way, which would leave its processes running under the same user."""
         if self._after is not None:
             await asyncio.gather(asyncio.shield(self._after), return_exceptions=True)
 
     async def _built(self) -> None:
-        """Wait for a placing under way, whatever it ends with."""
         if self._building is not None:
             await asyncio.gather(self._building, return_exceptions=True)
 
     async def _wind_down(self, owner: Identity | None) -> None:
-        """Wait for a placing under way to end. In isolation uid, kill what runs under the plugin's user meanwhile,
-        again until it ends, so pip, even one the placing starts after the first kill, ends now, not at its timeout."""
         while owner is not None and self._building is not None and not self._building.done():
             await kill_user(owner)
             await asyncio.wait({self._building}, timeout=KILL_INTERVAL)
         await self._built()
 
     async def _initialize_params(self) -> dict:
-        """``initialize`` as the hub gave it, with a token minted for this start when the host has a hub."""
         if self.mint is None:
             return self.init
         try:
             token = await self.mint(self.name)
-        except Exception as exc:  # the hub may be down; this start fails and backs off
+        except Exception as exc:
             raise PlacementError(f"cannot get a token for plugin {self.name} from the hub: {exc}") from None
         return {**self.init, "hub": {**self.init.get("hub", {}), "token": token}}
 
     async def _start(self) -> None:
-        """Place and start the backend, then initialize it; PlacementError, OSError or a failed initialize raise."""
         if self.manifest.backend is None:
             raise PlacementError(f"plugin {self.name} has no backend to run")
         if self._after is not None:  # the backend this one replaces shares its user: let it stop first
             await self._replaced()
             self._after = None
         owner = self._owner()
-        await self._built()  # the placing of a start that was cancelled, which runs on in its thread
-        if owner is not None and not await kill_user(owner):  # nothing of an earlier start lingers under its user
+        await self._built()
+        if owner is not None and not await kill_user(owner):
             raise PlacementError(LINGERING.format(name=self.name, uid=owner.uid))
         self.reap(owner)
         await self._place(owner)
@@ -273,7 +233,6 @@ class Backend:
         log.info("plugin backend running", extra={"contribution": self.name, "pid": process.pid})
 
     async def _start_once(self) -> None:
-        """One start; whatever it raises is a failed start, which backs off with its cause in the status."""
         async with self._lock:
             if self.alive:
                 return
@@ -281,12 +240,10 @@ class Backend:
                 await self._start()
             except (PlacementError, OSError) as exc:
                 self._schedule_retry(str(exc))
-            except Exception as exc:  # a bug, or a call the event loop refuses: still a failed start, never a loop
+            except Exception as exc:
                 await self._failed_unexpectedly(exc)
 
     async def _failed_unexpectedly(self, exc: Exception) -> None:
-        """Stop what the start spawned and back off. The traceback is logged once for as long as the cause stays the
-        same, so a cause that lasts adds a warning per try, not a traceback."""
         error = f"{type(exc).__name__}: {exc}"[:MAX_ERROR]
         if error != self.status.error:
             log.error("plugin backend start failed", exc_info=exc, extra={"contribution": self.name})
@@ -296,8 +253,6 @@ class Backend:
         self._schedule_retry(error)
 
     async def _put_down(self, process: BackendProcess, grace: float) -> None:
-        """Stop ``process``. Whatever its stop raises is logged and goes no further: the backend is down either way, so
-        its restart backs off and the kill of its user still runs, rather than the error ending the retries."""
         try:
             await process.stop(grace=grace)
         except Exception as exc:
@@ -363,7 +318,7 @@ class Backend:
             raise
         except (BackendTimeout, BackendGone) as exc:
             async with self._lock:
-                if self.process is process:  # another call may have restarted it already
+                if self.process is process:
                     await self._put_down(process, 2.0)
                     self.process = None
                     self._schedule_retry(f"{exc} ({describe_exit(process.returncode)})")
@@ -383,7 +338,7 @@ class Backend:
         if self._starting is not None and not self._starting.done():
             self._starting.cancel()
             await asyncio.gather(self._starting, return_exceptions=True)
-        await self._replaced()  # a start cancelled while it waited for it
+        await self._replaced()
         owner = self.user()
         await self._wind_down(owner)
         async with self._lock:
@@ -491,7 +446,7 @@ class Host:
                     await asyncio.wait_for(self.closing.wait(), wait)
                 clean = await _clean(backend.name, kill_user(owner))
                 backend.reap(owner)
-                if closing:  # the host is closing: one more kill, then it leaves the rest to the container's end
+                if closing:
                     break
         finally:
             self.lingering.pop(backend.name, None)

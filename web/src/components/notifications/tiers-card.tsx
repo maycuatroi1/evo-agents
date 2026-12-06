@@ -13,10 +13,8 @@ import { choiceOf, DEFAULT_CHOICE, defaultTier, isDefaultInterrupt, tierBody, ty
 import { SettingsCard } from "./parts";
 import { useSettingsWrite } from "./use-settings-write";
 
-/** Questions, proposals and Today have words of their own; every notice's kind is named as the Inbox names it. */
 const OWN_WORDS = ["decision", "proposal", "today"];
 
-/** A kind of notification in words, and the words of a kind a later hub adds that this web does not know. */
 export function useKindName() {
   const t = useTranslations("notifications.tiers.kind");
   const notice = useTranslations("inbox.noticeKind");
@@ -74,12 +72,6 @@ function useTierWrite() {
   });
 }
 
-/**
- * When each kind of notification pushes (docs/notifications.md, Tiers): Push now, Today and Inbox, or Inbox only, or
- * the hub's default, which pushes a question asked of the member, their own failed run, a release gone wrong and a
- * stopped merge queue. A change applies at once. The kinds the page shows first are those the hub pushes by default
- * and the few a member weighs most; the rest fold under them, open when one of them was chosen.
- */
 export function TiersCard({ tiers, className }: { tiers: TierSetting[]; className?: string }) {
   const t = useTranslations("notifications.tiers");
   const ids = useId();

@@ -1,25 +1,4 @@
-"""The results of the acceptance criteria of use cases: srs_acceptance_results.
-
-Revision ID: 0291
-Revises: 0290
-Create Date: 2026-12-04
-
-Plan delivered-means-verified, step 1. Each row is one result of a criterion (ac1 and up, read from a use case's
-expectation as one version has it): the version and the criterion's id it was recorded on, the digest and the words of
-the criterion then, the outcome (passed or failed, which carry at least one piece of evidence; waived, which carries a
-reason as its note; or cleared), the evidence as a JSON array (a URL, a file of the hub's blob store or an output of a
-run), the environment, a note, the member who recorded it and the run whose agent did. No row exists before this
-revision, so nothing is filled.
-
-Step 3 of the plan: loop_items.reason and loop_item_events.reason take ``acceptance_gap``, the reason of a build of the
-Loop whose plan leaves out an acceptance criterion of its use cases, or asks a blocking question, and that waits for
-the owner of the use case. The names below are copies of ``evo_agents.hub.server.loop.model`` as of this revision, never
-imports; the kinds, cycles, states and reasons of 0269 stand, so every row before still satisfies the new checks.
-
-Going back drops the table, with every result and its evidence; the files the evidence names stay in the blob store.
-The work items and ledger rows of reason acceptance_gap take author_question, which 0269 has, and the checks of 0269
-come back.
-"""
+"""The results of the acceptance criteria of use cases: srs_acceptance_results."""
 
 import sqlalchemy as sa
 from alembic import op

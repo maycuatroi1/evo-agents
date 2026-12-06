@@ -1,12 +1,3 @@
-"""The entity graph the hub's web pages read (``evo_agents.kg.views.entities`` through ``WebSession``).
-
-Checked on the snapshot of a graph built here, without a hub: the overview ranks entities by the documents that mention them and
-keeps the relations between those it shows; the neighbourhood stops at its depth and node limit and says what it
-left out; an entity's detail quotes the documents that mention it with a link and a line, a relation's the documents
-it was read from; and a reader whose grant stops at public never receives a secret entity, relation, document or
-quote, nor counts one, by the overview, the neighbourhood or the details (404 alike for a hidden and a missing id).
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -58,9 +49,6 @@ def _edge(graph: Graph, src: str, rel: str, dst: str, label: Label, units: list[
 
 
 def _graph() -> Graph:
-    """Documents a1..a3 public and s1 secret. Alice (Actor) is mentioned by a1, a2, a3 and s1; Acme by a1 and a2;
-    Paris by a3; Bond (a secret Actor) by s1 alone. Alice works at Acme (public, said by a1 and a2), lives in Paris
-    (public), knows Bond (secret)."""
     graph = Graph()
     units = {}
     for doc, label in (("doc:a1", PUBLIC), ("doc:a2", PUBLIC), ("doc:a3", PUBLIC), ("doc:s1", SECRET)):
@@ -96,7 +84,6 @@ def _graph() -> Graph:
 
 
 def view_of(graph: Graph, coverage: dict | None = None) -> SnapshotView:
-    """The graph as the hub reads it: the snapshot of its rows (``graph_rows``), for a reader of PROJECT."""
     rows = graph_rows(graph, coverage=coverage or {}, stats={}, built_at="2026-11-05T00:00:00Z")
     return Snapshot.from_stored(rows, 1).view(frozenset({PROJECT}))
 
@@ -162,7 +149,7 @@ def test_the_neighbourhood_stops_at_its_depth_and_limit_and_says_what_it_left_ou
     assert {n["id"] for n in two["nodes"] if n["hop"] == 2} == {"entity:Organization:acme", "entity:Actor:bond"}
     assert len(two["edges"]) == 3 and not two["truncated"]
     cut = session.entities_around("entity:Actor:alice", 3, 2)
-    assert _ids(cut["nodes"]) == ["entity:Actor:alice", "entity:Organization:acme"]  # the heaviest relation first
+    assert _ids(cut["nodes"]) == ["entity:Actor:alice", "entity:Organization:acme"]
     assert (cut["left_out"], cut["truncated"]) == (2, True)
 
 

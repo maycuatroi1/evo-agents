@@ -1,13 +1,7 @@
-"""The kg_init run on the hub (plan kg-data-profile-curator, criteria a5 and a17): when one is asked for, what it costs
-and what the Curator reads without the database, and on Postgres the run a writer asks for, the triggers of a build,
-the phases ``kg_passes.advance_init`` moves a run through, the prompt (no item text), and the decision it records."""
-
 import pytest
 
 from evo_agents.hub.kg.runs import init as model
 from tests.hub import pg
-
-# Without the database
 
 
 def profile(lines: int = 1000, sources=("repo",), languages=None, share=None) -> dict:
@@ -136,8 +130,6 @@ def test_the_summary_and_the_report_say_what_was_decided():
     assert "applied strategy" in text
 
 
-# On Postgres
-
 if pg.DSN:
     from functools import partial
     from types import SimpleNamespace
@@ -169,7 +161,6 @@ def init_row(db, run_id: int | None = None) -> dict:
 
 
 def with_profile(db, pid: int, value: dict) -> int:
-    """A succeeded build of the project whose coverage holds ``value`` as its profile."""
     build = built(db, pid)
     b = tables.kg_builds
     sql(db, update(b).where(b.c.id == build).values(coverage={"sources": 1, "profile": value}))
@@ -194,7 +185,7 @@ def test_a_writer_starts_a_run_and_a_second_call_returns_the_one_in_flight(revie
     assert client.post(INIT, headers=headers["reader"]).status_code == 403
     first = client.post(INIT, headers=headers["owner"])
     assert first.status_code == 201, first.text
-    assert (first.json()["via"], first.json()["state"]) == ("manual", "queued")  # a project with no nodes is queued
+    assert (first.json()["via"], first.json()["state"]) == ("manual", "queued")
     again = client.post(INIT, headers=headers["other"])
     assert again.status_code == 200 and again.json()["id"] == first.json()["id"]
     listed = client.get(INIT, headers=headers["reader"]).json()
@@ -204,7 +195,7 @@ def test_a_writer_starts_a_run_and_a_second_call_returns_the_one_in_flight(revie
 @needs_pg
 def test_the_first_build_queues_a_run_a_far_profile_queues_another_and_an_older_project_none(review):
     db = review.db
-    configured(review)  # the build of configured() holds no profile: no run
+    configured(review)
     pid = project_id(db)
     assert count(db, tables.kg_init_runs) == 0
 
@@ -219,16 +210,16 @@ def test_the_first_build_queues_a_run_a_far_profile_queues_another_and_an_older_
     row = init_row(db)
     assert row["via"] == "first_build" and row["state"] == "queued" and row["profile"]["lines"] == 1000
     second = built(db, pid)
-    assert call(partial(on_build, second, {"profile": profile(lines=3000)})) is None  # one in flight
+    assert call(partial(on_build, second, {"profile": profile(lines=3000)})) is None
     sql(db, update(tables.kg_init_runs).values(state="done"))
     third = built(db, pid)
-    assert call(partial(on_build, third, {"profile": profile(lines=1050)})) is None  # not far
+    assert call(partial(on_build, third, {"profile": profile(lines=1050)})) is None
     fourth = built(db, pid)
     assert call(partial(on_build, fourth, {"profile": profile(lines=3000)})) is not None
     assert init_row(db)["via"] == "profile"
     sql(db, tables.kg_init_runs.delete())
     fifth = built(db, pid)
-    assert call(partial(on_build, fifth, {"profile": profile()})) is None  # earlier builds, no run: wait to be called
+    assert call(partial(on_build, fifth, {"profile": profile()})) is None
 
 
 @needs_pg
@@ -255,12 +246,11 @@ def test_a_run_is_measured_and_queued_as_a_review_run_whose_prompt_holds_the_pro
     text = client.portal.call(prompt)
     assert "items 10" in text and "## Your decision" in text and "hit@5 55.0%" in text
     assert SECRET not in text and "kg_init" in text
-    assert advanced(review) == {"running": 1}  # the agent run is still queued: the run waits
+    assert advanced(review) == {"running": 1}
 
 
 @needs_pg
 def test_a_project_with_no_repo_is_reviewed_with_none_by_a_daemon_that_runs_such_a_review(review):
-    """A project fed by uploads alone has no repo: its KG init waits for a daemon that says it reviews with none."""
     from tests.hub.test_review_runs import REVIEW_KINDS
 
     client, db, owner = review.client, review.db, review.headers["owner"]
@@ -269,7 +259,7 @@ def test_a_project_with_no_repo_is_reviewed_with_none_by_a_daemon_that_runs_such
     with_profile(db, pid, profile())
     sql(db, tables.project_repos.delete().where(tables.project_repos.c.project_id == pid))
     run_id = client.post(INIT, headers=owner).json()["id"]
-    assert advanced(review) == {"waiting": 1}  # no worker fits it yet
+    assert advanced(review) == {"waiting": 1}
     row = init_row(db, run_id)
     assert row["agent_run_id"] is None and "runs no review with no repo" in row["body"]["notes"][-1]
     worker = review.worker

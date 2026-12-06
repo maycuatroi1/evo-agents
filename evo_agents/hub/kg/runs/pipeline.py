@@ -1,18 +1,4 @@
-"""Where the flow that follows an archive's upload stands (plan kg-zip-to-answers, step 4), without the database: the
-upload sent (``uploading``), read (``extracting``), the build it queued (``building``), the starter questions
-(``questions``) and the Curator's kg_init run (``curator``) after that build, and the entities step (``entities``),
-in the build when the project's strategy runs one already, else in the rebuild the Curator's settings queued.
-``evo_agents.hub.server.kg.routes.pipeline`` reads the rows and serves ``derive``'s answer.
-
-Each phase is ``pending``, ``running``, ``done``, ``skipped`` (nothing to do, or it ended without stopping the flow,
-its detail says why) or ``failed``. The flow is ``running`` while a phase runs or waits, ``ready`` once every phase is
-done or skipped, ``failed`` at the first phase that failed, and ``replaced`` when a later upload of the same source
-was read first, so this one queued no build. The entities phase fails only when the step was on and gave no node
-while its items failed or it stopped (no key, the ceiling); items deferred to a run with Claude Code skip it.
-
-The phases come in the order they run: entities follows building when that build ran the step, and follows the
-Curator otherwise. Details hold counts, states and the hub's own error text, never an item of the data.
-"""
+"""Where the flow that follows an archive's upload stands, phase by phase, without the database."""
 
 from __future__ import annotations
 
@@ -24,7 +10,7 @@ PHASES = ("uploading", "extracting", "building", "entities", "questions", "curat
 PHASE_STATES = ("pending", "running", "done", "skipped", "failed")
 STATES = ("running", "ready", "failed", "replaced")
 ENDED = ("ready", "failed", "replaced")
-NOTICE = "kg_pipeline"  # runs.NOTICE_KINDS: the flow of an upload ended ready or failed
+NOTICE = "kg_pipeline"
 MOVING_BUILD = ("queued", "running")
 DETAIL_CHARS = 500
 
@@ -34,7 +20,6 @@ def _phase(name: str, state: str, detail: str | None = None) -> dict:
 
 
 def _upload(upload: Mapping) -> tuple[list[dict], bool]:
-    """(the phases uploading and extracting, whether the archive was read)."""
     state = upload.get("state")
     if state == "uploading":
         return [_phase("uploading", "running"), _phase("extracting", "pending")], False
@@ -64,8 +49,6 @@ def _build(build: Mapping | None, what: str) -> tuple[str, str | None]:
 
 
 def _entities_of(coverage: Mapping | None) -> dict | None:
-    """The entities of a build's coverage as kg_builds keeps it (``evo_agents.kg.health.build_coverage``): there only
-    when the step ran, without the step's own ``enabled``."""
     found = (coverage or {}).get("entities")
     return found if isinstance(found, dict) and found.get("enabled", True) else None
 
@@ -113,14 +96,12 @@ def _curator(init: Mapping) -> dict:
 
 
 def rebuild_of(init: Mapping | None) -> int | None:
-    """The build the decision of kg_init run ``init`` queued, None when it queued none."""
     change = (((init or {}).get("body") or {}).get("applied") or {}).get("change") or {}
     found = change.get("build_id")
     return found if isinstance(found, int) else None
 
 
 def _after_build(build: Mapping, init: Mapping | None, waiting: Mapping | None, rebuild: Mapping | None) -> list[dict]:
-    """The phases entities, questions and curator once the build succeeded, in the order they run."""
     in_build = _entities_of(build.get("coverage"))
     if init is None:
         if waiting is not None:
@@ -132,7 +113,7 @@ def _after_build(build: Mapping, init: Mapping | None, waiting: Mapping | None, 
         return [_entities(in_build, "the project's strategy runs no entities step"), *tail]
     asked = [_questions(init), _curator(init)]
     rebuild_id = rebuild_of(init)
-    if rebuild_id is None and rebuild is not None:  # an earlier kg_init run's decision queued it (``derive``)
+    if rebuild_id is None and rebuild is not None:
         rebuild_id = rebuild.get("id")
     if rebuild_id is None:
         if in_build is not None:
@@ -157,11 +138,6 @@ def derive(
     waiting: Mapping | None = None,
     rebuild: Mapping | None = None,
 ) -> dict:
-    """The flow of ``upload`` (its state, uploaded_at, files, error, build_id, replaced_by): ``build`` the build it
-    queued, ``init`` the newest kg_init run whose build is that one or later, ``waiting`` a kg_init run in flight from
-    before when ``init`` is None, ``rebuild`` the build the Curator's decision queued, or the one an earlier kg_init run
-    on that build or later queued when ``init``'s queued none; each a mapping of its row.
-    {state, phase, phases, error}: ``phase`` the phase running or failed, None once ready."""
     phases, read = _upload(upload)
     if read and upload.get("replaced_by") is not None and upload.get("build_id") is None:
         rest = [_phase(name, "skipped", f"upload #{upload['replaced_by']} replaced it") for name in PHASES[2:]]

@@ -15,18 +15,14 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.kg import OPTIMIZE_ACTIVE
 from evo_agents.kg.rank import explore
 
-NIGHT_SHIFT = "night_shift"  # schedules.kind of a project's night shift (kg_health.NIGHT_SHIFT)
+NIGHT_SHIFT = "night_shift"
 
 
 async def now(conn: AsyncConnection) -> datetime:
     return (await conn.execute(select(func.now()))).scalar_one()
 
 
-# The searches of real sessions
-
-
 async def search_counts(conn: AsyncConnection, project_id: int, since: datetime):
-    """(searches, clicked, grepped) of kg_search since ``since`` (kg_query_labels)."""
     t = tables.kg_query_labels
     when = func.coalesce(t.c.searched_at, t.c.created_at)
     clicked = func.count().filter(func.jsonb_array_length(t.c.clicks) > 0)
@@ -43,7 +39,6 @@ async def new_labels(conn: AsyncConnection, project_id: int, since: datetime) ->
 
 
 async def explored_searches(conn: AsyncConnection, project_id: int, since: datetime) -> Sequence[Any]:
-    """(results, clicks, grep_after) of the searches since ``since`` that showed an explored result."""
     t = tables.kg_query_labels
     when = func.coalesce(t.c.searched_at, t.c.created_at)
     query = (
@@ -58,16 +53,12 @@ async def explored_searches(conn: AsyncConnection, project_id: int, since: datet
     return (await conn.execute(query)).all()
 
 
-# The builds
-
-
 async def build_coverage(conn: AsyncConnection, build_id: int):
     b = tables.kg_builds
     return await conn.scalar(select(b.c.coverage).where(b.c.id == build_id))
 
 
 async def newest_build_since(conn: AsyncConnection, project_id: int, queued_at: datetime):
-    """(id, status) of the newest build of the project queued at ``queued_at`` or later, None without one."""
     b = tables.kg_builds
     query = (
         select(b.c.id, b.c.status)
@@ -78,11 +69,7 @@ async def newest_build_since(conn: AsyncConnection, project_id: int, queued_at: 
     return (await conn.execute(query)).first()
 
 
-# The rows
-
-
 def context():
-    """The active runs with their project and its night shift's owner."""
     o, p, s, u = tables.kg_optimize_runs, tables.projects, tables.schedules, tables.users
     return (
         select(
@@ -120,7 +107,6 @@ async def active_of(conn: AsyncConnection, project_id: int):
 
 
 async def of_agent_run(conn: AsyncConnection, run_id: int):
-    """The KG optimize run whose review run ``run_id`` is, None when none is."""
     o = tables.kg_optimize_runs
     return (await conn.execute(select(o).where(o.c.agent_run_id == run_id).order_by(o.c.id.desc()).limit(1))).first()
 
@@ -132,13 +118,11 @@ async def night_row(conn: AsyncConnection, project_id: int, night: date):
 
 
 async def insert_run(conn: AsyncConnection, **values):
-    """Insert a run of kg_optimize_runs; the row."""
     o = tables.kg_optimize_runs
     return (await conn.execute(insert(o).values(**values).returning(o))).one()
 
 
 async def previous_created(conn: AsyncConnection, project_id: int, run_id: int) -> datetime | None:
-    """When the project's run before ``run_id`` was created, None for its first."""
     o = tables.kg_optimize_runs
     return await conn.scalar(
         select(o.c.created_at).where(o.c.project_id == project_id, o.c.id < run_id).order_by(o.c.id.desc())
@@ -153,7 +137,6 @@ async def runs_of(conn: AsyncConnection, project_id: int, limit: int) -> Sequenc
 
 
 async def ended_since(conn: AsyncConnection, project_id: int, floor: datetime):
-    """(id, state, body, report) of the project's newest run that ended at ``floor`` or later, None without one."""
     o = tables.kg_optimize_runs
     query = (
         select(o.c.id, o.c.state, o.c.body, o.c.report)
@@ -169,16 +152,12 @@ async def project_name(conn: AsyncConnection, project_id: int) -> str:
     return (await conn.execute(query)).scalar_one()
 
 
-# The night shift and the review run
-
-
 async def night_shift_id(conn: AsyncConnection, project_id: int) -> int | None:
     s = tables.schedules
     return await conn.scalar(select(s.c.id).where(s.c.project_id == project_id, s.c.kind == NIGHT_SHIFT))
 
 
 async def due_schedule(conn: AsyncConnection, project_id: int):
-    """The due row of the project's schedule (``curator.repository.shift.due_schedules``), None without one."""
     from evo_agents.hub.server.curator.repository.shift import due_schedules
 
     query = due_schedules(None).where(tables.schedules.c.project_id == project_id)
@@ -186,7 +165,6 @@ async def due_schedule(conn: AsyncConnection, project_id: int):
 
 
 async def night_review_run(conn: AsyncConnection, schedule_id: int, night: date) -> int | None:
-    """The review run of the night shift ``schedule_id`` on ``night`` (curator_figures), None before it is queued."""
     cf = tables.curator_figures
     return await conn.scalar(select(cf.c.run_id).where(cf.c.schedule_id == schedule_id, cf.c.night == night))
 
@@ -197,7 +175,6 @@ async def run_state(conn: AsyncConnection, run_id: int) -> str | None:
 
 
 async def pulls(conn: AsyncConnection, agent_run_id: int) -> Sequence[Any]:
-    """The changes of the proposals of run ``agent_run_id``."""
     p, c = tables.proposals, tables.curator_changes
     query = (
         select(c.c.id, c.c.proposal_id, c.c.repo, c.c.branch, c.c.pr_url, c.c.state, c.c.merge_sha, c.c.merged_at)

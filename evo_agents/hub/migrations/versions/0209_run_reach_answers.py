@@ -1,16 +1,4 @@
-"""Run reach: answers joins the groups a member's runs that run as them may reach.
-
-Revision ID: 0209
-Revises: 0208
-Create Date: 2026-11-05
-
-The check of users.run_reach takes answers besides agents, workers, curator and releases: a run's token (``evr_...``)
-of a member who opened it asks an answer job of a project's graph (POST /v1/kg/{project}/answers,
-``run_access_rules.ANSWERS``), which ``kg_answers.ask`` refused every run's token. No row changes: everyone keeps what
-they chose, and nobody reaches answers until they open it with PUT /v1/autonomy/run-reach.
-
-Going back takes answers out of every member's reach and restores the check of 0208.
-"""
+"""Run reach: answers joins the groups a member's runs that run as them may reach."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -22,8 +10,8 @@ branch_labels = None
 depends_on = None
 
 CHECK = "users_run_reach_check"
-BEFORE = ["agents", "workers", "curator", "releases"]  # the groups of 0208
-GROUPS = [*BEFORE, "answers"]  # run_access_rules.REACH_GROUPS when this revision was written
+BEFORE = ["agents", "workers", "curator", "releases"]
+GROUPS = [*BEFORE, "answers"]
 col = sa.column
 
 

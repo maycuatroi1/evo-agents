@@ -19,22 +19,10 @@ type Props = MessageActions & {
   chat: Chat;
   me: string | null;
   feed: Feed;
-  /** The message a link points at: shown in view and marked once. */
   highlight: number | null;
   loadOlder: () => Promise<void>;
 };
 
-/**
- * The chat's line, oldest first, under a line for each day (web/DESIGN.md, Chats): in a group chat the messages that
- * are no reply, each with its thread's summary; in a direct chat every message, the agent's answers under what they
- * answer, a reply quoting what it answers when another message came between. Messages of one author a moment apart
- * run on under one face and name. A `role="log"` region (polite) that scrolls on its own and opens at the newest
- * message; it follows new ones while the visitor reads at the end, and offers Jump to the latest when they scrolled
- * up. Earlier messages load on demand, a page at a time. The messages sit in the reading column (`READING_COLUMN`),
- * centred in the log however wide the window is. On Home (`HomeTaskContext`) a direct chat's thread that opened work
- * keeps the person's messages, one task card a task (`TaskCard`, which opens it beside the rail) and the coordinator's
- * answer once the work ended: the rest is the task's (`directTaskLine`).
- */
 export function MessageList({ chat, me, feed, highlight, loadOlder, onReact, onThread, onReply, onQuote, reacting, under }: Props) {
   const t = useTranslations("chats.messages");
   const format = useFormatter();

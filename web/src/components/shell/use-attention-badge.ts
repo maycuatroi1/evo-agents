@@ -17,7 +17,6 @@ import {
 } from "@/lib/attention-badge";
 import { attentionQuery, notificationKeys } from "@/lib/notification-queries";
 
-/** The nap of the poll while the tab is hidden: the count still runs, slower. */
 export const HIDDEN_REFRESH_MS = 60_000;
 const VISIBLE_REFRESH_MS = 10_000;
 
@@ -30,17 +29,10 @@ function subscribeSwitch(notify: () => void) {
   };
 }
 
-/** The switch "Show count in browser tab" of this browser (Settings, Notifications); on by default. */
 export function useShowCount(): boolean {
   return useSyncExternalStore(subscribeSwitch, () => readShowCount(), () => true);
 }
 
-/**
- * The count of what needs the member on the tab's title, its favicon and the app badge, mounted once in the shell (the
- * chat home has no top bar, so not in the bell). It asks every 10 seconds, every 60 while the tab is hidden, and when the
- * service worker says a decision's push arrived. At 0, or with the switch off, all three are taken off. Opening the
- * Inbox is what sets "seen": decisions opened after it count until the next visit.
- */
 export function useAttentionBadge(): void {
   const pathname = usePathname();
   const enabled = useShowCount();
@@ -57,12 +49,10 @@ export function useAttentionBadge(): void {
   useEffect(() => {
     if (inbox) void queryClient.invalidateQueries({ queryKey: notificationKeys.attention });
   }, [inbox, queryClient]);
-  // And while it stays open, whatever the hub answered is seen too.
   useEffect(() => {
     if (inbox) writeInboxSeen();
   }, [inbox, dataUpdatedAt]);
 
-  // A push of a decision, through the service worker: read again at once.
   useEffect(() => {
     const worker = navigator.serviceWorker;
     if (!worker) return;
@@ -92,7 +82,6 @@ export function useAttentionBadge(): void {
     void setAppBadge(count);
   }, [count]);
 
-  // The "seen" of another tab of this browser counts here too.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === INBOX_SEEN_KEY) void queryClient.invalidateQueries({ queryKey: notificationKeys.attention });

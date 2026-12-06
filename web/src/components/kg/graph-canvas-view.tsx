@@ -11,13 +11,6 @@ import type { ExplorerLayout } from "./explorer-layout";
 import SigmaCanvas from "./sigma-canvas";
 import { useCanvasTheme } from "./use-canvas-theme";
 
-/**
- * A node's neighbourhood on its page, drawn by the canvas every view of the graph shares (./sigma-canvas.tsx). The
- * neighbour table beside it carries the same data and the same selection, and this view only mirrors it. Keyboard:
- * arrows step through the nodes (the table's order), Home goes back to the node shown, Enter opens the selected node.
- * The node's groups of direct neighbours that hold more than the view draws end in one hollow "+N kind" node each, as
- * the table's "show more" does: choosing it opens the group.
- */
 export type GraphCanvasProps = {
   view: Neighbourhood;
   selected: string;
@@ -26,7 +19,6 @@ export type GraphCanvasProps = {
   describedBy: string;
   onSelect: (id: string) => void;
   onOpen: (id: string) => void;
-  /** Show the whole of a group of the node's direct neighbours, by its key. */
   onOpenGroup: (key: string) => void;
 };
 

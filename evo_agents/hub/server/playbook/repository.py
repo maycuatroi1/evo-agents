@@ -37,7 +37,6 @@ async def entry(conn: AsyncConnection, entry_id: int):
 
 
 async def entries_of(conn: AsyncConnection, project_id: int):
-    """Every entry of the project, in order of id."""
     pb = tables.curator_playbook
     return (await conn.execute(entries().where(pb.c.project_id == project_id).order_by(pb.c.id))).all()
 
@@ -57,12 +56,10 @@ async def live_count(conn: AsyncConnection, project_id: int) -> int:
 
 
 async def run_deltas(conn: AsyncConnection, run_id: int) -> int:
-    """The deltas run ``run_id`` wrote."""
     return await _count(conn, tables.curator_playbook_deltas.c.run_id == run_id)
 
 
 async def counted_already(conn: AsyncConnection, entry_id: int, run_id: int, op: str) -> bool:
-    """Whether run ``run_id`` wrote the delta ``op`` of the entry already."""
     d = tables.curator_playbook_deltas
     return bool(await _count(conn, d.c.entry_id == entry_id, d.c.run_id == run_id, d.c.op == op))
 
@@ -73,14 +70,12 @@ async def insert_entry(conn: AsyncConnection, values: dict) -> int:
 
 
 async def lock_entry(conn: AsyncConnection, entry_id: int, project_id: int):
-    """When the project's entry was retired, its row locked; None when the project has no such entry."""
     pb = tables.curator_playbook
     query = select(pb.c.retired_at).where(pb.c.id == entry_id, pb.c.project_id == project_id).with_for_update()
     return (await conn.execute(query)).one_or_none()
 
 
 async def change_entry(conn: AsyncConnection, entry_id: int, run_id: int, op: str, note: str | None) -> None:
-    """One more on the counter ``op`` of the entry, or its retirement with ``note``, by run ``run_id``."""
     pb = tables.curator_playbook
     values: dict = {"updated_run_id": run_id, "updated_at": func.now()}
     if op in playbook.TAGS:
@@ -95,7 +90,6 @@ async def insert_delta(conn: AsyncConnection, values: dict) -> None:
 
 
 async def last_shown(conn: AsyncConnection, run_id: int):
-    """What the last ``playbook_shown`` of run ``run_id``'s log names; None without one."""
     e = tables.run_events
     last = (
         select(e.c.body["playbook_shown"])
@@ -107,7 +101,6 @@ async def last_shown(conn: AsyncConnection, run_id: int):
 
 
 async def count_exposures(conn: AsyncConnection, project_id: int, ids: list[int]) -> None:
-    """One more on ``prompt_exposures`` of each entry of ``ids`` of the project."""
     pb = tables.curator_playbook
     more = update(pb).values(prompt_exposures=pb.c.prompt_exposures + 1)
     await conn.execute(more.where(pb.c.project_id == project_id, pb.c.id.in_(ids)))
@@ -120,7 +113,6 @@ async def newest_charter_body(conn: AsyncConnection, project_id: int):
 
 
 async def lock_live(conn: AsyncConnection, project_id: int) -> list[dict]:
-    """The live entries of the project, their rows locked, oldest first."""
     pb = tables.curator_playbook
     live = select(pb.c.id, pb.c.text, pb.c.until_proposal_id, pb.c.prompt_exposures, pb.c.helpful)
     live = live.where(pb.c.project_id == project_id, pb.c.retired_at.is_(None)).order_by(pb.c.id).with_for_update()
@@ -128,7 +120,6 @@ async def lock_live(conn: AsyncConnection, project_id: int) -> list[dict]:
 
 
 async def change_states(conn: AsyncConnection, project_id: int, proposal_ids: set[int]) -> dict[int, str]:
-    """The state of the Curator's change of each proposal of ``proposal_ids`` that has one."""
     c = tables.curator_changes
     states = select(c.c.proposal_id, c.c.state).where(c.c.project_id == project_id, c.c.proposal_id.in_(proposal_ids))
     return {row.proposal_id: row.state for row in await conn.execute(states)}

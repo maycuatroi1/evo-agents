@@ -1,6 +1,3 @@
-"""The KG settings of a hub project: what a read gives, what a change and an undo store, what a build and a query
-get. Postgres is not needed: the connection is a fake that answers the few statements these functions make."""
-
 from __future__ import annotations
 
 import asyncio
@@ -37,7 +34,6 @@ class Result:
 
 
 def stub(monkeypatch, overrides=None, mode="index", model=semantic.DEFAULT_MODEL, held=None):
-    """A store whose kg_settings row is ``overrides``, whose kg_semantic row is mode and model, whose changes are ``held``."""
     state = SimpleNamespace(
         overrides=dict(overrides or {}), mode=mode, model=model, changes=list(held or []), writes=[]
     )
@@ -140,7 +136,7 @@ def test_an_undo_puts_back_the_newest_change_not_undone_and_is_a_change_of_its_o
     _, after, _ = run(kg_settings.undo(conn, 1, user_id=8))
     assert after.semantic_weight == 1.0 and state.overrides == {"semantic_weight": 1.0}
     assert (state.changes[0].kind, state.changes[0].undoes) == ("undo", 2)
-    _, after, _ = run(kg_settings.undo(conn, 1, user_id=8))  # the one that is left, not the undone one again
+    _, after, _ = run(kg_settings.undo(conn, 1, user_id=8))
     assert after.semantic_weight == kg.DEFAULT.semantic_weight and state.overrides == {}
     with pytest.raises(kg_settings.NothingToUndo):
         run(kg_settings.undo(conn, 1, user_id=8))
@@ -148,7 +144,7 @@ def test_an_undo_puts_back_the_newest_change_not_undone_and_is_a_change_of_its_o
 
 def test_a_build_reads_the_overrides_from_a_settings_file_and_none_leaves_no_file(tmp_path):
     kg_build.put_tuning(tmp_path, kg.of({"passage_from": 3000, "semantic_mode": "on"}))
-    assert json.loads((tmp_path / kg.SETTINGS_FILE).read_text()) == {"passage_from": 3000}  # mode is in kg_semantic
+    assert json.loads((tmp_path / kg.SETTINGS_FILE).read_text()) == {"passage_from": 3000}
     kg_build.put_tuning(tmp_path, kg.DEFAULT)
     assert not (tmp_path / kg.SETTINGS_FILE).exists()
 
@@ -166,7 +162,7 @@ def test_a_query_is_answered_with_the_tuning_of_the_project(monkeypatch):
 
     monkeypatch.setattr(kg_graph, "HubSession", lambda *a, **k: SimpleNamespace(opened=a[4], explorer=None))
     tuned = kg.of({"semantic_weight": 1.5})
-    snapshot = (Opened(), "graph")  # a view of the snapshot of the hub's tables
+    snapshot = (Opened(), "graph")
     kg_graph.ReadScope("p", None, None, "hub", [None], snapshot).answer(
         Handles(), (1, "p"), "kg_search", {}, tuning=tuned
     )
@@ -200,7 +196,7 @@ def test_a_measure_asks_with_the_current_and_the_candidate_tuning_and_leaves_bui
     access = SimpleNamespace(rules=SimpleNamespace(ceiling=lambda *a: None, policy=None), max_level=None)
     current = kg.of({"semantic_mode": "index"})
     candidate = kg.of({"semantic_weight": 1.5, "semantic_mode": "on"}, current)
-    snapshot = (Opened(), SimpleNamespace(build_id=3))  # a view of the snapshot of the hub's tables, no file
+    snapshot = (Opened(), SimpleNamespace(build_id=3))
     found = route._measure(
         "p", access, "cli", frozenset(), [None], (Questions(), "d"), current, candidate, "tune", 2, snapshot
     )
@@ -322,8 +318,6 @@ def test_a_measure_text_names_each_type_whose_hit_falls_and_not_one_that_holds(m
 
 
 def test_a_hub_build_reads_the_ontology_of_the_strategy_its_settings_name():
-    """A strategy set on the hub changes no file of the harness: the build adds the strategy's node kinds and relations
-    to the project's ontology itself, else the entities step of entity-graph-api would drop every relation."""
     own = {"node_kinds": ["Concept", "Work"], "relations": ["related_to"]}
     config = {"knowledge": {"version": 1, "ontology": "ontology.yaml"}, "ontology": own}
     knowledge, ontology = kg_build.knowledge_and_ontology(

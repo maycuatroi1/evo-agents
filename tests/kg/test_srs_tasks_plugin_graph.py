@@ -1,18 +1,3 @@
-"""The knowledge graph of a project that enables the core plugins srs and tasks, as criterion a4 of plan
-srs-tasks-plugins names it, built on this machine from what the plugins' sources answer (``evo_agents.core_plugins.
-srs.kg``, ``evo_agents.hub.server.tasks.kg``, made into a build's sources by ``evo_agents.hub.kg.sources.plugins``).
-
-Checked here: the approved version of a document gives a Document with a Section per heading, UseCase and Requirement
-nodes with the ids a mention of their codes gets, declared ``defines``, ``child_of`` and ``mentions`` edges, and the
-template's code patterns as identifiers, so a document that names a code and a binding from a test reach the very
-node; a task gives a Ticket that implements its use case and that its plan step implements; kg_path goes from the use
-case to the task, the step, the test and the commit the step's evidence names; the plugins' data carries its rows'
-labels and a sink whose clearance is below them does not see it, while a use case that a public document names is
-public with its code alone; a build of unchanged data writes nothing and builds nothing, and ``--verify`` gives the
-same hash; a change or a removal is written once, and a plugin turned off leaves nothing. Also how a source's answer
-is read: labels, ids, identifiers. Nothing touches ~/.evo/kg or a hub.
-"""
-
 from __future__ import annotations
 
 import copy
@@ -25,7 +10,6 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-# The plugins' sources and evo_agents.hub.kg.sources.plugins run in the hub and query its database through SQLAlchemy.
 pytest.importorskip("sqlalchemy", reason="the kg sources of srs and tasks need the hub-server extra")
 
 from evo_agents.hub.kg.sources import plugins as kg_sources
@@ -57,7 +41,7 @@ REFUNDS = """# 2. Use Case Specifications
 The finance team refunds a payment.
 """
 AGENT = "agent"
-NARROW = "narrow"  # clears public only
+NARROW = "narrow"
 SHA = "abc1234def5678abc1234def5678abc1234def56"
 KNOWLEDGE = {
     "version": 1,
@@ -104,7 +88,6 @@ STEP = "plan:rollout/step:1"
 
 
 def item(item_id: str, kind: str, text: str, fmt: str, **props) -> dict:
-    """A finished item of a machine's source, as a connector gives it."""
     body = {"format": fmt, "text": text, **({"language": "python"} if fmt == "code" else {})}
     return finalize_item(
         {"id": item_id, "kind": kind, "rev": "1", "rev_time": "2026-10-01T00:00:00Z", "body": body, "props": props}
@@ -122,11 +105,10 @@ def machine_items() -> dict[str, list[dict]]:
 
 
 def snapshot(text: str, slug: str, keys: str, screens: bool = False) -> tuple[DocumentRow, Snapshot]:
-    """A document whose version 2 was approved, with ``text`` as its content and its items keyed ``<keys><n>``."""
     doc = markdown.parse(text, template_of())
     for index, found in enumerate(doc.items):
         found.key = f"{keys}{index:02d}"
-    if screens:  # UC ORD-1 uses the screen Cart, as a save's links set it
+    if screens:
         cart = next(found for found in doc.items if found.kind == "screen" and found.title == "Cart")
         next(found for found in doc.items if found.code == "UC ORD-1").refs = [("uses_screen", cart.key)]
     version = VersionRow(
@@ -205,15 +187,13 @@ def tasks_source(status: str = "in_progress", second: bool = True):
     items = [tasks_kg.ticket_item("plugin.tasks", CONFIG, task(1, "Checkout", status), People(["alice"]), links)]
     if second:
         items.append(tasks_kg.ticket_item("plugin.tasks", CONFIG, task(2, "Gift cards"), None, []))
-    elsewhere = {**LABEL, "projects": [PROJECT, "other"]}  # a row of two projects stays out of the graph
+    elsewhere = {**LABEL, "projects": [PROJECT, "other"]}
     items.append(tasks_kg.ticket_item("plugin.tasks", CONFIG, task(3, "Shared", label=elsewhere), None, []))
     return checked("plugin.tasks", "tasks", {"items": items, "identifiers": []}, KNOWLEDGE, PROJECT)
 
 
 @pytest.fixture
 def shop(tmp_path):
-    """The project shop: a harness, its machine's items in the corpus, and a function that builds it with the plugins'
-    sources it is given."""
     root = tmp_path / "shop-harness"
     root.mkdir()
     (root / "harness.yaml").write_text("name: shop\nrepos: []\nknowledge_file: knowledge.yaml\n", encoding="utf-8")
@@ -238,7 +218,6 @@ def shop(tmp_path):
 
 
 def graph(project, report):
-    """The latest build of ``project`` as a reader with no audience reads it, and its id."""
     return built.view_of(project), report.build_id
 
 
@@ -255,20 +234,20 @@ def test_srs_use_cases_and_requirements_are_declared_nodes_of_the_approved_versi
     assert (use_case["name"], use_case["props"]) == (
         "UC ORD-1",
         {"code": "UC ORD-1"},
-    )  # its content stays in its section
+    )
     assert store.node(doc)["kind"] == "Document"
-    section = f"{doc}#k08"  # the heading of UC ORD-1, by its key
+    section = f"{doc}#k08"
     assert store.node(section)["kind"] == "Section"
     assert edge_between(store, b, section, "defines", USE_CASE)["status"] == "declared"
     rule = store.node("requirement:BR ORD1-1")
     assert rule["kind"] == "Requirement" and rule["status"] == "declared"
     assert edge_between(store, b, "requirement:BR ORD1-1", "child_of", USE_CASE)["status"] == "declared"
-    for code in ("NFR-SEC-01", "CBR 2"):  # table rows: defined by the section of the heading above them
+    for code in ("NFR-SEC-01", "CBR 2"):
         assert store.node(f"requirement:{code}")["status"] == "declared"
     assert edge_between(store, b, f"{doc}#k23", "defines", "requirement:NFR-SEC-01") is not None
-    assert edge_between(store, b, USE_CASE, "mentions", f"{doc}#k18")["status"] == "declared"  # the screen Cart
+    assert edge_between(store, b, USE_CASE, "mentions", f"{doc}#k18")["status"] == "declared"
     found = hub_session(project, AGENT).call("kg_search", {"query": "UC-ORD-001"})["structuredContent"]
-    assert section in [hit["id"] for hit in found["results"]]  # an alias finds the section that defines the use case
+    assert section in [hit["id"] for hit in found["results"]]
 
 
 def test_srs_codes_link_mentions_and_bindings_to_the_declared_node(shop):
@@ -277,7 +256,7 @@ def test_srs_codes_link_mentions_and_bindings_to_the_declared_node(shop):
     assert edge_between(store, b, "harness:file:docs/orders.md#orders", "mentions", USE_CASE) is not None
     symbol = "symbol:code:tests/test_orders.py::test_place_order"
     assert edge_between(store, b, symbol, "verifies", USE_CASE)["status"] == "declared"
-    assert edge_between(store, b, TICKET, "mentions", "requirement:BR ORD1-2") is not None  # the task's description
+    assert edge_between(store, b, TICKET, "mentions", "requirement:BR ORD1-2") is not None
 
 
 def test_tasks_plugin_tickets_implement_use_cases_and_steps_implement_tickets(shop):
@@ -294,7 +273,7 @@ def test_tasks_plugin_tickets_implement_use_cases_and_steps_implement_tickets(sh
     }
     assert edge_between(store, b, TICKET, "implements", USE_CASE)["status"] == "declared"
     assert edge_between(store, b, STEP, "implements", TICKET)["status"] == "declared"
-    assert store.node("plugin.tasks:ticket:T-3") is None  # its label names another project
+    assert store.node("plugin.tasks:ticket:T-3") is None
 
 
 def test_srs_kg_path_goes_from_a_use_case_to_its_task_step_test_and_commit(shop):
@@ -303,7 +282,7 @@ def test_srs_kg_path_goes_from_a_use_case_to_its_task_step_test_and_commit(shop)
     chains = session.call("kg_path", {"from": USE_CASE})["structuredContent"]
     reached = {found["id"] for found in chains["nodes"]}
     assert {TICKET, STEP, "symbol:code:tests/test_orders.py::test_place_order"} <= reached
-    commit = f"commit:shop@{SHA}"  # the Commit the evidence names, as no git source read it
+    commit = f"commit:shop@{SHA}"
     path = session.call("kg_path", {"from": USE_CASE, "to": commit})["structuredContent"]
     assert path["found"] and [found["id"] for found in path["nodes"]] == [USE_CASE, TICKET, STEP, commit]
 
@@ -314,14 +293,13 @@ def test_srs_plugin_data_carries_its_rows_label_and_a_sink_below_it_sees_nothing
     doc = "plugin.srs:document:demo-shop"
     for internal in ("usecase:UC ORD-2", "requirement:NFR-SEC-01", doc, f"{doc}#k08", TICKET):
         assert store.node(internal)["label"][0] == 1, internal
-    assert store.node("usecase:UC PAY-1")["label"][0] == 3  # the refunds document is secret
+    assert store.node("usecase:UC PAY-1")["label"][0] == 3
     agent = hub_session(project, AGENT)
     assert agent.call("kg_node", {"id": TICKET})["structuredContent"]["node"]["label"]["level"] == "internal"
     hidden = [(AGENT, "usecase:UC PAY-1"), (NARROW, "usecase:UC ORD-2"), (NARROW, TICKET), (NARROW, f"{doc}#k08")]
     for sink, node_id in hidden:
         with pytest.raises(ToolError):
             hub_session(project, sink).answer("kg_node", id=node_id)
-    # A public document names UC ORD-1: the use case is public with its code alone, its section and task are not.
     _, shown = hub_session(project, NARROW).answer("kg_node", id=USE_CASE)
     assert shown["node"]["label"]["level"] == "public" and shown["node"]["props"] == {"code": "UC ORD-1"}
 
@@ -330,9 +308,9 @@ def test_srs_tasks_plugin_unchanged_data_builds_nothing_and_verifies(shop):
     sources = [srs_source(), tasks_source()]
     project, first = shop(sources)
     runs = project.corpus().runs(limit=100)
-    project, again = shop([srs_source(), tasks_source()])  # read again: the same answers
+    project, again = shop([srs_source(), tasks_source()])
     assert again.skipped and again.content_hash == first.content_hash
-    assert project.corpus().runs(limit=100) == runs  # nothing written: no run, no log
+    assert project.corpus().runs(limit=100) == runs
     project, forced = shop(sources, force=True, verify=True)
     assert forced.content_hash == first.content_hash and forced.verify["match"]
 
@@ -343,10 +321,10 @@ def test_srs_tasks_plugin_a_change_or_a_removal_is_written_once(shop):
     assert not moved.skipped and moved.content_hash != first.content_hash
     store, b = graph(project, moved)
     assert store.node(TICKET)["props"]["status"] == "done"
-    assert store.node("plugin.tasks:ticket:T-2") is None  # removed: a tombstone
+    assert store.node("plugin.tasks:ticket:T-2") is None
     (latest,) = project.corpus().runs("plugin.tasks", limit=1)
     assert latest["detail"] == {"written": 1, "removed": 1}
-    project, dropped = shop([srs_source()])  # the project turned tasks off
+    project, dropped = shop([srs_source()])
     store, b = graph(project, dropped)
     assert store.node(TICKET) is None and store.node(USE_CASE) is not None
     assert "plugin.tasks" not in project.corpus().sources()
@@ -355,22 +333,22 @@ def test_srs_tasks_plugin_a_change_or_a_removal_is_written_once(shop):
 def test_srs_source_answers_are_read_with_their_labels_ids_and_identifiers():
     doc = {"id": "plugin.srs:document:x", "kind": "doc", "title": "X", "label": {"level": "top-secret"}}
     (found,) = checked("plugin.srs", "srs", {"items": [doc]}, KNOWLEDGE, PROJECT).items
-    assert found["label"] == {"level": "secret", "integrity": "U"}  # a level the ladder lacks reads as its highest
+    assert found["label"] == {"level": "secret", "integrity": "U"}
     assert found["rev"] == found["hash"] and found["rev_time"] == "1970-01-01T00:00:00Z"
     placed = {**doc, "label": {"level": "public", "location": "eu", "integrity": "T"}}
     assert checked("plugin.srs", "srs", {"items": [placed]}, KNOWLEDGE, PROJECT).items[0]["label"] == {
         "level": "public",
-        "location": "any",  # the ladder's highest location
+        "location": "any",
         "integrity": "T",
     }
     unlabelled = checked("plugin.srs", "srs", {"items": [{**doc, "label": None}]}, KNOWLEDGE, PROJECT)
     assert unlabelled.items == () and unlabelled.left_out == 1
     refused = [
-        {"items": [{**doc, "id": "plugin.tasks:ticket:T-1"}]},  # another source's id
-        {"items": [{**doc, "secret": 1}]},  # a key kg/1 does not allow
-        {"items": [doc, doc]},  # one id twice
+        {"items": [{**doc, "id": "plugin.tasks:ticket:T-1"}]},
+        {"items": [{**doc, "secret": 1}]},
+        {"items": [doc, doc]},
         {"items": [], "identifiers": [{"kind": "UseCase", "pattern": "("}]},
-        {"items": [], "identifiers": [{"kind": "UseCase", "pattern": "x*"}]},  # matches nothing at all
+        {"items": [], "identifiers": [{"kind": "UseCase", "pattern": "x*"}]},
         {"items": [], "identifiers": [{"kind": "usecase", "pattern": "UC"}]},
         [],
     ]
@@ -381,7 +359,7 @@ def test_srs_source_answers_are_read_with_their_labels_ids_and_identifiers():
 
 def test_srs_document_links_its_page_on_the_hub_when_the_hub_knows_its_url():
     row, snap = snapshot(SAMPLE_SRS.read_text(encoding="utf-8"), "demo-shop", "k", screens=True)
-    assert "uri" not in srs_kg.document_item("plugin.srs", row, snap)  # a hub without EVO_HUB_PUBLIC_URL
+    assert "uri" not in srs_kg.document_item("plugin.srs", row, snap)
     item = srs_kg.document_item("plugin.srs", row, snap, ("https://hub.example.org/", "shop one"))
     assert item["uri"] == "https://hub.example.org/p/shop%20one/x/srs/documents/demo-shop"
     (found,) = checked("plugin.srs", "srs", {"items": [item]}, KNOWLEDGE, PROJECT).items
@@ -398,7 +376,7 @@ def test_srs_identifiers_find_codes_inside_text_and_come_before_the_projects_own
         **KNOWLEDGE,
         "identifiers": [{"kind": "Requirement", "pattern": "P[0-9]"}, {"kind": "UseCase", "pattern": use_case}],
     }
-    shadow = {"id": "plugin.srs", "connector": "git"}  # a source of the config under a plugin's id gives way
+    shadow = {"id": "plugin.srs", "connector": "git"}
     merged = knowledge_with({**own, "sources": [*KNOWLEDGE["sources"], shadow]}, [source])
     assert [entry["pattern"] for entry in merged["identifiers"]] == [use_case, "P[0-9]"]
     assert merged["sources"][-1] == {
@@ -407,12 +385,10 @@ def test_srs_identifiers_find_codes_inside_text_and_come_before_the_projects_own
         "label": {"level": "public", "location": "any", "integrity": "T"},
     }
     assert [entry["id"] for entry in merged["sources"]] == ["harness", "code", "plugin.srs"]
-    assert knowledge_with(KNOWLEDGE, []) is KNOWLEDGE  # no plugin source: the config as it is
+    assert knowledge_with(KNOWLEDGE, []) is KNOWLEDGE
 
 
 def test_use_cases_of_a_document_no_version_approved_are_nodes_marked_by_their_approval():
-    """A document with no approved version gives its use cases as nodes (no fragment, so no text of the draft), and a
-    document whose newer version adds one gives it next to those of the approved version."""
     refunds, snap = snapshot(REFUNDS, "refunds", "r")
     next(found for found in snap.doc.items if found.code == "UC PAY-1").aliases = ["UC  41"]
     draft = replace(snap, version=replace(snap.version, state="in_review", number=1))
@@ -446,7 +422,7 @@ def test_aliases_of_use_cases_are_identifiers_that_map_each_to_its_code():
     (found,) = [entry for entry in entries if entry.get("aliases")]
     assert found["kind"] == "UseCase" and found["aliases"] == {"UC 41": "UC PAY-1", "UC 42": "UC PAY-1"}
     assert re.findall(found["pattern"], "UC 41, UC  42 and UC 411 or XUC 41") == ["UC 41", "UC  42"]
-    checked("plugin.srs", "srs", {"items": [], "identifiers": entries}, KNOWLEDGE, PROJECT)  # the hub takes them
+    checked("plugin.srs", "srs", {"items": [], "identifiers": entries}, KNOWLEDGE, PROJECT)
     with pytest.raises(SourceFailure):
         bad = [{"kind": "UseCase", "pattern": "UC 4", "aliases": {"UC 4": 1}}]
         checked("plugin.srs", "srs", {"items": [], "identifiers": bad}, KNOWLEDGE, PROJECT)

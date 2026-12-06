@@ -1,7 +1,3 @@
-"""The model merges the entities of a build and summarizes their descriptions (evo_agents.kg.entities.merge): candidate
-pairs, decisions memoized by pair and model, a merge recorded with its reason and undone by a decision, relations
-summed and their keywords joined, summaries of one label only, all within the step's ceiling and sink."""
-
 import json
 import subprocess
 import sys
@@ -23,8 +19,6 @@ from tests.kg import built
 from tests.kg.projects import commit, make_project, write
 
 KINDS = ["Actor", "Place", "Concept", "Other"]
-# The fake model: an item's answer by a word only that item holds; a merge says "same" for the pairs of the answers'
-# "merges"; a summary counts its descriptions. Each call leaves a file in the log: its task and its prompt.
 MODEL = """import json, pathlib, sys, uuid
 req = json.load(sys.stdin)
 answers = json.load(open(sys.argv[1]))
@@ -104,7 +98,6 @@ def calls(log, task=None) -> list[dict]:
 
 
 def graph(project):
-    """(entity nodes: id -> (kind, name, props), edges touching an entity: (src, rel, dst) -> props)."""
     nodes = {
         n["id"]: (n["kind"], n["name"], n["props"]) for n in built.nodes_of(project) if n["id"].startswith("entity:")
     }
@@ -127,9 +120,6 @@ OBAMA = {
     },
     "merges": [["Barack Obama", "Obama"]],
 }
-
-
-# -- candidates ---------------------------------------------------------------------------------------------------
 
 
 def stated(kind, name, item="i"):
@@ -166,9 +156,6 @@ def test_a_closed_mapping_merges_nothing_unless_it_asks():
     assert merge.merge_on({"model": "m", "merge": True}) and not merge.merge_on({"style": "lightrag", "merge": False})
     with pytest.raises(entities.EntitiesError, match="merge must be true or false"):
         entities.check({"model": "m", "command": ["x"], "node_kinds": ["Concept"], "merge": "yes"})
-
-
-# -- merge ----------------------------------------------------------------------------------------------------------
 
 
 def test_the_model_merges_a_pair_records_why_sums_the_relation_and_memoizes_its_decision(tmp_path, kg_env):
@@ -261,9 +248,6 @@ def test_a_decision_that_deprecates_the_merge_edge_undoes_the_merge_and_keeps_ap
     assert step.counts[("merge", "undone")] == 1
 
 
-# -- summaries ------------------------------------------------------------------------------------------------------
-
-
 def test_eight_descriptions_of_one_label_get_a_summary_that_no_other_label_mixes_into(tmp_path, kg_env):
     docs = {f"h{i}.md": f"# H{i}\n\nIsland note marker{i}.\n" for i in range(8)}
     answers = {f"marker{i}": {"nodes": [ent("Hawaii", "Place", f"Fact {i} of the islands.")]} for i in range(8)}
@@ -291,9 +275,6 @@ def test_fewer_descriptions_are_kept_as_they_are():
     assert not merge.needs_summary(["a"] * 7) and merge.needs_summary(["a"] * 8)
     assert merge.needs_summary(["x" * 4801]), "over SUMMARY_TOKENS tokens"
     assert merge.merged_keywords(["born in, home", "Born In", "state"]) == "born in, home, state"
-
-
-# -- ceiling, sink, relay -------------------------------------------------------------------------------------------
 
 
 def step_of(config, tmp_path, policy=None):
@@ -365,9 +346,6 @@ def test_a_deferred_task_goes_to_the_outbox_and_its_answer_comes_back_by_key(tmp
     step2.inbox = {request["key"]: {"decisions": [{"pair": 1, "same": True, "reason": "r"}]}}
     ((a, b, _, d),) = step2.merges([("a", "b", "near names")], SEEN)
     assert (a, b, d["same"]) == ("a", "b", True)
-
-
-# -- the props a reader sees ----------------------------------------------------------------------------------------
 
 
 def test_a_relation_shows_the_props_of_its_most_public_item(tmp_path, kg_env):

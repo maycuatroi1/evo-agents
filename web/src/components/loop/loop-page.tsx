@@ -41,7 +41,6 @@ import { ItemsTable } from "./items-table";
 import { BreakerBanner, LoopSwitch } from "./loop-switch";
 import { byState, countOf, itemsFilterOf, type LoopFilters, loopSearch, type LoopView, readLoopFilters, STATE_LOOKS, totalCount } from "./model";
 
-/** The Loop's own state beside the page's title: on, off, or stopped by its breaker. */
 function LoopStatePill({ loop }: { loop: ProjectLoop }) {
   const t = useTranslations("loop.page");
   if (loop.breaker === "tripped") return <StatusPill size="lg" look={{ tone: "attention", icon: OctagonPause }} label={t("stopped")} data-testid="loop-state" data-state="stopped" />;
@@ -82,7 +81,6 @@ function useLoopFilters() {
   return { filters, set };
 }
 
-/** The work items, by state or by chain, filtered by state, kind and goal from the page's address. */
 function ItemsCard({ project, loop, itemsError }: { project: string; loop: ProjectLoop; itemsError: ApiErrorInfo | null }) {
   const t = useTranslations("loop.items");
   const state = useTranslations("loop.state");
@@ -211,11 +209,6 @@ function LoopBody({ project, loop, admin, reader, itemsError }: { project: strin
   );
 }
 
-/**
- * A project's Loop, for any member with a grant on it, kept current while it is open: whether it is on and its breaker,
- * its work items by state, then the work items themselves by state or by chain, each with why it waits. An admin turns
- * it on or off and resets its breaker; everyone else reads.
- */
 export function LoopPage({ project, initialError, itemsError }: { project: string; initialError: ApiErrorInfo | null; itemsError: ApiErrorInfo | null }) {
   const t = useTranslations("loop.page");
   const viewer = useLoopViewer(project);

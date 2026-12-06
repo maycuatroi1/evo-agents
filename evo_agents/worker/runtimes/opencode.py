@@ -1,50 +1,4 @@
-"""opencode through the HTTP API and the event stream of ``opencode serve``, called with aiohttp; nothing ``opencode
-run`` prints is parsed here.
-
-- For each run the adapter starts ``opencode serve --hostname 127.0.0.1 --port <a free port>`` in the worktree, in a
-  session of its own, with stdin ``/dev/null`` (``opencode run`` waits for stdin's end when it is a pipe) and a random
-  ``OPENCODE_SERVER_PASSWORD``, and reads the address from its ``listening on`` line. The server's output carries
-  other lines too (a Warp plugin writes escape sequences), so the line is found by a pattern. The server is stopped
-  when the agent has ended: SIGTERM to its process group, SIGKILL 5 seconds later.
-- ``POST /session`` creates the session with the rules ``opencode run`` gives its own: no question to a person, no
-  plan mode. ``GET /event`` streams the events, ``POST /session/:id/prompt_async`` hands over the prompt and each
-  message of the owner, always with the model named (``providerID``, ``modelID``), and ``POST
-  /session/:id/abort`` interrupts. A message sent while the session is busy is taken at the next step boundary.
-- Permissions: every ``permission.asked`` of the session, or of a session it started, is answered ``once``
-  (``POST /permission/:id/reply``), which is what ``opencode run --auto`` does ("auto-approve permissions that are
-  not explicitly denied"): a rule of the owner's config that denies something still denies it.
-- Compaction: the server's OPENCODE_CONFIG_CONTENT gets ``compaction.prune`` on (``compaction_env``), so at the end
-  of a turn opencode clears tool outputs older than its newest 40,000 tokens of them (opencode 1.18.34). It stays as
-  opencode has it when the owner's config sets it (``owner_prune``) or EVO_WORKER_OPENCODE_COMPACTION_PRUNE is
-  ``off``, ``false`` or ``0``; the profile's ``permission`` is merged after it.
-- The model is the run's ``model``, else ``EVO_WORKER_OPENCODE_MODEL``, else the ``model`` of the owner's opencode
-  config, as ``provider/model``, split at its first ``/`` into the ``providerID`` and ``modelID`` of each prompt; a
-  model the server does not list fails the start with that reason, since opencode would only answer with an unknown
-  error. The run's ``effort`` goes as the model ``variant``. A run whose model goes through the hub's gateway route
-  runs on the provider ``gateway.PROVIDER`` its OPENCODE_CONFIG_CONTENT names (``gateway.opencode_model``). For the
-  heartbeat, ``models`` lists what ``opencode models`` prints: ``provider/model``, one a line, for the providers the
-  owner set up.
-- The turn is over when the session goes idle (``session.status`` ``idle``) and every prompt sent has reached the
-  session; ``session.error`` (``MessageAbortedError`` after an abort, a provider error) fails it. The exit code of
-  nothing is read.
-- A run under an agent profile that limits tool, skill or model, or has instructions, gets them as
-  ``evo_agents.worker.runtimes.profiles`` says: ``permission`` rules in the server's OPENCODE_CONFIG_CONTENT
-  (``server_env``) and in the session's rules, with ``deny`` for the MCP servers ``GET /mcp`` names that the profile
-  leaves out (a resumed session gets them again with ``PATCH /session/:id``), a model of its allowlist, never the
-  config's, and the instructions after the headless note in each prompt's ``system``.
-- The agent packs of the run's profile (``context.packs``, ``evo_agents.worker.packs``) give opencode their skills,
-  MCP servers and instructions: OPENCODE_CONFIG_CONTENT of the server gains each pack's ``skills/`` in
-  ``skills.paths`` and each server in ``mcp`` (``local`` for stdio, ``remote`` for http and SSE), and the instructions
-  follow the profile's in each prompt's ``system``. A pack with subagents or hooks fails the run before its agent
-  starts (``pack_refusal``).
-- The run's usage adds up the tokens of each step (``step-finish``) with their cost, and holds
-  ``peak_context_tokens``, the largest context of a step: its ``input`` plus ``cache.read`` plus ``cache.write``,
-  which opencode counts apart (in the research's samples, a step that read 89,984 tokens from the cache had an input
-  of 171); and the ``cache.read`` and ``cache.write`` of the first step that read any context, the first request
-  (``common.FIRST_REQUEST``).
-
-Checked with opencode 1.18.34 (``evo-agents worker selftest --runtime opencode``).
-"""
+"""The opencode adapter, driving ``opencode serve`` over its HTTP API and event stream (docs/workers.md)."""
 
 from __future__ import annotations
 
@@ -66,7 +20,7 @@ from evo_agents.worker.environments import HOST_ENVIRONMENT
 from evo_agents.worker.runtimes import gateway, profiles
 from evo_agents.worker.runtimes.common import (
     HEADLESS_NOTE,
-    INTERRUPT_TIMEOUT,
+    INTERRUPT_TIMEOUT_SECONDS,
     QueueAdapter,
     add_numbers,
     error_line,
@@ -92,25 +46,18 @@ log = logging.getLogger("evo_agents.worker")
 MIN_VERSION = "1.18.34"
 AIOHTTP = ("aiohttp", "3.9")
 LISTENING = re.compile(rb"listening on (https?://[^\s\x07\x1b]+)[\r\n]")
-# What a terminal would read as control rather than text (CSI, OSC and two-character escapes): a plugin of the owner's
-# may write some into what opencode prints.
 ESCAPES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
-MODEL_LINE = re.compile(r"^[^\s/]+/\S+$")  # provider/model, as `opencode models` prints each
-START_TIMEOUT = 60.0  # seconds for `opencode serve` to listen
-STOP_GRACE = 5.0  # seconds between SIGTERM and SIGKILL to the server's process group
+MODEL_LINE = re.compile(r"^[^\s/]+/\S+$")
+START_TIMEOUT_SECONDS = 60.0
+STOP_GRACE_SECONDS = 5.0
 REQUEST_TIMEOUT = 60.0
 OUTPUT_TAIL = 64 * 1024
-# The rules `opencode run` creates its sessions with: nobody answers a question, and plan mode is not for a run.
 RUN_RULES = [
     {"permission": "question", "action": "deny", "pattern": "*"},
     {"permission": "plan_enter", "action": "deny", "pattern": "*"},
     {"permission": "plan_exit", "action": "deny", "pattern": "*"},
 ]
-# Events of the session that repeat what message.part.updated, message.updated and session.status say. The
-# session.next.* family carries the same content again, piece by piece.
 IGNORED = frozenset({"session.updated", "session.diff", "session.idle", "message.part.delta", "message.updated"})
-# The variable that turns off ``compaction.prune`` for the runs of this worker (``compaction_env``), and the names of
-# an opencode config file, in the global folder and in a project.
 PRUNE_SETTING = "EVO_WORKER_OPENCODE_COMPACTION_PRUNE"
 CONFIG_NAMES = ("config.json", "opencode.json", "opencode.jsonc")
 _STRING = r'("(?:\\.|[^"\\])*")'
@@ -137,7 +84,6 @@ TOOL_KINDS = {
 
 
 def parse_models(output: str | None) -> list[str] | None:
-    """The ``provider/model`` lines of what ``opencode models`` printed, escapes left out, in order."""
     if not output:
         return None
     lines = (ESCAPES.sub("", line).strip() for line in output.splitlines())
@@ -145,7 +91,6 @@ def parse_models(output: str | None) -> list[str] | None:
 
 
 def jsonc(text: str):
-    """``text`` as opencode reads a config: JSON with comments and trailing commas; None when it is not that."""
 
     def strings_only(match: re.Match) -> str:
         return match.group(1) or ""
@@ -157,8 +102,6 @@ def jsonc(text: str):
 
 
 def config_paths(env: Mapping[str, str], worktree: Path) -> list[Path]:
-    """The owner's opencode config files: the global ones (``$XDG_CONFIG_HOME/opencode``, else ``~/.config/opencode``),
-    the file OPENCODE_CONFIG names, and the worktree's (``opencode.json[c]``, ``.opencode/opencode.json[c]``)."""
     base = Path(env.get("XDG_CONFIG_HOME") or Path(env.get("HOME") or Path.home()) / ".config") / "opencode"
     paths = [base / name for name in CONFIG_NAMES]
     if env.get("OPENCODE_CONFIG"):
@@ -167,8 +110,6 @@ def config_paths(env: Mapping[str, str], worktree: Path) -> list[Path]:
 
 
 def owner_prune(env: Mapping[str, str], worktree: Path) -> bool:
-    """Whether the owner's opencode config sets ``compaction.prune``: in OPENCODE_CONFIG_CONTENT or in a file of
-    ``config_paths``. OPENCODE_CONFIG_CONTENT overrides those files, so a run setting it there would override them."""
     texts = [env.get(profiles.CONFIG_CONTENT) or ""]
     for path in config_paths(env, worktree):
         with contextlib.suppress(OSError, UnicodeDecodeError):
@@ -182,10 +123,6 @@ def owner_prune(env: Mapping[str, str], worktree: Path) -> bool:
 
 
 def compaction_env(env: Mapping[str, str], worktree: Path) -> dict[str, str]:
-    """The environment of a run's ``opencode serve``: ``env`` with ``compaction.prune`` on in OPENCODE_CONFIG_CONTENT,
-    merged into what the variable already held; ``env`` as it is when EVO_WORKER_OPENCODE_COMPACTION_PRUNE is ``off``,
-    ``false`` or ``0``, when the owner's config sets ``compaction.prune`` (``owner_prune``), or when the variable holds
-    something other than a JSON object."""
     if env.get(PRUNE_SETTING, "").strip().lower() in ("off", "false", "0") or owner_prune(env, worktree):
         return dict(env)
     own = env.get(profiles.CONFIG_CONTENT) or ""
@@ -203,7 +140,6 @@ def free_port() -> int:
 
 
 def error_text(error) -> str:
-    """``{"name": "MessageAbortedError", "data": {"message": "Aborted"}}`` -> ``MessageAbortedError: Aborted``."""
     if not isinstance(error, Mapping):
         return str(error)
     data = error.get("data")
@@ -213,8 +149,6 @@ def error_text(error) -> str:
 
 
 async def sse_events(content) -> AsyncIterator[dict]:
-    """The JSON object of each event of a text/event-stream (aiohttp's ``response.content``), without a limit on the
-    length of a line, since a tool's output can make one long."""
     buffer = bytearray()
     data: list[bytes] = []
     async for chunk in content.iter_any():
@@ -235,8 +169,6 @@ async def sse_events(content) -> AsyncIterator[dict]:
 
 
 class Server:
-    """A running ``opencode serve``: its address, the credentials of its Basic auth and its process."""
-
     def __init__(self, url: str, password: str, username: str = "opencode", process=None, drain=None):
         self.url = url.rstrip("/")
         self.password = password
@@ -252,11 +184,11 @@ class Server:
         if self.process is not None and self.process.returncode is None:
             kill_group(self.process.pid, signal.SIGTERM)
             try:
-                await asyncio.wait_for(self.process.wait(), STOP_GRACE)
+                await asyncio.wait_for(self.process.wait(), STOP_GRACE_SECONDS)
             except TimeoutError:
                 kill_group(self.process.pid, signal.SIGKILL)
                 with contextlib.suppress(asyncio.TimeoutError):
-                    await asyncio.wait_for(self.process.wait(), STOP_GRACE)
+                    await asyncio.wait_for(self.process.wait(), STOP_GRACE_SECONDS)
         if self._drain is not None:
             self._drain.cancel()
 
@@ -264,16 +196,13 @@ class Server:
 async def start_server(
     binary: str, cwd: str, env: Mapping[str, str], *, context=None, directory: Path | None = None
 ) -> Server:
-    """``opencode serve`` on 127.0.0.1 at a free port, with a random password, once it listens. In a container
-    (``context.environment``, its spec in ``directory``) it listens on every address of the container, and the engine
-    publishes the port on the worker's 127.0.0.1 alone."""
     environment = context.environment if context is not None else HOST_ENVIRONMENT
     password = secrets.token_urlsafe(32)
     port = free_port()
     env = {**env, "OPENCODE_SERVER_PASSWORD": password}
     args = ("serve", "--hostname", environment.listen_host, "--port", str(port))
     command = environment.command(binary, args, context=context, directory=directory, env=env, publish=port)
-    if not environment.container:  # in the run's scope, when the daemon named one (runner.scope)
+    if not environment.container:
         command = scoped_argv(command, env)
     process = await asyncio.create_subprocess_exec(
         *command,
@@ -299,16 +228,16 @@ async def start_server(
                 return found.group(1).decode()
 
     try:
-        url = await asyncio.wait_for(listening(), START_TIMEOUT)
+        url = await asyncio.wait_for(listening(), START_TIMEOUT_SECONDS)
         if environment.container:  # the address it listens on is the container's; the engine publishes the port here
             url = f"http://127.0.0.1:{port}"
     except BaseException as exc:
         kill_group(process.pid, signal.SIGKILL)
         with contextlib.suppress(Exception):
-            await asyncio.wait_for(process.wait(), STOP_GRACE)
+            await asyncio.wait_for(process.wait(), STOP_GRACE_SECONDS)
         tail = error_line(seen[-300:].decode(errors="replace"), 300)
         if isinstance(exc, asyncio.TimeoutError):
-            raise RuntimeError(f"opencode serve did not listen within {START_TIMEOUT:g}s: {tail}") from None
+            raise RuntimeError(f"opencode serve did not listen within {START_TIMEOUT_SECONDS:g}s: {tail}") from None
         if isinstance(exc, RuntimeError):
             raise RuntimeError(f"{exc}: {tail}") from None
         raise
@@ -331,11 +260,10 @@ class OpencodeAdapter(QueueAdapter):
     interactive = True
     pack_kinds = ("skills", "mcp_servers", "instructions")
     pack_transports = packs.TRANSPORTS
-    limit_vars = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY")  # a usage limit of its error is Outcome.limit
+    limit_vars = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY")
 
     @classmethod
     def models(cls) -> list[str] | None:
-        """``provider/model`` for each line of ``opencode models``; None when it fails or lists none."""
         return parse_models(command_output(cls.binary, "models"))
 
     @classmethod
@@ -351,16 +279,16 @@ class OpencodeAdapter(QueueAdapter):
         self._http = None
         self._stream = None
         self._params = {"directory": str(context.worktree)}
-        self._tree: set[str] = set()  # the session and the sessions it started
+        self._tree: set[str] = set()
         self._user_messages: set[str] = set()
         self._posted = 0
         self._idle = False
         self._tools: set[str] = set()
         self._error: str | None = None
-        self._limit: dict | None = None  # the usage limit its error names (``usage_limits.limit_of_api_error``)
+        self._limit: dict | None = None
         self._usage: dict = {}
-        self._peak: int | None = None  # the largest context of a step: input, cache read and cache write
-        self._first: dict | None = None  # the cache read and cache write of the first step (FIRST_REQUEST)
+        self._peak: int | None = None
+        self._first: dict | None = None
         self._cost = 0.0
         self._summary: str | None = None
         self.model: tuple[str, str] | None = None
@@ -371,23 +299,17 @@ class OpencodeAdapter(QueueAdapter):
         return self._server.pid if self._server is not None else None
 
     async def start_server(self) -> Server:
-        """``opencode serve`` for this run, where its environment runs it; a test hands it a server of its own."""
         environment = self.context.environment
         program = environment.program(self.binary, self.context.env)
         directory = None
-        if environment.container:  # the spec of the container's command, removed with the adapter
+        if environment.container:
             self._dir = directory = Path(tempfile.mkdtemp(prefix="evo-opencode-"))
         worktree = str(self.context.worktree)
         return await start_server(program, worktree, self.server_env(), context=self.context, directory=directory)
 
     def server_env(self) -> dict[str, str]:
-        """The environment of the run's server: the agent's, with ``compaction.prune`` on (``compaction_env``), the
-        permissions of its profile (``profiles.opencode_env``) and the skills and MCP servers of its agent packs
-        (``packs.opencode_env``)."""
         env = compaction_env(self.context.env, self.context.worktree)
         return packs.opencode_env(profiles.opencode_env(env, self.profile), self.context.packs)
-
-    # HTTP
 
     async def _request(self, method: str, path: str, body=None):
         import aiohttp
@@ -428,8 +350,6 @@ class OpencodeAdapter(QueueAdapter):
         return provider, model
 
     async def _profile_rules(self) -> list[dict]:
-        """The session's rules for the run's profile (``profiles.opencode_rules``), with the MCP servers the server
-        names; none without a profile."""
         if self.profile is None:
             return []
         servers: list[str] = []
@@ -443,7 +363,6 @@ class OpencodeAdapter(QueueAdapter):
         return profiles.opencode_rules(self.profile, servers)
 
     def _run_model(self) -> bool:
-        """Whether the model is the run's own, which the dispatch named."""
         value = self.context.run.get("model") if isinstance(self.context.run, Mapping) else None
         return isinstance(value, str) and bool(value.strip())
 
@@ -461,8 +380,6 @@ class OpencodeAdapter(QueueAdapter):
         await self._request("POST", f"/session/{self._session}/prompt_async", body)
         self._posted += 1
 
-    # The run
-
     async def _open(self) -> None:
         import aiohttp
 
@@ -474,7 +391,7 @@ class OpencodeAdapter(QueueAdapter):
         rules = RUN_RULES + await self._profile_rules()
         if self.context.resume_session:
             await self._request("GET", f"/session/{self.context.resume_session}")
-            if self.profile is not None:  # the rules of the profile hold in the session it goes on with
+            if self.profile is not None:
                 await self._request("PATCH", f"/session/{self.context.resume_session}", {"permission": rules})
         else:
             title = error_line(
@@ -506,7 +423,6 @@ class OpencodeAdapter(QueueAdapter):
         self.outcome = self._outcome()
 
     async def _handle(self, event: dict) -> bool:
-        """Map one event of the stream; whether the agent is done."""
         kind = str(event.get("type") or "")
         props = event.get("properties")
         if not isinstance(props, dict):
@@ -563,7 +479,7 @@ class OpencodeAdapter(QueueAdapter):
     def _part(self, part: dict) -> list[AgentEvent]:
         kind = part.get("type")
         if part.get("messageID") in self._user_messages:
-            return []  # the prompt's own text
+            return []
         if kind in ("text", "reasoning"):
             text = part.get("text") or ""
             if (
@@ -572,7 +488,7 @@ class OpencodeAdapter(QueueAdapter):
                 or part.get("synthetic")
                 or part.get("ignored")
             ):
-                return []  # still streaming (message.part.delta), or not shown to the model's reader
+                return []
             if kind == "reasoning":
                 return [thought_chunk(text)]
             self._summary = text.strip()
@@ -586,8 +502,6 @@ class OpencodeAdapter(QueueAdapter):
         return [raw({"type": "message.part.updated", "part": part})]
 
     def _step_finished(self, part: dict) -> list[AgentEvent]:
-        """A step of the model ended: its tokens add to the run's usage, and its context, the input, cache read and
-        cache write tokens that opencode counts apart, to the peak."""
         tokens = part.get("tokens") or {}
         flat = dict(tokens)
         cache = flat.pop("cache", None)
@@ -644,7 +558,9 @@ class OpencodeAdapter(QueueAdapter):
     async def _interrupt(self) -> None:
         if self._http is not None and self._session:
             with contextlib.suppress(Exception):
-                await asyncio.wait_for(self._request("POST", f"/session/{self._session}/abort"), INTERRUPT_TIMEOUT)
+                await asyncio.wait_for(
+                    self._request("POST", f"/session/{self._session}/abort"), INTERRUPT_TIMEOUT_SECONDS
+                )
 
     async def _close(self) -> None:
         self._accepting = False

@@ -10,9 +10,6 @@ KIND = "env"
 
 @dataclass(frozen=True)
 class Asked:
-    """An answer to a decision as ``checked`` read it: the option (the one a value stands for when it names none) and
-    the value pasted."""
-
     option: str | None
     value: str | None
 

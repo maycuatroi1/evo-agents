@@ -1,18 +1,4 @@
-"""Test connection and Fetch models of a provider account: the hub calls the endpoint with the key and says what it
-answered, never the key.
-
-``probe`` checks the base URL again (``public_endpoint``), resolves its host and calls the first address it checked,
-with the host name in the Host header and in TLS (SNI and the certificate's name), so a resolver that answers
-otherwise on the second ask cannot turn the call to a private address. It asks the models path of the format first
-(GET {base_url}/models: a Bearer key for openai and openai-responses, x-api-key with anthropic-version for anthropic,
-x-goog-api-key for gemini). An endpoint without that path (404 or 405) gets the smallest request of its format with
-``model``: a completion of one token. It follows no redirect, waits at most TIMEOUT_S seconds and reads at most
-MAX_BODY_BYTES of the answer.
-
-The result says whether the endpoint took the key, the models it listed, and an error made for a member to read: the
-status and at most MAX_ERROR_CHARS of what the endpoint said, on one line, with the key and the bearer of any
-Authorization blotted out. No exception, log line or result holds the key.
-"""
+"""Test connection and Fetch models of a provider account, never showing its key."""
 
 from __future__ import annotations
 
@@ -36,7 +22,6 @@ from evo_agents.hub.server.public_endpoint import EndpointRefused, Resolver, bas
 
 
 def sanitized(text: str, key: str) -> str:
-    """``text`` on one line, at most MAX_ERROR_CHARS, without ``key``, a bearer token or anything shaped as a key."""
     if key:
         text = text.replace(key, "[key]")
     text = BEARER.sub(r"\1[key]", text)
@@ -55,7 +40,6 @@ def _headers(api_format: str, key: str, host: str) -> dict[str, str]:
 
 
 def _smallest(api_format: str, model: str) -> tuple[str, dict]:
-    """(path, body) of the smallest request of ``api_format`` asking ``model`` for one token."""
     if api_format == "anthropic":
         return "/messages", {"model": model, "max_tokens": 1, "messages": [{"role": "user", "content": "hi"}]}
     if api_format == "openai-responses":
@@ -66,7 +50,6 @@ def _smallest(api_format: str, model: str) -> tuple[str, dict]:
 
 
 def listed_models(api_format: str, body: object) -> list[str]:
-    """The model names an answer of GET /models lists: data[].id, or models[].name without models/ for gemini."""
     if not isinstance(body, dict):
         return []
     items = body.get("models") if api_format == "gemini" else body.get("data")
@@ -83,7 +66,6 @@ def listed_models(api_format: str, body: object) -> list[str]:
 
 
 def pinned_url(url: str, address: str) -> str:
-    """``url`` with its host replaced by ``address``, which the hub checked; the port and path kept."""
     parts = urlsplit(url)
     netloc = f"[{address}]" if ":" in address else address
     if parts.port is not None:
@@ -125,7 +107,6 @@ async def probe(
     transport: httpx.AsyncBaseTransport | None = None,
     resolver: Resolver | None = None,
 ) -> Probe:
-    """Call the endpoint at ``url`` with ``key`` as described above."""
     try:
         url = base_url(url)
         address = (await public_addresses(url, resolver))[0]

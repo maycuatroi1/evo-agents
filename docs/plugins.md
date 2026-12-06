@@ -519,6 +519,25 @@ hub's /mcp with a kind, a target, the fields it sets and those it unsets, and a 
 | `goal` | `{"goal": "G-<number>"}`, none for a new goal (the hub picks its code) | the next revision of the goal (statement, metric, deadline, canvas, problem, rank, owner, status); rolled back, a new goal is closed | an admin of the project |
 | `system` | `{"system": slug}`, new or one that exists | the agent profiles and named graphs it needs that the project lacks, made, then the next revision of the agent system (`spec`, whole; `docs/hub.md`, Designing a system with @builder); rolled back, the revision before is written again, or a new system is deleted | an admin of the project |
 
+Three more kinds are actions, not settings: their target is empty, approving one does it once (applied version 1)
+and it never rolls back.
+
+- `plugin` (an admin of the project decides it): `name` (the plugin's id), `industry`, `need`, `owner` of the GitHub
+  repo, `visibility` and `price` (`free`, or USD per hub per month), with `repo` and `categories` optional. Approving
+  hands @builder the task in the thread, for the member who approved it: create the repo from the template
+  `maycuatroi1/evo-plugin-template`, write the plugin, pass `evo-agents plugin test`, push and tag it so its CI signs
+  and releases it, add the repo to the project, then propose its install and its listing.
+- `plugin_install` (a hub admin decides it): `repo` (OWNER/REPO), with `tag` and `signer` optional. Approving downloads
+  the release, trusts its signer for its publisher when the hub does not yet, and installs it as
+  `evo-agents hub plugin install --github` does.
+- `plugin_listing` (an admin of the project decides it): `repo`, `tag`, `price`, `industries`, with `categories`,
+  `seller` (paid) and `index` (the market's OWNER/REPO, the default one when left out) optional. Approving hands @builder
+  the task: for a free plugin, a pull request that adds its entry to the index; for a paid one, the listing and the
+  bundle on the seller's hub with the member's account.
+
+@builder itself never publishes, installs or sets a secret: the repo's CI publishes, the hub installs once a hub admin
+approves, and the member sets the secrets of the CI.
+
 The hub answers the tool only for the agent of a @builder chat run that an admin of the project dispatched, and for
 the agent of the Curator's review run on a night of the lens `product` (`docs/curator.md`, The lens product), which
 proposes a change of kind `policy` alone, for the night shift's owner while that member holds the writer role. Such a
@@ -1662,6 +1681,25 @@ but plugin/1 responses appear on stdout; it answers `shutdown` and exits; and, w
 was for the project it serves, within `records:use` of its manifest and, when it sent `X-Evo-On-Behalf-Of`, with the
 delegation of the call it was serving (check `records`). The sample plugin
 `tests/fixtures/plugins/sample` passes every check.
+
+### Bundles and versions
+
+`plugin pack` makes the same bytes, and so the same SHA-256, from the same directory: the regular files by their paths
+relative to it, sorted, each with mtime 0, uid and gid 0, no owner names and mode 0644 (0755 when any execute bit is
+set), in a PAX tar gzipped at level 9 with no file name and mtime 0. It refuses a symbolic link or any file that is
+not regular and leaves out `.git`, `__pycache__`, `.DS_Store` and `*.pyc`. The signature is never inside the bundle:
+it signs the bundle's bytes and travels beside them. The hub reads a bundle whole before it writes or trusts any of it
+(`evo_agents/plugins/bundle.py`): at most `MAX_BUNDLE` compressed and `MAX_UNPACKED` decompressed, at most
+`MAX_FILES` entries, only files and directories, every path relative, with no empty, `.` or `..` part, no backslash
+or control character, unique even ignoring case, and a manifest that reads.
+
+`engines["evo-agents"]` is a list of clauses separated by commas, each an operator and a version: `>=`, `>`, `<=`,
+`<`, `==` (`==0.17.*` takes every 0.17 release), `!=` and `~=` (`~=0.17.2` is `>=0.17.2,==0.17.*`). Versions of
+evo-agents order as PEP 440 orders them, a pre-release or development release (`0.17.0rc1`, `0.17.0.dev3`) before
+its release and missing numbers zeros, and `<0.17` leaves out the pre-releases of 0.17 too. A contribution names the
+version of its extension point it is written against with `api` (1 when it names none), and a release that does not
+serve that version does not run the plugin (`evo_agents/plugins/compat.py`, `POINT_VERSIONS`). A plugin's own
+versions are semantic versions, a pre-release before its release.
 
 ### Signing in CI
 

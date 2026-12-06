@@ -1,14 +1,4 @@
-"""The tables of the files people attach to messages (0109, ``evo_agents.hub.attachments``), which
-``evo_agents.hub.tables.core`` adds to its metadata and exposes as its own attributes (``tables.attachments``,
-``tables.run_inbox_attachments``): queries name them there.
-
-attachments holds each file a person uploaded: its uploader, its target (one run or one chat), name, media type,
-size and SHA-256 (its bytes are a blob of kind attachment, which the row itself refers to, ``blob_gc``), when it came,
-and the message that holds it once one does: a run_inbox row of its run (``inbox_id``) or a message of its chat
-(``chat_message_id``), set once. run_inbox_attachments ties a run_inbox row to the files its message carries, so the
-worker's inbox hands them out: the files of an owner's message, and those of a chat message a chat run takes in its
-inbox (one chat message may reach several runs).
-"""
+"""Tables of the files people attach to run and chat messages."""
 
 from __future__ import annotations
 
@@ -29,7 +19,6 @@ from evo_agents.hub.tables.columns import fkey
 
 
 def attachment_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(attachments, run_inbox_attachments), added to ``metadata``."""
     files = Table(
         "attachments",
         metadata,

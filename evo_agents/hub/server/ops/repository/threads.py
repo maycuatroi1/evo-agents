@@ -23,7 +23,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def default_of(conn: AsyncConnection, project_id: int, *, lock: bool = False) -> OpsSystem | None:
-    """The default system of project ``project_id``, locked when ``lock``; None when it has none."""
     s, p = tables.agent_systems, tables.projects
     query = (
         select(
@@ -48,14 +47,12 @@ async def default_of(conn: AsyncConnection, project_id: int, *, lock: bool = Fal
 
 
 async def ops_projects(conn: AsyncConnection) -> list[int]:
-    """The projects whose default system turns ops on, by id."""
     s = tables.agent_systems
     on = select(s.c.project_id).where(s.c.is_default, s.c.spec["ops"]["enabled"].as_boolean().is_(True))
     return sorted((await conn.execute(on)).scalars().all())
 
 
 def thread_runs(system_id: int):
-    """The runs of the ops threads of system ``system_id``: id, state, failure cause, the thread's id."""
     r, m, t = tables.runs, tables.chat_messages, tables.orchestrator_threads
     return (
         select(r.c.id, r.c.state, r.c.failure_cause, t.c.id.label("thread_id"))
@@ -70,7 +67,6 @@ def thread_runs(system_id: int):
 
 
 async def spent(conn: AsyncConnection, system_id: int) -> float:
-    """What the runs of the ops threads of system ``system_id`` queued in the last CAP_HOURS spent (run_spend)."""
     rs, r = tables.run_spend, tables.runs
     inside = thread_runs(system_id).where(r.c.queued_at >= func.now() - timedelta(hours=CAP_HOURS)).subquery()
     cost = func.coalesce(func.sum(func.coalesce(rs.c.reported_usd, rs.c.estimated_usd)), 0)
@@ -79,14 +75,11 @@ async def spent(conn: AsyncConnection, system_id: int) -> float:
 
 
 async def thread_rows(conn: AsyncConnection, system_id: int, thread_id: int) -> list:
-    """The runs of ops thread ``thread_id`` of system ``system_id``, the first first."""
     inside = thread_runs(system_id).where(tables.orchestrator_threads.c.id == thread_id).subquery()
     return list((await conn.execute(select(inside).order_by(inside.c.id))).all())
 
 
 async def told(conn: AsyncConnection, owner: int, kind: str, project_id: int, *, hours: int | None) -> bool:
-    """Whether member ``owner`` got a notice of ``kind`` of the project in the last ``hours`` hours, or today (UTC)
-    for None."""
     n = tables.notifications
     since = func.date_trunc("day", func.now()) if hours is None else func.now() - timedelta(hours=hours)
     query = select(n.c.id).where(
@@ -95,11 +88,7 @@ async def told(conn: AsyncConnection, owner: int, kind: str, project_id: int, *,
     return (await conn.execute(query.limit(1))).first() is not None
 
 
-# The summary of a batch
-
-
 async def pending_items(conn: AsyncConnection, batch_id: int) -> list:
-    """The pending items of batch ``batch_id``, with their run, agent, decision, worker and event."""
     i, r, ap, d, w = tables.ops_items, tables.runs, tables.agent_profiles, tables.decisions, tables.workers
     e = tables.hub_events
     query = (
@@ -137,7 +126,6 @@ async def pending_items(conn: AsyncConnection, batch_id: int) -> list:
 
 
 async def last_trace(conn: AsyncConnection, project_id: int, plan_id: str):
-    """The newest trace of plan ``plan_id`` of the project, with its system's slug; None for none."""
     t, s = tables.system_traces, tables.agent_systems
     query = (
         select(t.c.id, t.c.last_at, s.c.slug)
@@ -150,7 +138,6 @@ async def last_trace(conn: AsyncConnection, project_id: int, plan_id: str):
 
 
 async def recurring_times(conn: AsyncConnection, project_id: int, key: str) -> int:
-    """How many batches of cause key ``key`` of the project closed in the last RECURRING_DAYS days with items left."""
     b = tables.ops_batches
     query = select(func.count()).where(
         b.c.project_id == project_id,
@@ -161,11 +148,7 @@ async def recurring_times(conn: AsyncConnection, project_id: int, key: str) -> i
     return int((await conn.execute(query)).scalar_one())
 
 
-# The batches
-
-
 async def batches(conn: AsyncConnection, project_id: int, state: str) -> list:
-    """The batches of the project in ``state``, the first first, locked; one another pass holds skipped."""
     b = tables.ops_batches
     query = select(b).where(b.c.project_id == project_id, b.c.state == state).order_by(b.c.id)
     return list((await conn.execute(query.with_for_update(skip_locked=True))).all())
@@ -183,16 +166,11 @@ async def set_done(conn: AsyncConnection, batch_id: int) -> None:
 
 
 async def set_failures(conn: AsyncConnection, system_id: int, failures: int) -> None:
-    """Set the count of ops runs in a row of system ``system_id`` that failed of their agent."""
     s = tables.agent_systems
     await conn.execute(update(s).values(ops_failures=failures).where(s.c.id == system_id))
 
 
-# The digest
-
-
 async def digest_since(conn: AsyncConnection, owner: int, project_id: int) -> datetime:
-    """When the last digest of the project went to ``owner``, DIGEST_HOURS ago at most."""
     n = tables.notifications
     last = select(func.max(n.c.created_at)).where(
         n.c.user_id == owner, n.c.notice_kind == DIGEST_NOTICE, n.c.project_id == project_id
@@ -203,14 +181,12 @@ async def digest_since(conn: AsyncConnection, owner: int, project_id: int) -> da
 
 
 async def ready_count(conn: AsyncConnection, project_id: int) -> int:
-    """How many batches of the project wait for their thread."""
     b = tables.ops_batches
     held = select(func.count()).where(b.c.project_id == project_id, b.c.state == "ready")
     return int((await conn.execute(held)).scalar_one())
 
 
 async def open_decisions(conn: AsyncConnection, project_id: int) -> list:
-    """(id, question) of each open decision an Orchestrator of the project's ops threads asked."""
     t, d = tables.orchestrator_threads, tables.decisions
     asked = (
         select(d.c.id, d.c.question)
@@ -222,7 +198,6 @@ async def open_decisions(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def left_count(conn: AsyncConnection, project_id: int) -> int:
-    """How many items of the project's done batches the Orchestrator's runs left pending."""
     i, b = tables.ops_items, tables.ops_batches
     left = (
         select(func.count())
@@ -233,7 +208,6 @@ async def left_count(conn: AsyncConnection, project_id: int) -> int:
 
 
 async def handled_since(conn: AsyncConnection, project_id: int, since) -> dict[str, int]:
-    """How many items of the project were handled since ``since``, by who handled them."""
     i = tables.ops_items
     handled = (
         select(i.c.handled_by, func.count())
@@ -244,7 +218,6 @@ async def handled_since(conn: AsyncConnection, project_id: int, since) -> dict[s
 
 
 async def threads_since(conn: AsyncConnection, project_id: int, since) -> int:
-    """How many ops threads of the project opened since ``since``."""
     t = tables.orchestrator_threads
     threads = select(func.count()).where(
         t.c.project_id == project_id, t.c.rule == triage_rules.OPS, t.c.created_at >= since

@@ -1,7 +1,4 @@
-"""The orders a seller's hub takes and what they earn (``evo_agents.hub.server.seller``): ``hub market orders
-[--state]``, ``market paid NUMBER --invoice``, ``market cancel NUMBER``, ``market revenue [--month YYYY-MM]`` and
-``market payout --month --publisher [--note]``. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub market orders|paid|cancel|revenue|payout``: the orders a seller's hub takes."""
 
 from __future__ import annotations
 
@@ -43,7 +40,6 @@ def revenue_row(line: dict) -> tuple:
 
 
 def revenue_view(found: dict) -> Views:
-    """A month's revenue: its sums, then its publishers when it has any."""
     total = (
         f"Revenue of {found['month']}: {usd(found['gross_usd'])}, {usd(found['publisher_usd'])} to publishers, "
         f"{usd(found['platform_usd'])} to the platform"

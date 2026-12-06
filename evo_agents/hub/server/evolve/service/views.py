@@ -39,7 +39,6 @@ async def candidates_of(conn: AsyncConnection, evolve_id: int, *, components: bo
 
 
 def view_of(project: str, row, candidates: list[CandidateView] | None = None) -> EvolveView:
-    """An evolution as its owner reads it: its tasks without their verify."""
     tasks = [
         {"kind": task["kind"], "id": task["id"], "ref": task.get("ref") or evolve.task_ref(task["kind"], task["id"])}
         | {"repo": task.get("repo")}
@@ -73,20 +72,17 @@ def view_of(project: str, row, candidates: list[CandidateView] | None = None) ->
 
 
 async def started(conn: AsyncConnection, project: str, evolve_id: int) -> EvolveView:
-    """Evolution ``evolve_id`` as it was just started: no candidate yet."""
     return view_of(project, await evolutions.one(conn, evolve_id), [])
 
 
 async def evolutions_of(
     conn: AsyncConnection, access: ProjectAccess, sink: str | None, *, state: str | None = None, limit: int = 20
 ) -> list:
-    """The project's evolutions the caller may read through ``sink``, the newest first."""
     rows = await evolutions.listed(conn, access.project_id, state, limit)
     return [row for row in rows if access.visible(row.label, plan_service.read_sink(access, sink) or "")]
 
 
 async def evolution_of(conn: AsyncConnection, access: ProjectAccess, evolve_id: int, sink: str | None):
-    """Evolution ``evolve_id`` of the project; 404 when there is none the caller may read."""
     row = await evolutions.of_project(conn, access.project_id, evolve_id)
     if row is None or not access.visible(row.label, plan_service.read_sink(access, sink) or ""):
         raise NotFound(f"project {access.name} has no evolution #{evolve_id}")
@@ -96,7 +92,6 @@ async def evolution_of(conn: AsyncConnection, access: ProjectAccess, evolve_id: 
 async def listed(
     engine: AsyncEngine, user: Principal, project: str, sink: str | None, *, state: str | None, limit: int
 ) -> EvolveList:
-    """The project's evolutions a reader may read through ``sink``, the newest first."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_reader(access)
@@ -105,7 +100,6 @@ async def listed(
 
 
 async def shown(engine: AsyncEngine, user: Principal, project: str, evolve_id: int, sink: str | None) -> EvolveView:
-    """Evolution ``evolve_id`` for a reader, with each candidate and its components."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_reader(access)

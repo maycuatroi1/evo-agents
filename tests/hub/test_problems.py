@@ -1,15 +1,3 @@
-"""The problems of a project (``evo_agents.hub.problems``, ``evo_agents.hub.server.problems`` and
-``evo_agents.hub.cli.problem``), as criterion a1 of plan problem-oriented-hub names it: a problem has a statement, who
-is hurt, when it happens, how they cope today, a metric with no target, a rank, an owner and a status (open, solved or
-dropped, the last two with a reason); its code P-<number> is unique in the project and never given again; a writer of
-the project writes it whole as its next revision, every revision is kept and audited; a reader reads it, and a member
-without a grant gets 404; ``evo-agents hub problem list|show|set|close``; show lists the goals that answer it. The goal
-that names a problem is ``tests.hub.test_goals``'s, @builder's proposals of one ``tests.hub.test_builder``'s, and the
-tools problem_list and problem_show ``tests.hub.test_mcp``'s.
-
-The model and the command line's parsing run without Postgres; everything that needs the hub skips without
-EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import re
@@ -37,9 +25,6 @@ NIGHT = {
 }
 
 
-# The model
-
-
 def test_problem_codes_metrics_and_changed_fields():
     assert (problems.code(7), problems.number_of("P-7"), problems.number_of("G-7"), problems.number_of("p-7")) == (
         "P-7",
@@ -59,7 +44,7 @@ def test_problem_codes_metrics_and_changed_fields():
     assert problems.status_text({"status": "open", "close_reason": None}) == "open"
     assert problems.status_text({"status": "dropped", "close_reason": "covered by P-1"}) == "dropped (covered by P-1)"
     assert problems.changed({"rank": 1, "metric": None}, {"rank": 2, "status": "open"}) == ["rank", "status"]
-    assert "target" not in problems.METRIC_FIELDS and "comparator" not in problems.METRIC_FIELDS  # no target
+    assert "target" not in problems.METRIC_FIELDS and "comparator" not in problems.METRIC_FIELDS
 
 
 def test_problem_commands_are_in_the_contract():
@@ -75,7 +60,7 @@ def test_problem_commands_are_in_the_contract():
         assert printed[f"hub problem {verb}"]["json"]["schema"] == "ProjectProblemWritten"
     options = {option["flags"][0]: option for option in printed["hub problem set"]["options"]}
     assert {"--statement", "--who", "--when", "--workaround", "--metric", "--reopen"} <= set(options)
-    assert "--target" not in options and "--comparator" not in options  # a problem's metric has no target
+    assert "--target" not in options and "--comparator" not in options
     assert options["--aggregate"]["choices"] == list(problems.AGGREGATES)
     assert [p["required"] for p in printed["hub problem set"]["positionals"]] == [False]
     close = {option["flags"][0]: option for option in printed["hub problem close"]["options"]}
@@ -101,8 +86,6 @@ def test_problem_set_names_what_a_new_problem_lacks_before_asking_the_hub(monkey
     assert result.code == 2 and "--reopen opens a problem the project has" in result.err
 
 
-# On the hub
-
 if pg.DSN:
     from sqlalchemy import func, select
 
@@ -116,7 +99,6 @@ if pg.DSN:
 
 
 def _signal_keys(client, headers) -> None:
-    """The registry of the project: a key of kind number, one of kind feedback, and one archived later."""
     for name, kind in (("run.failed_rate", "number"), ("support.tickets", "feedback"), ("run.old_rate", "number")):
         made = client.post(f"/v1/projects/{PROJECT}/signal-keys", json={"name": name, "kind": kind}, headers=headers)
         assert made.status_code == 201, made.text
@@ -145,7 +127,6 @@ def _written(response) -> dict:
 def test_problems_are_written_by_a_writer_as_revisions_kept_audited_and_read_by_members_alone(hub, hub_db, github):
     _signal_keys(hub.client, hub.headers["owner"])
     assert _get(hub, "reader") == []
-    # a reader writes nothing; the hub admin without a grant reads nothing; a member without one gets 404
     first_body = {**NIGHT, "metric": METRIC, "note": " nights  first "}
     refused = _put(hub, "reader", "P-1", first_body)
     assert refused.status_code == 403
@@ -159,7 +140,6 @@ def test_problems_are_written_by_a_writer_as_revisions_kept_audited_and_read_by_
         outside = hub.client.get(f"/v1/projects/{PROJECT}/problems{path}", headers=stranger)
         assert outside.status_code == 404, (path, outside.text)
     assert hub.client.put(f"/v1/projects/{PROJECT}/problems/P-1", json=NIGHT, headers=stranger).status_code == 404
-    # a writer makes the first problem, ranked first and owned by its writer; the same problem again writes nothing
     first = _written(_put(hub, "alice", "P-1", first_body))
     assert (first["code"], first["number"], first["revision"], first["changed"], first["rank"]) == (
         "P-1",
@@ -178,22 +158,19 @@ def test_problems_are_written_by_a_writer_as_revisions_kept_audited_and_read_by_
     assert first["metric"] == {**METRIC, "tenant": None} and first["close_reason"] is None
     again = _written(_put(hub, "alice", "P-1", first_body))
     assert (again["revision"], again["changed"]) == (1, False)
-    # a new problem takes the next code
     skipped = _put(hub, "owner", "P-3", NIGHT)
     assert skipped.status_code == 422
     assert skipped.json()["message"] == f"the next problem of project {PROJECT} is P-2, not P-3; nothing changed"
-    assert _put(hub, "owner", "night", NIGHT).status_code == 422  # a code, never a name
+    assert _put(hub, "owner", "night", NIGHT).status_code == 422
     tickets = {"statement": "Tickets wait a week", "who": "lumen's support", "when": "on Mondays", "workaround": "-"}
     second = _written(_put(hub, "owner", "P-2", {**tickets, "owner": "alice"}))
     assert (second["rank"], second["owner"], second["metric"], second["created_by"]) == (2, "alice", None, "owner")
-    # the next revision, while the problem is at revision 1 alone
     later = {**first_body, "metric": None, "rank": 3, "who": "every member who approves plans"}
     stale = _put(hub, "alice", "P-1", {**later, "if_revision": 0})
     assert stale.status_code == 409
     assert stale.json()["message"] == f"problem P-1 of project {PROJECT} is at revision 1, not 0; nothing changed"
     moved = _written(_put(hub, "alice", "P-1", {**later, "if_revision": 1}))
     assert (moved["revision"], moved["rank"], moved["metric"], moved["owner"]) == (2, 3, None, "alice")
-    # every revision kept and read back, by any member
     revisions = _get(hub, "reader", "/P-1/revisions")
     assert [(item["revision"], item["status"], item["changed"]) for item in revisions] == [
         (2, "open", ["who", "metric", "rank"]),
@@ -203,8 +180,7 @@ def test_problems_are_written_by_a_writer_as_revisions_kept_audited_and_read_by_
     missing = hub.client.get(f"/v1/projects/{PROJECT}/problems/P-1?revision=9", headers=hub.headers["reader"])
     assert missing.status_code == 404
     assert missing.json()["message"] == f"project {PROJECT} has no problem P-1 revision 9"
-    assert [p["code"] for p in _get(hub, "reader")] == ["P-2", "P-1"]  # by rank
-    # closing is a revision too, once, with a reason; a solved problem opens again with a write
+    assert [p["code"] for p in _get(hub, "reader")] == ["P-2", "P-1"]
     solved = _written(_close(hub, "alice", "P-2", {"status": "solved", "reason": " answered  in a day "}))
     assert (solved["revision"], solved["status"], solved["close_reason"]) == (2, "solved", "answered in a day")
     twice = _close(hub, "owner", "P-2", {"status": "dropped", "reason": "x"})
@@ -222,7 +198,6 @@ def test_problems_are_written_by_a_writer_as_revisions_kept_audited_and_read_by_
         "the night shift runs it",
         "owner",
     )
-    # each revision audited, by its fields and never a value
     assert audit_rows(hub_db, "problem") == [
         (
             "problem.set",
@@ -264,12 +239,12 @@ def test_problem_writes_name_each_thing_wrong_with_their_metric_owner_and_shape(
         in (feedback.json()["message"])
     )
     for shape in (
-        {**NIGHT, "who": "   "},  # each of the four says something
+        {**NIGHT, "who": "   "},
         {key: value for key, value in NIGHT.items() if key != "workaround"},
-        {**NIGHT, "status": "solved"},  # a closed problem names its reason
-        {**NIGHT, "close_reason": "done"},  # and only a closed one does
+        {**NIGHT, "status": "solved"},
+        {**NIGHT, "close_reason": "done"},
         {**NIGHT, "status": "closed", "close_reason": "done"},
-        {**NIGHT, "metric": {**METRIC, "target": 0.1}},  # a problem's metric has no target
+        {**NIGHT, "metric": {**METRIC, "target": 0.1}},
         {**NIGHT, "metric": {**METRIC, "comparator": "<="}},
         {**NIGHT, "metric": {**METRIC, "window_days": 91}},
         {**NIGHT, "statement": "x" * 2001},
@@ -279,7 +254,6 @@ def test_problem_writes_name_each_thing_wrong_with_their_metric_owner_and_shape(
     assert _close(hub, "alice", "P-1", {"status": "open", "reason": "x"}).status_code == 422
     assert _close(hub, "alice", "P-1", {"status": "solved", "reason": "x"}).status_code == 404
     assert _get(hub, "reader") == []
-    # a key archived since a revision named it may stay; a new problem cannot name it
     kept = _written(_put(hub, "alice", "P-1", {**NIGHT, "metric": {**METRIC, "key": "run.old_rate"}}))
     archived = hub.client.post(f"/v1/projects/{PROJECT}/signal-keys/run.old_rate/archive", headers=hub.headers["owner"])
     assert archived.status_code == 200, archived.text
@@ -311,7 +285,6 @@ def test_problem_show_lists_the_goals_that_answer_it_now(hub, hub_db):
         {"code": "G-1", "revision": 1, "statement": "Run every approved plan by night", "status": "active"}
     ]
     assert_json_keys("hub problem show", shown)
-    # a goal that stops naming it leaves the list; one that names it later joins it
     cleared = hub.client.put(f"{goals_path}/G-1", json={"statement": "Run them all"}, headers=hub.headers["owner"])
     assert cleared.status_code == 200 and cleared.json()["problem"] is None, cleared.text
     named = hub.client.put(
@@ -319,7 +292,7 @@ def test_problem_show_lists_the_goals_that_answer_it_now(hub, hub_db):
     )
     assert named.status_code == 200, named.text
     assert [goal["code"] for goal in _get(hub, "reader", "/P-1")["goals"]] == ["G-2"]
-    assert _get(hub, "reader", "/P-1?revision=1")["goals"][0]["code"] == "G-2"  # the goals as they are now
+    assert _get(hub, "reader", "/P-1?revision=1")["goals"][0]["code"] == "G-2"
 
 
 @needs_pg

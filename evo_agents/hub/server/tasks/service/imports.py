@@ -1,16 +1,4 @@
-"""Importing tasks once from ``evo-tasks/1`` JSON (``models.files.TasksFile``): its people, its sources' statuses
-mapped to the project's, its sprints and its tasks with their slots and links, use cases named by code.
-
-``plan`` reads the file against the project and writes nothing: each task's status (through ``status_map``, else as
-given) must be a status of the project and its type one of its types, its people members with a grant, its sprint
-one of the file's or the project's, its links targets the member sees. What stops an import is an error; what it
-leaves out is a warning: a person with no GitHub login or no grant, a use case code no SRS item holds (kept in the
-task's ``external_ref``), a plan step that is not there, a parent the file does not have. A task whose source
-(``external``: system and id) an import brought in already is skipped. ``apply`` writes what ``plan`` found, every
-task numbered in the file's order, its done date a row of its history, and each emits ``tasks.status`` (cause
-``import``) once the parents are set. Each member the import puts in a slot of its tasks is told once
-(``notices.tell_batch``), not once a task.
-"""
+"""Importing tasks once from ``evo-tasks/1`` JSON."""
 
 from __future__ import annotations
 
@@ -33,7 +21,6 @@ def _repeated(names: list[str]) -> list[str]:
 
 
 async def _people(conn: AsyncConnection, writer: Writer, data: TasksFile, plan: Plan) -> dict[str, str | None]:
-    """person key -> the login a task names them by, None for those it cannot."""
     logins = {person.key: (person.github or "").strip() or None for person in data.people}
     wanted = {login for login in logins.values() if login}
     granted = set(await task_rows.members(conn, writer.access.project_id, wanted)) if wanted else set()
@@ -85,7 +72,6 @@ def _slot(people: dict[str, str | None], keys: list[str], task: str, plan: Plan)
 
 
 async def _targets(conn: AsyncConnection, writer: Writer, task: TasksFileTask, plan: Plan) -> tuple[list, dict]:
-    """The links of ``task`` the project has, and what it named that the project has not."""
     found, unmatched = [], {"use_cases": [], "plan_steps": [], "pulls": []}
     access, sink = writer.access, writer.sink
     attempts = [("use_cases", code, links.srs_item(conn, access, sink, code)) for code in task.use_cases]
@@ -109,7 +95,6 @@ async def _targets(conn: AsyncConnection, writer: Writer, task: TasksFileTask, p
 
 
 def _task_checks(writer: Writer, data: TasksFile, task: TasksFileTask, plan: Plan) -> str:
-    """The project's status of ``task``, after reporting what is wrong with it."""
     config = writer.settings
     given = task.status or config.statuses[0].key
     status = data.status_map.get(given, given)
@@ -151,7 +136,6 @@ async def _planned(
 
 
 async def plan(conn: AsyncConnection, writer: Writer, data: TasksFile) -> Plan:
-    """What importing ``data`` would do, and what is wrong with it; nothing written."""
     found = Plan()
     keys = [task.key for task in data.tasks]
     for what, names in (
@@ -183,7 +167,6 @@ async def plan(conn: AsyncConnection, writer: Writer, data: TasksFile) -> Plan:
 
 
 async def apply(conn: AsyncConnection, writer: Writer, found: Plan) -> list[int]:
-    """Write what ``plan`` found; the numbers of the tasks made, in the file's order."""
     if found.refused:
         problems = [problem.as_json() for problem in found.problems]
         raise TasksError(422, "the file has errors: nothing was imported; see each with --dry-run", detail=problems)
@@ -206,11 +189,11 @@ async def apply(conn: AsyncConnection, writer: Writer, found: Plan) -> list[int]
         if item.parent in numbers:
             parent_id = await task_rows.task_id(conn, project_id, numbers[item.parent])
             await task_rows.set_parent(conn, project_id, numbers[item.key], parent_id)
-    for item in found.tasks:  # with its parent set
+    for item in found.tasks:
         task_id = await task_rows.task_id(conn, project_id, numbers[item.key])
-        status = item.task.status or writer.settings.statuses[0].key  # as ``writes.create`` chose it
+        status = item.task.status or writer.settings.statuses[0].key
         await writes.announce(conn, writer, task_id, None, status, task_status.IMPORT)
-    await notices.tell_batch(conn, writer, told)  # once per member, whatever the number of tasks that name them
+    await notices.tell_batch(conn, writer, told)
     return made
 
 

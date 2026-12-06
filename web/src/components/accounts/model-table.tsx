@@ -12,11 +12,6 @@ import type { Account } from "./queries";
 import { UsageLimits } from "./usage-limits";
 import { QuotaRefresh } from "./quota-refresh";
 
-/**
- * The model accounts: the runtime's own sign-in. Each row has its state (a pill only when something is wrong), the
- * projects and workers it serves, its runs, what they cost ("API value" for a Claude subscription), the runs holding
- * it, and its usage limits as bars under the row (a weekly budget's too, and a Z.ai account's with Refresh).
- */
 export function ModelTable({
   accounts,
   shared,
@@ -39,7 +34,6 @@ export function ModelTable({
         meta: { primary: true },
         cell: (info) => {
           const account = info.row.original;
-          // A provider account's weight and priority always show: its card is where they are changed.
           const ranked = shared.has(account.env_var) || Boolean(account.gateway);
           return <AccountCell account={account} ranked={ranked} shared={account.shares.length > 0} />;
         },
@@ -95,8 +89,6 @@ export function ModelTable({
       }),
     ]);
   }, [t, shared, now, onEdit, onPause, onRenew, onKey, onDelete, onBudget]);
-  // A Claude or Z.ai account's usage limits, a budget's, or any account's a run reported, under its row at every width;
-  // a Z.ai account's with Refresh, which reads its quota from Z.ai again.
   const usage = useCallback(
     (account: Account) =>
       hasUsage(account) ? (

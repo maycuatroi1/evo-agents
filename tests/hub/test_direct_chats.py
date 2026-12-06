@@ -1,13 +1,3 @@
-"""Direct chats on the hub (``evo_agents.hub.server.chats.service.direct``), as criterion a1 of the plan
-agent-direct-chats names them: PUT /v1/chats/direct/{handle} opens the caller's direct chat with an agent, the one there
-is (200) or one made now (201), one per (person, agent) even when requests come at once; it refuses an agent the caller
-may not add to a chat, and a deleted one while there is no chat, but a direct chat there is still reads; a direct chat
-is of kind direct in the database, never read from its members, so a new chat of one person and one agent is a group;
-its members never change; Chat and ChatSummary say the kind; each one made is audited. Migration 0050 makes every chat
-there is a group.
-
-What a message of a direct chat hands its agent is in ``tests.hub.test_direct_chat_runs``."""
-
 from __future__ import annotations
 
 import asyncio
@@ -36,7 +26,7 @@ from tests.hub.test_migrate import ALL, columns, move_to, one, query, seed
 from tests.hub.test_run_stream import PUBLIC_READER
 from tests.hub.test_runs import OTHER, OWNER, PROJECT, audit_rows
 
-client, hub = group_chats.client, group_chats.hub  # fixtures: project evo-agents, owner its admin, the agent @reviewer
+client, hub = group_chats.client, group_chats.hub
 agent, created = group_chats.agent, group_chats.created
 
 
@@ -65,9 +55,6 @@ def listed(client, headers) -> dict[int, dict]:
     return {item["id"]: item for item in response.json()}
 
 
-# Opening one
-
-
 def test_a_member_opens_one_direct_chat_with_an_agent_and_gets_the_same_one_again(client, hub, hub_db):
     first = opened(client, hub["owner"])
     assert first.status_code == 201, first.text
@@ -78,7 +65,7 @@ def test_a_member_opens_one_direct_chat_with_an_agent_and_gets_the_same_one_agai
     again = opened(client, hub["owner"])
     assert again.status_code == 200, again.text
     assert again.json()["id"] == chat["id"] and again.json()["kind"] == "direct"
-    theirs = opened(client, hub["other"])  # someone else's direct chat with the same agent is their own
+    theirs = opened(client, hub["other"])
     assert theirs.status_code == 201, theirs.text
     assert theirs.json()["id"] != chat["id"]
     assert direct_rows(hub_db) == [
@@ -113,8 +100,6 @@ def test_requests_at_once_make_one_direct_chat(client, hub, hub_db):
 
 
 def test_the_second_of_two_requests_at_once_waits_on_the_key_and_finds_the_first_chat(client, hub, hub_db):
-    """Both find no chat; the first makes one and has not committed when the second inserts: the second waits on
-    chats_direct_key, inserts nothing once the first commits, and answers the first's chat."""
     (user_id,) = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == OWNER))[0]
     owner = Principal(user_id=user_id, login=OWNER, admin=False, token_id=None, kind="machine", token_hash="")
 
@@ -140,9 +125,6 @@ def test_the_second_of_two_requests_at_once_waits_on_the_key_and_finds_the_first
     assert member_count(hub_db, first[0]) == 2
 
 
-# What is refused
-
-
 def test_a_direct_chat_is_refused_for_an_agent_the_caller_may_not_add_to_a_chat(client, hub, hub_db):
     def refused(headers, handle: str, status: int, words: str) -> None:
         answer = opened(client, headers, handle)
@@ -155,11 +137,11 @@ def test_a_direct_chat_is_refused_for_an_agent_the_caller_may_not_add_to_a_chat(
     agent(client, hub["owner"], "retired")
     assert client.delete(f"/v1/projects/{PROJECT}/agents/retired", headers=hub["owner"]).status_code == 200
     refused(hub["owner"], "retired", 409, "@retired was deleted")
-    lowered = {"role": "writer", "max_level": "public"}  # a writer who does not clear the label of the project
+    lowered = {"role": "writer", "max_level": "public"}
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{PUBLIC_READER}", json=lowered, headers=hub["admin"])
     assert granted.status_code == 200, granted.text
     refused(hub["public"], "reviewer", 409, f"{PUBLIC_READER} (a grant on project {PROJECT} up to public")
-    agent(client, hub["owner"], OTHER)  # an agent named as a person: @someone-else would name either
+    agent(client, hub["owner"], OTHER)
     refused(hub["other"], OTHER, 409, f"{OTHER} would be both a person and an agent")
     bad = opened(client, hub["owner"], "Not_A_Handle")
     assert bad.status_code == 422, bad.text
@@ -178,11 +160,8 @@ def test_a_direct_chat_of_an_agent_deleted_since_still_reads(client, hub, hub_db
     assert [(a["handle"], a["deleted"]) for a in again.json()["agents"]] == [("reviewer", True)]
     page = client.get(f"/v1/chats/{chat['id']}/messages", headers=hub["owner"])
     assert page.status_code == 200 and page.json()["chat"]["kind"] == "direct"
-    fresh = opened(client, hub["other"])  # with no direct chat yet, the deleted agent is refused
+    fresh = opened(client, hub["other"])
     assert fresh.status_code == 409 and "@reviewer was deleted" in fresh.json()["message"]
-
-
-# Its members
 
 
 def test_the_members_of_a_direct_chat_never_change(client, hub, hub_db):
@@ -212,16 +191,13 @@ def test_a_new_chat_of_one_person_and_one_agent_stays_a_group(client, hub, hub_d
     group = created(client, hub["owner"], title="Just me", agents=["reviewer"])
     assert group["kind"] == "group"
     direct = opened(client, hub["owner"])
-    assert direct.status_code == 201, direct.text  # the group chat of the same pair is not it
+    assert direct.status_code == 201, direct.text
     assert direct.json()["id"] != group["id"]
     kinds = {chat_id: item["kind"] for chat_id, item in listed(client, hub["owner"]).items()}
     assert kinds == {group["id"]: "group", direct.json()["id"]: "direct"}
     added = client.put(f"/v1/chats/{group['id']}/people/{OTHER}", headers=hub["owner"])
     assert added.status_code == 200 and added.json()["kind"] == "group"
     assert direct_rows(hub_db) == [(direct.json()["id"], "direct", OWNER, "reviewer")]
-
-
-# Migration 0050
 
 
 @pytest.mark.empty_db
@@ -237,7 +213,7 @@ def test_0050_makes_every_chat_a_group_and_holds_one_direct_chat_a_pair(hub_db):
         message = insert(t.chat_messages).values(chat_id=old, seq=1, body="look", label=[])
         message_id = one(conn, message.returning(t.chat_messages.c.id))
         mention = {"message_id": message_id, "ordinal": 0, "name": "reviewer", "profile_id": profile_id}
-        with pytest.raises(errors.CheckViolation):  # no via direct before 0050
+        with pytest.raises(errors.CheckViolation):
             conn.execute(insert(t.chat_mentions).values({**mention, "via": "direct"}))
     move_to(hub_db, "0050")
     assert {"kind", "direct_user_id", "direct_profile_id"} <= columns(hub_db, "chats")

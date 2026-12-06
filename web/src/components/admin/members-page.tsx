@@ -32,14 +32,12 @@ import { GrantDialog, type GrantPreset } from "./grant-dialog";
 import { useUrlView } from "./url-state";
 import { When } from "./when";
 
-// On a phone the login (a link to the member's page) and the grants are what matters; the rest is a tap away.
 const NARROW_HIDDEN = {
   active_tokens: "hidden md:table-cell",
   last_seen: "hidden lg:table-cell",
   actions: "hidden sm:table-cell",
 };
 
-/** A member's grants in two lines at most: the first one in full, then how many more and in which projects. */
 function Grants({ user }: { user: AdminUser }) {
   const t = useTranslations("admin.members");
   const tRoles = useTranslations("roles");
@@ -62,7 +60,6 @@ function Grants({ user }: { user: AdminUser }) {
   );
 }
 
-/** A member's grants in one line, for a phone's list: the first one with its role, then how many more. */
 function useGrantLine() {
   const t = useTranslations("admin.members");
   const tRoles = useTranslations("roles");
@@ -168,7 +165,6 @@ function MembersTable({ users, onGrant }: { users: AdminUser[]; onGrant: (login:
       initialSorting={[{ id: "login", desc: false }]}
       columnClassNames={NARROW_HIDDEN}
       testId="members-table"
-      // On a phone: the login opening the member's page (grants, tokens and Grant access are there), and their access.
       mobile={(user) => ({
         title: user.login,
         titleText: user.login,
@@ -187,7 +183,6 @@ function MembersTable({ users, onGrant }: { users: AdminUser[]; onGrant: (login:
   );
 }
 
-/** Everyone on the hub with their grants; search and project filter in the URL; granting through a dialog. */
 export function AdminMembers({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("admin.members");
   const tStates = useTranslations("states.noResults");

@@ -17,7 +17,6 @@ import type { ProblemField, ProblemForm } from "./problem-model";
 
 const FIELD = "flex min-w-0 flex-col gap-1.5";
 
-/** A field's label, its control, and its help or the error that replaces the help once the writer tried to save. */
 function Field({
   id,
   label,
@@ -54,11 +53,6 @@ function Field({
   );
 }
 
-/**
- * The fields of a problem, for a new one and for an edit: what hurts, who, when and how they cope today (each said),
- * then an optional metric (a key of kind number of the project's signals, summed up over a window, of one tenant),
- * its rank and owner, and a note for the history. `wrong` names the fields to mark once the writer tried to save.
- */
 export function ProblemFields({
   project,
   form,

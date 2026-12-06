@@ -1,26 +1,16 @@
-"""What one link task reads of the identifier index.
-
-A link task notes what it reads of the index (``Reads``), and the build memoizes it by those entries rather than by
-the whole index (``Memo.run_traced``): a changed file links again the items that looked up one of its names or
-paths, not every item of the project.
-"""
+"""What one link task reads of the identifier index, so the build memoizes it by those entries alone."""
 
 from __future__ import annotations
 
 from evo_agents.kg.protocol import canonical_json, sha256
 
-# Tables a link task reads whole: small, seldom changed, and looked up once per word of prose, so noting each key
-# would make the list of what a task read longer than its output.
+# Read whole: small, seldom changed and hit once per word of prose; per-key notes would outgrow the output.
 WHOLE_TABLES = frozenset({"repo", "seam", "plan", "identifiers"})
-WHOLE, KEY = 0, 1  # how a task read a table: whole, or one key of it
-NONE_KEY = "\0none"  # the key None, as the list of what a task read writes it
+WHOLE, KEY = 0, 1
+NONE_KEY = "\0none"
 
 
 class Reads:
-    """The identifier index as one link task sees it, noting what the task reads: one key of a table (absent keys
-    too), or a whole table of WHOLE_TABLES. ``keys()`` lists them for ``Memo.run_traced``; ``Held`` digests what
-    they hold."""
-
     def __init__(self, index: dict):
         self._index = index
         self._keys: set[tuple] = set()
@@ -39,8 +29,6 @@ class Reads:
 
 
 class _Table:
-    """One table of a ``Reads``: every lookup is noted before it is answered as the table answers it."""
-
     __slots__ = ("_name", "_reads", "_table")
 
     def __init__(self, reads: Reads, name: str, table):
@@ -69,9 +57,6 @@ class _Table:
 
 
 class Held:
-    """What the entries of one build's identifier index hold, each digested once: ``digest(keys)`` is the ``reads``
-    input of a traced link task that read ``keys`` (``Reads.keys``)."""
-
     def __init__(self, index: dict):
         self.index = index
         self._cache: dict[tuple, str] = {}
@@ -95,7 +80,6 @@ class Held:
 
 
 def _plain(value):
-    """``value`` as canonical JSON can write it: sets sorted, tuples as lists, dict keys as they are."""
     if isinstance(value, (set, frozenset)):
         return sorted(value, key=str)
     if isinstance(value, dict):

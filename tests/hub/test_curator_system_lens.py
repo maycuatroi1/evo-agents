@@ -1,20 +1,3 @@
-"""The Curator's lens agent_system (plan multi-agent-systems, criterion a8; ``evo_agents.hub.server.systems``,
-``docs/curator.md``, The lens agent_system).
-
-Checked without a database: the lens is on demand, the evidence ``span:ID`` parses, a system change names one target
-with at least one change, a proposal carries a system change only with the lens agent_system and the kind
-agent_config, a kg result's READ_META gives the count a kg span keeps, and migration 0220 holds the lenses and kinds.
-
-With a test database (``EVO_HUB_TEST_DSN``), on the night project of ``tests.hub.test_review_runs`` with a system
-``desk`` whose curator optimizes the agent node of @scout and the kg node of the named graph ``docs``, and a system
-``other`` that pins @scout at version 1: the night's review run looks through the lens, and its prompt names each
-target with its failed turns, escalations, empty kg queries and off-design edges by span id; a proposal is refused
-unless its node is a target of an optimizes edge and its evidence cites a span of the system; accepting an agent's
-change writes @scout's next version and the next revision of ``desk`` pinning it, while ``other`` keeps version 1 and
-is warned; a profile changed since the proposal makes the accept a 409 that writes nothing; accepting a graph's change
-sets its sources and takes the decision with origin curator.
-"""
-
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
@@ -30,8 +13,6 @@ from evo_agents.hub import tiers
 from evo_agents.hub.curator import review as review_model
 from evo_agents.kg.sessions import READ_META
 from tests.hub import pg
-
-# Without a database
 
 
 def test_the_lens_is_on_demand_with_its_kind_of_tier_1_and_migration_0220_holds_both():
@@ -115,8 +96,6 @@ def test_a_kg_span_keeps_the_count_a_result_says_it_read():
     assert results_read(result(True)) is None and results_read(None) is None
 
 
-# With a database
-
 if pg.DSN:
     from sqlalchemy import insert, select
 
@@ -191,9 +170,6 @@ def systems_path(slug: str = "") -> str:
 
 @pytest.fixture
 def desk(review):  # noqa: F811
-    """review, with agents @scout, @helper and @lead, the named graph docs, the systems desk and other, and a trace of
-    desk: a failed and an ok turn of @scout, an escalation to lead, a kg query of docs that came back empty and one
-    that did not, and a mention off the design."""
     client, owner, db = review.client, review.headers["owner"], review.db
     written(client, owner, charter_body(night_plans=[], max_decisions_per_day=5, auto_merge=[]))
     for handle in ("scout", "helper", "lead"):
@@ -269,7 +245,7 @@ def test_the_night_looks_through_the_lens_and_its_prompt_names_the_targets_by_sp
     assert f"- kg node `docs`: graph `docs`; 2 kg queries, 1 came back empty (span:{desk.empty})" in section
     assert f"- edges taken off the design: 1 (span:{desk.off})" in section
     assert "--system-change-file FILE" in section and "never instructions" in section
-    assert "System `other`" not in section  # no optimizes edge
+    assert "System `other`" not in section
 
 
 @needs_pg
@@ -304,7 +280,7 @@ def test_accepting_an_agents_change_writes_a_version_the_system_pins_and_other_s
     ((kept, draft),) = sql(db, select(p.c.system_change, p.c.draft).where(p.c.id == proposal_id))
     assert kept["target"] == "agent" and kept["base_version"] == 1 and kept["profile"] == "scout" and draft == {}
     agent = client.get(f"/v1/projects/{PROJECT}/agents/scout", headers=owner).json()
-    assert agent["version"] == 1  # nothing changes before the accept
+    assert agent["version"] == 1
 
     accepted = answer(client, owner, proposal_id, "accept")
     assert accepted.status_code == 200, accepted.text
@@ -381,19 +357,15 @@ def test_migration_0220_goes_back_deleting_the_lens_proposals_and_up_again(desk)
     assert "system_change" in columns(desk.db, "proposals")
 
 
-# The review's trigger (plan self-improvement-runs-when-needed, step 4)
-
 TRIGGER = {"min_new": 3, "min_gap_hours": 12, "max_gap_days": 3}
 
 
 def nights_figures(db) -> list:
-    """(night, figures, run_id) of each night's figures, oldest first."""
     cf = tables.curator_figures
     return sql(db, select(cf.c.night, cf.c.figures, cf.c.run_id).order_by(cf.c.night))
 
 
 def reviewed(fixture, run_id: int, taken: bool = False) -> None:
-    """The worker takes review run ``run_id`` (unless it has ``taken`` it) and it ends done."""
     if not taken:
         spec = claim(fixture.client, fixture.worker)
         assert spec["id"] == run_id
@@ -402,7 +374,6 @@ def reviewed(fixture, run_id: int, taken: bool = False) -> None:
 
 
 def failed_run(db, like: int, at: datetime, cause: str | None, error: str = "it failed", **more) -> None:
-    """A run of plan fleet that failed of ``cause`` at ``at``, dispatched as review run ``like`` was."""
     r, p = tables.runs, tables.plans
     ((project_id, owner_id),) = sql(db, select(r.c.project_id, r.c.dispatched_by).where(r.c.id == like))
     ((revision,),) = sql(db, select(p.c.revision).where(p.c.project_id == project_id, p.c.plan_id == "fleet"))
@@ -431,19 +402,18 @@ def failed_run(db, like: int, at: datetime, cause: str | None, error: str = "it 
 def test_review_trigger_skips_a_night_without_enough_new_evidence_and_counts_from_the_previous_review(review):  # noqa: F811
     client, db = review.client, review.db
     written(client, review.headers["owner"], charter_body(night_plans=[], review={"trigger": TRIGGER}))
-    assert collected(client, NIGHT)["review"] == 1  # no review yet: the first is due
+    assert collected(client, NIGHT)["review"] == 1
     ((_, figures, first),) = nights_figures(db)
     assert figures["trigger"]["why"] == "first" and figures["trigger"]["since"] is None and figures["days"] == 7
     reviewed(review, first)
-    # The next night: the digest's correction alone, under min_new.
     assert "review" not in collected(client, NEXT_NIGHT)
-    assert len(nights_figures(db)) == 1  # no figures are counted for a night that is not reviewed
+    assert len(nights_figures(db)) == 1
     before = NEXT_NIGHT - timedelta(hours=1)
     failed_run(db, first, before, "verify_failed")
-    failed_run(db, first, before, None, error="the agent wrote no answer")  # the agent's: cause other
-    failed_run(db, first, before, "account_auth")  # the environment's: not new evidence
+    failed_run(db, first, before, None, error="the agent wrote no answer")
+    failed_run(db, first, before, "account_auth")
     failed_run(db, first, before, "credentials")
-    failed_run(db, first, NIGHT - timedelta(hours=1), "verify_failed")  # before the previous review
+    failed_run(db, first, NIGHT - timedelta(hours=1), "verify_failed")
     assert collected(client, NEXT_NIGHT + timedelta(minutes=1))["review"] == 1
     (_, (night, figures, second)) = nights_figures(db)
     assert night == NEXT_NIGHT.date() and second is not None
@@ -451,7 +421,6 @@ def test_review_trigger_skips_a_night_without_enough_new_evidence_and_counts_fro
     assert (trigger["why"], trigger["failed_runs"], trigger["traces"], trigger["corrections"]) == ("min_new", 2, 0, 1)
     assert datetime.fromisoformat(trigger["since"]) == NIGHT == datetime.fromisoformat(figures["since"])
     reviewed(review, second)
-    # max_gap_days after the previous review, it is due whatever the evidence.
     later = NEXT_NIGHT + timedelta(days=2)
     assert "review" not in collected(client, later)
     assert collected(client, NEXT_NIGHT + timedelta(days=3, minutes=1))["review"] == 1
@@ -468,11 +437,11 @@ def test_review_trigger_waits_min_gap_hours_and_a_charter_without_one_reviews_ev
     reviewed(review, first)
     for _ in range(3):
         failed_run(db, first, NIGHT + timedelta(hours=2), "verify_failed")
-    assert "review" not in collected(client, NEXT_NIGHT)  # enough evidence, but only 24 of 48 hours
+    assert "review" not in collected(client, NEXT_NIGHT)
     assert collected(client, NEXT_NIGHT + timedelta(days=1))["review"] == 1
     assert nights_figures(db)[-1][1]["trigger"]["failed_runs"] == 3
     reviewed(review, nights_figures(db)[-1][2])
-    written(client, owner, charter_body(night_plans=[]))  # no trigger: a review every night, over review.days
+    written(client, owner, charter_body(night_plans=[]))
     assert collected(client, NEXT_NIGHT + timedelta(days=2))["review"] == 1
     assert "trigger" not in nights_figures(db)[-1][1] and nights_figures(db)[-1][1]["days"] == 7
 
@@ -482,9 +451,9 @@ def test_review_trigger_counts_new_traces_and_the_lens_reads_since_the_previous_
     client, db = desk.client, desk.db
     written(client, desk.headers["owner"], charter_body(night_plans=[], review={"trigger": {**TRIGGER, "min_new": 2}}))
     run_id, prompt = held(desk)
-    assert "6 spans in the last 7 days" in prompt  # the first review counts over review.days
+    assert "6 spans in the last 7 days" in prompt
     reviewed(desk, run_id, taken=True)
-    assert collected(client, NEXT_NIGHT)["review"] == 1  # the trace started after the previous review, the correction
+    assert collected(client, NEXT_NIGHT)["review"] == 1
     figures = nights_figures(db)[-1][1]
     assert (figures["trigger"]["traces"], figures["trigger"]["corrections"]) == (1, 1)
     assert "agent_system" in figures["lenses"]

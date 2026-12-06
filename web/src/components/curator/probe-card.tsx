@@ -20,7 +20,6 @@ import { proposalHref } from "./queries";
 
 const SUBHEAD = "px-4 pt-3 pb-1.5 text-[13px] font-medium text-muted-foreground";
 
-/** A block of text the card shows whole, in a region of its own that scrolls when it is long. */
 function TextBlock({ label, children, mono = false, testId }: { label: string; children: ReactNode; mono?: boolean; testId: string }) {
   return (
     <div
@@ -41,7 +40,6 @@ function TextBlock({ label, children, mono = false, testId }: { label: string; c
   );
 }
 
-/** One runtime and model of the probe in a week: the arms side by side, then a flag when it is not as expected. */
 function ResultLine({ result }: { result: ProbeWeekResult }) {
   const t = useTranslations("curator.probes");
   return (
@@ -82,7 +80,6 @@ function WeekItem({ week, results }: { week: ProbeWeek; results: ProbeWeekResult
   );
 }
 
-/** The probe's weeks and its change's fix proposals, from the weekly report. */
 function ProbeWeeks({ project, probe }: { project: string; probe: Probe }) {
   const t = useTranslations("curator.probe");
   const report = useQuery(probeReportQuery(browserApi, project));
@@ -127,11 +124,6 @@ function ProbeWeeks({ project, probe }: { project: string; probe: Probe }) {
   );
 }
 
-/**
- * A proposal's probe on its page: the task an agent is given each week, the repo and commit it starts from, the
- * verify (the answer key, which the API hands to the project's admins alone), what each week measured with the change's
- * rule in place and taken off, and the fix proposals once the probe recurred. The flags are the hub's statuses.
- */
 export function ProbeCard({ project, probe }: { project: string; probe: Probe }) {
   const t = useTranslations("curator.probe");
   return (
@@ -179,7 +171,6 @@ export function ProbeCard({ project, probe }: { project: string; probe: Probe })
   );
 }
 
-/** A fix proposal the hub wrote for a change whose probe recurred: which change, and the proposal that made it. */
 export function FixOfNote({ project, change }: { project: string; change: number }) {
   const t = useTranslations("curator.probe");
   const probes = useQuery(probesQuery(browserApi, project, change));

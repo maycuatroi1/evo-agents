@@ -1,26 +1,4 @@
-"""The Loop of a project: its state and cursor, its work items and their ledger.
-
-Revision ID: 0093
-Revises: 0092
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.tables_loop`` and ``evo_agents.hub.server.loop.model`` as of this
-revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions.
-
-loop_states holds one row per project whose Loop was ever turned on (plan loop-engine, criterion a4): whether it is on,
-when it was turned on last, the cursor on hub_events (0 or more), its breaker (armed or tripped) with why, when, and who
-reset it when, and when its last tick ended. loop_items holds each work item: its kind (KINDS) and the cycle that kind
-belongs to, its key (1 to MAX_KEY_CHARS, unique in the project), its ancestors (goal, claim, SRS document, use case and
-version, frame task, plan, run, the work item it came of), its state (STATES) with a reason of REASONS, its detail (an
-object), how often a run was handed out for it and how often one failed (0 or more), who it stands for, the engine
-that made it, the event of hub_events that made it, and when it was made, changed and finished (exactly when done or
-cancelled). loop_item_events is its ledger, only ever added to: a kind of EVENT_KINDS, the state and reason after it,
-the run and the event it came of, and a detail object. A project's rows go with the project; a goal, claim, document,
-task, run or event deleted under a work item leaves it, its link cleared.
-
-No column of an older table changes. Going back drops the three tables: the hub of 0092 has no Loop.
-"""
+"""The Loop of a project: its state and cursor, its work items and their ledger."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -32,7 +10,7 @@ branch_labels = None
 depends_on = None
 
 KINDS = ("brainstorm", "use_case", "build", "deliver")
-BUSINESS_KINDS = ("brainstorm", "use_case")  # of cycle business; the others of cycle development
+BUSINESS_KINDS = ("brainstorm", "use_case")
 CYCLES = ("business", "development")
 STATES = ("queued", "running", "watching", "waiting_human", "done", "cancelled")
 FINISHED = ("done", "cancelled")
@@ -82,8 +60,8 @@ EVENT_KINDS = (
 BREAKER_STATES = ("armed", "tripped")
 MAX_KEY_CHARS = 500
 MAX_REASON_CHARS = 1000
-MAX_NAME_CHARS = 100  # of an engine and of an owner
-TABLES = ("loop_item_events", "loop_items", "loop_states")  # in the order going back drops them
+MAX_NAME_CHARS = 100
+TABLES = ("loop_item_events", "loop_items", "loop_states")
 
 col = sa.column
 

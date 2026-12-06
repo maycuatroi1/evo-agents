@@ -14,8 +14,6 @@ import {
   SERVICE_COMMAND,
 } from "./commands";
 
-// The Get started list may only name commands the CLI has: each one is checked against the getting-started guide the
-// README links to, and docs/hub.md.
 const repoDir = fileURLToPath(new URL("../../../..", import.meta.url));
 const guide = readFileSync(path.join(repoDir, "docs/getting-started.md"), "utf8");
 const hubDoc = readFileSync(path.join(repoDir, "docs/hub.md"), "utf8");

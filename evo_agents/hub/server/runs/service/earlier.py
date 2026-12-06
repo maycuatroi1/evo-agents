@@ -29,15 +29,12 @@ from evo_agents.hub.server.runs.models.earlier import (
 from evo_agents.hub.server.runs.repository import earlier as repository
 from evo_agents.hub.server.security import Principal
 
-# The rules
-
 
 def title_words(title: str) -> set[str]:
     return set(re.findall(r"\w{3,}", (title or "").lower()))
 
 
 def similar(a: str, b: str) -> bool:
-    """Whether titles ``a`` and ``b`` share SIMILAR of their words."""
     left, right = title_words(a), title_words(b)
     return bool(left and right) and len(left & right) / len(left | right) >= SIMILAR
 
@@ -58,13 +55,9 @@ def texts_of(evidence) -> list[str]:
     return [review.evidence_text(item) for item in evidence or [] if isinstance(item, dict)]
 
 
-# Reading
-
-
 async def _proposals_of(
     conn: AsyncConnection, access: ProjectAccess, through: str | None, ids: list[int]
 ) -> dict[int, list[EarlierProposal]]:
-    """The proposals readable through ``through`` that name each of findings ``ids``, oldest first."""
     if through is None or not ids:
         return {}
     found: dict[int, list[EarlierProposal]] = {}
@@ -114,7 +107,6 @@ async def findings_of(
     limit: int = 20,
     per_lens: int | None = None,
 ) -> list[EarlierFinding]:
-    """The findings of the project readable through ``through``, newest first, each with its status."""
     rows = [
         row
         for row in await repository.findings(conn, access.project_id, lenses)
@@ -151,7 +143,6 @@ def _hub_sink(access: ProjectAccess) -> str | None:
 
 
 async def for_prompt(conn: AsyncConnection, access: ProjectAccess, lenses: list[str]) -> dict:
-    """What the prompt of a review run of ``lenses`` shows of earlier nights, as its owner (``access``) reads them."""
     through = _hub_sink(access)
     found = await findings_of(conn, access, through, lenses=lenses, limit=PER_LENS * len(lenses), per_lens=PER_LENS)
     by_lens = {lens: [] for lens in lenses}
@@ -162,8 +153,6 @@ async def for_prompt(conn: AsyncConnection, access: ProjectAccess, lenses: list[
 
 
 async def closed_like(conn: AsyncConnection, access: ProjectAccess, lens: str, title: str, evidence: list[dict]):
-    """The closed finding of ``lens`` the new one repeats (see ``evo_agents.hub.server.runs.routes.earlier``): its view, or
-    None."""
     texts = set(texts_of(evidence))
     for found in await findings_of(conn, access, _hub_sink(access), lenses=[lens], status=None, limit=SCAN):
         cited = set(found.evidence)
@@ -182,7 +171,6 @@ async def earlier_view(
     status: str | None = None,
     limit: int = 20,
 ) -> EarlierView:
-    """The findings ``user`` may read through ``sink``, with their status, and the proposals rejected lately."""
     access = await project_access(conn, user, project)
     need_reader(access)
     through = plan_service.read_sink(access, sink)
@@ -202,6 +190,5 @@ async def show(
     status: str | None,
     limit: int,
 ) -> EarlierView:
-    """``earlier_view`` in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await earlier_view(conn, user, project, sink, lens=lens, status=status, limit=limit)

@@ -1,26 +1,4 @@
-"""The answer jobs of a project (plan kg-zip-to-answers, criterion a6): a file of questions asked of its graph by Claude
-Code agents in batches. ``evo_agents.hub.kg.runs.answers`` holds the rules without the database.
-
-- POST /v1/kg/{project}/answers (``evo-agents hub kg answer --project P --questions FILE``, a writer): keep the file as
-  a job, or find the job of the same file (``kg_answers.digest``) and ask again its questions without an agent's reply.
-  The agent of a run cannot, as it would hand agents work, unless it runs as its owner (a run's token, ``evr_...``) and
-  the owner opened the run reach ``answers`` (``run_access_rules``): the job is then the owner's, as a file they sent.
-- GET /v1/kg/{project}/answers (``--status``): the project's jobs, newest first, with their counts. GET .../{job_id}:
-  one job. GET .../{job_id}/lines: its answers in the file's order, as answers.jsonl holds them: the model of the run
-  that asked each and its share of the run's tokens. A grant on the project reads them.
-- POST .../{job_id}/replies (``hub kg answer --job J --reply FILE``): the agent of the run asking a batch sends its
-  answers, or an error for a question, while the run is active; only for the questions of its batch.
-- POST .../{job_id}/stop (``hub kg answer --job J --stop``, a writer): stop a running job: its run is cancelled, its
-  questions without an answer get an error, and it ends failed; the same file sent again asks them again.
-- ``advance``, called each minute by ``curator.collect``: for each running job, the questions of a run that ended
-  without a reply get an error; the next batch is queued as a review run with no repo (``kg_init.queue_repoless``),
-  dispatched by the sender of the file, on the project's KG pool, under the review cost cap. One review run of a
-  project is active at a time, so a job waits for the others; a job no run could be queued for in
-  ``kg_answers.QUEUE_WAIT`` fails, its questions not asked with an error. A job with no question left is done.
-- ``prompt_of``: the prompt of the run of a batch (``collect.review_prompt``).
-
-Logs and audit rows name the project, the job and the runs, and count; never a question or an answer.
-"""
+"""Answer jobs: a file of questions asked of a project's graph by agents in batches."""
 
 from __future__ import annotations
 
@@ -48,9 +26,6 @@ from evo_agents.hub.server.security import CurrentUser
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})
 
 JobId = Annotated[int, PathParam(ge=1, description="the answer job, as `hub kg answer --status` lists it")]
-
-
-# Reading
 
 
 @router.get("/{project}/answers", response_model=KgAnswerJobs, responses=REFUSALS)
@@ -84,17 +59,11 @@ async def job_lines(
     return await service.job_lines(request.app.state.engine, user, project, job_id, offset, limit)
 
 
-# Asking
-
-
 @router.post("/{project}/answers", response_model=KgAnswerJob, status_code=201, responses=REFUSALS)
 async def ask(request: Request, project: ProjectName, body: KgAnswerAsk, user: CurrentUser) -> KgAnswerJob:
     """Ask the questions of a file of the project's graph: a new job, or the job of the same file sent before, which
     asks again only its questions without an agent's reply. Agents answer them in batches as the hub moves the job."""
     return await service.ask(request.app.state.engine, user, project, body)
-
-
-# Replies
 
 
 @router.post("/{project}/answers/{job_id}/replies", response_model=KgAnswerReplied, responses=REFUSALS)
@@ -104,9 +73,6 @@ async def reply(
     """The agent of the run asking a batch sends answers, or errors, for questions of its batch; an id sent again
     replaces its answer. The lines that are not kept come back with why, by position."""
     return await service.reply(request.app.state.engine, user, project, job_id, body)
-
-
-# The job that moves them
 
 
 @router.post("/{project}/answers/{job_id}/stop", response_model=KgAnswerJob, responses=REFUSALS)

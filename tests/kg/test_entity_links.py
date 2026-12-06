@@ -1,6 +1,3 @@
-"""The entities of a build folded into one node each, joined to the one Symbol or File they name and, when the graph has
-vectors, to their synonyms (evo_agents.kg.entities.links)."""
-
 import json
 import random
 import sys
@@ -20,7 +17,6 @@ from tests.kg.projects import commit, make_project, write
 
 np = pytest.importorskip("numpy", reason="the semantic vectors need the semantic extra, evo-ak[semantic]")
 
-# The answer of the fake model to each markdown item, by a word only that item holds.
 MODEL = """import json, sys
 req = json.load(sys.stdin)
 answers = json.load(open(sys.argv[1]))
@@ -38,8 +34,6 @@ SAME = {"automobile": "car", "motorcar": "car"}
 
 
 class Words(semantic.Embedder):
-    """A vector of the words of a text, each word on one of DIM axes, the words of SAME on the same one."""
-
     name, dim = FAKE, DIM
 
     def __init__(self):
@@ -71,7 +65,7 @@ def node_of(kind, name, **kw):
 
 def setup(tmp_path, kg_env, answers, *, extra=None, level="internal", app_level="internal", wider=False):
     project = make_project(tmp_path, kg_env, level=level, app_level=app_level)
-    if wider:  # a second search in another file: the name search names two symbols
+    if wider:
         app = tmp_path / "demo-app"
         write(app / "lib/search.py", "def search(query):\n    return query\n")
         commit(app, "lib")
@@ -102,7 +96,6 @@ def setup(tmp_path, kg_env, answers, *, extra=None, level="internal", app_level=
 
 
 def graph(project):
-    """(entity nodes: id -> (name, status), edges touching an entity: (src, rel, dst) -> (status, conf, props))."""
     nodes = {n["id"]: (n["name"], n["status"]) for n in built.nodes_of(project) if n["id"].startswith("entity:")}
     edges = {
         (e["src"], e["rel"], e["dst"]): (e["status"], e["conf"], e["props"])
@@ -110,9 +103,6 @@ def graph(project):
         if e["src"].startswith("entity:") or e["dst"].startswith("entity:")
     }
     return nodes, edges
-
-
-# -- folding ------------------------------------------------------------------------------------------------------
 
 
 def test_names_that_differ_in_case_accents_spaces_or_number_read_as_one_key():
@@ -181,7 +171,7 @@ def test_a_build_folds_the_names_and_coverage_counts_them(tmp_path, kg_env):
     report = built.build(project)
     assert report.ok, report.errors
     nodes, edges = graph(project)
-    one = "entity:Concept:finder"  # of the names stated once each, the first by order
+    one = "entity:Concept:finder"
     assert set(nodes) == {one, "entity:Concept:ranking"} and nodes[one][0] == "Finder"
     assert nodes[one][1] == "extracted"
     for doc in ("app:file:docs/guide.md", "app:file:docs/old.md", "harness:file:CLUSTER.md"):
@@ -221,9 +211,6 @@ def test_the_label_of_the_items_decides_the_name_a_reader_sees(tmp_path, kg_env,
     assert built.build(project).ok
     nodes, _ = graph(project)
     assert [n for n, _ in nodes.values()] == [name]
-
-
-# -- code ---------------------------------------------------------------------------------------------------------
 
 
 def test_an_entity_that_names_one_symbol_or_file_is_linked_to_it_and_extracted(tmp_path, kg_env):
@@ -281,13 +268,10 @@ def test_impact_does_not_follow_the_edges_to_code(tmp_path, kg_env):
     assert not [n for n in found if n.startswith("entity:")]
 
 
-# -- synonyms -----------------------------------------------------------------------------------------------------
-
-
 CARS = {
     "Intro": {"nodes": [node_of("Concept", "Car"), node_of("Concept", "Garden")]},
     "Obsolete": {"nodes": [node_of("Concept", "Automobile")]},
-    "Repos: app": {"nodes": [node_of("Concept", "Red Car")]},  # a cosine of 0.71 to Car
+    "Repos: app": {"nodes": [node_of("Concept", "Red Car")]},
 }
 
 

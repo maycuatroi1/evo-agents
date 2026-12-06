@@ -1,27 +1,5 @@
-"""``evo-agents hub plugin-host``: the service that runs the backends of isolated plugins, apart from the hub's api and
-worker, holding none of the hub's variables (``docs/plugins.md``).
-
-It is a small HTTP service the api calls, and a client that pulls from the api. It is given the hub's URL, the shared
-secret EVO_HUB_PLUGIN_HOST_TOKEN and a data directory, and nothing else: not the DSN, not EVO_HUB_SECRETS_KEY, not the
-blob store keys. It authenticates the api with the shared secret, and the api authenticates it with the same. The
-secret is at least 32 characters, never the example value, and registered so no log line shows it; without it the
-service runs no backend and answers only its liveness check.
-
-- the HTTP side (``create_host_app``): ``GET /health/live``; ``POST /v1/host/plugins/{name}/call`` proxies one
-  plugin/1 method to a backend and answers within the timeout, a 503 when the backend is down; only ``ping`` and the
-  methods of the extension points (``CALLABLE``) pass, never ``initialize`` or ``shutdown``, which are the host's own;
-  ``GET /v1/host/backends`` the state of each backend; ``POST /v1/host/reload`` pulls from the hub now;
-- the client side (``reconcile``): it pulls the installed isolated plugins from ``GET /internal/plugin-host/plugins``
-  of the api, downloads each bundle, places or updates its backend (``evo_agents.plugins.host.Host``) and starts it in
-  the background; just before each start the host asks the api for the backend's token (``Puller.token``). It reports
-  each backend's state to ``POST /internal/plugin-host/status``. A loop pulls every ``RELOAD_SECONDS``, starts the
-  backends whose backoff has passed every ``TICK_SECONDS`` and reports every ``STATUS_SECONDS``.
-
-The service marks itself not dumpable at start (Linux), and as root gives each backend a user of its own; not as
-root, it refuses to start a backend unless ``--allow-shared-user`` says this is a developer's machine
-(``evo_agents.plugins.host``). The supervisor, the environment built from nothing and the not-dumpable backends are in
-``evo_agents.plugins``; this module is the service around them. Needs the hub-server extra (fastapi, httpx).
-"""
+"""evo-agents hub plugin-host: the service that runs the backends of isolated plugins, apart from the hub's api and
+worker, holding none of the hub's variables (docs/plugins.md)."""
 
 from __future__ import annotations
 
@@ -50,9 +28,8 @@ STATUS_SECONDS = 20
 TICK_SECONDS = 5
 DEFAULT_PORT = 8090
 TOKEN_VARIABLE = "EVO_HUB_PLUGIN_HOST_TOKEN"
-# the api's routes for the host (evo_agents.hub.server.plugins.models.host.HOST_ROUTES)
 HUB_ROUTES = "/internal/plugin-host"
-CALLABLE = frozenset({"ping", *POINT_METHODS.values()})  # what the api may ask of a backend
+CALLABLE = frozenset({"ping", *POINT_METHODS.values()})
 
 
 class CallIn(BaseModel):
@@ -71,8 +48,6 @@ def _authorized(header: str, token: str | None) -> bool:
 
 
 class PluginHostConfig:
-    """What the service runs with: the hub's URL, the shared secret and a data directory. No hub secret is here."""
-
     def __init__(
         self, hub_url: str, token: str | None, data_dir: Path, host: str, port: int, allow_shared_user: bool = False
     ):
@@ -85,8 +60,6 @@ class PluginHostConfig:
 
 
 def load_host_config(args) -> PluginHostConfig:
-    """Read the service's configuration; ValueError naming what is wrong. A missing secret is no error: the service
-    then runs no backend, so a hub without plugins can keep the service in its compose file."""
     hub_url = args.hub_url or os.environ.get("EVO_HUB_PUBLIC_URL", "").strip()
     token = os.environ.get(TOKEN_VARIABLE, "").strip() or None
     register_secret(token)
@@ -101,8 +74,6 @@ def load_host_config(args) -> PluginHostConfig:
 
 
 class Puller:
-    """Pulls plugins and tokens from the hub api and reports status back, over the shared secret."""
-
     def __init__(self, hub_url: str, token: str):
         self.hub_url, self.token_secret = hub_url, token
         self._client = None
@@ -127,7 +98,6 @@ class Puller:
         return response.content
 
     async def token(self, name: str) -> str:
-        """A fresh token for the backend of ``name``, which the host is about to start."""
         response = await (await self._http()).post(f"{HUB_ROUTES}/plugins/{name}/token")
         response.raise_for_status()
         return response.json()["token"]
@@ -151,12 +121,9 @@ async def _report(host: Host, puller: Puller) -> None:
 
 
 async def reconcile(host: Host, puller: Puller) -> None:
-    """Pull the installed isolated plugins, place or update each backend and start it in the background; stop those
-    no longer installed, in the background too (``Host.retire``), so no plugin's stop holds the loop that keeps the
-    others running; report the status afterwards."""
     try:
         plugins = await puller.plugins()
-    except Exception as exc:  # the hub may be down; keep the backends as they are and try again later
+    except Exception as exc:
         log.warning("cannot pull plugins from the hub", extra={"error": f"{type(exc).__name__}: {exc}"})
         return
     wanted = set()
@@ -178,8 +145,6 @@ async def reconcile(host: Host, puller: Puller) -> None:
 
 
 def _manifest_for(item: dict) -> dict:
-    """The manifest the host needs to run a backend: id, version, tier core/isolated, engines, plugin_api and the
-    backend, from what the hub sent."""
     plugin = item["init"]["plugin"]
     return {
         "id": plugin["id"],
@@ -211,9 +176,6 @@ async def _loop(host: Host, puller: Puller, stop: asyncio.Event) -> None:
 
 
 def create_host_app(host: Host, token: str | None, puller: Puller | None = None, lifespan=None):
-    """The FastAPI app of the plugin host: the api calls it with the shared secret. The types the routes and the
-    dependency use are at module level, so FastAPI resolves their annotations (one defined in this function would read
-    as a query param, since get_type_hints uses the module globals)."""
     from fastapi import Depends, FastAPI, HTTPException
 
     def caller(request: Request) -> None:
@@ -257,7 +219,6 @@ def create_host_app(host: Host, token: str | None, puller: Puller | None = None,
 
 
 def _announce(config: PluginHostConfig) -> None:
-    """Say at start how backends will run, loudly when they will not get users of their own."""
     dumpable = "not dumpable" if set_not_dumpable() else "dumpable (not Linux, or prctl failed)"
     mode = isolation()
     extra = {"hub": config.hub_url, "data_dir": str(config.data_dir), "isolation": mode, "host_process": dumpable}
@@ -271,7 +232,6 @@ def _announce(config: PluginHostConfig) -> None:
 
 
 def run_service(config: PluginHostConfig) -> int:
-    """Run the plugin host: the reconcile loop and the HTTP service, until stopped."""
     import uvicorn
 
     _announce(config)

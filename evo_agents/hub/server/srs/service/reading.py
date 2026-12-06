@@ -1,7 +1,4 @@
-"""What the routes of srs read (``routes``), each in the caller's transaction, as the member ``user`` through the sink
-``sink``: the documents, the review queue, a document, its versions, a version whole, an item, the difference
-between two versions, a version as Markdown, the comments and the findings. Each answers the API's model
-(``models.api``)."""
+"""What the routes of srs read, each in the caller's transaction, as the member through the sink."""
 
 from __future__ import annotations
 
@@ -44,7 +41,6 @@ from evo_agents.hub.server.srs.service.convert import (
 
 
 def revs(known: revisions.History, number: int) -> dict[str, int]:
-    """The revision each use case has in version ``number``, by key."""
     found = {}
     for key in known.revisions:
         revision = known.at(key, number)
@@ -56,7 +52,6 @@ def revs(known: revisions.History, number: int) -> dict[str, int]:
 async def detail(
     conn: AsyncConnection, access: ProjectAccess, doc: store.DocumentRow, number: int | None
 ) -> SrsVersionDetail:
-    """Version ``number`` of ``doc`` (the latest when None) whole: its items, its problems and its use cases."""
     row = await store.version(conn, doc, number)
     snap = await store.snapshot(conn, row)
     settings = await store.settings(conn, access)
@@ -77,8 +72,6 @@ async def list_documents(
 
 
 def _held_by(settings: store.Settings, running, deciding) -> Literal["ba_review", "findings"] | None:
-    """What holds an approval now: @ba's review of the round, else open findings to decide; nothing of @ba holds one
-    with the config's ``wait_for_ba`` off."""
     if not settings.wait_for_ba:
         return None
     return "ba_review" if running is not None else "findings" if deciding else None
@@ -94,13 +87,9 @@ async def _queued_cases(
     reviewer: Principal | None,
     settings: store.Settings,
 ) -> list[SrsQueuedUseCase]:
-    """The use cases to review of version ``row``, whose content is ``content``, each with its intent as the version
-    reads, the open findings of the document about it or a business rule under it, by level, what holds its approval
-    (nothing of @ba with ``wait_for_ba`` off) and whether ``reviewer`` (None: nobody, the caller is no writer) may
-    review it."""
     admin = holds(access.role, "admin")
     under = findings.use_case_of(content)
-    intents = {  # Intent, or the Objective it replaced in older use cases
+    intents = {
         item.key: item.fields.get("intent") or item.fields.get("objective")
         for item in content.items
         if item.kind == "use_case"
@@ -140,7 +129,6 @@ async def _queued_version(
     row: store.VersionRow,
     settings: store.Settings,
 ) -> SrsQueuedVersion | None:
-    """Version ``row`` of ``doc`` as the review queue lists it, or None when it lists it not."""
     writer = holds(access.role, "writer") and user.acts_for_run is None
     latest_draft = row.state == "draft" and row.number == doc.latest_version
     if row.state != "in_review" and not latest_draft:
@@ -148,7 +136,7 @@ async def _queued_version(
     snap = await store.snapshot(conn, row)
     wide = use_case_reviews.round_approvals(row)
     cases = await use_case_reviews.states(conn, access.project_id, doc, row, snap.doc, settings, wide)
-    if row.state != "in_review":  # a draft lists the use cases sent to review on their own alone
+    if row.state != "in_review":
         cases = [case for case in cases if case.submitted]
         if not cases:
             return None

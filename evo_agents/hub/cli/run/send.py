@@ -1,8 +1,4 @@
-"""``evo-agents hub run send RUN [TEXT] [--attach FILE]...``, for ``evo_agents.hub.cli.run``: a message for a run's
-agent, which its worker hands over (POST /v1/projects/{p}/runs/{id}/messages); to an author run, the owner's reply in
-its chat. ``--attach`` uploads each file first (``evo_agents.hub.cli.attach``), and the message names them; with one,
-TEXT may be left out. ``-`` as TEXT reads it from stdin. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub run send``: leave a message, with files, for a run's agent."""
 
 from __future__ import annotations
 
@@ -19,7 +15,6 @@ MESSAGE_KEYS = ("id", "run_id", "seq", "text", "sent_by", "created_at", "deliver
 
 
 def message_body(args: argparse.Namespace) -> dict:
-    """The message ``TEXT`` gives, read from stdin for ``-``; UsageError for none without a file attached."""
     text = sys.stdin.read() if args.text == "-" else args.text or ""
     if not text.strip() and not args.attach:
         raise UsageError("give the message as TEXT (- reads it from stdin), or attach a file with --attach FILE")
@@ -27,8 +22,6 @@ def message_body(args: argparse.Namespace) -> dict:
 
 
 def sent_text(message: dict, run_id: int) -> str:
-    """What ``send`` says of the message the hub took for run ``run_id``: sent, queued in a run resuming it, or
-    in the follow-up of a run that ended, reopened in its session or started fresh."""
     sent = attach_cli.describe(message.get("attachments"))
     files_said = f" with {sent}" if sent else ""
     follow_up = message.get("follow_up")

@@ -1,16 +1,5 @@
-"""The assembly stage of a build (``kg.build.run_pipeline``): the facts of every item merged into one graph.
-
-Facts merge by id, the strongest (status, confidence) pair winning (``stronger``); entity resolution applies only
-declared identities (``same_as``), the smallest id representing its class; an edge lives only while every element it
-names does; and a key two nodes would share fails the build.
-
-Who reads a node or an edge is a ``PolicyDNF``: the disjunction over its derivations of the conjunction of what each
-uses (the labels of its units, joined, and the policies of the nodes it needs). Its first atom is the element's
-``label``, and an element of more than one atom also keeps ``guards``: each atom with the props of the first derivation
-that atom reads, so a reader is given the props of a branch it may read and no other (``graph_model.read_as``). The
-element's own ``props`` are those of its first atom's branch, which the ontology's key and required-props checks read:
-an element some derivation states is never left without its props.
-"""
+"""The assembly stage of a build: merges the facts of every item into one graph and computes who may read each node
+and edge."""
 
 from __future__ import annotations
 
@@ -24,7 +13,7 @@ from evo_agents.kg.pipeline import curation
 from evo_agents.schema.policy import Label, PolicyDNF, join_all
 
 STATUS_RANK = {"declared": 5, "parsed": 4, "introspected": 3, "resolved": 2, "extracted": 1.5, "proposed": 1}
-UNSEARCHED_FIELDS = ("title", "verify", "evidence")  # the name already; commands and run output
+UNSEARCHED_FIELDS = ("title", "verify", "evidence")
 STAT_KEYS = (
     "mentions",
     "resolved",
@@ -51,23 +40,20 @@ def _source_samples() -> dict[str, list]:
 
 @dataclass
 class Facts:
-    """The facts of every item, gathered by id before entity resolution; ``kinds`` the node kinds a build accepts
-    (None: every kind)."""
-
     kinds: set[str] | None
     nodes: dict[str, dict] = field(default_factory=dict)
     edges: dict[tuple, dict] = field(default_factory=dict)
-    derivs: dict = field(default_factory=lambda: defaultdict(list))  # node id or edge key -> its derivations
-    props_of: dict = field(default_factory=lambda: defaultdict(list))  # node id or edge key -> [(deriv, props)]
+    derivs: dict = field(default_factory=lambda: defaultdict(list))
+    props_of: dict = field(default_factory=lambda: defaultdict(list))
     where: dict = field(default_factory=lambda: defaultdict(set))
-    same: list[dict] = field(default_factory=list)  # identities, and the deprecations a curation item declared
-    notes: dict[str, list[str]] = field(default_factory=lambda: defaultdict(list))  # descriptions, docstrings
+    same: list[dict] = field(default_factory=list)
+    notes: dict[str, list[str]] = field(default_factory=lambda: defaultdict(list))
     errors: list[str] = field(default_factory=list)
     issues: list[str] = field(default_factory=list)
     stats: dict[str, dict] = field(default_factory=lambda: defaultdict(_source_stats))
     samples: dict[str, dict[str, list]] = field(default_factory=lambda: defaultdict(_source_samples))
     rejected: set[tuple[str, str]] = field(default_factory=set)
-    item_mentions: dict[str, dict] = field(default_factory=dict)  # item id -> its dangling and ambiguous mentions
+    item_mentions: dict[str, dict] = field(default_factory=dict)
 
     def add_item(self, rec, facts: Iterable[dict]) -> None:
         self.stats[rec.source]["items"] += 1
@@ -79,7 +65,7 @@ class Facts:
         if t == "node" and oversized(f["id"]):
             self._oversized(rec, f["id"])
         elif t == "edge" and (oversized(f["src"]) or oversized(f["dst"])):
-            pass  # its oversized end is left out with an issue, so the edge would dangle
+            pass
         elif t == "node" and self.kinds is not None and f["kind"] not in self.kinds:
             self._reject(rec.item_id, f)
         elif t == "node":
@@ -99,7 +85,6 @@ class Facts:
             self._stats(rec, f)
 
     def _oversized(self, rec, node_id: str) -> None:
-        """Leave out a node whose id a key of the hub's tables cannot hold (``id_bounds``), with an issue."""
         self.issues.append(
             f"{rec.item_id}: node {sample(node_id)} left out: its id is {oversized(node_id)} bytes, over the"
             f" {MAX_ID_BYTES} a node id may have"
@@ -147,8 +132,6 @@ class Facts:
 
 @dataclass
 class Merged:
-    """The nodes and edges after entity resolution; ``rep`` maps a node id to the id of its class."""
-
     rep: dict[str, str]
     nodes: dict[str, dict]
     aliases: dict[str, list[str]]
@@ -175,13 +158,11 @@ class _UnionFind:
     def union(self, a: str, b: str) -> None:
         ra, rb = self.find(a), self.find(b)
         if ra != rb:
-            lo, hi = sorted((ra, rb))  # the smallest id represents the class: order-independent
+            lo, hi = sorted((ra, rb))
             self.parent[hi] = lo
 
 
 def assemble(graph: Graph, facts: Facts, unit_labels: dict[str, Label]) -> int:
-    """Fill ``graph``'s nodes, edges, derivations, places and mentions from ``facts`` and append a key conflict to
-    ``facts.errors``; the number of edges dropped because an element they name is gone."""
     merged = _merge_nodes(facts, graph.deprecations)
     _merge_edges(facts, merged)
     dangling = _drop_dangling(merged)
@@ -191,7 +172,6 @@ def assemble(graph: Graph, facts: Facts, unit_labels: dict[str, Label]) -> int:
 
 
 def _merge_nodes(facts: Facts, deprecations) -> Merged:
-    """Entity resolution: declared identities only, smallest id represents the class."""
     uf = _UnionFind()
     for a, b in curation.split(facts.same, deprecations):
         if a in facts.nodes and b in facts.nodes:
@@ -232,7 +212,6 @@ def _merge_edges(facts: Facts, merged: Merged) -> None:
 
 
 def _drop_dangling(merged: Merged) -> int:
-    """Liveness: a node lives on its units; an edge also needs every element it names."""
     alive = set(merged.nodes)
     dangling = 0
     for key in list(merged.edges):
@@ -246,7 +225,6 @@ def _drop_dangling(merged: Merged) -> int:
 
 
 def _write_labelled(graph: Graph, facts: Facts, merged: Merged, unit_labels: dict[str, Label]) -> None:
-    """Labels: the disjunction over derivations of the conjunction of what each uses (module docstring)."""
     derivs = facts.derivs
     node_policy: dict[str, PolicyDNF] = {}
     for nid in merged.nodes:
@@ -274,9 +252,6 @@ def _write_labelled(graph: Graph, facts: Facts, merged: Merged, unit_labels: dic
 
 
 def _labelled(x: dict, policy: PolicyDNF, branches: list[tuple[PolicyDNF, dict]]) -> dict:
-    """``x`` with the label and props of ``policy``'s first atom, and ``guards`` when it has more than one: each atom
-    with the props of the first branch (a derivation's policy and props) it reads, so a node a public item also states
-    shows none of what a restricted item said of it."""
     guards = [(atom, next((p for d, p in branches if d.admits(atom)), {})) for atom in policy]
     out = {**x, "props": guards[0][1], "label": guards[0][0]}
     out.pop("guards", None)
@@ -284,7 +259,6 @@ def _labelled(x: dict, policy: PolicyDNF, branches: list[tuple[PolicyDNF, dict]]
 
 
 def _key_errors(graph: Graph) -> list[str]:
-    """Keys: a key two nodes would share fails the build, naming the nodes and the sources behind them."""
     errors = []
     for (kind, key), ids in key_conflicts(graph).items():
         holders = []
@@ -298,17 +272,11 @@ def _key_errors(graph: Graph) -> list[str]:
 
 
 def strength(f: dict) -> tuple[float, float]:
-    """The pair a fact's strength is ordered by: its status's rank, then its confidence."""
     conf = f.get("conf")
     return (STATUS_RANK.get(str(f.get("status")), 0), float(conf) if conf is not None else 0.0)
 
 
 def _strongest(current: dict, new: dict) -> None:
-    """Keep in ``current`` the status and confidence of the stronger of two facts, the greater ``strength`` in the
-    order of pairs (rank first): the merge picks one fact's pair whole, never the status of one and the confidence of
-    another, so a ``proposed`` guess does not lift the confidence of a weak ``resolved`` edge over ``CONF_FLOOR``
-    (``evo_agents.kg.rank.locate``). A choice of the maximum, it is commutative, associative and idempotent, and the merged
-    fact passes the floor exactly when the fact it took does."""
     if strength(new) > strength(current):
         current["status"], current["conf"] = new["status"], new["conf"]
 
@@ -322,9 +290,6 @@ def _dedupe(ds: list[dict]) -> list[dict]:
 
 
 def _deriv_policy(d: dict, unit_labels: dict[str, Label], node_policy: dict[str, PolicyDNF]) -> PolicyDNF:
-    """The conjunction of what a derivation uses: the join of its units' labels with the policy of each node it needs.
-    One without any (no unit of the corpus, no labelled node) has no policy, and its element could not be labelled:
-    the build stops there."""
     units = join_all(unit_labels[u] for u in d["units"] if u in unit_labels)
     needs = [node_policy[n] for n in d["needs"] if n in node_policy]
     assert units is not None or needs, f"a derivation without a labelled unit or node: {d}"
@@ -335,7 +300,6 @@ def _deriv_policy(d: dict, unit_labels: dict[str, Label], node_policy: dict[str,
 
 
 def _element_policy(ds: list[dict], unit_labels: dict[str, Label], node_policy: dict[str, PolicyDNF]) -> PolicyDNF:
-    """The disjunction of the policies of an element's derivations; a node has one at least, a live edge too."""
     found = PolicyDNF.never()
     for d in ds:
         found = found.disjoin(_deriv_policy(d, unit_labels, node_policy))

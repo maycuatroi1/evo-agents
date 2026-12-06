@@ -1,33 +1,5 @@
-"""Local runs: a Claude Code session on a member's own machine, which the hub watches and asks decisions for.
-
-A local run (``runs.kind = 'local'``) is the record of one session the member's machine registers, so the web, the
-Monitor and the run list show what that session does, and a question of its agent reaches the member wherever they
-are (the Inbox, Telegram, the web) and the answer goes back to the session. The hub only watches it: it neither
-dispatches nor steers it (a cancel, takeover, message or rerun of a local run is 409), no worker holds it, and it has
-no lease, no slot and no attempts. It is its member's alone: no other member reads it in any list, log, stream or
-decision, whatever their role, and each route below answers 404 to another one. The routes take the member's token
-(a machine token from the machine, or a web session) and the writer role on the project.
-
-``PUT /v1/projects/{project}/local-runs/{session_id}`` registers the session (the Claude session id is the key,
-unique per project) and is idempotent: it answers 201 for a new run and 200 for one that exists, updates what the
-machine says (machine, cwd, Claude account, title) and revives a run that ended. 403 when another member registered
-that session id. ``POST .../local-runs/{id}/state`` reports ``running``, ``waiting``, ``idle`` or ``ended``, the plan
-and step the session works on, and the title; every route below touches ``last_activity_at``. A run in no state but
-``ended`` that sent nothing for ``runs.LOCAL_SILENT_SECONDS`` is ended by the reaper (``end_silent``), and an ended run
-registers again with the same PUT. ``POST .../events`` stores the session's log as a worker's batch is stored
-(``run_events.store_events``).
-
-``POST .../decisions`` asks the member a decision, with the options of any decision and the category ``question`` too:
-the run is ``waiting`` while one is open, the member is notified as for any decision, and answers it on the web, in
-Telegram or with ``evo hub decision answer``. The first answer wins, as for every decision (409 for a later one). The
-machine takes it by long-poll (``GET .../decisions/{id}?wait_s=N``, at most MAX_WAIT_SECONDS) or by asking again, or by
-the run's inbox (``POST .../inbox``, as a worker's). When the person answered on the spot, in the session itself, the
-machine reports it (``POST .../decisions/{id}/answered``): that is an answer like the others, and the first of them
-wins.
-
-A plan write that names the local run (``run_id`` of PUT and PATCH of ``/v1/projects/{project}/plans``) records it on
-the revision (``plan_revisions.run_id``) and sets the run's plan, revision and step.
-"""
+"""Local runs: a Claude Code session on a member's own machine, which the hub watches and asks decisions for, but
+neither dispatches nor steers."""
 
 from __future__ import annotations
 
@@ -105,9 +77,6 @@ async def post_events(
         return await store_events(request, conn, run_id, row.state, row.event_seq, row.events_acked, body.events)
 
     return await service.post_events(request.app.state.engine, user, project, run_id, store)
-
-
-# Decisions
 
 
 @router.post(

@@ -1,8 +1,3 @@
-"""The manifest of a plugin, evo-plugin.json, against evo_agents/harness/schemas/plugin.schema.json (seam plugin-v1):
-the schema ships beside the harness schemas and uses only what ``evo_agents.schema`` checks, a full manifest reads
-with its defaults, and each wrong manifest is refused with every problem and where it is. When jsonschema is
-installed, it agrees with ``evo_agents.schema`` on every sample."""
-
 from __future__ import annotations
 
 import json
@@ -23,7 +18,6 @@ from evo_agents.plugins.manifest import (
 )
 from tests.plugins.samples import manifest
 
-# What evo_agents.schema implements (its module docstring), with the annotations it reads past.
 CHECKED = {
     "type",
     "enum",
@@ -46,7 +40,6 @@ ANNOTATIONS = {"$schema", "$id", "$defs", "title", "description"}
 
 
 def keywords(node, found: set[str]) -> set[str]:
-    """Every keyword of a schema node and the nodes under it."""
     if isinstance(node, dict):
         for key, value in node.items():
             found.add(key)
@@ -63,7 +56,7 @@ def keywords(node, found: set[str]) -> set[str]:
 
 def test_plugin_manifest_schema_ships_with_the_harness_schemas_and_uses_what_the_validator_checks():
     assert SCHEMA_FILE.name == "plugin.schema.json" and SCHEMA_FILE.parent.name == "schemas"
-    assert SCHEMA_FILE.parent.parent.name == "harness"  # package-data harness/schemas/*.json ships it
+    assert SCHEMA_FILE.parent.parent.name == "harness"
     loaded = schema()
     assert loaded["$schema"] == "https://json-schema.org/draft/2020-12/schema"
     assert sorted(keywords(loaded, set()) - CHECKED - ANNOTATIONS) == []
@@ -150,7 +143,6 @@ def test_plugin_manifest_lists_every_problem_of_a_manifest_at_once():
         (b"[1, 2]", f"{MANIFEST_FILE} holds list, not an object"),
         (b" " * (MAX_MANIFEST + 1), f"{MANIFEST_FILE} is over 256 KiB"),
     ],
-    # Ids of their own: pytest puts the id in the variable PYTEST_CURRENT_TEST, and Windows refuses one of 256 KiB.
     ids=["unclosed", "not-utf-8", "a-list", "over-256-kib"],
 )
 def test_plugin_manifest_that_is_not_an_object_of_json_is_refused(source, problem):
@@ -163,9 +155,6 @@ def test_plugin_manifest_schema_agrees_with_jsonschema(data, problems):
     jsonschema = pytest.importorskip("jsonschema")
     found = list(jsonschema.Draft202012Validator(schema()).iter_errors(data))
     assert bool(found) == bool(problems), [error.message for error in found]
-
-
-# The extension points: their versions, the tables of a core plugin, and the keys of each point
 
 
 def test_plugin_points_each_have_a_version_and_the_schema_names_the_kinds_of_events():
@@ -195,7 +184,6 @@ def test_plugin_events_of_canvas_and_signals_are_taken_with_their_permissions():
 
 
 def test_plugin_events_of_srs_and_tasks_are_taken_with_their_permissions():
-    """plan loop-engine adds srs:read and tasks:read after the nine before, and the events they let a plugin take."""
     from evo_agents.plugins.manifest import PERMISSION_TEXT
 
     assert PERMISSIONS[9:11] == ("srs:read", "tasks:read") and set(PERMISSION_TEXT) == set(PERMISSIONS)
@@ -216,7 +204,7 @@ def test_plugin_points_core_tables_carry_the_prefix_and_routes_name_a_prefix_onl
     core = manifest(id="srs-docs", tier="core", permissions=None, config=None, contributes={})
     owned = read_manifest({**core, "contributes": {"tables": [{"name": "srs_docs_items"}]}})
     assert table_prefix("srs-docs") == "srs_docs_" and owned.tables() == ("srs_docs_items",)
-    assert not owned.per_project()  # tables alone: nothing a project enables
+    assert not owned.per_project()
     cases = [
         ({**core, "contributes": {"tables": [{"name": "docs"}]}}, "must start with srs_docs_"),
         ({**core, "tier": "isolated", "contributes": {"tables": [{"name": "srs_docs_x"}]}}, "only a core plugin"),
@@ -230,7 +218,6 @@ def test_plugin_points_core_tables_carry_the_prefix_and_routes_name_a_prefix_onl
     kept = read_manifest({**core, "contributes": {"routes": [{"name": "me", "python": "m:r", "prefix": ""}]}})
     assert not kept.per_project()
     assert read_manifest({**core, "contributes": {"routes": [{"name": "docs", "python": "m:r"}]}}).per_project()
-    # the same rule on a manifest as the hub's store keeps it, without reading it again
     for data in (owned.data, kept.data, {**core, "permissions": ["runs:read"]}, manifest()):
         assert is_per_project(data) == read_manifest(data).per_project()
 
@@ -239,7 +226,7 @@ def test_plugin_points_a_kg_source_is_a_core_plugin_s_one_and_a_project_enables_
     core = manifest(id="srs", tier="core", permissions=None, config=None, contributes={})
     source = {"name": "documents", "python": "evo_agents.hub.server.srs.kg:kg_source"}
     found = read_manifest({**core, "contributes": {"kg_sources": [source]}})
-    assert found.contributions("kg_sources") == (source,) and found.per_project()  # read per project that enables it
+    assert found.contributions("kg_sources") == (source,) and found.per_project()
     cases = [
         (manifest(contributes={"kg_sources": [{"name": "documents"}]}), "only a core plugin contributes a source"),
         ({**core, "contributes": {"kg_sources": [source, {**source, "name": "more"}]}}, "at most one source"),
@@ -255,7 +242,7 @@ def test_plugin_pages_isolated_name_an_html_entry_under_pages_and_core_ones_are_
     assert framed.pages() == (board,) and framed.per_project()
     core = manifest(id="srs", tier="core", permissions=None, config=None, contributes={})
     native = read_manifest({**core, "contributes": {"pages": [{"name": "docs", "title": "SRS", "menu": False}]}})
-    assert native.pages()[0]["name"] == "docs" and native.per_project()  # a page alone: a project enables it
+    assert native.pages()[0]["name"] == "docs" and native.per_project()
     cases = [
         (manifest(contributes={"pages": [{"name": "board"}]}), "names its entry, an HTML file of its bundle"),
         ({**core, "contributes": {"pages": [board]}}, "a core plugin's page is native"),
@@ -275,7 +262,6 @@ def test_plugin_pages_placed_in_the_menu_name_the_area_each_names():
     from evo_agents.hub.server.plugins.service.pages import pages_of
 
     core = manifest(id="srs", tier="core", permissions=None, config=None, contributes={})
-    # the area of the menu a page names; one a stored manifest names that this release does not know is none (apps)
     placed = {**core, "contributes": {"pages": [{"name": "docs", "area": "business"}, {"name": "old", "area": "x"}]}}
     assert [page.area for page in pages_of(placed, "srs", "demo", "", True, None)] == ["business", None]
 

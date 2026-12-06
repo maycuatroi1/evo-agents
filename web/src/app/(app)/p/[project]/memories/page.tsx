@@ -21,10 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${t("projectTitle")}: ${decodeURIComponent((await params).project)}` };
 }
 
-/**
- * The memories of a project the visitor holds a grant on, filtered by the API to what the grant reaches: its shared
- * ones, or those of the agent ?agent= names.
- */
 export default async function ProjectMemoriesPage({ params, searchParams }: Props) {
   const name = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

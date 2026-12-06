@@ -44,7 +44,6 @@ class Index:
 
 
 def read_files(clone: Path, commit: str, paths: set[str]) -> dict[str, str]:
-    """The text of ``paths`` at ``commit`` (those that exist, are under MAX_BYTES and are not binary)."""
     listing = subprocess.run(
         ["git", "-C", str(clone), "ls-tree", "-r", "-z", "--long", commit], capture_output=True, check=True
     ).stdout.decode("utf-8", "replace")

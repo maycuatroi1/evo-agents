@@ -10,7 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def grants_of(conn: AsyncConnection, project_id: int):
-    """(login, role, max_level, granted_by, granted_at) of every grant on project ``project_id``, by login."""
     g, u, by = tables.grants, tables.users, tables.users.alias("granter")
     return await conn.execute(
         select(u.c.login, g.c.role, g.c.max_level, by.c.login.label("granted_by"), g.c.granted_at)
@@ -27,7 +26,6 @@ async def set_self_managed(conn: AsyncConnection, project_id: int, enabled: bool
 
 
 async def held_grant(conn: AsyncConnection, project_id: int, login: str):
-    """(role, max_level) of the grant ``login`` (matched without case) holds on project ``project_id``, or None."""
     g, u = tables.grants, tables.users
     found = await conn.execute(
         select(g.c.role, g.c.max_level)

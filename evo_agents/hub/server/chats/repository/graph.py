@@ -9,7 +9,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def _messages(project: str):
-    """Every message whose label holds a part of ``project``, with its chat's title and its author, in order."""
     cm, c, u, ap = tables.chat_messages, tables.chats, tables.users, tables.agent_profiles
     joined = (
         cm.join(c, c.c.id == cm.c.chat_id)
@@ -38,5 +37,4 @@ def _messages(project: str):
 
 
 async def messages_of(conn: AsyncConnection, project: str) -> list:
-    """The rows of ``_messages``."""
     return list(await conn.execute(_messages(project)))

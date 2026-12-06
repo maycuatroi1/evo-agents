@@ -1,9 +1,4 @@
-"""Draft branches of a project's graph (``evo_agents.hub.server.kg.routes.branches``): who may read and change them, and one
-transaction per request around ``evo_agents.hub.kg.store.branches``, audited as ``kg.branch`` once a write is done.
-
-Each function raises ``kg_branches.BranchError`` for a refused operation, which the route answers; nothing it began
-is kept then. The writes take ``may_change``, the check of the named graphs' routes (``kg_graphs.may_change``), from
-the route, as a service does not import a route module."""
+"""Who may read and change the draft branches of a project's graph, a transaction per request."""
 
 from __future__ import annotations
 
@@ -34,14 +29,12 @@ async def _audit(conn: AsyncConnection, user, access, project: str, name: str, k
 
 
 async def reader(conn: AsyncConnection, user, access) -> store.Reader:
-    """The audience and ceiling (level, location) of ``user``'s grant, as the kg reads of ``kg_web`` take them."""
     audience = await reader_audience(conn, user)
     ceiling = access.rules.grant_label(access.max_level, audience)
     return audience, None if ceiling is None else (ceiling.level, ceiling.location)
 
 
 async def branches(engine: AsyncEngine, user, project: str, status: str | None) -> BranchesOut:
-    """The draft branches of the project's graph, newest first."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
@@ -50,7 +43,6 @@ async def branches(engine: AsyncEngine, user, project: str, status: str | None) 
 
 
 async def create(engine: AsyncEngine, user, project: str, name: str, may_change: MayChange) -> BranchOut:
-    """Open a draft branch of the project's graph from main."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await may_change(conn, user, access)
@@ -60,7 +52,6 @@ async def create(engine: AsyncEngine, user, project: str, name: str, may_change:
 
 
 async def show(engine: AsyncEngine, user, project: str, name: str) -> BranchOut:
-    """One draft branch of the project's graph."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
@@ -69,7 +60,6 @@ async def show(engine: AsyncEngine, user, project: str, name: str) -> BranchOut:
 
 
 async def apply(engine: AsyncEngine, user, project: str, name: str, ops: list, may_change: MayChange) -> BranchResult:
-    """Apply ``ops`` to an open branch, all or none; main does not change."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await may_change(conn, user, access)
@@ -80,7 +70,6 @@ async def apply(engine: AsyncEngine, user, project: str, name: str, ops: list, m
 
 
 async def diff(engine: AsyncEngine, user, project: str, name: str) -> BranchResult:
-    """The nodes and edges a branch adds, changes and removes from main, of what the grant reads."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
@@ -89,7 +78,6 @@ async def diff(engine: AsyncEngine, user, project: str, name: str) -> BranchResu
 
 
 async def check(engine: AsyncEngine, user, project: str, name: str) -> BranchResult:
-    """The ontology rules a branch breaks, those main does not, its conflicts with main, and whether it would merge."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
@@ -98,7 +86,6 @@ async def check(engine: AsyncEngine, user, project: str, name: str) -> BranchRes
 
 
 async def merge(engine: AsyncEngine, user, project: str, name: str, may_change: MayChange) -> BranchResult:
-    """Merge an open branch into main in one transaction."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await may_change(conn, user, access)
@@ -108,7 +95,6 @@ async def merge(engine: AsyncEngine, user, project: str, name: str, may_change: 
 
 
 async def drop(engine: AsyncEngine, user, project: str, name: str, may_change: MayChange) -> BranchResult:
-    """Drop an open branch and its operations; main does not change."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await may_change(conn, user, access)

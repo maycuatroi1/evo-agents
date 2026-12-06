@@ -53,8 +53,6 @@ class KgStrategy(KgCommand):
         return shown(ctx, out, Text(*lines), 1 if found.problems else 0)
 
     def project_of(self, ctx: KgContext):
-        """The project: the one named, which apply needs; for list and show, which work anywhere, the project of the cwd
-        when there is one, which adds its own strategies."""
         if ctx.args.action == "apply" or ctx.args.project:
             return ctx.project
         from evo_agents.kg.project import ProjectError, resolve_project

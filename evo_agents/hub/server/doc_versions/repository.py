@@ -29,7 +29,6 @@ def _chat_message_columns() -> tuple:
 
 class VersionStore:
     async def chat_rows(self, conn: AsyncConnection, chat_id: int) -> tuple[list, list]:
-        """(attachments, outputs): every file the messages of chat ``chat_id`` carry, each with its message."""
         a, cm, u = tables.attachments, tables.chat_messages, tables.users
         o, k = tables.run_outputs, tables.run_output_links
         attached = (
@@ -50,8 +49,6 @@ class VersionStore:
         return list((await conn.execute(attached)).all()), list((await conn.execute(carried)).all())
 
     async def run_rows(self, conn: AsyncConnection, run_id: int) -> tuple[list, list]:
-        """(attachments, outputs): the files of the messages the inbox of run ``run_id`` took, each with when it was
-        sent and by whom, and the outputs of the run."""
         a, k, i, u = tables.attachments, tables.run_inbox_attachments, tables.run_inbox, tables.users
         o = tables.run_outputs
         attached = (

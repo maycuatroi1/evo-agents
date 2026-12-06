@@ -30,7 +30,6 @@ class TaskRunOutputs(BaseModel):
 
 
 def content_url(project: str, run_id: int, output_id: int) -> str:
-    """Where the plugin API answers the bytes of output ``output_id`` of run ``run_id``."""
     return f"/v1/plugin-api/projects/{quote(project, safe='')}/runs/{run_id}/outputs/{output_id}/content"
 
 

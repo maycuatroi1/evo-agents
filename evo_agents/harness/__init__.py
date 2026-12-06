@@ -1,9 +1,4 @@
-"""Harness manifests: one loader and one schema set for every tool that reads a harness.
-
-A harness is a repo (or a directory) holding ``harness.yaml`` plus the files it points at:
-``contracts.yaml``, ``plans/*/*.yaml`` and, for projects with a knowledge graph, ``knowledge.yaml``.
-Readers are lenient (unknown keys become warnings); validation reports errors and warnings per file.
-"""
+"""Harness manifests: one loader and one schema set for every tool that reads a harness."""
 
 from __future__ import annotations
 
@@ -33,8 +28,8 @@ CONTRACTS = "contracts.yaml"
 DEFAULT_KNOWLEDGE = "knowledge.yaml"
 SCHEMA_DIR = Path(__file__).parent / "schemas"
 
-HUB_KEY = "hub"  # what the evo-agents hub adds to the read-only copy of a plan it keeps
-SKILL_REGISTRY = Path("~/.claude/harness/registry.json")  # the harness-engineering skill and `hub registry pull`
+HUB_KEY = "hub"
+SKILL_REGISTRY = Path("~/.claude/harness/registry.json")
 REGISTRY_PATHS = (Path("~/.evo/harness/registry.json"), SKILL_REGISTRY)
 
 
@@ -44,7 +39,6 @@ def load_schema(name: str) -> dict:
 
 
 def _normalize(value):
-    """YAML turns unquoted timestamps into datetime objects; schemas expect strings."""
     if isinstance(value, (_dt.datetime, _dt.date)):
         return value.isoformat()
     if isinstance(value, dict):
@@ -64,12 +58,10 @@ def load_yaml(path: Path):
 
 
 def parse_yaml(text: str):
-    """``load_yaml`` for text already in hand."""
     return _normalize(yaml.load(text, Loader=_LOADER))
 
 
 def find_manifest(start: Path | str | None = None) -> Path | None:
-    """Walk up from ``start`` and return the first directory holding harness.yaml."""
     here = Path(start or Path.cwd()).expanduser().resolve()
     for candidate in (here, *here.parents):
         if (candidate / MANIFEST).is_file():
@@ -102,9 +94,6 @@ class Harness:
         return next((r for r in self.repos() if r.get("name") == name), None)
 
     def known_repos(self) -> set[str]:
-        """Repo names plans and seams may use: every manifest entry (``external: true`` marks one outside
-        the cluster) plus the harness repo itself, which a manifest need not list. That repo goes by its
-        directory name, as in the harness connector; ``name`` is the cluster's name, not a repo's."""
         names = {r["name"] for r in self.repos() if isinstance(r, dict) and isinstance(r.get("name"), str)}
         return names | {self.root.name}
 
@@ -124,7 +113,6 @@ class Harness:
 
 
 def load_manifest(path: Path | str) -> Harness:
-    """Load harness.yaml from a harness root or from the file itself."""
     path = Path(path).expanduser()
     root = path.parent if path.name == MANIFEST else path
     data = load_yaml(root / MANIFEST)
@@ -135,7 +123,6 @@ def load_manifest(path: Path | str) -> Harness:
 
 
 def ontology_path(knowledge: dict, knowledge_path: Path) -> Path | None:
-    """The file knowledge.yaml's ``ontology`` key points at, relative to knowledge.yaml; None without it."""
     name = knowledge.get("ontology")
     if not isinstance(name, str) or not name:
         return None
@@ -144,7 +131,6 @@ def ontology_path(knowledge: dict, knowledge_path: Path) -> Path | None:
 
 
 def load_ontology(path: Path) -> tuple[dict, list[Issue]]:
-    """Read an ontology extension and check that it only adds to the hub schema."""
     if not path.is_file():
         return {}, [Issue("", "file not found")]
     try:
@@ -161,7 +147,6 @@ def repo_paths(harness: Harness) -> list[tuple[dict, Path | None]]:
 
 
 def registered_harnesses() -> list[dict]:
-    """Harness roots known on this machine, newest registry first, deduplicated by root."""
     seen: dict[str, dict] = {}
     for raw in REGISTRY_PATHS:
         path = raw.expanduser()
@@ -178,12 +163,7 @@ def registered_harnesses() -> list[dict]:
 
 
 def available_connectors() -> set[str]:
-    """The names of ``evo_agents.plugins.connectors``: the builtins, the core plugins' and the entry points'."""
     return CONNECTORS.names()
-
-
-# ---------------------------------------------------------------------------------------------
-# Validation
 
 
 @dataclass
@@ -235,7 +215,6 @@ def _repo_issues(name, where: str, known: set[str] | None) -> list[Issue]:
 
 
 def _source_issues(source, where: str, known: set[str] | None) -> list[Issue]:
-    """``source`` is a list of {repo, path}, so the graph knows which repo each file lives in."""
     if isinstance(source, str):
         return [Issue(where, "a plain path: write source as a list of {repo, path}", "warning")]
     if isinstance(source, dict):
@@ -251,8 +230,6 @@ def _source_issues(source, where: str, known: set[str] | None) -> list[Issue]:
 
 
 def contracts_semantics(data: dict, harness: Harness | None = None) -> list[Issue]:
-    """A seam nothing checks must say why; otherwise its drift goes unnoticed. With the manifest, every
-    repo a seam names must be declared there."""
     issues: list[Issue] = []
     known = harness.known_repos() if harness else None
     for i, seam in enumerate(data.get("seams") or []):
@@ -276,8 +253,6 @@ NO_REF = (
 
 
 def _git_source_issues(src: dict, where: str, repo_names: set | None) -> list[Issue]:
-    """A git source reads a repo harness.yaml declares or a path, at a ref it names. ``repo_names`` is None when
-    there is no harness.yaml to check the repo against."""
     issues: list[Issue] = []
     if not (src.get("repo") or src.get("path")):
         issues.append(Issue(where, "a git source needs repo or path"))
@@ -289,8 +264,6 @@ def _git_source_issues(src: dict, where: str, repo_names: set | None) -> list[Is
 
 
 def knowledge_semantics(data: dict, manifest: dict | None = None, path: Path | None = None) -> list[Issue]:
-    """Checks a schema cannot express: references between sources, labels and the policy, and, given
-    the path of knowledge.yaml, the ontology it points at."""
     policy = data.get("policy") or {}
     levels = policy.get("levels") or []
     locations = policy.get("locations") or ["any"]
@@ -309,7 +282,6 @@ def knowledge_semantics(data: dict, manifest: dict | None = None, path: Path | N
 
 
 def _sources_semantics(data: dict, manifest: dict | None, levels: list, locations: list) -> list[Issue]:
-    """The sources: ids once each, known connectors, what a connector needs, and labels in the policy."""
     issues: list[Issue] = []
     repo_names = {r.get("name") for r in (manifest or {}).get("repos") or []} if manifest is not None else None
     known = available_connectors()
@@ -351,7 +323,6 @@ def _source_label_issues(label, where: str, levels: list, locations: list) -> li
 
 
 def _sink_clearance_issues(policy: dict, levels: list, locations: list) -> list[Issue]:
-    """The clearance of each sink, in the policy's levels and locations."""
     issues: list[Issue] = []
     for i, sink in enumerate(policy.get("sinks") or []):
         clr = (sink or {}).get("clearance") or {}
@@ -365,7 +336,6 @@ def _sink_clearance_issues(policy: dict, levels: list, locations: list) -> list[
 
 
 def channel_sink_problem(value) -> str:
-    """Why ``value`` is no id of a sink of kind channel (``channel_sink_id``)."""
     return (
         f"{value!r}: a sink of kind channel is named by the kind of channel of a core plugin it lets a chat's "
         f"messages out to, such as telegram ({CHANNEL_KIND}, not web)"
@@ -373,14 +343,10 @@ def channel_sink_problem(value) -> str:
 
 
 def channel_sink_id(value) -> bool:
-    """Whether ``value`` names a kind of channel of a core plugin, as the id of a sink of kind channel must."""
     return isinstance(value, str) and re.fullmatch(CHANNEL_KIND, value) is not None and value != "web"
 
 
 def _hub_semantics(data: dict, manifest: dict | None) -> list[Issue]:
-    """The hub keys: one sink of kind hub at most (its clearance bounds what may be pushed), the project
-    harness.yaml names under hub is the one knowledge.yaml declares, and memories and plans, which default
-    to the harness source's label, can be pushed at all."""
     issues: list[Issue] = []
     policy = data.get("policy") if isinstance(data.get("policy"), dict) else {}
     hub_sinks = [s for s in policy.get("sinks") or [] if isinstance(s, dict) and s.get("kind") == "hub"]
@@ -419,8 +385,6 @@ def _hub_semantics(data: dict, manifest: dict | None) -> list[Issue]:
 
 
 def _ontology_semantics(data: dict, path: Path) -> list[Issue]:
-    """Without an ``ontology`` key nothing is checked, so an ontology.yaml no knowledge.yaml points at
-    (another tool's vocabulary file, say) stays out of validation."""
     opath = ontology_path(data, path)
     if opath is None:
         return []
@@ -435,18 +399,12 @@ def _ontology_semantics(data: dict, path: Path) -> list[Issue]:
     return issues
 
 
-# A commit is written ``repo@sha``. A bare token of lowercase hex holding both a digit and a letter reads as
-# a commit when it is as long as an abbreviated (7 to 12) or full (40) SHA, unless it is part of a longer
-# token (UUIDs, ``sha256:``, URLs, ``key=``, the far end of ``a..b``), is cut short with an ellipsis, or
-# one of the two words before it names a digest or an ID.
 _BARE_SHA = re.compile(r"(?<![\w@:/.#=-])[0-9a-f]{7,40}(?![\w@/-]|\.\w|\.\.\.|…)")
 _NOT_A_COMMIT = re.compile(r"(?i)(?:sha-?\d+|md5|digest|hash|checksum|fingerprint|etag|uuid|run|(?:\w*[_-])?id)")
 _WORD = re.compile(r"[\w.-]*\w")
 
 
 def _bare_commits(text: str, known: set[str] | None) -> list[tuple[str, str | None]]:
-    """Bare commit SHAs in ``text``, each with the known repo named in the two words before it (the old
-    ``repo sha`` style), if any."""
     found: dict[str, str | None] = {}
     for m in _BARE_SHA.finditer(text):
         sha = m.group()
@@ -472,8 +430,6 @@ def _evidence_issues(text: str, where: str, known: set[str] | None) -> list[Issu
 
 
 def plan_semantics(data: dict, path: Path, harness: Harness | None = None) -> list[Issue]:
-    """Step references, evidence and naming conventions. With the manifest, every repo the plan names
-    must be declared there."""
     issues: list[Issue] = []
     if data.get("id") and path.stem != data["id"]:
         issues.append(Issue("id", f"plan id {data['id']!r} differs from file name {path.stem!r}", "warning"))
@@ -500,8 +456,6 @@ def plan_semantics(data: dict, path: Path, harness: Harness | None = None) -> li
 
 
 def _context_repo_issues(data: dict, known: set[str] | None) -> list[Issue]:
-    """Each of the plan's context_repos the manifest does not declare, and, as a warning, each one the plan also
-    works in (its repos or a step names it), which a plan run checks out on its branch instead."""
     named = data.get("context_repos")
     named = named if isinstance(named, list) else []
     working = {entry.get("repo") for entry in data.get("repos") or [] if isinstance(entry, dict)}
@@ -523,8 +477,6 @@ def _context_repo_issues(data: dict, known: set[str] | None) -> list[Issue]:
     return issues
 
 
-# The shape create-exec-plan asks of a plan, which a draft written by hand often misses: step ids unique and
-# acyclic, titles short enough for a step list, and acceptance criteria and steps that name each other by id.
 TITLE_LIMIT = 60  # characters, not bytes: titles are often Vietnamese
 _CRITERION_ID = re.compile(r"a\d+")
 
@@ -536,12 +488,10 @@ def _structure_issues(data: dict) -> list[Issue]:
 
 
 def _step_key(value) -> str | int | None:
-    """``value`` when it can be a step's id (a string or an integer), else None."""
     return value if isinstance(value, str | int) and not isinstance(value, bool) else None
 
 
 def _duplicate_ids(steps: list[tuple[int, dict]]) -> list[Issue]:
-    """Each id two steps share, once, at the second step that has it."""
     seen: set = set()
     reported: set = set()
     issues: list[Issue] = []
@@ -560,7 +510,6 @@ def _duplicate_ids(steps: list[tuple[int, dict]]) -> list[Issue]:
 
 
 def _dependency_issues(steps: list[tuple[int, dict]]) -> list[Issue]:
-    """A step that depends on itself, and each cycle of steps that depend on each other, once."""
     first: dict = {}
     for i, step in steps:
         key = _step_key(step.get("id"))
@@ -590,8 +539,6 @@ def _dependency_issues(steps: list[tuple[int, dict]]) -> list[Issue]:
 
 
 def _cycles(graph: dict) -> list[set]:
-    """The strongly connected components of ``graph`` with more than one node: Tarjan's algorithm without
-    recursion, so the hub, which checks every plan pushed to it, cannot run out of stack on a long chain."""
     index: dict = {}
     low: dict = {}
     stack: list = []
@@ -608,7 +555,7 @@ def _cycles(graph: dict) -> list[set]:
         work = [] if root in index else [enter(root)]
         while work:
             node, edges = work[-1]
-            nxt = next(edges, None)  # None is never a step id
+            nxt = next(edges, None)
             if nxt is not None and nxt not in index:
                 work.append(enter(nxt))
             elif nxt is not None and nxt in on_stack:
@@ -628,7 +575,6 @@ def _cycles(graph: dict) -> list[set]:
 
 
 def _cycle_path(graph: dict, members: set, start) -> list:
-    """The shortest way from ``start`` back to itself inside ``members``, both ends included."""
     came: dict = {start: None}
     queue = deque([start])
     while queue:
@@ -646,7 +592,6 @@ def _cycle_path(graph: dict, members: set, start) -> list:
 
 
 def _title_issues(steps: list[tuple[int, dict]]) -> list[Issue]:
-    """A title longer than a step list shows. A missing one is not reported: older plans have none."""
     issues: list[Issue] = []
     for i, step in steps:
         title = step.get("title")
@@ -661,8 +606,6 @@ def _title_issues(steps: list[tuple[int, dict]]) -> list[Issue]:
 
 
 def _named(acceptance) -> list[str]:
-    """The words of a step's acceptance, in order: a list of criterion ids or sentences, or a string such as
-    ``a1; a9``. Each whole item counts as a word too, so an id such as ``AC-1`` is found."""
     words: list[str] = []
     for item in acceptance if isinstance(acceptance, list) else [acceptance]:
         if isinstance(item, str):
@@ -673,9 +616,6 @@ def _named(acceptance) -> list[str]:
 
 
 def _criteria_issues(data: dict, steps: list[tuple[int, dict]]) -> list[Issue]:
-    """A criterion id a step names that the plan's acceptance lacks, and a criterion with an id no step names
-    (an invariant, which every step that could break it checks, needs none). Only ``a<number>`` words of a step's
-    acceptance read as ids: older plans hold sentences there."""
     criteria = data.get("acceptance") if isinstance(data.get("acceptance"), list) else []
     ids = {str(c["id"]) for c in criteria if isinstance(c, dict) and _step_key(c.get("id")) is not None}
     issues: list[Issue] = []
@@ -706,27 +646,20 @@ def _criteria_issues(data: dict, steps: list[tuple[int, dict]]) -> list[Issue]:
 
 
 def plan_body(data: dict) -> dict:
-    """The plan without the hub key: what the hub stores and what its digest covers."""
     return {key: value for key, value in data.items() if key != HUB_KEY}
 
 
 def plan_digest(data: dict) -> str:
-    """``sha256:<hex>`` of the canonical JSON of kg/1 (keys sorted, no whitespace, UTF-8) of the plan as loaded
-    by ``load_yaml``, without the hub key. Key order, comments and YAML styles do not change it."""
     return sha256(canonical_json(plan_body(data)))
 
 
 def hub_project(harness: Harness | None) -> str | None:
-    """The project harness.yaml names under ``hub``; set, the hub owns the plans and git keeps copies."""
     hub = (harness.manifest if harness else {}).get(HUB_KEY)
     project = hub.get("project") if isinstance(hub, dict) else None
     return project if isinstance(project, str) and project else None
 
 
 def mirror_issues(data: dict, path: Path, harness: Harness | None = None) -> list[Issue]:
-    """In a harness whose plans the hub owns, a plan file is a copy the hub wrote: its hub key names the project
-    of harness.yaml, and its digest is the digest of what the file holds now. A file edited by hand fails here,
-    with the two ways out."""
     project = hub_project(harness)
     if project is None:
         return []
@@ -759,8 +692,6 @@ def mirror_issues(data: dict, path: Path, harness: Harness | None = None) -> lis
 
 
 def validate_harness(root: Path | str, plan_checks: Callable[[dict], list[Issue]] | None = None) -> list[FileReport]:
-    """Validate every file a harness owns: manifest, contracts, knowledge, plans. ``plan_checks`` adds the issues of
-    a package above this one to each plan's (``evo-agents harness validate`` warns of a verify that cannot be shell)."""
     root = Path(root).expanduser().resolve()
     if not (root / MANIFEST).is_file():
         found = find_manifest(root)

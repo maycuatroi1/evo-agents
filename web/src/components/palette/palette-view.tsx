@@ -14,25 +14,17 @@ import type { Scope } from "./model";
 export type GroupKey = "actions" | "runs" | "plans" | "workers" | "goto" | "help";
 
 export type Entry<T> = {
-  /** cmdk's value: unique in the palette, stable while the item stays. */
   value: string;
   icon: LucideIcon;
   label: ReactNode;
-  /** What a query is matched against. */
   text: string;
   meta?: string;
-  /** The key that does the same from the page (G P, D), shown at the item's end. */
   shortcut?: ShortcutId;
   target: T;
 };
 
-/** The keys with which cmdk moves the selection. */
 const MOVE_KEYS = new Set(["ArrowDown", "ArrowUp", "Home", "End"]);
 
-/**
- * What the palette shows of its search: the field, the groups found, the empty and partial notes and the footer with
- * the scope's button. Tab, and the scope's button, switch the project the palette looks in.
- */
 export function PaletteView<T>({
   query,
   onQueryChange,
@@ -54,15 +46,12 @@ export function PaletteView<T>({
   partial: boolean;
   scope: Scope;
   scopeName: string;
-  /** How many scopes Tab cycles through. */
   scopes: number;
   onSwitchScope: (step: 1 | -1) => void;
   onChoose: (target: T) => void;
 }) {
   const t = useTranslations("palette");
   const input = useRef<HTMLInputElement>(null);
-  // The first item stays selected while results arrive, until the person moves the selection (cmdk alone keeps the
-  // item it selected first, which may sit second once a group above it has loaded).
   const [selected, setSelected] = useState("");
   const [moved, setMoved] = useState(false);
   const count = groups.reduce((total, group) => total + group.entries.length, 0);

@@ -1,22 +1,5 @@
-"""How a hub build reaches Claude Code for the entities step: the build container has no ``claude``, a run of the
-project's default agent pool has one, logged in with the lease of the pool's account.
-
-A build whose entities mapping runs Claude Code (``evo_agents.kg.claude_code``) calls nothing on the hub: the step
-defers each item its memo lacks (``evo_agents.kg.entities.core.run`` with an outbox), and the build keeps those requests as
-one blob of kind REQUESTS_KIND, made by the hub (``HubBuild.record``), named in ``kg_builds.coverage`` under
-``entity_requests`` with their count. Each request holds the text of an item that the mapping's llm-backend sink
-cleared, the node kinds and relations it may name, the model, and its key in the memo.
-
-The nightly review run of the project (``collect.review_prompt``) is told to answer them when the latest build has
-some: ``evo-agents hub kg entities --project P`` (``evo_agents.hub.cli.kg.entities``) reads them
-(GET /v1/kg/P/entities/requests), asks Claude Code for each on the run's login, never an API key, and posts the
-answers (POST /v1/kg/P/entities/answers, ``evo_agents.hub.server.kg.routes.entities``), which the hub keeps as a blob of kind
-ANSWERS_KIND and follows with a build. That build reads every answers blob of the project (``read_answers``) and gives
-them to the step as its inbox: an answer whose key the memo lacks is cut to the build's own ontology and memoized, so
-the builds after it read it from the memo, and the cache can still be deleted: the blobs give it again.
-
-A login refused or a limit reached stops the client at that item: it posts what it has, and the next night goes on.
-"""
+"""Relays the entities step of a hub build to Claude Code: the build keeps its requests as a blob, and a run of the
+project's agent pool posts the answers the next build reads."""
 
 from __future__ import annotations
 
@@ -38,19 +21,17 @@ REQUESTS_KIND = "kg-entity-requests"
 ANSWERS_KIND = "kg-entity-answers"
 MiB = 1024 * 1024
 MAX_REQUESTS_BYTES = 64 * MiB
-MAX_ANSWERS_BYTES = 8 * MiB  # one post of answers
-REQUESTS_FILE = "entity-requests.json"  # in the project's cache directory
+MAX_ANSWERS_BYTES = 8 * MiB
+REQUESTS_FILE = "entity-requests.json"
 REQUEST_KEYS = ("key", "item", "text", "node_kinds", "relations", "model")
-OPTIONAL_KEYS = ("style", "task")  # kept only when the request has it: a closed mapping's requests read as they did
+OPTIONAL_KEYS = ("style", "task")  # absent from a closed mapping's requests, whose answers must stay the same
 
 
 class RelayError(ValueError):
-    """Requests or answers that are not what this module writes."""
+    pass
 
 
 def write_requests(root: Path, outbox: list[dict]) -> tuple[Path, str, int, int] | None:
-    """The deferred requests of a build as REQUESTS_FILE under ``root``: its path, SHA-256, size and the count; None,
-    and no file, when there is none."""
     path = root / REQUESTS_FILE
     if not outbox:
         path.unlink(missing_ok=True)
@@ -78,8 +59,6 @@ def parse_requests(data: bytes) -> list[dict]:
 
 
 def clean_answers(answers) -> dict[str, dict]:
-    """``answers``, {key: {nodes, edges, usage}}, with only what the step reads: lists of objects and a usage of
-    numbers. RelayError when it is not a mapping of keys to objects."""
     if not isinstance(answers, dict):
         raise RelayError("the answers are not an object of keys")
     found = {}
@@ -87,7 +66,7 @@ def clean_answers(answers) -> dict[str, dict]:
         if not isinstance(key, str) or not isinstance(answer, dict):
             raise RelayError("each answer is an object under the key of its request")
         usage = answer.get("usage") if isinstance(answer.get("usage"), dict) else {}
-        task = {}  # the answer to a task of entity_merge: the decisions of a merge, or a summary
+        task = {}
         if isinstance(answer.get("decisions"), list):
             task["decisions"] = [d for d in answer["decisions"] if isinstance(d, dict)]
         if isinstance(answer.get("summary"), str):
@@ -113,8 +92,6 @@ def encode_answers(answers: dict[str, dict]) -> tuple[bytes, str]:
 
 
 def read_answers(store: BlobStore, hashes: list[str]) -> dict[str, dict]:
-    """The answers of the blobs ``hashes``, in that order, a later one over an earlier one of the same key; a blob
-    missing or not of this module is left out. Blocking."""
     found: dict[str, dict] = {}
     for sha in hashes:
         sink = io.BytesIO()
@@ -130,7 +107,6 @@ def read_answers(store: BlobStore, hashes: list[str]) -> dict[str, dict]:
 
 
 async def answer_hashes(conn: AsyncConnection, project_id: int) -> list[str]:
-    """The answers blobs the project holds, by hash: the order ``read_answers`` reads them in."""
     b = tables.blobs
     rows = await conn.execute(
         select(b.c.sha256).where(b.c.project_id == project_id, b.c.kind == ANSWERS_KIND).order_by(b.c.sha256)
@@ -148,8 +124,6 @@ async def hold(
     kind: str,
     created_by: int | None,
 ) -> None:
-    """Record that the project holds blob ``sha256`` (uploaded from ``path`` already), put back first when its
-    deletion was pending. In the caller's transaction, under the shared blob lock."""
     await blob_gc.lock_shared(conn)
     if await blob_gc.revive(conn, [sha256]):
         await asyncio.to_thread(store.put_file, sha256, path, replace=True)
@@ -162,7 +136,6 @@ async def hold(
 
 
 def requests_of(coverage) -> tuple[str, int] | None:
-    """The hash and count of the requests a build's coverage names; None without them."""
     held = coverage.get("entity_requests") if isinstance(coverage, dict) else None
     if not isinstance(held, dict) or not isinstance(held.get("sha256"), str):
         return None
@@ -171,8 +144,6 @@ def requests_of(coverage) -> tuple[str, int] | None:
 
 
 async def latest_requests(conn: AsyncConnection, project_id: int) -> tuple[int, str, int] | None:
-    """The latest succeeded build of the project, the hash of its requests and their count; None when that build
-    deferred nothing, or there is none."""
     k = tables.kg_builds
     row = (
         await conn.execute(
@@ -189,7 +160,6 @@ async def latest_requests(conn: AsyncConnection, project_id: int) -> tuple[int, 
 
 
 def prompt_line(project: str, count: int) -> str:
-    """What the review run's prompt says when the latest build left ``count`` entity requests to answer."""
     return (
         f"\n\nThe latest knowledge-graph build of {project} left {count} item(s) for the entities step, which runs "
         f"Claude Code and which the hub cannot run. Before the lenses, run `evo-agents hub kg entities --project "

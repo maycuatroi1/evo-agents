@@ -1,16 +1,4 @@
-"""Binding stage: edges a person declared in ``bindings/*.yaml``, reviewed in git.
-
-    version: 1
-    bindings:
-      - from: billing:src/billing/invoice.py::total   # any reference the index can resolve
-        rel: implements
-        to: usecase:KB-01
-        note: optional
-      - same_as: [usecase:KB-01, "https://wiki.example.test/kb-01"]
-
-A binding that does not resolve is a build error: a declared fact that silently drops is worse than a
-build that stops.
-"""
+"""Binding stage: edges a person declared in ``bindings/*.yaml``; one that does not resolve fails the build."""
 
 from __future__ import annotations
 
@@ -26,7 +14,6 @@ REL = re.compile(r"^[a-z][a-z_]*$")
 
 
 def resolve(value: str, index: dict, code_kinds: dict[str, str]) -> tuple[str | None, tuple[str, str, str] | None]:
-    """Return (node id, ``("create", kind, code)`` of a node to create or None)."""
     value = value.strip()
     if value in index["ids"]:
         return value, None
@@ -69,9 +56,6 @@ def binding_item(record: dict, text: str | None, index: dict) -> list[dict]:
 
 
 class _Targets:
-    """The facts of one bindings file, in order: a node for each code a binding declares, an error for each ref that
-    does not resolve or entry that is malformed, and the edges and ``same`` facts of the entries."""
-
     def __init__(self, index: dict, path: str, unit: str):
         self.index, self.path, self.unit = index, path, unit
         self.code_kinds = {i["kind"].lower(): i["kind"] for i in index.get("identifiers", [])}
@@ -95,7 +79,6 @@ class _Targets:
         return found
 
     def bind(self, entry, i: int) -> None:
-        """The facts of ``bindings[i]``: a ``same_as`` list, or an edge ``from`` -> ``to``."""
         where, unit = f"bindings[{i}]", self.unit
         if not isinstance(entry, dict):
             self.error(f"{where} must be a mapping")

@@ -1,33 +1,4 @@
-"""The hand-out of the Loop (plan loop-engine, criterion a6): ``hand_out``, the ``admit.Dispatch`` every tick uses,
-which builds the run of a work item that passed admission through a run kind the hub has already, in the tick's
-transaction. The admission pass writes the rest: the work item running with its run, its attempts, its ledger row.
-
-- ``brainstorm``: a task run of agent type strategist of the plugin canvas, through ``hand_own_task``
-  (``caps.hand_task``): the goal, its metric and target and the canvas it drives (``texts.brainstorm_task``).
-- ``use_case``: a task run of agent type ba of the plugin srs, the same way: the claim, its test card, the goal and
-  the use cases it links, and once a reviewer asked for changes of the version it drafted, their words
-  (``texts.use_case_task``). ``srs__propose`` takes that run's version, written as the goal's owner (``runs_of``).
-- ``build``: an author run of the frame task, in Loop mode (``author.build_author_prompt``), its request the frame
-  task, its child tasks as the plan's steps, the use case at its version, the claim and its test card
-  (``texts.author_request``); for a build rules/2 made straight from a claim, the problem, the goal, the claim and its
-  test card (``texts.claim_request``).
-- ``discover``: a task run of agent type strategist, as a brainstorm's: the claim of the Problem cell, its test card
-  to run, the goal and the problem it answers (``texts.discover_task``).
-- a kind of a core plugin's Loop rule (``model.PLUGIN_KINDS``): a task run of the plugin's own agent type, or none for
-  a work item the plugin's own job does (``plugin_rules.hand_out``).
-- ``deliver``: a plan run of the plan the build's author run wrote, over the repos of its steps not done.
-
-An author run and a plan run go to any node of the pool of the project's default agent (the run's selector, no pin; a
-plan's ``worker_labels`` add to it), in the name of the owner of the node that stands for the pool, who must hold
-writer on the project (the checkpoint of step 1, answer 6), dispatched with a machine credential, with the caps of
-``loop.caps`` (``caps.run_budget``) and the project's default agent profile; each is linked to the frame task (a link
-``run`` of the plugin tasks) and audited as ``loop.dispatch``. A worker that cannot take it (its daemon, its checkouts,
-the owner's role), an author run whose harness no project of the owner's lists an origin for (``repo_origins``, as the
-run's leases read it: the worker's preflight would fail the run, cause origin), or a plan that cannot run (no step
-left, a step with no repo, a repo without its origin, another run of the plan active), hands out nothing: the work
-item stays queued with reason ``worker`` and the hub's why. The Loop merges nothing and starts no job: a plan run's
-merge requests go through the merge queue as any plan run's do.
-"""
+"""The hand-out of the Loop: builds the run of an admitted work item through a run kind the hub already has."""
 
 from __future__ import annotations
 
@@ -65,7 +36,7 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-DISPATCH = "loop.dispatch"  # a run the Loop handed out: "<project> item:<id> run:<id> kind=<kind>"
+DISPATCH = "loop.dispatch"
 DISPATCHED_VIA = "machine"  # the credential of the Loop's runs: no web session, so a web-only worker takes none
 PLAN_RUNTIME = "any"
 
@@ -85,7 +56,6 @@ def _refused(why: str) -> Handed:
 
 
 async def _owner(conn: AsyncConnection, project_id: int, worker: LoopWorker) -> tuple[str | None, str | None]:
-    """(the login of the owner of worker ``worker``, why the runs cannot go in that name: no writer role)."""
     u, g = tables.users, tables.grants
     login = await conn.scalar(select(u.c.login).where(u.c.id == worker.owner_id))
     role = await conn.scalar(select(g.c.role).where(g.c.user_id == worker.owner_id, g.c.project_id == project_id))
@@ -98,8 +68,6 @@ async def _owner(conn: AsyncConnection, project_id: int, worker: LoopWorker) -> 
 
 
 async def _insert(conn: AsyncConnection, values: dict, item: ItemView) -> tuple[int | None, str | None]:
-    """(the run made of ``values`` for work item ``item``, why the database refused it), in a savepoint; queued for its
-    worker. It acts for the owner of the item's goal (``run_autonomy``), for the sponsor of its agent without one."""
     from evo_agents.hub.server.runs.service.dispatch import insert_run
     from evo_agents.hub.server.runs.service.state import notify_queued
 
@@ -115,7 +83,6 @@ async def _insert(conn: AsyncConnection, values: dict, item: ItemView) -> tuple[
 
 
 async def _handed(conn: AsyncConnection, project: str, project_id: int, item: ItemView, run_id: int, owner) -> None:
-    """The run's first event, its link on the frame task, and the audit row."""
     from evo_agents.hub.server.runs.service.state import write_event
 
     text = f"Queued by the Loop of project {project} for work item #{item.id} ({item.key}), as {owner[0]}."
@@ -152,9 +119,6 @@ def _values(project_id: int, kind: str, item: ItemView, view: View, worker: Loop
 
 
 async def _harness_origin(conn: AsyncConnection, project_id: int, project: str, worker: LoopWorker, harness: str):
-    """Why an author run in the name of ``worker``'s owner cannot reach the harness ``harness``: no project of the
-    owner's lists an origin for it, so no credential is leased for it and the worker's preflight fails the run; None
-    when one does."""
     if harness in await repo_origins(conn, project_id, worker.owner_id, [harness]):
         return None
     return (
@@ -164,7 +128,6 @@ async def _harness_origin(conn: AsyncConnection, project_id: int, project: str, 
 
 
 async def _author_run(conn: AsyncConnection, project_id: int, item: ItemView, view: View, worker: LoopWorker):
-    """The author run of build ``item`` on ``worker``, in Loop mode."""
     from evo_agents.hub.server.runs.service.dispatch import author_repos, worker_as_pinned
 
     project = await _project(conn, project_id)
@@ -200,7 +163,6 @@ async def _author_run(conn: AsyncConnection, project_id: int, item: ItemView, vi
 
 
 async def _plan_repos(conn: AsyncConnection, project_id: int, plan_id: str | None):
-    """(the plan's revision and title, the repos of its plan run), or (None, why it cannot run)."""
     from evo_agents.hub.server.runs.service.dispatch import plan_run_repos
 
     p = tables.plans
@@ -225,8 +187,6 @@ async def _plan_repos(conn: AsyncConnection, project_id: int, plan_id: str | Non
 async def _plan_worker(
     conn: AsyncConnection, project_id: int, item: ItemView, view: View, worker: LoopWorker
 ) -> tuple[LoopWorker, str | None]:
-    """(the worker of the plan run of ``item``, why none): the plan's worker_labels, when it has any, narrow the
-    selector of the run to the nodes of the pool that hold them as well."""
     p = tables.plans
     body = await conn.scalar(select(p.c.body).where(p.c.project_id == project_id, p.c.plan_id == item.plan_id))
     wanted = body.get("worker_labels") if isinstance(body, dict) else None
@@ -238,7 +198,6 @@ async def _plan_worker(
 
 
 async def _plan_run(conn: AsyncConnection, project_id: int, item: ItemView, view: View, worker: LoopWorker):
-    """The plan run of deliver ``item`` on ``worker``."""
     project = await _project(conn, project_id)
     held, problem = await _plan_repos(conn, project_id, item.plan_id)
     if held is None:
@@ -264,7 +223,6 @@ async def _plan_run(conn: AsyncConnection, project_id: int, item: ItemView, view
 
 
 async def _task_run(conn: AsyncConnection, project_id: int, item: ItemView) -> Handed:
-    """The task run of brainstorm, use_case or discover ``item`` for its agent type."""
     project = await _project(conn, project_id)
     if item.kind == BRAINSTORM:
         task, title = await texts.brainstorm_task(conn, project, item)
@@ -284,7 +242,6 @@ async def _task_run(conn: AsyncConnection, project_id: int, item: ItemView) -> H
 async def hand_out(
     conn: AsyncConnection, project_id: int, item: ItemView, view: View, worker: LoopWorker
 ) -> Handed | None:
-    """The run of work item ``item``, which passed admission, as the module says; None for no kind of the Loop's."""
     if item.kind == ACT:
         return await act.hand_out(conn, project_id, item, view.now)
     if item.kind in (BRAINSTORM, USE_CASE, DISCOVER):
@@ -294,7 +251,7 @@ async def hand_out(
     if item.kind == DELIVER:
         return await _plan_run(conn, project_id, item, view, worker)
     if item.kind in PLUGIN_KINDS:
-        return await plugin_rules.hand_out(conn, project_id, item)  # a core plugin's rule (extension point loop_rules)
+        return await plugin_rules.hand_out(conn, project_id, item)
     return None
 
 

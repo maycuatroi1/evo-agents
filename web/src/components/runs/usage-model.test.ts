@@ -8,7 +8,6 @@ import opencode from "@/test/fixtures/trace/opencode.json";
 import type { RunEvent } from "./queries";
 import { readRunUsage, readTokens, runUsage, shares, totalTokens, usageFromEvents } from "./usage-model";
 
-/** The fixtures hold each runtime's usage reports of a real run and the usage its worker reported with the run's end. */
 type Fixture = { usage: Record<string, unknown> | null; events: RunEvent[] };
 
 describe("usage from the runtimes' reports", () => {
@@ -45,7 +44,7 @@ describe("usage from the runtimes' reports", () => {
   it("takes Codex's latest total, its cached input out of input, and reports no cost", () => {
     const figures = usageFromEvents(codex.events as RunEvent[]);
     expect(figures).toEqual({ cacheRead: 102016, input: 125097 - 102016, output: 131, reasoning: 0, cacheWrite: 0, cost: null });
-    expect(totalTokens(figures!)).toBe(125228); // Codex's own totalTokens: input and output
+    expect(totalTokens(figures!)).toBe(125228);
   });
 
   it("reads the fake adapter's Claude Code result, whose cost has no currency, as dollars", () => {

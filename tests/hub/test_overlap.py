@@ -1,6 +1,3 @@
-"""A step run waits in the queue while another run of its plan and repo edits a file the step names
-(plan super-board-parity-2, a5): the path reading and the match, which need no database."""
-
 from evo_agents.hub import overlap
 
 

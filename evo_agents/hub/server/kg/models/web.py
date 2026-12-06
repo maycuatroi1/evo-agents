@@ -6,7 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-GRAPHS_TRIED = 10  # kept graphs a page may find its snapshot among: the newest, or one it still holds
+GRAPHS_TRIED = 10
 
 
 class GraphRef(BaseModel):

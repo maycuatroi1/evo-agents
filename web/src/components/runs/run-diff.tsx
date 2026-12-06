@@ -22,7 +22,6 @@ import { ComposerInsertProvider } from "./composer-insert";
 import { DiffComposer, LineNumber } from "./diff-composer";
 import { type Run, runDiffLink, runHref, runQuery } from "./queries";
 
-/** What the server found of the run's diff (page.tsx of the diff route). */
 export type DiffState =
   | { status: "ok"; diff: ParsedDiff; bytes: number; cutBytes: boolean; maxBytes: number; sha256: string }
   | { status: "none" }
@@ -172,7 +171,6 @@ function DownloadButton({ run }: { run: Pick<Run, "project" | "id"> }) {
         <Download aria-hidden="true" />
         {t("download")}
       </Button>
-      {/* Under the button without taking room, so the header's row keeps its height. */}
       <span aria-live="polite" className="absolute top-full right-0 mt-1 text-xs whitespace-nowrap text-muted-foreground">
         {state === "started" ? (
           <span className="inline-flex items-center gap-1">
@@ -253,7 +251,6 @@ function DiffBody({ run, diff }: { run: Run; diff: DiffState }) {
   );
 }
 
-/** The diff of a run's commits, file by file, with the counts of each and a download of the whole patch. */
 export function RunDiff({ project, runId, initialError, diff }: { project: string; runId: number; initialError: ApiErrorInfo | null; diff: DiffState }) {
   const t = useTranslations("runs.diff");
   const tDetail = useTranslations("runs.detail");

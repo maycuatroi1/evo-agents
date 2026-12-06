@@ -1,12 +1,4 @@
-"""The project a request about tasks is in: the plugin's effective config there (``settings``: the prefix of a task's
-number, the statuses with their groups, the types, and the status ``on_steps_done`` moves a task to), whether it
-enables srs too (``srs_enabled``), who may read and write its tasks (``reader``, ``writer``, ``opened``,
-``writer_of``), the members a task may name (``members``), and the build of its knowledge graph a write queues
-(``graph_changed``).
-
-A config whose statuses or types repeat a key, or whose ``on_steps_done`` names no status, is a 409: an admin of the
-project fixes it.
-"""
+"""The project a request about tasks is in: its config, access and members."""
 
 from __future__ import annotations
 
@@ -44,8 +36,6 @@ def _checked(project: str, statuses: tuple[Status, ...], types: tuple[str, ...],
 
 
 async def settings(conn: AsyncConnection, project_id: int, project: str) -> Settings:
-    """The plugin's effective config in the project; 404 when the project does not enable the plugin, 409 when the
-    config cannot be used."""
     row = await enabled_in(conn, PLUGIN, project_id)
     if row is None:
         raise TasksError(
@@ -62,12 +52,10 @@ async def settings(conn: AsyncConnection, project_id: int, project: str) -> Sett
 
 
 async def srs_enabled(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether the project enables the plugin srs, whose items a task may link to."""
     return await enabled_in(conn, SRS, project_id) is not None
 
 
 def reader(access: ProjectAccess) -> None:
-    """Reading needs a grant on the project (a hub admin without one gets this far only)."""
     if access.role is None:
         raise TasksError(403, f"reading the tasks of project {access.name} needs a grant on it")
 
@@ -83,20 +71,17 @@ def missing(access: ProjectAccess, ref: str) -> TasksError:
 
 
 async def opened(conn: AsyncConnection, user, project: str) -> tuple[ProjectAccess, Settings]:
-    """The member's access to ``project``, which they read, and the plugin's config there."""
     access = await project_access(conn, user, project)
     reader(access)
     return access, await settings(conn, access.project_id, access.name)
 
 
 def writer_of(access: ProjectAccess, user, sink: str | None, config: Settings, what: str) -> Writer:
-    """``user`` as they write in the project, once they hold the writer role there."""
     writer(access, what)
     return Writer(access, user.user_id, config, sink)
 
 
 async def members(conn: AsyncConnection, access: ProjectAccess, logins: set[str]) -> dict[str, int]:
-    """login -> user id of each of ``logins`` who holds a grant on the project; 422 naming those who hold none."""
     if not logins:
         return {}
     found = await repository.members(conn, access.project_id, logins)
@@ -107,7 +92,6 @@ async def members(conn: AsyncConnection, access: ProjectAccess, logins: set[str]
 
 
 async def graph_changed(jobs, conn: AsyncConnection, access: ProjectAccess) -> None:
-    """Queue a build of the project's knowledge graph, whose tickets are the tasks (``kg``)."""
     await queue_if_configured(jobs, conn, access.project_id, access.name)
 
 

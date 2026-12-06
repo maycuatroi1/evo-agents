@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -150,7 +149,6 @@ describe("ProjectSwitcher", () => {
     expect(links[0]).toHaveAttribute("href", "/p/alpha-api");
     expect(links[1]).toHaveAttribute("aria-current", "true");
     expect(links[1]).toHaveTextContent("Đọc, Mức hiển thị: Public, 1 kho mã, không có plan đang chạy");
-    // A hub admin's project without a grant: no role, and no counts the overview could give.
     expect(links[2]).toHaveTextContent("Không có vai trò, 0 kho mã");
     expect(within(menu).getByTestId("project-switcher-home")).toHaveAttribute("href", "/");
   });
@@ -176,7 +174,6 @@ describe("ProjectSwitcher", () => {
     await user.keyboard("{ArrowUp}");
     expect(field).toHaveFocus();
 
-    // The first Escape empties the field, the second closes the switcher.
     await user.keyboard("{Escape}");
     expect(field).toHaveValue("");
     expect(screen.getByRole("dialog", { name: "Chọn dự án" })).toBeInTheDocument();

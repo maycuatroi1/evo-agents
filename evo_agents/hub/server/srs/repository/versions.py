@@ -1,12 +1,4 @@
-"""Writing a version of a document: its row, the texts of its items, its new items and codes, the rows of each item
-as the version has it and their links, and the revisions of its use cases (``revisions.record``).
-
-``VersionStore`` is the write, a ``VersionedStore`` (``evo_agents.hub.server.base.versions``) on the document's
-latest version, which the caller read under the document's row lock (``store.document`` with ``lock``). srs merges a
-save made on an older version into the latest (``service.edits.edited``, which answers 409 with both texts of an
-item that changed since), so ``check`` refuses no base; a save whose content is the latest's (``unchanged``) writes
-nothing. ``service.writes.write_version`` checks the content and answers what the store did.
-"""
+"""Writing a version of a document: its row, items, codes, texts, links and use case revisions."""
 
 from __future__ import annotations
 
@@ -28,9 +20,6 @@ from evo_agents.hub.tables import core as tables
 
 @dataclass(frozen=True)
 class Writer:
-    """Who writes a version, where: the project, the document, the author, whether they are an admin of the project,
-    and the run of the agent that drafted it."""
-
     project_id: int
     document_id: int
     author_id: int
@@ -47,9 +36,6 @@ class HeldCode:
 
 @dataclass(frozen=True)
 class NewVersion:
-    """The content of the next version, checked, every item keyed: its SHA-256 (``service.writes.content_sha256``),
-    the items new in it and the ids of those of the latest it drops."""
-
     writer: Writer
     doc: Document
     content_sha256: str
@@ -63,7 +49,6 @@ def sha256(text: str) -> str:
 
 
 async def held_codes(conn: AsyncConnection, project_id: int, keys: list[str]) -> dict[str, HeldCode]:
-    """Code key -> the item that holds or held it, for the codes of ``keys`` the project gave."""
     c, i = tables.srs.codes, tables.srs.items
     query = (
         select(c.c.code_key, c.c.item_id, i.c.document_id, i.c.retired_in)
@@ -74,7 +59,6 @@ async def held_codes(conn: AsyncConnection, project_id: int, keys: list[str]) ->
 
 
 async def code_keys_like(conn: AsyncConnection, project_id: int, prefix: str) -> list[str]:
-    """The code keys the project ever gave that start with ``prefix``, dropped items' included."""
     c = tables.srs.codes
     query = select(c.c.code_key).where(c.c.project_id == project_id, c.c.code_key.like(f"{prefix}%"))
     return list((await conn.execute(query)).scalars())
@@ -88,7 +72,6 @@ async def _texts(conn: AsyncConnection, bodies: list[str]) -> None:
 
 
 async def _new_items(conn: AsyncConnection, writer: Writer, fresh: list[Item], number: int) -> dict[str, int]:
-    """Insert the items of ``fresh``, new in version ``number``; key -> id of each."""
     if not fresh:
         return {}
     i = tables.srs.items
@@ -160,9 +143,6 @@ async def _item_rows(conn: AsyncConnection, version_id: int, doc: Document, ids:
 
 
 class VersionStore(VersionedStore[int, Snapshot]):
-    """The versions of one document, by its id, on ``latest``: its latest version, which the caller read under the
-    document's row lock (None for a document with no version yet)."""
-
     noun: ClassVar[str] = "document"
 
     def __init__(self, latest: Snapshot | None):
@@ -174,8 +154,7 @@ class VersionStore(VersionedStore[int, Snapshot]):
     def version_of(self, row: Snapshot) -> int:
         return row.version.number
 
-    async def check(self, conn: AsyncConnection, key: int, row: Snapshot | None, base: int | None) -> None:
-        """Refuse no base: a save made on an older version is merged into the latest before (``edits.edited``)."""
+    async def check(self, conn: AsyncConnection, key: int, row: Snapshot | None, base: int | None) -> None: ...
 
     def unchanged(self, row: Snapshot, values: NewVersion) -> bool:
         return values.content_sha256 == row.version.content_sha256
@@ -183,7 +162,6 @@ class VersionStore(VersionedStore[int, Snapshot]):
     async def insert(
         self, conn: AsyncConnection, key: int, row: Snapshot | None, version: int, values: NewVersion
     ) -> None:
-        """Write ``values`` as version ``version`` of document ``key``, after ``row`` (None for its first)."""
         writer, doc = values.writer, values.doc
         await _texts(conn, [doc.preamble, *(item.body for item in doc.items)])
         v = tables.srs.versions

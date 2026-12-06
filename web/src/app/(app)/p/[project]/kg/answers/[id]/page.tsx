@@ -18,7 +18,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${t("title", { id })}: ${decodeURIComponent(project)}` };
 }
 
-/** /p/{project}/kg/answers/{id}: where answer job `id` stands, prefetched with the visitor's cookie. */
 export default async function KgAnswersRoute({ params }: Props) {
   const { project: raw, id: rawId } = await params;
   const project = decodeURIComponent(raw);

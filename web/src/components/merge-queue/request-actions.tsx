@@ -15,14 +15,12 @@ import { useApproveRelease, useAskRevert } from "@/lib/use-merge-actions";
 
 import { canApproveRelease, canAskRevert, requestName } from "./model";
 
-/** The repo's `prod_release` in the policy now; null until the policy is read. */
 export function useProdRelease(project: string, repo: string): string | null {
   const policy = useQuery(policyQuery(browserApi, project));
   const repos = policy.data?.effective?.repos as Record<string, { prod_release?: string }> | undefined;
   return repos?.[repo]?.prod_release ?? null;
 }
 
-/** Approve the PROD release of a merge the policy releases by hand: the hub's next pass runs its deploy job. */
 export function ApproveRelease({ project, request, size = "sm" }: { project: string; request: QueuedMergeRequest; size?: "sm" | "default" }) {
   const t = useTranslations("mergeQueue.actions");
   const write = useApproveRelease(project);
@@ -45,7 +43,6 @@ export function ApproveRelease({ project, request, size = "sm" }: { project: str
   );
 }
 
-/** Ask the hub to revert a merge it followed, after a confirmation: it opens the revert first in the queue. */
 export function AskRevert({ project, request, size = "sm" }: { project: string; request: QueuedMergeRequest; size?: "sm" | "default" }) {
   const t = useTranslations("mergeQueue.actions");
   const [open, setOpen] = useState(false);
@@ -100,7 +97,6 @@ export function AskRevert({ project, request, size = "sm" }: { project: string; 
   );
 }
 
-/** What an admin may do to a merge request now: approve its PROD release, ask for its revert; nothing for a reader. */
 export function RequestActions({ project, request, admin }: { project: string; request: QueuedMergeRequest; admin: boolean }) {
   const release = useProdRelease(project, request.repo);
   if (!admin) return null;

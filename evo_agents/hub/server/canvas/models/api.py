@@ -48,7 +48,7 @@ from evo_agents.hub.tables.areas.canvas import (
     VERDICTS,
 )
 
-CODE = r"^(?:[Cc][Ll]-)?[1-9][0-9]{0,8}$"  # content.CODE
+CODE = r"^(?:[Cc][Ll]-)?[1-9][0-9]{0,8}$"
 Reason = Field("", max_length=MAX_REASON_CHARS, description="why, kept with each rev it writes")
 UseCases = Field(description="the codes of the use cases of the plugin srs it links, sorted")
 SignalKeys = Field(description="the keys of the project's signals it links, sorted")
@@ -57,9 +57,6 @@ Opportunities = Field(
     default_factory=list, description="the codes (O-<number>) of the opportunities of the project it links, by number"
 )
 CardText = Field(None, min_length=1, max_length=MAX_CARD_TEXT_CHARS)
-
-
-# Test cards
 
 
 class CanvasTestCardIn(BaseModel):
@@ -96,9 +93,6 @@ def card_model(card: dict | None) -> CanvasTestCard | None:
     if not card:
         return None
     return CanvasTestCard(**{name: card.get(name) for name in CARD_FIELDS})
-
-
-# What the routes answer
 
 
 class CanvasProvenance(BaseModel):
@@ -351,9 +345,6 @@ class CanvasExport(BaseModel):
     claims: list[CanvasExportClaim]
 
 
-# What the routes take
-
-
 class CanvasIn(BaseModel):
     slug: str = Field(pattern=SLUG)
     name: str = Field(min_length=1, max_length=MAX_NAME_CHARS, description="the product's name")
@@ -468,9 +459,6 @@ class CanvasImportIn(BaseModel):
     data: dict = Field(description="evo-canvas/1, as export writes it")
     dry_run: bool = False
     label: LabelIn | None = Field(None, description="the label of a canvas the import makes; an admin's to give")
-
-
-# Rows to answers
 
 
 def provenance_model(provenance: Provenance) -> CanvasProvenance:

@@ -8,11 +8,6 @@ import { useNow } from "@/hooks/use-now";
 
 import type { Account } from "./account-model";
 
-/**
- * The line under the account field of a dispatch form that names how much of the picked account is used: the window
- * nearest its end, "42% used, resets in 2 h 48 min" (a reset more than a day away leaves the time out). It reads the
- * usage the hub stored for the account and says nothing before any report.
- */
 export function AccountUsageNote({ account }: { account: Pick<Account, "last_usage"> }) {
   const t = useTranslations("runs.account");
   const tc = useTranslations("live.capacity");

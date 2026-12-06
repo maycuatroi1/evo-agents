@@ -1,10 +1,3 @@
-"""``evo-agents hub contract``: the command line as data (seam hub-cli-v1) and the check of hub commands in markdown.
-
-The golden copy is tests/hub/golden/cli-contract.json. After a deliberate change of a command, an option, a --json
-key or the API, regenerate it with ``python -m evo_agents hub contract print > tests/hub/golden/cli-contract.json``
-and tell the consumers of hub-cli-v1 (evo-cli, agent-skills).
-"""
-
 import argparse
 import importlib.util
 import json
@@ -42,7 +35,6 @@ GOLDEN = Path(__file__).parent / "golden" / "cli-contract.json"
 REGENERATE = "python -m evo_agents hub contract print > tests/hub/golden/cli-contract.json"
 HUB_URL = "https://hub.example.org"
 
-# What the commands whose --json output is built on this side print, from the code that builds it.
 BUILT_HERE = {
     "hub registry pull": lambda: PullResult(Path("registry.json")).as_json(),
     "hub plan import": lambda: ImportResult(Path("harness"), "demo").as_json(),
@@ -77,21 +69,16 @@ def golden() -> dict:
     return json.loads(GOLDEN.read_text(encoding="utf-8"))
 
 
-# The plugins of evo-agents-core-plugins (deploy/hub/core-plugins.txt), whose cli.json puts commands under
-# `hub <plugin>`. The golden copy is printed with it installed, as the Linux jobs have it; the macOS and Windows jobs
-# install '.[test,graphify]' alone, where the CLI has none of those commands.
 CORE_PLUGINS_PACKAGE = "evo_core_plugins"
 ITS_PLUGINS = {"chats", "crm", "editorial", "jev", "marketing", "okr", "pm", "telegram"}
 
 
 def needs_core_plugins() -> None:
-    """Skip where evo-agents-core-plugins is not installed: the API holds its routes and schemas then alone."""
     if importlib.util.find_spec(CORE_PLUGINS_PACKAGE) is None:
         pytest.skip("the API document of the golden copy holds the routes of evo-agents-core-plugins, not installed")
 
 
 def golden_commands() -> dict:
-    """The golden copy's commands, the plugins of evo-agents-core-plugins' left out where that is not installed."""
     held = golden()["commands"]
     if importlib.util.find_spec(CORE_PLUGINS_PACKAGE) is not None:
         return held
@@ -103,10 +90,6 @@ PHRASES = {"Unprocessable Content": "Unprocessable Entity", "Content Too Large":
 
 
 def without_version(document: dict) -> dict:
-    """The OpenAPI document with the package version left out, so a release does not change the golden copy.
-
-    Python 3.13 renamed two HTTP status phrases that FastAPI copies into the document; they go back to the old
-    names so the golden copy holds on every supported Python."""
     text = json.dumps({**document, "info": {**document["info"], "version": "<version>"}})
     for new, old in PHRASES.items():
         text = text.replace(new, old)
@@ -115,9 +98,6 @@ def without_version(document: dict) -> dict:
 
 def run(*args: str):
     return pg.cli(["hub", "contract", *args], pg.clean_env())
-
-
-# The contract
 
 
 def test_commands_match_the_golden_copy():
@@ -230,7 +210,6 @@ def test_the_commands_of_plan_runs_decisions_and_notifications():
     } <= set(printed)
     flags = {o["flags"][0]: o for o in printed["hub run plan"]["options"]}
     assert flags["--timeout-h"]["choices"] == [2, 4, 8, 24]
-    # any, a runtime of the core, or a plugin's <plugin>/<name>: an open set, so no choices (hub-agent-plugins a6)
     assert flags["--runtime"]["value"] == "string" and "choices" not in flags["--runtime"]
     assert {"--model", "--mode", "--project", "--json"} <= set(flags)
     assert not {"--worker", "--pool", "--label", "--tolerate"} & set(flags)
@@ -266,8 +245,6 @@ def test_the_commands_of_plan_runs_decisions_and_notifications():
 
 
 def test_as_me_on_dispatch_and_plan_and_run_access_are_in_the_contract():
-    """Criterion a4 of owner-run-access: ``hub run dispatch|plan --as-me``, ``hub run access RUN --as-me|--revoke``
-    printing the Run, and ``as_owner`` among the keys of every command that prints one."""
     printed = commands()
     for name in ("hub run dispatch", "hub run plan"):
         flags = {o["flags"][0]: o for o in printed[name]["options"]}
@@ -282,8 +259,6 @@ def test_as_me_on_dispatch_and_plan_and_run_access_are_in_the_contract():
 
 
 def test_the_chat_label_command_sets_or_unsets_a_chats_level_and_chat_show_prints_the_label():
-    """Criterion a2 of chat-bridges: ``hub chat label CHAT LEVEL``, ``--default`` to unset; ``hub chat show --json``
-    has chat.label, as the Chat it prints."""
     pytest.importorskip("fastapi")
     from evo_agents.hub.cli import chat as chat_cli
     from evo_agents.hub.openapi import document
@@ -376,7 +351,6 @@ def test_the_commands_of_a_plan_runs_agent_are_in_the_contract():
     wait = next(o for o in step["options"] if o["flags"] == ["--wait"])
     assert wait["value"] == "number" and not wait["repeatable"] and not wait["required"]
     ask = {o["flags"][0]: o for o in printed["worker ask"]["options"]}
-    # a credential request takes the hub's options, so --option is not required of every ask (owner-run-access a5)
     assert ask["--category"]["required"] and not ask["--option"]["required"] and ask["--option"]["repeatable"]
     assert (
         ask["--env-var"]["value"] == ask["--secret-name"]["value"] == "string" and ask["--hub-account"]["value"] is None
@@ -452,8 +426,6 @@ def test_assert_json_keys_follows_kind_and_variants():
     assert_json_keys("hub plan show", {**body, "label": "l", "body": {}}, "--revision")
     assert_json_keys("hub plan history", [{**body, "run_id": 1}])
 
-
-# Commands in markdown
 
 MARKDOWN = """# Title
 
@@ -549,7 +521,7 @@ def test_commands_the_command_line_takes_pass(text):
 )
 def test_commands_the_command_line_does_not_take_are_reported(text, problem):
     problems = check_command(commands(), text)
-    if problem is None:  # a missing positional is not checked: prose names commands without their arguments
+    if problem is None:
         assert problems == []
     else:
         assert len(problems) == 1 and problem in problems[0], problems

@@ -327,7 +327,10 @@ package `cli/agent/`); `hub release` lives with the Curator's commands in `cli/c
 per command word, and `tree()` in `evo_agents/hub/cli/__init__.py` builds the whole `hub` tree as one `Group`. The
 server commands (`hub serve`, `worker`, `deliver`, `migrate`, `plugin-host`, `storage`) are `ServerCommand`s in
 `cli/__init__.py` itself, the one module of the CLI that imports the server's app (`evo_agents.hub.server.app`),
-and they need the hub-server extra. `cli/extensions.py` builds one `Group` per plugin of the hub's list, each command a `PluginCommand` over the
+and they need the hub-server extra. The module imports none of the extra when loaded, so `evo-agents` starts on a
+core install: each server command imports it when it runs, names the pip command when it is missing, and logs JSON
+lines to stderr from its first line on (a configuration error names the variable, an unexpected exception is logged
+with its traceback, secrets removed). `cli/extensions.py` builds one `Group` per plugin of the hub's list, each command a `PluginCommand` over the
 plugin's route. The helpers commands share (`signed_in`, `when`, `call_object`) live in `cli/base.py`, the one copy
 of each. What a command calls but is not a command stays out of it: `hub kg`'s gateways are in
 `evo_agents/hub/api/kg.py` and `cli/kg/resources.py`, what takes several calls (waiting for a build, an upload in

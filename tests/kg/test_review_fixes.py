@@ -1,7 +1,3 @@
-"""Fixes of the 2026-11-04 review of kg/: labels of entity props, the ceiling of failed calls, the state a build read,
-the memo keeping each entry once written, Vietnamese names, kg_status under the sink's clearance, the MCP server against messages
-it cannot read, and the label filter before the limit."""
-
 import io
 import json
 import sqlite3
@@ -27,7 +23,6 @@ from tests.kg.hub_graph import hub_session, hub_status
 from tests.kg.projects import write
 from tests.kg.test_extract_entities import setup
 
-# Each item's text names who it is from: the model quotes it as the evidence of the one entity both items state.
 SAME_ENTITY = """import json, sys
 req = json.load(sys.stdin)
 said = next(line for line in req["text"].splitlines() if line.startswith("said"))
@@ -45,7 +40,6 @@ print(json.dumps({
 
 
 def with_entities(project, kg_env, script_text, tmp_path):
-    """``project`` with the entities step on, its model the script ``script_text``, synced."""
     script = tmp_path / "model.py"
     script.write_text(script_text, encoding="utf-8")
     mapping = {
@@ -125,7 +119,7 @@ def test_digest_read_is_the_state_the_build_read(fake_project, monkeypatch):
 
     def read_then_sync(corpus):
         records = read(corpus)
-        fake.set(items=[doc("a"), doc("b")])  # a sync lands while the build runs
+        fake.set(items=[doc("a"), doc("b")])
         assert all(r.ok for r in sync_project(project))
         return records
 
@@ -149,7 +143,6 @@ def test_memo_keeps_each_entry_once_written_and_skips_one_a_crash_cut(tmp_path):
     for i in range(3):
         m.run("stage", "1", {"i": str(i)}, lambda i=i: {"out": i})
     m.run("paid", "1", {"i": "x"}, lambda: {"answer": 1})
-    # a crash: nothing closed. Another build reads every entry, and one half written counts as none.
     other = Memo(path)
     assert len(other.keys("stage")) == 3 and len(other.keys("paid")) == 1
     assert other.run("paid", "1", {"i": "x"}, lambda: {"answer": 2})[0] == {"answer": 1}
@@ -166,7 +159,7 @@ def test_memo_takes_the_rows_of_the_memo_sqlite_beside_it_once(tmp_path):
     inputs = {"item": "a"}
     key = memo.memo_key("entities", "1", inputs)
     answer = {"nodes": [{"kind": "Actor", "name": "Ada"}], "usage": {"input_tokens": 7}}
-    old = sqlite3.connect(tmp_path / "memo.sqlite")  # as a version before entry files wrote it
+    old = sqlite3.connect(tmp_path / "memo.sqlite")
     old.execute("CREATE TABLE memo (key TEXT PRIMARY KEY, stage TEXT NOT NULL, output BLOB NOT NULL, output_hash TEXT)")
     data = memo.canonical_json(answer)
     old.execute("INSERT INTO memo VALUES (?, 'entities', ?, ?)", (key, gzip.compress(data), memo.sha256(data)))
@@ -244,7 +237,7 @@ def test_status_clearance_withholds_and_raises_the_label(fake_project, kg_env):
     fake.set(items=[doc("a", "# A\n\nnamed only in the secret source\n")])
     assert all(r.ok for r in sync_project(project))
     assert build(project).ok
-    secret["label"] = {"level": "customer", "integrity": "U"}  # labelled above the sink since the build
+    secret["label"] = {"level": "customer", "integrity": "U"}
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     project = load_project_at(project.harness.root, kg_env)
 
@@ -257,7 +250,7 @@ def test_status_clearance_withholds_and_raises_the_label(fake_project, kg_env):
 
     assert all(r.ok for r in sync_project(project))
     assert build(project).ok
-    status = hub_status(project, "test-session")  # the build holds the secret items: its counts alone
+    status = hub_status(project, "test-session")
     data = status["structuredContent"]
     assert "coverage" not in data["graph"] and data["graph"]["nodes"] > 0 and not data["reads"]
     assert "label" not in data and "secret" not in status["content"][0]["text"], "its counts raise no label"

@@ -2,31 +2,17 @@ import { ADMIN_GITHUB_ID, type Account, type Repo } from "../support/hub";
 
 import { DEMO_ADMIN_LOGIN } from "./env";
 
-/**
- * The demo the README's images show, all of it made up: Larkspur, a small online plant shop, builds its store in three
- * repos (an API, a web front and a background worker) with a harness beside them. Three people run agents on their
- * own machines. Checkout v2 is a plan whose steps branch three ways after the first and meet again at a staging
- * checkpoint; three of its steps run at once. A plan run moving product search to Postgres reached its checkpoint and
- * asks Maya whether to reindex staging now, which waits in her Inbox. Tomás's run printed a test log too long for the
- * agent's context, which the spool hook cut. The repos also feed the project's knowledge graph (demo/stack.py).
- *
- * Every time is set against NOW, a fixed instant in the past: the events say when they happened, the stack sets the
- * times the hub stamped itself (POST /demo/retime), and the browser's clock stands at NOW.
- */
 export const NOW = Date.parse("2026-10-20T14:30:00Z");
 
-/** NOW less `minutes`, as the API writes times. */
 export function ago(minutes: number): string {
   return new Date(NOW - Math.round(minutes * 60_000)).toISOString();
 }
 
 export type Person = Account & { name: string };
 
-/** The hub admin of the demo's stack, signed in on every image. */
 export const MAYA: Person = { login: DEMO_ADMIN_LOGIN, id: ADMIN_GITHUB_ID, name: "Maya Lindqvist" };
 export const TOMAS: Person = { login: "tomas-reyes", id: 52_318_604, name: "Tomás Reyes" };
 export const PRIYA: Person = { login: "priya-raman", id: 61_045_977, name: "Priya Raman" };
-/** The newcomer Maya invites: the invite page, then the Get started list once she accepted. */
 export const ELENA: Person = { login: "elena-varga", id: 70_284_513, name: "Elena Varga" };
 export const PEOPLE = [MAYA, TOMAS, PRIYA, ELENA];
 
@@ -39,7 +25,6 @@ const ORIGIN = "https://github.com/larkspur-shop";
 
 export const REPOS: Repo[] = [API, WEB, WORKER].map((name) => ({ name, origin: `${ORIGIN}/${name}`, default_branch: "main", path: name }));
 
-/** The project as `evo-agents hub project register` sends it from the harness. */
 export const REGISTRATION = {
   levels: ["public", "internal", "customer", "secret"],
   locations: ["any"],
@@ -64,7 +49,6 @@ type StepIn = {
   done_at?: string;
 };
 
-/** Checkout v2: step 1, then three branches (2, 3 then 5, 4) that meet at the staging checkpoint, then the release. */
 export const CHECKOUT_PLAN = "checkout-v2";
 const CHECKOUT_STEPS: StepIn[] = [
   {
@@ -145,7 +129,6 @@ export const CHECKOUT_BODY = {
   steps: CHECKOUT_STEPS,
 };
 
-/** The plan the plan run works through, on one machine: steps 1 and 2 done, step 3 the checkpoint it asks about. */
 export const SEARCH_PLAN = "postgres-search";
 export const SEARCH_BRANCH = "feat/postgres-search";
 export const SEARCH_BODY = {
@@ -209,16 +192,14 @@ export const SEARCH_BODY = {
   ],
 };
 
-/** The machines: each person's own, reporting checkouts of the repos it works in. */
 export const MACHINES = {
   maya: { owner: MAYA, name: "maya-studio", slots: 2, repos: [API, WEB, WORKER] },
   tomas: { owner: TOMAS, name: "tomas-macbook", slots: 1, repos: [API] },
   priya: { owner: PRIYA, name: "priya-mini", slots: 1, repos: [WORKER] },
 };
 
-/** The question the plan run asks at its checkpoint, as `evo-agents worker ask` sends it. */
 export const DECISION = {
-  category: "scope", // when the checkpoint runs; at A5 a deploy or live_migration question is the agent's own (409)
+  category: "scope",
   step_key: "3",
   question: "Reindex the 48,210 products on staging now?",
   context:
@@ -232,7 +213,6 @@ export const DECISION = {
 };
 export const DECISION_AT = ago(6);
 
-/** What the plan run told Maya when step 2 merged. */
 export const NOTICE = {
   kind: "merge_default_branch" as const,
   title: "Merged the backfill job into larkspur-worker main",

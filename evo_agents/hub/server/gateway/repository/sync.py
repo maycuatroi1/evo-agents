@@ -16,7 +16,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def provider_accounts(engine: AsyncEngine) -> list:
-    """Every live provider account, its key sealed, with its catalog provider, base URL, API format, pause and end."""
     s, p, a = tables.secrets, tables.provider_accounts, tables.accounts
     statement = (
         select(s.c.id, s.c.owner_id, s.c.profile_id, s.c.name, s.c.sealed, s.c.nonce, s.c.key_id, s.c.expires_at)
@@ -32,9 +31,6 @@ async def provider_accounts(engine: AsyncEngine) -> list:
 
 @asynccontextmanager
 async def round_lock(engine: AsyncEngine, wait: float | None = None) -> AsyncIterator[bool]:
-    """Hold ROUND_LOCK, a session advisory lock, while the block runs: True once taken, False when another process held
-    it for ``wait`` seconds (ROUND_LOCK_WAIT by default; the old and the new api of a deploy run side by side). The connection is in no
-    transaction meanwhile; the lock goes with the session if the connection breaks."""
     key = func.hashtextextended(ROUND_LOCK, 0)
     async with engine.connect() as conn:
         deadline = asyncio.get_running_loop().time() + (ROUND_LOCK_WAIT if wait is None else wait)

@@ -34,15 +34,12 @@ type Props = {
   filter: WorkFilter;
   onFilter: (filter: WorkFilter) => void;
   selected: number | null;
-  /** The address that selects a work, for its link. */
   selectHref: (id: number) => string;
   onSelect: (id: number) => void;
   names: ReadonlyMap<string, string>;
-  /** The budget of one work (`limits.trace_usd` of the spec), when it has one. */
   budget: number | null;
 };
 
-/** How long a work has run: to its last move, or on to now while it is open. */
 function Elapsed({ trace }: { trace: TraceSummary }) {
   const now = useNow(trace.status === "running" || trace.status === "needs_person");
   const duration = useWorkDuration();
@@ -63,12 +60,6 @@ function Cost({ trace, budget }: { trace: TraceSummary; budget: number | null })
   );
 }
 
-/**
- * Observe's list of the system's work, the newest first (web/DESIGN.md, Observe: work and timeline): the filters All,
- * Needs you, Running, Failed and Done with their counts, then a row per work with its status, the agent it is at, what
- * it waits for, how long it has taken, its runs, its cost against the budget of a work, and links to its work chat and
- * its trace. The work's title selects it, which shows its timeline, hand-offs and path below.
- */
 export function WorkList({ project, slug, name, traces, failed, onRetry, login, filter, onFilter, selected, selectHref, onSelect, names, budget }: Props) {
   const t = useTranslations("systems.observe.work");
   const usd = useUsd();
@@ -157,7 +148,6 @@ export function WorkList({ project, slug, name, traces, failed, onRetry, login, 
         },
       }),
     ]);
-    // titleOf and waitingText read only t and names, which the list already depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, names, selected, selectHref, onSelect, budget, project, slug]);
 
@@ -195,7 +185,6 @@ export function WorkList({ project, slug, name, traces, failed, onRetry, login, 
           titleText: titleOf(trace),
           href: selectHref(trace.id) as never,
           status: <WorkStatusPill status={trace.status} />,
-          // Only what there is: the agent it is at and what it waits for drop out when none, then its runs and cost.
           meta: [
             trace.agent ? t("mobileAt", { agent: agentName(trace.agent, names) }) : null,
             trace.waiting ? t("mobileWaits", { waiting: waitingText(trace.waiting) ?? "" }) : null,

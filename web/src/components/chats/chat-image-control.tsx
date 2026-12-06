@@ -20,18 +20,10 @@ import { useChatFailure } from "./hooks";
 // The confirmation loads when Remove image is first chosen: the chat's head carries only its menu.
 const ConfirmAction = dynamic(() => import("@/components/feedback/confirm-action").then((module) => module.ConfirmAction), { ssr: false });
 
-/** A problem of the image picked, said before anything is sent, in the shape of a refusal. */
 function pickProblem(text: string): WriteFailure {
   return { text, detail: null, requestId: null, status: 0 };
 }
 
-/**
- * A group chat's face in its head, as a button any member presses to change it (web/DESIGN.md, Chats): a menu with
- * Upload image or Change image (a PNG, JPEG or WebP image of at most 512 KiB, which the menu says) and, once there is
- * one, Remove image after a confirmation. A file of another type or over the size is refused before it is sent;
- * `onProblem` says that, or the hub's refusal, under the head, and clears it on the next try. A change made is a toast,
- * and the chat's stream shows it to the other members.
- */
 export function ChatImageControl({ chat, me, onProblem }: { chat: Chat; me: string | null; onProblem: (problem: WriteFailure | null) => void }) {
   const t = useTranslations("chats.image");
   const queryClient = useQueryClient();

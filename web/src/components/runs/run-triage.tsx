@@ -24,11 +24,6 @@ import {
   type WorkerCandidate,
 } from "./triage-queries";
 
-/**
- * Over a failed run's trace: why it failed (the structured cause, and whether the hub only guessed it from the error),
- * the thread the hub opened for it in the triage chat, and who could run it again (docs/workers.md, Failure triage).
- * The run's owner reads the candidates (the hub answers nobody else), so another member sees the cause alone.
- */
 export function RunTriage({ run, owner }: { run: Run; owner: boolean }) {
   const t = useTranslations("runs.detail.triage");
   const ids = useId();
@@ -156,7 +151,6 @@ function CandidateGroup({ title, empty, count, children }: { title: string; empt
   );
 }
 
-/** The verdict as a word and an icon, never by colour alone. */
 function Fit({ fit, rank }: { fit: boolean; rank: number | null }) {
   const t = useTranslations("runs.detail.triage");
   return (

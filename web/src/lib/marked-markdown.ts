@@ -1,23 +1,3 @@
-/**
- * A tracked-changes Markdown of two versions of a document: the new version, with the words it added and the words it
- * removed marked in place (remark-tracked.ts), for SafeMarkdown's `tracked` mode to render as one document.
- *
- * - Lines come from the line diff (line-diff.ts). In a changed block the n-th removed line pairs with the n-th added
- *   one: when both open with the same block syntax (heading, list item, quote, indent) the rest is diffed by words
- *   (word-diff.ts) and marked word by word; otherwise, or when they share too little, the old line is marked removed
- *   and the new one added, each whole. A line left without a pair is marked whole, its block syntax kept outside the
- *   mark so a removed heading still reads as a heading.
- * - A mark never goes inside Markdown syntax: a pair whose changed words hold emphasis, code, link or table syntax, or
- *   fall inside a code span, a link's target, an autolink or an entity, is marked whole instead.
- * - A fenced code block or a table with a change inside is marked as a block: its old version whole as removed, then
- *   its new version whole as added. A table whose header and delimiter rows stay is marked row by row instead.
- * - A link reference definition stays out of the marks: a removed one is left out, an added one kept as it is.
- *
- * Both versions have any mark character, and any character reference to one (&#x2E04;, &#11780;), replaced by U+FFFD
- * first, so a document cannot forge a mark. Every step is linear or bounded in the size of the documents, which are
- * untrusted input: no regular expression here can backtrack over a long line.
- */
-
 import { type DiffLine, diffLines } from "./line-diff";
 import { ADD_CLOSE, ADD_OPEN, ANY_MARK, BLOCK_ADD, BLOCK_DEL, DEL_CLOSE, DEL_OPEN, type TrackedKind } from "./remark-tracked";
 import { type Budget, diffWords, MIN_SHARED, newBudget, sharedShare, type WordPart } from "./word-diff";
@@ -28,14 +8,12 @@ const FENCE_CLOSE = /^\s*(`{3,}|~{3,})\s*$/;
 const DELIMITER = /^\s*(?:\|\s*)?:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$/;
 const PREFIX = /^[ \t]*(?:>[ \t]?)*[ \t]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?|#{1,6}(?:[ \t]+|$))?/;
 const DEFINITION = /^\s{0,3}\[[^\]]+\]:/;
-/** A numeric character reference CommonMark decodes to a mark (U+2E00 to U+2E05); no named one decodes to a mark. */
 const MARK_REFERENCE = /&#(?:[xX]0*2[eE]0[0-5]|0*1177[6-9]|0*1178[01]);/g;
 const SYNTAX = /[*_~`[\]\\|<>]/;
 const PROTECTED = [/\]\([^)]*\)?/g, /\]\[[^\]]*\]?/g, /<[^>\s]*>?/g, /(?:https?:\/\/|www\.)\S+/g, /&#?\w+;/g];
 
 type Region = { kind: "fence" | "table"; start: number; end: number };
 
-/** The fenced code blocks and tables of a version, as [start, end) line ranges, and the region of each line. */
 function regions(lines: readonly string[]): { list: Region[]; at: Int32Array } {
   const list: Region[] = [];
   const at = new Int32Array(lines.length).fill(-1);
@@ -82,14 +60,12 @@ function splitPrefix(line: string): [string, string] {
   return [prefix, line.slice(prefix.length)];
 }
 
-/** A line marked whole, its block syntax outside the mark; null for a removed definition, which is left out. */
 function wholeLine(line: string, kind: TrackedKind): string | null {
   if (DEFINITION.test(line)) return kind === "add" ? line : null;
   const [prefix, content] = splitPrefix(line);
   return content.trim() ? prefix + wrap(content, kind) : kind === "add" ? line : null;
 }
 
-/** A table row marked whole: each cell's text inside the mark, the pipes outside. */
 function wholeRow(line: string, kind: TrackedKind): string {
   let out = "";
   let cell = "";
@@ -110,10 +86,6 @@ function wholeRow(line: string, kind: TrackedKind): string {
   return out + (wrap(cell, kind) || cell);
 }
 
-/**
- * The code spans of a line, as CommonMark finds them: a run of backticks opens one that the next run of the same length
- * closes; a run no later run closes is text. One pass over the runs, so a line of backticks stays linear.
- */
 function codeSpans(text: string, found: [number, number][]): void {
   const runs: [number, number][] = [];
   for (let i = 0; i < text.length; ) {
@@ -125,7 +97,6 @@ function codeSpans(text: string, found: [number, number][]): void {
     while (i < text.length && text[i] === "`") i++;
     runs.push([start, i - start]);
   }
-  // For each run, the index of the next run of the same length.
   const next = new Int32Array(runs.length).fill(-1);
   const lastOf = new Map<number, number>();
   for (let r = runs.length - 1; r >= 0; r--) {
@@ -147,7 +118,6 @@ function ranges(text: string): [number, number][] {
   return found;
 }
 
-/** Whether a mark among the parts would land inside Markdown syntax. */
 function touchesSyntax(before: string, after: string, parts: readonly WordPart[]): boolean {
   const old = ranges(before);
   const now = ranges(after);
@@ -165,7 +135,6 @@ function touchesSyntax(before: string, after: string, parts: readonly WordPart[]
   return false;
 }
 
-/** A removed line and the added line it pairs with, as the lines that show both. */
 function pairLines(before: string, after: string, budget: Budget): string[] {
   if (DEFINITION.test(before) || DEFINITION.test(after)) return [after];
   const [oldPrefix, oldContent] = splitPrefix(before);
@@ -192,7 +161,6 @@ export function markedMarkdown(before: string, after: string, budget: Budget = n
   const oldRegions = regions(oldLines);
   const newRegions = regions(newLines);
 
-  // Regions of both versions in one numbering, joined in groups through the lines they keep.
   const shift = oldRegions.list.length;
   // Union-find by size with path halving, iterative: thousands of chained regions neither recurse nor go quadratic.
   const parent = Int32Array.from({ length: shift + newRegions.list.length }, (_, index) => index);
@@ -228,7 +196,6 @@ export function markedMarkdown(before: string, after: string, budget: Budget = n
   }
   const touchedGroups = new Set([...touched].map(find));
 
-  // A group of one table on each side whose header and delimiter rows stay is marked row by row.
   const sameAt = new Map<number, number>();
   for (const line of lines) if (line.kind === "same") sameAt.set((line.oldNo ?? 0) - 1, (line.newNo ?? 0) - 1);
   const members = new Map<number, number[]>();
@@ -282,7 +249,6 @@ export function markedMarkdown(before: string, after: string, budget: Budget = n
     }
   };
 
-  // Changed lines outside any marked region, waiting for the end of their block to be paired.
   let dels: string[] = [];
   let adds: string[] = [];
   const flush = () => {
@@ -317,7 +283,6 @@ export function markedMarkdown(before: string, after: string, budget: Budget = n
       flush();
       if (oldMode === "blocks") emitBlocks(find(a));
       if (newMode === "blocks") emitBlocks(find(b + shift));
-      // A kept line outside the new version's marked blocks still shows.
       if (line.kind === "same" && newMode !== "blocks") out.push(line.text);
       else if (line.kind === "add" && newMode !== "blocks") adds.push(line.text);
       continue;

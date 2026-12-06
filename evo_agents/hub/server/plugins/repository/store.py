@@ -60,8 +60,6 @@ def newest_first(rows: list) -> list:
 
 
 async def store_rows(conn: AsyncConnection) -> tuple[list, dict[int, list]]:
-    """The plugins of the store, by name, with no feature of the hub (``plugins.builtin``) among them, and plugin id ->
-    its version rows, newest first."""
     rows = (await conn.execute(plugins_query().where(tables.plugins.c.builtin.is_(False)))).all()
     by_plugin: dict[int, list] = {}
     for version in (await conn.execute(versions_query())).all():
@@ -70,9 +68,6 @@ async def store_rows(conn: AsyncConnection) -> tuple[list, dict[int, list]]:
 
 
 async def find(conn: AsyncConnection, name: str, *, lock: bool = False, builtin: bool = False):
-    """The row of plugin ``name`` from the plugins query; None when the hub has no such plugin, or when ``name`` is a
-    feature of the hub (``plugins.builtin``) and ``builtin`` is False: the store shows, installs and removes none of
-    them."""
     query = plugins_query().where(tables.plugins.c.name == name)
     if not builtin:
         query = query.where(tables.plugins.c.builtin.is_(False))
@@ -82,25 +77,21 @@ async def find(conn: AsyncConnection, name: str, *, lock: bool = False, builtin:
 
 
 async def version_rows(conn: AsyncConnection, plugin_id: int) -> list:
-    """Every version of the plugin, newest first."""
     query = versions_query().where(tables.plugin_versions.c.plugin_id == plugin_id)
     return newest_first((await conn.execute(query)).all())  # pyright: ignore[reportArgumentType]
 
 
 async def installed_version_row(conn: AsyncConnection, row):
-    """The version row of the installed version of plugin ``row``."""
     return next(v for v in await version_rows(conn, row.id) if v.version == row.installed_version)
 
 
 async def committed_size(conn: AsyncConnection, sha256: str) -> int | None:
-    """The size of the bundle ``sha256`` the hub itself holds, committed; None when it holds none."""
     blobs = tables.blobs
     held = select(blobs.c.size).where(blobs.c.project_id.is_(None), blobs.c.sha256 == sha256)
     return (await conn.execute(held)).scalar_one_or_none()
 
 
 async def add_plugin(conn: AsyncConnection, name: str, publisher: str, **values) -> None:
-    """The row of plugin ``name`` of ``publisher``, unless the store has one."""
     await conn.execute(
         pg_insert(tables.plugins).values(name=name, publisher=publisher, **values).on_conflict_do_nothing()
     )
@@ -111,14 +102,12 @@ async def add_version(conn: AsyncConnection, values: dict) -> None:
 
 
 async def set_installed(conn: AsyncConnection, plugin_id: int, version: str, user_id: int | None) -> None:
-    """Install ``version`` of plugin ``plugin_id``, turned on."""
     plugins = tables.plugins
     on = {"installed_version": version, "installed_by": user_id, "installed_at": func.now()}
     await conn.execute(update(plugins).where(plugins.c.id == plugin_id).values({**on, **TURNED_ON}))
 
 
 async def set_removed(conn: AsyncConnection, plugin_id: int) -> None:
-    """Clear the installed version of plugin ``plugin_id``."""
     plugins = tables.plugins
     await conn.execute(update(plugins).where(plugins.c.id == plugin_id).values({**CLEARED, **TURNED_ON}))
 
@@ -133,8 +122,6 @@ async def set_disabled(conn: AsyncConnection, plugin_id: int, reason: str) -> No
 
 
 async def installed_rows(conn: AsyncConnection) -> list:
-    """The plugins installed and turned on with the manifest of the installed version, locked; none of the image's,
-    which run on their release."""
     p, v = tables.plugins, tables.plugin_versions
     query = (
         select(p.c.id, p.c.name, p.c.installed_version, v.c.manifest)
@@ -146,11 +133,7 @@ async def installed_rows(conn: AsyncConnection) -> list:
     return (await conn.execute(query)).all()  # pyright: ignore[reportReturnType]
 
 
-# The core plugins of the image
-
-
 async def missing_tables(conn: AsyncConnection, names) -> list[str]:
-    """The tables of ``names`` the hub's schema lacks."""
     found = []
     for name in names:
         if (await conn.execute(select(func.to_regclass(literal(f"public.{name}", Text))))).scalar() is None:
@@ -164,7 +147,6 @@ async def set_builtin(conn: AsyncConnection, name: str, builtin: bool) -> None:
 
 
 async def put_image_version(conn: AsyncConnection, values: dict) -> None:
-    """Write the version row of a core plugin of the image, or update the one of its version."""
     versions = tables.plugin_versions
     changed = {key: values[key] for key in ("sha256", "size", "r2_key", "manifest", "signed_by")}
     upsert = pg_insert(versions).values(values)
@@ -174,7 +156,6 @@ async def put_image_version(conn: AsyncConnection, values: dict) -> None:
 
 
 async def left_image_rows(conn: AsyncConnection, kept: set[str]) -> list:
-    """The installed core plugins of the image whose names are not in ``kept``, locked."""
     p, v = tables.plugins, tables.plugin_versions
     left = (
         select(p.c.id, p.c.name, p.c.installed_version, v.c.manifest)

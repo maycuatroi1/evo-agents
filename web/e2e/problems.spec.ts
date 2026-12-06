@@ -10,20 +10,12 @@ import { enablePlugin } from "./support/plugins";
 import { INTAKE_CANDIDATE, PROBLEM, problemsPath, proposeByIntake, putProblemByApi, seedProblems } from "./support/problems";
 import { toast } from "./support/toast";
 
-/**
- * The Problems pages of a project (plan problem-oriented-hub, criterion a7), against the real API: the list by status
- * and rank; a problem's page with what hurts, its metric from its key's signals, the goals, claims by canvas, plans and
- * Loop chains that go from it, and its history; a writer adds, edits, closes and reopens a problem; the plans list, a
- * plan's page, a goal's page, a claim's page and a chain show the problem as a chip that opens it. A reader reads and
- * writes nothing. axe checks the pages in light and dark.
- */
 test.skip(isDeployed, "seeds the problems through the local stack");
 
 function main(page: Page) {
   return page.locator("#main");
 }
 
-/** axe on what the page shows, in the light theme and then in the dark one. */
 async function bothThemes(page: Page, label: string) {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
@@ -48,7 +40,6 @@ test("a writer adds a problem, edits it, closes it as dropped and reopens it", a
   await expect(table).toContainText("checkout.conversion, mean over 30 days, for tenant lumen-shops");
   await bothThemes(page, "the problems list");
 
-  // A new problem: the form says what it lacks, then the problem takes the next code and its page opens.
   await main(page).getByTestId("problems-new").click();
   const dialog = page.getByTestId("problem-new-dialog");
   await expect(dialog.getByRole("heading", { name: "New problem" })).toBeVisible();
@@ -74,7 +65,6 @@ test("a writer adds a problem, edits it, closes it as dropped and reopens it", a
   await expect(main(page).getByTestId("problem-owner")).toHaveText(me.login);
   await expect(main(page).getByTestId("problem-rank")).toHaveText("2");
 
-  // An edit is the next revision; the history says what it changed.
   await main(page).getByTestId("problem-edit").click();
   const edit = page.getByTestId("problem-edit-dialog");
   await edit.getByTestId("problem-workaround-input").fill("They copy last week's order and fix it by phone");
@@ -86,7 +76,6 @@ test("a writer adds a problem, edits it, closes it as dropped and reopens it", a
   await expect(history.getByTestId("problem-revision-row")).toHaveCount(2);
   await expect(history.getByTestId("problem-revision-row").first()).toContainText("changed how they cope");
 
-  // Closed as dropped, with why; then reopened.
   await main(page).getByTestId("problem-close").click();
   const close = page.getByTestId("problem-close-dialog");
   await close.getByTestId("problem-close-dropped").click();
@@ -107,7 +96,6 @@ test("a writer adds a problem, edits it, closes it as dropped and reopens it", a
   await expect(main(page).getByTestId("problem-closed")).toHaveCount(0);
   await expect(history.getByTestId("problem-revision-row")).toHaveCount(4);
 
-  // The list, filtered by status.
   await main(page).getByTestId("problem-back").click();
   await expect(page).toHaveURL(new RegExp(`${problemsPath(project)}$`));
   await expect(main(page).getByTestId("problems-table").locator("tbody tr")).toHaveCount(2);
@@ -144,14 +132,11 @@ test("a problem's page shows its metric, goals, claims by canvas, plans and Loop
   await expect(discover.getByTestId("item-kind-icon")).toHaveAttribute("data-kind", "discover");
   await bothThemes(page, "a problem's page");
 
-  // The chain of a work item starts from the problem.
   await open(page, itemPath(project, seeded.items.build));
   const stage = main(page).getByTestId("chain-rail").locator('[data-stage="problem"]');
   await expect(stage).toHaveAttribute("data-reached", "true");
   await expect(stage.getByTestId("chain-problem")).toHaveText("P-1");
 
-  // The chips of the plans list, a plan, a goal and a claim each open the problem. The released plan has its one
-  // step done, so its second put closed it: it lists under Completed.
   await open(page, `/p/${project}/plans?view=completed`);
   const row = main(page).getByTestId("plans-list").locator(`[data-plan-id="${RELEASED_PLAN}"]`);
   await expect(row.getByTestId("problem-chip")).toHaveAccessibleName(`Problem P-1: ${PROBLEM.statement}`);

@@ -1,17 +1,3 @@
-"""The cluster map routes of the knowledge graph (``evo_agents.hub.server.kg.routes.map``) and ``evo-agents hub kg clusters``.
-
-Checked here: the map lists the level-1 clusters a member can see with sizes and kinds counted over their visible
-members, links between listed clusters only, and the members with their edges as indexes; a member whose grant stops
-at internal never receives the customer contract, its id, a word of its name in a label, or a count that includes it,
-from the map, a cluster or the whole graph; a cluster with no visible member answers 404 like one that does not exist;
-one cluster lists its subclusters, members and neighbours; the whole graph is every visible node and edge, compact,
-capped by ``limit``; a project without a build, a build without clusters and a reader who sees none get an empty map
-with a reason; the map, a cluster and the whole graph count a reader's view once, and never hand it to a reader who
-sees differently; the command line prints the hub's answer.
-
-One hub serves every test of the module (they only read), built as in ``tests.hub.test_kg_api``.
-"""
-
 from __future__ import annotations
 
 import json
@@ -38,9 +24,9 @@ from tests.hub.s3 import fake_s3
 from tests.hub.test_kg import InProcessHub, make_config, run_jobs
 
 PROJECT = "kgmap"
-EMPTY = "kgmap-empty"  # registered, never pushed: no graph
+EMPTY = "kgmap-empty"
 MEMBERS = {
-    "wendy": ("writer", "customer"),  # pushed the fixture
+    "wendy": ("writer", "customer"),
     "ivan": ("reader", "internal"),
     "pat": ("reader", "public"),
 }
@@ -51,8 +37,6 @@ pytestmark = pytest.mark.skipif(not kg_clusters.available(), reason=f"clusters n
 @pytest.fixture(scope="module")
 def hub(hub_template, tmp_path_factory):
     base = tmp_path_factory.mktemp("kg-map")
-    # a copy of the migrated template: xdist spreads the module over its workers, and each one migrating an empty
-    # database in one transaction at once runs the server out of locks
     db = pg.clone_database(hub_template)
     try:
         with fake_s3() as s3:
@@ -99,7 +83,6 @@ def cluster_map(hub, member: str) -> dict:
 
 
 def check_map(found: dict) -> None:
-    """Sizes and kinds are counts of the listed members; links and edges join listed clusters and members."""
     ids = {c["id"] for c in found["clusters"]}
     by_cluster: dict[str, list[dict]] = {}
     for node in found["nodes"]:
@@ -141,7 +124,7 @@ def test_an_internal_reader_never_sees_the_customer_contract_in_the_map(hub):
     hidden = contract_cluster(wendy)
     sizes = {c["id"]: c["size"] for c in ivan["clusters"]}
     seen = sum(1 for n in wendy["nodes"] if n["cluster"] == hidden and n["id"] in ivan_ids)
-    assert sizes.get(hidden, 0) == seen  # the contract is not counted
+    assert sizes.get(hidden, 0) == seen
 
     pat = cluster_map(hub, "pat")
     assert {n["id"] for n in pat["nodes"]} <= ivan_ids
@@ -179,7 +162,7 @@ def test_one_cluster_lists_its_members_subclusters_and_neighbours(hub):
 def test_a_cluster_shows_an_internal_reader_only_what_they_may_read(hub):
     cid = contract_cluster(cluster_map(hub, "wendy"))
     response = get(hub, "ivan", f"/v1/kg/{PROJECT}/cluster", id=cid)
-    if response.status_code == 404:  # the contract was its only member
+    if response.status_code == 404:
         assert cid not in response.text
     else:
         assert response.status_code == 200, response.text
@@ -227,7 +210,7 @@ def test_the_whole_graph_is_every_visible_node_and_edge(hub):
     clusters = {n["id"]: n["cluster"] for n in cluster_map(hub, "wendy")["nodes"]}
     by_id = {n["id"]: n for n in wendy["nodes"]}
     assert by_id[CONTRACT]["cluster"] == clusters[CONTRACT]
-    assert by_id[CONTRACT_SECTION]["cluster"] == clusters[CONTRACT]  # a section counts in its document's cluster
+    assert by_id[CONTRACT_SECTION]["cluster"] == clusters[CONTRACT]
 
     ivan = ok(hub, "ivan", f"/v1/kg/{PROJECT}/whole")
     ivan_ids = {n["id"] for n in ivan["nodes"]}
@@ -273,10 +256,10 @@ def test_a_view_is_counted_once_per_reader_and_never_shared_across_readers(hub, 
     cid = contract_cluster(first)
     ok(hub, "wendy", f"/v1/kg/{PROJECT}/cluster", id=cid)
     ok(hub, "wendy", f"/v1/kg/{PROJECT}/whole", limit=5)
-    assert len(counted) == 1  # the map, the map again, a cluster and the whole graph read one view
+    assert len(counted) == 1
 
     ivan = cluster_map(hub, "ivan")
-    assert len(counted) == 2  # another clearance, another view
+    assert len(counted) == 2
     assert CONTRACT not in json.dumps(ivan)
     assert cluster_map(hub, "wendy") == first and len(counted) == 2
     gzipped = hub.client.get("/v1/openapi.json", headers={"Accept-Encoding": "gzip"})
@@ -298,8 +281,8 @@ def test_the_view_cache_keeps_the_latest_views():
     a = cache.get("a", make("a"))
     assert cache.get("a", make("a")) is a and made == ["a"]
     cache.get("b", make("b"))
-    cache.get("a", make("a"))  # a is now the latest used
-    cache.get("c", make("c"))  # b goes
+    cache.get("a", make("a"))
+    cache.get("c", make("c"))
     assert cache.get("a", make("a")) is a and made == ["a", "b", "c"]
     cache.get("b", make("b"))
     assert made == ["a", "b", "c", "b"]

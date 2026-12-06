@@ -1,27 +1,4 @@
-"""Recording the outputs of runs (``evo_agents.hub.outputs``) and tying them to questions and chat messages; the routes
-are ``outputs.routes``'s, the bytes ``content``'s.
-
-A machine sends outputs in two calls, as the run's log goes (``run_events``): ``issue`` hands out the presigned PUTs
-of the blobs of kind run-output the project does not hold yet (``blob_store.service.store.issue_uploads``), ``record`` commits those
-uploads (``store.commit_uploads``) and records the outputs, those whose bytes the project held already (an item with
-no ``upload_id``) included. Both hold the run's limits against what it holds (MAX_RUN_OUTPUTS outputs and
-MAX_RUN_BYTES, a SHA-256 the run holds counting once; 413 naming the limit) and refuse an output of source tool when
-the project's switch is off (409). ``record`` writes the rows holding the run's row lock and the blob lock shared, so a
-deletion of the blob cannot slip in between finding it held and the row that refers to it (``blob_gc``): an item whose
-bytes the project no longer holds then is 409, to upload again. A file the run holds already (the same SHA-256) is the
-output it is, with the source of the two that is kept longer (``outputs.KEPT_ORDER``) and the caption and tool call
-it had, or these when it had none. Each call that adds or changes outputs writes one ``system`` event in the run's log
-naming them (``outputs``: their ids), which wakes the run's streams.
-
-An output sent ``interactive`` is an interactive answer (``outputs.check_interactive``, checked by ``OutputIn`` so that
-whatever records outputs here holds the same rule: HTML of at most ``outputs.MAX_INTERACTIVE_BYTES``, else 422); a file
-the run holds sent again marked takes the mark, and one sent again unmarked keeps it.
-
-A question carries the outputs of its run that its ``output_ids`` name (``link_decision``), and a chat message of a
-run's agent those its ``output_ids`` name (``link_message``), never one of source tool there (422). A chat run's
-outputs that it sent or left in its outputs directory go under its messages besides: under the next message it posts,
-and once it ended, under its last one (``attach_leftovers``), whose chat gets a ``message_changed`` event.
-"""
+"""Recording the outputs of runs and tying them to questions and chat messages."""
 
 from __future__ import annotations
 
@@ -58,27 +35,21 @@ NOT_HELD = (
     "project {project} does not hold the bytes of {sha256} (any more): ask for an upload of them "
     "(POST .../output-uploads) and record the output with its upload_id"
 )
-NAMES_IN_EVENT = 5  # names of the outputs a system event of the run's log shows
+NAMES_IN_EVENT = 5
 
 Reach = Callable[[AsyncConnection], Awaitable[Target]]
 
 
-# The run outputs go to
-
-
 async def target_of(conn: AsyncConnection, run_id: int, project: str) -> Target:
-    """The ``Target`` of run ``run_id`` of ``project``, whose row the caller holds locked."""
     row = await repository.run_of(conn, run_id)
     return Target(run_id, project, row.project_id, row.kind, row.state)
 
 
 async def tool_images(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether project ``project_id`` takes the images its machines take out of tools' results."""
     return await repository.tool_images(conn, project_id)
 
 
 async def usage(conn: AsyncConnection, run_id: int) -> tuple[int, int]:
-    """(outputs, bytes) run ``run_id`` holds."""
     return await repository.usage(conn, run_id)
 
 
@@ -90,8 +61,6 @@ async def _check_sources(conn: AsyncConnection, target: Target, sources: set[str
 async def _over_limits(
     request: Request, conn: AsyncConnection, target: Target, items: dict[str, int]
 ) -> JSONResponse | None:
-    """The 413 answer when the files ``items`` ({sha256: size}) would take run ``target`` past a limit; None when
-    they fit. A SHA-256 the run holds counts once."""
     held = await repository.held_hashes(conn, target.run_id, list(items))
     new = {sha: size for sha, size in items.items() if sha not in held}
     big = [sha for sha, size in new.items() if size > outputs.MAX_FILE_BYTES]
@@ -110,14 +79,9 @@ async def _over_limits(
     return error_response(request, 413, f"{message}: nothing of this request was taken", detail=detail)
 
 
-# Uploading and recording
-
-
 async def issue(
     request: Request, user: Principal, reach: Reach, items: list[OutputUploadItem]
 ) -> Uploads | JSONResponse:
-    """The presigned PUTs of the blobs of ``items`` the run's project does not hold yet, once the run reached by
-    ``reach`` takes them: within its limits, and none of source tool while the project's switch is off."""
     async with UnitOfWork(request.app.state.engine) as conn:
         target = await reach(conn)
         await _check_sources(conn, target, {item.source for item in items})
@@ -129,7 +93,6 @@ async def issue(
 
 
 def _distinct(items: list[OutputIn]) -> list[OutputIn]:
-    """``items`` without a second item of a SHA-256, the first kept; 422 for one declared with two sizes."""
     seen: dict[str, OutputIn] = {}
     for item in items:
         if seen.setdefault(item.sha256, item).size != item.size:
@@ -138,7 +101,6 @@ def _distinct(items: list[OutputIn]) -> list[OutputIn]:
 
 
 async def _declared(conn: AsyncConnection, items: list[OutputIn]) -> None:
-    """422 unless each item with an upload names the upload of its own bytes: its SHA-256, size and kind."""
     named = {str(item.upload_id): item for item in items if item.upload_id is not None}
     if not named:
         return
@@ -150,7 +112,6 @@ async def _declared(conn: AsyncConnection, items: list[OutputIn]) -> None:
 
 
 async def _commit(request: Request, user: Principal, project: str, items: list[OutputIn]) -> JSONResponse | None:
-    """Commit the uploads of ``items``; the 422 answer when one does not match what was declared."""
     upload_ids = sorted({str(item.upload_id) for item in items if item.upload_id is not None})
     if not upload_ids:
         return None
@@ -166,7 +127,6 @@ async def _commit(request: Request, user: Principal, project: str, items: list[O
 
 
 async def _held(conn: AsyncConnection, target: Target, items: list[OutputIn]) -> None:
-    """409 unless the run's project holds the bytes of every item, with its size. Holding the blob lock shared."""
     held = await repository.project_blobs(conn, target.project_id, [item.sha256 for item in items])
     for item in items:
         if held.get(item.sha256) != item.size:
@@ -174,7 +134,6 @@ async def _held(conn: AsyncConnection, target: Target, items: list[OutputIn]) ->
 
 
 def _merged(row, item: OutputIn) -> dict:
-    """What of output ``row`` changes when ``item`` is the same file sent again."""
     changed = {}
     if outputs.KEPT_ORDER[item.source] > outputs.KEPT_ORDER[row.source]:
         changed["source"] = item.source
@@ -182,13 +141,12 @@ def _merged(row, item: OutputIn) -> dict:
         changed["caption"] = item.caption
     if row.tool_call_id is None and item.tool_call_id is not None:
         changed["tool_call_id"] = item.tool_call_id
-    if item.interactive and not row.interactive:  # checked against the item, whose bytes are the row's
+    if item.interactive and not row.interactive:
         changed["interactive"] = True
     return changed
 
 
 async def _write(conn: AsyncConnection, target: Target, items: list[OutputIn]) -> tuple[list[int], list[int]]:
-    """(the ids of the outputs of ``items`` in their order, the ids added or changed) after writing them."""
     held = await repository.held_outputs(conn, target.run_id, [item.sha256 for item in items])
     ids, touched = [], []
     for item in items:
@@ -218,11 +176,10 @@ async def _note(conn: AsyncConnection, target: Target, items: list[OutputIn], id
 
 
 async def record(request: Request, user: Principal, reach: Reach, batch: OutputBatch) -> RecordedOutputs | JSONResponse:
-    """Commit the uploads of ``batch`` and record its outputs on the run ``reach`` reaches (see the module)."""
     items = _distinct(batch.outputs)
     sizes = {item.sha256: item.size for item in items}
     engine = request.app.state.engine
-    async with UnitOfWork(engine) as conn:  # the refusals before any upload is read
+    async with UnitOfWork(engine) as conn:
         target = await reach(conn)
         await _check_sources(conn, target, {item.source for item in items})
         refusal = await _over_limits(request, conn, target, sizes)
@@ -253,9 +210,6 @@ async def record(request: Request, user: Principal, reach: Reach, batch: OutputB
 
 
 async def record_held(conn: AsyncConnection, store, target: Target, user_id: int, item: OutputIn, data: bytes) -> int:
-    """Record ``item``, whose bytes ``data`` the caller put in ``store`` already, as an output of run ``target`` (its
-    row locked), held by its project as ``record`` holds an upload: the hub runtime's interactive answer
-    (``hub_runtime.tools``), which no worker uploads. ValueError when the run's limits refuse it; the output's id."""
     await blob_gc.lock_shared(conn)
     if await blob_gc.revive(conn, [item.sha256]):
         await asyncio.to_thread(put_bytes, store, item.sha256, data, replace=True)
@@ -277,12 +231,7 @@ async def record_held(conn: AsyncConnection, store, target: Target, user_id: int
     return ids[0]
 
 
-# Questions and chat messages
-
-
 async def _of_run(conn: AsyncConnection, run_id: int, output_ids: list[int], *, chat: bool = False) -> list[int]:
-    """``output_ids`` without repeats, when each is an output of run ``run_id`` (and, for a chat message, of no
-    source tool); 422 otherwise."""
     wanted = list(dict.fromkeys(output_ids))
     if not wanted:
         return []
@@ -297,21 +246,16 @@ async def _of_run(conn: AsyncConnection, run_id: int, output_ids: list[int], *, 
 
 
 async def link_outputs(conn: AsyncConnection, message_id: int, output_ids: list[int]) -> None:
-    """Have message ``message_id`` carry outputs ``output_ids`` too, as a forward of a message that carries them."""
     await repository.link(conn, "chat_message_id", message_id, output_ids)
 
 
 async def link_decision(conn: AsyncConnection, run_id: int, decision_id: int, output_ids: list[int]) -> None:
-    """Have decision ``decision_id`` of run ``run_id`` carry its outputs ``output_ids``; 422 for one of another run.
-    They go with the question, out of the run's notice of files no channel has tried yet."""
     wanted = await _of_run(conn, run_id, output_ids)
     await repository.link(conn, "decision_id", decision_id, wanted)
     await notices.withdraw(conn, run_id, wanted)
 
 
 async def link_message(conn: AsyncConnection, run_id: int, message_id: int, output_ids: list[int]) -> None:
-    """Have chat message ``message_id``, which run ``run_id``'s agent wrote, carry its outputs ``output_ids`` (422 for
-    one of another run, or of source tool) and, for a chat run, its outputs that no message carries yet."""
     wanted = await _of_run(conn, run_id, output_ids, chat=True)
     if await repository.run_kind(conn, run_id) == "chat":
         wanted += [output_id for output_id in await repository.pending(conn, run_id) if output_id not in wanted]
@@ -319,8 +263,6 @@ async def link_message(conn: AsyncConnection, run_id: int, message_id: int, outp
 
 
 async def attach_leftovers(conn: AsyncConnection, run_id: int) -> None:
-    """Put the outputs of chat run ``run_id`` that no message carries yet under its last message in its chat, and
-    tell the chat's streams the message changed; nothing when it wrote no message there."""
     left = await repository.pending(conn, run_id)
     if not left:
         return

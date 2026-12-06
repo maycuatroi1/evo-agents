@@ -24,11 +24,6 @@ const TONE = {
   review: "border-review/30 bg-review-soft",
 } as const;
 
-/**
- * The plan handed to a system, on the plan's page: "Running in system X", the state of the trace's active run, the
- * steps done of the total, and a link to the trace in the system's Observe. The trace comes from ready-steps, which
- * the page polls while it is active.
- */
 export function PlanTraceBanner({ project, trace, steps }: { project: string; trace: PlanTrace; steps: readonly PlanStep[] }) {
   const t = useTranslations("runs.planRun.trace");
   const tBanner = useTranslations("runs.planRun.banner");

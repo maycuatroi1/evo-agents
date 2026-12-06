@@ -16,7 +16,7 @@ from evo_agents.plugins.names import CONTRIBUTION
 
 POINT = "agent_packs"
 NOTHING = "nothing changed"
-IMAGE_KEY = "image:"  # plugin_versions.r2_key of a core plugin of the hub's image: image:<entry point>
+IMAGE_KEY = "image:"
 
 
 class AgentPackPin(StrictModel):
@@ -48,7 +48,6 @@ class PinnedPack(BaseModel):
 
 
 def pinned_view(packs: list | None) -> list[PinnedPack]:
-    """The packs of a profile (as it stores them) as its view shows them."""
     return [PinnedPack(pack=pack_name(item["plugin"], item["name"]), **item) for item in packs or ()]
 
 

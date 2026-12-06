@@ -1,28 +1,4 @@
-"""``evo-agents worker curator answer|merge``: what the agent of a proposal's thread does on its own for the owner
-(``evo_agents.hub.server.curator.service.threads``; the skill answering-curator-proposals of the evo-hub plugin says how
-it decides).
-
-- ``answer PROPOSAL accept|reject|defer --note TEXT [--days N]``: answer the proposal of the thread for the owner, an
-  admin of the project, as their answer on the web does: accepting one of a tier the charter plans makes the Curator's
-  plan. ``--days`` goes with defer (7 by default).
-- ``merge CHANGE``: merge, for the owner, the pull request of a change of the thread's proposal that the hub left open,
-  at the head its Judge passed, once the agent has read its diff there. The hub merges it only when the Judge passed
-  it, its head did not move, every sign of its files is one of a protected path, it is open into the default branch
-  and mergeable, K5 lets it and the night shift is not paused.
-
-- ``drop --reason TEXT [--note TEXT]``: inside the Builder of a Curator's change (a plan run of the Curator's plan),
-  close that change before its pull request opens, for the member who dispatched the run, an admin of the project:
-  the way to end a change its measurements or its owner's decision say not to land, instead of a commit that reverts
-  it. The reason, one line, becomes the change's; the note (``-`` reads stdin), what the run measured, is kept whole
-  in the ledger line of the drop (POST /v1/worker/runs/{id}/curator/drop, ``changes.routes.drop_change``).
-
-It reads the run from EVO_RUN_ID like ``worker chat``; ``answer`` and ``merge`` are ``ChatCommand``s, for a chat run
-only, ``drop`` for a plan run only. The hub refuses what is outside the frame (another proposal than the thread's, an owner
-who is no admin, a proposal answered already, a change the merge does not allow, a plan run of no Curator's plan, a
-change with a pull request already), with the reason, and the command prints it on stderr and exits 1. A success is
-one line; for ``answer`` and ``merge`` the hub posts the ``Decision:`` line in the thread. TEXT ``-`` reads stdin. No
-``--json``: this module may not import the hub's contract.
-"""
+"""``evo-agents worker curator answer|merge``: what the agent of a proposal's thread does on its own for the owner."""
 
 from __future__ import annotations
 
@@ -33,7 +9,7 @@ from evo_agents.worker.cli.base import EXIT_FAILED, AgentCommand, AgentRunContex
 from evo_agents.worker.home import WorkerStateError
 from evo_agents.worker.runner import traits as run_kinds
 
-ACTIONS = ("accept", "reject", "defer")  # review.ANSWERS, which the hub checks
+ACTIONS = ("accept", "reject", "defer")
 
 
 def _text(value: str) -> str:
@@ -85,7 +61,7 @@ class CuratorMerge(ChatCommand):
 class CuratorDrop(AgentCommand):
     name = "drop"
     words = "curator drop"
-    kinds = None  # any run of this worker; one of another kind than plan is refused below, in its own words
+    kinds = None
     help = "inside the Builder of a Curator's change: close the change before its pull request opens, saying why"
     arguments = (
         Arg("--reason", required=True, metavar="TEXT", help="why the change is dropped, in one line"),
@@ -110,7 +86,7 @@ class CuratorDrop(AgentCommand):
         return Result(change, Text(f"Change #{change['id']} is {change['state']}: {change['reason']}"))
 
     def failed(self, exc: Exception) -> int | None:
-        return failure(exc, "chat", hub_failed=EXIT_FAILED)  # as the other commands of a run's agent in chats
+        return failure(exc, "chat", hub_failed=EXIT_FAILED)
 
 
 CURATOR = Group(

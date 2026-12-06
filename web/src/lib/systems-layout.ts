@@ -2,15 +2,9 @@ import dagre from "@dagrejs/dagre";
 
 import type { NodeKind, Position, Spec, SpecNode } from "./systems";
 
-/**
- * The slot every node is laid out in. A spec keeps a node's position as the top-left corner of its slot, and the
- * canvas draws the node's shape in the middle of it, so a spec saved when every node was a 220 x 76 box keeps its
- * places now that each kind has a shape of its own.
- */
 export const SLOT_WIDTH = 220;
 export const SLOT_HEIGHT = 76;
 
-/** The size the canvas draws each kind at: agents round with their avatar, a graph a tile, the entry a pill. */
 export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
   entry: { width: 176, height: 48 },
   agent: { width: 60, height: 60 },
@@ -19,28 +13,22 @@ export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
   curator: { width: 52, height: 52 },
 };
 
-/** The kinds drawn as a circle: a line ends on the circle rather than on a box. */
 export const ROUND_KINDS: ReadonlySet<NodeKind> = new Set<NodeKind>(["agent", "orchestrator"]);
 
-/** Where the canvas draws a node of `kind` whose slot starts at `slot`. */
 export function drawnAt(kind: NodeKind, slot: Position): Position {
   const size = NODE_SIZE[kind];
   return { x: slot.x + (SLOT_WIDTH - size.width) / 2, y: slot.y + (SLOT_HEIGHT - size.height) / 2 };
 }
 
-/** The slot of a node of `kind` the canvas draws at `drawn`: the inverse of `drawnAt`. */
 export function slotOf(kind: NodeKind, drawn: Position): Position {
   const size = NODE_SIZE[kind];
   return { x: drawn.x - (SLOT_WIDTH - size.width) / 2, y: drawn.y - (SLOT_HEIGHT - size.height) / 2 };
 }
 
-/** Between the slots of two ranks of the flow, and between two slots sharing a rank (an agent's name hangs below). */
 const RANK_GAP = 110;
 const ROW_GAP = 84;
-/** From the centre of the flow's top row to the centre of the band above it, and from its bottom row to the band below. */
 const ABOVE = 170;
 const BELOW = 190;
-/** The least distance between the centres of two slots in a band. */
 const BAND_STEP = SLOT_WIDTH + 40;
 
 type Centre = { x: number; y: number };
@@ -49,10 +37,6 @@ function mean(values: readonly number[]): number | null {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
-/**
- * The x of each node of a band, in its order of wish: at least BAND_STEP apart, and as a group centred where the
- * wishes are, so a lone node stands right where it wishes.
- */
 function spread(wishes: readonly { id: string; x: number }[]): Map<string, number> {
   const sorted = [...wishes].sort((a, b) => a.x - b.x);
   const xs: number[] = [];
@@ -61,13 +45,6 @@ function spread(wishes: readonly { id: string; x: number }[]): Map<string, numbe
   return new Map(sorted.map((wish, index) => [wish.id, xs[index] + shift]));
 }
 
-/**
- * Auto layout of a system in three bands. The flow (the entry and the agents, joined by Talks to) runs left to right
- * in the middle, ranked by dagre; the orchestrator stands above the agents it directs and the Curator above the start
- * of the flow; each knowledge graph sits below the agents that read it. Lines that are not the flow then run up or
- * down to their band instead of looping back across it. Positions are the slots' top-left corners, rounded to whole
- * pixels as the spec keeps them.
- */
 export function autoLayout(spec: Spec): Map<string, Position> {
   const flow = spec.nodes.filter((node) => node.kind === "entry" || node.kind === "agent");
   const graph = new dagre.graphlib.Graph({ multigraph: true });
@@ -94,7 +71,6 @@ export function autoLayout(spec: Spec): Map<string, Position> {
   const end = flowXs.length ? Math.max(...flowXs) : 0;
   const xOf = (ids: readonly string[]) => mean(ids.flatMap((id) => (centres.has(id) ? [centres.get(id)!.x] : [])));
 
-  /** The agents an orchestrator directs: those it orchestrates and those that escalate to it. */
   const directedBy = (node: SpecNode) =>
     spec.edges.flatMap((edge) =>
       edge.kind === "orchestrates" && edge.from === node.id ? [edge.to] : edge.kind === "escalates" && edge.to === node.id ? [edge.from] : [],
@@ -126,12 +102,10 @@ export function autoLayout(spec: Spec): Map<string, Position> {
   return placed;
 }
 
-/** The room a node's words take beyond its slot: a name over the orchestrator, under an agent, beside the Curator. */
 const WORDS_ABOVE = 40;
 const WORDS_BELOW = 56;
 const WORDS_BESIDE = 120;
 
-/** The box `spec`'s nodes take on the canvas, their words included, to fit the view to before React Flow has drawn them. */
 export function boundsOf(spec: Spec): { x: number; y: number; width: number; height: number } {
   if (!spec.nodes.length) return { x: 0, y: 0, width: SLOT_WIDTH, height: SLOT_HEIGHT };
   const left = Math.min(...spec.nodes.map((node) => node.position.x));
@@ -141,7 +115,6 @@ export function boundsOf(spec: Spec): { x: number; y: number; width: number; hei
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-/** `spec` with every node at its auto-layout place. */
 export function laidOut(spec: Spec): Spec {
   const placed = autoLayout(spec);
   return { ...spec, nodes: spec.nodes.map((node) => ({ ...node, position: placed.get(node.id) ?? node.position })) };

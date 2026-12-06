@@ -1,9 +1,3 @@
-"""The helper the hub's image runs around pip for its core plugins (evo_agents.plugins.core_install): ``pinned`` and
-``extra`` keep the requirement rules of an isolated backend and refuse evo-ak, a package pinned already and one the
-image has at another version; ``index`` refuses a wrong URL without showing it; ``check`` fails, naming the entry
-point, its distribution, version and reason, when core_plugins() leaves an entry point out or two distributions declare
-one name. tests/plugins/test_core_install_image.py builds the image with them."""
-
 from __future__ import annotations
 
 import importlib
@@ -34,7 +28,6 @@ def run(*argv: str) -> tuple[int, str, str]:
 
 @pytest.fixture
 def pinned(tmp_path):
-    """Write a pinned file; its path."""
 
     def write(text: str) -> Path:
         path = tmp_path / "core-plugins.txt"
@@ -44,13 +37,10 @@ def pinned(tmp_path):
     return write
 
 
-# pinned
-
-
 def test_core_install_pinned_file_of_the_repository_is_valid():
     code, out, err = run("pinned", str(PINNED))
     assert code == 0, err
-    (line,) = out.splitlines()  # telegram and chats, of the repository evo-agents-core-plugins
+    (line,) = out.splitlines()
     assert re.fullmatch(r"evo-agents-core-plugins==\d+\.\d+\.\d+ --hash=sha256:[0-9a-f]{64}", line), line
 
 
@@ -96,9 +86,6 @@ def test_core_install_pinned_refuses_a_package_named_twice_and_a_missing_file(pi
     assert code == 1 and "Lumen_Relay is named twice" in err
     code, _, err = run("pinned", str(tmp_path / "nowhere.txt"))
     assert code == 1 and "cannot read" in err
-
-
-# extra
 
 
 def extra(monkeypatch, value: str, pinned_path: Path) -> tuple[int, str, str]:
@@ -158,21 +145,15 @@ def test_core_install_extra_leaves_out_what_the_image_has_and_refuses_another_ve
 
 
 def test_core_install_extra_takes_at_most_the_requirements_a_backend_takes(pinned):
-    # Straight to extra(), not through the variable: Windows takes no variable over 32767 characters, and so many
-    # requirements are longer.
     value = " ".join(f"p{n}==1.0 --hash=sha256:{DIGEST}" for n in range(core_install.MAX_REQUIREMENTS + 1))
     with pytest.raises(core_install.InstallError, match=f"over the {core_install.MAX_REQUIREMENTS} it takes"):
         core_install.extra(pinned(""), value, core_install.installed_versions())
 
 
-# index
-
 CREDENTIAL = "lumen-deploy-token-0123456789"
 
 
 def write_secret(path: Path, text: str) -> None:
-    """The secret as compose writes it on the hub's host: UTF-8 with its line breaks as they are, where write_text
-    on Windows would write CRLF in the locale's encoding."""
     path.write_bytes(text.encode("utf-8"))
 
 
@@ -222,21 +203,14 @@ def test_core_install_index_refuses_a_secret_that_is_not_text_without_showing_it
     assert CREDENTIAL not in err
 
 
-# check
-
-
 @pytest.fixture
 def installed(tmp_path, monkeypatch):
-    """Install fake distributions in a directory of their own, the only ones core_plugins() then sees; the names of
-    their modules are unique to the test, so no module of another test stands in for them."""
     site = tmp_path / "site"
     site.mkdir()
     suffix = os.urandom(4).hex()
     monkeypatch.syspath_prepend(str(site))
 
     def entry_points(*, group: str):
-        # importlib.metadata caches a directory's listing by its mtime, which ext4 keeps to a clock tick: a
-        # distribution written within the tick of an earlier read would not be seen.
         importlib.invalidate_caches()
         return [
             point for dist in distributions(path=[str(site)]) for point in dist.entry_points if point.group == group
@@ -268,7 +242,6 @@ def test_core_install_check_lists_the_core_plugins_that_load(installed):
 
 
 def test_core_install_check_fails_on_a_plugin_that_requires_another_api_naming_it(installed):
-    # The core plugin API is part of the hub's server, which the hub-server extra installs (fastapi with it).
     pytest.importorskip("fastapi")
     installed("lumen-relay", core_fakes.GOOD)
     module = installed("lumen-bridge", core_fakes.WRONG_API, version="2.0.1")
@@ -277,8 +250,6 @@ def test_core_install_check_fails_on_a_plugin_that_requires_another_api_naming_i
     assert "core plugin lumen-relay 1.0.0" in out
     [line, summary] = err.splitlines()
     assert line.startswith(f"entry point lumen-bridge ({module}:manifest) of lumen-bridge 2.0.1 does not load: ")
-    # Before the core plugin API (feat/core-plugin-api) the import fails, as on a hub older than the API; with it,
-    # require() raises UnsupportedApi naming both versions.
     reason = line.partition(" does not load: ")[2]
     assert "core_plugin_api" in reason or "UnsupportedApi" in reason, reason
     assert summary.startswith("1 problem(s) with the core plugins of this image")
@@ -326,10 +297,6 @@ def test_core_install_check_keeps_the_root_logger_quiet_and_restores_the_core_lo
 
 
 def test_core_install_check_in_a_process_of_its_own_exits_1_on_a_plugin_that_does_not_load(tmp_path):
-    """The build runs ``python -I -m ...``, which reads no PYTHONPATH; here the fake distributions come in through
-    PYTHONPATH, so the command runs without -I, with the entry points of this Python and the fake's. A distribution
-    of this Python that does not load on this hub's API (as evo-agents-core-plugins may lag a minor of the API) is
-    a problem of the run without the fakes too: the check then answers with the fakes as it does without them."""
     site = tmp_path / "site"
     site.mkdir()
     env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(site), str(ROOT)])}

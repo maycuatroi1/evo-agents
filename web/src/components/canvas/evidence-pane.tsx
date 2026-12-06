@@ -24,10 +24,6 @@ import { AGGREGATES, LIMITS } from "./model";
 
 const LINK = "inline-flex items-center gap-1 text-brand underline underline-offset-4 transition-colors hover:text-brand-hover";
 
-/**
- * A piece's link: for what the hub wrote, its own Signals page (`checks.link`, from the hub's public URL or a path),
- * opened here; otherwise an http(s) page out of the hub, in a new tab. Anything else is not a link.
- */
 function EvidenceLink({ url, hub }: { url: string; hub: boolean }) {
   const t = useTranslations("canvas.evidence");
   if (hub && /^(https?:\/\/[^/]+)?\/p\/[^/]+\/signals(\?|$)/i.test(url)) {
@@ -48,7 +44,6 @@ function EvidenceLink({ url, hub }: { url: string; hub: boolean }) {
   );
 }
 
-/** What a piece the hub wrote rests on: the check of the test card, its value against the threshold, and the result. */
 function Basis({ project, basis }: { project: string; basis: Record<string, unknown> }) {
   const t = useTranslations("canvas.basis");
   const tCard = useTranslations("canvas.card");
@@ -107,7 +102,6 @@ function WithdrawForm({ onWithdraw, busy, onCancel }: { onWithdraw: (reason: str
   );
 }
 
-/** Whether a piece is real evidence, in words: a shield in green, or why it is not. */
 function Realness({ evidence }: { evidence: CanvasEvidence }) {
   const t = useTranslations("canvas.evidence");
   if (evidence.real) {
@@ -188,12 +182,6 @@ function EvidenceItem({ project, slug, claim, evidence, writer }: { project: str
   );
 }
 
-/**
- * A claim's evidence, the newest first: each piece's kind, which way it points, whether it is synthetic and whether
- * it is real (and why not), what it says, who added it and when, its link, and what a piece the hub wrote rests on. A
- * writer adds a piece, confirms what an agent added, and withdraws a piece with why; pieces above what the visitor may
- * read are counted only.
- */
 export function EvidencePane({ project, slug, claim, writer }: { project: string; slug: string; claim: CanvasClaimDetail; writer: boolean }) {
   const t = useTranslations("canvas.evidence");
   const [adding, setAdding] = useState(false);

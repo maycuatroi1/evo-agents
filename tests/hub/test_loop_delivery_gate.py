@@ -1,11 +1,3 @@
-"""A build goes on to its deliver only with a plan that keeps every acceptance criterion of its use cases
-(``evo_agents.hub.server.loop.acceptance_gate``), criterion a3 of plan delivered-means-verified: the author request
-lists each criterion by id, and a plan that leaves one out of its acceptance, names one in its non-goals or asks a
-blocking open question makes the build wait for the owner of its use cases (``acceptance_gap``), who has the plan
-written again with their words or waives the criteria for this version with a reason. The pure part runs without
-Postgres; the rest needs EVO_HUB_TEST_DSN. The sample is ``tests/hub/fixtures/srs/demo-shop-srs.md`` with an
-Expectation row on UC ORD-1."""
-
 from __future__ import annotations
 
 from dataclasses import replace
@@ -87,8 +79,6 @@ if pg.DSN:
         return client.portal.call(partial(tick, client.app.state.engine, project, dispatch=None))
 
     def written(client, hub, **body) -> None:
-        """Plan PLAN, which names every use case of the build: the plan its author run, ended with none of its own,
-        would deliver."""
         step = {"id": 1, "title": "Orders", "repo": "evo-agents", "what": "Orders: UC ORD-1 and UC ORD-2."}
         given = {
             "id": PLAN,
@@ -100,7 +90,6 @@ if pg.DSN:
         assert answer.status_code == 200, answer.text
 
     def ended_author_run(client, hub, hub_db, project: int) -> tuple[int, int]:
-        """The build holding UC ORD-1, running with an author run that ended done: (build, run) ids."""
         i, r = tables.loop_items, tables.runs
         builds = sql(hub_db, select(i.c.id, i.c.detail).where(i.c.kind == "build"))
         orders = next(
@@ -123,8 +112,6 @@ if pg.DSN:
         return orders, run_id
 
     def started(client, hub, hub_db) -> tuple[int, int, int]:
-        """demo-shop approved with two criteria on UC ORD-1, goal G-1 on its confirmed backlog, the Loop on and its
-        builds made: (project, build, author run) ids."""
         text = with_expectation("The order shows in My orders", "Stock is held")
         made = client.post(f"{SRS}/import", json={"markdown": text, "slug": "demo-shop"}, headers=hub["chi"])
         assert made.status_code == 200, made.text
@@ -168,7 +155,6 @@ def test_plan_dropping_a_criterion_waits_for_the_owner(client, hub, hub_db):
     asked = run(client, texts.srs_request, project, PROJECT, item)
     assert all(ref in asked for ref in CRITERIA) and "acceptance" in asked, "the request names every criterion"
 
-    # the plan names ac1 and puts ac2 in its non-goals: the build waits for the goal's owner, no deliver
     written(client, hub, acceptance=[{"id": "a1", "what": "UC ORD-1 ac1"}], non_goals=["UC ORD-1 ac2"])
     report = ticked(client, project)
     assert report["asked"] == 1 and delivers(hub_db) == []
@@ -181,7 +167,6 @@ def test_plan_dropping_a_criterion_waits_for_the_owner(client, hub, hub_db):
     listed = client.get(f"/v1/projects/{PROJECT}/loop/items", headers=hub["chi"]).json()["items"]
     assert {e["id"]: e["reason"] for e in listed}[build_id] == "acceptance_gap", "the route shows its reason"
 
-    # a waiver needs a reason; with one, ac2 is waived for this version and the build goes on to its deliver
     assert answered(client, hub["owner"], decision_id, "waive", " ").status_code == 422
     done = answered(client, hub["owner"], decision_id, "waive", "no mail server before launch")
     assert done.status_code == 200, done.text
@@ -205,7 +190,6 @@ def test_blocking_open_question_waits_for_the_owner(client, hub, hub_db):
     d = tables.decisions
     assert "Which carrier ships the order?" in sql(hub_db, select(d.c.context).where(d.c.id == decision_id))[0][0]
 
-    # written again: the build is queued for a new author run, whose request carries the owner's words
     done = answered(client, hub["owner"], decision_id, "rewrite", "Ship with the shop's own van")
     assert done.status_code == 200, done.text
     queued = row(hub_db, build_id)

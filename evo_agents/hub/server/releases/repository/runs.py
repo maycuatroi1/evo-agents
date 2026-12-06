@@ -21,7 +21,6 @@ async def insert_release_run(
 
 
 def _release_run(run_id: int):
-    """Run ``run_id``'s row of release_runs with its cycle, schedule and project."""
     rr, c, s, p = tables.release_runs, tables.release_cycles, tables.release_schedules, tables.projects
     fixed = tables.release_runs.alias("fixed")
     return (
@@ -58,19 +57,16 @@ def _release_run(run_id: int):
 
 
 async def release_run(conn: AsyncConnection, run_id: int):
-    """Run ``run_id``'s row of release_runs with its cycle, schedule and project, or None."""
     return (await conn.execute(_release_run(run_id))).one_or_none()
 
 
 async def tagged_merge(conn: AsyncConnection, cycle_id: int, tag: str | None) -> str | None:
-    """The merge commit the hub tagged ``tag`` on in cycle ``cycle_id``, or None."""
     rr = tables.release_runs
     query = select(rr.c.merge_commit).where(rr.c.cycle_id == cycle_id, rr.c.tagged == tag)
     return (await conn.execute(query.limit(1))).scalar_one_or_none()
 
 
 async def locked_run(conn: AsyncConnection, run_id: int):
-    """Run ``run_id``'s worker, state and kind, its row locked; or None."""
     r = tables.runs
     query = select(r.c.worker_id, r.c.state, r.c.kind).where(r.c.id == run_id).with_for_update()
     return (await conn.execute(query)).one_or_none()
@@ -92,7 +88,6 @@ async def save_release_run(conn: AsyncConnection, run_id: int, **values) -> None
 
 
 async def mark_tagged(conn: AsyncConnection, run_id: int, merge: str, tag: str) -> None:
-    """Run ``run_id`` tagged ``tag`` now on ``merge``."""
     rr = tables.release_runs
     await conn.execute(
         update(rr)
@@ -102,7 +97,6 @@ async def mark_tagged(conn: AsyncConnection, run_id: int, merge: str, tag: str) 
 
 
 async def count_try(conn: AsyncConnection, run_id: int, reason: str) -> int:
-    """One more pass GitHub failed for the landing of ``run_id``, with ``reason``; the passes in a row."""
     rr = tables.release_runs
     statement = (
         update(rr)
@@ -114,14 +108,12 @@ async def count_try(conn: AsyncConnection, run_id: int, reason: str) -> int:
 
 
 async def newest_run(conn: AsyncConnection, cycle_id: int):
-    """The newest row of release_runs of cycle ``cycle_id``, or None."""
     rr = tables.release_runs
     query = select(rr).where(rr.c.cycle_id == cycle_id).order_by(rr.c.run_id.desc()).limit(1)
     return (await conn.execute(query)).one_or_none()
 
 
 async def cycle_runs(conn: AsyncConnection, cycle_id: int) -> list:
-    """The runs of cycle ``cycle_id`` with their mode, tag, state and landing, oldest first."""
     rr, r = tables.release_runs, tables.runs
     query = (
         select(rr.c.run_id, rr.c.mode, rr.c.tag, r.c.state, rr.c.tagged, rr.c.land_state)
@@ -133,7 +125,6 @@ async def cycle_runs(conn: AsyncConnection, cycle_id: int) -> list:
 
 
 def runs_of(cycle_ids: list[int]):
-    """The runs of the cycles ``cycle_ids`` with their state, cost and landing, by cycle then run."""
     rr, r = tables.release_runs, tables.runs
     landed = (rr.c.version, rr.c.branch, rr.c.decision, rr.c.pull_url, rr.c.merge_commit, rr.c.tagged, rr.c.tagged_at)
     return (
@@ -165,7 +156,6 @@ async def runs_of_cycles(conn: AsyncConnection, cycle_ids: list[int]) -> list:
 
 
 async def busy_or_fixing(conn: AsyncConnection, cycle_id: int, tag: str) -> tuple[bool, bool]:
-    """(whether a run of cycle ``cycle_id`` is active, whether a fix run of ``tag`` was queued in it)."""
     rr, r = tables.release_runs, tables.runs
     active = exists().where(rr.c.cycle_id == cycle_id, r.c.id == rr.c.run_id, r.c.state.in_(RUN_ACTIVE))
     asked = exists().where(rr.c.cycle_id == cycle_id, rr.c.mode == "fix", rr.c.tag == tag)
@@ -174,7 +164,6 @@ async def busy_or_fixing(conn: AsyncConnection, cycle_id: int, tag: str) -> tupl
 
 
 async def queued_release_runs(conn: AsyncConnection, project_id: int) -> list[int]:
-    """The release runs of the project still queued, locked, skipping those another pass holds."""
     r = tables.runs
     query = (
         select(r.c.id)
@@ -185,11 +174,7 @@ async def queued_release_runs(conn: AsyncConnection, project_id: int) -> list[in
     return list((await conn.execute(query)).scalars().all())
 
 
-# Landing
-
-
 def landing_rows(*where):
-    """The release runs with their branch, done, that ``where`` keeps, with their cycle, schedule, project and repo."""
     rr, r, c, s, p, pr, u = (
         tables.release_runs,
         tables.runs,
@@ -245,8 +230,6 @@ def landing_rows(*where):
 
 
 def fixed_later(run_id_column):
-    """Whether a later release run fixes the branch of the run ``run_id_column`` names before its tag: one active, or
-    one that pushed that branch; a fix run that ended without pushing it hides the run no more."""
     later, r = tables.release_runs.alias("later"), tables.runs.alias("later_run")
     return (
         exists()
@@ -256,16 +239,12 @@ def fixed_later(run_id_column):
 
 
 async def waiting(conn: AsyncConnection) -> list:
-    """The release runs that wait to land: done, with their branch, not landed, of an open cycle, and no later run
-    fixing their branch: that one lands it once its CI before the tag passes."""
     rr = tables.release_runs
     query = landing_rows(rr.c.land_state.is_(None), tables.release_cycles.c.state == "open", ~fixed_later(rr.c.run_id))
     return list((await conn.execute(query)).all())
 
 
 async def watch_candidate_again(conn: AsyncConnection, run_id: int, *, dispatch: bool = False) -> None:
-    """Follow the CI before the tag of release run ``run_id`` again from now: the workflow's run the hub found read
-    again (running), or, with ``dispatch`` or before it found one, the workflow dispatched again (ci_state null)."""
     rr = tables.release_runs
     values: dict = {"ci_since": func.now(), "ci_problem": None}
     if dispatch:
@@ -276,9 +255,6 @@ async def watch_candidate_again(conn: AsyncConnection, run_id: int, *, dispatch:
 
 
 async def candidate(conn: AsyncConnection, cycle_id: int):
-    """The newest release run of cycle ``cycle_id`` that waits to land behind the CI before its tag: done, with its
-    branch, not landed, no later run fixing its branch, of a schedule with a pre-tag workflow that has not passed on
-    it; or None."""
     rr = tables.release_runs
     query = landing_rows(
         rr.c.cycle_id == cycle_id,
@@ -292,7 +268,6 @@ async def candidate(conn: AsyncConnection, cycle_id: int):
 
 
 async def ci_failures_of(conn: AsyncConnection, run_id: int | None) -> dict | None:
-    """The failures the hub read of the CI before the tag of release run ``run_id``, or None."""
     if run_id is None:
         return None
     rr = tables.release_runs
@@ -300,9 +275,6 @@ async def ci_failures_of(conn: AsyncConnection, run_id: int | None) -> dict | No
 
 
 async def left_behind(conn: AsyncConnection) -> list:
-    """The release runs a landing left behind: refused or failed, no tag, of a cycle open or stopped, whose branch no
-    other run has taken since: one that waits to land it (a run a later one fixed before its tag waits no more) or
-    landed it."""
     rr, other = tables.release_runs, tables.release_runs.alias("other")
     c = tables.release_cycles
     taken = exists().where(
@@ -317,15 +289,11 @@ async def left_behind(conn: AsyncConnection) -> list:
 
 
 async def failure_of(conn: AsyncConnection, run_id: int):
-    """Run ``run_id``'s failure_cause and error."""
     r = tables.runs
     return (await conn.execute(select(r.c.failure_cause, r.c.error).where(r.c.id == run_id))).one()
 
 
 async def conflicted(conn: AsyncConnection) -> list:
-    """The release runs whose push of release/<version> origin refused (push_conflict) and whose cycle the hub
-    retries (``service.cycles.retry``, kind push_conflict): failed so, no branch of theirs kept, not of a fix of a
-    release branch, the newest run of their cycle, which is open; with the cycle's project, owner, repo and origin."""
     rr, r, c, s, p, pr, u = (
         tables.release_runs,
         tables.runs,
@@ -370,8 +338,6 @@ async def conflicted(conn: AsyncConnection) -> list:
 
 
 async def pushed_by(conn: AsyncConnection, project_id: int, branch: str, commit: str) -> int | None:
-    """The release run of project ``project_id`` that pushed ``branch`` at ``commit`` and left it there: no tag made
-    of it, its landing refused or failed, or the run itself failed or cancelled; its id, or None."""
     rr, r, c = tables.release_runs, tables.runs, tables.release_cycles
     query = (
         select(rr.c.run_id)

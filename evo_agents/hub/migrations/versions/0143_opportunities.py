@@ -1,31 +1,5 @@
-"""The opportunities of a project, kept as revisions, what they answer, their evidence, and @builder's proposals of one.
-
-Revision ID: 0143
-Revises: 0142
-Create Date: 2026-10-25
-
-The names below are copies of ``evo_agents.hub.tables_opportunities``, ``evo_agents.hub.opportunities`` and
-``evo_agents.hub.tables_settings`` as of this revision, never imports, so a later change to them takes a new revision.
-Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-opportunities holds one row per opportunity of a project (plan opportunity-intake, criterion a1): its number (the code
-O-<number>, 1 and up, unique in the project) and its newest revision. opportunity_revisions holds every revision of
-each opportunity, which the hub only inserts: the statement, who benefits and the leverage (each 1 to MAX_TEXT_CHARS,
-not blank), the window (a date and a note of 1 to MAX_TEXT_CHARS, both or either NULL), the metric (an object or
-NULL), the rank (1 to MAX_RANK), the owner, the status (STATUSES) with its reason (1 to MAX_REASON_CHARS) exactly when
-it is not open, the writer's note (1 to MAX_NOTE_CHARS, or NULL), who wrote it and when. opportunity_answers holds the
-problems a revision answers, in order, at most MAX_ANSWERS; the problem may be another project's. The opportunities of a
-project go with it, and so do the rows that answer one of its problems; a member a revision names is not deleted under
-it.
-
-opportunity_evidence holds one row per line of evidence of an opportunity (criterion a2), numbered within it, as
-problem_evidence (0137) does a problem's, with SIGNALS: the eight of a problem and seven more. builder_proposals.kind
-takes ``opportunity``: @builder proposes an opportunity or a change of one, with lines of evidence, which a writer of
-the project approves. No other column of an older table changes.
-
-Going back deletes the proposals of kind opportunity and their Inbox notices, puts the check of 0134 back on
-builder_proposals and drops the four tables.
-"""
+"""The opportunities of a project, kept as revisions, what they answer, their evidence, and @builder's proposals of
+one."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -38,13 +12,13 @@ depends_on = None
 
 KINDS_0134 = ("branding", "features", "plugin_config", "agent", "policy", "problem", "goal")
 OPPORTUNITY = "opportunity"
-KINDS = (*KINDS_0134, OPPORTUNITY)  # tables_settings.PROPOSAL_KINDS
-STATES = ("pending", "applied", "rejected", "failed", "rolled_back")  # evo_agents.hub.tables_settings.PROPOSAL_STATES
+KINDS = (*KINDS_0134, OPPORTUNITY)
+STATES = ("pending", "applied", "rejected", "failed", "rolled_back")
 MAX_SUMMARY_CHARS = 500
 MAX_ERROR_CHARS = 2000
 PROPOSAL_CHECK = "builder_proposals_check"
 NOTICE = "builder_proposal"
-STATUSES = ("open", "captured", "missed", "dropped")  # evo_agents.hub.opportunities.STATUSES
+STATUSES = ("open", "captured", "missed", "dropped")
 OPEN = "open"
 MAX_STATEMENT_CHARS = 2000
 MAX_TEXT_CHARS = 2000
@@ -69,7 +43,7 @@ SIGNALS = (
     "pull",
     "intro",
     "idle_capacity",
-)  # evo_agents.hub.opportunities.SIGNALS
+)
 LABELS = ("public", "internal")
 MAX_EXCERPT_CHARS = 300
 MAX_URI_CHARS = 2000
@@ -81,7 +55,6 @@ col = sa.column
 
 
 def _proposal_check(kinds) -> None:
-    """The check of builder_proposals as 0043 wrote it, its kind one of ``kinds``."""
     state = col("state")
     op.drop_constraint(PROPOSAL_CHECK, "builder_proposals", type_="check")
     op.create_check_constraint(
@@ -106,7 +79,6 @@ def _key(table: str, column: str, target: str, ondelete: str | None) -> sa.Forei
 
 
 def _said(name: str, most: int, *, optional: bool = False):
-    """``name`` holds 1 to ``most`` characters, and not only blanks; an optional one may be NULL."""
     said = sa.func.char_length(sa.func.btrim(col(name))).between(1, most)
     return sa.or_(col(name).is_(None), said) if optional else said
 

@@ -13,13 +13,10 @@ WORKER_SKILLS = route("worker/skills")
 
 
 class Skills(Resource):
-    """``/v1/skills/<part>...?<query>``."""
-
     base = "skills"
 
     def __init__(self, hub: Any = None):
         super().__init__(hub)
 
     def skill(self, project: str | None, name: str) -> str:
-        """``/v1/skills/global/<name>``, or ``/v1/skills/projects/<project>/<name>`` of a project's skill."""
         return self.path("global", name) if project is None else self.path("projects", project, name)

@@ -1,13 +1,3 @@
-"""Cron jobs of a project (``docs/hub.md``, Cron jobs; plan hub-cron-jobs, criterion a1): ``evo_agents.hub.cron``, the
-routes of ``evo_agents.hub.server.cron.routes`` and ``evo-agents hub cron``.
-
-Without a database: the helper validates five fields in an IANA zone, refuses aliases, crons that never fire and
-crons finer than the limit of their kind, and finds the next fire in the job's zone; ``hub cron set`` merges the flags
-over the job it read. With a test database (``EVO_HUB_TEST_DSN``): a writer creates and changes a job by revision, with
-409 ``revision_conflict``; validate refusals are 422; the roles: a reader reads, a writer manages only their own, an
-admin pauses, runs and deletes another's but does not change its work; run now records a fire at the press.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -20,8 +10,6 @@ pytest.importorskip("croniter", reason="the cron helper needs the hub-server ext
 from evo_agents.hub import cron
 from evo_agents.hub.cli import base as cli_base
 from tests.hub import pg
-
-# The helper
 
 
 @pytest.mark.parametrize(
@@ -45,7 +33,7 @@ def test_validate_refuses_an_unknown_time_zone():
     [
         ("*/15 * * * *", "agent", True),
         ("*/10 * * * *", "agent", False),
-        ("0,10 9 * * *", "plan", False),  # 10 minutes apart once a day is still too close
+        ("0,10 9 * * *", "plan", False),
         ("*/10 * * * *", "command", True),
         ("*/5 * * * *", "command", True),
         ("*/4 * * * *", "command", False),
@@ -65,9 +53,6 @@ def test_the_next_fire_is_read_in_the_jobs_time_zone():
     after = datetime(2026, 11, 12, 0, 0, tzinfo=UTC)
     assert cron.next_fire("0 9 * * *", "Asia/Ho_Chi_Minh", after) == datetime(2026, 11, 12, 2, 0, tzinfo=UTC)
     assert cron.next_fire("0 9 * * *", "UTC", after) == datetime(2026, 11, 12, 9, 0, tzinfo=UTC)
-
-
-# The CLI
 
 
 class FakeHub:
@@ -122,8 +107,6 @@ def test_set_refuses_flags_of_two_kinds(monkeypatch):
     assert [c[0] for c in hub.calls] == ["GET"]
 
 
-# The API
-
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 AGENT = "lumen-pm"
 
@@ -142,8 +125,6 @@ def client(hub_db, tmp_path, github, s3):
 
 @pytest.fixture
 def hub(client, github):
-    """The members of ``tests.hub.test_runs`` (owner and other writers, reader a reader) with ``admin`` an admin of
-    the project (their stranger, granted it), and agent AGENT, made by that admin."""
     from tests.hub.test_runs import PROJECT, STRANGER, members
 
     headers = members(client, github)
@@ -197,9 +178,9 @@ def test_a_writer_creates_and_changes_a_job_by_revision(client, hub, hub_db):
         {"cron": "0 9 * *"},
         {"cron": "@daily"},
         {"timezone": "Mars/Olympus"},
-        {"cron": "*/10 * * * *"},  # an agent job every 10 minutes
+        {"cron": "*/10 * * * *"},
         {"agent": "lumen-nobody"},
-        {"plan": "rollout"},  # a field of another kind
+        {"plan": "rollout"},
         {"kind": "command", "agent": None, "prompt": None, "command": "make test", "cron": "*/2 * * * *"},
         {"kind": "command", "agent": None, "prompt": None, "command": "make test", "repo": "nowhere"},
         {"kind": "plan", "agent": None, "prompt": None, "plan": "no-such-plan"},
@@ -247,7 +228,7 @@ def test_role_a_writer_manages_only_their_own_job(client, hub):
     paused = client.post(f"{path(hub, 'standup')}/pause", json={"reason": "holiday"}, headers=hub["owner"])
     assert paused.status_code == 200
     assert (paused.json()["paused"], paused.json()["paused_by"], paused.json()["next_fire_at"]) == (True, "owner", None)
-    assert paused.json()["revision"] == 1  # a pause changes no work
+    assert paused.json()["revision"] == 1
 
 
 @needs_pg
@@ -273,8 +254,6 @@ def test_role_an_admin_pauses_runs_and_deletes_another_persons_job_but_does_not_
     assert client.get(path(hub, "standup"), headers=hub["owner"]).status_code == 404
 
 
-# Firing (``evo_agents.hub.server.cron.service.fire``; criteria a2, a3, a4 and a6)
-
 DAY = datetime(2026, 11, 10, tzinfo=UTC)
 
 
@@ -283,7 +262,6 @@ def at(hour: int, minute: int = 0, second: int = 0, day: datetime = DAY) -> date
 
 
 def fired(client, now: datetime, times: int = 1) -> list[dict]:
-    """``times`` passes of the cron job, run together, at ``now``; what each counted."""
     import asyncio
 
     from evo_agents.hub.server.cron.service.fire import cron_pass
@@ -296,7 +274,6 @@ def fired(client, now: datetime, times: int = 1) -> list[dict]:
 
 
 def made(client, hub, name: str, body: dict, created: datetime, headers: str = "owner") -> int:
-    """Job ``name`` of ``body``, made by ``headers``' member, as if made at ``created``; its id."""
     from sqlalchemy import update
 
     from evo_agents.hub.tables import core as tables
@@ -311,7 +288,6 @@ def made(client, hub, name: str, body: dict, created: datetime, headers: str = "
 
 
 def fires_of(client, job_id: int) -> list[tuple]:
-    """(scheduled_for, manual, outcome, reason, run_id) of each fire of job ``job_id``, the oldest due first."""
     from sqlalchemy import select
 
     from evo_agents.hub.tables import core as tables
@@ -324,7 +300,6 @@ def fires_of(client, job_id: int) -> list[tuple]:
 
 
 def runs_of(client, job_id: int) -> list[tuple]:
-    """(id, kind, state, dispatched_by login, dispatched_via) of each run job ``job_id`` queued."""
     from sqlalchemy import select
 
     from evo_agents.hub.tables import core as tables
@@ -346,7 +321,6 @@ def shown(client, hub, name: str) -> dict:
 
 
 def paused_notices(client) -> list[tuple]:
-    """(login, title, body) of each cron_paused notice."""
     from sqlalchemy import select
 
     from evo_agents.hub.tables import core as tables
@@ -364,7 +338,6 @@ def paused_notices(client) -> list[tuple]:
 
 
 def command_worker(client, hub) -> dict:
-    """A worker of the owner's that serves the project and runs command runs."""
     from evo_agents.hub.runs import core as runs
     from tests.hub.test_runs import add_worker, beat
 
@@ -378,12 +351,11 @@ def command_job(cron_expr: str = "0 9 * * *", tz: str = "UTC") -> dict:
 
 
 def test_dst_fall_back_fires_a_wall_clock_time_shown_twice_once():
-    """Europe/Paris goes back from 03:00 CEST to 02:00 CET on 2026-10-25: 02:30 is 00:30 and 01:30 UTC."""
     night = datetime(2026, 10, 24, 22, 0, tzinfo=UTC)
     assert cron.fires_between("30 2 * * *", "Europe/Paris", night, night.replace(day=25, hour=4)) == [
         datetime(2026, 10, 25, 0, 30, tzinfo=UTC)
     ]
-    spring = datetime(2026, 3, 28, 22, 0, tzinfo=UTC)  # 02:30 does not exist on 2026-03-29: the next minute that does
+    spring = datetime(2026, 3, 28, 22, 0, tzinfo=UTC)
     assert cron.fires_between("30 2 * * *", "Europe/Paris", spring, spring.replace(day=29, hour=4)) == [
         datetime(2026, 3, 29, 1, 0, tzinfo=UTC)
     ]
@@ -397,7 +369,7 @@ def test_fire_each_scheduled_minute_once_whatever_the_passes_that_overlap(client
     command_worker(client, hub)
     job = made(client, hub, "nightly", command_job(), at(8))
     assert fired(client, at(8, 59, 50)) == [{}], "not due yet"
-    counts = fired(client, at(9, 0, 20), times=3)  # three passes at once, as two workers and a restart give
+    counts = fired(client, at(9, 0, 20), times=3)
     assert sum(count.get("started", 0) for count in counts) == 1 and not any("error" in count for count in counts)
     assert fired(client, at(9, 1, 5)) == [{}], "a later pass of the same day fires the minute no more"
     (fire,) = fires_of(client, job)
@@ -446,7 +418,7 @@ def test_busy_while_the_last_run_is_active_or_the_plan_has_a_plan_run(client, hu
     dispatched = client.post(f"/v1/projects/{PROJECT}/plan-runs", json={"plan_id": PLAN}, headers=hub["owner"])
     assert dispatched.status_code == 201, dispatched.text
     plan = made(client, hub, "rollout", {"cron": "30 9 * * *", "kind": "plan", "plan": PLAN}, at(9, 20))
-    assert fired(client, at(9, 30, 5)) == [{"busy": 2}]  # the quarter's job, whose run is still queued, and the plan's
+    assert fired(client, at(9, 30, 5)) == [{"busy": 2}]
     ((_, _, outcome, reason, run_id),) = fires_of(client, plan)
     assert (outcome, run_id) == ("busy", None) and f"plan run #{dispatched.json()['id']}" in reason
 
@@ -461,8 +433,6 @@ def test_dst_a_job_in_a_zone_with_daylight_saving_fires_once_at_the_fall_back(cl
 
 
 def agent_worker(client, hub) -> dict:
-    """A worker of the owner's in the pool of agent AGENT, with an account pool of the owner's for it, so a mention of
-    AGENT by the owner starts a chat run."""
     from evo_agents.hub.runs import core as runs
     from tests.hub import live
     from tests.hub.account_pool_setup import give_account_pool
@@ -477,7 +447,6 @@ def agent_worker(client, hub) -> dict:
 
 
 def messages_of(client, chat_id: int) -> list[tuple]:
-    """(author user, author profile, thread root, body) of each message of chat ``chat_id``, the oldest first."""
     from sqlalchemy import select
 
     from evo_agents.hub.tables import core as tables
@@ -627,8 +596,8 @@ def test_breaker_pauses_a_job_whose_last_three_runs_failed_not_counting_infra_fa
 
     failed_run(0, "command_failed")
     failed_run(15, "command_failed")
-    failed_run(30, "network")  # the network's, not the job's
-    failed_run(45, "command_failed")  # the third of the job's, but with the network's between: still three in a row
+    failed_run(30, "network")
+    failed_run(45, "command_failed")
     assert fired(client, at(10, 0, 5)) == [{"paused": 1, "refused": 1}]
     held = shown(client, hub, "every-quarter")
     assert held["paused"] is True and "failed in a row" in held["paused_reason"]
@@ -661,7 +630,7 @@ def test_breaker_of_a_job_with_a_run_that_did_its_work_does_not_trip(client, hub
         moved(client, worker, spec["id"], "running")
         if state == "failed":
             moved(client, worker, spec["id"], "failed", error="it went wrong", failure_cause="command_failed")
-        else:  # the command exited 0, as the daemon's report of its verify says
+        else:
             set_run(live.database_of(client), spec["id"], state="done", finished_at=func.now())
     assert fired(client, at(10, 0, 5)) == [{"started": 1}]
     assert shown(client, hub, "every-quarter")["paused"] is False
@@ -679,12 +648,7 @@ def test_archived_project_fires_nothing(client, hub):
     assert fires_of(client, job) == [] and runs_of(client, job) == []
 
 
-# From a chat thread (plan hub-ideas-from-orca, step 12)
-
-
 def fired_chat_run(client, hub) -> tuple[dict, int, int]:
-    """A chat run of AGENT that a fire of job ``standup`` started in the owner's direct chat, claimed and running:
-    (the worker, the run's id, the chat's id)."""
     from sqlalchemy import select
 
     from evo_agents.hub.tables import core as tables
@@ -720,7 +684,6 @@ def ask_cron(client, worker: dict, run_id: int, **body):
 
 
 def cron_cards(client, hub, chat_id: int) -> list[dict]:
-    """The cron cards of the chat's messages and of the replies of its threads, as the owner reads them."""
     seen: dict[int, dict] = {}
     page = client.get(f"/v1/chats/{chat_id}/messages", headers=hub["owner"])
     assert page.status_code == 200, page.text

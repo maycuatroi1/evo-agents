@@ -30,7 +30,6 @@ type Props = {
   target: LayerTarget;
   fields: ConfigField[];
   layer: PluginConfigLayer;
-  /** Whether the visitor may write this layer (a hub admin for the hub's, an admin of the project for its own). */
   canWrite: boolean;
   testId: string;
 };
@@ -40,7 +39,6 @@ function useProblemText() {
   return (problem: Problem) => ("limit" in problem ? t(problem.kind, { limit: problem.limit }) : t(problem.kind));
 }
 
-/** A secret: whether the layer sets it, Replace and Clear, and a password field only while one is given. */
 function SecretInput({
   field,
   held,
@@ -101,7 +99,6 @@ function SecretInput({
   );
 }
 
-/** One plain field as the input its kind takes; empty means "not set here". */
 function PlainInput({
   field,
   value,
@@ -168,13 +165,6 @@ function PlainInput({
   );
 }
 
-/**
- * The form of one stored layer of a plugin's config (web/DESIGN.md, Plugins): a field for each property of the
- * plugin's schema, by kind, its title and description, "Required" for what the effective config needs, and the
- * schema's default as a placeholder. Save sends only what changed and the version the layer is at; nothing goes out
- * while a field is wrong, and the first wrong field takes focus. A refusal of the hub shows above Save; the version
- * written is a toast. Someone who may not write reads what the layer sets instead.
- */
 export function ConfigForm({ target, fields, layer, canWrite, testId }: Props) {
   const t = useTranslations("plugins.config");
   const problemText = useProblemText();

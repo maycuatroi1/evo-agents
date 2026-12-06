@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { act, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -70,7 +69,6 @@ describe("useCursorTrail", () => {
     rerender({ key: "actor=octo", cursor: "c1" });
     expect(result.current.page).toBe(2);
 
-    // Other filters, or a page opened from a link: no way back is known.
     rerender({ key: "actor=hubot", cursor: "c9" });
     expect(result.current).toMatchObject({ page: null, canGoBack: false });
   });

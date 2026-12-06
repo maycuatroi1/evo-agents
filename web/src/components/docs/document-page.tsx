@@ -22,7 +22,6 @@ import { documentHref } from "./links";
 import { imageResolver } from "./model";
 import { PageFrame } from "./page-frame";
 
-/** The versions of a document as a select that opens the one picked. */
 function VersionPicker({ project, doc }: { project: string; doc: DocsDocument }) {
   const t = useTranslations("docs.read");
   const id = useId();
@@ -83,12 +82,6 @@ function Body({ project, doc }: { project: string; doc: DocsDocument }) {
   );
 }
 
-/**
- * A document of a project (/p/{project}/x/docs/documents/{slug}?v=N, the hub's feature docs): the version asked, the
- * latest by default, as Markdown with the images it shows, which the hub serves from its own origin to the document's
- * readers, or, for an HTML version, its page in a sandboxed frame (`PageFrame`) in a wider column. An older version
- * says so and links the latest.
- */
 export function DocumentPage({
   project,
   slug,

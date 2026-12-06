@@ -17,7 +17,6 @@ type Props = {
   hrefOf: (key: string) => Route;
 };
 
-/** The code and the title in one run of text, which wraps between words in a narrow column. */
 function Label({ item }: { item: SrsItem }) {
   return (
     <span className="min-w-0 break-words">
@@ -61,7 +60,6 @@ function Branch({ nodes, depth, ...props }: Props & { nodes: OutlineNode[]; dept
   );
 }
 
-/** The document's contents as a tree of links, the open item marked, and a dot on each item the version changed. */
 export function Toc(props: Props) {
   const t = useTranslations("srs.toc");
   return (
@@ -71,10 +69,6 @@ export function Toc(props: Props) {
   );
 }
 
-/**
- * The contents folded under one button, for screens too narrow for the tree beside the text: the open item's name on
- * the button, the same tree inside.
- */
 export function TocDisclosure(props: Props) {
   const t = useTranslations("srs.toc");
   const current = props.items.find((item) => item.key === props.selected);

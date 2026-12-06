@@ -106,7 +106,6 @@ async def put_avatar(
     request: Request, project: ProjectName, handle: Handle, body: AvatarUpload, user: CurrentUser
 ) -> Agent:
     """Set the profile's avatar, a PNG, JPEG or WebP image, as its next version."""
-    # the refusals of the caller before the bytes are stored
     await service.may_change_avatar(request.app.state.engine, user, project)
     data, sha256 = service.image(body)
     view = await service.set_avatar(request, project, handle, user, sha256, data)

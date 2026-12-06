@@ -1,7 +1,4 @@
-"""Reads and helpers of API 1.3 added while the core plugins of evo-agents moved onto the API (plan plugin-market,
-step 5): a project that enables the plugin with its default label, the read rule of a caller's labels, the join
-links of a project, members by login whatever its letter case, the first run each member dispatched, and who a run
-is for. Private to ``core_plugin_api``, which exports each name of ``__all__``."""
+"""Reads and helpers of API 1.3: projects, label rules, join links, members by login and who a run is for."""
 
 from __future__ import annotations
 
@@ -20,8 +17,6 @@ from evo_agents.hub.server.core_plugin_api.repository import people as rows_of
 from evo_agents.hub.server.core_plugin_api.service.handles import own_plugin
 from evo_agents.hub.server.core_plugin_api.service.reads import enabled_project
 from evo_agents.hub.server.plugins.service.extension import not_enabled
-
-# PROJECT_NAME: the pattern of a project's name, as the hub's routes take it in a path.
 
 
 async def read_project(conn: AsyncConnection, plugin: Plugin, project: str | int) -> EnabledProject:

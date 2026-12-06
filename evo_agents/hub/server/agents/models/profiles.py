@@ -15,7 +15,7 @@ from evo_agents.hub import profiles
 from evo_agents.hub.server.agents.models.packs import PinnedPack, Pins
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.signals.models import PRINTABLE  # the regex of projects.PRINTABLE, in a leaf module
+from evo_agents.hub.server.signals.models import PRINTABLE
 
 AVATAR_KIND = "agent-avatar"
 AVATAR_MAX_BYTES = 512 * 1024
@@ -76,7 +76,6 @@ class AgentPermissions(StrictModel):
         return self
 
     def stored(self) -> dict:
-        """The permissions as the hub stores them: ``{"mode": "all"}``, or the mode with its allow list."""
         return {
             axis: {"mode": rule.mode, "allow": rule.allow} if rule.mode == profiles.ALLOWLIST else {"mode": rule.mode}
             for axis, rule in ((axis, getattr(self, axis)) for axis in profiles.AXES)

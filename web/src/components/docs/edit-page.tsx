@@ -16,7 +16,6 @@ import { DocumentEditor } from "./editor";
 import { useDocsViewer } from "./hooks";
 import { canWrite } from "./model";
 
-/** What a reader sees where a writer edits: the hub would refuse the save, so no editor. */
 function ReadersRead({ project }: { project: string }) {
   const t = useTranslations("docs.editor");
   return (
@@ -26,7 +25,6 @@ function ReadersRead({ project }: { project: string }) {
   );
 }
 
-/** The editor of a document's next version (/p/{project}/x/docs/documents/{slug}/edit), on its latest version. */
 export function EditPage({ project, slug, initialError }: { project: string; slug: string; initialError: ApiErrorInfo | null }) {
   const state = useHubQuery(docsDocumentQuery(browserApi, project, slug, null), initialError);
   const viewer = useDocsViewer(project);
@@ -42,7 +40,6 @@ export function EditPage({ project, slug, initialError }: { project: string; slu
   );
 }
 
-/** A new document of the project (/p/{project}/x/docs/new): its title, slug and Markdown. */
 export function NewDocumentPage({ project }: { project: string }) {
   const t = useTranslations("docs.editor");
   const viewer = useDocsViewer(project);

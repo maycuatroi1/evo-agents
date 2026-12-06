@@ -11,14 +11,8 @@ import { cn } from "@/lib/utils";
 
 import { runsSessionPerStep } from "./model";
 
-/** A worker as the field reads it: what its daemon says it runs (the dialog hands it the visitor's workers). */
 type SessionsWorker = Parameters<typeof runsSessionPerStep>[0];
 
-/**
- * The switch between one session for every step and a new session for each step: a field of the Run plan dialog,
- * which loads it when it opens (plan-run-dialog.tsx). What each means shows from the info icon; below the switch, only
- * that none of the visitor's workers for the project runs a session for each step yet (an older daemon runs one).
- */
 export function SessionsField({
   on,
   onChange,

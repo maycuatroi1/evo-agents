@@ -1,13 +1,3 @@
-"""The engines of the Loop, rules/1 (``evo_agents.hub.server.loop.rules``) and rules/2 (``rules2``, the engine of this
-release), as criterion a4 of plan loop-engine, the table of rules of the report's section Loop and criterion a6 of
-plan problem-oriented-hub name them: what each delta makes, its idempotent key, and where each work item moves, stale
-ones cancelled. Every test of rules/1 runs on both engines with a claim of the Solution cell in a project of use
-cases, where rules/2 does what rules/1 does; the tests of rules/2 after them hold what it changes: a claim's cell
-decides its work (a use case or a build of a solution, a discover of a problem, nothing for the other cells), and each
-work item carries the problem its goal answers. The engines are pure: these tests hand them events and views and read
-what they return, with no Postgres. The canvas, Northwind Pantry, and the SRS document demo-shop are made up.
-"""
-
 from __future__ import annotations
 
 import inspect
@@ -47,7 +37,6 @@ ENGINES = {"rules/1": rules.RULES, "rules/2": rules2.RULES}
 
 @pytest.fixture(params=sorted(ENGINES))
 def engine(request):
-    """Each engine: rules/2 does what rules/1 does for a claim of the Solution cell in a project of use cases."""
     return ENGINES[request.param]
 
 
@@ -84,9 +73,6 @@ def build(state: str = "watching", reason: str | None = "auto_tasks", **changes)
     return replace(item, **changes)
 
 
-# What an event makes
-
-
 def test_loop_rules_a_claim_moved_to_testing_makes_one_use_case_keyed_by_its_baseline(engine):
     (spec,) = engine.rules(baseline(moved("testing")), view())
     assert spec == WorkSpec(
@@ -98,13 +84,10 @@ def test_loop_rules_a_claim_moved_to_testing_makes_one_use_case_keyed_by_its_bas
         detail={"baseline": 4, "from": "assumption"},
     )
     assert model.CYCLE_OF[spec.kind] == "business"
-    # the same baseline told twice gives the same key: the tick makes it once
     assert engine.rules(baseline(moved("testing"), event_id=51), view()) == [spec]
-    # a claim of a canvas no active goal with a metric drives makes nothing
     assert engine.rules(baseline(moved("testing")), view(goals={1: replace(GOAL, canvas_id=11)})) == []
     assert engine.rules(baseline(moved("testing")), view(goals={1: replace(GOAL, has_metric=False)})) == []
     assert engine.rules(baseline(moved("testing")), view(goals={1: replace(GOAL, status="paused")})) == []
-    # the project's one active goal with a metric and no canvas takes every canvas
     (spec,) = engine.rules(baseline(moved("testing")), view(goals={1: replace(GOAL, canvas_id=None)}))
     assert spec.goal_id == GOAL.id
 
@@ -126,7 +109,7 @@ def test_loop_rules_a_use_case_waits_out_the_stable_hours_of_the_policy(engine):
 
 
 def test_loop_rules_validated_and_invalidated_are_noted_in_the_chain_and_make_nothing(engine):
-    assert engine.rules(baseline(moved("validated", before="testing")), view()) == []  # no chain yet: nothing to note
+    assert engine.rules(baseline(moved("validated", before="testing")), view()) == []
     chain = view(items=(use_case("done"), build("queued", None, task_id=300)), tasks={300: TaskView(300, 1, "todo")})
     (note,) = engine.rules(baseline(moved("validated", before="testing")), chain)
     assert note == Note(
@@ -139,7 +122,7 @@ def test_loop_rules_validated_and_invalidated_are_noted_in_the_chain_and_make_no
     assert "CL-1 of canvas northwind-pantry is invalidated since baseline 4" in ended.comment
     closed = replace(chain, tasks={300: TaskView(300, 1, "done")})
     (retired,) = engine.rules(baseline(moved("retired", before="testing")), closed)
-    assert (retired.comment, retired.comment_on) == (None, ())  # no open frame task to tell
+    assert (retired.comment, retired.comment_on) == (None, ())
 
 
 def test_loop_rules_an_approved_version_of_a_use_case_closes_it_and_makes_a_build_per_new_use_case(engine):
@@ -159,17 +142,15 @@ def test_loop_rules_an_approved_version_of_a_use_case_closes_it_and_makes_a_buil
 def test_loop_rules_a_version_adding_a_use_case_a_claim_in_a_chain_links_answers_that_chain_alone(engine):
     linked = view(items=(use_case(),), tasks_on=True)
     done, spec = engine.rules(approved(added=("UC ORD-1", "UC RET-1")), linked)
-    assert done.item_id == 100 and spec.use_case == "UC ORD-1"  # the claim links UC ORD-1 alone
-    # a version that changes the use case closes the work item and makes no build: auto_tasks makes no frame
+    assert done.item_id == 100 and spec.use_case == "UC ORD-1"
     assert engine.rules(approved(added=(), changed=("uc  ord-1",)), linked) == [
         Transition(100, "done", "done", detail={"document": "demo-shop", "version": 2})
     ]
-    # outside every chain, or with the plugin tasks off, nothing is built
     assert engine.rules(approved(added=("UC SHIP-1",)), linked) == []
     assert engine.rules(approved(), replace(linked, tasks_on=False)) == [
         Transition(100, "done", "done", detail={"document": "demo-shop", "version": 2})
     ]
-    assert engine.rules(approved(), view(tasks_on=True)) == []  # a claim with no chain
+    assert engine.rules(approved(), view(tasks_on=True)) == []
 
 
 def test_loop_rules_other_events_make_nothing(engine):
@@ -177,30 +158,24 @@ def test_loop_rules_other_events_make_nothing(engine):
         assert engine.rules(Event(70, kind, {"v": 1}, NOW), view(items=(use_case(), build()))) == []
 
 
-# What the clock makes
-
-
 def test_loop_rules_a_goal_gets_a_brainstorm_for_each_revision_then_each_week_one_at_a_time(engine):
     (spec,) = engine.scheduled(view())
     assert spec == WorkSpec("brainstorm", "brainstorm:G-1:r3", 1, owner="@strategist", detail={"revision": 3})
     keys = frozenset({"brainstorm:G-1:r3"})
-    assert engine.scheduled(view(keys=keys)) == []  # its week has not come
+    assert engine.scheduled(view(keys=keys)) == []
     week_at = NOW - timedelta(hours=1)
     weekly = view(keys=keys, week="2026-W43", week_at=week_at, brainstormed={1: NOW - timedelta(days=3)})
     (spec,) = engine.scheduled(weekly)
     assert (spec.key, spec.detail) == ("brainstorm:G-1:2026-W43", {"week": "2026-W43"})
     assert engine.scheduled(replace(weekly, keys=keys | {spec.key})) == []
-    assert engine.scheduled(replace(weekly, proposals={1: 2})) == []  # proposals of the last one still open
-    assert engine.scheduled(replace(weekly, brainstormed={1: NOW})) == []  # one was made since the week's time
+    assert engine.scheduled(replace(weekly, proposals={1: 2})) == []
+    assert engine.scheduled(replace(weekly, brainstormed={1: NOW})) == []
     running = ItemView(9, "brainstorm", "brainstorm:G-1:r2", "running", None, 1)
-    assert engine.scheduled(view(items=(running,))) == []  # one at a time
+    assert engine.scheduled(view(items=(running,))) == []
     assert engine.scheduled(view(goals={1: replace(GOAL, reached=True)})) == []
-    assert engine.scheduled(view(goals={1: replace(GOAL, reached=None)})) != []  # no signal yet: not met
+    assert engine.scheduled(view(goals={1: replace(GOAL, reached=None)})) != []
     for goal in (replace(GOAL, has_metric=False), replace(GOAL, status="closed")):
         assert engine.scheduled(view(goals={1: goal})) == []
-
-
-# Where a work item moves
 
 
 def test_loop_rules_stale_work_items_are_cancelled_by_goal_claim_and_task(engine):
@@ -217,14 +192,13 @@ def test_loop_rules_stale_work_items_are_cancelled_by_goal_claim_and_task(engine
     assert engine.reconcile(queued, done_task) == Transition(
         200, "cancelled", "cancelled", reason="task_closed", detail={"group": "done"}
     )
-    # a build whose run is out keeps going: the run finishes on its own
     assert engine.reconcile(build("running", None, task_id=300, run_id=5), done_task) is None
-    assert engine.reconcile(replace(queued, state="done"), closed) is None  # a finished one never moves
+    assert engine.reconcile(replace(queued, state="done"), closed) is None
 
 
 def test_loop_rules_a_build_waits_for_its_frame_task_and_its_split_then_queues(engine):
     item = build()
-    assert engine.reconcile(item, view()) is None  # the plugin srs has not handled the approval yet
+    assert engine.reconcile(item, view()) is None
     approval = {42: ApprovalView(42, 600, False)}
     task = TaskView(300, 1, "todo")
     found = engine.reconcile(item, view(approvals=approval, frames={FRAME: task}))
@@ -297,9 +271,6 @@ def test_loop_rules_runs_end_a_build_with_its_plan_and_a_deliver_with_its_merge_
 
 
 def test_loop_rules_a_build_a_plan_covers_goes_to_a_deliver_of_that_plan_without_a_plan_of_its_own(engine):
-    """Work items 200, 201, 211 and 217 (2026-11-19): a plan written after the build was made names
-    every use case it holds; queued, the build skips its author run, and an author run that reused the plan and wrote
-    none ends the build the same way instead of failing it."""
     covered = {200: model.Cover("northwind-reorder")}
     queued = build("queued", None, srs_document_id=5, srs_version=2)
     assert engine.reconcile(queued, view()) is None, "no plan covers it: it waits for admission"
@@ -336,8 +307,6 @@ def test_loop_rules_a_build_a_plan_covers_goes_to_a_deliver_of_that_plan_without
 
 
 def test_loop_rules_a_merge_request_a_person_merged_on_gitlab_counts_as_through(engine):
-    """A merge request held at a gate that a person merges by hand on GitLab leaves the queue (closed); the deliver
-    counts it through when the queue's ledger says GitLab merged it, and waits on one closed without a merge."""
     item = ItemView(800, "deliver", "deliver:northwind-reorder", "waiting_human", "merge_blocked", 1)
     held = replace(item, plan_id="northwind-reorder", detail={"merges": [2]})
     at = NOW - timedelta(minutes=5)
@@ -346,16 +315,13 @@ def test_loop_rules_a_merge_request_a_person_merged_on_gitlab_counts_as_through(
     assert engine.reconcile(held, view(merges={"northwind-reorder": (shop, by_hand)})) == Transition(
         800, "done", "done", detail={"after_sha": ["abc123", "fed789"], "released_at": at.isoformat()}
     )
-    closed = replace(by_hand, after_sha=None, merged_at=None, outside=False)  # closed on GitLab, never merged
+    closed = replace(by_hand, after_sha=None, merged_at=None, outside=False)
     assert engine.reconcile(held, view(merges={"northwind-reorder": (shop, closed)})) == Transition(
         800, "watching", "waiting", reason="merge_queue", detail={}
     )
 
 
 def test_loop_rules_a_deliver_on_github_is_done_once_its_plan_marks_its_repo_merged(engine):
-    """A repo on GitHub is one the queue does not merge (``View.manual``): the deliver whose plan run is done waits for
-    a person (``merge_manual``) while its plan does not mark the repo merged, and is done once it does, at the end of
-    its run (the tick marked the pull request the run merged) or while it waits."""
     item = replace(
         ItemView(800, "deliver", "deliver:northwind-reorder", "running", None, 1, plan_id="northwind-reorder"),
         run_id=900,
@@ -376,8 +342,6 @@ def test_loop_rules_a_deliver_on_github_is_done_once_its_plan_marks_its_repo_mer
 
 
 def test_loop_rules_replaying_a_chain_returns_the_same_keys(engine):
-    """The engine is a function of the event and the view: the same chain gives the same work items, whose keys
-    hold no id of a row of hub_events."""
     chain = [baseline(moved("testing")), approved(), Event(62, "tasks.status", {"v": 1}, NOW)]
     seen = view(items=(use_case(),), tasks_on=True)
 
@@ -392,16 +356,13 @@ def test_loop_rules_replaying_a_chain_returns_the_same_keys(engine):
     assert again == first
 
 
-# rules/2: the Loop goes from the problem a goal answers
-
 R1, R2 = rules.RULES, rules2.RULES
-PROBLEM = 5  # the id of problem P-1 of the project, which the goal answers
+PROBLEM = 5
 CLAIM_BUILD = "build:claim:northwind-pantry:CL-1:b4"
 DISCOVER = "discover:northwind-pantry:CL-1:b4"
 
 
 def cell(name: str | None, **changes) -> View:
-    """The view with claim CL-1 of cell ``name``."""
     return view(claims={CLAIM.id: replace(CLAIM, cell=name)}, **changes)
 
 
@@ -426,27 +387,21 @@ def test_loop_rules2_is_the_engine_of_this_release_and_rules1_stays():
 
 def test_loop_rules2_a_claim_moved_to_testing_makes_the_work_of_its_cell():
     detail = {"baseline": 4, "from": "assumption", "claim": "CL-1", "canvas": "northwind-pantry"}
-    # a solution in a project of use cases: rules/1's use case
     for solution in ("solution", "unique_value_proposition"):
         (spec,) = R2.rules(baseline(moved("testing")), cell(solution))
         assert (spec.kind, spec.key, spec.owner) == ("use_case", "use_case:northwind-pantry:CL-1:b4", "@ba")
-    # a solution in a project with no use cases: a build straight from the claim
     (spec,) = R2.rules(baseline(moved("testing")), cell("solution", use_cases=False))
     assert spec == WorkSpec("build", CLAIM_BUILD, GOAL.id, claim_id=21, detail=detail)
     assert model.CYCLE_OF[spec.kind] == "development"
-    # a problem: a discover of @strategist, whatever the project's use cases
     for use_cases in (True, False):
         (spec,) = R2.rules(baseline(moved("testing")), cell("problem", use_cases=use_cases))
         assert spec == WorkSpec("discover", DISCOVER, GOAL.id, claim_id=21, owner="@strategist", detail=detail)
-    # the other cells make no core work item: a core plugin's rule decides for them
     for other in ("customer_segments", "channels", "key_metrics", "revenue_streams", "unfair_advantage", None):
         assert R2.rules(baseline(moved("testing")), cell(other)) == []
         assert R2.rules(baseline(moved("testing")), cell(other, use_cases=False)) == []
-    # a claim that serves no active goal with a metric makes nothing of any cell
     for name in ("solution", "problem"):
         unserved = cell(name, use_cases=False, goals={1: replace(GOAL, canvas_id=11)})
         assert R2.rules(baseline(moved("testing")), unserved) == []
-    # validated is noted in the chain as rules/1 notes it
     chain = cell("problem", items=(discover("done"),))
     (note,) = R2.rules(baseline(moved("validated", before="testing")), chain)
     assert isinstance(note, Note) and note.key == "noted:northwind-pantry:CL-1:b4"
@@ -477,22 +432,19 @@ def test_loop_rules2_work_items_carry_the_problem_their_goal_answers():
         (spec,) = R2.rules(baseline(moved("testing")), cell(name, use_cases=use_cases, goals=answers))
         assert spec.problem_id == PROBLEM
     (spec,) = R2.rules(baseline(moved("testing")), cell("problem"))
-    assert spec.problem_id is None  # a goal that answers no problem
-    # the build of a use case carries the problem of the use case it comes of, else its goal's
+    assert spec.problem_id is None
     case = use_case("running", run_id=500, runs=(499, 500), problem_id=4)
     _, build_spec = R2.rules(approved(), view(items=(case,), versions={42: 499}, tasks_on=True, goals=answers))
     assert (build_spec.parent_id, build_spec.problem_id) == (100, 4)
     case = replace(case, problem_id=None)
     _, build_spec = R2.rules(approved(), view(items=(case,), versions={42: 499}, tasks_on=True, goals=answers))
     assert build_spec.problem_id == PROBLEM
-    # the deliver of a build carries the build's problem; one of a build rules/1 made, its goal's
     wrote = {700: RunView(700, "author", "done", "northwind-reorder")}
     for problem, carried in ((4, 4), (None, PROBLEM)):
         running = claim_build("running", run_id=700, problem_id=problem)
         done = R2.reconcile(running, cell("solution", runs=wrote, goals=answers, items=(running,)))
         (deliver,) = done.spawn
         assert (deliver.key, deliver.parent_id, deliver.problem_id) == ("deliver:northwind-reorder", 400, carried)
-    # rules/1 carries none
     (spec,) = R1.rules(baseline(moved("testing")), cell("solution", goals=answers))
     assert spec.problem_id is None
 
@@ -505,15 +457,13 @@ def test_loop_rules2_work_items_carry_the_opportunity_their_goal_answers():
         (spec,) = R2.rules(baseline(moved("testing")), cell(name, use_cases=use_cases, goals=answers))
         assert (spec.opportunity_id, spec.problem_id) == (7, None)
     (spec,) = R2.rules(baseline(moved("testing")), cell("problem"))
-    assert spec.opportunity_id is None  # a goal that answers none
-    # the build of a use case carries the opportunity of the use case it comes of, else its goal's
+    assert spec.opportunity_id is None
     case = use_case("running", run_id=500, runs=(499, 500), opportunity_id=8)
     _, build_spec = R2.rules(approved(), view(items=(case,), versions={42: 499}, tasks_on=True, goals=answers))
     assert (build_spec.parent_id, build_spec.opportunity_id) == (100, 8)
     case = replace(case, opportunity_id=None)
     _, build_spec = R2.rules(approved(), view(items=(case,), versions={42: 499}, tasks_on=True, goals=answers))
     assert build_spec.opportunity_id == 7
-    # rules/1 carries none
     (spec,) = R1.rules(baseline(moved("testing")), cell("solution", goals=answers))
     assert spec.opportunity_id is None
 
@@ -521,7 +471,6 @@ def test_loop_rules2_work_items_carry_the_opportunity_their_goal_answers():
 def test_loop_rules2_a_claim_build_goes_to_its_author_run_and_a_deliver_of_its_plan():
     queued = claim_build()
     assert queued.from_claim and not build().from_claim
-    # queued, it waits for admission alone: no frame task to wait for, none whose closing cancels it
     assert R2.reconcile(queued, cell("solution", use_cases=False)) is None
     running = claim_build("running", run_id=700)
     assert R2.reconcile(running, cell("solution", runs={700: RunView(700, "author", "running")})) is None
@@ -567,12 +516,10 @@ def test_loop_rules2_a_discover_is_done_with_its_task_run_and_a_run_that_fails_i
     assert R2.reconcile(discover(), view(goals={1: replace(GOAL, status="paused")})).reason == "goal_paused"
     retired = view(claims={21: replace(CLAIM, cell="problem", status="retired")})
     assert R2.reconcile(discover(), retired).reason == "claim_retired"
-    assert R2.reconcile(discover(), seen) is None  # queued: admission hands its run out
+    assert R2.reconcile(discover(), seen) is None
 
 
 def test_loop_rules2_replaying_a_chain_returns_the_same_keys():
-    """rules/2 is a function of the event and the view too: a baseline that moves a solution and a problem to testing,
-    read twice and with the events renumbered, gives the same keys, none holding an id of a row of hub_events."""
     problem = ClaimView(22, 10, "northwind-pantry", "CL-2", "testing", cell="problem")
     chain = [baseline(moved("testing"), moved("testing", 22, "CL-2")), Event(62, "tasks.status", {"v": 1}, NOW)]
     claims = {CLAIM.id: CLAIM, problem.id: problem}
@@ -590,8 +537,6 @@ def test_loop_rules2_replaying_a_chain_returns_the_same_keys():
         assert keys(chain, use_cases) == keys(chain, use_cases) == keys(renumbered, use_cases) == wanted
 
 
-# rules/2: a solution that needs no code is an act (plan problem-intake)
-
 ACT = "act:northwind-pantry:CL-1:b4"
 
 
@@ -601,7 +546,6 @@ def act(state: str = "running", reason: str | None = None, **changes) -> ItemVie
 
 
 def acting(**changes) -> View:
-    """The view with CL-1 a solution whose delivery is action."""
     return view(**{"claims": {CLAIM.id: replace(CLAIM, delivery="action")}, **changes})
 
 
@@ -613,7 +557,6 @@ def test_loop_rules2_a_solution_with_delivery_action_makes_an_act_whatever_the_p
             (spec,) = R2.rules(baseline(moved("testing")), found)
             assert spec == WorkSpec("act", ACT, GOAL.id, claim_id=21, detail=detail)
     assert model.CYCLE_OF["act"] == "business" and "act" in model.KINDS
-    # delivery code, the default, goes the old way; another cell makes no act
     (spec,) = R2.rules(baseline(moved("testing")), cell("solution", use_cases=False))
     assert spec.kind == "build"
     assert [e.kind for e in R2.rules(baseline(moved("testing")), cell("problem")) if isinstance(e, WorkSpec)] == [
@@ -621,7 +564,6 @@ def test_loop_rules2_a_solution_with_delivery_action_makes_an_act_whatever_the_p
     ]
     problem = view(claims={CLAIM.id: replace(CLAIM, cell="problem", delivery="action")})
     assert [e.kind for e in R2.rules(baseline(moved("testing")), problem) if isinstance(e, WorkSpec)] == ["discover"]
-    # rules/1 knows no delivery: the same claim is its use case
     (spec,) = R1.rules(baseline(moved("testing")), acting())
     assert spec.kind == "use_case"
 
@@ -640,7 +582,7 @@ def test_loop_rules2_an_act_waits_out_the_stable_hours_then_is_done_with_its_tas
     assert R2.reconcile(act(), acting(tasks=tasks)) is None
     done = {31: TaskView(31, 7, "done")}
     assert R2.reconcile(act(), acting(tasks=done)) == Transition(600, "done", "done", detail={"task": 7})
-    assert R2.reconcile(act("queued", task_id=None), acting()) is None  # admission makes its task
+    assert R2.reconcile(act("queued", task_id=None), acting()) is None
 
 
 def test_loop_rules2_an_act_whose_task_is_cancelled_gone_or_overdue_is_a_failure_as_any_kind():
@@ -665,5 +607,5 @@ def test_loop_rules2_replaying_an_act_returns_the_same_key_and_old_work_items_re
     chain = [baseline(moved("testing"))]
     keys = lambda events: [e.key for event in events for e in R2.rules(event, acting()) if isinstance(e, WorkSpec)]  # noqa: E731
     assert keys(chain) == keys(chain) == keys([replace(chain[0], id=1050)]) == [ACT]
-    assert ClaimView(1, 2, "c", "CL-1", None).delivery == "code"  # a claim read with no delivery is a code claim
+    assert ClaimView(1, 2, "c", "CL-1", None).delivery == "code"
     assert model.KINDS[:5] == ("brainstorm", "use_case", "build", "deliver", "discover"), "loop/1 only adds"

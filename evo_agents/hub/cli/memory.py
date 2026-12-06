@@ -1,17 +1,4 @@
-"""``evo-agents hub memory push|pull|search|list|restore``: the client commands over ``evo_agents.hub.memory.core``.
-
-``push`` and ``pull`` take a working directory (default: the current one) or ``--all``, ``--dry-run`` to say what
-would change without writing anything here or on the hub, and ``--prune`` to let deletions cross. They print one
-summary line and the notes that need a person; ``--quiet`` prints nothing but conflicts and errors, on stderr, for
-the hooks that run them at every session. ``list --agent H`` shows the memories of agent profile H, which no pull
-brings here, and ``restore ID`` brings back one of those the hub archived, nobody having opened it for 30 days.
-Exit status 1 when a file could not be synced, 0 otherwise, conflicts
-included: a conflict is resolved by keeping both versions. Run inside a Claude Code session (CLAUDE_CODE_SESSION_ID),
-``push`` sends the audience of the session's label with each file, as the Stop hook does (``evo_agents.hub.hooks``).
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Memories` is
-the gateway to /v1/memories, and :data:`MEMORY` their group.
-"""
+"""``evo-agents hub memory push|pull|search|list|restore``: sync memories with the hub."""
 
 from __future__ import annotations
 
@@ -27,7 +14,6 @@ from evo_agents.hub.client import HubError
 from evo_agents.hub.memory.core import AGENT_SINK, MemorySync, Report, well_formed
 from evo_agents.hub.memory.files import frontmatter
 
-# What push, pull and search print with --json (the contract, `evo-agents hub contract print`).
 SYNC_OUTPUT = returns_object("command", "hub", "dry_run", "counts", "places", "conflicts", "errors", "notes")
 MEMORY_KEYS = (
     "id",
@@ -86,12 +72,9 @@ ONE_PROJECT = Arg("--project", help="only the memories of this hub project")
 
 
 class Memories(HubRoutes):
-    """GET /v1/memories and /v1/memories/search, and POST /v1/memories/{id}/restore (Gateway)."""
-
     base = "memories"
 
     def items(self, tail: str, what: str) -> list:
-        """The memories the hub answers ``GET <path><tail>`` with; HubError when it answered something else."""
         found = self.call("GET", tail)
         items = found.get("items") if isinstance(found, dict) else None
         if not isinstance(items, list) or not all(well_formed(item) for item in items):
@@ -99,13 +82,10 @@ class Memories(HubRoutes):
         return items
 
     def search(self, query: str, *, project: str | None = None, limit: int = 10, sink: str = AGENT_SINK) -> list:
-        """The memories one sees whose name or text matches ``query``, best first."""
         params = {"q": query, "limit": limit, "sink": sink, **({"project": project} if project else {})}
         return self.items("/search?" + urlencode(params), "a search")
 
     def listed(self, *, project: str | None = None, agent: str | None = None, limit: int = 100) -> list:
-        """The memories one sees, oldest change first: those of agent profile ``agent`` when named, else of no
-        agent."""
         params = {"limit": limit, **({"project": project} if project else {}), **({"agent": agent} if agent else {})}
         return self.items("?" + urlencode(params), "a listing")
 
@@ -114,8 +94,6 @@ class Memories(HubRoutes):
 
 
 def session_audience(payload: dict | None = None) -> list[str]:
-    """The audience of the label of the Claude Code session ``payload`` (a hook's) or the environment names, which a
-    push sends with each file; HubError when the label cannot be read, so nothing leaves without it."""
     from evo_agents.kg.sessions import current_session_id
     from evo_agents.kg.sessions import session_audience as recorded
 
@@ -143,7 +121,6 @@ def report_view(report: Report) -> Views:
 
 
 def trouble_lines(report: Report) -> list[str]:
-    """The conflicts and errors of ``report``, which stderr gets whatever else is printed."""
     lines = []
     for conflict in report.conflicts:
         kept = "deleted there" if conflict["deleted_on_hub"] else f"at revision {conflict['hub_revision']}"
@@ -153,7 +130,6 @@ def trouble_lines(report: Report) -> list[str]:
 
 
 def sync_arguments(parser: argparse.ArgumentParser, all_help: str, prune_help: str) -> None:
-    """The arguments of push and pull, which differ by the help of ``--all`` and ``--prune``, up to ``--json``."""
     parser.add_argument(
         "dir",
         metavar="DIR",
@@ -167,7 +143,6 @@ def sync_arguments(parser: argparse.ArgumentParser, all_help: str, prune_help: s
 
 
 def synced(ctx: HubContext, command: str) -> Result:
-    """What ``push`` or ``pull`` (``command``) did, its conflicts and errors written to stderr with --json too."""
     args = ctx.args
     if args.all and args.dir:
         raise HubError("pass a directory or --all, not both")
@@ -188,7 +163,7 @@ class MemoryPush(HubCommand):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         sync_arguments(parser, "every memory directory here", "turn files deleted here into tombstones on the hub")
         super().configure(parser)
-        SINK.add_to(parser)  # after --json, where it always was
+        SINK.add_to(parser)
 
     def run(self, ctx: HubContext) -> Result:
         return synced(ctx, "push")
@@ -204,7 +179,7 @@ class MemoryPull(HubCommand):
             parser, "every memory you see on the hub", "delete the files the hub deleted, when they did not change here"
         )
         super().configure(parser)
-        SINK.add_to(parser)  # after --json, where it always was
+        SINK.add_to(parser)
 
     def run(self, ctx: HubContext) -> Result:
         return synced(ctx, "pull")
@@ -223,7 +198,7 @@ class MemorySearch(HubCommand):
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         super().configure(parser)
-        SINK.add_to(parser)  # after --json, where it always was
+        SINK.add_to(parser)
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args

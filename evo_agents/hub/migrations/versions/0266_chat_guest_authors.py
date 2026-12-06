@@ -1,17 +1,4 @@
-"""Guests of a bridged group: chat_messages.guest_name, and the rule of a message's author that takes it.
-
-Revision ID: 0266
-Revises: 0265
-Create Date: 2026-11-23
-
-chat_messages gains guest_name, the name a core plugin gave the sender of a bridged group's message who linked no
-account of the hub (``core_plugin_api.bridge_guest``): 1 to 200 characters, NULL for every message of a person, an
-agent or the hub, and for every message before this revision. The rule of a message's author (chat_messages_who_check)
-now reads: at most one of author_user_id, author_profile_id and guest_name; none of them is the hub.
-
-Going back keeps each guest's message as a message of the hub, its body led by "<name> (guest): " where that still fits
-in a message (MAX_MESSAGE_BYTES), its body alone otherwise, then drops the column and puts back the rule of two.
-"""
+"""Guests of a bridged group: chat_messages.guest_name, and the rule of a message's author that takes it."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -21,8 +8,8 @@ down_revision = "0265"
 branch_labels = None
 depends_on = None
 
-MAX_GUEST_CHARS = 200  # evo_agents.hub.chats.MAX_GUEST_CHARS, a copy
-MAX_MESSAGE_BYTES = 16 * 1024  # evo_agents.hub.chats.MAX_MESSAGE_BYTES, a copy
+MAX_GUEST_CHARS = 200
+MAX_MESSAGE_BYTES = 16 * 1024
 WHO = "chat_messages_who_check"
 
 col = sa.column

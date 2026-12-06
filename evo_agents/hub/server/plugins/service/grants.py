@@ -1,31 +1,4 @@
-"""Plugins in projects: which installed plugin a project enabled, and which permissions of its manifest an admin of
-the project granted it (table project_plugins, schema 0035).
-
-An admin of the project reads, before granting, what the installed version of a plugin asks for, each permission with
-what it lets the plugin do (``evo_agents.plugins.manifest.PERMISSION_TEXT``), and enables the plugin by granting
-exactly those: POST .../enable names them back, and a list other than the one the manifest asks for is a 422 that
-names it, so nobody grants what they did not read. Enabling a plugin enabled already with what it asks for changes
-nothing; once an upgrade asks for more (``pending``), the same call grants the new list. Disabling deletes the
-project's row and its grants with it; the versions of the plugin's config stay, for when it is enabled again.
-
-What a plugin may do in a project (``grants``, ``project_grants``) is what was granted there that its installed version
-still asks for, and only while it is installed and turned on: a removed plugin, or one the hub turned off, keeps its
-rows and gets nothing. ``granted`` of the API says the same (``plugin_calls.effective_grant``), so the web and its
-bridge go by what the hub checks: an upgrade that asks for less leaves the rest of the row in the table, not in the
-grant.
-
-canvas, srs and tasks are features of the hub (``plugins.builtin``), listed here as before with ``builtin`` true: the
-project's layer of its features turns each on (``evo_agents.hub.feature_rule``), and while on it may do what it asks
-for. Enabling or disabling one here writes that layer, for a project admin, as enabling the plugin did.
-
-A core plugin of the hub's image that runs hub-wide (``evo_agents.plugins.manifest.is_per_project``: Telegram) is
-installed in the store and is no project's plugin: a project's list leaves it out, and reading, enabling, disabling or
-configuring it in a project is a 404 that says so.
-
-Each change is audited in the project: plugin.project-enable then plugin.grant when a plugin is enabled, plugin.grant
-alone when a grant changes, plugin.project-disable; the target is ``<project>/plugin:<name>@<version>``, a grant's
-followed by `` permissions=<names>``.
-"""
+"""Plugins in projects: which installed plugin a project enabled, and which permissions an admin granted it."""
 
 from __future__ import annotations
 
@@ -50,9 +23,6 @@ from evo_agents.plugins.manifest import PERMISSION_TEXT, is_per_project
 log = logging.getLogger(__name__)
 
 
-# Access
-
-
 def check_reader(access: ProjectAccess) -> None:
     if access.role is None:
         raise HTTPException(403, f"reading the plugins of project {access.name} needs a grant on it")
@@ -64,15 +34,10 @@ def check_admin(access: ProjectAccess, doing: str) -> None:
         raise HTTPException(403, f"{doing} needs the admin role on project {access.name}; you hold {held}")
 
 
-# Reading
-
-
 def view(row, project: str, secret: str | None) -> ProjectPlugin:
-    """Plugin ``row`` of ``repository.project_query`` as project ``project`` sees it; ``secret`` signs the tickets of
-    its pages."""
     asked = asked_for(row.manifest)
     enabled = row.enabled_id is not None
-    granted = list(effective_grant(row)) if enabled else []  # an upgrade that asks for less narrows it
+    granted = list(effective_grant(row)) if enabled else []
     return ProjectPlugin(
         name=row.name,
         title=row.manifest.get("name") or row.name,
@@ -119,8 +84,6 @@ def hub_wide(name: str) -> HTTPException:
 
 
 async def installed_row(conn: AsyncConnection, access: ProjectAccess, name: str, *, lock: bool = False):
-    """The row of the installed plugin ``name`` from ``repository.project_query``; 404 when none is installed, or
-    when it runs hub-wide."""
     row = await repository.installed_in_project(conn, access.project_id, name, lock=lock)
     if row is None:
         raise not_installed(name)
@@ -131,9 +94,6 @@ async def installed_row(conn: AsyncConnection, access: ProjectAccess, name: str,
 
 async def project_plugin(conn: AsyncConnection, access: ProjectAccess, name: str, secret: str | None) -> ProjectPlugin:
     return view(await installed_row(conn, access, name), access.name, secret)
-
-
-# Changing
 
 
 def _target(access: ProjectAccess, row) -> str:
@@ -147,7 +107,6 @@ async def _record(conn: AsyncConnection, user: Principal, access: ProjectAccess,
 
 
 def check_grant(row, wanted: list[str]) -> list[str]:
-    """What the installed version of plugin ``row`` asks for, once ``wanted`` is exactly that; else the 422."""
     asked = asked_for(row.manifest)
     if len(set(wanted)) != len(wanted) or set(wanted) != set(asked):
         listed = ", ".join(asked) or "nothing"
@@ -169,9 +128,6 @@ async def enable(
     wanted: list[str],
     records_level: str | None = None,
 ) -> bool:
-    """Enable plugin ``name`` for the project, granting ``wanted``, or grant ``wanted`` to it once enabled; False when
-    nothing changed. ``records_level`` is the highest level its calls with no caller reach in its records. 409 for a
-    plugin the hub turned off."""
     row = await installed_row(conn, access, name, lock=True)
     if row.disabled_reason:
         raise HTTPException(
@@ -205,7 +161,6 @@ async def enable(
 
 
 async def disable(conn: AsyncConnection, user: Principal, access: ProjectAccess, name: str) -> None:
-    """Disable plugin ``name`` for the project, its grants going with it; 409 when it is not enabled."""
     row = await installed_row(conn, access, name, lock=True)
     if row.enabled_id is None:
         raise HTTPException(409, f"plugin {name} is not enabled for project {access.name}")
@@ -218,9 +173,6 @@ async def disable(conn: AsyncConnection, user: Principal, access: ProjectAccess,
 
 
 async def _turn_feature(conn: AsyncConnection, user: Principal, access: ProjectAccess, row, *, on: bool) -> bool:
-    """Turn the feature of the hub ``row`` names (canvas, srs, tasks) on or off in the project's layer of its features,
-    as enabling or disabling it as a plugin did before it became one; False when it is on already. It may do what it
-    asks for while on, with no grant of its own to keep."""
     if on and row.enabled_id is not None:
         return False
     place = hub_settings.Place(FEATURES, access.project_id, access.name)

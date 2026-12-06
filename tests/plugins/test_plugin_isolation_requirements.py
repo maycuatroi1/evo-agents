@@ -1,9 +1,3 @@
-"""The requirements file of a backend, which the plugin host reads before pip does (criterion a4 of hub-agent-plugins,
-the review's C1 and L1): only ``name==version --hash=sha256:...`` lines pass, so no line can make pip run a build
-backend from a directory of the bundle, fetch from an index or a URL, or read another file (``-r /proc/1/environ``),
-and a refused line never brings the content of another file into the error an admin reads. The host refuses such a
-plugin before pip starts, and pip runs in an empty directory. No pip and no root needed."""
-
 from __future__ import annotations
 
 import asyncio
@@ -72,8 +66,6 @@ def test_plugin_isolation_requirements_refuse_every_other_line(line):
 
 
 def test_plugin_hostile_requirements_naming_a_directory_never_reach_pip(plugin_root, tmp_path):
-    """The review's C1: a line naming a directory of the bundle made pip run that directory's build backend, even
-    with --only-binary and --no-index. The host refuses the file before pip starts, and the backend never runs."""
     directory = wheeled_plugin(tmp_path / "wheeled", requirements="./evil\n")
     evil = directory / "backend" / "evil"
     evil.mkdir()
@@ -94,11 +86,10 @@ def test_plugin_hostile_requirements_naming_a_directory_never_reach_pip(plugin_r
     backend = asyncio.run(run())
     assert "only lines `name==version" in backend.status.error and "'./evil'" in backend.status.error
     assert not marker.exists() and backend.process is None
-    assert not backend.where.env.exists()  # no environment was made from a refused file
+    assert not backend.where.env.exists()
 
 
 def test_plugin_hostile_requirements_reading_another_file_show_nothing_of_it(tmp_path):
-    """The review's L1: ``-r /proc/1/environ`` once put the host's environment in the error an admin reads."""
     secret = tmp_path / "secret.txt"
     secret.write_text("EVO_HUB_PLUGIN_HOST_TOKEN=evo-hub-secret-host-token\n")
     directory = wheeled_plugin(tmp_path / "wheeled", requirements=f"-r {secret}\n")
@@ -108,7 +99,6 @@ def test_plugin_hostile_requirements_reading_another_file_show_nothing_of_it(tmp
     with pytest.raises(PlacementError) as refused:
         build_env(where, "backend/requirements.txt")
     assert "evo-hub-secret" not in str(refused.value)
-    # the line itself, cut short, so the author sees what to fix: -r and the start of its path, / or C:
     assert f"not '-r {str(secret)[:2]}" in str(refused.value)
 
 
@@ -130,8 +120,6 @@ def test_plugin_isolation_requirements_need_the_wheels_next_to_them(tmp_path):
     ["1.tar.gz", "1+x.tar.gz", "1+x.zip", "1+x.whl", "1+x.tgz", "1+x.tar", "1.0-beta", "1.0.0.", "v1.0", "1.0+X"],
 )
 def test_plugin_hostile_requirements_naming_an_archive_never_reach_pip(version):
-    """The review's second L1: pip reads ``foo==1.tar.gz`` as a file of its current directory and builds it, even with
-    --only-binary and --no-index. Only a normalized PEP 440 version passes, and never one that ends like an archive."""
     with pytest.raises(RequirementsError, match=r"only lines `name==version --hash=sha256:<64 hex>`"):
         parse_requirements(f"evil=={version} --hash=sha256:{DIGEST}\n")
 
@@ -141,11 +129,8 @@ def test_plugin_isolation_requirements_accept_every_normalized_version(version):
     assert parse_requirements(f"ok=={version} --hash=sha256:{DIGEST}\n")[0].version == version
 
 
-# Windows has no mode bits for a directory, and refuses to remove the read-only one the host makes (WinError 5).
 @pytest.mark.skipif(os.name != "posix", reason="a directory's mode is POSIX; Windows cannot remove a read-only one")
 def test_plugin_isolation_requirements_pip_runs_in_an_empty_directory_no_one_writes(tmp_path, monkeypatch):
-    """venv and pip run in a directory of their own that holds nothing and that only root may write, removed after,
-    so no file there can stand for a requirement."""
     directory = wheeled_plugin(tmp_path / "wheeled")
     where = placement(tmp_path / "root", "wheeled", "1.0.0")
     extract(bundle("wheeled", directory), where.code)

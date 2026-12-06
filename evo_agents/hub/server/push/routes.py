@@ -1,19 +1,4 @@
-"""The routes of push notifications: a member's push devices, a test push to one, and what a client needs to subscribe.
-Each passes the request's parts to ``service.devices``; ``docs/notifications.md`` is the design.
-
-POST /v1/me/push/devices adds a device of the caller's, bound to the token they called with: a browser's Web Push
-subscription as ``PushSubscription.toJSON()`` gives it (its endpoint must be a push service's, its keys a P-256 key
-and a 16-byte secret), an APNs token with its topic and environment, or an FCM token. Adding a device the caller has
-refreshes it; one another member had moves to the caller. A member has at most ``models.MAX_DEVICES`` (409).
-Audited as push_device.add, naming the device's id and kind, never its endpoint or token. GET /v1/me/push/devices
-lists the caller's devices that reach them (kind, label, when added, when a push last reached it, and whether this
-sign-in added it). DELETE /v1/me/push/devices/{id} removes one (push_device.remove). POST
-/v1/me/push/devices/{id}/test pushes a test notification to it now and says whether it went; a device its push service
-no longer knows is removed, and a kind whose sender is off answers 503.
-
-GET /v1/push/config, without a sign-in, gives the public VAPID key browsers subscribe with (null while Web Push is off)
-and which senders are on.
-"""
+"""The routes of push devices and push preferences."""
 
 from __future__ import annotations
 

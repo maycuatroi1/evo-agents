@@ -24,7 +24,7 @@ def git(repo: Path, *args: str) -> str:
 
 def write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")  # the bytes git commits are LF on Windows too
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def commit(repo: Path, message: str = "change") -> None:
@@ -53,7 +53,6 @@ Call KB-02 from the plan demo#2.
 def make_project(
     base: Path, home: Path, name: str = "demo", level: str = "internal", app_level: str = "internal"
 ) -> object:
-    """Create <base>/<name>-harness and <base>/<name>-app; return the loaded Project."""
     app = base / f"{name}-app"
     write(app / "app/__init__.py", "")
     write(
@@ -166,9 +165,6 @@ HARNESS_STEP = """  - id: 3
 
 
 def make_harness_history_project(base: Path, home: Path) -> tuple[object, str]:
-    """The demo project with its harness a git checkout whose source reads its history (``history: true``): a first
-    commit of every file, then one that edits CLUSTER.md, which a done step of the plan cites as
-    ``demo-harness@<sha>``. Returns (the loaded Project, the SHA of the CLUSTER.md commit)."""
     root = make_project(base, home).harness.root
     knowledge = (root / "knowledge.yaml").read_text(encoding="utf-8")
     write(root / "knowledge.yaml", knowledge.replace("connector: harness\n", "connector: harness\n    history: true\n"))

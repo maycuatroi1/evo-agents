@@ -16,29 +16,27 @@ from evo_agents.hub.runs.core import MAX_EVIDENCE_BYTES
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.plugins.manifest import PLUGIN_ID
 
-MAX_ID = 2**63 - 1  # bigint
+MAX_ID = 2**63 - 1
 MAX_DISPATCH_STEPS = 50
 MAX_HEARTBEAT_RUNS = 64
-MAX_REPORT_BYTES = 64 * 1024  # runtimes and checkouts of a heartbeat, or the usage of a state report, as JSON
+MAX_REPORT_BYTES = 64 * 1024
 LINE = r"^[^\x00-\x1f\x7f]+$"
 OBJECT_NAME = r"^([0-9a-f]{40}|[0-9a-f]{64})$"
-CHECKOUT_KEY = r"^[a-z0-9][a-z0-9-]{0,99}/[^\x00-\x1f\x7f/][^\x00-\x1f\x7f]{0,199}$"  # <project>/<repo>
+CHECKOUT_KEY = r"^[a-z0-9][a-z0-9-]{0,99}/[^\x00-\x1f\x7f/][^\x00-\x1f\x7f]{0,199}$"
 STEP_KEY_CHARS = 200
 RequestedRuntime = Literal["any", runs.Runtime]
 REQUESTED_RUNTIMES: tuple[str, ...] = get_args(RequestedRuntime)
 NOT_HELD = "this worker does not hold run {id}: it may have been lost, cancelled or taken by another attempt"
 StepReportStatus = Literal["in_progress", "done", "pending"]
-STEP_REPORT_STATUSES: tuple[str, ...] = get_args(StepReportStatus)  # what a plan run's worker reports of a step
-RUN_KIND = r"^[a-z][a-z0-9_]{0,31}$"  # a kind of run a heartbeat names, known to this hub or not
+STEP_REPORT_STATUSES: tuple[str, ...] = get_args(StepReportStatus)
+RUN_KIND = r"^[a-z][a-z0-9_]{0,31}$"
 MAX_RUN_KINDS = 20
-MAX_FEATURES = 40  # features a heartbeat names (runs.WORKER_FEATURES, more than 20)
-MAX_SELF_UPDATE_REASON = runs.SELF_UPDATE_REASON_CHARS  # characters of self_update.reason in a heartbeat
-MAX_SELF_UPDATE_ERROR = runs.SELF_UPDATE_ERROR_CHARS  # characters of self_update.error in a heartbeat
-MAX_STEP_EVIDENCE_CHARS = MAX_EVIDENCE_BYTES  # the agent's evidence of one step; the hub's adds to it, within the bytes
+MAX_FEATURES = 40
+MAX_SELF_UPDATE_REASON = runs.SELF_UPDATE_REASON_CHARS
+MAX_SELF_UPDATE_ERROR = runs.SELF_UPDATE_ERROR_CHARS
+MAX_STEP_EVIDENCE_CHARS = MAX_EVIDENCE_BYTES
 
 RunId = Annotated[int, Path(ge=1, le=MAX_ID)]
-# Any runtime's name, any included: one of the core's or a plugin's <plugin>/<name>. A dispatch takes one registered in
-# its project (``service.plugin_runtimes``), else 422.
 RuntimeName = Annotated[str, Field(pattern=runs.RUNTIME_NAME, max_length=127)]
 RUNTIME_HELP = (
     "any: the claiming worker picks a runtime of the core it has; else claude-code, opencode, codex, or "
@@ -48,8 +46,6 @@ RUNTIME_HELP = (
 ModelName = Annotated[str, Field(min_length=1, max_length=runs.MAX_MODEL_CHARS, pattern=LINE)]
 REFUSALS = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}, 409: {"model": ErrorBody}}
 StepKey = Annotated[str, Path(min_length=1, max_length=STEP_KEY_CHARS, description="the step's id, or its order")]
-# One of the caller's env secrets by name, or <login>/<name>: the one that member shared with the caller (a secret's
-# name holds no "/", a login is base.models.LOGIN_NAME's)
 SHARED_OWNER = r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}"
 AccountName = Annotated[
     str, Field(max_length=MAX_SECRET_NAME_CHARS + 101, pattern=f"^(?:{SHARED_OWNER}/)?{SECRET_NAME.pattern}$")
@@ -78,7 +74,7 @@ AS_ME_HELP = (
 
 MAX_LIST = 200
 MAX_OFFSET = 100_000
-STATS_DAYS = 30  # the days GET .../runs/stats covers without ?days, today in UTC the last of them
+STATS_DAYS = 30
 MIN_STATS_DAYS, MAX_STATS_DAYS = 7, 90
 
 

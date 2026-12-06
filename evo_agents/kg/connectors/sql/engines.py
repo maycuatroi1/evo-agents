@@ -1,16 +1,6 @@
 """The schema of a SQL database, read from Postgres, MySQL 8 or SQLite into one ``Catalog``.
 
-A reader asks the engine's catalog for four row sets and ``assemble`` turns them into the catalog: tables and views
-(``TableRow``), their columns (``ColumnRow``), the columns of each primary key (``KeyRow``) and of each declared foreign
-key (``ForeignRow``). Postgres is read from ``pg_catalog``, whose constraints name their table (the names of
-``information_schema`` are unique only per table), MySQL from ``information_schema`` restricted to the DSN's
-database, SQLite from ``sqlite_master`` and its pragmas. No reader reads a row of a table, nor what changes without a
-schema change (row counts, sizes, update times), so two reads of one schema give one catalog.
-
-The drivers of Postgres (psycopg) and MySQL (PyMySQL) are the ``sql`` extra's and are imported only when a DSN names
-their engine; SQLite is the standard library's. Every connection is opened read-only. An error never carries the DSN:
-the password it may hold is cut from a driver's message.
-"""
+Every connection is read-only, no row of a table is read, and an error never carries the DSN."""
 
 from __future__ import annotations
 
@@ -26,7 +16,7 @@ from urllib.parse import parse_qsl, quote, unquote, urlsplit
 from evo_agents.kg.connectors.base import ConfigError
 
 EXTRA = "pip install 'evo-ak[sql]'"
-TIMEOUT = 15  # seconds to connect
+CONNECT_TIMEOUT_SECONDS = 15
 ENGINES = {
     "sqlite": "sqlite",
     "postgres": "postgres",
@@ -36,14 +26,14 @@ ENGINES = {
     "mysql": "mysql",
     "mysql+pymysql": "mysql",
 }
-PG_SKIP = ("pg_catalog", "information_schema")  # and every pg_toast and pg_temp schema
+PG_SKIP = ("pg_catalog", "information_schema")
 
 
 class TableRow(NamedTuple):
     schema: str
     name: str
-    type: str  # table or view
-    definition: str | None  # the query of a view
+    type: str
+    definition: str | None
 
 
 class ColumnRow(NamedTuple):
@@ -116,7 +106,6 @@ class Dsn:
     password: str | None
 
     def redact(self, message: str) -> str:
-        """``message`` without the DSN's password, nor the DSN itself."""
         message = message.replace(self.text, f"<{self.engine} dsn>")
         return message.replace(self.password, "***") if self.password else message
 
@@ -139,7 +128,6 @@ def has_password(text: str) -> bool:
 
 
 def assemble(engine: str, database: str, tables, columns, keys, foreigns, schemas=None) -> Catalog:
-    """The catalog of the four row sets, sorted, restricted to ``schemas`` when given."""
     keep = set(schemas) if schemas else None
     found = {
         (t.schema, t.name): Table(t.schema, t.name, t.type, t.definition)
@@ -173,8 +161,6 @@ def _grouped(rows, key) -> dict:
 
 
 def read_catalog(dsn: Dsn, *, database: str | None = None, schemas=None, root: Path | None = None) -> Catalog:
-    """The catalog of the database ``dsn`` names: ``database`` names it in the graph instead of the engine's name
-    (for SQLite, the file's stem); ``schemas`` keeps only those; a relative SQLite path is read under ``root``."""
     if dsn.engine == "sqlite":
         return read_sqlite(_sqlite_path(dsn.text, root), database=database, schemas=schemas)
     try:
@@ -183,11 +169,8 @@ def read_catalog(dsn: Dsn, *, database: str | None = None, schemas=None, root: P
         return _read_mysql(dsn, database, schemas)
     except ConfigError:
         raise
-    except Exception as exc:  # the driver's error, without the password
+    except Exception as exc:
         raise ConfigError(dsn.redact(f"{dsn.engine} could not be read: {type(exc).__name__}: {exc}")) from None
-
-
-# -- SQLite -----------------------------------------------------------------------------------------------------------
 
 
 def _sqlite_path(text: str, root: Path | None) -> Path:
@@ -207,7 +190,7 @@ def read_sqlite(path: Path, *, database: str | None = None, schemas=None) -> Cat
     if not path.is_file():
         raise ConfigError(f"no sqlite database at {path}")
     try:
-        conn = sqlite3.connect(f"file:{quote(str(path))}?mode=ro", uri=True, timeout=TIMEOUT)
+        conn = sqlite3.connect(f"file:{quote(str(path))}?mode=ro", uri=True, timeout=CONNECT_TIMEOUT_SECONDS)
     except sqlite3.Error as exc:
         raise ConfigError(f"sqlite could not open {path}: {exc}") from None
     try:
@@ -247,7 +230,6 @@ def _sqlite_foreign(conn, schema: str, name: str) -> list[ForeignRow]:
 
 
 def _sqlite_implicit(conn, foreigns: list[ForeignRow]) -> list[ForeignRow]:
-    """A foreign key of SQLite written without the columns it references names the primary key of its table."""
     out = []
     for f in foreigns:
         if f.ref_column:
@@ -259,8 +241,6 @@ def _sqlite_implicit(conn, foreigns: list[ForeignRow]) -> list[ForeignRow]:
             out.append(f._replace(ref_column=pk[f.position - 1]))
     return out
 
-
-# -- Postgres ---------------------------------------------------------------------------------------------------------
 
 PG_RELATIONS = """
 SELECT n.nspname, c.relname, CASE WHEN c.relkind IN ('v', 'm') THEN 'view' ELSE 'table' END,
@@ -321,7 +301,6 @@ def _text(value):
 
 
 def catalog_rows(conn, engine: str) -> list[list]:
-    """The four row sets of ``engine``'s catalog queries on a DB-API connection, typed as ``SHAPES``."""
     out = []
     for sql, shape in zip(QUERIES[engine], SHAPES, strict=True):
         cur = conn.cursor()
@@ -336,7 +315,6 @@ def catalog_rows(conn, engine: str) -> list[list]:
 
 
 def _cast(row):
-    """Integers and booleans as Python's, whatever the driver gave (MySQL answers 1 and 0 for a comparison)."""
     if isinstance(row, ColumnRow):
         return row._replace(position=int(row.position), nullable=bool(row.nullable))
     if isinstance(row, (KeyRow, ForeignRow)):
@@ -356,7 +334,7 @@ def _read_postgres(dsn: Dsn, database: str | None, schemas) -> Catalog:
             f"the sql connector reads Postgres with psycopg, which the sql extra installs: {EXTRA}"
         ) from None
     rest = dsn.text.split("://", 1)[1]
-    with psycopg.connect(f"postgresql://{rest}", connect_timeout=TIMEOUT, autocommit=False) as conn:
+    with psycopg.connect(f"postgresql://{rest}", connect_timeout=CONNECT_TIMEOUT_SECONDS, autocommit=False) as conn:
         conn.read_only = True
         rows = catalog_rows(conn, "postgres")
         cur = conn.execute("SELECT current_database()")
@@ -366,8 +344,6 @@ def _read_postgres(dsn: Dsn, database: str | None, schemas) -> Catalog:
 
 
 def mysql_options(dsn: Dsn) -> dict:
-    """What PyMySQL connects with: host, port, user, password, the database of the path, and ``charset`` and the
-    ``ssl_*`` options of the query."""
     parts = urlsplit(dsn.text)
     name = unquote(parts.path.lstrip("/"))
     if not name:
@@ -379,7 +355,7 @@ def mysql_options(dsn: Dsn) -> dict:
         "password": dsn.password or "",
         "database": name,
         "charset": "utf8mb4",
-        "connect_timeout": TIMEOUT,
+        "connect_timeout": CONNECT_TIMEOUT_SECONDS,
     }
     for key, value in parse_qsl(parts.query):
         if key == "charset" or key.startswith("ssl_"):
@@ -405,17 +381,12 @@ def _read_mysql(dsn: Dsn, database: str | None, schemas) -> Catalog:
     return assemble("mysql", database or options["database"], *rows, schemas=schemas)
 
 
-# -- A connection for the inference of join keys ----------------------------------------------------------------------
-
-
 @contextmanager
 def connect(dsn: Dsn, root: Path | None = None) -> Iterator:
-    """A read-only DB-API connection to the database ``dsn`` names (``joins`` reads values through it). An error to
-    connect is a ConfigError without the DSN's password."""
     if dsn.engine == "sqlite":
         path = _sqlite_path(dsn.text, root)
         try:
-            conn = sqlite3.connect(f"file:{quote(str(path))}?mode=ro", uri=True, timeout=TIMEOUT)
+            conn = sqlite3.connect(f"file:{quote(str(path))}?mode=ro", uri=True, timeout=CONNECT_TIMEOUT_SECONDS)
         except sqlite3.Error as exc:
             raise ConfigError(f"sqlite could not open {path}: {exc}") from None
     else:
@@ -435,7 +406,7 @@ def _connect_server(dsn: Dsn):
     if dsn.engine == "postgres":
         import psycopg
 
-        conn = psycopg.connect(f"postgresql://{dsn.text.split('://', 1)[1]}", connect_timeout=TIMEOUT)
+        conn = psycopg.connect(f"postgresql://{dsn.text.split('://', 1)[1]}", connect_timeout=CONNECT_TIMEOUT_SECONDS)
         conn.read_only = True
         return conn
     import pymysql

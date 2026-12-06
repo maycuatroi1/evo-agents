@@ -10,8 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def thread_rows(conn: AsyncConnection, chat_id: int, root: int, before: int | None, limit: int):
-    """The latest ``limit`` messages of the thread of ``root`` in chat ``chat_id`` before seq ``before``, newest
-    first, and one more when there is."""
     cm = tables.chat_messages
     query = message_select().where(cm.c.chat_id == chat_id, or_(cm.c.id == root, cm.c.thread_root_id == root))
     if before is not None:

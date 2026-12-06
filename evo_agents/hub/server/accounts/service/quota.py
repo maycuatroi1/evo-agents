@@ -1,20 +1,4 @@
-"""The quota a provider account has left, read from its provider and kept as the account's last usage
-(``docs/credentials.md``, section "Provider accounts"; the providers, their APIs and windows: ``evo_agents.hub.quota``,
-``QUOTA_APIS``: Z.ai's Coding Plan and Kimi Code).
-
-``fetch`` calls GET ``<origin><path>`` of the provider's ``QuotaApi`` with the account's key (a Bearer token or
-``x-api-key``), the origin being the scheme, host and port of its base URL. It checks the URL again and calls the
-address it checked, with the host name in the Host header and in TLS, follows no redirect, waits at most TIMEOUT_S
-seconds and reads at most MAX_BODY_BYTES, as ``probe`` does. ``repository.quota.keep`` stores what it read in
-``accounts.last_usage`` and ``last_usage_at``, replacing the last usage whole: the provider's answer is all of it. A
-window used up (100%) is a limit: the account cools down until that window resets (reason ``quota_reason``), so no
-run takes it before; a later read with room again ends that cooldown, and no other.
-
-``refresh`` reads and keeps the quota of one account whose key it opens (a member's or an agent's); POST
-/v1/provider-accounts/{name}/quota and the route of an agent's provider account call it, ``GatewaySync`` every
-``gateway.models.sync.QUOTA_INTERVAL`` seconds and after a sweep took back the keys of runs that ended (``refresh_all``). An error is made
-for a member to read: no answer, the status and what the endpoint said (``probe.sanitized``), never the key.
-"""
+"""The quota a provider account has left, read from its provider and kept as its last usage."""
 
 from __future__ import annotations
 
@@ -45,14 +29,12 @@ def as_quota(found: Quota) -> ProviderQuota:
 
 
 async def refresh_for(request: Request, secret_id: int) -> ProviderQuota:
-    """``refresh`` with the app's sealer, transport and resolver, as a route answers it."""
     state = request.app.state
     hooks = (getattr(state, "provider_transport", None), getattr(state, "provider_resolver", None))
     return as_quota(await refresh(state.engine, state.sealer, secret_id, hooks))
 
 
 def quota_url(url: str, path: str) -> str:
-    """The quota API of the endpoint at ``url``: its origin and ``path``."""
     parts = urlsplit(url)
     return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
 
@@ -70,8 +52,6 @@ async def fetch(
     transport: httpx.AsyncBaseTransport | None = None,
     resolver: Resolver | None = None,
 ) -> Quota:
-    """Read the quota of the account of ``api``'s provider at base URL ``url`` with ``key``, as the module says;
-    nothing is kept."""
     try:
         url = quota_url(base_url(url), api.path)
         address = (await public_addresses(url, resolver))[0]
@@ -111,8 +91,6 @@ def _key(sealer: Sealer, row) -> str:
 
 
 async def refresh(engine: AsyncEngine, sealer: Sealer, secret_id: int, hooks: tuple = (None, None)) -> Quota:
-    """Read and keep the quota of the live account ``secret_id`` of a provider with a quota API; ``hooks`` are
-    (transport, resolver), the tests' or none."""
     async with engine.connect() as conn:
         row = await repository.quota_account(conn, secret_id)
     if row is None:
@@ -131,8 +109,6 @@ async def refresh(engine: AsyncEngine, sealer: Sealer, secret_id: int, hooks: tu
 
 
 async def refresh_all(engine: AsyncEngine, sealer: Sealer, hooks: tuple = (None, None)) -> int:
-    """Read and keep the quota of every live account of a provider with a quota API; how many were kept. A failure
-    is logged by the account's secret id and the error, never its key."""
     async with engine.connect() as conn:
         ids = await repository.quota_ids(conn)
     kept = 0

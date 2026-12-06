@@ -50,11 +50,7 @@ log = logging.getLogger("evo_agents.hub.server.runs.routes.task_dispatch")
 TOKEN_HINT = "a live plugin token is required: Authorization: Bearer evp_..., the token the plugin host hands a backend"
 
 
-# The plugin and its task runs
-
-
 async def plugin_of_authorization(conn: AsyncConnection, authorization: str | None) -> int:
-    """The plugin whose live token the Authorization header ``authorization`` carries; 401 for none."""
     scheme, _, token = (authorization or "").strip().partition(" ")
     plugin_id = None
     if scheme.lower() == "bearer" and token.strip():
@@ -65,13 +61,10 @@ async def plugin_of_authorization(conn: AsyncConnection, authorization: str | No
 
 
 async def plugin_of_request(request: Request, conn: AsyncConnection) -> int:
-    """The plugin whose live token the request carries; 401 for none."""
     return await plugin_of_authorization(conn, request.headers.get("authorization"))
 
 
 def dispatch_refusal(enabled, project: str) -> str | None:
-    """Why a plugin whose row of ``plugin_calls.enabled_query`` is ``enabled`` may not dispatch in ``project``, or
-    None."""
     if enabled is not None and task_runs.DISPATCH_PERMISSION in plugin_calls.effective_grant(enabled):
         return None
     return (
@@ -81,8 +74,6 @@ def dispatch_refusal(enabled, project: str) -> str | None:
 
 
 async def dispatcher(conn: AsyncConnection, plugin_id: int, project: str):
-    """The row of ``plugin_calls.enabled_query`` of plugin ``plugin_id`` in ``project``, granted runs:dispatch; 403
-    otherwise, the same for a project that does not exist."""
     enabled = await repository.enabled_in_named(conn, plugin_id, project)
     refusal = dispatch_refusal(enabled, project)
     if refusal is not None:
@@ -90,11 +81,10 @@ async def dispatcher(conn: AsyncConnection, plugin_id: int, project: str):
     return enabled
 
 
-task_select = repository.task_select  # a task run with its names: plugin_api runs
+task_select = repository.task_select
 
 
 def task_view(row) -> dict:
-    """The fields of ``Task`` of a row of ``task_select``."""
     return {
         "task_id": task_runs.task_of(row.branch) or row.id,
         "run_id": row.id,
@@ -112,7 +102,6 @@ def task_view(row) -> dict:
 
 
 async def type_refusal(conn: AsyncConnection, enabled, row, name: str) -> tuple[int, str] | None:
-    """(status, why) agent type ``name`` (``row`` of ``agent_types.enabled_type``) takes no task now, or None."""
     if contributed(enabled.manifest, name) is None or row is None or row.disabled_at is not None:
         return 404, (
             f"agent type {name} of plugin {enabled.name} is not enabled in project {enabled.project}, or it was turned "
@@ -135,7 +124,6 @@ def _title(body: TaskIn, name: str) -> str:
 
 
 def _bases_refusal(body: TaskIn) -> tuple[int, str] | None:
-    """(422, why) the task's base or a base one of its repos names is no branch a task may start from, or None."""
     problem = task_runs.base_problem(body.base) if body.base is not None else None
     if problem is not None:
         return 422, problem
@@ -149,11 +137,6 @@ def _bases_refusal(body: TaskIn) -> tuple[int, str] | None:
 async def branch_refusal(
     conn: AsyncConnection, project_id: int, names: list[str], body: TaskIn
 ) -> tuple[int, str] | None:
-    """(status, why) the task of ``body`` may not work on the repos and the branches it names, or None (none named
-    included): its repos are some of ``names``, the project's, and its base and the base each of its repos names one a
-    task may start from (``task_runs.base_problem``); the repo whose branch it names is one of ``names``, the branch
-    one a task may name (``task_runs.branch_problem``), and no task run of the project that is not over works on
-    it."""
     unknown = [name for name in body.repo_names() or () if name not in names]
     if unknown:
         return 422, f"the project has no repo {unknown[0]}: a task names some of {', '.join(names) or 'none'}"
@@ -172,18 +155,12 @@ async def branch_refusal(
 
 
 def _entry(repo: str, branch: str, base: str | None) -> dict:
-    """The runs.repos entry of ``repo`` of a task run: ``{repo, branch}``, with ``base`` when the task names one for
-    it (``RunRepo``)."""
     return {"repo": repo, "branch": branch, **({"base": base} if base is not None else {})}
 
 
 async def _queue(
     conn: AsyncConnection, enabled, row, body: TaskIn, left: float, names: list[str], for_id: int | None = None
 ) -> int:
-    """Queue the task run of ``body`` for agent type ``row`` on the branch task/<its id> of each repo of ``names``,
-    the project's, or of those of them the task names, but the repo whose branch the task names, on that one, each
-    from the base the task names for it, else from the task's base when it names one (``TaskIn.base_of``); its
-    principal its run_as, or the person ``for_id`` it is for, bounded by the run_as too (``run_autonomy``)."""
     asked = body.repo_names()
     if asked is not None:
         names = [name for name in names if name in asked]
@@ -218,7 +195,6 @@ async def _queue(
 
 
 async def _audited(conn: AsyncConnection, enabled, row, run_id: int) -> None:
-    """Audit the dispatch of task run ``run_id`` of agent type ``row`` in the project of ``enabled``, by its run_as."""
     target = f"{enabled.project}/plugin:{enabled.name} agent-type:{row.name} run:{run_id}"
     await audit.record(
         conn,
@@ -231,7 +207,6 @@ async def _audited(conn: AsyncConnection, enabled, row, run_id: int) -> None:
 
 
 def _own_task(task: str, title: str | None, repo: str | None, branch: str | None, minutes: int | None):
-    """(the ``TaskIn`` of a core plugin's task, None), or (None, why it is no task)."""
     try:
         body = TaskIn(
             task=runs.clip(task, task_runs.MAX_TASK_BYTES),
@@ -260,19 +235,13 @@ async def hand_own_task(
     branch: str | None = None,
     minutes: int | None = None,
 ) -> tuple[int | None, str | None]:
-    """A core plugin hands ``task`` to its own agent type ``name`` in project ``project_id``, in the caller's
-    transaction: (the task run, None), or (None, why it was not dispatched) for each refusal of the API's route but
-    the token's and the grant's. ``task`` is cut to MAX_TASK_BYTES; ``for_id``, the person the run is for (``_queue``);
-    ``repo`` and ``branch``, the branch of one repo the run works on, and ``minutes``, its agent time (``TaskIn``).
-    A request that carries a run's token dispatches none (``runs.service.access_rules.new_run_refusal``).
-    """
     refusal = run_access_rules.new_run_refusal()
     if refusal is not None:
         return None, refusal
     enabled = await plugin_calls.enabled_in(conn, plugin, project_id)
     if enabled is None:
         return None, f"plugin {plugin} is not enabled in the project, or it is turned off"
-    row = await enabled_type(conn, project_id, enabled.id, name, lock=True)  # one dispatch of a type at once
+    row = await enabled_type(conn, project_id, enabled.id, name, lock=True)
     refused = await type_refusal(conn, enabled, row, name)
     if refused is not None:
         return None, refused[1]
@@ -295,11 +264,6 @@ async def hand_own_task(
 
 
 async def hand_again(conn: AsyncConnection, run_id: int, why: str, worker_id: int | None = None):
-    """Hand failed task run ``run_id`` again for its plugin, in the caller's transaction, as tier 0 of the operations
-    queue does for a run that failed because of its machine (``ops_rules``): (the next attempt, None), or (None, why
-    not) while the plugin is not enabled with runs:dispatch, its agent type takes no task (``type_refusal``) or spent
-    its cap. The attempt keeps the task's id (its branch), so the plugin hears task.result of it; one pinned to a
-    worker is pinned to ``worker_id`` instead, a worker the caller found fit."""
     found = await repository.task_type_of(conn, run_id)
     if found is None:
         return None, f"run {run_id} is no task run of an agent type"
@@ -313,7 +277,7 @@ async def hand_again(conn: AsyncConnection, run_id: int, why: str, worker_id: in
     left, problem = await type_left(conn, row)
     if problem is not None:
         return None, problem
-    new_id = await repository.queue_attempt(conn, run_id, max(left, 0.0), worker_id)  # the rule's, not the old run's
+    new_id = await repository.queue_attempt(conn, run_id, max(left, 0.0), worker_id)
     await write_event(conn, new_id, {"text": f"the hub hands task run #{run_id} again: {why}", "again_of": run_id})
     await notify_queued(conn, new_id)
     await _audited(conn, enabled, row, new_id)
@@ -321,10 +285,8 @@ async def hand_again(conn: AsyncConnection, run_id: int, why: str, worker_id: in
 
 
 async def _dispatch(conn: AsyncConnection, authorization: str | None, project: str, name: str, body: TaskIn):
-    """(the agent type's row, the run's row of ``task_select``, its cap's left, what the type spent) of a dispatch."""
     plugin_id = await plugin_of_authorization(conn, authorization)
     enabled = await dispatcher(conn, plugin_id, project)
-    # one dispatch of a type at once
     row = await enabled_type(conn, enabled.project_id, plugin_id, name, lock=True)  # pyright: ignore[reportOptionalMemberAccess]
     refusal = await type_refusal(conn, enabled, row, name)
     if refusal is not None:
@@ -345,7 +307,6 @@ async def _dispatch(conn: AsyncConnection, authorization: str | None, project: s
 async def dispatch_task(
     engine: AsyncEngine, authorization: str | None, project: str, name: str, body: TaskIn
 ) -> TaskQueued:
-    """Hand a task to agent type ``name`` of the plugin whose token ``authorization`` carries: a run of kind task."""
     if len(body.task.encode()) > task_runs.MAX_TASK_BYTES:
         raise HTTPException(422, f"the task is longer than {task_runs.MAX_TASK_BYTES} bytes in UTF-8")
     async with UnitOfWork(engine) as conn:
@@ -359,7 +320,6 @@ async def dispatch_task(
 
 
 async def show_task(engine: AsyncEngine, authorization: str | None, project: str, task: int) -> Task:
-    """A task the plugin whose token ``authorization`` carries handed, as its latest run has it."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_authorization(conn, authorization)
         enabled = await dispatcher(conn, plugin_id, project)
@@ -369,12 +329,7 @@ async def show_task(engine: AsyncEngine, authorization: str | None, project: str
     return Task(**task_view(found))
 
 
-# At the claim and at the end
-
-
 async def task_prompt(conn: AsyncConnection, view) -> str:
-    """The prompt of task run ``view`` (``runs.service.views.run_view``) as its worker claims it: a plugin's agent
-    type's, or a member's task with no agent type (``member_tasks``)."""
     found = await repository.prompt_parts(conn, view.id)
     profile = await by_id(conn, found.profile_id)
     agent = {
@@ -404,10 +359,6 @@ async def task_prompt(conn: AsyncConnection, view) -> str:
 
 
 async def task_run_ended(conn: AsyncConnection, run_id: int, new: str, old: str | None = None) -> int:
-    """Store the event task.result of task run ``run_id``, moved from ``old`` to ``new``, for the plugin of its agent
-    type, when ``new`` ends the task (``task_runs.RESULT_STATES``); how many deliveries. A parked run that ends done is
-    resumed by a new run, which goes on with the task: nothing is told until that run ends. A member's task with no
-    agent type has no plugin: its event goes to the project's webhooks alone (``webhook_events``)."""
     if new not in task_runs.RESULT_STATES or (old == "parked" and new == "done"):
         return 0
     row = await repository.ended_row(conn, run_id)
@@ -427,15 +378,11 @@ async def task_run_ended(conn: AsyncConnection, run_id: int, new: str, old: str 
     return await plugin_events.emit_task_result(conn, found.project_id, found.plugin_id, payload)
 
 
-# The pull request of a task run's branch
-
-
 def _pushed_branch(run_id: int, row, body: TaskPushed) -> None:
-    """422 when ``body`` names a repo the run does not work in, or a branch of it the run does not push."""
     entries = {entry.get("repo"): entry.get("branch") for entry in row.repos or [] if isinstance(entry, dict)}
     if body.repo not in entries:
         raise HTTPException(422, f"run {run_id} does not work in {body.repo}")
-    own = entries[body.repo] if entries[body.repo] != row.branch else None  # the branch its task names for the repo
+    own = entries[body.repo] if entries[body.repo] != row.branch else None
     if own is not None:
         fits = body.branch == own and task_runs.branch_problem(own) is None
     else:
@@ -445,8 +392,6 @@ def _pushed_branch(run_id: int, row, body: TaskPushed) -> None:
 
 
 async def _pushed_run(conn: AsyncConnection, user, run_id: int, body: TaskPushed):
-    """(the run's title, the repo's origin, the base its task names or None, the repo's default branch) of a push of
-    the task run ``run_id`` the worker reports; 404 or 422 when it is not the run's."""
     worker_id = (await worker_of(conn, user))[0]
     row = await repository.pushed_row(conn, run_id)
     if row is None or row.worker_id != worker_id or row.state not in runs.HELD_STATES:
@@ -462,8 +407,6 @@ async def _pushed_run(conn: AsyncConnection, user, run_id: int, body: TaskPushed
 
 
 async def _keep(conn: AsyncConnection, run_id: int, pull: TaskPull, entry: dict | None) -> None:
-    """Keep ``entry``, the pull request GitHub opened or had open (``draft_pulls.kept``), in runs.pulls of run
-    ``run_id`` (one for each repo), and say what happened in the run's log."""
     kept = {"repo": pull.repo, "url": pull.url, "number": pull.number}
     said = f"the hub opened the draft pull request {pull.url} of {pull.branch} of {pull.repo}; it is never merged"
     if pull.number is None:
@@ -476,8 +419,6 @@ async def _keep(conn: AsyncConnection, run_id: int, pull: TaskPull, entry: dict 
 
 
 async def _open_pull(app, target, run_id: int, body: TaskPushed, pushed: tuple, policy):
-    """(url, number, opened, problem, made) of the draft pull request the workers' App ``app`` opens, or finds open,
-    of the pushed branch in GitHub repo ``target``; ``pushed`` is (title, base, default, agent_type, plugin, signed)."""
     title, base, default, agent_type, plugin, signed = pushed
     text = task_runs.DRAFT_TEXT.format(agent_type=agent_type, plugin=plugin, run=run_id) + signed
     try:
@@ -493,8 +434,6 @@ async def _open_pull(app, target, run_id: int, body: TaskPushed, pushed: tuple, 
 
 
 async def pushed(engine: AsyncEngine, github_app, user, run_id: int, body: TaskPushed) -> TaskPull:
-    """The worker pushed the task run's branch of a repo: its draft pull request, opened with the workers' App
-    ``github_app`` between two transactions, kept on the run."""
     async with UnitOfWork(engine) as conn:
         title, origin, base, default = await _pushed_run(conn, user, run_id, body)
         agent_type, plugin = await repository.type_and_plugin(conn, run_id)

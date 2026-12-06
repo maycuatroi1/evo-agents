@@ -1,12 +1,3 @@
-"""Whether a merge check failed for a reason of the hub's own machinery (``evo_agents.hub.merge.infra``), as a verdict
-of the Judge reads (``merge_judge.Judged.infra_causes``), and what the hold of such a check keeps in its verdict
-(``evo_agents.hub.server.merge.service.holds``), with no database.
-
-On 2026-11-05 eight plan runs of one pull request were woken with failures of the hub one after the other (a judge's
-git, the scanner of the diff's signs, a flaky test of the base, the judge watchdog), and one asked its owner whether to
-merge. A failure is the hub's only when nothing of the pull request fails the check too.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -30,8 +21,6 @@ SECURITY = {"verdict": "pass", "reason": "none found", "findings": [], "candidat
 
 
 def judged(**body) -> Judged:
-    """The first Judge's verdict on HEAD: every dimension passed, the verify passed, no hidden check, unless ``body``
-    says otherwise."""
     said = {name: {"verdict": "pass", "reason": "fine"} for name in merge_gate.DIMENSIONS}
     values = {
         "verdict": "pass",
@@ -60,7 +49,7 @@ FAILED_ON_BOTH = [{"command": VERIFY, "exit_code": 1, "base_exit_code": 1}]
 @pytest.mark.parametrize(
     ("body", "causes"),
     [
-        ({}, []),  # it passed
+        ({}, []),
         ({"verify": FAILED_ON_BOTH}, [merge_infra.BASE_FAILS]),
         ({"hidden": [{"index": 1, "exit_code": 2, "base_exit_code": 2}]}, [merge_infra.BASE_FAILS]),
         ({"verdict": None, "dimensions": None, "security": None}, [merge_infra.JUDGE_SILENT]),
@@ -69,20 +58,15 @@ FAILED_ON_BOTH = [{"command": VERIFY, "exit_code": 1, "base_exit_code": 1}]
             {"verify": FAILED_ON_BOTH, "verdict": None, "dimensions": None, "security": None},
             [merge_infra.BASE_FAILS, merge_infra.JUDGE_SILENT],
         ),
-        # The pull request's: a check failing on the merge result alone, or before the worker ran it on the base
         ({"verify": [{"command": VERIFY, "exit_code": 1, "base_exit_code": 0}]}, []),
         ({"verify": [{"command": VERIFY, "exit_code": 1}]}, []),
-        ({"verify": []}, []),  # the plan's verify did not run
-        # ... a dimension the Judge failed, with or without a failure of the hub besides
+        ({"verify": []}, []),
         ({"verdict": "fail", "dimensions": {"correctness": {"verdict": "fail", "reason": "wrong"}}}, []),
         ({"verdict": "fail", "verify": FAILED_ON_BOTH}, []),
         ({"verdict": "fail", "security": None}, []),
         ({"security": {**SECURITY, "verdict": "fail", "reason": "a token in a log"}}, []),
-        ({"head_sha": "b2" * 20, "security": None}, []),  # the Judge read another head
-        # Failing on the merge result, the base and the head alike, a verify of a done step reads what the pull request
-        # does not change (another repo, GitHub, the hub with a login the Judge does not get): skipped, not the hub's
+        ({"head_sha": "b2" * 20, "security": None}, []),
         ({"verify": [{**FAILED_ON_BOTH[0], "head_exit_code": 4}]}, []),
-        # ... but one that passes on the head alone is broken by the merge: as before
         ({"verify": [{**FAILED_ON_BOTH[0], "head_exit_code": 0}]}, [merge_infra.BASE_FAILS]),
     ],
 )
@@ -99,10 +83,10 @@ def test_merge_infra_a_verify_the_pull_request_does_not_change_is_skipped_by_a_m
     assert merge_infra.unchanged(unchanged)
     assert not merge_infra.unchanged({**unchanged, "head_exit_code": 0})
     assert not merge_infra.unchanged({**unchanged, "base_exit_code": 0})
-    assert not merge_infra.unchanged({k: v for k, v in unchanged.items() if k != "head_exit_code"})  # an older worker
+    assert not merge_infra.unchanged({k: v for k, v in unchanged.items() if k != "head_exit_code"})
     body = MergeVerdictIn(verdict="pass", head_sha=HEAD, verify=[unchanged], security=SECURITY)
     queue = Judged(body=body, second=False, expected=[VERIFY], hidden_count=0, head=HEAD, signs_weighed=True)
-    assert not queue.checks_ok and queue.entry(1, None)["unchanged"] == []  # the queue of GitLab keeps its rule
+    assert not queue.checks_ok and queue.entry(1, None)["unchanged"] == []
     text = judge.results_text([unchanged], [], [])
     assert "1 on the pull request's head alone: the pull request changes nothing it reads" in text
 
@@ -123,7 +107,7 @@ def test_merge_infra_reads_a_check_failing_on_the_base_and_the_cause_of_judge_ru
     assert (
         merge_infra.verdict_causes(
             passed=False,
-            unweighed_signs=True,  # the queue on GitLab, whose signs fail a change unjudged
+            unweighed_signs=True,
             head_matches=True,
             checks_ok=True,
             checks_ok_without_base=True,

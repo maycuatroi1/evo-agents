@@ -1,14 +1,9 @@
-"""A Curator's draft that works in several repos becomes one plan in them, owners of a seam first, and the pull
-request of a consumer merges only after its owners'. The tests of the hub (``change_repos``) run on Postgres, with the
-world of ``tests.hub.test_curator_changes``: lumen-identity, on GitHub under another account, owns a seam evo-agents
-consumes."""
-
 import pytest
 
 from evo_agents.hub.curator import judge
 from tests.hub import pg
 
-if pg.DSN:  # the world of the Curator's changes, on Postgres alone
+if pg.DSN:
     from sqlalchemy import insert, select, update
 
     from evo_agents.hub.kg.store.rows import MAIN
@@ -108,13 +103,10 @@ def test_a_consumers_pull_request_waits_for_its_owners_merge():
     assert judge.merge_waits("lumen-web", {"lumen-core": "judged"}, ordered, SEAMS) == ["lumen-core"]
     assert judge.merge_waits("lumen-web", {"lumen-core": "merged"}, ordered, SEAMS) == []
     assert judge.merge_waits("lumen-core", {}, ordered, SEAMS) == []
-    assert judge.repo_order(["a", "b"], [("a", "b"), ("b", "a")]) == ["a", "b"]  # a cycle keeps the draft's order
+    assert judge.repo_order(["a", "b"], [("a", "b"), ("b", "a")]) == ["a", "b"]
 
 
-# On the hub
-
-
-OWNER_HEAD = "3" * 40  # the head of the change's branch in lumen-identity
+OWNER_HEAD = "3" * 40
 TWO_DRAFT = {
     "id": "shared-login",
     "title": "Share the login flag",
@@ -150,8 +142,6 @@ CONSUMER_FILES = [{"filename": "tests/test_login.py", "status": "added", "patch"
 
 @pytest.fixture
 def seamed(world):  # noqa: F811
-    """The world with lumen-identity on GitHub under THEIRS, both Apps installed on it and a ruleset only the workers'
-    App bypasses, and the seam login of the project's graph, owned by lumen-identity and consumed by evo-agents."""
     world.github.install(THEIRS, "lumen-identity", app="workers", permissions=WORKERS_APP)
     world.github.install(THEIRS, "lumen-identity", app="curator")
     world.github.collaborate(THEIRS, "lumen-identity", Account(OWNER, OWNER_ID), "write")
@@ -173,7 +163,6 @@ def repo_rows(world) -> list[tuple]:
 
 
 def built(world) -> None:
-    """The Builder of the change in both repos: queued, claimed, each step done, ended done, each branch pushed."""
     assert fire(world.client, NIGHT)["builder"] == 1
     spec = claim(world.client, world.worker)
     assert spec["plan_id"] == TWO_PLAN and spec["curator"]["role"] == "builder"
@@ -188,7 +177,6 @@ def built(world) -> None:
 
 
 def judged_repo(world, repo: str, head: str) -> dict:
-    """The judge run of ``repo``'s pull request: queued, claimed, its inputs read, passed, ended done; the change."""
     assert fire(world.client, NIGHT)["judge"] == 1
     spec = judge_key(claim(world.client, world.worker))
     assert spec["kind"] == "judge" and spec["curator"]["head_sha"] == head
@@ -232,7 +220,7 @@ def test_hub_a_proposal_in_two_repos_is_one_plan_owner_first_with_a_change_row_p
     assert shown == [("lumen-identity", 1, [], "pr_pending"), ("evo-agents", 2, ["lumen-identity"], "pr_pending")]
     blocked = {**plan["body"], "steps": [{**step, "status": "blocked"} for step in plan["body"]["steps"]]}
     put = {"body": blocked, "if_revision": plan["revision"]}
-    assert seamed.client.put(url, json=put, headers=owner).status_code == 200  # its progress is written
+    assert seamed.client.put(url, json=put, headers=owner).status_code == 200
     one = {**plan["body"], "repos": plan["body"]["repos"][:1]}
     refused = seamed.client.put(url, json={"body": one, "if_revision": plan["revision"] + 1}, headers=owner)
     assert refused.status_code == 409 and f"works on {TWO_BRANCH} of lumen-identity, evo-agents alone" in refused.text
@@ -249,7 +237,7 @@ def test_hub_a_proposal_in_one_repo_keeps_its_plain_plan_and_no_repo_row(seamed)
 @on_postgres
 def test_hub_the_rulesets_of_both_repos_are_checked_before_the_builder_runs(seamed):
     accepted(seamed, paths=TWO_PATHS, plan=TWO_DRAFT)
-    assert fire(seamed.client, NIGHT).get("builder") is None  # neither ruleset checked
+    assert fire(seamed.client, NIGHT).get("builder") is None
     assert "lumen-identity" in changes(seamed)[0]["reason"]
     assert moved_on(seamed) == {"ruleset_checked": 2}
     asked = {tuple(r.path.split("/")[2:4]) for r in seamed.github.requests if "/rules/branches/" in r.path}
@@ -271,12 +259,12 @@ def test_hub_one_pull_request_and_judge_run_per_repo_and_the_consumer_merges_aft
     ]
     assert changes(seamed)[0]["state"] == "judge_pending"
 
-    assert judged_repo(seamed, "lumen-identity", OWNER_HEAD)["state"] == "judge_pending"  # evo-agents waits for its own
+    assert judged_repo(seamed, "lumen-identity", OWNER_HEAD)["state"] == "judge_pending"
     change = judged_repo(seamed, "evo-agents", HEAD)
     assert change["state"] == "judged" and change["passed"] is True
     assert [row[3] for row in repo_rows(seamed)] == ["judged", "judged"]
 
-    seamed.github.ci(HEAD, runs=GREEN, statuses=SUCCESS)  # the consumer's CI is green, the owner's still runs
+    seamed.github.ci(HEAD, runs=GREEN, statuses=SUCCESS)
     seamed.github.ci(OWNER_HEAD, runs=[{"name": "test", "status": "in_progress", "conclusion": None}])
     assert moved_on(seamed) == {"wait": 1}, changes(seamed)[0]["reason"]
     assert seamed.github.merges == []
@@ -306,11 +294,8 @@ STUCK_WHY = "it cannot become the Curator's plan: a Curator's plan works in one 
 @on_postgres
 @pytest.mark.parametrize("stuck_state", ["open", "closed"])
 def test_hub_a_stuck_change_in_two_repos_is_planned_again_in_place_and_a_live_one_refuses(seamed, stuck_state):
-    """A proposal in two repos accepted when a plan could not work in them kept a change with no plan, repo or branch:
-    POST .../proposals/{id}/plan makes that same change planned in both repos; a live change, or a closed one that
-    had a plan, is still 409."""
     owner = seamed.headers["owner"]
-    written(seamed.client, owner, curator_charter(planned_tiers=[0, 1]))  # accepting tier 2 records the answer alone
+    written(seamed.client, owner, curator_charter(planned_tiers=[0, 1]))
     proposal = accepted(seamed, kind="feature", paths=TWO_PATHS, plan=TWO_DRAFT)
     written(seamed.client, owner, curator_charter())
     assert changes(seamed) == []
@@ -339,6 +324,6 @@ def test_hub_a_stuck_change_in_two_repos_is_planned_again_in_place_and_a_live_on
 
     again = seamed.client.post(path("proposals", str(proposal["id"]), "plan"), headers=owner)
     assert again.status_code == 409 and f"has change #{change_id} already, planned" in again.text, again.text
-    sql(seamed.db, update(c).where(c.c.id == change_id).values(state="closed"))  # its pull request closed, say
+    sql(seamed.db, update(c).where(c.c.id == change_id).values(state="closed"))
     again = seamed.client.post(path("proposals", str(proposal["id"]), "plan"), headers=owner)
     assert again.status_code == 409 and f"has change #{change_id} already, closed" in again.text, again.text

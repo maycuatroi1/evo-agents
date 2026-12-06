@@ -25,7 +25,7 @@ from evo_agents.hub.server.security import CurrentUser
 router = APIRouter(
     prefix="/v1", tags=["secrets"], dependencies=[route_autonomy.K8], responses={401: {"model": ErrorBody}}
 )
-key_router = APIRouter(prefix="/v1", tags=["secrets"])  # the public half of a request's key, for the other hub
+key_router = APIRouter(prefix="/v1", tags=["secrets"])
 
 REFUSALS = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}, 409: {"model": ErrorBody}, 422: {"model": ErrorBody}}
 

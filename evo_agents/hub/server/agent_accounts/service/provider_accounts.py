@@ -1,20 +1,4 @@
-"""The provider accounts of an agent: an API key of a model provider that the agent's runs reach through the gateway,
-under /v1/projects/{project}/agents/{handle}/provider-accounts (``docs/credentials.md``, section "Provider accounts").
-
-They are a member's provider accounts (``provider_accounts``) owned by an agent profile instead: a secret of kind
-provider with ``profile_id`` set, sealed under ``agent_provider_aad`` of the profile and the name, and a row of
-``provider_accounts``. An admin of the project writes them, as the agent's other accounts (``agent_accounts.service.accounts``): PUT
-creates or replaces one whole, PATCH changes what it is given and keeps the id, so weight, priority, rotation, runs
-and shares go on, DELETE deletes it softly. The key is given by ``value`` only: an agent has no env secret of a
-member to copy. ``workers`` are those of an agent's account: one or more, the caller's own or shared ones serving the
-project. Every member of the project reads them, without the key, and may have the hub read the quota a Z.ai or Kimi
-Code one has left (POST .../{name}/quota, ``accounts.service.quota``), which it keeps as the account's last usage.
-
-The name space is that of the agent's accounts: a name an env account of the agent holds answers 409, as a PUT of
-an env account answers 409 for a provider account's name. The agent counts both against MAX_ACCOUNTS_PER_AGENT. Each
-write adds one audit row, provider-account.put, .set or .delete, whose target names the project, the agent, the
-secret's id, the provider and the host of the base URL; no route, log line, audit row or error holds the key.
-"""
+"""The provider accounts of an agent: model provider API keys its runs reach through the gateway."""
 
 from __future__ import annotations
 
@@ -49,8 +33,6 @@ from evo_agents.hub.server.credentials.service.secrets import sealer_of, unique_
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
 
-# Reading
-
 
 async def _accounts(conn: AsyncConnection, profile_id: int, name: str | None = None) -> list[ProviderAccount]:
     rows = await repository.provider_accounts_of(conn, provider_rows, profile_id, name)
@@ -76,12 +58,8 @@ async def _own(conn: AsyncConnection, profile_id: int, name: str, handle: str):
 
 
 async def list_accounts(request: Request, user: Principal, project: str, handle: str) -> list[ProviderAccount]:
-    """The agent's provider accounts, by name, without their keys."""
     async with request.app.state.engine.begin() as conn:
         return await _accounts(conn, await _readable(conn, user, project, handle))
-
-
-# Writing
 
 
 def _target(project: str, handle: str, secret_id: int, provider: str, url: str, fields=None) -> str:
@@ -99,7 +77,6 @@ async def _name_free(conn: AsyncConnection, profile_id: int, name: str, handle: 
 async def put(
     request: Request, user: Principal, project: str, handle: str, name: str, body: AgentProviderAccountWrite
 ) -> ProviderAccountWritten:
-    """Give the agent the provider account ``name``, or replace it whole."""
     sealer = sealer_of(request)
     key = key_value(body.value)
     url, api_format = endpoint(body.provider, body.base_url, body.api_format)
@@ -135,7 +112,6 @@ async def _endpoint_after(request: Request, row, body: AgentProviderAccountChang
 async def change(
     request: Request, user: Principal, project: str, handle: str, name: str, body: AgentProviderAccountChange
 ) -> tuple[ProviderAccount, list[str]]:
-    """The provider account after the changes of ``body``, and the names of the fields given."""
     named = sorted(body.model_fields_set)
     if not named:
         raise Unprocessable("give something to change: base_url, models, workers, weight, a key ...")
@@ -176,7 +152,6 @@ async def change(
 
 
 async def delete(request: Request, user: Principal, project: str, handle: str, name: str) -> None:
-    """Delete the agent's provider account ``name``: its key and bindings go, its leases and shares are revoked."""
     async with request.app.state.engine.begin() as conn:
         access, profile_id = await admin_agent(conn, user, project, handle)
         row = await _own(conn, profile_id, name, handle)
@@ -187,8 +162,7 @@ async def delete(request: Request, user: Principal, project: str, handle: str, n
 
 
 async def quota(request: Request, user: Principal, project: str, handle: str, name: str) -> ProviderQuota:
-    """Read the quota the agent's Z.ai or Kimi Code account ``name`` has left and keep it as the account's last usage."""
-    sealer_of(request)  # 503 without EVO_HUB_SECRETS_KEY
+    sealer_of(request)
     async with request.app.state.engine.begin() as conn:
         row = await _own(conn, await _readable(conn, user, project, handle), name, handle)
     return await refresh_for(request, row.id)

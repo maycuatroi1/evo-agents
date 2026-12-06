@@ -1,20 +1,4 @@
-"""``evo-agents hub browser identity list|create|login|disable|enable|delete``: the browser identities of a project
-(``evo_agents.hub.server.browser.service.identities``), over /v1/projects/{p}/browser-identities.
-
-A browser identity is a Chromium profile kept logged in to some sites, which runs of the project use on the one worker
-that holds it. ``list`` shows the project's identities and your own, with any grant on the project. ``create NAME``
-makes one with no profile yet (version 0) for each ``--domain`` it keeps the cookies of, held by ``--worker`` (yours,
-or a shared one, serving the project): your own with the writer role, or the project's with ``--owner project`` as an
-admin. ``delete NAME`` deletes your identity of that name, or the project's (``--owner project``, as an admin); its
-keys go from the hub and its profiles from the blob store. ``login NAME`` queues a login session (a run of kind
-browser): Chromium on the identity's profile, which you open in the live view of the run on the web, sign in through and
-Save; ``--worker`` moves the identity to another worker with it. ``disable`` and ``enable`` switch an identity off and
-on. Each command prints metadata only, never a cookie or a key;
-``--json`` prints the hub's answer. Standard library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Identities` is
-the gateway to the browser identities of a project, and :meth:`Identities.named` finds the one a command names.
-"""
+"""``evo-agents hub browser identity``: the browser identities (logged-in Chromium profiles) of a project."""
 
 from __future__ import annotations
 
@@ -23,7 +7,6 @@ from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectReso
 from evo_agents.hub.cli.run.keys import RUN_KEYS
 
 OWNERS = ("member", "project", "agent")
-# The keys of a browser identity in --json (the contract, `evo-agents hub contract print`).
 IDENTITY_KEYS = (
     "id",
     "project",
@@ -50,13 +33,11 @@ IDENTITY_KEYS = (
 
 
 class Identities(ProjectResource):
-    """The browser identities of a project: /v1/projects/{p}/browser-identities and the routes below it (Gateway)."""
-
     collection = "browser-identities"
 
     @classmethod
     def of(cls, ctx: HubContext) -> Identities:
-        project = ctx.project  # the project is found before the hub is signed in to, as these commands always did
+        project = ctx.project
         return cls(ctx.hub, project)
 
     def list(self) -> list[dict]:
@@ -66,7 +47,6 @@ class Identities(ProjectResource):
         return self.call("POST", body=body)
 
     def named(self, name: str, owner: str | None) -> dict:
-        """The identity ``name`` of ``owner`` (any, when None); UsageError when there is none, or more than one."""
         named = [i for i in self.list() if i["name"] == name]
         if owner is not None:
             named = [i for i in named if i["owner"] == owner]
@@ -195,7 +175,6 @@ class IdentityLogin(HubCommand):
 
 
 def switch(ctx: HubContext, action: str, done: str) -> Result:
-    """``disable`` or ``enable`` the identity the command names."""
     identities = Identities.of(ctx)
     identity = identities.named(ctx.args.name, ctx.args.owner)
     changed = identities.switch(identity["id"], action)
@@ -243,9 +222,9 @@ class IdentityDelete(HubCommand):
         return Result({**identity, "deleted": True}, Text(said))
 
 
-IDENTITY = Group(  # hub browser identity
+IDENTITY = Group(
     "identity",
     "browser identities: Chromium profiles kept logged in, each held by one worker",
     [IdentityList(), IdentityCreate(), IdentityLogin(), IdentityDisable(), IdentityEnable(), IdentityDelete()],
 )
-BROWSER = Group("browser", "browsers for runs: the identities they log in with", [IDENTITY])  # hub browser
+BROWSER = Group("browser", "browsers for runs: the identities they log in with", [IDENTITY])

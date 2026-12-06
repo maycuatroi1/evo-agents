@@ -12,7 +12,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def owner_secret(conn: AsyncConnection, owner_id: int, project_id: int, name: str) -> bool:
-    """Whether the owner has a live git secret ``name`` bound to the project."""
     s, b = tables.secrets, tables.secret_bindings
     bound = exists().where(b.c.secret_id == s.c.id, b.c.project_id == project_id)
     query = select(
@@ -29,7 +28,6 @@ async def owner_secret(conn: AsyncConnection, owner_id: int, project_id: int, na
 
 
 async def set_planned_reason(conn: AsyncConnection, change_id: int, text: str | None) -> None:
-    """Set ``text`` as the reason of change ``change_id`` while it is planned and its reason says something else."""
     c = tables.curator_changes
     await conn.execute(
         update(c)
@@ -39,7 +37,6 @@ async def set_planned_reason(conn: AsyncConnection, change_id: int, text: str | 
 
 
 async def judging(conn: AsyncConnection, project_id: int, plan_id: str) -> bool:
-    """Whether a judge run of plan ``plan_id`` is still active."""
     r = tables.runs
     query = select(
         exists().where(
@@ -53,14 +50,12 @@ async def judging(conn: AsyncConnection, project_id: int, plan_id: str) -> bool:
 
 
 async def planned(conn: AsyncConnection, project_id: int, only: int | None) -> list:
-    """The planned changes of the project, oldest first, or change ``only`` alone when it is planned."""
     c = tables.curator_changes
     query = select(c).where(c.c.project_id == project_id, c.c.state == "planned")
     return list((await conn.execute((query.where(c.c.id == only) if only else query).order_by(c.c.id))).all())
 
 
 async def judge_waiting(conn: AsyncConnection, project_id: int):
-    """The oldest change of the project that waits for its Judge, with its proposal's label and title, or None."""
     c, p = tables.curator_changes, tables.proposals
     query = (
         select(c, p.c.label.label("proposal_label"), p.c.title.label("proposal_title"))

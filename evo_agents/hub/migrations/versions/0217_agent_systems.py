@@ -1,17 +1,5 @@
 """Agent systems of a project, and where an agent profile runs: agent_systems, agent_system_revisions,
-agent_profiles.runs_on.
-
-Revision ID: 0217
-Revises: 0216
-Create Date: 2026-11-07
-
-An agent system (plan multi-agent-systems, step 2) is a project's agents, named graphs, curator and orchestrator on a
-canvas with typed edges between them, kept by revision like a plan (``evo_agents.hub.system_spec``). A profile is the
-entry agent of at most one system: a partial unique index holds it. A profile runs on a worker (``worker``, every
-profile there is) or on the hub (``hub``); this revision only stores it.
-
-Going back drops the tables and the column.
-"""
+agent_profiles.runs_on."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -13,12 +13,6 @@ const FOCUS =
 const MARGIN = { top: 8, right: 12, bottom: 0, left: 0 };
 const CONFIG = { value: { label: "value", color: "var(--chart-1)" } } satisfies ChartConfig;
 
-/**
- * A key's values over time, drawn by Recharts through shadcn's chart (web/DESIGN.md, Charts) and loaded on demand by the
- * page (`next/dynamic`), so Recharts stays out of its first load: one 2 px line in `chart-1` through a dot at each
- * signal, hairline rules in `chart-grid`, the time axis by day. The chart is Recharts' keyboard surface (Tab, then the
- * arrow keys move the tooltip from signal to signal); the table under it holds the same values for screen readers.
- */
 export default function SeriesChart({ points, unit, label }: { points: readonly Point[]; unit: string; label: string }) {
   const t = useTranslations("signals.series");
   const format = useFormatter();

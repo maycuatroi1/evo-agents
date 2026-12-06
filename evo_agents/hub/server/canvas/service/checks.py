@@ -1,32 +1,4 @@
-"""The check of a claim's test card against the project's signals (criterion a4 of plan living-lean-canvas): evidence
-and proposals the hub writes, never a change of status.
-
-Numbers. A claim not archived and not retired whose test card names a key of kind number (``metric``), with an
-aggregate, a comparator and a threshold, is checked: the key's signals measured in the last ``window_days`` (90 when
-the card names none), of the card's tenant when it names one, are summed up by ``aggregate`` (``last``, ``mean``,
-``sum``, ``count``, and ``p50`` and ``p90`` as the nearest rank, Postgres's percentile_disc) and compared with
-``threshold`` by ``comparator``: met, not met, or insufficient while fewer than ``min_samples`` (1 when the card names
-none) are in the window. Nothing calls a model: the same signals give the same result.
-
-Feedback. A test card whose metric is a key of kind feedback, or ``feedback``, counts what @strategist judged of the
-claim in the window (``judging``; of that key, or of every item for ``feedback``): the value is how many items support
-the claim, the samples how many support or contradict it, and the comparison is the same.
-
-What it writes. Met and not met become a piece of evidence the hub writes, of kind signal for a number and feedback for
-feedback, that supports or contradicts the claim; its ``basis`` holds the value, the samples, the window, the ids of
-the first and last signal or item, and the result, and its link opens the key's signals on the web. It is synthetic
-when any signal or item it sums up is, rests on a run when the agent of a run pushed any of them, and carries the
-claim's label joined with theirs. A claim gets at most one such piece a day, and only when the result changed since the
-last one, withdrawn or not; insufficient writes nothing. A new piece makes the hub's open proposals of the claim stale.
-
-What it proposes. On the claim's latest result: met while the claim is an assumption or testing proposes validated;
-not met once the test card's deadline passed proposes invalidated, unless the claim is invalidated or retired already.
-Each is proposed once per piece of evidence (``proposals.propose`` with ``evidence_id``) for a member to accept, later
-on the baseline. The rules of status hold as on every path, so validated is never proposed without real evidence that
-supports the claim; a refusal is logged and nothing is proposed.
-
-The caller holds the transaction and the canvas's row lock (``store.lock_canvas``).
-"""
+"""The check of a claim's test card against the project's signals, as evidence and proposals."""
 
 from __future__ import annotations
 
@@ -50,23 +22,20 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.tables.areas.canvas import MAX_REASON_CHARS
 from evo_agents.schema.policy import join_all
 
-log = logging.getLogger("evo_agents.hub.server.canvas.checks")  # the name it logged under before the layers
+log = logging.getLogger("evo_agents.hub.server.canvas.checks")
 
-DEFAULT_WINDOW_DAYS = MAX_WINDOW_DAYS  # of a test card that names none
-CHECK = "check"  # the key of the basis of a check's evidence: number or feedback
-STOPPED = ("retired",)  # the statuses a check leaves alone
-NUMBER_NEEDS = ("aggregate", "comparator", "threshold")  # of a test card on a key of kind number, beside its metric
-FEEDBACK_NEEDS = ("comparator", "threshold")  # of a test card on feedback
+DEFAULT_WINDOW_DAYS = MAX_WINDOW_DAYS
+CHECK = "check"
+STOPPED = ("retired",)
+NUMBER_NEEDS = ("aggregate", "comparator", "threshold")
+FEEDBACK_NEEDS = ("comparator", "threshold")
 COMPARE = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt}
-OPEN_TO_VALIDATE = ("assumption", "testing")  # what met proposes to move to validated
-CLOSED = ("invalidated", "retired")  # what not met past the deadline leaves alone
+OPEN_TO_VALIDATE = ("assumption", "testing")
+CLOSED = ("invalidated", "retired")
 
 
 @dataclass(frozen=True)
 class Hub:
-    """The hub checking a project at ``now``: its access as the hub (every level of the project, writing as the hub)
-    and the hub's public URL, which the links of its evidence start with."""
-
     access: ProjectAccess
     now: datetime
     public_url: str | None = None
@@ -80,12 +49,10 @@ class Hub:
         return self.now.astimezone(UTC).date()
 
     def since(self, card: dict) -> datetime:
-        """Where the window of ``card`` starts: ``window_days`` before now."""
         return self.now - timedelta(days=card.get("window_days") or DEFAULT_WINDOW_DAYS)
 
 
 async def hub_context(conn: AsyncConnection, project_id: int, config=None) -> Hub:
-    """The hub checking project ``project_id`` now, by the clock of Postgres."""
     rules = await signals.project_rules(conn, project_id)
     access = ProjectAccess(project_id, rules, "admin", rules.levels[-1] if rules.levels else None)
     return Hub(access, await signal_rows.now(conn), getattr(config, "public_url", None))
@@ -93,10 +60,7 @@ async def hub_context(conn: AsyncConnection, project_id: int, config=None) -> Hu
 
 @dataclass(frozen=True)
 class Measure:
-    """What a check summed up for one claim: the value and the samples, the ids of the first and last signal or item,
-    whether any was synthetic or pushed by the agent of a run, and their labels."""
-
-    check: str  # number or feedback
+    check: str
     metric: str
     value: float | None
     samples: int
@@ -107,14 +71,12 @@ class Measure:
     labels: tuple
 
     def result(self, card: dict) -> str:
-        """met, not_met, or insufficient while the window holds fewer than ``min_samples``."""
         if self.value is None or self.samples < (card.get("min_samples") or 1):
             return "insufficient"
         return "met" if COMPARE[card["comparator"]](self.value, card["threshold"]) else "not_met"
 
 
 async def signal_key(conn: AsyncConnection, project_id: int, name: str) -> tuple[int, str] | None:
-    """(id, kind) of key ``name`` of the project's registry, archived or not; None when it has none."""
     return await signal_rows.signal_key(conn, project_id, name)
 
 
@@ -139,7 +101,6 @@ async def _measure_feedback(conn: AsyncConnection, hub: Hub, claim_id: int, key_
 
 
 async def measure(conn: AsyncConnection, hub: Hub, claim: ClaimRow) -> Measure | None:
-    """What the check of ``claim``'s test card sums up; None when it has nothing to check (see the module)."""
     card = claim.test_card or {}
     metric = card.get("metric")
     if not metric or claim.status in STOPPED or claim.archived_at is not None:
@@ -154,9 +115,6 @@ async def measure(conn: AsyncConnection, hub: Hub, claim: ClaimRow) -> Measure |
     if any(card.get(name) is None for name in NUMBER_NEEDS):
         return None
     return await _measure_number(conn, hub, key[0], card)
-
-
-# Evidence
 
 
 def _figure(value: float) -> str:
@@ -198,32 +156,24 @@ def _basis(card: dict, found: Measure, result: str) -> dict:
 
 
 def link(hub: Hub, key: str, tenant: str | None = None) -> str:
-    """The page of key ``key``'s signals on the hub's web, from its public URL when the hub has one."""
     query = urlencode({"key": key, **({"tenant": tenant} if tenant else {})})
     return f"{hub.public_url or ''}/p/{quote(hub.access.name, safe='')}/signals?{query}"
 
 
 def joined(hub: Hub, *labels) -> dict:
-    """The label of what sums up things labelled ``labels``: their join, a label that cannot be read as the
-    project's highest."""
     rules = hub.access.rules
     return rules.describe(join_all(rules.stored(label) or rules.top() for label in labels))
 
 
 async def last_result(conn: AsyncConnection, claim_id: int):
-    """The newest piece of evidence a check wrote of the claim, withdrawn or not: id, direction, synthetic,
-    rests_on_run, created_at, withdrawn_at; None when there is none."""
     return await signal_rows.last_result(conn, claim_id, CHECK)
 
 
 async def _stale_proposals(conn: AsyncConnection, claim_id: int) -> None:
-    """The hub's open proposals of the claim go stale: a newer result of its check replaces what they rest on."""
     await signal_rows.stale_hub_proposals(conn, claim_id)
 
 
 async def record(conn: AsyncConnection, hub: Hub, claim: ClaimRow, found: Measure, result: str) -> int | None:
-    """The piece of evidence the result ``result`` (met or not_met) of ``found`` writes of ``claim``; None when the
-    claim got one today or its last one said the same."""
     direction = "supports" if result == "met" else "contradicts"
     last = await last_result(conn, claim.id)
     if last is not None:
@@ -249,15 +199,11 @@ async def record(conn: AsyncConnection, hub: Hub, claim: ClaimRow, found: Measur
     return evidence_id
 
 
-# Proposals
-
-
 def _past(deadline, today: date) -> bool:
     return bool(deadline) and date.fromisoformat(str(deadline)) < today
 
 
 def _target(hub: Hub, claim: ClaimRow, last) -> str | None:
-    """The status the latest result ``last`` of ``claim`` proposes, or None."""
     if last is None or last.withdrawn_at is not None:
         return None
     if last.direction == "supports" and claim.status in OPEN_TO_VALIDATE:
@@ -278,8 +224,6 @@ def _reason(claim: ClaimRow, target: str, evidence_id: int) -> str:
 
 
 async def propose(conn: AsyncConnection, hub: Hub, canvas: CanvasRow, claim: ClaimRow) -> int | None:
-    """The proposal the latest result of ``claim``'s check makes, once per piece of evidence; None when it makes
-    none or the rules refuse it."""
     last = await last_result(conn, claim.id)
     target = _target(hub, claim, last)
     if target is None:
@@ -304,11 +248,7 @@ async def propose(conn: AsyncConnection, hub: Hub, canvas: CanvasRow, claim: Cla
     return proposal_id
 
 
-# A claim, a canvas
-
-
 async def check_claim(conn: AsyncConnection, hub: Hub, canvas: CanvasRow, claim: ClaimRow) -> Counter:
-    """Check ``claim``'s test card: the evidence and the proposal it makes; what it did, counted."""
     done = Counter()
     found = await measure(conn, hub, claim)
     if found is None:
@@ -319,7 +259,7 @@ async def check_claim(conn: AsyncConnection, hub: Hub, canvas: CanvasRow, claim:
     if result != "insufficient":
         try:
             written = await record(conn, hub, claim, found, result)
-        except CanvasError as exc:  # a claim that holds as much evidence as it may
+        except CanvasError as exc:
             log.info("value check writes no evidence", extra={"claim": claim.code, "why": exc.message})
             written = None
         if written is not None:
@@ -330,7 +270,6 @@ async def check_claim(conn: AsyncConnection, hub: Hub, canvas: CanvasRow, claim:
 
 
 async def check_canvas(conn: AsyncConnection, hub: Hub, canvas: CanvasRow) -> Counter:
-    """Check every claim of ``canvas`` not archived; what it did, counted."""
     done = Counter()
     for claim in await store.claims(conn, canvas.id):
         done += await check_claim(conn, hub, canvas, claim)

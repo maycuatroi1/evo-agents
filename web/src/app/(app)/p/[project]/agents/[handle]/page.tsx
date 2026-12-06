@@ -20,10 +20,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `@${decodeURIComponent((await params).handle)}` };
 }
 
-/**
- * One agent of a project. The page composes the agent's own view with its latest runs, its memories and its accounts,
- * which the runs, memories and accounts features draw, so no feature imports another.
- */
 export default async function ProjectAgentPage({ params }: Props) {
   const { project: rawProject, handle: rawHandle } = await params;
   const project = decodeURIComponent(rawProject);

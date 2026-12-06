@@ -1,12 +1,3 @@
-"""The read side of the plans API that the hub web uses (step 26 of the agent-hub plan).
-
-The checks: the list counts the steps done of each plan, a step's evidence comes back verbatim, the diff between
-two revisions names exactly the lines that changed (numbered as in the git copy), and reading needs a grant: a hub
-admin without one gets 403 on every read, a stranger the 404 of a project it cannot see, and a member whose level
-stops below a plan's label the same 404 as for a plan that does not exist. The line diff itself runs without
-Postgres and is checked against ``difflib.unified_diff``; the routes skip without EVO_HUB_TEST_DSN.
-"""
-
 import copy
 import difflib
 import random
@@ -39,7 +30,6 @@ def fixture_body(stem: str) -> dict:
 
 
 def unified(hunks) -> list[str]:
-    """Hunks written as ``diff -u`` writes them, without the two file header lines."""
     out = []
     for hunk in hunks:
         old = f"{hunk.old_start},{hunk.old_lines}" if hunk.old_lines != 1 else f"{hunk.old_start}"
@@ -47,9 +37,6 @@ def unified(hunks) -> list[str]:
         out.append(f"@@ -{old} +{new} @@")
         out += [{"context": " ", "added": "+", "removed": "-"}[line.kind] + line.text for line in hunk.lines]
     return out
-
-
-# The line diff
 
 
 @pytest.mark.parametrize("seed", range(40))
@@ -99,7 +86,7 @@ def test_a_step_marked_done_changes_only_its_own_lines_in_the_copy():
     step = new["steps"][2]
     del step["evidence"], step["done_at"]
     step["status"] = "in_progress"
-    found = plan_diff(new, old)  # from in_progress without evidence to done with it
+    found = plan_diff(new, old)
 
     changed = [(line.kind, line.text.strip()) for hunk in found.hunks for line in hunk.lines if line.kind != "context"]
     assert ("removed", "status: in_progress") in changed and ("added", "status: done") in changed
@@ -110,7 +97,7 @@ def test_a_step_marked_done_changes_only_its_own_lines_in_the_copy():
     for hunk in found.hunks:
         for line in hunk.lines:
             if line.new is not None:
-                assert text[line.new - 1] == line.text  # numbered as in the copy git keeps
+                assert text[line.new - 1] == line.text
 
 
 def test_plan_text_is_the_copy_without_its_header_and_hub_key():
@@ -118,9 +105,6 @@ def test_plan_text_is_the_copy_without_its_header_and_hub_key():
     text = plan_text(body)
     assert text.startswith(f"id: {body['id']}\n") and "\nhub:" not in text and "Mirror of" not in text
     assert plan_text(dict(reversed(list(body.items())))) == text
-
-
-# The routes
 
 
 def patch_step(hub, plan_id: str, step, updates: dict, revision: int):
@@ -217,17 +201,17 @@ def test_reading_needs_a_grant_and_a_level_that_reaches_the_plan(client, github,
 
     for path in reads:
         assert get(hubs["reader"], *filter(None, path), **params).status_code == 200, path
-        refused = get(hubs["admin"], *filter(None, path), **params)  # a hub admin without a grant
+        refused = get(hubs["admin"], *filter(None, path), **params)
         assert refused.status_code == 403, path
         assert refused.json()["error"] == "forbidden"
         assert refused.json()["message"] == f"reading the plans of project {PROJECT} needs a grant on it"
         assert get(hubs["stranger"], *filter(None, path), **params).status_code == 404, path
-        if path != ("",):  # an internal plan is not there for a member whose grant stops at public
+        if path != ("",):
             assert get(hubs["public-reader"], *path, **params).status_code == 404, path
     assert get(hubs["public-reader"]).json() == []
 
     other = client.get("/v1/projects/no-such-project/plans", headers=hubs["admin"].headers)
-    assert other.status_code == 404  # a project that is not registered stays a 404, even for a hub admin
+    assert other.status_code == 404
 
 
 @needs_pg
@@ -241,9 +225,6 @@ def test_reads_change_nothing(client, github, hub_db):
     assert get(reader, "rollout", "diff", **{"from": 1, "to": 1}).status_code == 200
     after = counts(hub_db)
     assert after == before
-
-
-# What the list shows of each plan, and the area its steps put it in
 
 
 def plan_trail(db, plan_id: str) -> list[str]:
@@ -279,7 +260,7 @@ def test_list_carries_goal_steps_and_current_step(client, github, hub_db):
     ]
     assert rollout["current_step"] == {"key": "2", "title": "Step 2", "status": "blocked"}
     assert rollout["repos"] == ["evo-agents", "lumen-web"]
-    assert (rollout["steps_done"], rollout["steps_total"], rollout["revision"]) == (1, 3, 3)  # the old fields stay
+    assert (rollout["steps_done"], rollout["steps_total"], rollout["revision"]) == (1, 3, 3)
     assert listed["untitled"]["current_step"] == {"key": "1", "title": "do part 1", "status": "pending"}
 
     patch_step(alice, "rollout", 2, {"status": "descoped"}, 3)
@@ -306,7 +287,6 @@ def test_closing_the_last_step_completes_the_plan(client, github, hub_db):
     again = alice.call("POST", plan_url("rollout", "complete"), {})
     assert (again["changed"], again["revision"]) == (False, 4)
 
-    # a PUT that closes the last step does the same
     assert put(alice, draft("swap", steps=2)).status_code == 200
     body = draft("swap", steps=2)
     for step in body["steps"]:
@@ -315,7 +295,6 @@ def test_closing_the_last_step_completes_the_plan(client, github, hub_db):
     assert (replaced["area"], replaced["revision"]) == ("completed", 3)
     assert plan_trail(hub_db, "swap") == ["plan.create", "plan.put", "plan.complete"]
 
-    # an abandoned plan stays as it is, its steps closed or not
     assert put(alice, draft("dropped", steps=1)).status_code == 200
     gone = alice.call("POST", plan_url("dropped", "abandon"), {"reason": "not needed"})
     marked = patch_step(alice, "dropped", 1, {"status": "done"}, gone["revision"])
@@ -337,15 +316,13 @@ def test_opening_a_step_reactivates_a_completed_plan(client, github, hub_db):
     assert alice.call("GET", plan_url("rollout", "revisions"))[0]["summary"] == "reopened: back to active"
     assert plan_trail(hub_db, "rollout")[-2:] == ["plan.patch", "plan.reopen"]
 
-    # POST reopen, and `hub plan reopen`, take a completed plan whose steps are all done
     closed = patch_step(alice, "rollout", 1, {"status": "done"}, 5)
     assert closed["area"] == "completed"
     back = reopen_plan(alice, PROJECT, "rollout")
     assert (back["area"], back["changed"], back["body"]["steps"][0]["status"]) == ("active", True, "done")
     refused = alice.client.post(plan_url("rollout", "reopen"), json={}, headers=alice.headers)
-    assert refused.status_code == 409  # an active plan that is not abandoned has nothing to reopen
+    assert refused.status_code == 409
 
-    # a step opened on an abandoned plan leaves it abandoned
     assert put(alice, draft("dropped", steps=1)).status_code == 200
     patch_step(alice, "dropped", 1, {"status": "done"}, 1)
     gone = alice.call("POST", plan_url("dropped", "abandon"), {"reason": "not needed"})
@@ -363,7 +340,7 @@ def test_close_finished_closes_only_finished_plans(client, github, hub_db):
 
     hubs = setup_project(client, github)
     alice = hubs["alice"]
-    finished = draft("finished", steps=2)  # written whole before the hub closed such plans itself
+    finished = draft("finished", steps=2)
     finished["steps"][0]["status"], finished["steps"][1]["status"] = "done", "descoped"
     assert put(alice, finished).status_code == 200
     assert put(alice, draft("open", steps=2)).status_code == 200

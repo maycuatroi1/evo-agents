@@ -1,11 +1,4 @@
-"""The system the hub gives a project that has none (plan hub-steward, criterion a11): ``orchestrator``, named
-"Orchestrator", an entry node and an orchestrator node on a profile the hub creates for it, as the project's default
-system with its ops off.
-
-The hub seeds a project once (``projects.systems_seeded_at``, 0240): the pass (``seed_pass``, in the reaper's pass
-every minute) looks at each project not seeded yet, gives it the system when it has none, and marks it seeded either
-way. A project whose default system was deleted later stays without one until an admin sets another.
-"""
+"""The Orchestrator system the hub gives a project that has none."""
 
 from __future__ import annotations
 
@@ -25,7 +18,7 @@ log = logging.getLogger(__name__)
 SLUG = "orchestrator"
 NAME = "Orchestrator"
 HANDLE_SUFFIX = "-orchestrator"
-HANDLE_TRIES = 9  # @<project>-orchestrator, then -2 to -9 when another agent holds it
+HANDLE_TRIES = 9
 DESCRIPTION = "The Orchestrator of the project's default system, created by the hub."
 PURPOSE = "The project's default system: its Orchestrator handles what goes wrong in the project's runs."
 
@@ -38,8 +31,6 @@ def _handles(project: str):
 
 
 async def _profile(conn: AsyncConnection, project_id: int, project: str, owner_id: int) -> str | None:
-    """Create the Orchestrator's profile at version 1, with its pool; its handle, or None when every handle tried is
-    taken."""
     for handle in _handles(project):
         if await rows.project_named(conn, handle):
             continue
@@ -67,7 +58,6 @@ async def _profile(conn: AsyncConnection, project_id: int, project: str, owner_i
 
 
 def spec_of(handle: str) -> dict:
-    """The spec of the system the hub gives a project, its orchestrator on profile ``handle`` at version 1."""
     given = {
         "schema": system_spec.SCHEMA,
         "name": NAME,
@@ -91,14 +81,12 @@ def spec_of(handle: str) -> dict:
 
 
 async def seed(conn: AsyncConnection, project_id: int) -> str | None:
-    """Give project ``project_id`` its ``orchestrator`` system as its default when it was never seeded and has no
-    system, and mark it seeded; the slug of the system made, or None."""
     project = await rows.project_to_seed(conn, project_id)
     if project is None or project.systems_seeded_at is not None:
         return None
     await rows.mark_seeded(conn, project_id)
     oldest = await rows.oldest_system(conn, project_id)
-    if oldest is not None:  # one an admin made before this pass: the oldest is the default, as 0240 made it
+    if oldest is not None:
         if not await rows.has_default(conn, project_id):
             await rows.make_default(conn, project_id, system_id=oldest)
         return None
@@ -113,7 +101,6 @@ async def seed(conn: AsyncConnection, project_id: int) -> str | None:
 
 
 async def seed_pass(engine: AsyncEngine) -> int:
-    """Seed each project not seeded yet (``seed``), one transaction a project; how many systems it made."""
     async with engine.connect() as conn:
         ids = await rows.unseeded(conn)
     made = 0

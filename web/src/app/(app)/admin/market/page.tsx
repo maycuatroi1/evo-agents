@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** The markets the hub reads and the publisher signers its admins trusted, for hub admins; anyone else gets a 403. */
 export default async function AdminMarketRoute() {
   const api = await serverApi();
   const client = getQueryClient();

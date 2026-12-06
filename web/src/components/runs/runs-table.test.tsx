@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -38,7 +37,6 @@ const TASK = {
   finished_at: null,
 } as unknown as Run;
 
-// A lost run's next attempt is a new run on the branch of the run the dispatch made.
 const RETRY = { ...TASK, id: 81, attempt: 2, max_attempts: 2, parent_run_id: 77 } as unknown as Run;
 
 describe("RunsTable, a task run", () => {

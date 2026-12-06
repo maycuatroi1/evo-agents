@@ -1,16 +1,4 @@
-"""A canvas as JSON and back: ``export`` writes ``evo-canvas/1`` (the canvas, every claim with its code, rev and
-content, and the evidence the member may read), ``run_import`` reads it into the project.
-
-An import keeps the codes of the claims: a claim the canvas holds already is changed as an edit is, at the rev the
-file gives (the rev it was exported at), so a claim changed since makes the whole import a 409 and nothing is written;
-a claim the project does not hold is made with the code the file gives, or the project's next when it gives none; a
-code another canvas of the project holds refuses the import. Evidence a claim holds already (by id) is left; other
-evidence is added as the member's, except what an agent added and nobody confirmed, which stays an agent's to
-confirm. The kinds signal and feedback are the hub's to write and are left out, as is withdrawn evidence; each such
-piece is a warning. So is each link to a use case, a signal key, a problem or an opportunity the project does not hold
-(``links.kept``), which is left out. A dry run does all of it in a savepoint it rolls back, so it reports exactly what
-the import would do.
-"""
+"""A canvas as ``evo-canvas/1`` JSON and back."""
 
 from __future__ import annotations
 
@@ -96,9 +84,6 @@ class CanvasFile(BaseModel):
     claims: list[FileClaim] = Field(default_factory=list, max_length=MAX_CLAIMS)
 
 
-# Export
-
-
 def _evidence_json(row: EvidenceRow) -> dict:
     return {
         "id": row.id,
@@ -115,8 +100,6 @@ def _evidence_json(row: EvidenceRow) -> dict:
 
 
 async def export(conn: AsyncConnection, access: ProjectAccess, canvas: CanvasRow, sink: str | None) -> dict:
-    """``canvas`` as ``evo-canvas/1``: every claim, archived ones included, with its code, rev, content and the
-    evidence the member may read."""
     rows = await store.claims(conn, canvas.id, with_archived=True)
     evidence = await store.evidence(conn, [row.id for row in rows])
     claims = []
@@ -137,21 +120,14 @@ async def export(conn: AsyncConnection, access: ProjectAccess, canvas: CanvasRow
     }
 
 
-# Import
-
-
 @dataclass(frozen=True)
 class Placed:
-    """Where a claim of the file goes: the number it takes, and the claim of the canvas it changes (None: a new
-    one)."""
-
     claim: FileClaim
     number: int | None
     existing: ClaimRow | None = None
 
 
 def parse(data) -> CanvasFile:
-    """``data`` read as ``evo-canvas/1``; 422 listing where it is wrong."""
     try:
         return CanvasFile.model_validate(data)
     except ValidationError as exc:
@@ -174,7 +150,6 @@ async def _canvas(conn: AsyncConnection, writer: Writer, given: FileCanvas, labe
 
 
 async def _placed(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, file: CanvasFile) -> list[Placed]:
-    """Where each claim of ``file`` goes; 422 listing the claims that cannot go anywhere."""
     problems, placed, seen = [], [], set()
     for claim in file.claims:
         if claim.code is None:
@@ -219,7 +194,6 @@ def _values(claim: FileClaim) -> dict:
 
 
 async def _add_evidence(conn: AsyncConnection, writer: Writer, row: ClaimRow, claim: FileClaim, report: Report):
-    """Add the evidence of ``claim`` that ``row`` does not hold, as the member's or, unconfirmed, an agent's."""
     held = {item.id for item in (await store.evidence(conn, [row.id]))[row.id]}
     for item in claim.evidence:
         if item.id is not None and item.id in held:
@@ -290,7 +264,6 @@ async def _apply(conn: AsyncConnection, writer: Writer, file: CanvasFile, label:
 async def run_import(
     conn: AsyncConnection, writer: Writer, data, *, label: dict | None = None, dry_run: bool = False
 ) -> Report:
-    """Import ``data`` (``evo-canvas/1``) into the project; with ``dry_run``, in a savepoint rolled back after."""
     file = parse(data)
     if not dry_run:
         return await _apply(conn, writer, file, label)

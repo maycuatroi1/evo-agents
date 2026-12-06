@@ -1,11 +1,4 @@
-"""Who may read and write the agent systems of a project, and what a read or a write of one gives (``docs/hub.md``,
-Agent systems; ``evo_agents.hub.system.spec``).
-
-Every member of the project reads its systems; writing one needs the admin role on it. A spec is checked
-(``system_spec.check`` and ``check_refs``) and pinned (``system_spec.pin``) before it is written: a pinned node that
-names no version is pinned at its profile's latest. Writes are audited as ``system.*``. A write refused with the system
-as the hub holds it raises ``Refused``, which the route answers with ``SystemConflict``.
-"""
+"""Who may read and write the agent systems of a project, and what a read or a write gives."""
 
 from __future__ import annotations
 
@@ -56,14 +49,12 @@ def not_found(access: ProjectAccess, slug: str) -> NotFound:
 
 
 async def reader(conn, user: Principal, project: str) -> ProjectAccess:
-    """The caller's access to ``project``, refused (403) without a grant on it."""
     access = await project_access(conn, user, project)
     reader_only(access)
     return access
 
 
 async def held_system(conn, access: ProjectAccess, slug: str, *, lock: bool = False) -> system_store.System:
-    """System ``slug`` of the project, refused (404) when it has none."""
     held = await system_store.one(conn, access.project_id, slug, lock=lock)
     if held is None:
         raise not_found(access, slug)
@@ -92,7 +83,6 @@ def _problems(problems: list[system_spec.Problem]) -> list[ProblemOut]:
 
 
 def checked(spec, refs: system_store.Refs, slug: str | None) -> tuple[dict, list[system_spec.Problem]]:
-    """``spec`` checked and pinned, and what is wrong in it against the project; ``slug`` the system it replaces."""
     found, problems = system_spec.check(spec)
     if system_spec.errors(problems):
         return found, problems
@@ -129,9 +119,6 @@ async def record(conn, user, access: ProjectAccess, action: str, slug: str, revi
 async def write_spec(
     conn, user, access: ProjectAccess, slug: str, spec: dict, held: system_store.System | None, refs
 ) -> int:
-    """Store ``spec``, checked and pinned (``checked``) with no error, as the next revision of system ``slug`` (the
-    first when ``held`` is None), with its entry agent and the audit row; the revision. The caller checked that
-    ``user`` may (the admin role on the project) and that ``held`` is what the system is at now."""
     entry = system_spec.entry_agent(spec)
     entry_id = refs.ids.get(entry) if entry else None
     revision = await system_store.write(conn, access.project_id, slug, spec, entry_id, user.user_id, held)
@@ -140,11 +127,7 @@ async def write_spec(
     return revision
 
 
-# Reading
-
-
 async def listed(conn, user: Principal, project: str) -> list[SystemSummary]:
-    """The agent systems of the project, by slug."""
     access = await reader(conn, user, project)
     return [
         SystemSummary(
@@ -163,7 +146,6 @@ async def listed(conn, user: Principal, project: str) -> list[SystemSummary]:
 
 
 async def validated(conn, user: Principal, project: str, body: SystemCheck) -> SystemChecked:
-    """What is wrong in a spec against the project, and the spec as PUT would store it; nothing is written."""
     access = await reader(conn, user, project)
     refs = await system_store.refs(conn, access.project_id)
     spec, problems = checked(body.spec, refs, body.slug)
@@ -171,7 +153,6 @@ async def validated(conn, user: Principal, project: str, body: SystemCheck) -> S
 
 
 async def shown(conn, user: Principal, project: str, slug: str, revision: int | None) -> SystemOut:
-    """One agent system, its spec at ``revision`` (the latest when None), its pins and what is wrong in it now."""
     access = await reader(conn, user, project)
     held = await held_system(conn, access, slug)
     spec = held.spec
@@ -184,13 +165,9 @@ async def shown(conn, user: Principal, project: str, slug: str, revision: int | 
 
 
 async def revisions(conn, user: Principal, project: str, slug: str) -> list[SystemRevision]:
-    """The revisions of an agent system, the newest first."""
     access = await reader(conn, user, project)
     held = await held_system(conn, access, slug)
     return [SystemRevision(**row) for row in await system_store.revisions(conn, held.id)]
-
-
-# Changing
 
 
 def _stale(access: ProjectAccess, held: system_store.System, given: int | None, refs) -> Refused:
@@ -209,8 +186,6 @@ def _stale(access: ProjectAccess, held: system_store.System, given: int | None, 
 
 
 def spec_in(slug: str, body: SystemPut) -> dict:
-    """The spec of a PUT of system ``slug``, without its ``slug``; refused (422) when the slug or the spec's slug is
-    wrong."""
     if (why := system_spec.check_slug(slug)) is not None:
         raise Unprocessable(why)
     given = body.spec.get("slug") if isinstance(body.spec, dict) else None
@@ -222,8 +197,6 @@ def spec_in(slug: str, body: SystemPut) -> dict:
 async def put(
     engine: AsyncEngine, user: Principal, project: str, slug: str, body: SystemPut, spec: dict
 ) -> SystemWritten:
-    """Create the agent system, or store ``spec`` (``spec_in`` of ``body``) as its next revision; ``Refused`` when the
-    revision is not the one ``body`` names or the spec has an error."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         admin_only(access, "changing")
@@ -243,14 +216,13 @@ async def put(
             return SystemWritten(**out.model_dump(), created=False, changed=False)
         await write_spec(conn, user, access, slug, found, held, refs)
         written = await system_store.one(conn, access.project_id, slug)
-        assert written is not None  # write_spec wrote it in this transaction
+        assert written is not None
         refs = await system_store.refs(conn, access.project_id)
         out = _out(access, written, written.spec, written.revision, refs)
         return SystemWritten(**out.model_dump(), created=held is None, changed=True)
 
 
 async def delete(engine: AsyncEngine, user: Principal, project: str, slug: str) -> SystemDeleted:
-    """Delete an agent system with its revisions; its profiles, graphs and runs stay."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         admin_only(access, "deleting")

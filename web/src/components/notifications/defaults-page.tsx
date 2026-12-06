@@ -107,13 +107,6 @@ function Skeletons() {
   );
 }
 
-/**
- * A project's notification defaults (`/p/{project}/notifications`, docs/notifications.md, Project defaults): the tier
- * each kind of notification has on each chat channel for the members of the project who chose none, as the table of
- * the member's settings without push (push keeps the hub's defaults). Every member reads them; an admin of the project
- * (a hub admin without a grant too) changes them, each change at once, and Back to suggested drops every choice of the
- * project. The settings of a member who chose a tier keep it.
- */
 export function NotificationDefaultsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("notificationDefaults");
   const state = useHubQuery(notificationDefaultsQuery(browserApi, project), initialError);

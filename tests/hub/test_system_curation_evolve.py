@@ -1,13 +1,3 @@
-"""The evolution of an agent's configuration (target agent_config, plan pareto-curator-evolution, step 2, criterion
-a2): its run's inputs hold the agent's instructions and its skill axis as the baseline, and its end pins the best
-candidate as the profile's next version, which the system pins as an accepted proposal's change would, only when it
-holds on the holdout split (``system_curation.holdout_verdict``); otherwise the profile keeps its version and the
-evolution says why.
-
-Without a database, the holdout verdict. With one (``EVO_HUB_TEST_DSN``), on ``tests.hub.test_curator_system_lens``'s
-system ``desk``, whose curator optimizes the agent node of @scout. Every name here is made up.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -48,7 +38,7 @@ def test_the_holdout_verdict_holds_on_a_win_or_on_no_regression_and_never_withou
         {"replay:1": {"baseline": 1.0, "candidate": 0.0}, "replay:2": {"baseline": 0.0, "candidate": 1.0}}
     )
     assert not held and why.endswith("worse on replay:1")
-    assert holdout_verdict({"replay:1": {"baseline": "1"}})[0] is False  # a result that is no pair counts for nothing
+    assert holdout_verdict({"replay:1": {"baseline": "1"}})[0] is False
 
 
 BETTER = "Give the invoice number first."
@@ -56,8 +46,6 @@ BETTER = "Give the invoice number first."
 
 @pytest.fixture
 def evolving(desk):  # noqa: F811
-    """desk, with evolve enabled in the charter and its worker taking every kind of run; the ids of the system desk,
-    and refs of two select and one holdout replay task."""
     written(desk.client, desk.headers["owner"], charter_body(night_plans=[], evolve={"enabled": True}))
     taking(desk.client, desk.worker)
     s = tables.agent_systems
@@ -72,7 +60,6 @@ def started(fixture, agent: str = "scout"):
 
 
 def running(fixture) -> tuple[dict, dict]:
-    """The evolve run of the evolution started, claimed and running: (its spec, its inputs)."""
     spec = claim(fixture.client, fixture.worker)
     assert spec is not None and spec["kind"] == "evolve", spec
     moved(fixture.client, fixture.worker, spec["id"], "running")
@@ -91,7 +78,6 @@ def post(fixture, spec: dict, what: str, body: dict, status: int = 200) -> dict:
 
 
 def ended(fixture, holdout: dict | None, status: int = 200) -> tuple[int, dict]:
-    """Start an evolution of @scout and end it done with a better candidate and ``holdout``; (its id, @scout now)."""
     evolve_id = started(fixture).json()["id"]
     spec, found = running(fixture)
     one = fixture.refs["select1"]

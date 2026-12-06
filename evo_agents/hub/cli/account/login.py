@@ -1,28 +1,4 @@
-"""``evo-agents hub account login`` and ``oauth-login``: a Claude account added, or its token renewed, without the token
-ever on the screen (``docs/credentials.md``, section "Accounts").
-
-``account login NAME`` adds a Claude account, or renews the token of one: it runs ``claude setup-token`` unchanged on
-the member's machine (``evo_agents.hub.setup_token``), where the member approves in the browser, takes the token it
-prints off its screen, and writes it with PUT /v1/secrets/{name} as an env secret for CLAUDE_CODE_OAUTH_TOKEN, ending a
-year from today less a day unless ``--expires`` says otherwise. With ``--paste``, when stdin is not a terminal, or
-when the screen held no token, the token is read as ``secret set`` reads a value. An API key of the Anthropic Console
-is refused, pointing at ANTHROPIC_API_KEY. Renewing an account sends its projects and workers again unless a flag
-gives others; PUT keeps the id of the secret, so its weight, priority, pause, cooldown and runs stay. Every check that
-needs no token (the name, the day, the projects' writer role, the workers) comes before ``claude setup-token`` runs,
-so a token it makes is not lost to a refusal.
-
-``account oauth-login NAME`` does the same for an account of Claude's OAuth sign-in (``evo_agents.hub.claude.oauth``):
-the member approves on claude.ai, the command trades the code for an access token, a refresh token and the end of the
-access token, in memory alone, and writes them with PUT /v1/secrets/{name}: the access token as the value, the rest as
-``oauth``, which the hub seals with it. ``account list`` and ``show`` tell such an account by ``auth``: oauth, where an
-account of a pasted or ``claude setup-token`` token is token. Running it again for a NAME that exists replaces the
-tokens alone, as ``login`` does, with the same secret id.
-
-The commands are :class:`AccountLogin` and :class:`AccountOAuthLogin`, classes of ``evo_agents.clikit``. They talk to
-the member while they run, on stderr (what they do, the address to open), before the token or the code is read, so
-those lines are written as they come; what they found is their :class:`evo_agents.clikit.Result`. Standard library
-only, like the rest of the client.
-"""
+"""``evo-agents hub account login`` and ``oauth-login``: add a Claude account or renew its token, never shown."""
 
 from __future__ import annotations
 
@@ -65,22 +41,18 @@ OAUTH_PASTE = (
 
 
 class NoClaude(Exception):
-    """There is no ``claude`` on PATH to run ``claude setup-token`` with; ``str`` says what to do instead."""
+    pass
 
 
 def say(text: str) -> None:
-    """A line for the member at the terminal, on stderr, so stdout holds the account alone."""
     print(text, file=sys.stderr)
 
 
 def at_terminal(args: argparse.Namespace) -> bool:
-    """Whether the member is at a terminal and did not ask to paste."""
     return not args.paste and sys.stdin is not None and sys.stdin.isatty()
 
 
 def login_ends(day: str | None, now: datetime) -> str:
-    """When the account ends, in ISO 8601: 00:00 UTC of ``day`` (YYYY-MM-DD), which is to come, or of a year from
-    today (UTC) less a day when there is none. Refused for a day that is not one, or is past."""
     if day is None:
         return expires_at(setup_token.default_end(now.date()).isoformat())
     ends = expires_at(day)
@@ -90,9 +62,6 @@ def login_ends(day: str | None, now: datetime) -> str:
 
 
 def login_body(args, existing: dict | None, ends: str) -> dict:
-    """What PUT /v1/secrets/{name} gets for the account, but its token: the projects and workers given, else those of
-    the account when it is one already. Refused for a secret of that name that is not an account for
-    CLAUDE_CODE_OAUTH_TOKEN, and for a new account without a project."""
     var = setup_token.ENV_VAR
     if existing is not None and (existing["kind"], existing["env_var"]) != ("env", var):
         what = f"sets {existing['env_var']}" if existing["kind"] == "env" else f"is of kind {existing['kind']}"
@@ -108,9 +77,6 @@ def login_body(args, existing: dict | None, ends: str) -> dict:
 
 
 def check_bindings(hub: Hub, body: dict) -> None:
-    """Refused for a project of ``body`` the caller does not hold the writer role on, or a worker that is not one of
-    theirs, as PUT /v1/secrets would refuse them: asked before ``claude setup-token`` makes a token, so none is made
-    to be lost."""
     principal = Principal(hub)
     me = principal.whoami()
     roles = {grant["project"]: grant["role"] for grant in me["grants"]}
@@ -131,8 +97,6 @@ def check_bindings(hub: Hub, body: dict) -> None:
 
 
 def login_token(value: str) -> str:
-    """The token as given, without the spaces and line breaks around it; Refused for an API key, or for what cannot
-    be one token."""
     token = value.strip()
     if not token:
         raise Refused(NO_TOKEN)
@@ -157,8 +121,6 @@ def login_intro(name: str, existing: dict | None, body: dict) -> str:
 
 
 def login_value(name: str, claude: str | None) -> str:
-    """The token: what ``claude setup-token`` printed when ``claude`` runs it and its screen held one, else read
-    from stdin or asked for without echo."""
     if claude is not None:
         say(
             "Running `claude setup-token`: sign in to Claude in the browser it opens. The token it prints goes to the "
@@ -174,8 +136,6 @@ def login_value(name: str, claude: str | None) -> str:
 
 
 def oauth_code(name: str, pkce: claude_oauth.Pkce, args: argparse.Namespace) -> str:
-    """The authorization code: from the browser's answer on localhost when a terminal and a browser are here, else
-    pasted (a code, ``code#state``, or the address the browser went to)."""
     url = claude_oauth.authorize_url(pkce)
     if at_terminal(args):
         say(f"Sign in to Claude in the browser, then come back here. If it does not open, go to:\n\n{url}\n")
@@ -195,7 +155,6 @@ def oauth_code(name: str, pkce: claude_oauth.Pkce, args: argparse.Namespace) -> 
 
 
 def oauth_fields(tokens: claude_oauth.Tokens) -> dict:
-    """The ``oauth`` of PUT /v1/secrets/{name}: what the hub seals with the access token."""
     return {
         "refresh_token": tokens.refresh_token,
         "access_expires_at": tokens.expires_at.isoformat(),
@@ -311,7 +270,7 @@ class AccountOAuthLogin(HubCommand):
         name, secrets = ctx.args.name, Secrets.of(ctx)
         existing = secrets.find(name)
         body = login_body(ctx.args, existing, "")
-        body.pop("expires_at")  # the end of the access token, which the tokens carry
+        body.pop("expires_at")
         check_bindings(ctx.hub, body)
         projects = ", ".join(body["projects"])
         verb = "Adding" if existing is None else "Replacing the tokens of"

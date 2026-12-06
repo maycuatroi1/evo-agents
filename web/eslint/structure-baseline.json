@@ -1,7 +1,7 @@
 {
   "$comment": "Frozen exemptions from the rules in eslint/structure.mjs. This list may only shrink.",
   "maxLines": {
-    "src/components/ui/sidebar.tsx": 712
+    "src/components/ui/sidebar.tsx": 701
   },
   "imports": {
     "src/components/admin/overview-model.ts": [

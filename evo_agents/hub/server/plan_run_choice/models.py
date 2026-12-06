@@ -20,9 +20,9 @@ from evo_agents.hub.server.runs.models.limits import (
 from evo_agents.hub.system import spec as system_spec
 from evo_agents.hub.tables.areas.push import SYSTEM, WORKER
 
-Target = Literal["worker", "system"]  # tables.areas.push.TARGETS
+Target = Literal["worker", "system"]
 PLAN_TIMEOUTS = get_args(runs.PlanTimeout)
-DEFAULT_TIMEOUT_H = 4  # PlanRunDispatch.timeout_h's
+DEFAULT_TIMEOUT_H = 4
 FIELDS = ("target", "system", "agent", "runtime", "model", "mode", "timeout_h", "session_per_step")
 REFUSALS: dict[int | str, dict[str, Any]] = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}}
 

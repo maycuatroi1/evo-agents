@@ -30,10 +30,6 @@ const NARROW_HIDDEN = {
   taints: "hidden lg:table-cell",
 };
 
-/**
- * What about a pool's nodes needs a person: those the doctor holds back and those offline. Nothing shows while every
- * node takes runs (web/DESIGN.md, States).
- */
 export function PoolTrouble({ health }: { health: PoolHealth }) {
   const t = useTranslations("workers.pools");
   if (health.notReady === 0 && health.offline === 0) return null;
@@ -128,10 +124,6 @@ function PoolsTable({ pools }: { pools: Pool[] }) {
   );
 }
 
-/**
- * The visitor's worker pools: a pool gives every node that joins it the same projects, slots, labels and taints, and
- * a join token lets a fresh machine join it with one command. A pool's row shows only what needs a person.
- */
 export function PoolsPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("workers.pools");
   const state = useHubQuery(poolsQuery(browserApi), initialError, { live: true });

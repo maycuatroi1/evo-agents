@@ -1,5 +1,5 @@
 """POST /v1/worker/join, the one public worker route: a machine trades a pairing code or a pool's join token for the
-token of a new worker (``service.join``); an address refused JOIN_REFUSALS times within JOIN_WINDOW gets 429 with
+token of a new worker (``service.join``); an address refused JOIN_REFUSALS times within JOIN_WINDOW_SECONDS gets 429 with
 Retry-After."""
 
 from __future__ import annotations

@@ -1,17 +1,8 @@
 import type { RunEvent, RunEventKind, RunState } from "./queries";
 
-/**
- * How the run page reads a run's events: each event becomes one line of the log, in seq order, with a short text,
- * a group the filters use, and a tone. Event bodies come from three runtimes through the worker's adapters, so every
- * shape is read defensively: the known keys of the Agent Client Protocol updates first (`content`, `title`,
- * `rawInput`, `entries`), then common ones (`text`, `name`, `output`), and the body's JSON when nothing matches.
- * Pure functions, shared by the page and its tests.
- */
-
 export const LOG_GROUPS = ["agent", "tools", "output", "system"] as const;
 export type LogGroup = (typeof LOG_GROUPS)[number];
 
-/** The filter each kind falls under. The owner's messages sit with the agent's: they are one conversation. */
 export const KIND_GROUP: Record<RunEventKind, LogGroup> = {
   agent_message_chunk: "agent",
   agent_thought_chunk: "agent",
@@ -25,9 +16,7 @@ export const KIND_GROUP: Record<RunEventKind, LogGroup> = {
   usage_update: "system",
 };
 
-/** A line longer than this is shortened in the browser; the hub keeps the event whole (up to 64 KiB of JSON). */
 export const MAX_LINE_CHARS = 10_000;
-/** Above this many lines shown, the log renders only the rows in view. */
 export const VIRTUAL_THRESHOLD = 2_000;
 
 export type LineTone = "ok" | "error" | null;
@@ -41,15 +30,11 @@ export type LogLine = {
   group: LogGroup;
   text: string;
   tone: LineTone;
-  /** The hub cut the event's body to 64 KiB of JSON. */
   truncated: boolean;
-  /** The browser shortened the text to MAX_LINE_CHARS. */
   shortened: boolean;
-  /** The text in lower case, for the search. */
   haystack: string;
 };
 
-/** Says a move between states in the page's language; the log keeps what it returns as the line's text. */
 export type DescribeMove = (move: RunMove) => string;
 
 type Body = Record<string, unknown>;
@@ -72,10 +57,6 @@ function compactJson(value: unknown, limit = 600): string {
   return text.length > limit ? `${text.slice(0, limit)}…` : text;
 }
 
-/**
- * The text of an ACP content value: a string, a content block (`{type: "text", text}`), a tool call content
- * (`{type: "content", content: {...}}`, `{type: "diff", path}`), or a list of them.
- */
 export function contentText(value: unknown): string | null {
   if (typeof value === "string") return value;
   if (Array.isArray(value)) {
@@ -89,14 +70,12 @@ export function contentText(value: unknown): string | null {
   return null;
 }
 
-/** The words of a message-like body: `text`, then `content`, then `message`. */
 function messageText(body: Body): string | null {
   return str(body.text) ?? contentText(body.content) ?? contentText(body.message) ?? null;
 }
 
 const INPUT_KEYS = ["command", "cmd", "file_path", "filePath", "path", "pattern", "query", "url", "description"] as const;
 
-/** What a tool was asked to do, in one short phrase: its command, path or pattern when it has one. */
 function inputSummary(input: unknown): string | null {
   if (typeof input === "string") return input.length > 300 ? `${input.slice(0, 300)}…` : input;
   if (!isRecord(input)) return null;
@@ -169,7 +148,6 @@ function systemLine(body: Body): { text: string; tone: LineTone } {
   return { text: output ? `${text}\n${output.replace(/\s+$/, "")}` : text, tone };
 }
 
-/** A `state` event as a move, or null for an event of another kind. */
 export function moveOf(event: Pick<RunEvent, "seq" | "at" | "kind" | "body">): RunMove | null {
   if (event.kind !== "state") return null;
   const body = event.body;
@@ -188,7 +166,6 @@ export function moveOf(event: Pick<RunEvent, "seq" | "at" | "kind" | "body">): R
 const FAILED_MOVES = new Set<string>(["failed", "lost"]);
 const GOOD_MOVES = new Set<string>(["done", "review"]);
 
-/** One event as one line of the log. */
 export function toLogLine(event: RunEvent, describe: DescribeMove): LogLine {
   const body: Body = isRecord(event.body) ? event.body : {};
   let text: string;
@@ -243,24 +220,18 @@ export function toLogLine(event: RunEvent, describe: DescribeMove): LogLine {
   };
 }
 
-/** The lines a filter and a search leave, in order. `query` matches anywhere in the text, in any case. */
 export function filterLines(lines: readonly LogLine[], group: LogGroup | null, query: string): readonly LogLine[] {
   const needle = query.trim().toLowerCase();
   if (group === null && needle === "") return lines;
   return lines.filter((line) => (group === null || line.group === group) && (needle === "" || line.haystack.includes(needle)));
 }
 
-/** How many lines each filter holds. */
 export function groupCounts(lines: readonly LogLine[]): Record<LogGroup, number> {
   const counts: Record<LogGroup, number> = { agent: 0, tools: 0, output: 0, system: 0 };
   for (const line of lines) counts[line.group] += 1;
   return counts;
 }
 
-/**
- * The parts of `text` around each match of `query` (any case), for highlighting: odd positions are matches. An
- * empty query gives the text whole.
- */
 export function splitMatches(text: string, query: string): string[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [text];

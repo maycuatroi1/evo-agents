@@ -1,9 +1,3 @@
-"""The hook of waits of a plan or chat run (``evo_agents.worker.guards.waits``): the waits run #1537 of evo-agents made in its
-session (Monitor watches of a tag's CI, PyPI, builds of the knowledge graph and kg_init runs, loops that slept, a
-``sleep 590``) are refused with words that name ``evo-agents worker wait``, the commands of work go through, only a
-plan or chat run gets the hook and the note beside the system prompt, and its prompt says how to wait for something elsewhere.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -18,7 +12,6 @@ from evo_agents.worker.guards.waits import WaitGuard, waiting
 
 WT = "/home/evo/.evo/worker-evo-agents/worktrees/evo-agents-1520/evo-agents"
 
-# Commands of run #1537, shortened where their middle says nothing more.
 REFUSED_1537 = [
     f"cd {WT}; sleep 590; for p in evo-agents taiwu; do evo-agents hub kg init --project $p --status --json; done",
     f"cd {WT}; until evo-agents hub kg builds --project evo-agents 2>/dev/null | sed -n 2p | grep -qv running; "

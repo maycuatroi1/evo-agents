@@ -1,12 +1,3 @@
-"""The token of a KG run (``evo_agents.hub.server.kg.repository.run_access``).
-
-A KG run (the review run of lens kg_init or kg_questions of a kg_init run, or the run of a batch of an answer job) is a
-run of the Curator, so it never runs as its owner; its worker's ask for leases gets a token of its own, named
-``kg-run:<project>``, so ``hub kg init --decide``, ``--questions`` and ``hub kg answer --reply`` work with no login on
-the node. The token reaches its project's KG routes alone, takes its own kg_init run and its own batch alone, reads
-through the agents' sink, never as a hub admin, and ends with its run. Any other run gets no such lease.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -52,7 +43,6 @@ DECISION = {
 
 @pytest.fixture
 def web_client(hub_db, tmp_path, github):
-    """test_runs' web_client on a hub that keeps secrets, so its runs are leased."""
     changes = {**live.web_changes(github), "secrets_key": secrets.token_bytes(KEY_BYTES)}
     with TestClient(create_app(live.hub_config(hub_db, tmp_path, github, **changes)), base_url="https://hub.test") as c:
         yield c
@@ -70,7 +60,6 @@ def kg_token(world, run_id: int) -> str:
 
 
 def kg_init_run(world) -> tuple[int, int]:
-    """(a kg_init run of the project, its review run of lens kg_init), the review run claimed by the worker on duty."""
     db, owner = world.db, world.headers["owner"]
     configured(world)
     with_profile(db, project_id(db), profile())
@@ -90,7 +79,7 @@ def test_a_kg_init_run_decides_with_its_own_token_and_reaches_nothing_else(revie
 
     assert client.get(INIT, headers=auth).status_code == 200
     read = client.post(f"/v1/kg/{PROJECT}/tools/kg_search", headers=auth, json={"arguments": {"query": "x"}})
-    assert read.status_code not in (401, 403), read.text  # past the token: this world's build keeps no graph
+    assert read.status_code not in (401, 403), read.text
     assert client.get(f"/v1/kg/{PROJECT}/eval-set", headers=auth).status_code in (200, 404)
     for method, path in (
         ("GET", "/v1/projects"),
@@ -143,7 +132,7 @@ def test_the_run_of_an_answer_batch_sends_its_answers_with_its_token(review):
     job_id = asked.json()["id"]
     assert answers_advanced(review) == {"queued": 1}
     run_id = run_of(review, job_id)
-    kg_beat(client, review.worker)  # a daemon that runs a review with no repo
+    kg_beat(client, review.worker)
     assert claim(client, review.worker)["id"] == run_id
     auth = bearer(kg_token(review, run_id))
     sent = client.post(f"{base()}/{job_id}/replies", headers=auth, json={"answers": [{"id": "1", "answer": "vault 7"}]})
@@ -155,8 +144,6 @@ def test_the_run_of_an_answer_batch_sends_its_answers_with_its_token(review):
 
 
 def test_a_kg_run_asks_no_answer_job_whatever_its_owner_opened(review):
-    """A KG run never runs as its owner: the run reach answers, which lets the owner's runs that run as them ask a job,
-    opens nothing to the run of an answer batch, whose job would hand agents work on and on."""
     client, db, owner = review.client, review.db, review.headers["owner"]
     asked = client.post(base(), headers=owner, json={"questions": [{"id": "1", "question": "Where is the ledger?"}]})
     assert asked.status_code == 201, asked.text

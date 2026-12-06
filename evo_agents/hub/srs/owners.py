@@ -6,19 +6,15 @@ from __future__ import annotations
 
 import re
 
-_GROUP = re.compile(r"([A-Za-z][A-Za-z0-9_]*)-\d+$")  # the group of a code, before its number: ORD of UC ORD-3
+_GROUP = re.compile(r"([A-Za-z][A-Za-z0-9_]*)-\d+$")
 
 
 def code_group(code: str | None) -> str | None:
-    """The group of a use case's code, upper case: ``ORD`` of ``UC ORD-3``; None for no code or one without a
-    number."""
     found = _GROUP.search(code.strip()) if code else None
     return found.group(1).upper() if found else None
 
 
 def owners_of_config(value) -> dict[str, tuple[str, ...]]:
-    """The config's ``owners`` as groups of use case codes, upper case, each to its logins; a group with none is left
-    out."""
     if not isinstance(value, dict):
         return {}
     found = {}

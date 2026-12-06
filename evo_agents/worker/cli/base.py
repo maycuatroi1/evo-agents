@@ -1,19 +1,4 @@
-"""The base of the worker's class commands (``evo_agents.clikit``): their context, their failures and the run an
-agent's command acts for.
-
-- :class:`WorkerCommand` runs in a :class:`WorkerContext` and turns the failures every worker command shares into one
-  ``error:`` line: :class:`MissingExtra` (the worker extra is not installed) into exit status 2, a ``HubError`` into
-  the status ``client.exit_status`` gives it, a ``WorkerStateError`` into 1.
-- :class:`AgentRunContext` is the run of EVO_RUN_ID an agent's command acts for, read once: its id, the worker's state
-  (``home``, ``config``, ``token``), the run's record and its kind, checked against the kinds the command serves.
-  :class:`AgentCommand` builds it; a command names its ``words`` and ``kinds`` and, when the refusal of another kind
-  reads differently, writes ``refusal``.
-- :class:`ChatCommand` is a command of a run's agent in chats (``worker chat``, ``triage``, ``ops``, ``curator answer``):
-  it serves the kinds of ``chat_runs.COMMAND_KINDS`` and refuses another kind in the words of ``worker chat``.
-
-``RUN_VARIABLE`` and :class:`MissingExtra` are defined here, the one copy of each; :func:`hubapi` imports the worker
-extra's hub client.
-"""
+"""The base of the worker's class commands: their context, their failures and the run an agent's command acts for."""
 
 from __future__ import annotations
 
@@ -37,20 +22,18 @@ EXIT_FAILED = 1
 EXIT_USAGE = 2
 RUN_VARIABLE = "EVO_RUN_ID"
 UNSET_HINT = "The worker sets it, with EVO_RUN_KIND and EVO_WORKER_HOME, for the agent of each run."
-# How long a command tries again while the hub does not answer: a deploy swaps the hub's api in less, and an agent's
-# shell gives a command about two minutes
+# A deploy swaps the hub's api in less than this, and an agent's shell gives a command about two minutes.
 OUTAGE_SECONDS = 90.0
-RETRY_FIRST_DELAY = 1.0  # seconds before the second try, doubling after each
+RETRY_FIRST_DELAY = 1.0
 
 T = TypeVar("T")
 
 
 class MissingExtra(Exception):
-    """A module of the worker extra (aiohttp) failed to import; the message names it."""
+    pass
 
 
 def hubapi():
-    """The module ``evo_agents.worker.hubapi``; MissingExtra without the worker extra (aiohttp)."""
     try:
         from evo_agents.worker import hubapi
     except ImportError as exc:
@@ -59,7 +42,6 @@ def hubapi():
 
 
 def text_of(value: str, most: int = chats.MAX_MESSAGE_BYTES) -> str:
-    """TEXT, or stdin for ``-``: a message of at most ``most`` bytes of UTF-8 with some text."""
     text = sys.stdin.read() if value == "-" else value
     if not text.strip():
         raise WorkerStateError("the message has no text")
@@ -69,8 +51,6 @@ def text_of(value: str, most: int = chats.MAX_MESSAGE_BYTES) -> str:
 
 
 class WorkerContext(Context):
-    """What a worker command works with: its arguments, and the worker's state on this machine, read on first use."""
-
     @cached_property
     def home(self) -> WorkerHome:
         return WorkerHome()
@@ -79,8 +59,6 @@ class WorkerContext(Context):
 def failure(
     exc: Exception, word: str | None, problems: tuple[type[Exception], ...] = (), hub_failed: int | None = None
 ):
-    """The exit status of a failure every worker command knows, its ``error:`` line written to stderr; None for any
-    other. ``hub_failed`` is the status of every refusal of the hub, when a command does not tell them apart."""
     if isinstance(exc, MissingExtra):
         print(f"error: evo-agents worker {word} needs the worker extra ({exc}): {EXTRA_HINT}", file=sys.stderr)
         return EXIT_USAGE
@@ -94,10 +72,6 @@ def failure(
 
 
 class WorkerCommand(Command[WorkerContext]):
-    """A command of ``evo-agents worker`` on this machine. ``word`` is its word after ``worker`` when it is a
-    subcommand of one (``name`` when empty); ``problems`` are more failures shown as ``error: <message>`` and exit
-    status 1; ``hub_failed`` is the status of every refusal of the hub, when not None."""
-
     word: ClassVar[str] = ""
     problems: ClassVar[tuple[type[Exception], ...]] = ()
     hub_failed: ClassVar[int | None] = None
@@ -110,9 +84,6 @@ class WorkerCommand(Command[WorkerContext]):
 
 
 class AgentRunContext(WorkerContext):
-    """The run of EVO_RUN_ID on this worker that an agent's command acts for, while it runs; WorkerStateError on first
-    use outside one, or in a run of a kind the command does not serve (``kinds``; None serves any kind)."""
-
     def __init__(
         self,
         args: argparse.Namespace,
@@ -126,7 +97,7 @@ class AgentRunContext(WorkerContext):
         self.words = words
         self.kinds = kinds
         self._refusal = refusal
-        self.inside = inside  # the runs named when EVO_RUN_ID is not set; None: those of kinds
+        self.inside = inside
 
     @cached_property
     def run_id(self) -> int:
@@ -167,11 +138,9 @@ class AgentRunContext(WorkerContext):
         return self.home.load_token()
 
     def check(self) -> None:
-        """Read the run now, so a command refuses outside it before it does anything else."""
         self.record  # noqa: B018
 
     def with_hub(self, work: Callable[[Any], Awaitable[T]]) -> T:
-        """``await work(hub)`` with the worker's client of the hub; the hub's refusal, or no answer, is a HubError."""
         api = hubapi()
         from evo_agents.worker import gitops
 
@@ -187,10 +156,6 @@ class AgentRunContext(WorkerContext):
             raise WorkerStateError(str(exc)) from None
 
     def in_chats(self, route: str, body: dict) -> dict:
-        """POST ``body`` to the hub's route of the run's agent in chats, with the worker's token; HubError when the
-        hub refuses, or does not answer for OUTAGE_SECONDS. A call the hub does not answer, or answers with a 5xx or
-        429 (a deploy swapping its api: run #8743's forward got a 500 of the proxy then), is sent again after a
-        backoff, as the daemon does, each try said on stderr. The run is checked first (:meth:`check`)."""
         self.check()
         api = hubapi()
         run_id = self.run_id
@@ -216,7 +181,6 @@ class AgentRunContext(WorkerContext):
             raise HubError(str(exc), exc.status, exc.code) from None
 
     def workspaces(self) -> dict:
-        """The run's worktrees by repo, from its record."""
         from evo_agents.worker import gitops
 
         found = {}
@@ -230,10 +194,6 @@ class AgentRunContext(WorkerContext):
 
 
 class AgentCommand(Command[AgentRunContext]):
-    """A command of a run's agent: it runs in an :class:`AgentRunContext` of the run of EVO_RUN_ID. ``words`` are the
-    command's words after ``worker`` (``name`` when empty), ``kinds`` the kinds of run it serves (None: any);
-    ``problems`` and ``hub_failed`` as :class:`WorkerCommand` has them."""
-
     words: ClassVar[str] = ""
     kinds: ClassVar[tuple[str, ...] | None] = ("plan",)
     problems: ClassVar[tuple[type[Exception], ...]] = ()
@@ -243,7 +203,6 @@ class AgentCommand(Command[AgentRunContext]):
         return AgentRunContext(args, self.words or self.name, self.kinds, self.refuse)
 
     def refuse(self, run_id: int, kind: str) -> str:
-        """Why the command refuses run ``run_id`` of ``kind``, which it does not serve."""
         return kind_refusal(run_id, kind, self.kinds or (), self.words or self.name)
 
     def failed(self, exc: Exception) -> int | None:
@@ -251,7 +210,6 @@ class AgentCommand(Command[AgentRunContext]):
 
 
 def chat_refusal(run_id: int, kind: str) -> str:
-    """Why a command of the agent in chats refuses run ``run_id`` of ``kind``, whose agent does not talk in chats."""
     kinds = chat_runs.COMMAND_KINDS
     return (
         f"run {run_id} is a {kind} run, whose agent does not talk in chats: `evo-agents worker chat` is for the "
@@ -260,11 +218,6 @@ def chat_refusal(run_id: int, kind: str) -> str:
 
 
 class ChatCommand(Command[AgentRunContext]):
-    """A command of a run's agent in chats (``worker chat``, ``triage``, ``ops``, ``curator answer|merge``): it works
-    inside a run of a kind of ``chat_runs.COMMAND_KINDS`` and refuses another kind as ``worker chat`` does, without
-    the worker extra it names ``worker chat``, and every refusal of the hub is exit status 1. ``words`` are the
-    command's words after ``worker``, as its refusals name it."""
-
     words: ClassVar[str]
 
     def context(self, args: argparse.Namespace) -> AgentRunContext:

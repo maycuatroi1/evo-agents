@@ -37,7 +37,7 @@ from evo_agents.hub.server.runs.models import RunId
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.hub.sessions import transcripts as local
 
-SINK_HEADER = "X-Evo-Sink"  # evo_agents.hub.server.plans.SINK_HEADER
+SINK_HEADER = "X-Evo-Sink"
 
 router = APIRouter(prefix="/v1/projects", tags=["curator"], responses={401: {"model": ErrorBody}})
 worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], responses={401: {"model": ErrorBody}})
@@ -57,9 +57,6 @@ HistoryKey = Annotated[
 ]
 Day = Annotated[date | None, Query(description="a UTC day, YYYY-MM-DD")]
 FileKey = Annotated[str, Query(pattern=review.TRANSCRIPT_FILE, max_length=local.MAX_FILE_KEY)]
-
-
-# The night's history run
 
 
 @worker_router.post("/runs/{run_id}/history/next", response_model=HistoryBatch, responses=REFUSALS)
@@ -94,9 +91,6 @@ async def list_clusters(
 ) -> FacetClusterList:
     """The clusters of the project's facets of MIN_CLUSTER_SESSIONS sessions or more, as the hub last counted them."""
     return await runs.clusters(scope.conn, readers.cleared(scope.access, project, sink), limit)
-
-
-# Reading the whole history
 
 
 @search_router.get("/{project}/curator/history/sessions", response_model=HistorySessions, responses=SEARCH_REFUSALS)

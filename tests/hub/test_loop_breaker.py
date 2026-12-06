@@ -1,12 +1,3 @@
-"""The breaker of a project's Loop (``evo_agents.hub.server.loop.breaker``, ``routes``; ``evo-agents hub loop``), as
-criterion a7 of plan loop-engine names it, and schema 0095, on the hub with Postgres.
-
-More work items made in an hour than the policy's loop.max_items_per_hour trip the breaker: the Loop of the project
-reads no event past its cursor and hands out no run, each admin of the project gets the notice loop_paused, and the
-trip is audited. Only an admin resets it, and the work items of the hour count from the reset. The chain is
-``tests.hub.test_loop_tick``'s.
-"""
-
 from __future__ import annotations
 
 from functools import partial
@@ -42,7 +33,7 @@ from tests.hub.test_migrate import ALL, move_to
 from tests.hub.test_runs import PROJECT, audit_rows
 from tests.hub.test_strategist_agent import CARD, OWNER, SLUG, edit
 
-app_key = credentials_api.app_key  # a fixture
+app_key = credentials_api.app_key
 LOOP = f"/v1/projects/{PROJECT}/loop"
 
 
@@ -63,11 +54,10 @@ def notices(db) -> list[tuple]:
 
 def test_loop_breaker_trips_on_too_many_work_items_in_an_hour_and_only_an_admin_resets_it(client, hub, hub_db):
     policy(client, hub, {"enabled": True, "max_items_per_hour": 1})
-    assert "tripped" not in ticked(client, hub_db)  # one work item: the goal's brainstorm
+    assert "tripped" not in ticked(client, hub_db)
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "status": "testing", "test_card": CARD})
     push_baseline(client, hub, "CL-1")
 
-    # the second in the hour trips it: nothing is handed out, and each admin of the project is told
     found = ticked(client, hub_db)
     assert (found["changed"], found["tripped"]) == (1, 1)
     assert [row[2:] for row in items(hub_db)] == [("queued", "breaker"), ("queued", "breaker")]
@@ -87,13 +77,11 @@ def test_loop_breaker_trips_on_too_many_work_items_in_an_hour_and_only_an_admin_
         "items": {"queued": 2},
     }
 
-    # tripped: the events wait past the cursor, and it trips no second time
     held = state(hub_db)[1]
     edit(client, hub["chi"], {"cell": "solution", "text": "A reorder button"})
     assert ticked(client, hub_db) == {"events": 0, "changed": 0, "breaker": 1}
     assert state(hub_db)[1] == held and len(notices(hub_db)) == 1
 
-    # a writer may not reset it; an admin does, and the hour counts from then
     refused = client.post(f"{LOOP}/resume", headers=hub["chi"])
     assert refused.status_code == 403, refused.text
     reset = client.post(f"{LOOP}/resume", headers=hub["owner"])

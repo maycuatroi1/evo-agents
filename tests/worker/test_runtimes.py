@@ -1,22 +1,3 @@
-"""The adapters of the three runtimes (``evo_agents.worker.runtimes``), each against a fake of what it drives:
-
-- Claude Code: the real ``ClaudeSDKClient`` of claude-agent-sdk, over a transport that plays the CLI's side of
-  stream-json, printing the sample events of research_notes/worker-runtimes.md (``tests.worker.fake_adapter.SAMPLES``,
-  with the fields the research cut and the SDK reads put back).
-- Codex: an ``AsyncCodex`` of the test's own, whose turns stream the app-server's notifications as openai-codex types
-  them, with the content of the research's samples in the shape ``codex app-server`` sends.
-- opencode: an HTTP server of the test's own with the routes of ``opencode serve`` (Basic auth, ``/session``,
-  ``/event`` as server-sent events, ``prompt_async``, ``abort``, the permission reply), sending the parts of the
-  research's samples as ``message.part.updated`` events.
-
-The checks step 9 of the worker-fleet plan names: each runtime gets the settings of full permissions; its events come
-out in the hub's kinds; a message reaches the agent when it should (in the turn, or in the next one); a runtime that
-is missing or too old is reported unsupported. Around them: interrupt and stop at the turn boundary, the launcher's
-own session, ``opencode serve`` on a free port with stdin /dev/null, and ``evo-agents worker selftest``. Step 7 of the
-plan-runs-and-decisions plan adds Claude Code's commands in the background: the session stays open for them, as
-Claude Code 2.1.291 reports them, and ``selftest --background`` (``-k background``).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -47,7 +28,7 @@ from evo_agents.worker.runtimes.opencode import OpencodeAdapter, Server
 from tests.hub.test_digest import signature
 from tests.worker import fake_adapter
 
-try:  # the worker extra; without it the tests of the runtime that needs it skip
+try:
     import claude_agent_sdk
 except ImportError:
     claude_agent_sdk = None
@@ -64,8 +45,8 @@ def test_the_runtime_notes_tell_the_agent_to_spawn_fresh_subagents_with_a_plan_h
     for note in (codex_module.DEVELOPER_NOTE, claude_module.SYSTEM_NOTE):
         assert common.HEADLESS_NOTE in note
         assert "plan_handoff" in note and "not a fork" in note
-    assert 'fork_turns to "none"' in codex_module.DEVELOPER_NOTE  # Codex's spawn_agent way
-    assert "Task tool" in claude_module.SYSTEM_NOTE  # Claude Code's way
+    assert 'fork_turns to "none"' in codex_module.DEVELOPER_NOTE
+    assert "Task tool" in claude_module.SYSTEM_NOTE
     assert "plan_handoff" not in common.HEADLESS_NOTE, "the headless note itself is unchanged for opencode"
 
 
@@ -97,7 +78,7 @@ def _context(
     worktree.mkdir(exist_ok=True)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
-    for name in ("claude", "codex", "opencode"):  # what `which` finds; the fakes never run them
+    for name in ("claude", "codex", "opencode"):
         _script(bin_dir / name, "import sys\nsys.exit(3)\n")
     environment = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}", **(env or {})}
     spec = {"id": 41, "project": "demo", "step_key": "9", "title": "adapters", "runtime": runtime, **run}
@@ -105,7 +86,6 @@ def _context(
 
 
 async def _collect(adapter: Adapter, during=None) -> tuple[list[AgentEvent], Outcome]:
-    """Start the adapter, read its events to the end (running ``during`` meanwhile), and wait for its outcome."""
     events: list[AgentEvent] = []
     await adapter.start()
 
@@ -133,9 +113,6 @@ async def _until(predicate, timeout: float = 5.0) -> None:
         await asyncio.sleep(0.01)
 
 
-# Versions, detection and the launcher
-
-
 def test_versions_compare_by_their_numbers():
     assert common.version_tuple("2.1.289 (Claude Code)") == (2, 1, 289)
     assert common.at_least("2.1.289", "2.1.289") and common.at_least("2.1.300", "2.1.289")
@@ -160,7 +137,7 @@ def test_a_runtime_missing_too_old_or_without_its_sdk_is_unsupported_with_the_re
     tmp_path, monkeypatch, adapter_cls, old, new, package
 ):
     binary = adapter_cls.binary
-    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex-home"))  # no login of this machine
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex-home"))
     monkeypatch.setenv("PATH", str(tmp_path / "bin"))
     (tmp_path / "bin").mkdir()
     missing = adapter_cls.detect()
@@ -219,7 +196,7 @@ def test_killing_the_group_never_signals_the_daemons_own(monkeypatch):
     assert sent == []
 
 
-NO_FIRST = dict.fromkeys(common.FIRST_REQUEST)  # a usage whose runtime did not report its first request
+NO_FIRST = dict.fromkeys(common.FIRST_REQUEST)
 
 
 def test_a_runs_usage_holds_its_peak_context_or_null_never_zero():
@@ -247,7 +224,6 @@ def test_the_first_request_of_a_session_is_its_first_agents_not_the_last_ones():
     first, later = common.first_request(0, 30_000), common.first_request(29_000, 500)
     usage = {"input_tokens": 3, **later}
     assert common.with_first_request(usage, [{"input_tokens": 1, **first}, usage]) == {"input_tokens": 3, **first}
-    # An agent that ended before any request reports none: the next agent's first request is the session's.
     assert common.with_first_request(usage, [None, {"input_tokens": 0, **NO_FIRST}, usage]) == usage
     assert common.with_first_request(usage, [usage], unseen=True) == {"input_tokens": 3, **NO_FIRST}, (
         "the terminal UI made the first request, and reports no usage"
@@ -264,11 +240,7 @@ def test_the_model_and_effort_come_from_the_run_then_the_environment(tmp_path):
     assert common.run_setting(_context(tmp_path, "opencode"), "opencode", "model") is None
 
 
-# Claude Code
-
-
 SESSION = "a09b829c-1d84-4959-8101-826c49e52197"
-# What the research cut from its samples and the SDK reads, as Claude Code 2.1.289 sends it.
 _PUT_BACK = {
     "assistant": lambda raw: raw["message"].setdefault("model", "claude-opus-5-5"),
     "task_started": lambda raw: raw.update(description="sleep 8 && echo slept", uuid="u-1"),
@@ -323,23 +295,19 @@ INIT = {"type": "system", "subtype": "init", "session_id": SESSION, "permissionM
 
 
 class FakeCLI:
-    """Claude Code's side of stream-json, scripted by ``behaviour(cli)``, as a transport of claude-agent-sdk
-    (``claude_agent_sdk.Transport``): it answers the SDK's control requests, and logs, in order, the user messages it
-    reads, the results it prints and the end of its stdin."""
-
     def __init__(self, behaviour):
         self.behaviour = behaviour
         self.log: list[tuple] = []
-        self.requests: dict[str, dict] = {}  # the last control request of each subtype the SDK sent, as it sent it
-        self.answers: dict[str, dict] = {}  # the response to a control request, by subtype; {} when it has none
+        self.requests: dict[str, dict] = {}
+        self.answers: dict[str, dict] = {}
         self.users: asyncio.Queue = asyncio.Queue()
         self.out: asyncio.Queue = asyncio.Queue()
         self.input_closed = asyncio.Event()
         self.interrupted = asyncio.Event()
-        self.stopped = asyncio.Event()  # the SDK told it to stop a background task (``stop_task``)
-        self.killed = asyncio.Event()  # the adapter killed its processes (a test sets it)
+        self.stopped = asyncio.Event()
+        self.killed = asyncio.Event()
         self.busy = asyncio.Event()
-        self.go = asyncio.Event()  # the test lets the script go on
+        self.go = asyncio.Event()
         self.task = None
 
     async def connect(self) -> None:
@@ -397,8 +365,6 @@ class UnderTest(ClaudeCodeAdapter):
 
 
 def _claude(tmp_path, behaviour, *, timers: dict | None = None, **kwargs) -> UnderTest:
-    """The adapter over a FakeCLI scripted by ``behaviour``; ``timers`` sets its waits (``background_wait`` and the
-    like) in seconds."""
     needs("claude_agent_sdk")
     cls = type("Claude", (UnderTest,), {"behaviour": staticmethod(behaviour), **(timers or {})})
     return cls(_context(tmp_path, "claude-code", **kwargs))
@@ -408,7 +374,7 @@ async def _samples(cli: FakeCLI) -> None:
     await cli.users.get()
     for message in claude_samples():
         cli.print(message)
-    await cli.input_closed.wait()  # Claude Code exits once its stdin ends after the result
+    await cli.input_closed.wait()
     cli.exit()
 
 
@@ -429,7 +395,6 @@ def test_claude_code_runs_with_full_permissions_in_the_worktree_under_the_daemon
         "exclude_dynamic_sections": True,
     }
     assert "CLAUDECODE" not in options.env, "the agent is no child of a Claude Code session the daemon runs in"
-    # The flags the SDK gives the CLI with these options (its own transport builds them; the fake took its place).
     from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
 
     command = SubprocessCLITransport(prompt="", options=options)._build_command()
@@ -441,8 +406,6 @@ def test_claude_code_runs_with_full_permissions_in_the_worktree_under_the_daemon
 
 
 def test_claude_codes_system_prompt_is_the_same_in_every_worktree_run_and_step(tmp_path):
-    """The preset leaves out what depends on the machine or the worktree (its auto memory path), and the text appended
-    names no worktree, run or step, so sessions anywhere share the system prompt's cache."""
     (tmp_path / "one").mkdir()
     (tmp_path / "two").mkdir()
     first = _claude(tmp_path / "one", _samples, step_key="1")
@@ -452,7 +415,6 @@ def test_claude_codes_system_prompt_is_the_same_in_every_worktree_run_and_step(t
     assert first.options.cwd != second.options.cwd
     assert first.options.system_prompt == second.options.system_prompt
     assert first.options.system_prompt["exclude_dynamic_sections"] is True
-    # The SDK sends the flag in its initialize request, not as a flag on the command line.
     assert first.cli.requests["initialize"]["excludeDynamicSections"] is True
     append = first.options.system_prompt["append"]
     for unwanted in (str(tmp_path), "worktree", "41", "step 1", "adapters"):
@@ -462,13 +424,13 @@ def test_claude_codes_system_prompt_is_the_same_in_every_worktree_run_and_step(t
 def test_claude_codes_sample_events_come_out_in_the_hubs_kinds(tmp_path):
     events, outcome = asyncio.run(_collect(_claude(tmp_path, _samples)))
     assert _kinds(events) == [
-        "output",  # system/init
+        "output",
         "tool_call",
-        "output",  # task_started
-        "output",  # task_notification
+        "output",
+        "output",
         "tool_call_update",
         "agent_message_chunk",
-        "output",  # rate_limit_event
+        "output",
         "usage_update",
     ]
     tool = events[1].body
@@ -492,14 +454,13 @@ def test_claude_codes_sample_events_come_out_in_the_hubs_kinds(tmp_path):
         "cache_read_input_tokens": 59938,
         "output_tokens": 405,
         "total_cost_usd": 0.2041276,
-        "peak_context_tokens": 2 + 16832 + 21553,  # the first message's; the second's usage was cut from the sample
-        "first_request_cache_read_input_tokens": 21553,  # the first message of the model, the agent's first request
+        "peak_context_tokens": 2 + 16832 + 21553,
+        "first_request_cache_read_input_tokens": 21553,
         "first_request_cache_creation_input_tokens": 16832,
     }
 
 
 def _used(message_id: str, usage: dict, *, parent: str | None = None, model: str = "claude-opus-5-5") -> dict:
-    """A message of the model as stream-json prints it, with the usage of its API message."""
     message = {
         "id": message_id,
         "role": "assistant",
@@ -523,9 +484,9 @@ def test_claude_codes_usage_holds_the_largest_context_of_the_main_thread(tmp_pat
         await cli.users.get()
         cli.print(INIT)
         cli.print(_used("msg_a", first))
-        cli.print(_used("msg_a", first))  # a second block of the same message
-        cli.print(_used("msg_sub", {"input_tokens": 900_000}, parent="toolu_task"))  # a subagent's own context
-        cli.print(_used("msg_err", {"input_tokens": 800_000}, model="<synthetic>"))  # no model sent it
+        cli.print(_used("msg_a", first))
+        cli.print(_used("msg_sub", {"input_tokens": 900_000}, parent="toolu_task"))
+        cli.print(_used("msg_err", {"input_tokens": 800_000}, model="<synthetic>"))
         cli.print(_used("msg_b", second))
         cli.print(_result("DONE"))
         await cli.input_closed.wait()
@@ -538,7 +499,7 @@ def test_claude_codes_usage_holds_the_largest_context_of_the_main_thread(tmp_pat
         "output_tokens": 3,
         "total_cost_usd": 0.01,
         "peak_context_tokens": 30003,
-        **common.first_request(20000, 1000),  # msg_a's
+        **common.first_request(20000, 1000),
     }
 
 
@@ -565,7 +526,7 @@ def test_claude_codes_first_request_is_the_first_message_of_the_model_in_the_mai
 def test_claude_codes_usage_says_null_for_a_peak_context_the_stream_did_not_report(tmp_path):
     async def behaviour(cli: FakeCLI) -> None:
         await cli.users.get()
-        cli.print(_assistant({"type": "text", "text": "DONE"}))  # no usage on the message
+        cli.print(_assistant({"type": "text", "text": "DONE"}))
         cli.print(_result("DONE"))
         await cli.input_closed.wait()
         cli.exit()
@@ -586,7 +547,7 @@ def test_a_message_during_a_claude_turn_goes_in_before_the_result_and_none_after
         cli.print(INIT)
         cli.print(_tool_use("toolu_1", "sleep 8 && echo slept"))
         cli.busy.set()
-        await cli.users.get()  # the owner's message, taken at the next tool boundary
+        await cli.users.get()
         cli.print(_tool_result("toolu_1", "slept"))
         cli.print(_assistant({"type": "text", "text": "SECOND"}))
         cli.print(_result("SECOND"))
@@ -624,7 +585,7 @@ def test_interrupting_claude_sends_the_sdks_interrupt_then_ends_its_input(tmp_pa
         cli.busy.set()
         await cli.interrupted.wait()
         await cli.input_closed.wait()
-        cli.exit()  # no result: an interrupted Claude Code ends without one, and exits 0
+        cli.exit()
 
     async def during(adapter, events) -> None:
         await _until(adapter.cli.busy.is_set)
@@ -642,7 +603,7 @@ def test_stopping_claude_at_the_turn_boundary_ends_its_input_and_lets_the_turn_f
         cli.print(INIT)
         cli.print(_tool_use("toolu_1", "sleep 6 && echo hi > closemid.txt"))
         cli.busy.set()
-        await cli.input_closed.wait()  # stdin ends mid-turn; the turn goes on to its result
+        await cli.input_closed.wait()
         cli.print(_tool_result("toolu_1", ""))
         cli.print(_assistant({"type": "text", "text": "DONE"}))
         cli.print(_result("DONE"))
@@ -679,8 +640,6 @@ def test_claude_ending_without_a_result_or_with_an_error_result_is_not_a_complet
 
 
 def test_claude_whose_account_fails_to_authenticate_ends_with_an_error_that_says_so_never_success(tmp_path):
-    """Claude Code 2.1 ends a turn whose token the API refused with a result of subtype success and is_error (run #58
-    of 2026-10-14): an outcome with ``auth`` set, said as an error."""
     refused = "Failed to authenticate. API Error: 401 OAuth access token is invalid."
 
     async def unauthorized(cli: FakeCLI) -> None:
@@ -720,7 +679,6 @@ def test_claude_code_runs_on_the_model_of_the_run_else_the_environments(tmp_path
 
 
 def test_claude_code_runs_commit_without_a_co_author_trailer_whatever_the_machines_settings(tmp_path):
-    """47 of 301 commits on main in a week ended with the trailer: the workers' own settings left it on."""
     needs("claude_agent_sdk")
     from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
 
@@ -731,7 +689,6 @@ def test_claude_code_runs_commit_without_a_co_author_trailer_whatever_the_machin
 
 
 def test_claude_code_reads_a_line_of_stdout_longer_than_the_sdks_default(tmp_path, monkeypatch):
-    """A Read of an image comes on one line with its base64 twice; run #924 failed on its first, over 1 MiB."""
     needs("claude_agent_sdk")
     from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
 
@@ -754,10 +711,8 @@ def test_claude_code_reads_a_line_of_stdout_longer_than_the_sdks_default(tmp_pat
     assert asyncio.run(read()) == [message]
 
 
-# Claude Code on a token of `claude setup-token` the run leased (claude_code's docstring)
-
-DAEMON_KEY = "sk-ant-api03-" + "k" * 32  # stands for an API key in the daemon's own environment
-LEASED_TOKEN = "sk-ant-oat01-" + "t" * 32  # stands for the value of a CLAUDE_CODE_OAUTH_TOKEN lease
+DAEMON_KEY = "sk-ant-api03-" + "k" * 32
+LEASED_TOKEN = "sk-ant-oat01-" + "t" * 32
 CLAUDE_KEYS = {"ANTHROPIC_API_KEY": DAEMON_KEY, "CLAUDE_CODE_OAUTH_TOKEN": LEASED_TOKEN}
 SHOW_KEYS = (
     "import json, os\n"
@@ -791,36 +746,28 @@ def test_claude_code_on_a_leased_oauth_token_leaves_the_daemons_api_key_out_and_
     assert options.env["CLAUDE_CODE_OAUTH_TOKEN"] == LEASED_TOKEN, "the leased token reaches Claude Code"
     assert "ANTHROPIC_API_KEY" not in options.env, "Claude Code would take the daemon's API key before the token"
     assert "CLAUDECODE" not in options.env
-    # The SDK starts the CLI with its own process's environment under options.env, the daemon's key in it: the
-    # launcher unsets it (test_the_launcher_unsets_the_variables_it_is_told_such_as_an_api_key).
     launcher = seen["launcher"].splitlines()
     assert launcher[1] == "unset ANTHROPIC_API_KEY" and launcher[2].startswith("exec ")
     assert ClaudeCodeAdapter.environment_notes(adapter.context) == [claude_module.API_KEY_NOTE]
     assert claude_module.API_KEY_NOTE.startswith("ANTHROPIC_API_KEY of this machine's environment is left out")
     assert adapter.cli.log[-1] == ("end_input",)
 
-    # The daemon's own token, or an API key the owner leased as well: Claude Code's order is left as it is.
     for kept in (frozenset(), frozenset({"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"})):
         context = _context(tmp_path, "claude-code", env=CLAUDE_KEYS, leased=kept)
         assert ClaudeCodeAdapter(context).build_options("/opt/bin/claude").env["ANTHROPIC_API_KEY"] == DAEMON_KEY
         assert claude_module.dropped_env(context) == claude_module.DROPPED_ENV
         assert ClaudeCodeAdapter.environment_notes(context) == []
-    # A leased token on a machine without an API key: nothing to leave out, nothing to note; the launcher still
-    # unsets the key, in case the SDK's process has one the daemon's environment did not show.
     bare = dataclasses.replace(adapter.context, env={"CLAUDE_CODE_OAUTH_TOKEN": LEASED_TOKEN})
     assert claude_module.drops_api_key(bare) and ClaudeCodeAdapter.environment_notes(bare) == []
     unleased_token = dataclasses.replace(bare, leased=frozenset())
     assert not claude_module.drops_api_key(unleased_token) and not claude_module.leased_oauth(unleased_token)
 
 
-# Claude Code's commands in the background, as 2.1.291 reports them (claude_code's docstring)
-
 BG_TOOL = "toolu_01KKk8DSDUxjYSQacRmPUgZh"
 BG_TASK = "bwuto26y4"
 BG_COMMAND = "sleep 20 && date -u"
 BG_OUTPUT = f"/private/tmp/claude-501/scratch/{SESSION}/tasks/{BG_TASK}.output"
 BG_SUMMARY = f'Background command "{BG_COMMAND}" completed (exit code 0)'
-# No timer of the adapter fires within a test unless the test shortens it.
 SLOW = {"background_wait": 60.0, "follow_up_after": 60.0, "turn_grace": 60.0}
 
 
@@ -833,7 +780,6 @@ def _text(text: str) -> dict:
 
 
 def background_start(tool_id: str = BG_TOOL, task: str = BG_TASK) -> list[dict]:
-    """What Claude Code prints when the agent starts BG_COMMAND in the background."""
     use = {"type": "tool_use", "id": tool_id, "name": "Bash"}
     use["input"] = {"command": BG_COMMAND, "description": "Sleep, then print the date", "run_in_background": True}
     result = _tool_result(
@@ -853,7 +799,6 @@ def background_start(tool_id: str = BG_TOOL, task: str = BG_TASK) -> list[dict]:
 
 
 def background_end(tool_id: str = BG_TOOL, task: str = BG_TASK, status: str = "completed") -> list[dict]:
-    """What Claude Code prints when that command ends; ``killed`` when it stops it."""
     told = "stopped" if status == "killed" else status
     return [
         _system("background_tasks_changed", tasks=[]),
@@ -875,7 +820,6 @@ def _print(cli: FakeCLI, messages: list[dict]) -> None:
 
 
 async def _started_in_background(cli: FakeCLI) -> None:
-    """The first turn: the prompt, the command started in the background, and the turn's result."""
     await cli.users.get()
     cli.print(INIT)
     _print(cli, background_start())
@@ -884,7 +828,6 @@ async def _started_in_background(cli: FakeCLI) -> None:
 
 
 async def _turn_ended(adapter, events, results: int = 1) -> None:
-    """Wait until the adapter has taken ``results`` results (a usage_update each)."""
     await _until(lambda: _kinds(events).count("usage_update") >= results)
     await asyncio.sleep(0.05)
 
@@ -892,13 +835,13 @@ async def _turn_ended(adapter, events, results: int = 1) -> None:
 def test_claude_keeps_the_session_open_for_a_background_command_and_goes_on_in_the_turn_the_cli_opens(tmp_path):
     async def behaviour(cli: FakeCLI) -> None:
         await _started_in_background(cli)
-        await cli.users.get()  # the owner's message, while the command runs, has a turn of its own
+        await cli.users.get()
         cli.print(INIT)
         cli.print(_text("SECOND"))
         cli.print(_result("SECOND"))
         await cli.go.wait()
         _print(cli, background_end())
-        cli.print(INIT)  # Claude Code opens a turn by itself, for the notification
+        cli.print(INIT)
         cli.print(_text("Tue Oct  6 10:47:44 UTC 2026 DONE"))
         cli.print(_result("DONE"))
         await cli.input_closed.wait()
@@ -909,7 +852,7 @@ def test_claude_keeps_the_session_open_for_a_background_command_and_goes_on_in_t
         await asyncio.sleep(0.2)
         assert ("end_input",) not in adapter.cli.log, "the input stays open while the command runs"
         assert adapter.background.pending and adapter.background.running == {BG_TASK: BG_COMMAND}
-        await adapter.send(MESSAGE)  # the owner can still write: the input is open
+        await adapter.send(MESSAGE)
         await _turn_ended(adapter, events, 2)
         await asyncio.sleep(0.2)
         assert ("end_input",) not in adapter.cli.log, "the command still runs after the owner's turn"
@@ -946,7 +889,7 @@ def test_claude_writes_to_the_agent_when_a_background_command_ends_and_the_cli_o
         await _started_in_background(cli)
         await asyncio.sleep(0.1)
         _print(cli, background_end())
-        await cli.users.get()  # no turn of its own: the adapter's message opens one
+        await cli.users.get()
         cli.print(INIT)
         cli.print(_text("DONE"))
         cli.print(_result("DONE"))
@@ -987,9 +930,6 @@ def test_claude_ends_at_a_result_once_result_json_is_written_and_nothing_runs_in
 
 
 def test_claude_keeps_the_input_open_for_a_background_command_after_the_agent_wrote_an_interim_result_json(tmp_path):
-    """Run #8661 of evo-agents wrote its result file during its own session while two test commands ran in the
-    background: the input ended at that turn's result, and every tool call of the turn Claude Code opened when the
-    commands ended was refused. The input stays open until they end, and the file of an earlier turn ends nothing."""
     result_file = tmp_path / "worktree" / runs.RESULT_FILE
 
     async def behaviour(cli: FakeCLI) -> None:
@@ -1002,8 +942,8 @@ def test_claude_keeps_the_input_open_for_a_background_command_after_the_agent_wr
         cli.print(_result("STARTED"))
         await cli.go.wait()
         _print(cli, background_end())
-        cli.print(INIT)  # Claude Code opens a turn by itself, for the notification
-        cli.print(_text("READ"))  # the agent's tool calls of this turn go through: the input is still open
+        cli.print(INIT)
+        cli.print(_text("READ"))
         cli.print(_result("READ"))
         await cli.input_closed.wait()
         cli.exit()
@@ -1029,7 +969,6 @@ def test_claude_keeps_the_input_open_for_a_background_command_after_the_agent_wr
 
 
 def _finished_with_a_server_left(result_file):
-    """The agent writes its result file and ends its turn while a command it started, a server say, runs on."""
 
     async def behaviour(cli: FakeCLI) -> None:
         await cli.users.get()
@@ -1045,8 +984,6 @@ def _finished_with_a_server_left(result_file):
 
 
 async def _killed_when_stopped(cli: FakeCLI) -> None:
-    """A command that never ends by itself, a server say: the CLI kills it when told to (``stop_task``), and exits once
-    its input has ended."""
     await cli.stopped.wait()
     _print(cli, background_end(status="killed"))
     await cli.input_closed.wait()
@@ -1064,9 +1001,6 @@ def test_claude_completes_a_run_that_wrote_its_result_when_its_time_cap_ends_a_w
 
 
 def test_claude_hands_a_command_the_cli_stopped_and_the_sessions_end_to_its_reaper(tmp_path):
-    """A command the CLI stops can leave children in process groups of their own, as turbo's typechecks are
-    (``task_reaper``): the adapter gives the reaper each stopped command once, though the CLI reports the stop twice,
-    and every command at the end of the session."""
     behaviour = _finished_with_a_server_left(tmp_path / "worktree" / runs.RESULT_FILE)
     adapter = _claude(tmp_path, behaviour, timers={**SLOW, "background_wait": None, "finished_wait": 0.1})
     adapter.reaper.enabled = True
@@ -1095,14 +1029,9 @@ REFUSED = (
 
 
 def test_claude_stops_a_background_command_before_its_input_ends_so_no_turn_has_its_tool_calls_refused(tmp_path):
-    """Run #9244 of evo-agents (a chat run, 2026-11-17) wrote its result file, as each turn of a chat run does, while a
-    65-minute measurement it waited for ran in the background. 30 minutes later ``finished_wait`` ended the input;
-    Claude Code 2.1.295 kept the command running, and when it ended, the turn it opened had its Bash and Read calls
-    refused: the run's PreToolUse hooks are callbacks the CLI asks over that input. Runs #9058, #9099, #9129 and #9202
-    went the same way. The adapter now stops the command (``stop_task``) before the input ends."""
     result_file = tmp_path / "worktree" / runs.RESULT_FILE
 
-    async def behaviour(cli: FakeCLI) -> None:  # Claude Code 2.1.295
+    async def behaviour(cli: FakeCLI) -> None:
         await cli.users.get()
         cli.print(INIT)
         _print(cli, background_start())
@@ -1115,12 +1044,12 @@ def test_claude_stops_a_background_command_before_its_input_ends_so_no_turn_has_
         await asyncio.wait({stopped, closed}, return_when=asyncio.FIRST_COMPLETED)
         if cli.stopped.is_set():
             _print(cli, background_end(status="killed"))
-        else:  # its input ended first: the command runs on, ends, and the CLI opens a turn for it
+        else:
             await asyncio.sleep(0.05)
             _print(cli, background_end())
             cli.print(INIT)
             cli.print(_tool_use("toolu_read", "cat .evo-run/outputs/after740/t6_reads.txt"))
-            cli.log.append(("refused",))  # the hook's callback cannot be asked over an input that ended
+            cli.log.append(("refused",))
             cli.print(_tool_result("toolu_read", REFUSED))
             cli.print(_result("REFUSED"))
         await cli.input_closed.wait()
@@ -1135,12 +1064,10 @@ def test_claude_stops_a_background_command_before_its_input_ends_so_no_turn_has_
 
 
 def test_claude_kills_the_cli_when_it_does_not_report_a_stopped_background_command(tmp_path):
-    """A CLI that takes the stop but never reports the command's end is killed after ``stop_grace``, input ended:
-    left alive, it would open a turn nobody can answer when the command ends."""
 
     async def behaviour(cli: FakeCLI) -> None:
         await _started_in_background(cli)
-        await cli.stopped.wait()  # and says nothing of it
+        await cli.stopped.wait()
         await cli.killed.wait()
         cli.exit()
 
@@ -1157,9 +1084,6 @@ def test_claude_kills_the_cli_when_it_does_not_report_a_stopped_background_comma
 
 
 def test_claude_keeps_the_input_open_for_a_background_command_when_a_previous_run_left_its_result_json(tmp_path):
-    """A run that goes on in a chat's worktree finds the result file of the run before it: that one says nothing of
-    this session, whose turn the CLI opens when its background command ends must still have its input (runs #8221
-    and #8229 of evo-agents had every tool call refused there)."""
     result_file = tmp_path / "worktree" / runs.RESULT_FILE
     result_file.parent.mkdir(parents=True, exist_ok=True)
     result_file.write_text('{"summary": "the previous run"}', encoding="utf-8")
@@ -1170,7 +1094,7 @@ def test_claude_keeps_the_input_open_for_a_background_command_when_a_previous_ru
         await _started_in_background(cli)
         await cli.go.wait()
         _print(cli, background_end())
-        cli.print(INIT)  # Claude Code opens a turn by itself, for the notification
+        cli.print(INIT)
         cli.print(_text("DONE"))
         cli.print(_result("DONE"))
         await cli.input_closed.wait()
@@ -1210,7 +1134,7 @@ def test_claude_leaves_a_background_command_that_runs_past_the_wait_and_ends_its
 def test_claude_with_a_time_cap_waits_for_a_background_command_past_the_wait_and_goes_on_when_it_ends(tmp_path):
     async def behaviour(cli: FakeCLI) -> None:
         await _started_in_background(cli)
-        await asyncio.sleep(0.4)  # a test shard that runs past background_wait
+        await asyncio.sleep(0.4)
         _print(cli, background_end())
         cli.print(INIT)
         cli.print(_text("DONE"))
@@ -1228,7 +1152,7 @@ def test_claude_with_a_time_cap_waits_for_a_background_command_past_the_wait_and
 def test_claude_with_no_time_cap_waits_for_a_background_command_by_default(tmp_path):
     async def behaviour(cli: FakeCLI) -> None:
         await _started_in_background(cli)
-        await asyncio.sleep(0.4)  # longer than any wait a test sets
+        await asyncio.sleep(0.4)
         _print(cli, background_end())
         cli.print(INIT)
         cli.print(_text("DONE"))
@@ -1268,10 +1192,10 @@ def test_claude_gives_the_cli_a_moment_after_a_turn_in_which_a_background_comman
             await cli.users.get()
             cli.print(INIT)
             _print(cli, background_start())
-            _print(cli, background_end())  # ends while the turn still runs
+            _print(cli, background_end())
             cli.print(_text("STARTED"))
             cli.print(_result("STARTED"))
-            if opens_a_turn:  # the notification came too late for the turn: the CLI opens one for it
+            if opens_a_turn:
                 cli.print(INIT)
                 cli.print(_text("DONE"))
                 cli.print(_result("DONE"))
@@ -1304,7 +1228,7 @@ def test_stopping_claude_while_it_waits_for_a_background_command_ends_its_input_
     async def during(adapter, events) -> None:
         await _turn_ended(adapter, events)
         assert ("end_input",) not in adapter.cli.log
-        await adapter.stop_at_turn_boundary()  # a park, say
+        await adapter.stop_at_turn_boundary()
 
     adapter = _claude(tmp_path, behaviour, timers=SLOW)
     events, outcome = asyncio.run(_collect(adapter, during))
@@ -1322,11 +1246,9 @@ def test_the_background_tracker_follows_background_bash_calls_and_their_tasks_on
             ended += background.see(parse_message(raw))
         return background, ended
 
-    # A command in the foreground has a task too, which is no background command.
     background, ended = run(claude_samples())
     assert not background.pending and ended == [] and background.ended == {}
 
-    # Started, then ended: the first report of the end counts, the later ones add what they say.
     background, ended = run(background_start())
     assert background.calls == {BG_TOOL: BG_TASK} and background.running == {BG_TASK: BG_COMMAND}
     for raw in background_end():
@@ -1334,7 +1256,6 @@ def test_the_background_tracker_follows_background_bash_calls_and_their_tasks_on
     assert ended == [BG_TASK] and not background.pending
     assert background.ended[BG_TASK]["summary"] == BG_SUMMARY
 
-    # A call that failed, or whose result names no background task, started nothing.
     use = _assistant(
         {"type": "tool_use", "id": "t-2", "name": "Bash", "input": {"command": "x", "run_in_background": True}}
     )
@@ -1344,8 +1265,6 @@ def test_the_background_tracker_follows_background_bash_calls_and_their_tasks_on
     assert not run([use, _tool_result("t-2", "x ran")])[0].pending
     assert run([use])[0].pending, "until its result comes, the call may have started a command"
 
-    # A subagent's call is the subagent's; a task the CLI lists in the background is waited for, whatever started it,
-    # and a task_updated alone may end it.
     subagent = copy.deepcopy(use)
     subagent["parent_tool_use_id"] = "toolu_task"
     assert not run([subagent])[0].pending
@@ -1354,19 +1273,14 @@ def test_the_background_tracker_follows_background_bash_calls_and_their_tasks_on
     assert ended == ["b-auto"] and background.ended["b-auto"] == {"description": "npm test", "status": "killed"}
 
 
-# A subagent's events name the Agent call that started it
-
-
 SUB_PNG = b"\x89PNG\r\n\x1a\n" + b"a subagent's screenshot" * 10
 
 
 def _of(parent: str | None, message: dict) -> dict:
-    """``message`` of stream-json as the subagent of tool call ``parent`` prints it."""
     return {**message, "parent_tool_use_id": parent}
 
 
 def _parents(events: list[AgentEvent]) -> list[tuple[str, str | None]]:
-    """Each event's kind and the tool call its body's ``_meta`` names as its parent."""
     return [(e.kind, (e.body.get("_meta") or {}).get(common.PARENT_TOOL_CALL)) for e in events]
 
 
@@ -1378,8 +1292,6 @@ def _agent_call(tool_id: str, *, background: bool = False) -> dict:
 
 
 def _subagent_work(parent: str) -> list[dict]:
-    """What a subagent prints: its prompt, its thinking and words, a Bash call of its own in the background, and
-    the result of a Read of a screenshot, with the image."""
     image = {"type": "image", "source": {"type": "base64", "media_type": "image/png"}}
     image["source"]["data"] = base64.b64encode(SUB_PNG).decode()
     read_result = {
@@ -1397,7 +1309,7 @@ def _subagent_work(parent: str) -> list[dict]:
         ),
         _of(parent, _assistant({"type": "thinking", "thinking": "Read the diff first.", "signature": "s"})),
         _of(parent, _assistant({"type": "text", "text": "Reading the diff."})),
-        _of(parent, _used("msg_sub", {"input_tokens": 900_000}, parent=parent)),  # its own context
+        _of(parent, _used("msg_sub", {"input_tokens": 900_000}, parent=parent)),
         _of(parent, _assistant({"type": "tool_use", "id": "toolu_sub_bash", "name": "Bash", "input": bash})),
         _of(parent, _tool_result("toolu_sub_bash", "sleep 9 ran")),
         _of(parent, _assistant({"type": "tool_use", "id": "toolu_read", "name": "Read", "input": {"file": "a.png"}})),
@@ -1408,7 +1320,7 @@ def _subagent_work(parent: str) -> list[dict]:
 SUBAGENT_EVENTS = [
     ("agent_thought_chunk", "{p}"),
     ("agent_message_chunk", "{p}"),
-    ("agent_message_chunk", "{p}"),  # msg_sub's text
+    ("agent_message_chunk", "{p}"),
     ("tool_call", "{p}"),
     ("tool_call_update", "{p}"),
     ("tool_call", "{p}"),
@@ -1440,11 +1352,11 @@ def test_a_foreground_subagents_text_thinking_and_tools_name_its_parent_agent_ca
     assert adapter.options.forward_subagent_text is True
     assert adapter.cli.requests["initialize"]["forwardSubagentText"] is True, "the CLI forwards its text and thinking"
     assert _parents(events) == [
-        ("output", None),  # system/init
+        ("output", None),
         ("agent_message_chunk", None),
-        ("tool_call", None),  # the Agent call
+        ("tool_call", None),
         *_subagent_events("toolu_agent"),
-        ("tool_call_update", None),  # what the subagent reported
+        ("tool_call_update", None),
         ("agent_message_chunk", None),
         ("usage_update", None),
     ]
@@ -1453,7 +1365,6 @@ def test_a_foreground_subagents_text_thinking_and_tools_name_its_parent_agent_ca
     [image] = [e for e in events if e.files]
     assert image.body["toolCallId"] == "toolu_read" and [f.data for f in image.files] == [SUB_PNG]
     assert image.body["content"][0]["content"]["type"] == "resource_link", "the image is a file, not its base64"
-    # The subagent's own context and its background command stay the subagent's.
     assert outcome.completed and outcome.usage["peak_context_tokens"] == 30_004
     assert not adapter.background.pending and adapter.cli.log[-1] == ("end_input",)
 
@@ -1478,7 +1389,7 @@ def test_a_background_subagents_events_name_its_parent_agent_call_after_the_main
         _print(cli, _subagent_work("toolu_bg"))
         ended = {"task_id": "a-1", "tool_use_id": "toolu_bg", "status": "completed", "summary": "Reviewed"}
         cli.print(_system("task_notification", output_file="/tmp/a-1.output", **ended))
-        cli.print(INIT)  # Claude Code opens a turn by itself, for the notification
+        cli.print(INIT)
         cli.print(_text("GOT IT"))
         cli.print(_result("GOT IT"))
         await cli.input_closed.wait()
@@ -1489,12 +1400,12 @@ def test_a_background_subagents_events_name_its_parent_agent_call_after_the_main
     assert _parents(events) == [
         ("output", None),
         ("tool_call", None),
-        ("output", None),  # task_started
+        ("output", None),
         ("tool_call_update", None),
         ("agent_message_chunk", None),
         ("usage_update", None),
         *_subagent_events("toolu_bg"),
-        ("output", None),  # task_notification
+        ("output", None),
         ("output", None),
         ("agent_message_chunk", None),
         ("usage_update", None),
@@ -1553,13 +1464,10 @@ def test_claude_thinking_and_its_todo_list_come_out_as_thoughts_and_a_plan():
     )
     events = events_of(message)
     assert _kinds(events) == ["agent_thought_chunk", "agent_message_chunk", "tool_call", "plan"]
-    assert events[1].body["content"]["text"] == "Reading the adapter."  # a narration is the agent's words
+    assert events[1].body["content"]["text"] == "Reading the adapter."
     assert events[3].body == {
         "entries": [{"content": "Write the adapter", "status": "in_progress", "priority": "medium"}]
     }
-
-
-# Codex
 
 
 THREAD = "01a10b1f-ad53-7e41-8a28-30e04b1e06fe"
@@ -1567,7 +1475,6 @@ WORKDIR = "/tmp/worktree"
 
 
 def notification(method: str, params: dict):
-    """A notification as openai-codex hands it over: typed by the app-server's schema."""
     from openai_codex.generated.notification_registry import NOTIFICATION_MODELS
     from openai_codex.models import Notification, UnknownNotification
 
@@ -1576,8 +1483,6 @@ def notification(method: str, params: dict):
 
 
 def codex_turn_samples(turn_id: str) -> list[tuple[str, dict]]:
-    """The research's `codex exec --json` samples (the printf command, the agent's message, the usage of
-    turn.completed), in the notifications `codex app-server` sends for the same turn."""
     ids = {"threadId": THREAD, "turnId": turn_id}
     command = {
         "type": "commandExecution",
@@ -1684,8 +1589,6 @@ class FakeThread:
 
 
 class FakeCodex:
-    """An AsyncCodex of the test's own: what the adapter asks of it is logged, its turns follow ``behaviour``."""
-
     def __init__(self, config, behaviour):
         self.config = config
         self.behaviour = behaviour
@@ -1750,7 +1653,6 @@ def test_codex_starts_a_thread_with_full_access_in_the_worktree_through_its_app_
             "model_reasoning_effort": "low",
         },
     }
-    # On the wire these are what --dangerously-bypass-approvals-and-sandbox sets: no approval asked, no sandbox.
     from openai_codex import ApprovalMode, Sandbox
     from openai_codex._approval_mode import _approval_mode_settings
     from openai_codex._sandbox import _sandbox_mode
@@ -1792,8 +1694,8 @@ def test_codexs_sample_events_come_out_in_the_hubs_kinds(tmp_path):
         "output_tokens": 50,
         "reasoning_output_tokens": 0,
         "total_tokens": 63245,
-        "peak_context_tokens": 63195,  # the last request's input, its cached part in it
-        **common.first_request(31360, 0),  # the cached and cache write tokens of the first ``last``
+        "peak_context_tokens": 63195,
+        **common.first_request(31360, 0),
     }
 
 
@@ -1838,7 +1740,7 @@ def test_a_message_during_a_codex_turn_steers_it(tmp_path):
 
     async def behaviour(codex, turn) -> None:
         samples = codex_turn_samples(turn.id)
-        turn.send(*samples[1])  # the command starts
+        turn.send(*samples[1])
         await release.wait()
         for method, params in samples[2:]:
             turn.send(method, params)
@@ -1864,7 +1766,7 @@ def test_a_message_during_a_codex_turn_steers_it(tmp_path):
 def test_a_message_codexs_turn_no_longer_takes_starts_the_next_turn_on_the_same_thread(tmp_path):
     async def behaviour(codex, turn) -> None:
         if turn.id == "turn-1":
-            turn.refuse_steer = True  # the turn has ended on the app-server's side
+            turn.refuse_steer = True
             turn.send(*codex_turn_samples(turn.id)[1])
             await turn.steer_tried.wait()
             turn.send(*turn_completed(turn.id))
@@ -1924,9 +1826,6 @@ def test_codex_starts_its_thread_on_the_model_of_the_run_else_the_environments(t
     assert adapter.fake.log[0][0] == "thread/resume" and adapter.fake.log[0][2]["model"] == "gpt-6-astra"
 
 
-# opencode
-
-
 OC_SESSION = "ses_ef4e76fa8ffefPeJ5f5yIAd9Mo"
 PASSWORD = "not-the-real-one"
 MODEL = "zai-coding-plan/glm-5.3-flash"
@@ -1946,7 +1845,6 @@ def oc_user(message_id: str) -> dict:
 
 
 def opencode_samples(user: str = "msg_user_1") -> list[dict]:
-    """The parts of the research's `opencode run --format json` samples, as the server's stream sends them."""
     prompt = {"id": "prt_0", "messageID": user, "sessionID": OC_SESSION, "type": "text", "text": PROMPT}
     tool = {
         "id": "prt_1",
@@ -2025,13 +1923,10 @@ def opencode_samples(user: str = "msg_user_1") -> list[dict]:
 
 
 class FakeOpencode:
-    """The routes of `opencode serve` the adapter uses, behind Basic auth; ``behaviour(server, body)`` runs for each
-    prompt and puts events on the stream."""
-
     def __init__(self, behaviour, config_model: str | None = None):
         self.behaviour = behaviour
         self.config_model = config_model
-        self.mcp: dict = {}  # what GET /mcp answers: the MCP servers by name
+        self.mcp: dict = {}
         self.requests: list[tuple] = []
         self.events: asyncio.Queue = asyncio.Queue()
         self.prompts: asyncio.Queue = asyncio.Queue()
@@ -2170,7 +2065,6 @@ def test_opencode_gets_a_session_with_the_rules_of_opencode_run_and_the_model_na
             "system": common.HEADLESS_NOTE,
         },
     )
-    # Every permission it asks is granted once, as `opencode run --auto` grants it.
     assert requests[2] == ("reply", "per_1", {"reply": "once"})
     assert adapter.fake.unauthorized == 0 and adapter.session_id == OC_SESSION
     assert outcome.completed
@@ -2179,7 +2073,7 @@ def test_opencode_gets_a_session_with_the_rules_of_opencode_run_and_the_model_na
 def test_opencodes_sample_events_come_out_in_the_hubs_kinds(tmp_path):
     events, outcome = asyncio.run(_collect(_opencode(tmp_path, _opencode_samples, model=MODEL)))
     assert _kinds(events) == [
-        "output",  # the permission asked, and granted
+        "output",
         "tool_call",
         "tool_call_update",
         "usage_update",
@@ -2207,8 +2101,8 @@ def test_opencodes_sample_events_come_out_in_the_hubs_kinds(tmp_path):
         "cache_write": 0,
         "cache_read": 89984,
         "cost": 0,
-        "peak_context_tokens": 171 + 89984,  # the second step's input and cache read; the first read 90,010
-        **common.first_request(0, 0),  # the first step's cache: none read, none written
+        "peak_context_tokens": 171 + 89984,
+        **common.first_request(0, 0),
     }
 
 
@@ -2230,7 +2124,6 @@ def test_a_message_while_opencode_is_busy_is_prompted_and_the_turn_waits_for_it(
                 )
             )
         else:
-            # The idle of the first prompt's loop comes before the second prompt reached the session.
             server.emit(oc_status("idle"))
             await asyncio.sleep(0.2)
             server.emit(oc_user("msg_user_2"), oc_status("busy"))
@@ -2297,7 +2190,6 @@ def test_opencode_splits_the_model_of_the_run_into_provider_and_model(tmp_path):
     prompt = next(request for request in adapter.fake.requests if request[0] == "prompt")
     assert prompt[2]["model"] == {"providerID": "zai-coding-plan", "modelID": "glm-5.3-highspeed"}
 
-    # a model of the run that opencode does not list fails the start, and says it was the dispatch's
     for name in ("zai-coding-plan/glm-9", "glm-5.3-flash"):
         adapter = _opencode(tmp_path, _opencode_samples, model=name, env={"EVO_WORKER_OPENCODE_MODEL": MODEL})
         hint = "dispatch it with a model as `opencode models` lists it, provider/model"
@@ -2343,7 +2235,7 @@ time.sleep(600)
     assert seen["stdin_is_null"] and seen["leader"] and seen["cwd"] == str(worktree.resolve())
     assert server.process.returncode is not None
     sleeper = int(child.read_text())
-    for _ in range(100):  # the server's process group went with it
+    for _ in range(100):
         try:
             os.kill(sleeper, 0)
         except ProcessLookupError:
@@ -2373,9 +2265,6 @@ def test_the_event_stream_reads_long_lines_and_events_cut_across_chunks():
 
     events = asyncio.run(read())
     assert [event["type"] for event in events] == ["x", "z"] and len(events[0]["properties"]["text"]) == 200_000
-
-
-# The models each runtime lists, for the heartbeat
 
 
 CLAUDE_HELP = """Usage: claude [options] [command] [prompt]
@@ -2522,8 +2411,6 @@ class _Probed(Adapter):
 
 
 def test_a_version_that_times_out_keeps_the_runtime_the_last_look_found(monkeypatch):
-    """A loaded machine whose --version gives no answer in time keeps the runtime available, as the last look found
-    it; a runtime never seen available, or a --version that fails, is reported unavailable as before."""
     monkeypatch.setattr(adapter_module.shutil, "which", lambda binary, path=None: f"/usr/bin/{binary}")
 
     def slow(argv, **kwargs):
@@ -2552,12 +2439,7 @@ def test_a_version_that_times_out_keeps_the_runtime_the_last_look_found(monkeypa
     assert "timed_out" not in failed
 
 
-# The selftest command
-
-
 class SelftestAdapter(Adapter):
-    """An agent that does what the selftest asks, for the command's own test."""
-
     runtime = "claude-code"
     binary = "claude"
 
@@ -2609,9 +2491,6 @@ def test_selftest_runs_the_adapter_in_a_scratch_repository_and_prints_the_events
 
 
 class BackgroundSelftestAdapter(SelftestAdapter):
-    """An agent that does what ``selftest --background`` asks, its events as the Claude Code adapter emits them; with
-    ``early``, one that writes the file before the command ended."""
-
     early = False
 
     async def start(self):
@@ -2682,9 +2561,6 @@ def test_selftest_of_an_unavailable_runtime_says_why(monkeypatch, capsys, tmp_pa
 
 
 def test_has_session_finds_the_record_of_a_session_only_for_a_runtime_that_keeps_one_here(tmp_path):
-    """The next attempt of a plan run the hub lost goes on in the lost attempt's session only when its runtime finds the
-    session's record on this machine: Claude Code's transcript in its config dir, Codex's rollout in its home. opencode
-    keeps its sessions behind its server and a plugin's runtime behind its agent, so neither can tell: a new session."""
     session = "6f1c2a7e-0b4d-4a51-9a63-2f0e5d8c1b47"
     env = {"HOME": str(tmp_path), "CLAUDE_CONFIG_DIR": str(tmp_path / "claude"), "CODEX_HOME": str(tmp_path / "codex")}
     assert not ClaudeCodeAdapter.has_session(env, session) and not CodexAdapter.has_session(env, session)

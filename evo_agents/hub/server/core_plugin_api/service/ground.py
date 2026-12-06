@@ -48,15 +48,12 @@ from evo_agents.hub.server.plugins.service.extension import not_enabled
 from evo_agents.hub.server.plugins.service.tokens import layer_config
 
 NOT_INSTALLED = "plugin {plugin} is not installed on this hub, or a hub admin turned it off"
-AUDIT_WORD = re.compile(r"[a-z][a-z0-9_]{0,63}")  # what follows the family of a plugin's audit action
+AUDIT_WORD = re.compile(r"[a-z][a-z0-9_]{0,63}")
 MAX_AUDIT_TARGET = 1024
-HUB_FAMILIES = audit_log.NAMED_FAMILIES | {"memory", "skill"}  # families whose target names a project or a memory
-
-# The plugin
+HUB_FAMILIES = audit_log.NAMED_FAMILIES | {"memory", "skill"}
 
 
 def _package_of(value: str) -> str:
-    """The package of the module entry point ``value`` names: that module when it is a package, else its parent."""
     module = value.partition(":")[0]
     spec = importlib.util.find_spec(module)
     if spec is not None and spec.submodule_search_locations is not None:
@@ -99,9 +96,6 @@ def plugin_environment(plugin: Plugin) -> Mapping[str, str]:
     as _), read now."""
     prefix = "EVO_HUB_" + own_plugin(plugin).id.upper().replace("-", "_") + "_"
     return MappingProxyType({name: value for name, value in os.environ.items() if name.startswith(prefix)})
-
-
-# The plugin's config and grants
 
 
 async def plugin_config(
@@ -167,9 +161,6 @@ async def restricted(conn: AsyncConnection, project: str | None, cleared: Cleara
         return True
     rules = await rules_of(conn, project)
     return kept_from(rules, cleared.level, cleared.location, cleared.below)
-
-
-# The audit log
 
 
 async def audit(

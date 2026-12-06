@@ -13,7 +13,7 @@ class Plan(AgentCommand):
     name = "plan"
     help = "inside a plan run or an author run: print the run's plan as the hub holds it now"
     kinds = ("plan", "author")
-    output = returns_object(*PLAN_KEYS, schema="Plan")  # seam hub-cli-v1
+    output = returns_object(*PLAN_KEYS, schema="Plan")
     json_help = "the hub's answer as JSON"
 
     def run(self, ctx: AgentRunContext) -> Result:

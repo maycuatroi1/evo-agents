@@ -1,39 +1,5 @@
-"""A probe run (kind ``probe``, ``ProbeRun``): one probe of a change of the Curator measured on one runtime and model, k
-new agent sessions with the change's rule on (arm ``on``) and k with it off (arm ``off``), to tell whether the rule
-still keeps the correction it was made for from coming back (``evo_agents.hub.curator.probes``).
-
-The claim names the probe (its repo, base commit, task, verify, k and week), the change (its repo, merge commit or head,
-and default branch) and the run's own key, which only this object holds. Once it holds its leases, the worker's
-preflight looks for the program of the probe's verify on the PATH that command runs with, then it fetches the checkouts
-of the probe's repo and of the change's, and reads (``replay_files``): the base commit (the probe's, else the commit
-of the default branch's first-parent line that was its tip when the probe was made); the tip of the default branch of
-the change's repo, which arm on runs with; and a commit of the change's repo whose tree is that tip less the change's
-diff (its merge commit against its first parent, else its head against its merge base), applied in reverse in an index
-of its own, which arm off runs with. The diff taken off is that of the files a probe arm places
-(``probes.placed_paths``). When that diff no longer comes off the tip (a later commit changed the lines around it), both
-arms run at the change's own commits instead: arm on at its merge commit (else its head), arm off at its first parent
-(else the merge base), with the same files placed. Each session's result names where the arms ran (``arms_at``: tip or
-change), and a note of the run says it. A change that places no such file, or that lacks its merge commit, the parent
-of it or its head, makes the probe stale for the week, as a probe lacking its base commit does: the worker posts why
-and the run ends done without an agent.
-
-A core plugin's probe of a rule of its own (the claim's ``arms``, ``plugin`` and ``ref``) has no change: both arms start
-at the base commit of the probe's repo, arm on with the files the plugin rendered with the rule and arm off with those
-rendered without it, placed where a change's harness files go (``read_rule``, ``lay_out_rule``); a path an arm lacks is
-removed.
-
-Each session lays out a new directory under the run's own (``on-1/``, ``off-1/``, ...) as a replay arm does
-(``ReplayRun.lay_out``): a repository of the probe's repo at the base commit, the harness files of the change's repo as
-the arm's commit has them, and each skill under ``.claude/skills/``; on claude-code also the repo's
-``.claude/settings.json`` and ``.claude/hooks/`` there, where Claude Code loads them. The agent, on the run's runtime
-and model, starts in a new session on the probe's task alone (``probes.probe_prompt``), with 1/2k of the run's cost and
-agent time, none of the hub's tools and no remote to push to. When its turn is over (or stopped short, which the
-session notes), the worker writes the commands the agent ran and the files it changed to a trace file outside the
-session's directory, read-only, and runs the probe's verify in the repository as code it does not trust
-(``verify.run_untrusted``), with the trace file named in EVO_PROBE_TRACE. It posts the session: passed when the verify
-exited 0, its cost, turns and time, and the runtime and the model it ran on (POST /v1/worker/runs/{id}/probe, with the
-run's key). The sessions alternate between the arms. No event of the run carries the verify or its output: the agent of
-a later run reads the run's events. The run ends done with every session's usage, pushing nothing.
+"""A probe run (kind ``probe``): one probe of a Curator's change, k agent sessions with its rule on and k
+with it off.
 """
 
 from __future__ import annotations
@@ -61,14 +27,11 @@ from evo_agents.worker.runner.replay import HARNESS_COMMIT, SKILLS, ArmFigures, 
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-TRACES = "traces"  # under the run's directory, beside the sessions' own: the trace file of each session
-SCRATCH = "scratch"  # under the run's directory: the index arm off's commit is made in
+TRACES = "traces"
+SCRATCH = "scratch"
 
 
 class SessionFigures(ArmFigures):
-    """What one session's agent did, from its events: its turns and tool calls (``ArmFigures``), the commands it ran
-    and the model its runtime said it runs on."""
-
     def __init__(self):
         super().__init__()
         self.commands: list[str] = []
@@ -87,12 +50,6 @@ class SessionFigures(ArmFigures):
 
 
 class ProbeRun(ReplayRun):
-    """A probe run: the probe's base commit, the tip of the change's repo and that tip less the change's diff (else the
-    change's commit and the one before it), k
-    sessions of each arm each in a new repository at the base commit with its agent and the probe's verify run on its
-    work and a trace of it, each session's result posted; nothing pushed. It lays its sessions out as a replay run
-    lays out its arms."""
-
     traits = run_kinds.KINDS["probe"]
 
     def __init__(self, run: Run):
@@ -107,23 +64,21 @@ class ProbeRun(ReplayRun):
         )
         self.directory = RunDirectory(run)
         self.conversation = Conversation(run, self.directory, after_turn=self.no_more)
-        self.total = curator.budget_of(run.spec) or {}  # the run's caps, which the 2k sessions share
+        self.total = curator.budget_of(run.spec) or {}
         self.env = gitops.without_hooks(run.daemon.env)
         self.usages: list = []
         self.k = max(1, min(int(probe.get("k") or probes.DEFAULT_K), probes.MAX_K))
         arms = probe.get("arms")
-        self.arms = arms if isinstance(arms, dict) else None  # a plugin's probe: {"on": {path: text}, "off": {...}}
+        self.arms = arms if isinstance(arms, dict) else None
 
     @property
     def what(self) -> str:
-        """What the probe measures, after "probe #<id> of": the Curator's change, or a plugin's rule."""
         if self.arms is not None:
             return f"plugin {self.probe.get('plugin') or 'removed'} rule {self.probe.get('ref')}"
         return f"the Curator's change #{self.change.get('change_id')}"
 
     @property
     def harness_repo(self) -> str | None:
-        """The change's repo, which holds the rule the arms put on and take off."""
         return (self.change.get("probe") or {}).get("change_repo")
 
     async def steps(self) -> None:
@@ -160,9 +115,6 @@ class ProbeRun(ReplayRun):
         await self.end(f"Probed #{probe.get('probe_id')} on {run.runtime}: {words}.")
 
     async def read(self, source: Path, harness: Path) -> dict:
-        """``prepare``'s reading of the checkouts ``source`` (the probe's repo) and ``harness`` (the change's): the arms
-        at the tip of the default branch, else at the change's commits; Refused, the probe stale, when neither can be
-        made."""
         run, change = self.run, self.change
         base = await self.base_of(source)
         if self.arms is not None:
@@ -192,7 +144,7 @@ class ProbeRun(ReplayRun):
                 f"{new[:12]}, the change's commit, and arm off at {old[:12]}, the commit before it"
             )
         skills = sorted({found for found in map(replay.skill_dir, paths) if found})
-        claude = run.runtime == probes.CLAUDE_CODE  # its arms carry the repo's settings and hooks, whole
+        claude = run.runtime == probes.CLAUDE_CODE
         whole = set(paths) | ({probes.SETTINGS_FILE} if claude else set())
         for ref in (on, off):
             for directory in (*skills, *([probes.HOOKS_DIR] if claude else [])):
@@ -215,8 +167,6 @@ class ProbeRun(ReplayRun):
         }
 
     def read_rule(self, source: Path, base: str) -> dict:
-        """The plan of a plugin's probe: both arms at the base commit of the probe's repo, each with the files the
-        plugin rendered for it (``arms``), those a probe on the run's runtime places; Refused when they place none."""
         run, arms = self.run, self.arms
         on, off = arms.get("on") or {}, arms.get("off") or {}
         paths = probes.placed_paths([*on, *off], run.runtime)
@@ -241,9 +191,6 @@ class ProbeRun(ReplayRun):
         }
 
     def lay_out_rule(self, arm: str, plan: dict, name: str) -> None:
-        """Place the files a plugin's probe gives ``arm`` (a path it lacks is removed) in the session's repository,
-        committed as the arm's harness, each skill under .claude/skills/ of the session's directory, and on claude-code
-        the repo's .claude/settings.json and .claude/hooks/ there too."""
         root = self.directory.path / name
         repository = root / gitops.folder_name(self.task["repo"])
         texts = plan["arms"][arm]
@@ -265,8 +212,6 @@ class ProbeRun(ReplayRun):
             files.write_texts(loaded, root, probes.HOOKS_DIR)
 
     async def base_of(self, source: Path) -> str:
-        """The probe's base commit: its own, else the commit of the default branch's first-parent line that was its tip
-        when the probe was made."""
         run, probe = self.run, self.probe
         if probe.get("base_sha"):
             found = await files.commit_of(source, probe["base_sha"], self.env)
@@ -285,8 +230,6 @@ class ProbeRun(ReplayRun):
         return found
 
     async def diff_of(self, harness: Path, tip: str) -> tuple[str, str]:
-        """(new, old) of the change's diff: its merge commit and that commit's first parent, else its head and the
-        merge base of its head with ``tip``."""
         probe, change = self.probe, self.change
         merge = probe.get("merge_sha")
         if merge:
@@ -304,9 +247,6 @@ class ProbeRun(ReplayRun):
         return head, old
 
     async def lay_out(self, arm: str, plan: dict, *, ref=None, name=None) -> tuple[Path, Path, str | None]:
-        """A session's directory as a replay arm's (``ReplayRun.lay_out``), and on claude-code the repo's
-        .claude/settings.json and .claude/hooks/ as the arm's commit has them under .claude/ of the directory, where the
-        agent's runtime loads them."""
         root, repository, harness_folder = await super().lay_out(arm, plan, ref=ref, name=name)
         if plan.get("arms") is not None:
             try:
@@ -330,7 +270,6 @@ class ProbeRun(ReplayRun):
         return root, repository, harness_folder
 
     async def session(self, cls, arm: str, index: int, plan: dict) -> dict:
-        """One session: its directory, its agent, the trace of its work, then the probe's verify on it; what it found."""
         run, name = self.run, f"{arm}-{index}"
         root, repository, harness_folder = await self.lay_out(arm, plan, ref=plan["refs"][arm], name=name)
         start = await files.commit_of(repository, "HEAD", self.env)
@@ -338,7 +277,7 @@ class ProbeRun(ReplayRun):
         budget = self.arm_budget(2 * self.k)
         if budget is not None:
             run.spec["budget"] = budget
-        run.watchdog.spent_usd = 0.0  # a new session, whose cost starts at nothing
+        run.watchdog.spent_usd = 0.0
         figures = SessionFigures()
         run.listeners.append(figures)
         prompt = probes.probe_prompt(self.probe["task"], folder=repository.name, harness_folder=harness_folder)
@@ -370,8 +309,6 @@ class ProbeRun(ReplayRun):
         }
 
     async def trace(self, name: str, repository: Path, start: str | None, figures: SessionFigures) -> Path:
-        """The trace file of a session, written once its agent's turn is over, outside its directory and read-only:
-        the commands the agent ran and the files of the repository it changed."""
         changed = await files.changed_since(repository, start, self.env) if start else []
         folder = self.directory.path / TRACES
         folder.mkdir(mode=0o700, exist_ok=True)
@@ -382,8 +319,6 @@ class ProbeRun(ReplayRun):
         return path
 
     async def verify_session(self, arm: str, index: int, repository: Path, trace: Path) -> int:
-        """Run the probe's verify on the session's work and its trace, as code the worker does not trust: its exit
-        code. The event says the code alone: the verify and its output are the probe's answer key."""
         run = self.run
         run.check()
         started = run.loop.time()

@@ -21,10 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle", { project: decodeURIComponent((await params).project) }) };
 }
 
-/**
- * A project's autonomy policy, at its newest revision or the one the URL names, and its revisions, read on the server.
- * The form (`?edit=1`) reads the newest revision; whether the visitor may write it is the client's to say.
- */
 export default async function ProjectPolicyPage({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

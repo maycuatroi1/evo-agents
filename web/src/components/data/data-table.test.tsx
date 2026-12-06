@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SearchX } from "lucide-react";
@@ -50,7 +49,7 @@ describe("DataTable", () => {
     const table = screen.getByRole("table", { name: "Runs" });
     const [step, size] = within(table).getAllByRole("columnheader");
     expect(step.className).toContain("bg-surface-sunken");
-    expect(step.className).toContain("w-full"); // the title column takes the width the others leave
+    expect(step.className).toContain("w-full");
     expect(size.className).toContain("text-right");
 
     const cells = within(within(table).getAllByRole("row")[1]).getAllByRole("cell");
@@ -58,10 +57,8 @@ describe("DataTable", () => {
     expect(cells[1].className).toContain("tabular-nums");
     expect(cells[1].className).toContain("text-right");
     expect(within(cells[2]).getByRole("button", { name: "Open 1" }).parentElement).toHaveClass("row-actions");
-    // The title over one secondary line.
     expect(within(cells[0]).getByRole("link", { name: "Web shell" })).toBeInTheDocument();
     expect(within(cells[0]).getByText("agent-hub, step 24").className).toContain("truncate");
-    // Alone, the table is its own card.
     expect(screen.getByTestId("table").className).toContain("rounded-md");
   });
 
@@ -71,7 +68,7 @@ describe("DataTable", () => {
     const table = screen.getByRole("table", { name: "Audit" });
     expect(within(within(table).getAllByRole("row")[1]).getAllByRole("cell")[0].className).toContain("h-9");
     const sort = within(table).getByRole("button", { name: /Size/ });
-    await user.click(sort); // numbers sort largest first
+    await user.click(sort);
     expect(within(table).getAllByRole("columnheader")[1]).toHaveAttribute("aria-sort", "descending");
     expect(within(within(table).getAllByRole("row")[1]).getByRole("link")).toHaveTextContent("Web shell");
     await user.click(sort);
@@ -83,7 +80,7 @@ describe("DataTable", () => {
     const detail = (row: Row) => (row.id === 1 ? <p>Usage of {row.title}</p> : null);
     renderVi(<DataTable data={rows} columns={columns()} caption="Accounts" detail={detail} />);
     const table = screen.getByRole("table", { name: "Accounts" });
-    const groups = within(table).getAllByRole("rowgroup").slice(1); // the header first
+    const groups = within(table).getAllByRole("rowgroup").slice(1);
     expect(groups).toHaveLength(2);
     const [first, second] = groups.map((group) => within(group).getAllByRole("row"));
     expect(first).toHaveLength(2);
@@ -104,7 +101,6 @@ describe("DataTable", () => {
         </button>
       );
     }
-    // A page that refreshes its runs every few seconds builds new columns, with new cell functions, on each refresh.
     function Refreshing() {
       const [refreshes, setRefreshes] = useState(0);
       const helper = dataTableColumns<Row>();

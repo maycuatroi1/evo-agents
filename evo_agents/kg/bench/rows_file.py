@@ -1,10 +1,5 @@
-"""A bench graph as the bench keeps it: the rows of a build made in memory (``build.build_rows``), pickled and
-compressed into ROWS in the graph's project, no graph file, and its summary into SUMMARY, which a profile reads
-without the rows. ``RowsSession`` asks the tools of ``kg serve`` over the
-snapshot of those rows, ``VectorFile`` keeps the vectors of a repo's snapshots in a file of their own, and
-``local_snapshot`` builds a project of this machine in memory for a local question set.
-
-A snapshot read from ROWS is kept while its file does not change, so the tasks asked of one graph read it once."""
+"""A bench graph as the bench keeps it: the rows of a build made in memory, pickled and compressed in the graph's
+project, and the session that asks the tools of ``kg serve`` over them."""
 
 from __future__ import annotations
 
@@ -24,16 +19,15 @@ from evo_agents.kg.snapshot.core import Snapshot, SnapshotView, StoreRows
 
 ROWS = "graph.rows"
 SUMMARY = "graph.summary.json"
-ROWS_FORMAT = 1  # of the file: a change builds the bench's graphs again (``graphs.extractor``)
-LEVEL = 1  # zlib's fastest, as ``evo_agents.kg.packed``
-BUILD = 1  # the build id a bench graph's summary names: one build per graph
+ROWS_FORMAT = 1
+LEVEL = 1
+BUILD = 1
 UNREADABLE = (OSError, ValueError, zlib.error, pickle.UnpicklingError, EOFError)
 
-_held: dict[str, tuple[tuple[int, int], Snapshot]] = {}  # the last snapshot read, by its file and that file's stamp
+_held: dict[str, tuple[tuple[int, int], Snapshot]] = {}
 
 
 def _write(path: Path, value) -> None:
-    """Pickle and compress ``value`` into ``path`` at once: a reader finds the file whole or not at all."""
     _replace(path, zlib.compress(pickle.dumps(value, pickle.HIGHEST_PROTOCOL), LEVEL))
 
 
@@ -49,13 +43,11 @@ def _read(path: Path):
 
 
 def write_rows(project_dir: Path, rows: StoreRows) -> None:
-    """Keep ``rows`` as the graph of the project in ``project_dir``, its summary beside them."""
     _replace(project_dir / SUMMARY, json.dumps(rows.summary).encode())
     _write(project_dir / ROWS, rows)
 
 
 def summary_of(project_dir: Path) -> dict | None:
-    """The summary of the graph the project in ``project_dir`` keeps; None without one."""
     if not (project_dir / ROWS).is_file():
         return None
     try:
@@ -66,7 +58,6 @@ def summary_of(project_dir: Path) -> dict | None:
 
 
 def read_rows(project_dir: Path) -> StoreRows:
-    """The rows the graph of the project in ``project_dir`` keeps; BenchError when it keeps none."""
     try:
         return _read(project_dir / ROWS)
     except UNREADABLE as exc:
@@ -74,8 +65,6 @@ def read_rows(project_dir: Path) -> StoreRows:
 
 
 def build(project: Project, project_dir: Path | None = None, memo=None):
-    """Build ``project`` in memory with ``memo`` (the project's own when None): the report and the rows, numbered
-    BUILD, kept in ``project_dir`` when given and the build succeeded."""
     from evo_agents.kg.build import build_rows
 
     report, rows = build_rows(project, memo=memo)
@@ -88,7 +77,6 @@ def build(project: Project, project_dir: Path | None = None, memo=None):
 
 
 def snapshot_of(project_dir: Path) -> Snapshot:
-    """The snapshot of the graph the project in ``project_dir`` keeps, read again only when its file changed."""
     path = project_dir / ROWS
     try:
         st = path.stat()
@@ -105,12 +93,10 @@ def snapshot_of(project_dir: Path) -> Snapshot:
 
 
 def forget() -> None:
-    """Let go of the snapshot kept, as before its graph is deleted."""
     _held.clear()
 
 
 def local_snapshot(project: Project) -> Snapshot:
-    """The snapshot of a build in memory of ``project``'s corpus on this machine, for a local question set."""
     report, rows = build(project)
     if rows is None:
         raise BenchError(f"project {project.name} does not build: {'; '.join(report.errors[:2]) or 'no graph'}")
@@ -118,8 +104,6 @@ def local_snapshot(project: Project) -> Snapshot:
 
 
 def tuning_of(project: Project) -> kg_settings.Tuning:
-    """What search is tuned by: the override asked (``kg bench --settings``), else the project's settings.json, else
-    the defaults."""
     asked = kg_settings.override_of()
     if asked is not None:
         return asked
@@ -130,8 +114,6 @@ def tuning_of(project: Project) -> kg_settings.Tuning:
 
 
 class RowsSession(Session):
-    """A session of ``kg serve`` over ``snap``, a graph the bench holds in memory, tuned as ``tuning_of`` says."""
-
     def __init__(self, project: Project, sink: str, snap: Snapshot):
         super().__init__(project, sink)
         self.snap = snap
@@ -148,9 +130,6 @@ class RowsSession(Session):
 
 
 class VectorFile(semantic.MemoryCache):
-    """A ``semantic.Cache`` kept in a file: read when made, written back by ``close`` when it changed. One process
-    writes a repo's file at a time (a bench run asks a repo's tasks in one process)."""
-
     def __init__(self, path: Path):
         super().__init__()
         self.path = path

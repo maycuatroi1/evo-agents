@@ -51,7 +51,6 @@ export default defineConfig([
       ],
     },
   },
-  // File size and the direction of imports in src/: eslint/structure.mjs.
   ...structureConfig(),
   globalIgnores([
     ".next/**",

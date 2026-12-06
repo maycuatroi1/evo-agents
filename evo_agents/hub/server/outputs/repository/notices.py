@@ -14,18 +14,14 @@ from evo_agents.hub.db import one_of
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
-# The notices a member turned off
-
 
 async def muted(conn: AsyncConnection, user_id: int, notice_kind: str) -> bool:
-    """Whether member ``user_id`` turned the notices of ``notice_kind`` off."""
     m = tables.notification_mutes
     found = select(m.c.user_id).where(m.c.user_id == user_id, m.c.notice_kind == notice_kind)
     return (await conn.execute(found)).first() is not None
 
 
 async def muted_kinds(conn: AsyncConnection, user_id: int) -> set[str]:
-    """The kinds of notice member ``user_id`` turned off."""
     m = tables.notification_mutes
     return set((await conn.execute(select(m.c.notice_kind).where(m.c.user_id == user_id))).scalars())
 
@@ -40,17 +36,12 @@ async def mute(conn: AsyncConnection, user_id: int, kinds: list[str]) -> None:
     await conn.execute(pg_insert(tables.notification_mutes).values(rows).on_conflict_do_nothing())
 
 
-# The notice of a run's files
-
-
 def _carried_by_question():
     o, k = tables.run_outputs, tables.run_output_links
     return exists().where(k.c.output_id == o.c.id, k.c.decision_id.is_not(None))
 
 
 async def files(conn: AsyncConnection, run_id: int, output_ids: list[int]) -> list:
-    """The outputs of ``output_ids`` of run ``run_id`` a notice names: not of source tool, carried by no question,
-    oldest first."""
     if not output_ids:
         return []
     o = tables.run_outputs
@@ -61,8 +52,6 @@ async def files(conn: AsyncConnection, run_id: int, output_ids: list[int]) -> li
 
 
 def _untried(run_id: int):
-    """The notices of run ``run_id``'s files that no channel has tried yet, newest first, locked. A delivery kept for
-    a chat channel's digest is not tried until the digest takes it."""
     n, dl = tables.notifications, tables.notification_deliveries
     waiting = dl.c.state.in_(("pending", runs.DIGEST_DELIVERY))
     tried = exists().where(dl.c.notification_id == n.c.id, or_(~waiting, dl.c.attempts > 0))
@@ -75,20 +64,15 @@ def _untried(run_id: int):
 
 
 async def untried(conn: AsyncConnection, run_id: int) -> list:
-    """The notices of run ``run_id``'s files that no channel has tried yet (id, user_id, details), newest first,
-    locked."""
     return list((await conn.execute(_untried(run_id))).all())
 
 
 async def untried_of(conn: AsyncConnection, run_id: int, user_id: int):
-    """The newest notice of run ``run_id``'s files to ``user_id`` that no channel has tried yet, locked; None."""
     mine = _untried(run_id).where(tables.notifications.c.user_id == user_id).limit(1)
     return (await conn.execute(mine)).one_or_none()
 
 
 async def held(conn: AsyncConnection, notification_id: int) -> bool:
-    """Whether every delivery of notification ``notification_id`` is pending or kept for a digest, untried and locked
-    now: false while the job's pass, or a digest, holds one (it is being sent)."""
     dl = tables.notification_deliveries
     of = dl.c.notification_id == notification_id
     total = (await conn.execute(select(func.count()).select_from(dl).where(of))).scalar_one()
@@ -104,18 +88,15 @@ async def rewrite(conn: AsyncConnection, notification_id: int, title: str, body:
 
 
 async def drop(conn: AsyncConnection, notification_id: int) -> None:
-    """Delete notification ``notification_id``, its deliveries with it."""
     await conn.execute(delete(tables.notifications).where(tables.notifications.c.id == notification_id))
 
 
 async def gather(conn: AsyncConnection, notification_id: int, wait: timedelta) -> None:
-    """Have the deliveries of notification ``notification_id`` wait ``wait`` from now."""
     dl = tables.notification_deliveries
     await conn.execute(update(dl).values(next_at=func.now() + wait).where(dl.c.notification_id == notification_id))
 
 
 async def run(conn: AsyncConnection, run_id: int):
-    """Run ``run_id`` as its notice names it: id, kind, project_id, dispatched_by and project; None."""
     r, p = tables.runs, tables.projects
     query = select(r.c.id, r.c.kind, r.c.project_id, r.c.dispatched_by, p.c.name.label("project")).join_from(
         r, p, p.c.id == r.c.project_id
@@ -124,15 +105,11 @@ async def run(conn: AsyncConnection, run_id: int):
 
 
 async def told_details(conn: AsyncConnection, run_id: int, user_id: int) -> list:
-    """The details of the notices of run ``run_id``'s files to ``user_id``."""
     n = tables.notifications
     query = select(n.c.details).where(
         n.c.run_id == run_id, n.c.user_id == user_id, n.c.notice_kind == runs.OUTPUT_NOTICE
     )
     return list((await conn.execute(query)).scalars())
-
-
-# What a channel may send of a notification's files
 
 
 def _shown():
@@ -145,13 +122,11 @@ async def _ordered(conn: AsyncConnection, query) -> list:
 
 
 async def decision_files(conn: AsyncConnection, decision_id: int) -> list:
-    """The files decision ``decision_id`` carries that a channel may send (none of source tool), oldest first."""
     o, k = tables.run_outputs, tables.run_output_links
     carried = exists().where(k.c.output_id == o.c.id, k.c.decision_id == decision_id)
     return await _ordered(conn, _shown().where(carried))
 
 
 async def run_files(conn: AsyncConnection, run_id: int, output_ids: list[int]) -> list:
-    """The files of ``output_ids`` of run ``run_id`` a channel may send (none of source tool), oldest first."""
     o = tables.run_outputs
     return await _ordered(conn, _shown().where(o.c.run_id == run_id, one_of(o.c.id, output_ids)))

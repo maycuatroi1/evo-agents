@@ -1,27 +1,4 @@
-"""The outputs of local sessions (``evo_agents.hub.local.outputs``) to their runs on the hub, for ``evo-agents hub send``
-(``evo_agents.hub.cli.send``).
-
-- ``hub send FILE... [--caption TEXT]``, for the agent of a Claude Code session of a hub project, a CLI session above
-  all, which has no SendUserFile: each file becomes an output of source ``sent`` of the session's local run, at once
-  when the hub answers, else it waits on this machine like the outputs of the hooks. The session is ``--session``, else
-  the one of CLAUDE_CODE_SESSION_ID (Claude Code sets it for its tools), else the newest session of the working
-  directory, as a plan write finds its run (``local.sync.live_session``).
-- ``hub send --queued [--wait SECONDS]``, which the hooks start in the background (``local.outputs.kick``): it sends
-  what every session of this machine queued, then looks again before it ends, so an output a hook queued meanwhile
-  does not wait for the next hook. One sender runs at a time per machine.
-
-Per session, the sender reads the session's run and project from its local session file, copies each file sent on
-purpose next to the queue under its SHA-256 (a text file redacted with ``redact_data``, this machine's hub token among
-the values replaced, as the run's events are), reads the project's switch of tool images (``GET .../output-settings``;
-off, the images taken are deleted unsent), then sends the outputs in batches of MAX_BATCH: the presigned uploads of
-the bytes the project lacks (``POST .../output-uploads``), the PUTs, and the outputs (``POST .../outputs``). A batch
-the hub refuses goes again output by output, and an output it still refuses (a limit, the switch, a name) is dropped
-and named in the log. A hub or blob store that does not answer, a 5xx or a refused token ends the run and keeps every
-output on this machine, and a hub that did not answer holds the hooks back for ``local.outputs.COOLDOWN`` seconds; a
-session the hub does not know (404, 403), or of no hub project, loses its queue. Each run that did something writes
-one line to ``send.log`` (names and counts, never a file's content). The queues of sessions untouched for KEEP_DAYS
-are deleted. Standard library only.
-"""
+"""``evo-agents hub send``: uploads the outputs of local sessions to their runs on the hub."""
 
 from __future__ import annotations
 
@@ -48,38 +25,35 @@ from evo_agents.infra.retry import Exponential, RetryPolicy
 LOG_FILE = "send.log"
 MAX_LOG_BYTES = 256 * 1024
 KEEP_DAYS = 7
-PASSES = 20  # passes over the queues one run makes at most
+PASSES = 20
 REQUEST_TIMEOUT = 30.0
 RECORD_TIMEOUT = 120.0  # the hub reads every upload back to hash it before it records
-EDIT_WAIT = 10.0  # seconds the sender waits for a queue's lock
+EDIT_WAIT = 10.0
 CHUNK = 1 << 20
-CLI_LOCK_WAIT = 30.0  # seconds ``hub send FILE`` waits for a sender of the hooks
+CLI_LOCK_WAIT = 30.0
 SEND_KEYS = ("project", "run_id", "session_id", "outputs", "queued")
-GONE = (403, 404)  # the hub does not know the session's run, or not as this member's
+GONE = (403, 404)
 NO_RUN, REFUSED, UNREGISTERED = "no hub project", "refused lately", "not registered yet"
-REGISTER_WAIT = 20.0  # seconds a run waits for a session to register, whose first hook queued outputs
+REGISTER_WAIT = 20.0
 
 
 def _put_again(exc: BaseException) -> bool:
     return isinstance(exc, HubError) and transient(exc)
 
 
-# a PUT the store refused for a moment: three tries, again after 1 s, then 2 s
 PUT_RETRY = RetryPolicy(Exponential(1.0, float("inf")), 3, _put_again)
 
 
 class Stopped(Exception):
-    """The hub or its blob store did not answer, failed, or refused the token: the run ends, and what waits stays."""
+    pass
 
 
 @dataclass
 class Report:
-    """What one run of the sender did."""
-
-    recorded: dict[str, dict] = field(default_factory=dict)  # key of the item: the output the hub answered
+    recorded: dict[str, dict] = field(default_factory=dict)
     sessions: set[str] = field(default_factory=set)
-    unregistered: set[str] = field(default_factory=set)  # sessions whose outputs wait for the session to register
-    dropped: list[str] = field(default_factory=list)  # "name: why" of each output dropped
+    unregistered: set[str] = field(default_factory=set)
+    dropped: list[str] = field(default_factory=list)
     stopped: str | None = None
 
     def line(self, waiting: int) -> str:
@@ -90,7 +64,6 @@ class Report:
 
 
 def log_line(text: str) -> None:
-    """One line in ``send.log``, which keeps its newer half once past MAX_LOG_BYTES."""
     base = local_outputs.directory()
     with contextlib.suppress(OSError):
         base.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -104,7 +77,6 @@ def log_line(text: str) -> None:
 
 
 def prune(now: float) -> None:
-    """Delete the queues, and the bytes beside them, of sessions untouched for KEEP_DAYS."""
     with contextlib.suppress(OSError):
         for path in local_outputs.directory().iterdir():
             with contextlib.suppress(OSError):
@@ -112,11 +84,7 @@ def prune(now: float) -> None:
                     shutil.rmtree(path, ignore_errors=True)
 
 
-# Copying a file sent on purpose
-
-
 def redacted(data: bytes, token: str) -> bytes:
-    """``data`` as text, its secrets replaced as the run's events are; bytes that are not UTF-8 stay as they are."""
     from evo_agents.hub.prompt_secrets import held
     from evo_agents.hub.redact import redact_data
 
@@ -136,15 +104,13 @@ def _copy(path: Path, target, digest, media_type: str, token: str) -> None:
 
 
 def stage(queue: Queue, item: dict, token: str) -> tuple[str, int]:
-    """Copy the file of ``item`` next to the queue under its SHA-256, a text file redacted; (sha256, size). ValueError
-    naming why it cannot go: gone, not a file, larger than MAX_FILE_BYTES, unreadable."""
     path = Path(item["file"])
     if not path.is_file():
         raise ValueError("no such file any more")
     if path.stat().st_size > outputs.MAX_FILE_BYTES:
         raise ValueError(f"larger than {outputs.MAX_FILE_BYTES} bytes")
     queue.dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd, partial = tempfile.mkstemp(dir=queue.dir, prefix=".stage.", suffix=".part")  # created 0600
+    fd, partial = tempfile.mkstemp(dir=queue.dir, prefix=".stage.", suffix=".part")
     digest = hashlib.sha256()
     try:
         with os.fdopen(fd, "wb") as target:
@@ -161,12 +127,7 @@ def stage(queue: Queue, item: dict, token: str) -> tuple[str, int]:
     return digest.hexdigest(), size
 
 
-# Sending
-
-
 def _local_run(session_id: str, url: str) -> tuple[str, int] | str:
-    """(project, run id) of the session's local run, or why there is none to send to: NO_RUN (a directory of no hub
-    project: there never will be), REFUSED (the hub refused the session lately), UNREGISTERED (not yet)."""
     rec = local_store.Store(session_id, url).load()
     if rec is not None and rec.get("resolved") and rec.get("project") is None:
         return NO_RUN
@@ -183,14 +144,11 @@ def _wire(item: dict, upload_id: str | None) -> dict:
 
 
 class Sender:
-    """One run of the sender against ``hub`` (see the module)."""
-
     def __init__(self, hub: Hub, report: Report | None = None):
         self.hub = hub
         self.report = report or Report()
 
     def session(self, session_id: str) -> None:
-        """Send what the session's queue holds. Raises Stopped."""
         queue = Queue(session_id)
         if not (queue.read(self.hub.url) or {}).get("items"):
             return
@@ -222,7 +180,6 @@ class Sender:
         return Stopped(str(exc))
 
     def stage_all(self, queue: Queue) -> None:
-        """Copy each file sent on purpose the queue names; one that cannot go is dropped and named."""
         data = queue.read(self.hub.url) or {"items": []}
         done: dict[str, tuple[str, int] | str] = {}
         for item in data["items"]:
@@ -246,7 +203,6 @@ class Sender:
             data["items"] = kept
 
     def switch(self, queue: Queue, base: str) -> None:
-        """Read the project's switch of tool images; off, the images the queue holds are deleted unsent."""
         settings = self.hub.call("GET", f"{base}/output-settings")
         on = bool(settings.get("tool_images", True)) if isinstance(settings, dict) else True
         with queue.edit(self.hub.url, EDIT_WAIT) as data:
@@ -267,7 +223,6 @@ class Sender:
             self.settle(queue, self.batch(queue, base, ready))
 
     def batch(self, queue: Queue, base: str, items: list[dict]) -> dict[str, dict | str]:
-        """{key: the hub's output, or why it refused it} of each item; a refused batch goes again item by item."""
         try:
             return self.send(queue, base, items)
         except HubError as exc:
@@ -281,8 +236,7 @@ class Sender:
         return outcomes
 
     def send(self, queue: Queue, base: str, items: list[dict]) -> dict[str, dict]:
-        """Upload the bytes of ``items`` the project lacks and record them; {key: the hub's output} of each."""
-        best: dict[str, dict] = {}  # per SHA-256 in the queue's order, the item of the source kept longest
+        best: dict[str, dict] = {}
         for item in items:
             held = best.get(item["sha256"])
             if held is None or outputs.KEPT_ORDER[item["source"]] > outputs.KEPT_ORDER[held["source"]]:
@@ -305,7 +259,6 @@ class Sender:
         PUT_RETRY.call(lambda: put_presigned(url, path))
 
     def settle(self, queue: Queue, outcomes: dict[str, dict | str]) -> None:
-        """Take the items of ``outcomes`` out of the queue, remembering what the hub recorded."""
         with queue.edit(self.hub.url, EDIT_WAIT) as data:
             done = [item for item in data["items"] if item["key"] in outcomes]
             data["items"] = [item for item in data["items"] if item["key"] not in outcomes]
@@ -317,7 +270,7 @@ class Sender:
                     self.report.recorded[item["key"]] = outcome
                     keep = {"id": outcome["id"], "turn": item["turn"], "source": item["source"], "name": item["name"]}
                     data["recorded"].pop(item["sha256"], None)
-                    data["recorded"][item["sha256"]] = keep  # the newest last, so the oldest go first
+                    data["recorded"][item["sha256"]] = keep
                 queue.unstage(data, item["sha256"])
             for stale in list(data["recorded"])[: -local_outputs.MAX_RECORDED]:
                 del data["recorded"][stale]
@@ -325,7 +278,6 @@ class Sender:
 
 
 def queued_sessions() -> list[tuple[float, str]]:
-    """(queued_at, session id) of each session whose queue holds outputs, the newest first."""
     found = []
     with contextlib.suppress(OSError):
         for path in local_outputs.directory().iterdir():
@@ -336,9 +288,6 @@ def queued_sessions() -> list[tuple[float, str]]:
 
 
 def send_all(hub: Hub, report: Report) -> float:
-    """Pass over the queues until a pass records nothing new; while a session whose first hook queued outputs has not
-    registered yet (it does in that hook, after it queued them), pass again each second for REGISTER_WAIT at most. The
-    newest ``queued_at`` the passes saw."""
     seen, started = 0.0, time.monotonic()
     for _ in range(PASSES):
         before, sessions = len(report.recorded), queued_sessions()
@@ -354,13 +303,12 @@ def send_all(hub: Hub, report: Report) -> float:
         if len(report.recorded) == before:
             down = hooks.HookState(hub_dir()).down_since(hub.url, time.time(), local_outputs.COOLDOWN) is not None
             if down or not report.unregistered or time.monotonic() - started >= REGISTER_WAIT:
-                break  # a hub that did not answer registers nobody
+                break
             time.sleep(1.0)
     return seen
 
 
 def send_queued(wait: float) -> int:
-    """``hub send --queued``: what the hooks queued, by one sender of this machine at a time; always 0."""
     try:
         credentials = load_credentials()
     except HubError:
@@ -382,11 +330,7 @@ def send_queued(wait: float) -> int:
         wait = 0  # a hook queued more while the lock was held: it started no sender, so this one goes on
 
 
-# hub send FILE...
-
-
 def files_to_send(paths: list[str], caption: str | None) -> list[local_outputs.Sent]:
-    """The files to send, or HubError naming the first that cannot go."""
     found = []
     for raw in paths:
         path = Path(raw).expanduser()
@@ -413,8 +357,6 @@ def session_of(hub: Hub, named: str | None) -> tuple[str, dict]:
 
 
 def send_files(hub: Hub, session_id: str, files: list[local_outputs.Sent]) -> tuple[list[dict], list[str], Report]:
-    """Queue ``files`` for the session and send them now unless another sender holds the lock CLI_LOCK_WAIT seconds:
-    (the outputs the hub recorded, the names still waiting, the report)."""
     queue = Queue(session_id)
     with queue.edit(hub.url, EDIT_WAIT) as data:
         keys = local_outputs.add(data, queue, local_outputs.Found(files=files), hub.token, None)
@@ -431,5 +373,4 @@ def send_files(hub: Hub, session_id: str, files: list[local_outputs.Sent]) -> tu
 
 
 def send_json(project: str, run_id: int, session_id: str, sent: list[dict], waiting: list[str]) -> dict:
-    """What ``hub send FILE... --json`` prints (SEND_KEYS): the outputs the hub recorded and the names that wait."""
     return {"project": project, "run_id": run_id, "session_id": session_id, "outputs": sent, "queued": waiting}

@@ -1,7 +1,4 @@
-"""The routes of the plans of a project (``/v1/projects/{project}/plans``). Each handler passes the request's parts
-and the app's engine to the service, which opens the transaction and checks the caller (``service.READERS``,
-``service.WRITERS``); a write the service refuses with a ``PlanError`` is answered with its body (``service.refusal``).
-The MCP tools (``evo_agents.hub.server.mcp.core``) call these handlers as functions."""
+"""The routes of the plans of a project (``/v1/projects/{project}/plans``)."""
 
 from __future__ import annotations
 

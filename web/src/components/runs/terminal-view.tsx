@@ -8,24 +8,12 @@ import { type Ref, useEffect, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-/**
- * The terminal itself: wterm's DOM renderer over libghostty's VT core (WebAssembly, fetched from the web's own
- * origin), sized to its box. Loaded only when a person connects (`next/dynamic` in run-terminal.tsx), so the run page
- * does not carry it otherwise. The colours are the kit's terminal surface, the log's too (`term-*` tokens and
- * `hub-terminal` in globals.css).
- *
- * The worker replays up to 256 KiB of what the terminal printed when a browser connects, so each session gets a
- * fresh view; the core goes with it.
- */
-
-/** Bytes of history libghostty keeps; tmux keeps the agent's own. */
 const SCROLLBACK_BYTES = 1024 * 1024;
 
 export type TerminalViewProps = {
   handle: Ref<TerminalHandle>;
   label: string;
   describedBy?: string;
-  /** Painting stops while the tab is hidden; output is still parsed. */
   paused: boolean;
   onReady: (cols: number, rows: number) => void;
   onData: (data: string) => void;
@@ -69,7 +57,6 @@ export default function TerminalView({
       alive = false;
       current?.dispose();
     };
-    // One core per mounted view; a new session mounts a new view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

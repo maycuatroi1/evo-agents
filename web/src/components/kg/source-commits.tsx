@@ -10,7 +10,6 @@ import type { SourceRead } from "@/lib/kg/types";
 
 const SHORT_SHA = 7;
 
-/** How far the commit read is behind the remote's default branch: a badge only when it is behind. */
 function Behind({ read }: { read: SourceRead }) {
   const t = useTranslations("kg.commits");
   if (read.base == null || read.behind == null) {
@@ -31,10 +30,6 @@ function Behind({ read }: { read: SourceRead }) {
   );
 }
 
-/**
- * The commit each git source of the graph read, as the machine that synced it counted how far behind its remote's
- * default branch that was. Nothing when no source the member can see read a commit.
- */
 export function SourceCommits({ sources }: { sources: readonly SourceRead[] }) {
   const t = useTranslations("kg.commits");
   if (sources.length === 0) return null;

@@ -1,18 +1,3 @@
-"""A run's account hits its usage limit: POST /v1/worker/runs/{id}/rate-limit (``evo_agents.hub.server.runs.routes.rate_limits``)
-and ``account_choice.fail_over``.
-
-The checks the claude-account-rotation plan names for its third step, on the hub's side, for the accounts of the
-account pool of the run's agent (which follow the default policy, never their owner's: plan agent-dedicated-pools): a
-report that is not rejected keeps the usage alone; a rejected one cools the account down until the reset the CLI gave,
-else for the default policy's cooldown_seconds, revokes the run's old lease and moves the run to the next account of the
-pool by the rules, which its next ask for leases carries, and an event and an audit row record the switch by secret id;
-an account picked by hand, max_failovers of the default policy reached or no account ready answers stop with the
-earliest time one is ready. Around them: a retry answers the same move, a lease that is not the run's is 404, a daemon
-without the protocol header 426, and no answer, event or audit row holds a value or an account's name. An account that
-failed to authenticate (``unauthorized``, a refused token) keeps no usage, cools down for the default policy's
-cooldown_seconds with a reason that says to log in again, and the run fails over, or stops when no other account is
-ready."""
-
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -128,7 +113,6 @@ def test_the_usage_is_kept_window_by_window(client, hub, hub_db):
     week = {"utilization": 0.22, "resets_at": "2031-05-06T07:00:00Z"}
     windows = {"five_hour": session, "seven_day": week, "seven_day_opus": {"utilization": 0.0}}
     answer_of(client, worker, run_id, lease_id, "allowed", utilization=0.35, windows=windows)
-    # a report that lists fewer windows replaces those it lists and keeps the others; the rest is the newest report's
     week = {"utilization": 0.81, "resets_at": "2031-05-06T07:00:00Z"}
     answer_of(
         client, worker, run_id, lease_id, "allowed_warning", rate_limit_type="seven_day", windows={"seven_day": week}
@@ -136,10 +120,8 @@ def test_the_usage_is_kept_window_by_window(client, hub, hub_db):
     kept = {"five_hour": session, "seven_day": week, "seven_day_opus": {"utilization": 0.0}}
     usage = account_row(hub_db, "claude-a")[2]
     assert usage == {"status": "allowed_warning", "rate_limit_type": "seven_day", "windows": kept}
-    # one that lists none keeps them all
     answer_of(client, worker, run_id, lease_id, "allowed", rate_limit_type=None, utilization=0.4)
     assert account_row(hub_db, "claude-a")[2] == {"status": "allowed", "utilization": 0.4, "windows": kept}
-    # a limit merges the same way, and a report older than it, come late, changes nothing while the account cools
     full = {"utilization": 1.0, "resets_at": RESET.isoformat()}
     limit = answer_of(client, worker, run_id, lease_id, resets_at=RESET.isoformat(), windows={"five_hour": full})
     assert limit["action"] == "failover"
@@ -169,13 +151,11 @@ def test_a_rejected_report_cools_the_account_revokes_its_lease_and_fails_over(cl
     assert until == RESET and usage["status"] == "rejected"
     assert reason == f"usage limit five_hour, reported by run {run_id}"
     assert revoked(hub_db, lease_id)
-    # the next ask carries the new account's value, and the run keeps it
     again = leased(client, worker, run_id)
     (lease,) = [lease for lease in again["leases"] if lease.get("env_var") == VAR]
     assert (lease["name"], lease["value"]) == (pooled("claude-b"), values["claude-b"]) and lease["id"] != lease_id
-    assert run_account(hub_db, run_id) == ("claude-b", "worker", 1)  # the pool's accounts are on every node
+    assert run_account(hub_db, run_id) == ("claude-b", "worker", 1)
     assert account_of(client, worker, run_id) == "claude-b"
-    # an event and an audit row record the switch, by secret id
     a_id = int(secret_ids(hub_db, "claude-a"))
     (event,) = events(hub_db, run_id)
     assert event["secret_id"] == a_id and event["env_var"] == VAR
@@ -183,16 +163,12 @@ def test_a_rejected_report_cools_the_account_revokes_its_lease_and_fails_over(cl
     (row,) = audit_rows(hub_db, "account.failover")
     assert row[0].endswith(f" env={VAR} from=secret:{a_id} to=secret:{b_id}") and row[2] == credentials_api.PROJECT
     no_names_or_values([json.dumps(answer), json.dumps(event), row[0]], values)
-    # a retry of the same report answers the same move
     retried = answer_of(client, worker, run_id, lease_id, resets_at=RESET.isoformat())
     assert (retried["action"], retried["secret_id"], retried["failovers"]) == ("failover", b_id, 1)
-    # a usage report older than the limit, come late, leaves the limit as the cooling account's last usage
     assert answer_of(client, worker, run_id, lease_id, "allowed", utilization=0.5)["action"] == "none"
     until, _, usage, _ = account_row(hub_db, "claude-a")
     assert until == RESET and usage["status"] == "rejected"
-    # the next run skips the cooling account
     assert account_of(client, worker, run_on(client, hub["owner"], worker, "notes")) == "claude-c"
-    # the owner's resume ends the cooldown at once and drops the usage that set it
     resumed = client.patch("/v1/accounts/claude-a", json={"paused": False}, headers=hub["owner"])
     assert resumed.status_code == 200, resumed.text
     assert resumed.json()["state"] == "ready" and account_row(hub_db, "claude-a") == (None, None, None, None)
@@ -201,7 +177,7 @@ def test_a_rejected_report_cools_the_account_revokes_its_lease_and_fails_over(cl
 
 def test_a_rejected_report_without_a_reset_cools_for_the_default_policys_cooldown_not_the_owners(client, hub, hub_db):
     three(client, hub["owner"])
-    set_policy(client, hub["owner"], cooldown_seconds=600)  # the owner's: an account of the pool follows the default
+    set_policy(client, hub["owner"], cooldown_seconds=600)
     worker = worker_of(client, hub["owner"], "mac-mini")
     run_id = run_on(client, hub["owner"], worker, "evo-agents")
     before = datetime.now(UTC)
@@ -238,7 +214,7 @@ def test_an_account_picked_by_hand_never_fails_over(client, hub, hub_db):
 
 def test_the_owners_policy_turning_failover_off_does_not_stop_a_run_on_the_accounts_of_the_pool(client, hub, hub_db):
     three(client, hub["owner"])
-    set_policy(client, hub["owner"], failover=False)  # the owner's: an account of the pool follows the default
+    set_policy(client, hub["owner"], failover=False)
     worker = worker_of(client, hub["owner"], "mac-mini")
     run_id = run_on(client, hub["owner"], worker, "evo-agents")
     answer = answer_of(client, worker, run_id, lease_of(client, worker, run_id), resets_at=RESET.isoformat())
@@ -250,7 +226,7 @@ def test_max_failovers_of_the_default_policy_reached_stops_the_run(client, hub, 
     three(client, hub["owner"])
     env_secret(client, hub["owner"], "claude-d", VAR, sample("claude-d-"))
     account_pool(client, "claude-d")
-    set_policy(client, hub["owner"], max_failovers=1)  # the owner's: an account of the pool follows the default
+    set_policy(client, hub["owner"], max_failovers=1)
     worker = worker_of(client, hub["owner"], "mac-mini")
     run_id = run_on(client, hub["owner"], worker, "evo-agents")
     for _ in range(DEFAULT_MAX_FAILOVERS):
@@ -276,7 +252,7 @@ def test_no_account_ready_stops_the_run_with_the_earliest_reset(client, hub, hub
 
 def test_an_account_that_failed_to_authenticate_cools_down_and_the_run_fails_over(client, hub, hub_db):
     values = three(client, hub["owner"])
-    set_policy(client, hub["owner"], cooldown_seconds=600)  # the owner's: an account of the pool follows the default
+    set_policy(client, hub["owner"], cooldown_seconds=600)
     worker = worker_of(client, hub["owner"], "mac-mini")
     run_id = run_on(client, hub["owner"], worker, "evo-agents")
     lease_id = lease_of(client, worker, run_id)
@@ -294,14 +270,13 @@ def test_an_account_that_failed_to_authenticate_cools_down_and_the_run_fails_ove
     cooldown = timedelta(seconds=DEFAULT_COOLDOWN_SECONDS)
     assert before + cooldown - timedelta(seconds=10) < until < datetime.now(UTC) + cooldown + timedelta(seconds=10)
     assert reason == f"authentication failed, reported by run {run_id}: log in again with evo-agents hub account login"
-    assert usage is None  # a refused token says nothing of the account's usage
+    assert usage is None
     assert revoked(hub_db, lease_id) and run_account(hub_db, run_id) == ("claude-b", "worker", 1)
     a_id = int(secret_ids(hub_db, "claude-a"))
     (event,) = events(hub_db, run_id)
     assert event["account_event"] == "failover" and event["secret_id"] == a_id
     assert event["text"].startswith(f"account secret {a_id} for {VAR} failed to authenticate; it cools down until")
     no_names_or_values([json.dumps(answer), json.dumps(event)], values)
-    # the account is cooling, not ready, with its reason
     state = client.get("/v1/accounts/claude-a", headers=hub["owner"]).json()
     assert (state["state"], state["cooldown_reason"]) == ("cooling", reason)
 

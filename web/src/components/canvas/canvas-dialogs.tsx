@@ -112,7 +112,6 @@ function NewCanvasForm({ project, onClose }: { project: string; onClose: () => v
   );
 }
 
-/** A writer starts the canvas of a product: its name, the slug its pages go by, and what the product is. */
 export function NewCanvasDialog({ project, open, onOpenChange }: { project: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

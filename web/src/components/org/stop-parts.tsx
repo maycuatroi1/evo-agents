@@ -20,7 +20,6 @@ import { targetName } from "./stops";
 
 const CLASSES = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10", "K11", "K12"] as const;
 
-/** A stop that holds, flagged, with Lift for a viewer who may lift it. */
 export function StopFlag({ stop, testId }: { stop: HeldStop; testId: string }) {
   const t = useTranslations("org.stops");
   const format = useFormatter();
@@ -64,7 +63,6 @@ export function StopFlag({ stop, testId }: { stop: HeldStop; testId: string }) {
   );
 }
 
-/** A seat's effective mode of each class, behind a disclosure; nothing until the hub's answer is in. */
 export function SeatClasses({ seat }: { seat: OrgSeat }) {
   const t = useTranslations("org.stops");
   const { autonomy } = useOrgView();
@@ -101,10 +99,6 @@ export function SeatClasses({ seat }: { seat: OrgSeat }) {
   );
 }
 
-/**
- * Asks before a stop, saying how many runs it cancels or asks to stop and how many people it covers; the hub counts
- * them when the dialog opens.
- */
 export function StopDialog({ target, units, open, onOpenChange }: { target: StopSet | null; units: readonly OrgUnit[]; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("org.stops");
   const write = useOrgWrite();

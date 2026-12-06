@@ -13,11 +13,6 @@ import { whoamiQuery } from "@/lib/queries";
 
 import { type Audience, type SkillHistory, skillKeys, setSkillAudience } from "./queries";
 
-/**
- * Who reads a global skill (docs/hub.md, Skills): every signed-in member, or hub admins alone. A hub admin flips it
- * here, and it applies at once (PUT /v1/skills/global/{name}/audience, one audit row per change). Nobody else sees the
- * card: a member never reads a skill that is for hub admins, and the API refuses them the write.
- */
 export function SkillAudienceCard({ skill }: { skill: SkillHistory }) {
   const { data: me } = useQuery(whoamiQuery(browserApi));
   if (skill.project !== null || !me?.admin) return null;

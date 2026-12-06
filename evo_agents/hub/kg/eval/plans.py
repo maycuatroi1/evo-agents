@@ -1,16 +1,4 @@
-"""Questions for ``evo-agents kg eval`` built from the plans a hub keeps (``evo-agents kg eval-questions``).
-
-Each step that is done and whose evidence names commits becomes one question: the step's title (or its ``what``)
-asks, and the answers are the files those commits changed in a checkout of the step's repo, as ``repo:path``. A
-merge commit counts what it changed against its first parent, so a pull request's merge names the files of the whole
-pull request. The commit hashes are read as the handoff reads them (``evo_agents.hub.handoff.commits_of``).
-
-A step is left out, with the reason, when it has no repo (its own, or the plan's only one), when no checkout of that
-repo is given, when none of its commits is in the checkout, or when its commits change more than ``max_files`` files:
-such a step names too much to be one question.
-
-Only reads: GET of the hub's plans, and ``git diff`` in the checkouts.
-"""
+"""Questions for ``evo-agents kg eval`` from the done steps of the hub's plans (``evo-agents kg eval-questions``)."""
 
 from __future__ import annotations
 
@@ -27,8 +15,6 @@ GIT_TIMEOUT = 30.0
 
 
 def changed_files(checkout: Path, sha: str) -> list[str] | None:
-    """The paths a commit changed against its first parent (all of them for a root commit); None when the checkout
-    does not have the commit."""
     git = Git(checkout, timeout=GIT_TIMEOUT)
     full = git.read("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}")
     if full is None:
@@ -42,9 +28,6 @@ def changed_files(checkout: Path, sha: str) -> list[str] | None:
 
 
 class CheckoutFiles:
-    """The answers of a step from local checkouts: the files its commits changed in the checkout of its repo, at most
-    ``max_files`` of them. A step asks when its evidence names commits; a question is the dict the command writes."""
-
     def __init__(self, checkouts: dict[str, Path], max_files: int = DEFAULT_MAX_FILES) -> None:
         self.checkouts = checkouts
         self.max_files = max_files
@@ -86,8 +69,6 @@ def plan_questions(
     text: str = "title",
     max_files: int = DEFAULT_MAX_FILES,
 ) -> tuple[list[dict], list[str]]:
-    """The questions of every plan of ``project`` the hub shows (or only ``plans``), and why each step with commits
-    gave none. ``hub`` is anything with ``call(method, path)``, as ``evo_agents.hub.client.Hub``."""
     wanted = set(plans)
     asked = PlanQuestions(CheckoutFiles(checkouts, max_files), text)
     questions: list[dict] = []

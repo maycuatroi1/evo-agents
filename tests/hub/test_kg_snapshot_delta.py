@@ -1,8 +1,3 @@
-"""A build's notice names the rows it changed, and the api applies them to the snapshot it holds instead of reading
-every row again (``evo_agents.hub.kg.store.delta``, plan kg-sound-fast-optimal criterion a3): the snapshot it makes
-is the one a full read makes, in under 500 ms; a notice of a build the snapshot held does not follow, or one a later
-build overtook, is read whole."""
-
 from __future__ import annotations
 
 import asyncio
@@ -28,12 +23,11 @@ from evo_agents.kg.snapshot.search import SnapshotSearch
 from tests.hub.test_kg import Machine, doc, hub, push  # noqa: F401 (hub is a fixture)
 from tests.hub.test_kg_postgres_build import build, make_engine, project_id, read_back
 
-INTERNAL = (1, 0)  # the clearance of a reader of internal, the label of the docs source
+INTERNAL = (1, 0)
 
 
 @pytest.fixture
 def notices(monkeypatch) -> list[str | None]:
-    """The ``changes`` of each notice a build sends."""
     sent: list[str | None] = []
     notify = kg_graph_rows.GraphStore.notify
 
@@ -72,8 +66,6 @@ def test_a_notice_names_what_the_build_changed_and_the_snapshot_held_follows_it(
     follow_a_notice(hub, tmp_path, caplog, notices)
 
 
-# The 500 ms of criterion a3 is a budget of the machine (marker wall_clock): on a CI runner shared with three other
-# xdist workers the notice took longer (v0.76.0), so the release gate checks what the snapshot holds above, not this.
 @pytest.mark.wall_clock
 def test_a_notice_is_followed_in_under_500_ms(hub, tmp_path, caplog, notices):
     took = follow_a_notice(hub, tmp_path, caplog, notices)
@@ -81,7 +73,6 @@ def test_a_notice_is_followed_in_under_500_ms(hub, tmp_path, caplog, notices):
 
 
 def follow_a_notice(hub, tmp_path, caplog, notices) -> float:
-    """Two builds, the snapshot held after the first, and the notice of the second followed: how long it took."""
     first, _ = two_builds(hub, tmp_path, caplog)
     pid = project_id(hub)
     held_before = asyncio.run(_held(hub.db, pid))
@@ -114,9 +105,9 @@ def test_a_notice_of_a_build_the_snapshot_held_does_not_follow_is_read_whole(hub
     assert stale is not None
     other = kg_graph_rows.change_note("sha256:" + "0" * 64, stale.content_hash, {"kg_nodes": list(stale.nodes)})
     reasoned = (
-        (other, kg_snapshots.OTHER_BASE),  # another base
-        (changes[: len(changes) // 2], kg_snapshots.UNREADABLE),  # one cut short
-        (None, kg_snapshots.NO_NOTE),  # none
+        (other, kg_snapshots.OTHER_BASE),
+        (changes[: len(changes) // 2], kg_snapshots.UNREADABLE),
+        (None, kg_snapshots.NO_NOTE),
     )
     for named, why in reasoned:
         notice = {"project_id": pid, "branch_id": MAIN, "build_id": second["id"], "changes": named}
@@ -160,8 +151,6 @@ async def _held(db, pid: int) -> kg_snapshots.Held:
 
 
 async def _follow_from(db, pid: int, held: kg_snapshots.Held, notice: dict):
-    """(the snapshot a coordinator holding ``held`` holds after ``notice``, the one a full read gives, how long the
-    notice took)."""
     engine = make_engine(db)
     coordinator = kg_snapshots.SnapshotCoordinator(engine)
     try:
@@ -177,13 +166,10 @@ async def _follow_from(db, pid: int, held: kg_snapshots.Held, notice: dict):
 
 
 def reasons(caplog) -> list[str]:
-    """The reason of each read of every row the coordinator logged."""
     return [r.reason for r in caplog.records if r.getMessage() == "kg snapshot read whole"]
 
 
 class Listener:
-    """A listener that delivers nothing on its own: the test calls ``notified``."""
-
     def on(self, channel, handler) -> None:
         pass
 
@@ -220,9 +206,9 @@ def test_a_long_note_goes_out_in_parts_that_join_in_any_order(monkeypatch):
     monkeypatch.setattr(coordinator, "_load", load)
     for payload in reversed(sent[1:]):
         coordinator.notified(payload)
-    assert loads == []  # one part still to come
+    assert loads == []
     stale = {**notes[0], "build_id": 11, "parts": 2}
-    coordinator.notified(json.dumps(stale))  # a part of an earlier build's note does not join this one
+    coordinator.notified(json.dumps(stale))
     assert loads == []
     for payload in sent:
         coordinator.notified(payload)
@@ -241,8 +227,6 @@ def test_a_note_past_the_parts_names_why_the_rows_are_read_whole(monkeypatch):
 
 
 def test_vectors_embedded_again_are_named_and_only_vectors_of_another_kind_are_read_whole():
-    """A build of a graph with vectors embeds the rows whose text changed: on the hub every build of evo-agents
-    (semantic_mode index) did, and each was read whole for minutes ("vectors changed"). The rows are named now."""
     keys = {"kg_nodes": ["a"], "kg_embeddings": ["a", "b"]}
     changes = kg_graph_rows.change_note("sha256:a", "sha256:b", keys)
     assert changes is not None and kg_graph_delta.note_of(changes).vectors == ("a", "b")
@@ -255,7 +239,7 @@ def test_vectors_embedded_again_are_named_and_only_vectors_of_another_kind_are_r
     assert kg_graph_rows.vectors_moved(None, bge)
     assert kg_graph_rows.change_note("sha256:a", "sha256:b", keys, moved=True) is None
     old = kg_graph_delta.note_of(kg_graph_rows.change_note("sha256:a", "sha256:b", {"kg_nodes": ["a"]}))
-    assert old.vectors == ()  # nothing embedded: the vectors held stay as they are
+    assert old.vectors == ()
 
 
 DIM = 4
@@ -267,8 +251,6 @@ def vector(*values: float) -> bytes:
 
 
 def with_vectors(rows, vectors: dict[str, tuple], digest: str, content_hash: str):
-    """``rows`` holding ``vectors`` (key: (node id, kind, audience, bytes)), by key, as a build of a graph with
-    vectors gives them."""
     found = tuple((key, *vectors[key]) for key in sorted(vectors))
     return dataclasses.replace(rows, vectors=found, vector_info={**BGE, "digest": digest}, content_hash=content_hash)
 
@@ -284,8 +266,6 @@ async def _write(db, pid: int, build_id: int, rows) -> None:
 
 @pytest.mark.parametrize("searched", [False, True], ids=["rows", "matrix"])
 def test_a_build_that_embedded_rows_again_is_applied_with_its_vectors(hub, tmp_path, caplog, notices, searched):
-    """The vectors a build embedded, changed and deleted are applied to the snapshot held, which is then the one a
-    read of every row makes, vectors and all; also once a search by meaning made the held snapshot's matrix."""
     first, _ = two_builds(hub, tmp_path, caplog)
     pid = project_id(hub)
     rows = read_back(hub.db, pid)
@@ -302,9 +282,9 @@ def test_a_build_that_embedded_rows_again_is_applied_with_its_vectors(hub, tmp_p
         held.snapshot.vectors.nearest([1, 0, 0, 0], 2, (), lambda a: True)
         assert held.snapshot.vectors.rows == ()
     after = dict(before)
-    after[ids[0]] = (ids[0], "Document", None, vector(0, 0, 0, 1))  # embedded again
-    del after[f"{ids[1]}#p1"]  # gone
-    after[ids[2]] = (ids[2], "Document", "team", vector(1, 1, 0, 0))  # new
+    after[ids[0]] = (ids[0], "Document", None, vector(0, 0, 0, 1))
+    del after[f"{ids[1]}#p1"]
+    after[ids[2]] = (ids[2], "Document", "team", vector(1, 1, 0, 0))
     notices.clear()
     asyncio.run(_write(hub.db, pid, first["id"], with_vectors(rows, after, "2", "sha256:" + "2" * 64)))
     (changes,) = notices
@@ -358,8 +338,6 @@ def test_vectors_of_another_model_are_read_whole_with_the_reason(hub, tmp_path, 
 
 
 def test_the_coordinator_reports_each_load_its_path_reason_and_first_serving(hub, tmp_path, caplog, notices):
-    """What a reader of the project reads in kg_status's structured content (``SnapshotCoordinator.report``): the
-    hub's logs are on its host, out of a worker's reach."""
     first, _ = two_builds(hub, tmp_path, caplog)
     pid = project_id(hub)
     held = asyncio.run(_held(hub.db, pid))
@@ -393,20 +371,18 @@ def test_the_coordinator_reports_each_load_its_path_reason_and_first_serving(hub
     assert load["path"] == "delta" and load["reason"] is None and load["read_s"] is not None
     assert load["apply_s"] is not None and load["first_served_at"] is None
     assert load["finished_at"] is not None and load["held_after_s"] is not None
-    assert load["began_at"] <= load["held_at"] and 0 <= load["s"] < 600  # the wall's clock, not the loop's
+    assert load["began_at"] <= load["held_at"] and 0 <= load["s"] < 600
     assert before["notices"][0]["outcome"] == "load started" and before["notices"][0]["note_bytes"] == len(changes)
-    again, delta = report["loads"]  # the newest first
+    again, delta = report["loads"]
     assert delta["first_served_at"] is not None and delta["first_served_after_s"] is not None
-    assert again["path"] == "unchanged"  # the head holds the graph held: nothing is read
+    assert again["path"] == "unchanged"
     assert again["reason"] == "notice: note too large: 1 bytes"
-    assert again["first_served_at"] is None  # its build was served already: a build is first served once
+    assert again["first_served_at"] is None
     assert report["notices"][0]["reload"] == "note too large: 1 bytes"
     assert report["held_build_id"] == second["id"] and isinstance(report["resident_mb"], int)
 
 
 def test_a_read_that_found_the_build_before_its_notice_waits_for_it_and_applies_it(hub, tmp_path, caplog, notices):
-    """A reader sees a build's head at its commit, as the listener sees its notice: the load it starts waits for the
-    notice and applies its changes, where it read every row before."""
     two_builds(hub, tmp_path, caplog)
     pid = project_id(hub)
     held_before = asyncio.run(_held(hub.db, pid))
@@ -421,7 +397,7 @@ def test_a_read_that_found_the_build_before_its_notice_waits_for_it_and_applies_
         try:
             coordinator._keep(pid, held_before)
             reader = asyncio.create_task(coordinator.current(pid, second["id"]))
-            await asyncio.sleep(0.2)  # the reader's load waits for the notice
+            await asyncio.sleep(0.2)
             assert pid in coordinator._awaiting
             coordinator.notified(json.dumps(notice))
             got = await reader
@@ -465,8 +441,6 @@ def test_a_read_whose_notice_never_comes_reads_every_row_after_notice_wait(hub, 
 
 
 def test_a_reconnection_with_the_head_unchanged_reads_no_row_and_a_reason_is_logged(hub, tmp_path, caplog):
-    """After the listener reconnected, a snapshot of the head's build is kept as it is; a notice naming why it names
-    no changes is read whole with that reason."""
     first, _ = two_builds(hub, tmp_path, caplog)
     pid = project_id(hub)
     held = asyncio.run(_held(hub.db, pid))

@@ -1,10 +1,3 @@
-"""The client side of knowledge graphs on the hub, without Postgres: the knowledge config a push sends and the checks
-the hub runs on it, run logs read and labelled as the hub reads them, how ``kg serve`` and ``kg query`` choose their
-backend, the push's handling of a hub that refuses or does not answer, the batches and timeouts of its blob
-commits, and ``kg sync --push`` on a machine that is not signed in.
-
-Machines are tmp directories with the fake connector of ``tests.kg.fakes``; HOME and EVO_KG_HOME point into tmp."""
-
 from __future__ import annotations
 
 import gzip
@@ -83,9 +76,6 @@ def cleared_by(level: int):
     return lambda label: label.below(Label(level, 0, "U", frozenset({"alpha"})))
 
 
-# The config
-
-
 def test_the_config_keeps_what_the_build_reads_and_nothing_else(machine):
     project, _, _ = machine
     config = knowledge_config(project)
@@ -160,9 +150,6 @@ def test_a_git_source_sends_the_names_of_its_repo_and_ref_and_keeps_its_fetch(tm
     ]
 
 
-# Run logs
-
-
 def test_a_run_log_is_read_whole_with_its_blobs_and_labels(machine, tmp_path):
     project, sync, _ = machine
     log = sync("docs", item("guide"), item("pay", label={"level": "customer"}))
@@ -172,7 +159,7 @@ def test_a_run_log_is_read_whole_with_its_blobs_and_labels(machine, tmp_path):
 
     cleared = read_run_log(log, "alpha", run_id, policy, cleared_by(2))
     assert cleared.items == 2 and cleared.refused_count == 0 and refusal(cleared, policy, "hub") is None
-    assert len(cleared.blobs) == 2 and all(len(b) == 64 for b in cleared.blobs)  # a body each, fragments alike
+    assert len(cleared.blobs) == 2 and all(len(b) == 64 for b in cleared.blobs)
 
     refused = read_run_log(log, "alpha", run_id, policy, cleared_by(1))
     assert refused.refused_count == 1 and refused.refused[0][0] == "docs:doc:pay"
@@ -197,9 +184,6 @@ def test_a_run_log_is_read_whole_with_its_blobs_and_labels(machine, tmp_path):
         headless.write_bytes(gzip.compress(b"\n".join(lines[1:])))
         read_run_log(headless, "alpha", run_id, policy, cleared_by(3))
     assert run_id_of(tmp_path / "notes.jsonl.gz") is None and run_id_of(log.with_suffix("")) is None
-
-
-# Pushing
 
 
 class RefusingHub:
@@ -240,8 +224,6 @@ def test_a_hub_that_may_come_back_is_tried_again_and_one_that_refuses_is_not(mac
 
 
 class OlderHub:
-    """A hub from before a source's repo and ref travelled: it refuses them as it refuses a source's config."""
-
     url = "https://hub.test"
 
     def __init__(self):
@@ -284,15 +266,14 @@ def test_blobs_go_in_batches_bounded_by_count_and_bytes():
     assert [len(batch) for batch in batches(many)] == [100, 100, 50]
     assert [digest for batch in batches(many) for digest in batch] == list(many)
     big = {"a": 200 * mib, "b": 100 * mib, "c": 300 * mib, "d": 1}
-    assert list(batches(big)) == [["a"], ["b"], ["c"], ["d"]]  # a blob over COMMIT_BYTES goes alone
+    assert list(batches(big)) == [["a"], ["b"], ["c"], ["d"]]
     assert list(batches({})) == []
 
 
 def test_a_commit_waits_longer_the_more_it_carries():
-    # a 0.2.0 hub on R2 took 0.088 s per upload: a full batch must be answered with room to spare
     assert commit_timeout(kg_push.COMMIT_BATCH, 0) > 5 * kg_push.COMMIT_BATCH * 0.088
     assert commit_timeout(1, 0) == pytest.approx(30.5)
-    assert commit_timeout(1, 64 * 1024 * 1024) == pytest.approx(38.5)  # the hub reads it back at least at 8 MiB/s
+    assert commit_timeout(1, 64 * 1024 * 1024) == pytest.approx(38.5)
     assert log_timeout(0) == 30.0 and log_timeout(256 * 1024 * 1024) == pytest.approx(30.0 + 256)
 
 
@@ -304,12 +285,7 @@ def test_kg_sync_without_signing_in_fails_before_reading(machine, capsys):
     assert code == 1 and "error: the hub: not signed in to a hub" in err and "docs" not in out
 
 
-# Forgetting a source
-
-
 class ForgettingHub:
-    """Answers DELETE /v1/kg/alpha/sources/{source} as the hub does, from ``answers`` by source."""
-
     url = "https://hub.test"
 
     def __init__(self, answers: dict):
@@ -365,9 +341,6 @@ def test_forget_source_takes_each_source_off_once_and_asks_first_at_a_terminal(m
     assert hub.calls == [] and "Nothing changed." in capsys.readouterr().out
 
 
-# Choosing the backend
-
-
 def sign_in(home: Path, url: str) -> None:
     directory = home / ".evo" / "hub"
     directory.mkdir(parents=True)
@@ -380,7 +353,7 @@ def test_auto_and_hub_both_ask_the_hub_and_never_a_graph_left_on_this_machine(ma
 
     project, sync, home = machine
     sync("docs", item("left"))
-    old_graph_file(project.root / "graph.sqlite", [("left", "left")], [])  # left from before the hub built graphs
+    old_graph_file(project.root / "graph.sqlite", [("left", "left")], [])
     for backend in ("auto", "hub"):
         refused = open_session(backend, str(project.harness.root), "hub")
         text = refused.call("kg_status", {})["content"][0]["text"]
@@ -388,12 +361,12 @@ def test_auto_and_hub_both_ask_the_hub_and_never_a_graph_left_on_this_machine(ma
 
     dead = f"http://127.0.0.1:{pg.free_port()}"
     sign_in(home, dead)
-    for backend in ("auto", "hub"):  # the hub does not answer: the session says so, nothing answers in its place
+    for backend in ("auto", "hub"):
         remote = open_session(backend, str(project.harness.root), "hub")
         assert isinstance(remote, RemoteSession) and remote.project == "alpha"
     answer = remote.call("kg_search", {"query": "x"})
     assert answer["isError"] and dead in answer["content"][0]["text"]
     assert remote.call("kg_reveal", {})["content"][0]["text"] == "error: unknown tool 'kg_reveal'"
-    named = open_session("hub", "beta", "hub")  # a project only the hub knows, by name
+    named = open_session("hub", "beta", "hub")
     assert isinstance(named, RemoteSession) and named.project == "beta"
     assert isinstance(Hub(dead).url, str)

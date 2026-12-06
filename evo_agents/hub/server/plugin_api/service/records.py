@@ -27,7 +27,6 @@ def _fail(exc: RecordError) -> HTTPException:
 
 
 async def direct(conn: AsyncConnection, user: Any, plugin: str, project: str) -> Resolved:
-    """What a member (or a page's bridge, or a run's agent) reaches of ``plugin``'s records with their own grant."""
     access, row = await enabled_for(conn, user, plugin, project)
     if delegation.PERMISSION not in plugin_calls.effective_grant(row):
         raise HTTPException(404, f"plugin {plugin} is not granted {delegation.PERMISSION} in project {project}")
@@ -43,7 +42,6 @@ async def direct(conn: AsyncConnection, user: Any, plugin: str, project: str) ->
 
 
 async def listing(engine: AsyncEngine, door: Door, collection: str, after: str | None, limit: int) -> RecordPage:
-    """At most ``limit`` records of ``collection`` after the key ``after``."""
     async with UnitOfWork(engine) as conn:
         try:
             resolved = await door(conn)
@@ -54,7 +52,6 @@ async def listing(engine: AsyncEngine, door: Door, collection: str, after: str |
 
 
 async def show(engine: AsyncEngine, door: Door, collection: str, key: str) -> RecordOut:
-    """The record ``key`` of ``collection``."""
     async with UnitOfWork(engine) as conn:
         try:
             resolved = await door(conn)
@@ -64,7 +61,6 @@ async def show(engine: AsyncEngine, door: Door, collection: str, key: str) -> Re
 
 
 async def write(engine: AsyncEngine, door: Door, collection: str, key: str, given: RecordIn) -> tuple[RecordOut, bool]:
-    """(the record ``key`` of ``collection`` as written, whether it is new)."""
     async with UnitOfWork(engine) as conn:
         try:
             resolved = await door(conn)
@@ -85,7 +81,6 @@ async def write(engine: AsyncEngine, door: Door, collection: str, key: str, give
 
 
 async def erase(engine: AsyncEngine, door: Door, collection: str, key: str, revision: int | None) -> None:
-    """Delete the record ``key`` of ``collection``, only at ``revision`` when given."""
     async with UnitOfWork(engine) as conn:
         try:
             resolved = await door(conn)

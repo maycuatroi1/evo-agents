@@ -1,10 +1,3 @@
-"""Source 6 and the lease's principal (plan autonomy-levels, steps 1, 2 and 8, after plan credential-sharing): the level
-a credential share carries (credential_shares.level) holds a run leased under it, the lowest of them when there are
-several, and only ever lowers its autonomy; each lease records the run's principal (runs.principal_id) in
-credential_leases.principal_id, not the member who dispatched it.
-
-The first test needs nothing; the others need the hub and skip without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import pytest
@@ -60,8 +53,6 @@ def snapshot(db, run_id: int) -> dict:
 def test_autonomy_level_share_a_share_with_a_level_holds_the_run_it_lends_from_that_lease_on(
     client, hub, hub_db, shared
 ):
-    # the token shared is no model's (a run's model account is its agent's account pool's): labelled test, it is
-    # still lent at A2, whose K7 lends the secrets of a test environment
     set_share(hub_db, shared["share"], level="A2")
     s = tables.secrets
     sql(hub_db, update(s).where(s.c.name == "team-key").values(environment="test"))

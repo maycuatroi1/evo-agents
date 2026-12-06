@@ -1,34 +1,4 @@
-"""Run a plan in an agent system: POST /v1/projects/{p}/plans/{plan_id}/system-dispatch (writer), body
-``{"system": slug}``, hands the plan to the system's entry agent as the caller would by hand.
-
-The hub writes the caller's own message in their direct chat with the entry agent (``chats.service.direct.direct_chat``, made
-when there is none): it names the plan, its revision, its page on the web and its pending steps, and says how to run it.
-Read the plan with plan_show; take the pending steps in the order their depends_on allows; hand each step to the
-system's agents along its interacts edges with a brief (goal, repo, criteria, verify, done when), marking it in_progress
-as it goes out, so the plan's page shows it moving; mark a step done with its evidence once its verify passes, and one
-that comes back unfinished pending again; ask the person about any decision it may not take; and report which steps are
-done and which are left. The message goes through ``chats.service.messages.deliver_message`` as a typed one does, so it wakes the entry
-agent and ``system_traces.join`` opens a trace at the system's revision now; the names the text mentions are not read as
-mentions (``skip``), so the message hands work to the entry agent alone and opens no group. The trace then takes the
-plan's id and revision (system_traces.plan_id and plan_revision, 0237), and the dispatch is audited once
-(run.dispatch_system), naming the plan, the run, the system and the trace.
-
-Refused with 403 without the writer role on the project (``dispatch.check_dispatcher``), 404 for a plan the caller
-cannot read, 422 for a system the project lacks, and 409 for: a plan the Curator made (the night shift alone runs
-it), a system with no entry agent, a plan with an active plan run or step run, a plan a trace runs whose runs have
-not all ended, a plan with no pending step, and a message the entry agent took no run for, or whose run opened no
-trace of the system (its refusal named). A refusal writes nothing: the message, the chat it would open and the run
-roll back with it.
-
-Every dispatch of a plan takes the plan's dispatch lock (``views.lock_plan``) before it reads the plan's activity, as
-a plan run and a step run do, so two dispatches at once, or a dispatch and a plan run, give one trace or one run.
-While a trace of the plan has a run queued, running, waiting or parked, a plan run and a step run of the plan get 409
-naming the trace and its system, and ready-steps shows the trace (``views.plan_trace``); once every run of the trace
-has ended, the plan is free again.
-
-A chat run of the trace marks steps as any agent run does: with the MCP tool plan_step, which writes under the role of
-the run's owner (``plans.patch``), the dispatcher here, a writer.
-"""
+"""Running a plan in an agent system: the plan handed to the system's entry agent."""
 
 from __future__ import annotations
 

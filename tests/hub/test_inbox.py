@@ -1,5 +1,3 @@
-"""``evo-agents hub inbox``: what waits on a person across hubs, read with no hub but a fake one (``evo_agents.hub.inbox``)."""
-
 from __future__ import annotations
 
 import json
@@ -58,8 +56,6 @@ ANA_NORTH = inbox.Login("https://north.example", "ana", "t", "~/.evo/hub-north")
 
 
 class FakeHub:
-    """Answers GETs from a dict of path to body; a missing path is a 404."""
-
     def __init__(self, answers: dict):
         self.answers = answers
         self.calls: list[str] = []
@@ -112,11 +108,11 @@ def test_run_items_keep_what_needs_a_person():
         run(2, "running", last_activity_at=ago(45), worker="w1"),
         run(3, "running", last_activity_at=ago(5)),
         run(4, "failed", failure_cause="credentials", error="git cannot read", finished_at=ago(60)),
-        run(5, "failed", failure_cause="timeout", finished_at=ago(60 * 100)),  # ended before --since
+        run(5, "failed", failure_cause="timeout", finished_at=ago(60 * 100)),
         run(6, "lost", plan_id="northwind-sync", finished_at=ago(60)),
-        run(8, "queued", plan_id="northwind-sync"),  # the plan runs again
-        run(9, "waiting", waiting_since=ago(20)),  # on decision 50, which is its item
-        run(10, "running", kind="local", last_activity_at=ago(500)),  # a person's own session
+        run(8, "queued", plan_id="northwind-sync"),
+        run(9, "waiting", waiting_since=ago(20)),
+        run(10, "running", kind="local", last_activity_at=ago(500)),
         run(11, "parked", parked_at=ago(15)),
     ]
     items = inbox.run_items(runs, {9}, ANA, NOW, stale=30, since=72)
@@ -132,7 +128,7 @@ def test_a_rerun_or_resume_hides_the_failed_run():
     failed = run(4, "failed", finished_at=ago(10))
     assert inbox.ran_again(failed, [failed, run(12, "done", parent_run_id=4)])
     assert inbox.ran_again(failed, [failed, run(12, "running", resume_of_run_id=4)])
-    assert not inbox.ran_again(failed, [failed, run(3, "done", parent_run_id=4)])  # older
+    assert not inbox.ran_again(failed, [failed, run(3, "done", parent_run_id=4)])
     step = run(4, "failed", plan_id="p", step_key="2")
     assert not inbox.ran_again(step, [step, run(12, "done", plan_id="p", step_key="5")])
     assert inbox.ran_again(step, [step, run(12, "done", plan_id="p", step_key="2")])
@@ -154,7 +150,7 @@ def test_a_failed_run_whose_step_is_closed_is_hidden():
     runs = [done_step, descoped_step, open_step, open_plan, closed_plan, unknown_plan, chat]
     items = inbox.run_items(runs, set(), ANA, NOW, stale=30, since=72, steps=steps)
     assert sorted(item["id"] for item in items) == [6, 7, 9, 10]
-    assert not inbox.step_closed(open_plan, {"northwind-open": {}})  # a plan with no step is not closed
+    assert not inbox.step_closed(open_plan, {"northwind-open": {}})
 
 
 def test_gather_one_reads_a_worker_runs_last_event_and_closed_steps(monkeypatch):
@@ -168,9 +164,9 @@ def test_gather_one_reads_a_worker_runs_last_event_and_closed_steps(monkeypatch)
         "/v1/projects/lumen/decisions": {"decisions": []},
         "/v1/projects/lumen/runs": {
             "runs": [
-                run(2, "running", started_at=ago(400), last_seq=41),  # a worker's run, busy 5 min ago
-                run(3, "running", started_at=ago(400), last_seq=0),  # no event at all: stale since it started
-                run(12, "running", started_at=ago(10), last_seq=8),  # too young to read
+                run(2, "running", started_at=ago(400), last_seq=41),
+                run(3, "running", started_at=ago(400), last_seq=0),
+                run(12, "running", started_at=ago(10), last_seq=8),
                 run(4, "failed", kind="step", plan_id="northwind-sync", step_key="1", finished_at=ago(60)),
                 run(5, "failed", kind="step", plan_id="northwind-sync", step_key="2", finished_at=ago(60)),
             ]
@@ -190,8 +186,6 @@ def test_gather_one_reads_a_worker_runs_last_event_and_closed_steps(monkeypatch)
 
 
 def test_quiet_run_reads_last_event_at(monkeypatch):
-    """A hub that answers runs.last_event_at gives the inbox the time of a run's last event: no request of its events,
-    and a run quiet for QUIET_MINUTES is stale while one that wrote lately, or a run that wrote none, reads as before."""
     assert inbox.STALE_MINUTES == QUIET_MINUTES
     answers = {
         "/v1/projects": [{"name": "lumen", "role": "writer"}],
@@ -201,7 +195,7 @@ def test_quiet_run_reads_last_event_at(monkeypatch):
             "runs": [
                 run(2, "running", started_at=ago(400), last_seq=41, last_event_at=ago(5)),
                 run(3, "verifying", started_at=ago(400), last_seq=41, last_event_at=ago(QUIET_MINUTES + 4)),
-                run(4, "running", started_at=ago(90), last_seq=0, last_event_at=None),  # none yet: since it started
+                run(4, "running", started_at=ago(90), last_seq=0, last_event_at=None),
             ]
         },
     }
@@ -269,7 +263,7 @@ def test_gather_one_reads_every_project_and_orders_mine_first(monkeypatch):
     got = inbox.gather_one(ANA, now=NOW)
     assert got.error is None
     assert [(item["kind"], item["id"]) for item in got.items] == [("decision", 50), ("review", 1), ("decision", 51)]
-    assert not any("northwind" in call for call in hub.calls)  # no role, not read
+    assert not any("northwind" in call for call in hub.calls)
     with_waits = inbox.gather_one(ANA, now=NOW, waits=True)
     assert 52 in [item["id"] for item in with_waits.items]
 
@@ -324,7 +318,7 @@ def test_detail_finds_a_decision_in_another_project(monkeypatch):
     assert found["run"]["last_activity_at"] == ago(3)
     assert found["next"] == ["evo-agents hub decision answer 40 --project northwind --option us"]
     assert found["diagnosis"].startswith("waiting on decision #40 (scope)")
-    assert hub.calls[1].startswith("/v1/projects/lumen/decisions/40")  # the harness's project first
+    assert hub.calls[1].startswith("/v1/projects/lumen/decisions/40")
     lines = inbox_command.show_lines(found)
     assert "Leases: LUMEN_KEY" in lines and lines[-1].startswith("-> evo-agents hub decision answer 40")
     assert inbox.detail(inbox.Ref("decision", 41), [ANA]) is None
@@ -349,7 +343,7 @@ def test_detail_of_a_queued_run_says_why_no_worker_takes_it(monkeypatch):
         "/v1/projects/lumen/runs/80/rerun-candidates": {"state": "queued", "workers": [], "diagnosis": nobody},
         "/v1/projects/lumen/runs/81": run(81, "queued", queued_at=ago(2)),
         "/v1/projects/lumen/runs/81/rerun-candidates": {"state": "queued", "workers": [], "diagnosis": None},
-        "/v1/projects/lumen/runs/82": run(82, "queued", queued_at=ago(3)),  # a hub that lists no candidates of it
+        "/v1/projects/lumen/runs/82": run(82, "queued", queued_at=ago(3)),
     }
     hub = FakeHub(answers)
     monkeypatch.setattr(inbox.Login, "hub", lambda self: hub)

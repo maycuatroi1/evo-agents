@@ -1,10 +1,4 @@
-"""The catalog of model providers (``evo_agents.hub.model.catalog``).
-
-- GET /v1/model-catalog, for anyone signed in: the version, commit and licence of OmniRoute the catalog was generated
-  from, the groups in the order the page shows them, and every provider, optionally only those of one ``group``. The
-  web loads it when the page that adds an account opens, not with its bundle: it is the same for every member, so the
-  answer carries an ETag and may be kept by the browser for an hour.
-"""
+"""The routes of the hub's catalog of models."""
 
 from __future__ import annotations
 

@@ -1,29 +1,4 @@
-"""The senders of the hub's apps: APNs to iPhones and iPads, FCM to Android phones.
-``notifications.service.channels.CHANNELS`` names them for the kinds apns and fcm of push_devices, as it names
-WebPushChannel for webpush (``senders``), so a delivery to such a device goes through the outbox with the same grant
-check, backoff and RetryAfter, and carries what a Web Push carries (``push_payload``, whose redaction is the same), in
-the form of its service.
-
-ApnsChannel posts to the APNs provider API over HTTP/2, the only protocol it takes: POST /3/device/<token> on
-api.push.apple.com, or on api.sandbox.push.apple.com for a device whose environment is sandbox, with the device's topic,
-push type alert, priority 10, an expiration TTL_SECONDS ahead and the notification's tag as its collapse id. It signs
-in with a provider token, a JWT signed with ES256 by the hub's APNs key (EVO_HUB_APNS_*) naming the key and the team,
-made once each PROVIDER_TOKEN_SECONDS: APNs refuses a token older than an hour and a new one more often than every
-20 minutes. APNs answering 410, BadDeviceToken or Unregistered says the device's token is gone, which removes that
-device alone; 429 waits; ExpiredProviderToken drops the token, to try again later with a new one; another 4xx fails
-the delivery and keeps the device; anything else is tried again with the outbox's backoff.
-
-FcmChannel posts to the FCM HTTP v1 API, POST /v1/projects/<project>/messages:send, with an OAuth access token of the
-hub's service account (EVO_HUB_FCM_SERVICE_ACCOUNT): a JWT signed with RS256 by the account's key, exchanged at Google's
-token endpoint for the firebase.messaging scope and kept until TOKEN_MARGIN_SECONDS before it expires. FCM's error
-code UNREGISTERED says the device's token is gone, which removes that device alone; 401 drops the access token, to try
-again later with a new one; 429 waits; another 4xx fails the delivery and keeps the device; anything else is tried
-again.
-
-Each class keeps its tokens for the process (``Tokens``), each registered as a secret while it is kept, so no log line
-carries one. Tests hand in the hosts (``ApnsChannel.origins``) or the HTTP transport (``FcmChannel.transport``): no
-test calls Apple or Google.
-"""
+"""Native push: APNs for iOS and FCM for Android."""
 
 from __future__ import annotations
 
@@ -53,24 +28,21 @@ from evo_agents.hub.server.push.service.senders import (
 from evo_agents.hub.server.push.webpush import b64url
 from evo_agents.hub.tables.areas.push import APNS, APNS_ENVIRONMENTS, FCM
 
-PROVIDER_TOKEN_SECONDS = 50 * 60  # how long the hub signs in to APNs with one provider token: 20 to 60 minutes
+PROVIDER_TOKEN_SECONDS = 50 * 60  # APNs takes a provider token for 20 to 60 minutes
 APNS_ORIGINS = {"production": "https://api.push.apple.com", "sandbox": "https://api.sandbox.push.apple.com"}
-APNS_GONE = ("BadDeviceToken", "Unregistered")  # the reasons that say a device's token no longer reaches it
-APNS_MAX_BYTES = 4096  # the most an alert's JSON may take
-APNS_COLLAPSE_BYTES = 64  # of apns-collapse-id
+APNS_GONE = ("BadDeviceToken", "Unregistered")
+APNS_MAX_BYTES = 4096
+APNS_COLLAPSE_BYTES = 64
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 FCM_URL = "https://fcm.googleapis.com"
 FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
-JWT_BEARER = "urn:ietf:params:oauth:grant-type:jwt-bearer"  # the grant of a signed assertion (RFC 7523)
+JWT_BEARER = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 ASSERTION_SECONDS = 3600  # the most Google takes
-TOKEN_MARGIN_SECONDS = 300  # an access token is dropped this long before it expires
-FCM_GONE = "UNREGISTERED"  # the error code that says a device's token no longer reaches it
+TOKEN_MARGIN_SECONDS = 300
+FCM_GONE = "UNREGISTERED"
 
 
 class Tokens:
-    """The bearer tokens of a sender, one per key it signs with, each kept until its time is up and registered as a
-    secret while it is kept."""
-
     def __init__(self):
         self._kept: dict[str, tuple[float, str]] = {}
 
@@ -94,7 +66,6 @@ class Tokens:
 
 
 def _key_of(*parts: str) -> str:
-    """Which key a token is of: a digest of what signs it, so a new key never reuses an old key's token."""
     return hashlib.sha256("\x00".join(parts).encode()).hexdigest()
 
 
@@ -110,8 +81,6 @@ def _private_key(pem: str, variable: str):
 
 
 def provider_token(private_key: str, key_id: str, team_id: str, now: float) -> str:
-    """An APNs provider token: a JWT naming the key ``key_id`` and the team ``team_id``, issued at ``now``, signed with
-    ES256 by ``private_key`` (the .p8 of that key)."""
     key = _private_key(private_key, APNS_VARIABLES[2])
     if not isinstance(key, ec.EllipticCurvePrivateKey) or key.curve.name != "secp256r1":
         raise Undeliverable(f"the key in {APNS_VARIABLES[2]} is not a P-256 key")
@@ -121,8 +90,6 @@ def provider_token(private_key: str, key_id: str, team_id: str, now: float) -> s
 
 
 def google_assertion(client_email: str, private_key: str, now: float) -> str:
-    """The JWT a service account trades for an access token of FCM_SCOPE at GOOGLE_TOKEN_URL (RFC 7523), signed with
-    RS256 by its key."""
     key = _private_key(private_key, FCM_VARIABLE)
     if not isinstance(key, rsa.RSAPrivateKey):
         raise Undeliverable(f"the private key in {FCM_VARIABLE} is not an RSA key")
@@ -151,7 +118,6 @@ def _clip(text) -> str:
 
 
 def apns_body(payload: dict) -> bytes:
-    """The JSON APNs takes for ``payload`` (``push_payload``): its title and body as the alert, the rest beside it."""
     aps: dict = {"alert": {key: payload[key] for key in ("title", "body") if payload.get(key)}, "sound": "default"}
     if payload.get("project"):
         aps["thread-id"] = payload["project"]
@@ -160,10 +126,8 @@ def apns_body(payload: dict) -> bytes:
 
 
 class ApnsChannel(PushSender):
-    """APNs to an app's device token, over HTTP/2 (the module)."""
-
     kind = APNS
-    origins: ClassVar[dict[str, str]] = APNS_ORIGINS  # tests point both environments at a fake APNs
+    origins: ClassVar[dict[str, str]] = APNS_ORIGINS
     tokens: ClassVar[Tokens] = Tokens()
 
     @classmethod
@@ -206,7 +170,7 @@ class ApnsChannel(PushSender):
             "apns-expiration": str(int(now) + TTL_SECONDS),
             "apns-collapse-id": payload.get("tag", "").encode()[:APNS_COLLAPSE_BYTES].decode(errors="ignore"),
         }
-        # http1=False: HTTP/2 alone, through ALPN over TLS (and with prior knowledge over the plain http of a test)
+        # APNs speaks HTTP/2 only.
         async with httpx.AsyncClient(http1=False, http2=True, timeout=HTTP_TIMEOUT_SECONDS) as http:
             answer = await http.post(
                 f"{self.origins[environment]}/3/device/{token.lower()}", content=body, headers=headers
@@ -214,7 +178,6 @@ class ApnsChannel(PushSender):
         return self._outcome(answer, key)
 
     def _outcome(self, answer: httpx.Response, key: str) -> str | None:
-        """The apns-id of a push APNs took, or the exception its refusal is."""
         status = answer.status_code
         if 200 <= status < 300:
             return answer.headers.get("apns-id")
@@ -234,9 +197,6 @@ class ApnsChannel(PushSender):
 
 
 def fcm_message(payload: dict, token: str) -> dict:
-    """The message FCM's HTTP v1 API takes for ``payload`` (``push_payload``) to the device ``token``: its title and
-    body as the notification, the rest as data (strings), high priority, kept TTL_SECONDS, replacing a notification
-    of the same tag."""
     notification = {key: payload[key] for key in ("title", "body") if payload.get(key)}
     data = {key: str(payload[key]) for key in ("url", "tag", "kind", "project") if payload.get(key) is not None}
     android = {"priority": "HIGH", "ttl": f"{TTL_SECONDS}s", "notification": {"tag": payload.get("tag", "")}}
@@ -244,10 +204,8 @@ def fcm_message(payload: dict, token: str) -> dict:
 
 
 class FcmChannel(PushSender):
-    """Firebase Cloud Messaging to an app's registration token, through the HTTP v1 API (the module)."""
-
     kind = FCM
-    transport: ClassVar[httpx.AsyncBaseTransport | None] = None  # tests hand Google's fake endpoints in here
+    transport: ClassVar[httpx.AsyncBaseTransport | None] = None
     tokens: ClassVar[Tokens] = Tokens()
 
     @classmethod
@@ -258,7 +216,6 @@ class FcmChannel(PushSender):
         return _key_of(self.config.fcm_client_email, self.config.fcm_private_key)
 
     async def _access_token(self, http: httpx.AsyncClient, key: str, now: float) -> str:
-        """The service account's access token, from Google's token endpoint when none is kept."""
         token = self.tokens.get(key, now)
         if token is not None:
             return token
@@ -296,7 +253,6 @@ class FcmChannel(PushSender):
         return self._outcome(answer, key)
 
     def _outcome(self, answer: httpx.Response, key: str) -> str | None:
-        """The name FCM gave a message it took, or the exception its refusal is."""
         status = answer.status_code
         found = _json(answer)
         if 200 <= status < 300:

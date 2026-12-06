@@ -1,12 +1,4 @@
-"""What the hub reads of GitLab and the errors its client raises (``evo_agents.hub.server.forge.client.gitlab``).
-
-``project_of`` names where GitLab serves a repo's project: its REST API v4 at ``https://<host>[:port]/api/v4`` of the
-origin's host, and the project's path. ``Fields`` reads one object of GitLab's JSON, a required field missing or of
-another type being ``GitLabUnavailable``; each dataclass reads itself from it. GitLab not answering, answering 5xx or
-429, redirecting, or answering JSON the hub cannot use is ``GitLabUnavailable``; any other 4xx is ``GitLabRefused``
-with its status. Merging raises ``ShaMismatch`` (409) or ``NotMergeable`` (405, 406, 422), and a revert GitLab cannot
-make ``RevertRefused``. Their messages are safe to show and to log.
-"""
+"""What the hub reads of GitLab and the errors its client raises."""
 
 from __future__ import annotations
 
@@ -19,14 +11,10 @@ API_PATH = "/api/v4"
 
 
 class GitLabUnavailable(Exception):
-    """GitLab did not answer in time, failed, rate limited, redirected, or answered in a way the hub cannot use."""
+    pass
 
 
 class GitLabRefused(Exception):
-    """GitLab turned a call down with a 4xx: the token lacks a right, the object is not there, or its state forbids
-    the call. ``status`` is GitLab's answer and ``code`` its error_code when it gave a short one; the message is safe
-    to show."""
-
     def __init__(self, message: str, status: int, code: str | None = None):
         super().__init__(message)
         self.status = status
@@ -34,27 +22,24 @@ class GitLabRefused(Exception):
 
 
 class ShaMismatch(GitLabRefused):
-    """A merge GitLab refused because the merge request's head is no longer the sha the hub checked (409)."""
+    pass
 
 
 class NotMergeable(GitLabRefused):
-    """A merge GitLab refused because the merge request cannot be merged as it is (405, 406 or 422)."""
+    pass
 
 
 class RevertRefused(GitLabRefused):
-    """A revert GitLab could not make (400); ``code`` is GitLab's error_code, such as ``conflict``, or None."""
+    pass
 
 
 @dataclass(frozen=True)
 class GitLabProject:
-    """Where GitLab serves a repo's project: its API's URL and the project's path in it."""
-
-    api_url: str  # https://host[:port]/api/v4
-    path: str  # group/subgroup/repo
+    api_url: str
+    path: str
 
 
 def project_of(origin: str) -> GitLabProject | None:
-    """The GitLab project of ``origin`` (https or SSH), or None when it names no host and namespaced path."""
     parts = urlsplit(normalize_origin(origin))
     path = parts.path.strip("/")
     if parts.scheme != "https" or not parts.hostname or "/" not in path:
@@ -64,8 +49,6 @@ def project_of(origin: str) -> GitLabProject | None:
 
 
 class Fields:
-    """The fields of one object of GitLab's JSON; a required one missing or of another type is GitLabUnavailable."""
-
     def __init__(self, data, doing: str):
         if not isinstance(data, dict):
             raise GitLabUnavailable(f"GitLab answered without a JSON object while {doing}")
@@ -104,12 +87,10 @@ class Fields:
 
 @dataclass(frozen=True)
 class ProjectSettings:
-    """What gate 0 reads of a GitLab project: how it merges and whether a pipeline must pass first."""
-
     id: int
     path: str
     default_branch: str | None
-    merge_method: str | None  # merge, rebase_merge or ff
+    merge_method: str | None
     only_allow_merge_if_pipeline_succeeds: bool
     allow_merge_on_skipped_pipeline: bool
 
@@ -136,9 +117,6 @@ def _levels(f: Fields, key: str) -> tuple[int, ...]:
 
 @dataclass(frozen=True)
 class ProtectedBranch:
-    """Who may push to and merge into a protected branch, as GitLab's access levels (0 no one, 30 Developers, 40
-    Maintainers)."""
-
     name: str
     push_access_levels: tuple[int, ...]
     merge_access_levels: tuple[int, ...]
@@ -153,8 +131,8 @@ class Pipeline:
     id: int
     sha: str
     ref: str | None
-    status: str  # created, pending, running, success, failed, canceled, skipped, manual, scheduled ...
-    source: str | None  # push, merge_request_event, web, api ...
+    status: str
+    source: str | None
     web_url: str | None
 
     @classmethod
@@ -167,7 +145,7 @@ class Job:
     id: int
     name: str
     stage: str | None
-    status: str  # manual while it waits to be played; success, failed, running ...
+    status: str
     pipeline_id: int | None
     allow_failure: bool
     web_url: str | None
@@ -193,22 +171,22 @@ class MergeRequest:
     project_id: int
     title: str
     description: str
-    state: str  # opened, closed, locked, merged
+    state: str
     draft: bool
     source_branch: str
     target_branch: str
     source_project_id: int | None
     target_project_id: int | None
-    sha: str | None  # the head of its source branch
+    sha: str | None
     merge_commit_sha: str | None
     labels: tuple[str, ...]
-    author: str | None  # the author's username
+    author: str | None
     web_url: str | None
     head_pipeline: Pipeline | None
     detailed_merge_status: str | None
     rebase_in_progress: bool
     merge_error: str | None
-    created_at: str | None = None  # ISO 8601, as GitLab writes it
+    created_at: str | None = None
     merged_at: str | None = None
 
     @classmethod
@@ -242,15 +220,13 @@ class MergeRequest:
 
 @dataclass(frozen=True)
 class FileDiff:
-    """One file a merge request changes, as GET .../merge_requests/:iid/diffs lists it."""
-
     old_path: str
     new_path: str
     diff: str
     new_file: bool
     renamed_file: bool
     deleted_file: bool
-    cut: bool = False  # GitLab left the patch out (too_large or collapsed): what changed cannot be read
+    cut: bool = False
 
     @classmethod
     def read(cls, f: Fields) -> FileDiff:
@@ -270,7 +246,7 @@ class Commit:
     id: str
     title: str
     parent_ids: tuple[str, ...]
-    message: str = ""  # the whole message, the title its first line
+    message: str = ""
 
     @classmethod
     def read(cls, f: Fields) -> Commit:
@@ -279,12 +255,10 @@ class Commit:
 
 @dataclass(frozen=True)
 class LabelEvent:
-    """Who added or removed a label of a merge request, as GET .../resource_label_events lists it."""
-
     user_id: int | None
     username: str | None
     label: str | None
-    action: str  # add, remove
+    action: str
 
     @classmethod
     def read(cls, f: Fields) -> LabelEvent:

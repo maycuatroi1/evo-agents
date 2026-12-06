@@ -40,8 +40,8 @@ OwnerLogin = Annotated[
     Query(pattern=LOGIN_NAME, description="the member who shared the account with the caller; omit for one's own"),
 ]
 REFUSALS: dict[int | str, dict[str, Any]] = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}}
-CHANGE_REFUSALS: dict[int | str, dict[str, Any]] = {**REFUSALS, 409: {"model": ErrorBody}}  # a new name taken
-FAILING = ("error", "unavailable", "expired", "banned", "credits_exhausted")  # testStatus of a connection that fails
+CHANGE_REFUSALS: dict[int | str, dict[str, Any]] = {**REFUSALS, 409: {"model": ErrorBody}}
+FAILING = ("error", "unavailable", "expired", "banned", "credits_exhausted")
 MAX_BUDGET_USD = 1_000_000
 REASON, MAX_REASON = re.compile(r"[^A-Za-z0-9_.:-]+"), 80  # a reason as shown: a code, never the provider's text
 

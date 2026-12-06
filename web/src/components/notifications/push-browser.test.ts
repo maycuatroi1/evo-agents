@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { deviceLabel, isAppleMobile, keyBytes, pushSupport, readMark, sameKey, subscriptionJson, writeMark } from "./push-browser";

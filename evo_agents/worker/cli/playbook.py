@@ -1,19 +1,4 @@
-"""``evo-agents worker playbook add|helpful|harmful|retire``: the deltas of the Curator's playbook of a project
-(``evo_agents.hub.curator.playbook``), which the agent of a review run writes; the playbook is never written anew.
-
-- ``add --text TEXT --evidence SPEC [--evidence SPEC ...] [--lens LENS] [--until-proposal N]``: a new entry, a lesson
-  the playbook lacks, with its evidence (as ``worker finding`` takes it), for one lens or, without ``--lens``, every
-  lens; with ``--until-proposal``, it holds until proposal N lands, and the hub retires it once that change is merged
-  (without it, the hub reads ``until proposal #N`` or ``#N lands`` in the text);
-- ``helpful ID [--evidence SPEC ...] [--note TEXT]`` and ``harmful ID [...]``: one more on the counter of entry ID
-  (``pb-3`` or ``3``) when it helped or misled the run; once each way for a run;
-- ``retire ID --note TEXT``: the entry no longer holds; it stays, out of the prompt.
-
-Each reads the run from EVO_RUN_ID and EVO_WORKER_HOME, as ``worker finding`` does, refuses outside a review run of
-this worker, calls the hub with the worker's token (POST /v1/worker/runs/{id}/playbook,
-``evo_agents.hub.server.playbook``) and prints one line with the entry and its counters. A failure is one ``error:``
-line on stderr and exit status 1; without the worker extra, status 2. TEXT ``-`` reads stdin.
-"""
+"""``evo-agents worker playbook add|helpful|harmful|retire``: the deltas of the Curator's playbook of a project."""
 
 from __future__ import annotations
 
@@ -32,7 +17,6 @@ ENTRY = Arg("entry", metavar="ID", help="the entry, pb-N or N")
 
 
 def _send(ctx: AgentRunContext, op: str, body: dict) -> dict:
-    """POST the delta ``body`` for the review run of EVO_RUN_ID; the hub's entry."""
     ctx.check()
     run_id = ctx.run_id
     return ctx.with_hub(lambda hub: WorkerRun(hub, run_id).call("POST", "playbook", body={"op": op, **body}))
@@ -82,7 +66,6 @@ class PlaybookAdd(AgentCommand):
 
 
 def _tag(ctx: AgentRunContext) -> Result:
-    """One more on the counter ``args.op`` of the entry."""
     args = ctx.args
     body: dict = {"entry_id": playbook.parse_ref(args.entry), "evidence": evidence_items(args.evidence or [])}
     note = _text(args.note, "note", playbook.MAX_NOTE_CHARS)

@@ -15,13 +15,6 @@ import { turnChanges } from "./turn-model";
 const CHIP =
   "inline-flex h-6 max-w-full items-center gap-1.5 rounded-xs border bg-card px-2 text-xs font-medium text-foreground transition-colors hover:border-brand/40 hover:text-brand max-md:h-8 [&>svg]:size-3.5 [&>svg]:shrink-0";
 
-/**
- * Where a message leads (web/DESIGN.md, Chats): why a mention took no work, and the pull requests it links, the agent's
- * draft ones above all, and what the run whose last message it is changed in its repos once it ended done ("+42 -7 in 3
- * files", `turnChanges`). Under an agent's message only a refusal that asks to bind a worker shows: the hub says why a
- * `chat mention` handed nothing in the thread, and any other @ of an agent's is a name in its words. Square chips, since each names a thing. The runs it came from or handed work to are not here:
- * `MessageRuns` puts them among the message's actions, shown while the pointer is over it.
- */
 export function MessageLinks({ message }: { message: GroupMessage }) {
   const t = useTranslations("chats.message");
   const byAgent = message.author.kind === "agent";
@@ -72,11 +65,6 @@ export function MessageLinks({ message }: { message: GroupMessage }) {
   );
 }
 
-/**
- * The runs of a message, among its actions (shown while the pointer is over it, from 768 px): the run an agent's
- * message came from and the run each agent it mentioned took the work in, an icon button each whose name and tooltip
- * say which run. A run whose agent's project the chat does not know shows nothing, having nowhere to lead.
- */
 export function MessageRuns({ message, chat }: { message: GroupMessage; chat: Pick<Chat, "agents"> }) {
   const t = useTranslations("chats.message");
   const projects = new Map(chat.agents.map((agent) => [agent.handle, agent.project]));

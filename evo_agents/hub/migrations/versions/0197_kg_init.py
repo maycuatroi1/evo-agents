@@ -1,28 +1,4 @@
-"""The kg_init run of the Curator, and its lens.
-
-Revision ID: 0197
-Revises: 0196
-Create Date: 2026-11-04
-
-kg_init_runs is new (plan kg-data-profile-curator, criterion a5): one row each time the hub has the Curator configure a
-project's knowledge graph from its data profile (``evo_agents.hub.server.kg_init``). ``via`` says what asked for it: the
-first successful build of a project with a knowledge config (first_build), a profile that changed a lot since the last
-run's (profile), or a call (manual). A row holds the reasons, the build and the profile the run was given, the review
-run of the agent it queued (lens kg_init), what it was shown and decided (``body``) and its report. One run of a
-project is in flight at a time (``kg_init_runs_active_key``), so a second call finds the first. The table starts empty:
-no existing project gets a run until a writer calls for one.
-
-findings.lens and proposals.lens take ``kg_init``: the values below are copies of ``evo_agents.hub.review.LENSES`` as of
-this revision, never imports, so a later change to them takes a new revision.
-
-runs_review_schedule_check (0014) said a review run names the schedule that queued it. A kg_init run needs no night
-shift: the hub queues it, with the credential ``machine``, on the project's default agent pool. The check now also lets a
-review run of that credential have no schedule; every row that passed the old check passes the new one. No column of
-another table changes.
-
-Going back drops the table, deletes the findings and the proposals of the lens (and those dropped as repeats of one),
-deletes the review runs that name no schedule, and puts the checks of 0094 and 0014 back.
-"""
+"""The kg_init run of the Curator, and its lens."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -34,7 +10,7 @@ branch_labels = None
 depends_on = None
 
 TABLE = "kg_init_runs"
-ACTIVE = ("queued", "running")  # a copy of evo_agents.hub.tables_kg.INIT_ACTIVE
+ACTIVE = ("queued", "running")
 STATES = (*ACTIVE, "done", "failed")
 VIAS = ("first_build", "profile", "manual")
 LENSES_0094 = (
@@ -119,7 +95,7 @@ def downgrade() -> None:
     findings = sa.table("findings", col("lens"))
     proposals = sa.table("proposals", col("id"), col("lens"), col("duplicate_of"))
     new = sa.select(proposals.c.id).where(proposals.c.lens.in_(NEW_LENSES))
-    op.execute(proposals.delete().where(proposals.c.duplicate_of.in_(new)))  # dropped as repeats of one
+    op.execute(proposals.delete().where(proposals.c.duplicate_of.in_(new)))
     op.execute(proposals.delete().where(proposals.c.lens.in_(NEW_LENSES)))
     op.execute(findings.delete().where(findings.c.lens.in_(NEW_LENSES)))
     _lenses(LENSES_0094)

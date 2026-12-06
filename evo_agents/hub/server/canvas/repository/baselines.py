@@ -1,7 +1,4 @@
-"""The SQL of the baselines of a canvas: a baseline and its items as rows, the latest approved snapshot, the open
-proposals of the value check, the revs that moved a claim's status, and the writes of proposing, expiring, deciding
-and approving a baseline.
-"""
+"""The SQL of the baselines of a canvas and their items."""
 
 from __future__ import annotations
 
@@ -36,14 +33,12 @@ def _baseline_query():
 
 
 async def baselines_of(conn: AsyncConnection, canvas_id: int, limit: int) -> list[BaselineRow]:
-    """The baselines of canvas ``canvas_id``, newest first."""
     b = tables.canvas.baselines
     query = _baseline_query().where(b.c.canvas_id == canvas_id).order_by(b.c.number.desc()).limit(limit)
     return [BaselineRow(**row._mapping) for row in await conn.execute(query)]
 
 
 async def baseline_of(conn: AsyncConnection, canvas_id: int, number: int, *, lock: bool = False) -> BaselineRow | None:
-    """Baseline ``number`` of canvas ``canvas_id``; None when it has none. ``lock`` takes its row lock."""
     b = tables.canvas.baselines
     where = (b.c.canvas_id == canvas_id) & (b.c.number == number)
     if lock:
@@ -53,7 +48,6 @@ async def baseline_of(conn: AsyncConnection, canvas_id: int, number: int, *, loc
 
 
 async def items(conn: AsyncConnection, baseline_id: int) -> list[ItemRow]:
-    """The items of a baseline, by claim number."""
     i, k, users = tables.canvas.baseline_items, tables.canvas.claims, tables.users
     query = (
         select(
@@ -91,7 +85,6 @@ async def logins(conn: AsyncConnection, user_ids) -> dict[int, str]:
 
 
 async def latest_snapshot(conn: AsyncConnection, canvas_id: int) -> list | None:
-    """The snapshot of the latest approved baseline of canvas ``canvas_id``; None before the first approval."""
     b = tables.canvas.baselines
     query = (
         select(b.c.snapshot)
@@ -103,7 +96,6 @@ async def latest_snapshot(conn: AsyncConnection, canvas_id: int) -> list | None:
 
 
 async def today(conn: AsyncConnection) -> date:
-    """The day it is in UTC by Postgres's clock."""
     now = await conn.scalar(select(func.timezone("UTC", func.now())))
     if now is None:
         raise RuntimeError("Postgres gave no time")
@@ -111,7 +103,6 @@ async def today(conn: AsyncConnection) -> date:
 
 
 async def value_checks(conn: AsyncConnection, canvas_id: int) -> dict[int, tuple[int, str]]:
-    """claim id -> (the open proposal of the value check, the status it asks) of the claims of a canvas."""
     p = tables.canvas.proposals
     query = (
         select(p.c.claim_id, p.c.id, p.c.fields["status"].astext)
@@ -131,7 +122,6 @@ async def value_checks(conn: AsyncConnection, canvas_id: int) -> dict[int, tuple
 
 
 async def status_revs(conn: AsyncConnection, claim_id: int, from_rev: int) -> list[Any]:
-    """(rev, status, change, member id) of each rev of claim ``claim_id`` from ``from_rev`` on, by rev."""
     r = tables.canvas.revs
     query = (
         select(r.c.rev, r.c.content["status"].astext, r.c.change, r.c.user_id)
@@ -147,20 +137,17 @@ async def next_number(conn: AsyncConnection, canvas_id: int) -> int:
 
 
 async def expire_open(conn: AsyncConnection, canvas_id: int) -> int:
-    """Expire every baseline of canvas ``canvas_id`` still proposed; how many."""
     b = tables.canvas.baselines
     moved = update(b).where(b.c.canvas_id == canvas_id, b.c.status == "proposed")
     return int((await conn.execute(moved.values(status="expired", expired_at=func.now()))).rowcount or 0)
 
 
 async def add(conn: AsyncConnection, values: dict) -> int:
-    """Keep a baseline of the columns ``values``; its id."""
     b = tables.canvas.baselines
     return int(await conn.scalar(insert(b).values(**values).returning(b.c.id)) or 0)
 
 
 async def now(conn: AsyncConnection) -> Any:
-    """Postgres's clock: one value for every row of a batch insert, which binds no SQL function."""
     return await conn.scalar(select(func.now()))
 
 
@@ -170,7 +157,6 @@ async def add_items(conn: AsyncConnection, rows: list[dict]) -> None:
 
 
 async def waiting_in_open(conn: AsyncConnection, claim_id: int) -> int | None:
-    """The number of a baseline still proposed that holds an item of claim ``claim_id``, or None."""
     b, i = tables.canvas.baselines, tables.canvas.baseline_items
     query = (
         select(b.c.number)
@@ -183,13 +169,11 @@ async def waiting_in_open(conn: AsyncConnection, claim_id: int) -> int | None:
 
 
 async def approved(conn: AsyncConnection, baseline_id: int, snapshot: list[dict]) -> None:
-    """Mark baseline ``baseline_id`` approved with ``snapshot``, while it is still proposed."""
     b = tables.canvas.baselines
     values = {"status": "approved", "approved_at": func.now(), "snapshot": snapshot}
     await conn.execute(update(b).where(b.c.id == baseline_id, b.c.status == "proposed").values(**values))
 
 
 async def decide_item(conn: AsyncConnection, item_id: int, user_id: int | None, values: dict) -> None:
-    """Keep what member ``user_id`` decided of item ``item_id``: the columns ``values``, and when."""
     i = tables.canvas.baseline_items
     await conn.execute(update(i).where(i.c.id == item_id).values(**values, decided_by=user_id, decided_at=func.now()))

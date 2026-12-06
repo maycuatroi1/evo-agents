@@ -1,55 +1,4 @@
-"""A plan run waits on a run of a GitHub Actions workflow, such as the CI of a release tag or the deploy of a merge
-(``evo-agents worker wait --on github.workflow_run --contains run_id=ID``), and wakes when that run completes or a
-job of it fails, rather than only at ``--until``.
-
-GitHub tells the hub nothing of Actions: the hub serves no webhook of GitHub (the one webhook it serves is Telegram's,
-``security.PUBLIC_PATHS``) and its Apps subscribe to no event. What it knows of a workflow run it reads with the
-workers' App, as the release watch does (``releases.service.actions``: a token with actions read, revoked after). So the hub
-polls, and only the runs an open wait names: ``poll``, on each pass of the reaper and before the waits wake
-(``runs.service.reaper.recover_runs``), reads each such run once, however many waits name it, with the jobs of its latest
-attempt, and records event ``github.workflow_run`` (``hub_events.WORKFLOW_RUN``) of the wait's project when the run
-completed, or when a job of it failed while others still run; ``run_waits.wake_waits`` then wakes, in the same pass,
-each wait whose ``contains`` the event's payload holds. A webhook would wake it seconds sooner, but needs a public
-route, its secret and the App's subscription to workflow_run on every installation, and still a poll for a delivery
-GitHub dropped; a reaper's minute is little beside a CI of twenty.
-
-An event is recorded once for each attempt of the run and each of its two moments (a job failed while the run goes on;
-the run completed) after the latest wait on it was asked: a wait asked after the run completed still wakes at the next
-pass, and one that waits for the end alone is not woken by a failure before it.
-
-A wait that names the run alone wakes on its first failed job: a release whose CI job failed publishes nothing (its
-build needs ci), and the agent fixes it forward at once rather than sleep while the other jobs finish (run #1641 slept
-until 03:37 UTC with ten jobs failed by 03:12). One that waits for the end adds ``status=completed``; one that waits for
-a later attempt, ``attempt=N``.
-
-The payload (``VERSION`` 1): ``repo`` (owner/name), ``run_id``, ``attempt``, ``workflow`` (its name), ``head_branch``,
-``head_sha``, ``status`` and ``conclusion`` as GitHub says them, ``failed`` (a job of the attempt failed, or the run
-did), ``failed_jobs`` (their names, at most ``release_ci.MAX_FAILED_JOBS``) and ``url``.
-
-Each read is kept too, whether or not it records an event (``store``, table workflow_run_reads, schema 0236): the run,
-the jobs of its latest attempt (at most MAX_JOBS, those that run or failed first, with how many GitHub lists) and the
-steps of each (at most MAX_STEPS), as ``snapshot`` keeps them, so the views of a wait (``waiting_on``) show where the run
-stands as of the latest pass and nobody's look calls GitHub. The first read of a run also reads how long the latest
-TYPICAL_RUNS runs of its workflow that succeeded took (``typical_seconds``, their median), once. A read nobody refreshed
-for KEEP_READS goes.
-
-``checked``, in the route of a wait, takes the repo of ``contains`` (owner/name, the project's name for it, or nothing
-when the project has one GitHub repo) to be one of the project's GitHub repos, and the run to be there: a wait the hub
-cannot keep is 422 at once, saying what to do instead, rather than a sleep until ``--until``.
-
-A plan or chat run waits on a pull request the same way (``--on github.pull_request --contains repo=OWNER/NAME
---contains number=N``): ``poll_pulls``, on the same pass, reads each pull request an open wait names once, with the
-check runs and the combined status of its head, through the workers' App with SERVER_PERMISSIONS["read"] of
-``merge.service.pulls`` (pull requests, checks and statuses read), and records event ``github.pull_request``
-(``hub_events.PULL_REQUEST``) for each of its moments (PULL_MOMENTS) that holds: ``ci_finished`` once every check run
-of its head completed and its combined status is no longer pending (``ci`` success or failure), ``conflicted`` while it
-is open and GitHub says it does not merge, ``merged``, and ``closed`` unmerged. A moment is recorded once for each head
-after the latest wait on the pull request was asked, so a wait asked after the checks finished wakes at the next pass,
-a push that runs the checks again records ci_finished again, and a wait for one moment alone adds
-``--contains moment=merged``. Only pull requests an open wait names are read; nothing is kept of a read but its events.
-Its payload (PULL_VERSION 1): ``repo``, ``number``, ``moment``, ``state``, ``merged``, ``head_sha``, ``ci`` and ``url``.
-``checked_pull``, in the route of a wait, takes the repo as ``checked`` does and the pull request to be there.
-"""
+"""Waits on a GitHub Actions workflow run or a pull request, polled by the reaper."""
 
 from __future__ import annotations
 
@@ -86,20 +35,20 @@ TEXT_KEYS = (
     "head_sha",
     "status",
     "conclusion",
-)  # keys of the payload that hold text
+)
 NUMBER_KEYS = ("run_id", "attempt")
-MAX_TEXT = 300  # characters of a text of the payload
+MAX_TEXT_CHARS = 300
 WOKE_HINT = (
     "A wait on a workflow run wakes on its first failed job: read that job's log (`gh run view RUN_ID --repo "
     "OWNER/NAME --log-failed`) and fix it forward; to wait for the run's end instead, wait again with --contains "
     "status=completed."
 )
 WAIT_INSTEAD = "wait with --until alone and look at the run with gh when it wakes"
-MAX_JOBS = 40  # jobs of a read kept: a matrix can list hundreds
-MAX_STEPS = 60  # steps of a job kept
-TYPICAL_RUNS = 5  # runs of the workflow that succeeded whose median time is its typical one
-KEEP_READS = timedelta(days=30)  # a read nobody refreshed that long goes
-RUN_FIELDS = {  # the key a snapshot keeps: GitHub's for it
+MAX_JOBS = 40
+MAX_STEPS = 60
+TYPICAL_RUNS = 5
+KEEP_READS = timedelta(days=30)
+RUN_FIELDS = {
     "workflow": "name",
     "title": "display_title",
     "branch": "head_branch",
@@ -117,8 +66,6 @@ TIMES = ("started_at", "completed_at", "status", "conclusion")
 
 @dataclass(frozen=True)
 class Watched:
-    """A run of a workflow that open waits name: its project, its repo, and the latest of the waits' cursors."""
-
     project_id: int
     owner: str
     repo: str
@@ -126,26 +73,19 @@ class Watched:
     after: int
 
 
-# The route
-
-
 async def github_repos(conn: AsyncConnection, project_id: int) -> dict[str, tuple[str, str]]:
-    """The GitHub repos of project ``project_id``: (owner, name) by the project's name for each."""
     p = tables.project_repos
     query = select(p.c.name, p.c.origin).where(p.c.project_id == project_id, p.c.origin.is_not(None))
     return {name: found for name, origin in await conn.execute(query) if (found := github_repo(origin)) is not None}
 
 
 def _number(value) -> int | None:
-    """A positive integer given as a number or as its digits, else None."""
     if isinstance(value, str) and value.isdigit():
         value = int(value)
     return value if type(value) is int and value > 0 else None
 
 
 def _repo_of(repos: dict[str, tuple[str, str]], named) -> tuple[str, str]:
-    """(owner, name) of the project's GitHub repo ``named`` (owner/name or the project's name for it), or of its one
-    GitHub repo when nothing is named; 422 otherwise."""
     pairs = sorted(set(repos.values()))
     listed = ", ".join(f"{owner}/{name}" for owner, name in pairs) or "none"
     if named is None and len(pairs) == 1:
@@ -161,8 +101,6 @@ def _repo_of(repos: dict[str, tuple[str, str]], named) -> tuple[str, str]:
 
 
 async def checked(app: GitHubApp | None, repos: dict[str, tuple[str, str]], contains: dict) -> dict:
-    """``contains`` of a wait on a workflow run, its repo as owner/name and its numbers as numbers, once the run is one
-    GitHub knows on a repo of the project (see the module); 422 for a wait the hub cannot keep."""
     if app is None:
         raise HTTPException(422, f"this hub has no GitHub App, so it reads no workflow run: {WAIT_INSTEAD}")
     found = dict(contains)
@@ -179,7 +117,7 @@ async def checked(app: GitHubApp | None, repos: dict[str, tuple[str, str]], cont
     found["repo"] = f"{owner}/{repo}"
     try:
         data = await with_actions(app, owner, repo, "ci", partial(_run, app, owner, repo, found["run_id"]))
-    except GitHubUnavailable as exc:  # the poll reads it later
+    except GitHubUnavailable as exc:
         log.info("workflow run of a wait not read", extra={"run_id": found["run_id"], "why": str(exc)})
         return found
     except GitHubRefused as exc:
@@ -193,11 +131,7 @@ async def _run(app: GitHubApp, owner: str, repo: str, run_id: int, token: str) -
     return await run_by_id(app, token, owner, repo, run_id)
 
 
-# The poll
-
-
 async def _watched(conn: AsyncConnection, batch: int) -> list[Watched]:
-    """The runs of a workflow the open waits name, at most ``batch`` waits read."""
     d = tables.decisions
     query = (
         select(d.c.project_id, d.c.wake_on)
@@ -221,12 +155,10 @@ async def _watched(conn: AsyncConnection, batch: int) -> list[Watched]:
 
 
 def _text(value) -> str | None:
-    return value[:MAX_TEXT] if isinstance(value, str) else None
+    return value[:MAX_TEXT_CHARS] if isinstance(value, str) else None
 
 
 def payload_of(repo: str, run_id: int, data: dict, jobs: list[dict]) -> dict | None:
-    """The payload of the event of run ``run_id`` of ``repo`` as GitHub answers it (``data``) with the jobs of its
-    latest attempt, or None while it neither completed nor had a job fail."""
     failed_jobs = [name for job in release_ci.failed_jobs(jobs) if (name := _text(job.get("name")))]
     status, conclusion = _text(data.get("status")), _text(data.get("conclusion"))
     failed = bool(failed_jobs) or conclusion in release_ci.FAILED_CONCLUSIONS
@@ -247,9 +179,6 @@ def payload_of(repo: str, run_id: int, data: dict, jobs: list[dict]) -> dict | N
         "failed_jobs": failed_jobs,
         "url": _text(data.get("html_url")),
     }
-
-
-# What a read keeps
 
 
 def _step(job_url: str | None, item: dict) -> dict | None:
@@ -283,15 +212,12 @@ def _job(item: dict) -> dict | None:
 
 
 def _first(job: dict) -> int:
-    """0 for a job that failed, 1 for one that runs, 2 for any other: the order jobs are kept in past MAX_JOBS."""
     if job.get("conclusion") in release_ci.FAILED_CONCLUSIONS:
         return 0
     return 1 if job.get("status") in ("in_progress", "queued", "waiting", "pending") else 2
 
 
 def snapshot(repo: str, run_id: int, data: dict, jobs: list[dict]) -> dict:
-    """What a read of run ``run_id`` of ``repo`` keeps of GitHub's answer (``data``) and the jobs of its latest attempt:
-    the run, and at most MAX_JOBS jobs in GitHub's order, those that failed or run kept first, with ``jobs_total``."""
     attempt = data.get("run_attempt")
     shown = [found for item in jobs if isinstance(item, dict) and (found := _job(item)) is not None]
     kept = sorted(sorted(range(len(shown)), key=lambda index: _first(shown[index]))[:MAX_JOBS])
@@ -310,7 +236,6 @@ def _at(value) -> datetime | None:
 
 
 def took(item: dict) -> int | None:
-    """The seconds a completed run of a workflow took, from its start to its last update, as GitHub lists it."""
     start, end = _at(item.get("run_started_at") or item.get("created_at")), _at(item.get("updated_at"))
     if start is None or end is None or end < start:
         return None
@@ -318,7 +243,6 @@ def took(item: dict) -> int | None:
 
 
 async def _typical(app: GitHubApp, token: str, item: Watched, data: dict) -> int | None:
-    """The median time of the latest TYPICAL_RUNS runs of the workflow of ``data`` that succeeded, but this one."""
     path = data.get("path")
     workflow = path.rsplit("/", 1)[-1] if isinstance(path, str) and path else data.get("workflow_id")
     if not isinstance(workflow, str | int) or not workflow:
@@ -330,9 +254,6 @@ async def _typical(app: GitHubApp, token: str, item: Watched, data: dict) -> int
 
 @dataclass(frozen=True)
 class Read:
-    """A read of a watched run: the event's payload when one is due, what the read keeps, and the typical time of its
-    workflow when this read looked for it."""
-
     payload: dict | None
     data: dict
     typical: int | None
@@ -349,13 +270,12 @@ async def _read(app: GitHubApp, item: Watched, typical: bool, token: str) -> Rea
     if typical:
         try:
             seconds = await _typical(app, token, item, data)
-        except (GitHubUnavailable, GitHubRefused) as exc:  # the run's read stands without it
+        except (GitHubUnavailable, GitHubRefused) as exc:
             log.info("typical time of a workflow not read", extra={"run_id": item.run_id, "why": str(exc)})
     return Read(payload_of(repo, item.run_id, data, jobs), snapshot(repo, item.run_id, data, jobs), seconds, typical)
 
 
 async def _looked(conn: AsyncConnection, watched: list[Watched]) -> set[tuple[int, str, int]]:
-    """The watched runs whose workflow's typical time the hub looked for already."""
     w = tables.workflow_run_reads
     keys = [(item.project_id, f"{item.owner}/{item.repo}", item.run_id) for item in watched]
     if not keys:
@@ -367,7 +287,6 @@ async def _looked(conn: AsyncConnection, watched: list[Watched]) -> set[tuple[in
 
 
 async def store(conn: AsyncConnection, item: Watched, read: Read) -> None:
-    """Keep ``read`` as the latest of its run, and the typical time of its workflow when it looked for one."""
     w = tables.workflow_run_reads
     values = {"project_id": item.project_id, "repo": f"{item.owner}/{item.repo}", "run_id": item.run_id}
     fresh = {"data": read.data, "read_at": func.now()}
@@ -380,8 +299,6 @@ async def store(conn: AsyncConnection, item: Watched, read: Read) -> None:
 
 
 async def _record(conn: AsyncConnection, item: Watched, payload: dict) -> bool:
-    """Record ``payload`` unless an event of the same attempt at the same moment came after the latest wait on the
-    run; whether it was recorded."""
     e = tables.hub_events
     moment = {"repo": payload["repo"], "run_id": item.run_id, "attempt": payload["attempt"]}
     moment |= {"status": "completed"} if payload["status"] == "completed" else {"failed": True}
@@ -395,9 +312,6 @@ async def _record(conn: AsyncConnection, item: Watched, payload: dict) -> bool:
 
 
 async def poll(engine: AsyncEngine, app: GitHubApp | None, batch: int) -> int:
-    """Read each run of a workflow an open wait names, of at most ``batch`` waits, keep the read, and record its event
-    when it completed or a job of it failed (see the module), each in a transaction of its own; how many were
-    recorded."""
     if app is None:
         return 0
     async with engine.begin() as conn:
@@ -423,14 +337,12 @@ async def poll(engine: AsyncEngine, app: GitHubApp | None, batch: int) -> int:
     return recorded
 
 
-# Pull requests
-
 PULL_KIND = hub_events.PULL_REQUEST
 PULL_VERSION = 1
 PULL_MOMENTS = ("ci_finished", "conflicted", "merged", "closed")
-PULL_TEXT_KEYS = ("repo", "moment", "state", "head_sha", "ci")  # keys of the payload that hold text
-CI_FAILED = (*release_ci.FAILED_CONCLUSIONS, "cancelled", "action_required")  # a check run's conclusion that fails it
-STATUS_FAILED = ("failure", "error")  # a combined status that fails
+PULL_TEXT_KEYS = ("repo", "moment", "state", "head_sha", "ci")
+CI_FAILED = (*release_ci.FAILED_CONCLUSIONS, "cancelled", "action_required")
+STATUS_FAILED = ("failure", "error")
 PULL_WOKE_HINT = (
     "A wait on a pull request wakes on its first moment: ci_finished (ci says success or failure), conflicted, merged "
     "or closed. Look at it with `gh pr view NUMBER --repo OWNER/NAME`; to wait for one moment alone, wait again with "
@@ -441,8 +353,6 @@ PULL_INSTEAD = "wait with --until alone and look at the pull request with gh whe
 
 @dataclass(frozen=True)
 class WatchedPull:
-    """A pull request that open waits name: its project, its repo, and the latest of the waits' cursors."""
-
     project_id: int
     owner: str
     repo: str
@@ -451,8 +361,6 @@ class WatchedPull:
 
 
 async def checked_pull(app: GitHubApp | None, repos: dict[str, tuple[str, str]], contains: dict) -> dict:
-    """``contains`` of a wait on a pull request, its repo as owner/name and its number as a number, once the pull
-    request is one GitHub knows on a repo of the project; 422 for a wait the hub cannot keep."""
     if app is None:
         raise HTTPException(422, f"this hub has no GitHub App, so it reads no pull request: {PULL_INSTEAD}")
     found = dict(contains)
@@ -467,7 +375,7 @@ async def checked_pull(app: GitHubApp | None, repos: dict[str, tuple[str, str]],
     found["repo"] = f"{owner}/{repo}"
     try:
         await pulls.with_token(app, owner, repo, "read", partial(_pull, app, owner, repo, number))
-    except GitHubUnavailable as exc:  # the poll reads it later
+    except GitHubUnavailable as exc:
         log.info("pull request of a wait not read", extra={"number": number, "why": str(exc)})
         return found
     except GitHubRefused as exc:
@@ -482,7 +390,6 @@ async def _pull(app: GitHubApp, owner: str, repo: str, number: int, token: str) 
 
 
 async def _watched_pulls(conn: AsyncConnection, batch: int) -> list[WatchedPull]:
-    """The pull requests the open waits name, at most ``batch`` waits read."""
     d = tables.decisions
     query = (
         select(d.c.project_id, d.c.wake_on)
@@ -506,8 +413,6 @@ async def _watched_pulls(conn: AsyncConnection, batch: int) -> list[WatchedPull]
 
 
 def ci_of(check_runs: list[dict] | None, status: dict | None) -> str | None:
-    """How the checks of a head finished: success or failure, None while one of them runs or none ran. A check run
-    lists completed or not; the combined status is pending while a status is, and with none at all."""
     listed = [item for item in check_runs or [] if isinstance(item, dict)]
     statuses = status if isinstance(status, dict) else {}
     counted = type(statuses.get("total_count")) is int and statuses["total_count"] > 0
@@ -522,7 +427,6 @@ def ci_of(check_runs: list[dict] | None, status: dict | None) -> str | None:
 
 
 def pull_moments(data: dict, ci: str | None) -> list[str]:
-    """The moments (PULL_MOMENTS) of a pull request as GitHub answers it (``data``) with how its checks finished."""
     if data.get("merged") is True:
         return ["merged"]
     if data.get("state") == "closed":
@@ -532,7 +436,6 @@ def pull_moments(data: dict, ci: str | None) -> list[str]:
 
 
 def pull_payloads(repo: str, number: int, data: dict, ci: str | None) -> list[dict]:
-    """The payload of each moment of pull request ``number`` of ``repo`` that holds (see the module)."""
     head = data.get("head") if isinstance(data.get("head"), dict) else {}
     base = {
         "v": PULL_VERSION,
@@ -559,8 +462,6 @@ async def _read_pull(app: GitHubApp, item: WatchedPull, token: str) -> list[dict
 
 
 async def _record_pull(conn: AsyncConnection, item: WatchedPull, payload: dict) -> bool:
-    """Record ``payload`` unless an event of the same moment of the same head came after the latest wait on the pull
-    request; whether it was recorded."""
     e = tables.hub_events
     moment = {key: payload[key] for key in ("repo", "number", "moment")}
     if payload["head_sha"] is not None:
@@ -575,8 +476,6 @@ async def _record_pull(conn: AsyncConnection, item: WatchedPull, payload: dict) 
 
 
 async def poll_pulls(engine: AsyncEngine, app: GitHubApp | None, batch: int) -> int:
-    """Read each pull request an open wait names, of at most ``batch`` waits, and record an event for each of its
-    moments that holds (see the module), each pull request in a transaction of its own; how many were recorded."""
     if app is None:
         return 0
     async with engine.begin() as conn:

@@ -84,7 +84,7 @@ revision 0: every repo `off`.
 | `merge.risk_paths` | `[]` | globs added to the risk paths the code knows |
 | `merge.hold_until` | `merged` | how far the merge request before must get before the next one of the same branch starts: `merged`, `uat_check`, `prod_check` |
 | `merge.pipeline_minutes` | 60 | the longest the hub waits for a pipeline, a rebase or a job |
-| `judge.model` | null | the first Judge's model; null: a Claude model other than the Builder's |
+| `judge.model` | null | the first Judge's model when it is not the Builder's; null: a Claude model other than the Builder's. A person's merge request, which no Builder made, gets it or the runtime's default. The queue's Judges always run on Claude Code, never Codex: a Judge of the Builder's family is made up for by the deterministic gates, the hidden checks, the second Judge and the audit samples |
 | `breaker.target_red_minutes` | 30 | the target branch red this long trips the breaker |
 | `breaker.reverts_in_a_row` | 2 | this many automatic reverts in a row trip it |
 | `breaker.revert_rate_factor` | 2 | a 14-day revert rate this many times the repo's baseline trips it |

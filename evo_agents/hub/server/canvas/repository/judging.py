@@ -1,7 +1,4 @@
-"""The SQL of the judging runs of a canvas: the feedback and the neutral evidence of a claim still to judge, the items
-kept for a run, whether a run is a judging run or one of a canvas is still going, the items of a run with their
-claims, and a verdict.
-"""
+"""The SQL of the judging runs of a canvas and their items."""
 
 from __future__ import annotations
 
@@ -18,7 +15,6 @@ from evo_agents.hub.tables.areas.canvas import JUDGED_EVIDENCE_KINDS
 
 
 def _judged_or_open(column, value, claim_id: int):
-    """Whether claim ``claim_id`` has the item ``column == value`` judged, or before a run still going."""
     j, r = tables.canvas.judgings, tables.runs
     going = or_(j.c.verdict.is_not(None), r.c.state.not_in(TERMINAL_STATES))
     return exists(
@@ -29,7 +25,6 @@ def _judged_or_open(column, value, claim_id: int):
 
 
 def _tries(column, value, claim_id: int):
-    """How many judging runs ended without judging the item ``column == value`` of claim ``claim_id``."""
     j = tables.canvas.judgings
     where = (j.c.claim_id == claim_id) & (column == value) & j.c.verdict.is_(None)
     return select(func.count()).select_from(j).where(where).scalar_subquery()
@@ -38,9 +33,6 @@ def _tries(column, value, claim_id: int):
 async def feedback(
     conn: AsyncConnection, claim_id: int, key_id: int, since: datetime, tenant: str | None, room: int
 ) -> list[Any]:
-    """At most ``room`` signals of key ``key_id`` with a text, measured after ``since`` (of ``tenant`` when named),
-    that claim ``claim_id`` has neither judged nor before a run going, nor left out after MAX_TRIES runs; oldest
-    first."""
     s, j = tables.signals, tables.canvas.judgings
     where = [
         s.c.key_id == key_id,
@@ -61,8 +53,6 @@ async def feedback(
 
 
 async def neutral(conn: AsyncConnection, claim_id: int, room: int) -> list[Any]:
-    """At most ``room`` pieces of neutral evidence of claim ``claim_id`` of a kind judged, not withdrawn, added by a
-    person or confirmed, and neither judged, before a run going, nor left out after MAX_TRIES runs; by id."""
     e, j = tables.canvas.evidence, tables.canvas.judgings
     query = (
         select(e.c.id, e.c.kind, e.c.summary, e.c.synthetic, e.c.label, e.c.created_at)
@@ -82,13 +72,11 @@ async def neutral(conn: AsyncConnection, claim_id: int, room: int) -> list[Any]:
 
 
 async def judging_run(conn: AsyncConnection, run_id: int) -> bool:
-    """Whether run ``run_id`` has items kept for it."""
     j = tables.canvas.judgings
     return await conn.scalar(select(j.c.id).where(j.c.run_id == run_id).limit(1)) is not None
 
 
 async def going(conn: AsyncConnection, canvas_id: int) -> bool:
-    """Whether a judging run of ``canvas_id`` is still going."""
     j, r = tables.canvas.judgings, tables.runs
     query = (
         select(j.c.id)
@@ -100,12 +88,10 @@ async def going(conn: AsyncConnection, canvas_id: int) -> bool:
 
 
 async def add(conn: AsyncConnection, rows: list[dict]) -> None:
-    """Keep the items ``rows`` for a judging run."""
     await conn.execute(insert(tables.canvas.judgings).values(rows))
 
 
 async def judgings(conn: AsyncConnection, claim_id: int) -> list[JudgingRow]:
-    """What judging runs had for claim ``claim_id``, newest first."""
     j = tables.canvas.judgings
     names = [name for name in JudgingRow.__dataclass_fields__]
     query = select(*(j.c[name] for name in names)).where(j.c.claim_id == claim_id).order_by(j.c.id.desc())
@@ -113,7 +99,6 @@ async def judgings(conn: AsyncConnection, claim_id: int) -> list[JudgingRow]:
 
 
 async def items_of_run(conn: AsyncConnection, run_id: int) -> list[Any]:
-    """The items of judging run ``run_id`` with the number, cell, test card and label of their claim, by claim."""
     j, k = tables.canvas.judgings, tables.canvas.claims
     query = (
         select(
@@ -143,7 +128,6 @@ async def items_of_run(conn: AsyncConnection, run_id: int) -> list[Any]:
 
 
 async def verdict(conn: AsyncConnection, item_id: int, given: str, reason: str, evidence_id: int | None) -> None:
-    """Keep the verdict ``given`` on item ``item_id`` with ``reason``, and the evidence it wrote."""
     j = tables.canvas.judgings
     values = {"verdict": given, "reason": reason, "judged_at": func.now(), "verdict_evidence_id": evidence_id}
     await conn.execute(update(j).where(j.c.id == item_id).values(**values))

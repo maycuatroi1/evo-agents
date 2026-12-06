@@ -1,58 +1,6 @@
 """``evo-agents kg eval``: how well kg_search and kg_context find what a question asks for, next to grep.
 
-A question set is a JSONL file, one question a line:
-
-    {"id": "q1", "question": "where are results ranked", "type": "words", "project": "demo",
-     "files": ["app:app/search.py"], "nodes": ["symbol:app:app/search.py::rank_results"]}
-
-``question`` is what the tools are asked, ``type`` groups the questions in the report, and the answers are ``files``
-(``repo:path``, or a path in any repo) and ``nodes`` (node ids or aliases); a question needs at least one, and each
-entry is one answer. ``project`` picks the graph (default: the command's ``--project``, else the project of the
-current directory), ``repo`` keeps grep to one repo of the project, and ``id`` defaults to ``line N``. Other keys
-are kept for whoever wrote the set and not read.
-
-A set may open with a header line, ``{"set": "evo-agents", "version": 3}``: the set's name and version, which the report
-names. The hub keeps a project's versioned set (``evo-agents hub kg eval-set push|pull``), and ``pull`` writes that
-header. Each question falls in one part of the set by the hash of its id (``split_of``): HOLDOUT_SHARE of them in
-``holdout``, the rest in ``tune``, the same on every machine and on the hub. Ranking is tuned on ``tune``
-(``--split tune``); ``holdout`` is what the hub's nightly evaluation asks (``evo_agents.hub.kg.eval.health``), and the
-ranking code may not import this module (lint-imports, contract kg-ranking-not-eval).
-
-Each question goes through each method with the same fixed budget:
-
-- ``kg_search``: the question as the query, ``limit`` results, read in order.
-- ``kg_context``: the question as the query, ``budget_tokens``, its nodes in order (the seeds first).
-- ``grep``: ``git grep`` of the question's terms (the whole question when it has no space, then its words of three
-  letters or more that are not stop words, at most GREP_MAX_TERMS) in the checkouts of the project's repos: files
-  ranked by how many terms they hold, then by how many lines match, then by path, printed ``path:line:text`` with at
-  most GREP_LINES_PER_FILE lines a file, cut at ``budget_tokens``. Only the files shown count.
-
-A node of the graph answers a file when its path (``props.path``, or the file a section belongs to) is the answer's
-and its repo, when the node names one, is the answer's too; it answers a node when its id or one of its aliases is
-that node. A file grep shows answers a file the same way, and a node whose id names a file (``symbol:R:P::Q``,
-``R:file:P``) when that is the file: grep finds a symbol by the file that defines it.
-
-The report has, per question type and method: the questions run, Recall@1 and Recall@5 (the share of a question's
-answers in its first k results, averaged over the questions), hit@5 (the share of questions with an answer in the
-first 5), capped Recall@5 (the answers in the first 5 over min(5, the question's answers), averaged), MRR (one over the
-rank of the first answer found, 0 when none is), the share of questions with no result (an error counts as none), the
-answers found anywhere in the output per 1,000 tokens of output (summed over the questions), the mean tokens of an
-output, the tokens per hit (the mean tokens over hit@5) and per answer found (the mean tokens over Recall@5), None when
-nothing was found, and the 95th percentile of the time a call took (nearest rank). Tokens are estimated as in the
-hub's handoff: UTF-8 bytes / 3, rounded up.
-
-Line answers. A question may also give ``lines``: an object from a file (``repo:path``, or a path) to its answer
-ranges, ``{"app:app/search.py": [[10, 24], "40-52"]}``, or a list of ``"repo:path:10-24"``; ranges are closed and count
-from line 1. The files of ``lines`` are answer files too. A set with ``lines`` (or ``--acc``) adds columns: the lines
-each method returned in order, a result being the lines its node carries (a symbol's ``line`` to ``end_line``, a
-section's ``span``, the passage ``kg_search`` matched), the whole file for a result that is only a file, cut at
-``line_budget`` lines (LINE_BUDGET, 500), are scored as precision, recall and F1 over the distinct lines, Context
-Efficiency (answer lines over all lines returned, a line twice counting twice) and nDCG over the lines in order; and
-Acc@k, the share of questions whose answer files (with ``files``) or nodes (with ``nodes``) are all in the first k
-results. Grep's lines are the ones it prints. Without ``lines`` and ``--acc`` the columns are the ones before.
-
-The command only reads: the graph through the tools of a local store or the hub, the checkouts through git.
-"""
+The question set, the methods and the numbers: docs/kg-eval.md."""
 
 from __future__ import annotations
 
@@ -72,28 +20,26 @@ from evo_agents.kg.project import ProjectError, resolve_project
 
 METHODS = ("kg_search", "kg_context", "grep")
 KS = (1, 5)
-DEFAULT_LIMIT = 10  # kg_search's own default
-DEFAULT_BUDGET_TOKENS = 3000  # kg_context's own default
-MIN_BUDGET_TOKENS, MAX_BUDGET_TOKENS = 500, 8000  # what kg_context takes
-MAX_LIMIT = 25  # what kg_search takes
+DEFAULT_LIMIT = 10
+DEFAULT_BUDGET_TOKENS = 3000
+MIN_BUDGET_TOKENS, MAX_BUDGET_TOKENS = 500, 8000
+MAX_LIMIT = 25
 GREP_MAX_TERMS = 8
 GREP_MIN_TERM = 3
 GREP_LINES_PER_FILE = 3
 GREP_LINE_CHARS = 200
 GREP_TIMEOUT = 60.0
 ALL_TYPES = "all"
-LINE_BUDGET = 500  # lines a method may return and be scored on, with ``lines`` answers (--line-budget)
+LINE_BUDGET = 500
 ACC_KS = (1, 5, 10)
 SPAN = re.compile(r"lines? (\d+)(?:-(\d+))?")
 RANGE = re.compile(r"(\d+)\s*-\s*(\d+)")
 LINE_ENTRY = re.compile(r"(?P<file>.+):(?P<start>\d+)-(?P<end>\d+)")
-HIT_K = 5  # hit@5, capped Recall@5 and the tokens per hit and per answer found read the first HIT_K results
+HIT_K = 5
 TUNE, HOLDOUT = "tune", "holdout"
 SPLITS = (TUNE, HOLDOUT)
-HOLDOUT_SHARE = 0.3  # of the questions of a set, by the hash of their id: changing it moves questions between parts
-# `kg eval-questions` (evo_agents.hub.kg.eval.plans): the type of its questions, what of a step asks, the most files a step
-# may change and still make one question; with --from-sessions (evo_agents.kg.eval.sessions) the type of its
-# questions and the days of transcripts it reads. Here so that building the command line imports nothing of the hub.
+HOLDOUT_SHARE = 0.3
+# Defaults of the hub's `kg eval-questions`, here so that building its command line imports nothing of the hub.
 PLAN_STEP_TYPE = "plan-step"
 PLAN_TEXTS = ("title", "what")
 DEFAULT_MAX_FILES = 20
@@ -110,7 +56,7 @@ SYMBOL_ID = re.compile(r"^symbol:(?P<repo>[^:]+):(?P<path>.+?)::")
 
 
 class QuestionError(ValueError):
-    """A question set that cannot be read; the message names each bad line."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -120,9 +66,9 @@ class Question:
     type: str
     project: str | None = None
     repo: str | None = None
-    files: tuple[tuple[str | None, str], ...] = ()  # (repo or None, path)
+    files: tuple[tuple[str | None, str], ...] = ()
     nodes: tuple[str, ...] = ()
-    lines: tuple[tuple[str | None, str, int, int], ...] = ()  # (repo or None, path, first line, last line), closed
+    lines: tuple[tuple[str | None, str, int, int], ...] = ()
 
     @property
     def answers(self) -> int:
@@ -134,28 +80,22 @@ class Question:
 
 
 def split_of(question_id: str) -> str:
-    """The part of a set a question falls in, ``tune`` or ``holdout``, by the SHA-256 of its id: fixed for good."""
     digest = hashlib.sha256(question_id.encode()).digest()
     return HOLDOUT if int.from_bytes(digest[:8], "big") < HOLDOUT_SHARE * 2**64 else TUNE
 
 
 @dataclass(frozen=True)
 class QuestionSet:
-    """A question set as read: its questions, and its name and version when a header line gives them."""
-
     questions: list[Question]
     name: str | None = None
     version: int | None = None
 
     def part(self, split: str | None) -> list[Question]:
-        """The questions of ``split`` (``tune`` or ``holdout``); all of them for None or ``all``."""
         return [q for q in self.questions if split in (None, ALL_TYPES) or q.split == split]
 
 
 @dataclass
 class Outcome:
-    """One method on one question: the rank of each answer (files, then nodes; None when not shown)."""
-
     question: Question
     method: str
     ranks: list[int | None] = field(default_factory=list)
@@ -163,9 +103,9 @@ class Outcome:
     tokens: int = 0
     ms: float = 0.0
     error: str | None = None
-    skipped: str | None = None  # why the method could not run on this question: it is left out of the numbers
-    line_stats: dict | None = None  # the line scores, for a question with ``lines`` (``score_lines``)
-    file_ranks: list[int | None] | None = None  # each answer file's rank among the distinct files shown (kg methods)
+    skipped: str | None = None
+    line_stats: dict | None = None
+    file_ranks: list[int | None] | None = None
 
     @property
     def found(self) -> int:
@@ -181,7 +121,6 @@ class Outcome:
         return self.within(k) > 0
 
     def capped_recall(self, k: int) -> float:
-        """The answers in the first ``k`` over min(k, the answers): 1.0 when the first k are all answers."""
         return self.within(k) / max(min(k, len(self.ranks)), 1)
 
     def reciprocal_rank(self) -> float:
@@ -221,11 +160,7 @@ def estimate_tokens(text: str) -> int:
     return Budget.tokens_of(text)
 
 
-# -- the question set --------------------------------------------------------------------------------------------
-
-
 def split_file(text: str) -> tuple[str | None, str]:
-    """``repo:path`` into (repo, path); a path without a repo into (None, path). A leading ``./`` goes."""
     repo, sep, path = text.partition(":")
     if not sep:
         repo, path = None, text
@@ -264,7 +199,6 @@ def _range(value, problems: list[str]) -> tuple[int, int] | None:
 
 
 def _line_answers(value, problems: list[str]) -> list[tuple[str | None, str, int, int]]:
-    """``lines`` of a question: {"repo:path": [ranges]} or ["repo:path:first-last", ...]."""
     if value is None:
         return []
     out: list[tuple[str | None, str, int, int]] = []
@@ -293,7 +227,6 @@ def _line_answers(value, problems: list[str]) -> list[tuple[str | None, str, int
 
 
 def parse_question(entry, number: int) -> tuple[Question | None, list[str]]:
-    """One line of a question set, or the problems that keep it from being one."""
     if not isinstance(entry, dict):
         return None, ["not a JSON object"]
     problems: list[str] = [f"{key} is required" for key in ("question", "type") if entry.get(key) is None]
@@ -312,7 +245,7 @@ def parse_question(entry, number: int) -> tuple[Question | None, list[str]]:
     if problems:
         return None, problems
     answer_files = [split_file(f) for f in files]
-    for repo_name, path, _, _ in lines:  # the files of the line answers are answer files
+    for repo_name, path, _, _ in lines:
         if (repo_name, path) not in answer_files:
             answer_files.append((repo_name, path))
     question = Question(
@@ -329,7 +262,6 @@ def parse_question(entry, number: int) -> tuple[Question | None, list[str]]:
 
 
 def is_header(entry) -> bool:
-    """Whether a line of a set is its header: an object with ``set`` and no ``question``."""
     return isinstance(entry, dict) and "set" in entry and "question" not in entry
 
 
@@ -345,7 +277,6 @@ def _header(entry: dict, problems: list[str]) -> tuple[str | None, int | None]:
 
 
 def parse_set(lines: Iterable[str]) -> QuestionSet:
-    """A question set: an optional header line, then a question a line; QuestionError names every bad line."""
     questions: list[Question] = []
     problems: list[str] = []
     seen: set[str] = set()
@@ -396,25 +327,20 @@ def load_questions(path: Path | str) -> list[Question]:
     return load_set(path).questions
 
 
-# -- matching answers --------------------------------------------------------------------------------------------
-
-
 def id_file(node_id: str) -> tuple[str, str] | None:
-    """(repo, path) of the file a node id names (``R:file:P``, ``R:file:P#anchor``, ``symbol:R:P::Q``), or None."""
     match = SYMBOL_ID.match(node_id) or FILE_ID.match(node_id)
     return (match["repo"], match["path"]) if match else None
 
 
 def node_file(node: dict) -> tuple[str | None, str | None]:
-    """(repo, path) of the file a result node stands for or lies in; the repo is None when the node names none."""
     props = node.get("props") or {}
     repo = props.get("repo")
     key = props.get("key")
     if repo is None and isinstance(key, list) and key and isinstance(key[0], str):
-        repo = key[0]  # a Symbol's PG-Keys key: [repo, path, qualname]
+        repo = key[0]
     path = props.get("path")
     if not path and isinstance(props.get("item"), str):
-        named = id_file(props["item"])  # a Section: the document it is part of
+        named = id_file(props["item"])
         path = named[1] if named else None
     return repo, path
 
@@ -425,7 +351,6 @@ def file_matches(answer: tuple[str | None, str], repo: str | None, path: str | N
 
 
 def node_ranks(question: Question, nodes: list[dict]) -> list[int | None]:
-    """The rank (from 1) of the first result node that answers each answer, files first, then nodes."""
     located = [(node_file(n), {n.get("id"), *(n.get("aliases") or [])}) for n in nodes]
     ranks: list[int | None] = []
     for answer in question.files:
@@ -436,8 +361,6 @@ def node_ranks(question: Question, nodes: list[dict]) -> list[int | None]:
 
 
 def distinct_file_ranks(question: Question, nodes: list[dict]) -> list[int | None]:
-    """The rank (from 1) of each answer file among the distinct files the result nodes lie in, as a file-level
-    leaderboard counts: several nodes of one file take one place."""
     seen: list[tuple[str | None, str | None]] = []
     for node in nodes:
         where = node_file(node)
@@ -449,7 +372,6 @@ def distinct_file_ranks(question: Question, nodes: list[dict]) -> list[int | Non
 
 
 def file_ranks(question: Question, files: list[tuple[str, str]]) -> list[int | None]:
-    """The rank (from 1) of the first file that answers each answer; a node answers by the file its id names."""
     answers = list(question.files) + [id_file(node) for node in question.nodes]
     return [
         None if answer is None else next((i for i, (r, p) in enumerate(files, 1) if file_matches(answer, r, p)), None)
@@ -457,19 +379,14 @@ def file_ranks(question: Question, files: list[tuple[str, str]]) -> list[int | N
     ]
 
 
-# -- scoring lines -----------------------------------------------------------------------------------------------
-
-
 def _no_length(repo: str | None, path: str) -> int | None:
     return None
 
 
-Item = tuple  # (repo or None, path or None, first line or None, last line or None): whole file when no lines
+Item = tuple
 
 
 def node_span(node: dict, matched: dict | None = None) -> tuple[int | None, int | None]:
-    """The lines a result node stands for: the passage a search matched best, a section's ``span``, a symbol's
-    ``line`` to ``end_line``; (None, None) for a node that is the whole file."""
     props = node.get("props") or {}
     shown = ((matched or {}).get(node.get("id")) or {}).get("lines")
     for text in (shown, props.get("span")):
@@ -484,7 +401,6 @@ def node_span(node: dict, matched: dict | None = None) -> tuple[int | None, int 
 
 
 def node_items(nodes: list[dict], matched: dict | None = None) -> list[Item]:
-    """The line ranges of the result nodes in order; a node with no file adds none."""
     items: list[Item] = []
     for node in nodes:
         repo, path = node_file(node)
@@ -495,7 +411,7 @@ def node_items(nodes: list[dict], matched: dict | None = None) -> list[Item]:
 
 def _expand(item: Item, room: int, file_length: Callable[[str | None, str], int | None]) -> Iterable[tuple]:
     repo, path, first, last = item
-    if first is None:  # the file whole; its length when a checkout has it, else what room is left
+    if first is None:
         first, last = 1, file_length(repo, path) or room
     for number in range(first, min(last, first + room - 1) + 1):
         yield repo, path, number
@@ -507,7 +423,6 @@ def score_lines(
     budget: int,
     file_length: Callable[[str | None, str], int | None] = _no_length,
 ) -> dict:
-    """The line scores of one output: its ``items`` in order cut at ``budget`` lines, against the answer lines."""
     owner = {path: repo for repo, path, _, _ in question.lines}
     wanted = {(path, n) for _, path, first, last in question.lines for n in range(first, last + 1)}
     emitted: list[tuple] = []
@@ -540,9 +455,6 @@ def score_lines(
     }
 
 
-# -- the methods -------------------------------------------------------------------------------------------------
-
-
 def run_kg(
     session,
     method: str,
@@ -553,8 +465,6 @@ def run_kg(
     file_length: Callable[[str | None, str], int | None] = _no_length,
     scope: str = "all",
 ) -> Outcome:
-    """Ask the graph through ``session.call`` (a local Session or the hub's RemoteSession) as an agent would; with
-    ``scope`` "repo", kg_search names the question's repo, as an agent searching inside one repo would."""
     if method == "kg_search":
         args, key = {"query": question.text, "limit": limit}, "results"
         if scope == "repo" and question.repo:
@@ -584,7 +494,6 @@ def run_kg(
 
 
 def grep_terms(text: str) -> list[str]:
-    """What grep looks for: the whole question when it has no space, then its words that carry meaning."""
     stripped = text.strip()
     terms = [stripped] if stripped and not any(ch.isspace() for ch in stripped) else []
     seen = {t.lower() for t in terms}
@@ -602,12 +511,10 @@ class GrepFile:
     path: str
     terms: set = field(default_factory=set)
     lines: int = 0
-    shown: list = field(default_factory=list)  # (line number, text), at most GREP_LINES_PER_FILE
+    shown: list = field(default_factory=list)
 
 
 def grep_checkout(repo: str, checkout: Path, terms: list[str], ref: str | None) -> dict[str, GrepFile]:
-    """Files of one checkout with a line holding a term (fixed strings, any case); raises RuntimeError when git
-    fails. With ``ref``, the tree of that commit instead of the working tree."""
     command = ["git", "-C", str(checkout), "grep", "-z", "-n", "-I", "-i", "-F", "--full-name", "--no-color"]
     for term in terms:
         command += ["-e", term]
@@ -632,13 +539,11 @@ def grep_checkout(repo: str, checkout: Path, terms: list[str], ref: str | None) 
 
 
 def grep_output(files: list[GrepFile], budget_tokens: int) -> tuple[str, list[tuple[str, str]]]:
-    """The ``path:line:text`` lines of the ranked files within the budget, and the files they show."""
     text, shown, _ = grep_lines(files, budget_tokens)
     return text, shown
 
 
 def grep_lines(files: list[GrepFile], budget_tokens: int) -> tuple[str, list[tuple[str, str]], list[Item]]:
-    """``grep_output`` and the lines it prints, as one-line items."""
     budget = Budget(budget_tokens).bytes
     lines: list[str] = []
     used = 0
@@ -692,11 +597,7 @@ def run_grep(
     return outcome
 
 
-# -- running and reporting ---------------------------------------------------------------------------------------
-
-
 def is_checkout(path: Path) -> bool:
-    """Whether ``path`` is inside a git working tree, which ``git grep`` needs."""
     try:
         result = subprocess.run(
             ["git", "-C", str(path), "rev-parse", "--is-inside-work-tree"], capture_output=True, timeout=GREP_TIMEOUT
@@ -707,8 +608,6 @@ def is_checkout(path: Path) -> bool:
 
 
 def project_checkouts(project: str | None, overrides: dict[str, Path] | None = None) -> dict[str, Path]:
-    """The checkouts grep reads for ``project``, by repo name: the repos of its harness that are git checkouts on this
-    machine, and the harness itself under its directory's name when it is one, then ``overrides`` as given."""
     found: dict[str, Path] = {}
     try:
         harness = resolve_project(project).harness
@@ -732,7 +631,6 @@ def p95(values: list[float]) -> float:
 
 
 def acc_rate(ran: list[Outcome], k: int, nodes: bool) -> float | None:
-    """The share of the questions with files (or with nodes) whose answers are all in the first ``k`` results."""
     picked = []
     for o in ran:
         files = len(o.question.files)
@@ -743,13 +641,11 @@ def acc_rate(ran: list[Outcome], k: int, nodes: bool) -> float | None:
 
 
 def acc_distinct_rate(ran: list[Outcome], k: int) -> float | None:
-    """``acc_file@k`` with a file counted once however many of its nodes come first."""
     picked = [all(r is not None and r <= k for r in o.file_ranks) for o in ran if o.file_ranks]
     return round(sum(picked) / len(picked), 4) if picked else None
 
 
 def line_row(ran: list[Outcome]) -> dict:
-    """The columns of the line scores, over the outcomes that have them."""
     scored = [o.line_stats for o in ran if o.line_stats is not None]
     row: dict = {}
     for key, name in (
@@ -772,7 +668,6 @@ def line_row(ran: list[Outcome]) -> dict:
 
 
 def summarize(outcomes: list[Outcome], kind: str, method: str, extended: bool = False) -> dict:
-    """One row of the report: the numbers of ``method`` over the outcomes it ran on."""
     ran = [o for o in outcomes if o.skipped is None]
     n = len(ran)
     tokens = sum(o.tokens for o in ran)
@@ -796,7 +691,6 @@ def summarize(outcomes: list[Outcome], kind: str, method: str, extended: bool = 
 
 
 def report_rows(outcomes: list[Outcome], methods: Iterable[str], extended: bool = False) -> list[dict]:
-    """A row per question type and method, in the order the types first appear, then one per method over all."""
     types = list(dict.fromkeys(o.question.type for o in outcomes))
     rows = []
     for kind in [*types, ALL_TYPES]:
@@ -822,10 +716,6 @@ def evaluate(
     acc: bool = False,
     scope: str = "all",
 ) -> Report:
-    """Run every method on every question. ``session_for`` and ``checkouts_for`` take a question's project (None:
-    the default one) and are called once per project. ``question_set`` and ``split`` are only named in the settings:
-    pass the questions of the split. A question with ``lines`` is scored on the lines too, within ``line_budget``
-    lines, and the report then has the line and Acc@k columns, as with ``acc``."""
     methods = tuple(methods)
     extended = acc or any(q.lines for q in questions)
     lengths: dict[tuple[str | None, str | None, str], int | None] = {}
@@ -866,7 +756,6 @@ def evaluate(
 
 
 def length_reader(checkouts: dict[str, Path], ref: str | None, cache: dict, project: str | None):
-    """A function (repo, path) -> the lines of that file in a checkout (at ``ref``), None when no checkout has it."""
 
     def length(repo: str | None, path: str) -> int | None:
         key = (project, repo, path)
@@ -927,7 +816,6 @@ LINE_COLUMNS = (
 
 
 def render(report: Report) -> str:
-    """The rows as a table, then a line for each method that failed or skipped questions."""
     columns = COLUMNS + (LINE_COLUMNS if "line_budget" in report.settings else ())
     table = [[title for title, _, _ in columns]]
     table += [[_cell(row[key], fmt) for _, key, fmt in columns] for row in report.rows]

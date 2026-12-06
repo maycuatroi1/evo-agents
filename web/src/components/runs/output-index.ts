@@ -1,40 +1,17 @@
 import { baseName, outputLinks, type RunOutput } from "@/lib/outputs";
 
-/**
- * Where a run's outputs show in its Trace: each under the tool call it came from. The hub ties an output to a call
- * three ways, read here in this order, each output going to one call only:
- *
- * - its `tool_call_id`: an image a tool's result held, a file SendUserFile sent, a page the Artifact tool published;
- * - a link in the call's `tool_call_update` (the ACP `resource_link` `evo-output:sha256:<hex>` that stands in an event
- *   for an image taken out of it), matched by SHA-256, never by name (a local session names its images otherwise);
- * - a shell call of `evo-agents worker output FILE...` or `evo-agents hub send FILE...`, which names no call: a file
- *   it sent, of source sent and tied to no call, whose name is a FILE's and which came after the call started.
- *
- * What no call holds (the files of `.evo-run/outputs/`, a file sent with no call to match) shows under the hub's
- * `system` event that recorded it (`{"text", "outputs": [ids]}`); a system event whose outputs all show under calls is
- * left out of the Trace, as the calls say it already. Pure functions, shared by the page and its tests.
- */
-
 export type OutputIndex = {
-  /** Every output, oldest first. */
   all: readonly RunOutput[];
   byId: ReadonlyMap<number, RunOutput>;
-  /** The outputs shown under each tool call, by its id. */
   byCall: ReadonlyMap<string, RunOutput[]>;
-  /** The call an output shows under. */
   callOf: ReadonlyMap<number, string>;
-  /** The outputs a system event recorded that no call shows, by the event's seq. */
   bySystem: ReadonlyMap<number, RunOutput[]>;
-  /** System events of recorded outputs that the calls show already: the Trace leaves them out. */
   hiddenSystem: ReadonlySet<number>;
-  /** The seq of the system event that recorded an output no call shows. */
   systemOf: ReadonlyMap<number, number>;
 };
 
 const SEND_COMMAND = /\bevo-agents\s+(?:worker\s+output|hub\s+send)\s+(.+)$/s;
-/** Options of those commands that take a value, whose value is no file. */
 const VALUED = new Set(["--caption", "--session", "--wait", "--project"]);
-/** A send command's call may start a moment before the hub's clock says the file came: the two clocks differ. */
 const SKEW_MS = 5_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -46,14 +23,12 @@ function callId(body: Record<string, unknown>): string | null {
   return typeof id === "string" && id.trim() !== "" ? id : null;
 }
 
-/** The words of a shell line, quotes taken off: enough to read the files a send command names. */
 function words(text: string): string[] {
   const found: string[] = [];
   for (const match of text.matchAll(/"((?:\\.|[^"\\])*)"|'([^']*)'|(\S+)/g)) found.push(match[1] ?? match[2] ?? match[3]);
   return found;
 }
 
-/** The base names of the files `evo-agents worker output` or `evo-agents hub send` names in `command`; none otherwise. */
 export function sentFiles(command: string): string[] {
   const match = SEND_COMMAND.exec(command.split(/&&|\|\||;|\n/).find((part) => SEND_COMMAND.test(part)) ?? "");
   if (!match) return [];
@@ -81,7 +56,6 @@ function commandOf(body: Record<string, unknown>): string | null {
   return typeof body.title === "string" ? body.title : null;
 }
 
-/** An event of the run's log, as the index reads it. */
 export type IndexEvent = { seq: number; at: string; kind: string; body: unknown };
 
 export function buildOutputIndex(outputs: readonly RunOutput[], events: readonly IndexEvent[]): OutputIndex {
@@ -150,7 +124,6 @@ export function buildOutputIndex(outputs: readonly RunOutput[], events: readonly
   return { all: outputs, byId, byCall, callOf, bySystem, hiddenSystem, systemOf };
 }
 
-/** The tools whose whole point is to send files: their row shows the files instead of the paths they were given. */
 export function sendsFiles(tool: { title: string | null; arg: string | null }): boolean {
   if (tool.title === "SendUserFile" || tool.title === "Artifact") return true;
   return tool.arg !== null && sentFiles(tool.arg).length > 0;

@@ -1,20 +1,5 @@
 """A small synthetic knowledge graph for the hub's web reads, shared by ``tests.hub.test_kg_api`` and the web's
-Playwright stack (``web/e2e/kg_seed.py``).
-
-One harness with two sources of the fake connector (``tests.kg.fakes``):
-
-- ``docs``, labelled internal: a runbook and an architecture page that mention requirements KB-01 to KB-03, and
-  NOTES short notes that all mention KB-77, so requirement KB-77 has more than 150 neighbours.
-- ``deals``, labelled customer: one contract that mentions KB-01. A member whose grant stops at internal must never
-  receive anything of it.
-
-Each run ends with a cursor shaped like the git connector's (``DOCS_READ``, ``DEALS_READ``), so the build says which
-commit each source read: docs read origin/main two commits behind it, deals read HEAD with no remote branch to compare.
-
-The project is registered with a hub sink that clears customer, so both sources may be pushed, an agent sink that
-clears customer (``AGENT``) and one that clears internal only (``NARROW``). The text is Vietnamese, as the team's
-documents are. Nothing here touches ~/.evo/kg: the harness and its kg home live under the directory given.
-"""
+Playwright stack (``web/e2e/kg_seed.py``)."""
 
 from __future__ import annotations
 
@@ -25,10 +10,10 @@ LEVELS = ["public", "internal", "customer", "secret"]
 AGENT = "claude-code@anthropic"
 NARROW = "narrow-agent"
 NOTES = 160
-HUB_NODE = "requirement:KB-77"  # more than 150 neighbours
-SHARED_NODE = "requirement:KB-01"  # neighbours in docs and in deals
+HUB_NODE = "requirement:KB-77"
+SHARED_NODE = "requirement:KB-01"
 RUNBOOK = "docs:doc:runbook"
-RUNBOOK_SECTION = "docs:doc:runbook#sổ-tay-vận-hành"  # mentions KB-01
+RUNBOOK_SECTION = "docs:doc:runbook#sổ-tay-vận-hành"
 CONTRACT = "deals:doc:acme-contract"
 CONTRACT_SECTION = "deals:doc:acme-contract#hợp-đồng-acme"
 DOCS_SHA = "4f1c2e7a9b3d5f60718293a4b5c6d7e8f9012345"
@@ -97,7 +82,6 @@ DEALS = [
 
 
 def registration(project: str) -> dict:
-    """The body of PUT /v1/projects/{project} for the fixture's harness."""
     return {
         "levels": LEVELS,
         "locations": ["any"],
@@ -113,8 +97,6 @@ def registration(project: str) -> dict:
 
 
 class Harness:
-    """The fixture's harness of ``project`` under ``base``, with a kg home of its own."""
-
     def __init__(self, base: Path, project: str):
         self.name = project
         self.root = base / project
@@ -138,8 +120,6 @@ class Harness:
         return load_project_at(self.harness, self.home)
 
     def sync(self, extra: str | None = None) -> list[str]:
-        """One run of each source; their run ids. ``extra`` adds a short note of that key to docs, which changes the
-        graph's content."""
         from evo_agents.kg.sync import sync_project
 
         note = {"key": extra, "rev": "1", "text": f"# {extra}\n\nThêm một ghi chú, KB-01.\n"}
@@ -153,7 +133,6 @@ class Harness:
         return [r.run_id for r in results]
 
     def push(self, hub):
-        """Push the runs through ``hub`` (anything with ``url`` and ``call(method, path, body)``); the report."""
         from evo_agents.hub.kg.client.push import Pusher
 
         report = Pusher(hub, self.project()).push()

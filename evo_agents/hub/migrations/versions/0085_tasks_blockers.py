@@ -1,21 +1,4 @@
-"""What a task waits on, and when a sprint turned active: tasks_blockers and tasks_sprints.activated_at.
-
-Revision ID: 0085
-Revises: 0084
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.tables_tasks`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-A blocker is a flag beside a task's status, not a status (plan pm-daily-tracking, criterion a1). tasks_blockers holds
-one row per blocker: the task, why (``reason``), who or what it waits for in exactly one of three forms (a member:
-``waiting_user_id``; another task: ``waiting_task_id``, never the task itself; a text for someone outside:
-``waiting_text``), since when, who set it, and, once cleared, when and by whom (both or neither). A task has as many
-open blockers (``cleared_at`` NULL) as it has rows. tasks_sprints.activated_at is when the sprint turned active; a
-sprint active before this revision, or not yet, keeps it empty.
-
-Going back drops the column and the table.
-"""
+"""What a task waits on, and when a sprint turned active: tasks_blockers and tasks_sprints.activated_at."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -26,7 +9,7 @@ branch_labels = None
 depends_on = None
 
 TABLE = "tasks_blockers"
-MAX_REASON_CHARS = 1000  # evo_agents.hub.tables_tasks.MAX_REASON_CHARS
+MAX_REASON_CHARS = 1000
 
 col = sa.column
 

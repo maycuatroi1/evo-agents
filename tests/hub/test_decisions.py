@@ -1,10 +1,3 @@
-"""Decisions of plan runs on the hub: the agent asking its owner, the owner answering, waiting and parking.
-
-The checks step 4 of the plan-runs-and-decisions plan names: a worker's token cannot answer a decision, another writer
-gets 403, a second answer gets 409; the answer goes to the run's inbox and the heartbeat counts it; waiting does not
-use up the run's timeout; the reaper parks a run that waited 24 hours and cancels one parked 7 days; answering a parked
-run queues a run that resumes it, pinned to the same worker, with its session id."""
-
 import logging
 from datetime import timedelta
 
@@ -77,7 +70,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """test_plan_runs' ``hub``: the project, its members, and the plan fleet pushed by owner."""
     headers = members(client, github)
     push(client, headers["owner"], plan_body())
     return headers
@@ -138,9 +130,8 @@ def inbox(client, worker: dict, run_id: int, ack: int | None = None) -> list[dic
 
 
 def waiting(client, hub) -> tuple[dict, dict, dict]:
-    """A plan run of fleet, started with a session, that reported step 2 in progress, asked a decision and waits."""
     worker, run = started(client, hub)
-    moved(client, worker, run["id"], "running", session_id=SESSION)  # the same state: only the session id is kept
+    moved(client, worker, run["id"], "running", session_id=SESSION)
     reported(client, worker, run["id"], 2, "in_progress")
     asked_decision = asked(client, worker, run["id"])
     assert moved(client, worker, run["id"], "waiting")["state"] == "waiting"
@@ -157,7 +148,6 @@ def park(hub_db, run_id: int) -> None:
 
 
 def last_reason(hub_db, run_id: int) -> list[tuple]:
-    """The reason of the run's latest move, as its ``state`` event holds it."""
     e = tables.run_events
     query = (
         select(e.c.body["reason"].astext)
@@ -171,9 +161,6 @@ def last_reason(hub_db, run_id: int) -> list[tuple]:
 def event_bodies(hub_db, run_id: int, kind: str) -> list[tuple]:
     e = tables.run_events
     return sql(hub_db, select(e.c.body).where(e.c.run_id == run_id, e.c.kind == kind))
-
-
-# Asking
 
 
 def test_the_agent_asks_a_decision_of_its_plan_run_and_the_owner_is_notified(client, hub, hub_db):
@@ -213,13 +200,11 @@ def test_the_agent_asks_a_decision_of_its_plan_run_and_the_owner_is_notified(cli
         None,
     )
     assert found["question"] == QUESTION and found["context"] == "## Why\nThe plan leaves it open."
-    # readers of the plan see it; someone without a grant does not
     assert decision(client, hub["reader"], found["id"]) == found
     listed = client.get(f"/v1/projects/{PROJECT}/decisions", params={"state": "open"}, headers=hub["reader"]).json()
     assert ([item["id"] for item in listed["decisions"]], listed["total"]) == ([found["id"]], 1)
     assert client.get(f"/v1/projects/{PROJECT}/decisions/{found['id']}", headers=hub["stranger"]).status_code == 404
     assert client.get(f"/v1/projects/{PROJECT}/decisions/999999", headers=hub["reader"]).status_code == 404
-    # the owner gets a notification of it, on the web; no one else does
     mine = client.get("/v1/me/notifications", headers=hub["owner"]).json()["notifications"]
     assert [(item["kind"], item["decision_id"], item["decision_state"], item["link"]) for item in mine] == [
         ("decision", found["id"], "open", f"/inbox?decision={found['id']}")
@@ -254,7 +239,6 @@ def test_the_decision_list_is_newest_first_filtered_paged_and_holds_the_plans_th
     open_run = dispatched_plan(client, hub["owner"], "open-plan")
     assert claim(client, elsewhere)["id"] == open_run["id"]
     moved(client, elsewhere, open_run["id"], "running")
-    # another question: the same one from another run would be merged into the first and take its answer (a3)
     third = asked(client, elsewhere, open_run["id"], question="Which queue should the open plan's jobs use?")
     answered(client, hub["owner"], first["id"], option="postgres")
 
@@ -273,7 +257,6 @@ def test_the_decision_list_is_newest_first_filtered_paged_and_holds_the_plans_th
     assert listed(hub["reader"], plan_id="open-plan") == ([third["id"]], 1)
     assert listed(hub["reader"], limit=2) == ([third["id"], second["id"]], 3)
     assert listed(hub["reader"], limit=2, offset=2) == ([first["id"]], 3)
-    # a reader up to public reads the decisions of the public plan alone
     assert listed(public_reader) == ([third["id"]], 1)
     assert listed(public_reader, plan_id=PLAN) == ([], 0)
 
@@ -307,7 +290,6 @@ def test_a_decision_keeps_its_recommended_reason_reversible_undo_and_decision_ev
     d = tables.decisions
     stored = select(d.c.recommended_reason, d.c.reversible, d.c.undo, d.c.evidence).where(d.c.id == found["id"])
     assert sql(hub_db, stored) == [(GROUNDS["recommended_reason"], True, GROUNDS["undo"], refs)]
-    # a question of a class needs none of them, and shows none
     set_run(hub_db, run["id"], autonomy=None)
     plain = asked(
         client, worker, run["id"], category="spend_money", owner_only="money", recommended=None, reversible=None
@@ -327,10 +309,10 @@ def test_a_decision_keeps_its_recommended_reason_reversible_undo_and_decision_ev
 @pytest.mark.parametrize(
     "extra",
     [
-        {"recommended": None, "recommended_reason": "Postgres scales."},  # a reason of no recommended option
+        {"recommended": None, "recommended_reason": "Postgres scales."},
         {"recommended_reason": "   "},
         {"recommended_reason": "x" * 501},
-        {"undo": "Revert it."},  # how to undo, without saying it can be
+        {"undo": "Revert it."},
         {"reversible": False, "undo": "Revert it."},
         {"reversible": True, "undo": "x" * 501},
         {"evidence": [f"run:{n}" for n in range(1, 22)]},
@@ -396,8 +378,6 @@ def test_only_the_worker_holding_a_plan_run_asks_and_a_run_keeps_at_most_twenty_
     assert refused.status_code == 409 and "20 decisions open" in refused.json()["message"]
 
 
-# A credential asked in words (plan hub-attention-runtime, a1 and a6)
-
 CREDENTIAL_COMMAND = "evo-agents worker ask --category credential --env-var"
 PROSE_ASKS = [
     pytest.param({"category": "scope", "question": "Please give me TELEGRAM_BOT_TOKEN so the bot can post."}, id="env"),
@@ -436,7 +416,6 @@ def test_prose_credential_a_plan_run_asking_a_credentials_value_in_words_gets_42
         assert f"{CREDENTIAL_COMMAND} GITLAB_TOKEN`" in said
     else:
         assert f"{CREDENTIAL_COMMAND} NAME`" in said
-    # a6: the refused question is kept nowhere, nor sent to anyone
     for table in (tables.decisions, tables.notifications, tables.notification_deliveries):
         assert sql(hub_db, select(func.count()).select_from(table)) == [(0,)]
     kept = [
@@ -454,7 +433,7 @@ def test_prose_credential_a_plan_run_asking_a_credentials_value_in_words_gets_42
     [
         pytest.param({}, id="no-credential"),
         pytest.param({"question": "Should session tokens expire after a day or a week?"}, id="design-of-tokens"),
-        pytest.param(  # run 1937: tokens counted, and "give" and "value" in the same text
+        pytest.param(
             {
                 "question": "Values 2, 3 or 5 give the same result, but tokens per file rise from 515.0 to 515.9. "
                 "No value avoids it: keep NAMED_SHARED = 3 or drop it?"
@@ -466,7 +445,7 @@ def test_prose_credential_a_plan_run_asking_a_credentials_value_in_words_gets_42
             id="tokens-and-value-in-two-sentences",
         ),
         pytest.param({"question": "Key the cache on CACHE_KEY or on PRIMARY_KEY?"}, id="keys-of-data"),
-        pytest.param(  # run 8919: refused four times for "set" next to "Token strategy" and "PUT" next to "run token"
+        pytest.param(
             {
                 "question": "Will you run the 3 commands in the attached file and reply with the two run ids?",
                 "context": "A run token (evr_...) never reaches the owner's autonomy (PUT /v1/projects/{p}/policy).\n"
@@ -490,7 +469,7 @@ def test_prose_credential_a_plan_run_asking_a_credentials_value_in_words_gets_42
 )
 def test_prose_credential_other_questions_of_a_plan_run_are_asked_as_before(client, hub, hub_db, extra):
     worker, run = started(client, hub)
-    if extra.get("category") == "deploy":  # K6 auto at A5 refuses a deploy question (autonomy_gate): no snapshot
+    if extra.get("category") == "deploy":
         set_run(hub_db, run["id"], autonomy=None)
     asked(client, worker, run["id"], **extra)
 
@@ -515,18 +494,17 @@ def test_prose_credential_the_gate_holds_plan_and_author_runs_alone():
         recommended_reason="It takes concurrent writers.",
         reversible=False,
     )
-    admit_ask(7, "chat", chat)  # a chat run asks triage as before
+    admit_ask(7, "chat", chat)
 
 
 @pytest.mark.parametrize(
     ("question", "refused"),
     [
         ("Please paste the GitLab token here.", True),
-        ("Give me 300 tokens of context and the API token, please.", True),  # counted tokens aside, one is asked
+        ("Give me 300 tokens of context and the API token, please.", True),
         ("Cost per file rose by 0.9 tokens. Give it a week?", False),
         ("The token budget is 3000; give each step the same value?", False),
         ("Which tokens_per_file value should the plan accept?", False),
-        # run 8919: tokens a model reads and writes, next to a word of giving, ask for no credential
         ("1. hub policy set with policy-new.json (turns on the Token strategy)", False),
         ("Should I set the token ceiling to 2M per night?", False),
         ("Give each step the same token budget?", False),
@@ -535,7 +513,6 @@ def test_prose_credential_the_gate_holds_plan_and_author_runs_alone():
         ("Đặt trần token 2 triệu và chiến lược token cho mỗi đêm?", False),
         ("A run token never reaches the policy (PUT /v1/projects/{p}/policy).", False),
         ("Anh đăng nhập hub rồi chạy lệnh giúp em nhé?", False),
-        # and a credential asked in words still is refused, beside them or alone
         ("Please paste your token.", True),
         ("Can you set the token for the Z.ai account?", True),
         ("Set the token budget to 3000 and paste the bot token here.", True),
@@ -560,8 +537,6 @@ def test_prose_credential_names_the_two_words_it_read_and_never_the_rest():
     named = prose_credential("scope", "Please give me TELEGRAM_BOT_TOKEN.", None)
     assert named is not None and "it read" not in named and "TELEGRAM_BOT_TOKEN" in named
 
-
-# a3 of plan hub-attention-runtime: a question the run's autonomy leaves to its agent is refused with the card's rule
 
 TAKEN = "2026-10-28T00:00:00+00:00"
 LEAVE_TO_MERGE = "May I merge pull request 12 into main?"
@@ -663,7 +638,7 @@ def test_autonomy_gate_holds_plan_and_author_runs_alone_and_the_scope_words_ask_
         with pytest.raises(HTTPException) as refused:
             admit_ask(7, kind, body, made)
         assert refused.value.status_code == 409
-    admit_ask(7, "plan", body, None)  # no card: as before
+    admit_ask(7, "plan", body, None)
     chat = DecisionAsk(
         category="triage",
         question="May I merge into main?",
@@ -674,7 +649,7 @@ def test_autonomy_gate_holds_plan_and_author_runs_alone_and_the_scope_words_ask_
         reversible=False,
     )
     admit_ask(7, "chat", chat, made)
-    for category in ("access", "credential", "spend_money", "external_send", "delete_data"):  # run #1675 asked access
+    for category in ("access", "credential", "spend_money", "external_send", "delete_data"):
         question = DecisionAsk(category=category, question="Will you merge PR #462 by hand?", options=OPTIONS)
         with pytest.raises(HTTPException) as refused:
             admit_ask(7, "plan", question, made)
@@ -693,7 +668,7 @@ def test_autonomy_gate_holds_plan_and_author_runs_alone_and_the_scope_words_ask_
     asking = autonomy_card.card(at_level("A3"), autonomy_card.Who(OWNER, "lead", "unit"))
     kept = [name for name in asking.categories if name not in autonomy_card.FREE_CATEGORIES]
     assert kept, asking.categories
-    for category in kept:  # a class the card leaves to ask is asked as before
+    for category in kept:
         question = DecisionAsk(category=category, question="Go ahead?", options=OPTIONS, owner_only="card")
         admit_ask(7, "plan", question, asking)
     asked_class = autonomy_card.asked_class
@@ -705,13 +680,9 @@ def test_autonomy_gate_holds_plan_and_author_runs_alone_and_the_scope_words_ask_
     assert asked_class("architecture", "May I merge into main?") is None
 
 
-# Answering
-
-
 def test_only_the_runs_owner_answers_and_a_decision_is_answered_once(client, hub, hub_db):
     worker, run, found = waiting(client, hub)
     decision_id = found["id"]
-    # the worker's own token never answers: the agent cannot decide for its owner
     by_worker = answer(client, worker["headers"], decision_id, option="postgres")
     assert by_worker.status_code == 403, by_worker.text
     for who, status in (("other", 403), ("reader", 403), ("admin", 403), ("stranger", 404)):
@@ -730,10 +701,9 @@ def test_only_the_runs_owner_answers_and_a_decision_is_answered_once(client, hub
         "answer_run_id": run["id"],
     }
     assert done["answered_at"] is not None and done["delivered_at"] is None
-    assert done["answered_via"] is None  # the web and the CLI are no channel; a core plugin's channel names its kind
+    assert done["answered_via"] is None
     again = answer(client, hub["owner"], decision_id, option="sqlite")
     assert again.status_code == 409 and "answered, not open" in again.json()["message"]
-    # the audit row names the decision, its run and the option, never the text
     rows = [row for row in audit_rows(hub_db, "decision")]
     assert rows == [
         (
@@ -745,7 +715,6 @@ def test_only_the_runs_owner_answers_and_a_decision_is_answered_once(client, hub
     ]
     targets = sql(hub_db, select(tables.audit.c.target))
     assert not [row for row in targets if "SQLite" in row[0] or "backup" in row[0]]
-    # answering reads the decision's notification
     unread = client.get("/v1/me/notifications/count", headers=hub["owner"]).json()
     assert unread == {"unread": 0, "open_decisions": 0, "open_proposals": 0}
 
@@ -775,7 +744,6 @@ def test_the_answer_goes_to_the_inbox_the_heartbeat_counts_it_and_the_run_goes_o
     assert events == [
         ({"text": message["text"], "from": OWNER, "message_id": message["id"], "decision_id": found["id"]},)
     ]
-    # the worker hands it to the agent, acknowledges it, and the run goes on
     assert inbox(client, worker, run_id, ack=message["id"]) == []
     assert decision(client, hub["owner"], found["id"])["delivered_at"] is not None
     going = moved(client, worker, run_id, "running")
@@ -792,7 +760,6 @@ def test_a_run_waits_only_for_an_answer_to_a_decision_of_its_own(client, hub, hu
     assert refused.status_code == 409 and "no open decision" in refused.json()["message"]
     found = asked(client, worker, run["id"])
     answered(client, hub["owner"], found["id"], option="sqlite")
-    # answered before the turn ended: the answer still waits for the agent, so the run may wait for it
     assert moved(client, worker, run["id"], "waiting")["state"] == "waiting"
     (message,) = inbox(client, worker, run["id"])
     assert message["text"].endswith("Chosen option: sqlite, Keep SQLite.")
@@ -807,13 +774,11 @@ def test_waiting_does_not_count_toward_the_timeout(client, hub, hub_db):
     run_id = run["id"]
     claim(client, worker)
     moved(client, worker, run_id, "running")
-    # the agent ran an hour, then asked and ended its turn
     set_run(hub_db, run_id, counted_at=func.now() - timedelta(seconds=3600))
     found = asked(client, worker, run_id)
     moved(client, worker, run_id, "waiting")
     spent = run_view(client, hub["owner"], run_id)["run_seconds"]
     assert 3600 <= spent <= 3660
-    # nearly all the minutes a run waits before it parks, with heartbeats, use none of the two hours
     set_run(hub_db, run_id, waiting_since=func.now() - timedelta(seconds=runs.DECISION_WAIT_SECONDS - 60))
     beat(client, worker, runs_held=[run_id])
     assert recover(client) == NOTHING_RECOVERED
@@ -822,16 +787,12 @@ def test_waiting_does_not_count_toward_the_timeout(client, hub, hub_db):
     answered(client, hub["owner"], found["id"], option="postgres")
     moved(client, worker, run_id, "running")
     assert recover(client) == NOTHING_RECOVERED
-    # the second hour of running time uses up the rest
     set_run(hub_db, run_id, counted_at=func.now() - timedelta(seconds=7201 - spent))
     assert recover(client) == {**NOTHING_RECOVERED, "failed": 1}
     r = tables.runs
     assert sql(hub_db, select(r.c.state, r.c.error).where(r.c.id == run_id)) == [
         ("failed", "it ran past its timeout of 120 minutes")
     ]
-
-
-# Parking
 
 
 def test_the_reaper_parks_a_run_waiting_ten_minutes_and_cancels_one_parked_a_week(client, hub, hub_db):
@@ -845,7 +806,6 @@ def test_the_reaper_parks_a_run_waiting_ten_minutes_and_cancels_one_parked_a_wee
     assert parked["parked_at"] is not None and parked["session_id"] == SESSION
     assert moves(hub_db, run_id)[-1][1:] == ("waiting", "parked", "reaper")
     assert last_reason(hub_db, run_id) == [("nobody answered its decision within 10 minutes",)]
-    # the heartbeat lets the worker go of it without cancelling, and its slot is free for another run
     (control_,) = beat(client, worker, runs_held=[run_id])["runs"]
     assert {key: control_[key] for key in ("held", "state", "cancel", "park", "decisions")} == {
         "held": False,
@@ -857,7 +817,7 @@ def test_the_reaper_parks_a_run_waiting_ten_minutes_and_cancels_one_parked_a_wee
     (single,) = dispatch_steps(client, hub["owner"], [2], plan_id="rollout").json()
     assert claim(client, worker)["id"] == single["id"]
     assert decision(client, hub["owner"], found["id"])["run_state"] == "parked"
-    assert ready(client, hub["reader"])["plan_run"]["state"] == "parked"  # still the plan's active run
+    assert ready(client, hub["reader"])["plan_run"]["state"] == "parked"
     assert fleet_step(client, hub["owner"], 2)["status"] == "in_progress"
 
     set_run(hub_db, run_id, parked_at=func.now() - timedelta(days=6, hours=23))
@@ -905,7 +865,6 @@ def test_answering_a_parked_run_queues_a_run_that_resumes_it_on_the_same_worker(
     new_id = done["answer_run_id"]
     assert new_id is not None and new_id > parked_id
     assert (done["state"], done["run_id"]) == ("answered", parked_id)
-    # the parked run is done, resumed by the new one
     old = run_view(client, hub["owner"], parked_id)
     assert old["state"] == "done" and old["finished_at"] is not None
     assert moves(hub_db, parked_id)[-1][1:] == ("parked", "done", "owner")
@@ -941,20 +900,17 @@ def test_answering_a_parked_run_queues_a_run_that_resumes_it_on_the_same_worker(
         "attempt": 1,
         "timeout_min": 4 * 60,
         "dispatched_by": OWNER,
-        "dispatched_via": "machine",  # the parked run's, which its owner dispatched with a token
+        "dispatched_via": "machine",
     }
     assert ready(client, hub["reader"])["plan_run"]["id"] == new_id
-    # the decision still open goes with the run that resumes, and may be answered there
     assert decision(client, hub["owner"], later["id"])["run_id"] == new_id
-    assert fleet_step(client, hub["owner"], 2)["status"] == "in_progress"  # the work goes on where it was
+    assert fleet_step(client, hub["owner"], 2)["status"] == "in_progress"
     assert audit_rows(hub_db, "decision")[-1][1] == (
         f"{PROJECT}/{PLAN}#2 decision:{found['id']} run:{parked_id} option=postgres resumed as run:{new_id}"
     )
-    # the heartbeat lets go of the old run without cancelling it, since the new one needs its worktrees
     (control_,) = beat(client, worker, runs_held=[parked_id])["runs"]
     assert (control_["held"], control_["state"], control_["cancel"], control_["park"]) == (False, "done", False, True)
 
-    # only the worker the parked run was on claims it, with the session to resume
     elsewhere = fleet_worker(client, hub["owner"], "linux-box")
     assert claim(client, elsewhere) is None
     spec = claim(client, worker)
@@ -974,9 +930,6 @@ def test_answering_a_parked_run_queues_a_run_that_resumes_it_on_the_same_worker(
 
 
 def parked_on_a_node(client, hub, hub_db) -> tuple[dict, dict, dict]:
-    """``waiting``, on a ready node of the pool of the project's default agent, which has the account pool
-    ``test_runs.members`` gave it (since agent-dedicated-pools only such a node claims the runs of the agent), and the
-    run parked."""
     worker = join(client, hub_db, fleet_worker(client, hub["owner"], "mac-mini"), PROJECT)
     run = dispatched_plan(client, hub["owner"])
     assert claim(client, worker)["id"] == run["id"]
@@ -990,7 +943,6 @@ def parked_on_a_node(client, hub, hub_db) -> tuple[dict, dict, dict]:
 
 
 def fit_of(client, hub, run_id: int, name: str) -> tuple:
-    """(diagnosis, fit, reasons) of worker ``name`` for the queued run ``run_id``, as ``queue_fit`` says them."""
     answer = client.get(f"/v1/projects/{PROJECT}/runs/{run_id}/rerun-candidates", headers=hub["owner"])
     assert answer.status_code == 200, answer.text
     (found,) = [item for item in answer.json()["workers"] if item["worker"] == name]
@@ -1000,7 +952,7 @@ def fit_of(client, hub, run_id: int, name: str) -> tuple:
 def test_a_drained_worker_claims_the_run_that_resumes_one_it_parked_and_nothing_else(client, hub, hub_db):
     worker, run, found = parked_on_a_node(client, hub, hub_db)
     assert client.post(f"/v1/workers/{worker['id']}/drain", headers=hub["owner"]).status_code == 200
-    (other,) = dispatch_steps(client, hub["owner"], [2], plan_id="rollout").json()  # older than the resume
+    (other,) = dispatch_steps(client, hub["owner"], [2], plan_id="rollout").json()
     assert beat(client, worker)["drain"] is True and claim(client, worker) is None
     draining = (
         "is draining, and takes only the runs that resume one it parked: on its machine, "
@@ -1010,7 +962,6 @@ def test_a_drained_worker_claims_the_run_that_resumes_one_it_parked_and_nothing_
 
     new_id = answered(client, hub["owner"], found["id"], option="postgres")["answer_run_id"]
     assert fit_of(client, hub, new_id, "mac-mini") == (None, True, ["can take it now"])
-    # the heartbeat lets its daemon claim, and the claim hands it the resume, never the older run
     assert beat(client, worker)["drain"] is False
     spec = claim(client, worker)
     assert (spec["id"], spec["resume_of_run_id"], spec["session_id"]) == (new_id, run["id"], SESSION)
@@ -1033,7 +984,7 @@ def test_answering_a_parked_plan_run_with_a_session_per_step_resumes_it_with_one
     worker = with_features(client, fleet_worker(client, hub["owner"], "mac-mini"), ["session_per_step"])
     run = dispatched_plan(client, hub["owner"], session_per_step=True)
     assert claim(client, worker)["id"] == run["id"]
-    moved(client, worker, run["id"], "running", session_id=SESSION)  # the session of step 2
+    moved(client, worker, run["id"], "running", session_id=SESSION)
     reported(client, worker, run["id"], 2, "in_progress")
     found = asked(client, worker, run["id"])
     moved(client, worker, run["id"], "waiting")
@@ -1051,9 +1002,6 @@ OWNER_ENDED = "ended: its owner chose an option of a decision that ends it"
 
 
 def test_answering_a_parked_run_with_an_option_that_ends_it_ends_it_done_and_resumes_nothing(client, hub, hub_db):
-    """Hub run #17554: answering a parked run's "end the run" queued a resume, which its owner then had to
-    cancel. Now an option that ends the run (``ends_run``) ends the parked run done at once, cancels its other open
-    decisions, sets back the step it left in progress, and queues nothing."""
     worker, run = started(client, hub)
     run_id = run["id"]
     moved(client, worker, run_id, "running", session_id=SESSION)
@@ -1082,14 +1030,11 @@ def test_answering_a_parked_run_with_an_option_that_ends_it_ends_it_done_and_res
     assert audit_rows(hub_db, "decision")[-1][1] == (
         f"{PROJECT}/{PLAN}#2 decision:{found['id']} run:{run_id} option=end ends_run=ended"
     )
-    (control_,) = beat(client, worker, runs_held=[run_id])["runs"]  # no run goes on in its session: let it go
+    (control_,) = beat(client, worker, runs_held=[run_id])["runs"]
     assert (control_["held"], control_["park"]) == (False, False)
 
 
 def test_answering_a_held_run_with_an_option_that_ends_it_asks_its_worker_to_finish(client, hub, hub_db):
-    """Hub runs #17514 and #17527: the owner chose "end the run" and the worker sent the agent back to the
-    pending steps. Now the heartbeat says finish, the answer's message says the run ends (``ends_run``), the run may not
-    wait again, and its end done sets back the step it left in progress."""
     worker, run = started(client, hub)
     run_id = run["id"]
     moved(client, worker, run_id, "running", session_id=SESSION)
@@ -1138,7 +1083,6 @@ def test_a_run_that_ends_another_way_cancels_its_open_decisions(client, hub, hub
     refused = answer(client, hub["owner"], found["id"], option="postgres")
     assert refused.status_code == 409 and "cancelled, not open" in refused.json()["message"]
 
-    # the owner cancels a parked run: its decisions are cancelled with it
     second = dispatched_plan(client, hub["owner"])
     assert claim(client, worker)["id"] == second["id"]
     moved(client, worker, second["id"], "running")
@@ -1162,12 +1106,8 @@ def test_revoking_a_worker_cancels_the_runs_parked_on_it(client, hub, hub_db):
     ]
 
 
-# A worker set to take runs dispatched from the web only
-
-
 @pytest.fixture
 def web_client(hub_db, tmp_path, github):
-    """``client`` on a hub that also signs in on the web."""
     config = live.hub_config(hub_db, tmp_path, github, **live.web_changes(github))
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         yield client
@@ -1175,7 +1115,6 @@ def web_client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def web_hub(web_client, github) -> dict:
-    """``hub`` on ``web_client``, with ``owner_web``: the owner's web session and its CSRF header."""
     headers = members(web_client, github)
     push(web_client, headers["owner"], plan_body())
     session = web_sign_in(web_client, github, Account(OWNER, GITHUB_IDS[OWNER]))
@@ -1188,12 +1127,11 @@ def message(client, headers, run_id: int, text: str = "Use Postgres."):
 
 def test_a_token_cannot_steer_a_run_on_a_worker_that_takes_runs_from_the_web_only(web_client, web_hub, hub_db):
     client, hub = web_client, web_hub
-    worker, run, found = waiting(client, hub)  # dispatched with a token before the owner set the worker to web
+    worker, run, found = waiting(client, hub)
     run_id = run["id"]
     dispatch_from(client, hub, worker, "web")
     held_by = f"run {run_id} is held by worker mac-mini, which {WEB_ONLY}, as its owner set it, so a token cannot"
 
-    # Held there: neither a message nor an answer from a token reaches its agent.
     refused = answer(client, hub["owner"], found["id"], option="postgres")
     assert refused.status_code == 403
     assert refused.json()["message"] == f"{held_by} answer its decisions: answer on the web; nothing was answered"
@@ -1205,7 +1143,6 @@ def test_a_token_cannot_steer_a_run_on_a_worker_that_takes_runs_from_the_web_onl
     actions = [row[0] for row in audit_rows(hub_db, "decision") + audit_rows(hub_db, "run")]
     assert "decision.answer" not in actions and "run.message" not in actions
 
-    # Parked there: a token's answer would resume it on that worker, so nothing is answered and nothing queued.
     park(hub_db, run_id)
     recover(client)
     refused = answer(client, hub["owner"], found["id"], option="postgres")
@@ -1215,7 +1152,6 @@ def test_a_token_cannot_steer_a_run_on_a_worker_that_takes_runs_from_the_web_onl
     r = tables.runs
     assert sql(hub_db, select(func.count()).select_from(r).where(r.c.resume_of_run_id == run_id)) == [(0,)]
 
-    # From the web: the answer resumes it, pinned to the worker, where a token's message is refused too.
     done = answered(client, hub["owner_web"], found["id"], option="postgres")
     new_id = done["answer_run_id"]
     refused = message(client, hub["owner"], new_id)
@@ -1224,7 +1160,6 @@ def test_a_token_cannot_steer_a_run_on_a_worker_that_takes_runs_from_the_web_onl
     )
     assert message(client, hub["owner_web"], new_id).status_code == 201
 
-    # Once the owner lets the worker take runs from anywhere again, a token may steer it.
     dispatch_from(client, hub, worker, "any")
     assert message(client, hub["owner"], new_id).status_code == 201
 

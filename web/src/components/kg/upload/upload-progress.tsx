@@ -14,7 +14,6 @@ import { bytesSent, type UploadPhase } from "./use-upload";
 
 const percent = (part: number, whole: number) => (whole > 0 ? Math.min(100, (part / whole) * 100) : 100);
 
-/** Each part of the multipart upload as its own meter: what of it is sent, so a slow or retried part shows. */
 function Parts({ size, partSize, sent }: { size: number; partSize: number; sent: Record<number, number> }) {
   const t = useTranslations("kgUpload.progress");
   const ranges = [...partRanges(size, partSize)];
@@ -50,11 +49,6 @@ function Line({ children, action }: { children: ReactNode; action?: ReactNode })
   );
 }
 
-/**
- * Where the upload in this page stands: the file being checked (its SHA-256, read slice by slice), the upload starting,
- * the parts going (the whole, then each part), the parts being joined, then what to do next. Only a failure takes a
- * colour; an upload that went through says where its report will be, with no badge.
- */
 export function UploadProgress({
   state,
   onCancel,
@@ -66,7 +60,6 @@ export function UploadProgress({
   onCancel: () => void;
   onRetry: () => void;
   onAnother?: () => void;
-  /** What a finished upload says, when the page has its own words (a new project's link). */
   doneText?: ReactNode;
 }) {
   const t = useTranslations("kgUpload.progress");

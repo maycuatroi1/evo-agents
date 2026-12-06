@@ -17,13 +17,6 @@ import { cn } from "@/lib/utils";
 import { digestEntry, type EvidenceView, evidenceView, type RepoInfo } from "./model";
 import { digestQuery, transcriptLinesQuery } from "./queries";
 
-/**
- * A finding's or a proposal's evidence, each piece where it leads: a run's event opens the run's log; a session's
- * digest shows the entry it cites, read when asked for (the digest is the project's, under its label); a line of a
- * transcript shows the lines around it, read when asked for; a line of code opens on the forge at the commit the
- * review run read, or the repo's default branch; a memory (an agent's or a shared one) opens at the revision it names.
- */
-
 const ICONS = { run: ScrollText, session: MessagesSquare, transcript: TextQuote, code: FileCode, memory: Brain, other: ScrollText } as const;
 
 function Toggle({ open, controls, onClick, show, hide }: { open: boolean; controls: string; onClick: () => void; show: string; hide: string }) {
@@ -183,7 +176,6 @@ function Piece({ project, piece }: { project: string; piece: EvidenceView }) {
   return <code className="font-mono text-xs [overflow-wrap:anywhere]">{piece.text}</code>;
 }
 
-/** A list of evidence, each piece with its kind's icon and how the hub found it. */
 export function EvidenceList({
   project,
   evidence,

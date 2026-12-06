@@ -8,8 +8,6 @@ from evo_agents.hub.server.security import Principal
 
 
 def run_target(project: str, plan_id: str | None, key: str | None, run_id: int) -> str:
-    """How an audit row names a run: its project, plan and step, or no step for a plan run; a review run, which has
-    no plan, as the project's review."""
     if not plan_id:
         return f"{project}/review run:{run_id}"
     return f"{project}/{plan_id}{'' if key is None else f'#{key}'} run:{run_id}"

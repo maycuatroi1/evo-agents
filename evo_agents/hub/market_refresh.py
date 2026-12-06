@@ -1,22 +1,5 @@
-"""The hub's reading of plugin markets (plan plugin-market, criterion a5): the index of each market source and the
-latest release of each of its free isolated plugins, from GitHub, kept in ``market_sources``.
-
-``refresh`` reads every source (or one), each on its own: the index through the contents API with the ETag of the
-last read, so an index that did not change costs a 304 and keeps the cached one; then the latest release of each free
-isolated plugin the index lists, whose bundle it downloads only when the tag changed since the last refresh, to read
-the version and the permissions its manifest asks for. A source that fails writes ``last_error`` and keeps its last
-index and releases; one plugin whose release does not read keeps ``{tag?, error}`` in ``releases``; neither stops the
-others. Nothing a refresh reads is trusted: an install downloads the release again and checks its signature
-(``evo_agents.hub.server.market``).
-
-The first refresh adds the market the operator names in EVO_HUB_MARKET_DEFAULT_SOURCE as the ``builtin`` source, moves
-it when the variable names another repo, and drops it when the variable is empty. The job ``hub.market_refresh`` runs
-it every six hours (``evo_agents.hub.worker``); a hub admin's refresh button runs it for one source.
-
-``GitHubMarket`` is the HTTP of it: GitHub's API at EVO_HUB_GITHUB_API_URL with EVO_HUB_GITHUB_TIMEOUT per call, the
-source's token, when it has one, in a header only, and an asset's download following GitHub's redirect to its storage
-without the token. It is the ``evo_agents.plugins.market.Releases`` an install reads releases through too.
-"""
+"""The hub's reading of plugin markets (docs/market.md): the index of each market source and the latest release of
+each of its free isolated plugins, from GitHub. Nothing a refresh reads is trusted: an install checks it again."""
 
 from __future__ import annotations
 
@@ -42,12 +25,12 @@ from evo_agents.plugins.signing import MAX_SIGNATURE
 log = logging.getLogger(__name__)
 
 API_HEADERS = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
-MAX_ERROR_CHARS = 2000  # market_sources.last_error (0154)
-MAX_RELEASE = 1024 * 1024  # bytes of a release as the API describes it
+MAX_ERROR_CHARS = 2000
+MAX_RELEASE_BYTES = 1024 * 1024
 
 
 class MarketUnavailable(Exception):
-    """GitHub did not answer, or answered what the hub cannot use; the message is safe to show."""
+    pass
 
 
 class Sealer(Protocol):
@@ -55,7 +38,6 @@ class Sealer(Protocol):
 
 
 def token_aad(source_id: int) -> bytes:
-    """The associated data of a source's sealed token (``evo_agents.hub.server.credentials.models.sealing.market_source_aad``)."""
     return f"market-source:{source_id}".encode()
 
 
@@ -77,8 +59,6 @@ class Index:
 
 
 class GitHubMarket:
-    """The contents and releases of GitHub repos, as the hub reads them for its markets."""
-
     def __init__(self, config: HubConfig, token: str | None = None, transport: httpx.BaseTransport | None = None):
         self.api = config.github_api_url.rstrip("/")
         headers = {"User-Agent": f"evo-agents-hub/{__version__}", **API_HEADERS}
@@ -96,7 +76,6 @@ class GitHubMarket:
         self.close()
 
     def _get(self, url: str, doing: str, *, limit: int, **kwargs) -> Answer | None:
-        """The answer to a GET, read up to ``limit`` bytes; None for a 404."""
         try:
             with self._http.stream("GET", url, **kwargs) as response:
                 if response.status_code == 404:
@@ -117,7 +96,6 @@ class GitHubMarket:
             raise MarketUnavailable(f"GitHub could not be reached while {doing}: {type(exc).__name__}") from None
 
     def contents(self, repo: str, path: str, ref: str, etag: str | None = None) -> Index | None:
-        """The file ``path`` of ``repo`` at ``ref``; None when it did not change since ``etag``."""
         doing = f"reading {path} of {repo} at {ref}"
         headers = {"If-None-Match": etag} if etag else {}
         url = f"{self.api}/repos/{repo}/contents/{path}"
@@ -134,10 +112,9 @@ class GitHubMarket:
         return Index(data, found.get("sha"), response.headers.get("ETag"))
 
     def release(self, repo: str, tag: str | None) -> dict | None:
-        """The release of ``repo`` tagged ``tag``, or its latest; None when it has none."""
         where = f"tags/{tag}" if tag else "latest"
         response = self._get(
-            f"{self.api}/repos/{repo}/releases/{where}", f"reading the releases of {repo}", limit=MAX_RELEASE
+            f"{self.api}/repos/{repo}/releases/{where}", f"reading the releases of {repo}", limit=MAX_RELEASE_BYTES
         )
         if response is None:
             return None
@@ -148,8 +125,6 @@ class GitHubMarket:
         return found if isinstance(found, dict) else None
 
     def download(self, asset: dict) -> bytes:
-        """The bytes of release asset ``asset``, through GitHub's redirect to its storage (httpx leaves the token out of
-        a redirect to another host)."""
         name = str(asset.get("name"))
         limit = MAX_SIGNATURE if name.endswith(".json") else MAX_BUNDLE
         response = self._get(
@@ -164,11 +139,7 @@ class GitHubMarket:
         return response.body
 
 
-# Reading a source
-
-
 def _release_of(reader: GitHubMarket, item: dict, known: dict | None) -> dict:
-    """What the market keeps of the latest release of ``item``: ``{tag, version, permissions}`` or ``{error}``."""
     release = reader.release(item["repo"], None)
     if release is None:
         return {"error": f"{item['repo']} has no release"}
@@ -188,7 +159,6 @@ def _release_of(reader: GitHubMarket, item: dict, known: dict | None) -> dict:
 
 
 def read_source(reader: GitHubMarket, row) -> dict:
-    """The columns a refresh of source ``row`` writes; MarketUnavailable or MarketError when its index does not read."""
     index = reader.contents(row.repo, row.path, row.ref, row.etag if row.index is not None else None)
     values: dict = {"last_error": None}
     if index is None:
@@ -217,11 +187,7 @@ def _problem(exc: Exception) -> str:
     return text[:MAX_ERROR_CHARS]
 
 
-# The sources
-
-
 async def place_builtin(engine: AsyncEngine, config: HubConfig) -> None:
-    """The operator's market as the builtin source: added, moved to another repo, or dropped with the variable."""
     sources = tables.market_sources
     repo = config.market_default_source
     async with engine.begin() as conn:
@@ -244,7 +210,7 @@ def _token(row, sealer: Sealer | None) -> str | None:
         raise MarketUnavailable("the source's token is sealed and this hub has no EVO_HUB_SECRETS_KEY to open it")
     try:
         return sealer.open_stored(row.token, token_aad(row.id))
-    except Exception:  # Unsealable, whose module this one may not import
+    except Exception:
         raise MarketUnavailable("the source's token does not open with this hub's key: set it again") from None
 
 
@@ -264,7 +230,6 @@ async def refresh(
     source_id: int | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> list[dict]:
-    """Read every market source, or source ``source_id`` alone; for each, its id, repo and the error it ended with."""
     if source_id is None:
         await place_builtin(engine, config)
     sources = tables.market_sources

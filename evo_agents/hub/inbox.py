@@ -1,19 +1,4 @@
-"""What waits on a person across the hubs this machine is signed in to: the data behind ``evo-agents hub inbox``.
-
-A person who runs plans on more than one hub, or across many projects of one, used to find what waited on them with
-``hub notifications``, then ``hub decision show`` and ``hub run show`` once per item with the right ``--project``,
-the browser's Inbox for what those did not show, and ``EVO_HUB_HOME`` for a second hub. ``gather`` reads it all in
-one pass, per hub: the open decisions of every project the person reads, the runs that need a person (in review,
-waiting or parked on a question, failed or lost lately and neither run again nor closed in their plan, running with
-no event for a while, by the run's own last event), the
-unread notices that ask for an act, and the Curator's proposals that wait. Notices that only report (a merge, a push,
-files sent, a brief) are counted, not listed. ``locate`` finds one decision or run from an id or a link of the web
-without its project, and ``detail`` reads it whole: the decision, its run, the run's last events and leases, and the
-commands that act on it.
-
-Each item carries ``next``, the command that acts on it, with ``EVO_HUB_HOME=<dir>`` in front when the item's hub is
-not the login a bare ``evo-agents hub`` uses. Nothing here writes to a hub. Standard library and core modules only.
-"""
+"""What waits on a person across the hubs this machine is signed in to: the data behind evo-agents hub inbox."""
 
 from __future__ import annotations
 
@@ -39,20 +24,18 @@ from evo_agents.hub.client import (
 from evo_agents.hub.runs.core import QUIET_KINDS as RUN_QUIET_KINDS
 from evo_agents.hub.runs.core import QUIET_MINUTES
 
-STALE_MINUTES = QUIET_MINUTES  # a running run with no event for this long is listed as stale
-SINCE_HOURS = 72  # failed and lost runs that finished this recently are listed, unless run again
-EVENTS_SHOWN = 20  # the last events of a run ``detail`` reads
-MAX_PAGE = 200  # the most rows one list request of the hub answers
-TAIL_KINDS = ("agent_message_chunk", "tool_call", "user_message", "state", "system")  # the events ``detail`` shows
-TAIL_WINDOW = 4  # ``detail`` reads this many times the events it shows, since it skips the other kinds
-WORKERS = 8  # projects read at once
-# The run states that need a person, and those whose silence is worth a look.
+STALE_MINUTES = QUIET_MINUTES
+SINCE_HOURS = 72
+EVENTS_SHOWN = 20
+MAX_PAGE = 200
+TAIL_KINDS = ("agent_message_chunk", "tool_call", "user_message", "state", "system")
+TAIL_WINDOW = 4
+WORKERS = 8
 PERSON_STATES = ("review", "waiting", "parked", "failed", "lost")
 LIVE_STATES = ("running", "leased", "verifying")
-LATER_STATES = ("queued", "done", "cancelled")  # read only to see that a failed run's plan or step ran again
-PLAN_KINDS = ("plan", "step")  # the run kinds that do a plan's steps
-CLOSED_STEPS = ("done", "descoped")  # evo_agents.hub.plans.core.CLOSED_STEP_STATUSES: a step that needs no run any more
-# Notices that ask for an act; every other notice only reports, and is counted.
+LATER_STATES = ("queued", "done", "cancelled")
+PLAN_KINDS = ("plan", "step")
+CLOSED_STEPS = ("done", "descoped")
 ACTION_NOTICES = frozenset(
     {
         "run_failed",
@@ -77,8 +60,7 @@ ACTION_NOTICES = frozenset(
         "plan_idle",
     }
 )
-QUIET_KINDS = frozenset(RUN_QUIET_KINDS)  # a person's own session or a review of the hub's, never waiting on anyone
-# What an item is, in the order the person should see them.
+QUIET_KINDS = frozenset(RUN_QUIET_KINDS)
 ORDER = ("decision", "review", "credential", "failed", "lost", "waiting", "parked", "stale", "notice", "proposal")
 
 DECISION_LINK = re.compile(r"[?&#](?:decision=|run-decision-)(\d+)")
@@ -88,12 +70,10 @@ REF = re.compile(r"^(?:(d|decision|r|run)[:#]?|#)?(\d+)$", re.I)
 
 @dataclass(frozen=True)
 class Login:
-    """One hub this machine is signed in to, and how a command reaches it."""
-
     url: str
     login: str
     token: str
-    home: str | None  # the login directory to put in EVO_HUB_HOME, None for the one a bare command uses
+    home: str | None
 
     @property
     def prefix(self) -> str:
@@ -105,12 +85,10 @@ class Login:
 
 @dataclass
 class HubInbox:
-    """What waits on the person on one hub."""
-
     url: str
     login: str
     items: list[dict] = field(default_factory=list)
-    reports: int = 0  # unread notices that only report
+    reports: int = 0
     error: str | None = None
 
     def to_json(self) -> dict:
@@ -120,14 +98,12 @@ class HubInbox:
 def _home_text(directory: Path) -> str:
     home = Path.home()
     try:
-        return "~/" + directory.expanduser().relative_to(home).as_posix()  # one separator on every OS
+        return "~/" + directory.expanduser().relative_to(home).as_posix()
     except ValueError:
         return str(directory)
 
 
 def logins(only: str | None = None) -> list[Login]:
-    """The hubs to read: EVO_HUB_TOKEN with EVO_HUB_URL alone when both are set (inside a run), else every login
-    directory of the machine. ``only`` keeps those whose URL holds it."""
     env = env_credentials()
     if env is not None:
         found = [Login(env.url, env.login, env.token, None)]
@@ -166,7 +142,6 @@ def _option_hint(decision: dict) -> str:
 
 
 def decision_item(decision: dict, login: Login, now: datetime) -> dict:
-    """An open decision as an item; a credential request says how to give the value without words."""
     project = decision["project"]
     where = f" --project {project}"
     kind = "credential" if decision.get("credential_request") else "decision"
@@ -197,7 +172,6 @@ def decision_item(decision: dict, login: Login, now: datetime) -> dict:
 
 
 def _run_kind(run: dict, now: datetime, stale: int) -> tuple[str, str] | None:
-    """What a run needs of a person, and why; None when it needs nothing."""
     state = run["state"]
     if state == "review":
         return "review", "waits for your approval"
@@ -226,7 +200,6 @@ def _run_next(kind: str, run: dict, login: Login) -> str:
 
 
 def ran_again(run: dict, runs: list[dict]) -> bool:
-    """Whether a later run resumed or reran ``run``, or did its plan (its step, for a step run) again."""
     for other in runs:
         if other["id"] <= run["id"] or other.get("kind") in QUIET_KINDS:
             continue
@@ -239,8 +212,6 @@ def ran_again(run: dict, runs: list[dict]) -> bool:
 
 
 def step_closed(run: dict, steps: dict[str, dict[str, str]]) -> bool:
-    """Whether the plan no longer needs what ``run`` did: its step is done or descoped, for a step run, or every step
-    of its plan is, for a plan run. ``steps`` holds each plan's step statuses by step key; a plan it lacks is open."""
     if run.get("kind") not in PLAN_KINDS or run.get("plan_id") not in steps:
         return False
     statuses = steps[run["plan_id"]]
@@ -263,9 +234,6 @@ def run_items(
     since: int,
     steps: dict[str, dict[str, str]] | None = None,
 ) -> list[dict]:
-    """The runs of one project that need a person. A run waiting on an open decision is that decision's item; a
-    failed or lost run that a later run resumed or reran, whose step (or whole plan) is closed in ``steps``, or that
-    ended before ``since`` hours ago, is left out: a step a person finished by hand needs no rerun."""
     items = []
     for run in runs:
         if run.get("kind") in QUIET_KINDS or run["id"] in open_runs:
@@ -301,8 +269,6 @@ def run_items(
 
 
 def fold_same_cause(items: list[dict]) -> list[dict]:
-    """Failed and lost runs of one project, kind and person that failed the same way become one item, the newest,
-    whose ``also`` lists the others: a broken credential fails every chat turn alike."""
     kept: dict[tuple, dict] = {}
     out = []
     for item in sorted(items, key=lambda i: -i["id"]):
@@ -319,12 +285,10 @@ def fold_same_cause(items: list[dict]) -> list[dict]:
 
 
 def notice_items(notifications: list[dict], login: Login, now: datetime) -> tuple[list[dict], int]:
-    """The unread notices that ask for an act, and the Curator's proposals that wait, as items; and how many unread
-    notices only report."""
     items, reports = [], 0
     for note in notifications:
         if note["kind"] == "decision":
-            continue  # read from the projects, with their whole question
+            continue
         if note["kind"] == "proposal":
             if note.get("proposal_state") not in (None, "open"):
                 continue
@@ -356,7 +320,6 @@ def notice_items(notifications: list[dict], login: Login, now: datetime) -> tupl
 
 
 def _last_event_at(hub: Hub, project: str, run: dict) -> str | None:
-    """When the run's last event of any kind happened; None when it has none or the hub does not answer."""
     seq = int(run.get("last_seq") or 0)
     if seq < 1:
         return None
@@ -369,10 +332,6 @@ def _last_event_at(hub: Hub, project: str, run: dict) -> str | None:
 
 
 def with_last_event(hub: Hub, project: str, run: dict, now: datetime, stale: int) -> dict:
-    """``run`` with ``last_activity_at`` set from its last event when the hub leaves it null, as it does for every run
-    but a local one: a worker's run would otherwise look idle since it started. The run's ``last_event_at`` gives it;
-    a hub before that field is read the run's last event, only for a live run that would look stale, one request
-    each."""
     if run["state"] not in LIVE_STATES or run.get("last_activity_at") or run.get("kind") in QUIET_KINDS:
         return run
     if "last_event_at" in run:
@@ -385,8 +344,6 @@ def with_last_event(hub: Hub, project: str, run: dict, now: datetime, stale: int
 
 
 def plan_steps(hub: Hub, project: str, runs: list[dict], now: datetime, since: int) -> dict[str, dict[str, str]]:
-    """The status of each step, by step key, of every plan with a failed or lost run the inbox might list, from
-    GET .../plans/{plan}/ready-steps, one request a plan; a plan the hub does not answer for is left out."""
     plans = {
         run["plan_id"]
         for run in runs
@@ -430,9 +387,6 @@ def gather_one(
     waits: bool = False,
     now: datetime | None = None,
 ) -> HubInbox:
-    """What waits on the person on one hub. A project they cannot read is skipped; a hub that cannot be reached or
-    refuses the login is an inbox with ``error``. Decisions of category wait are the hub's to answer and only
-    listed with ``waits``."""
     now = now or datetime.now(UTC)
     inbox = HubInbox(login.url, login.login)
     hub = login.hub()
@@ -468,22 +422,15 @@ def gather(found: Iterable[Login], **options) -> list[HubInbox]:
     return [gather_one(login, **options) for login in found]
 
 
-# One item, whole
-
-
 @dataclass(frozen=True)
 class Ref:
-    """A decision or a run, as the person or a link names it; project and host when the link gives them."""
-
-    what: str  # "decision" or "run"
+    what: str
     id: int
     project: str | None = None
     host: str | None = None
 
 
 def parse_ref(text: str) -> Ref:
-    """``582``, ``d582`` or ``decision:582`` (a decision); ``r1092``, ``run:1092`` or ``#1092`` (a run); or a link of
-    the web: ``.../inbox?decision=582``, ``.../p/lumen/runs/948``, ``...runs/80#run-decision-32``."""
     text = text.strip()
     if "://" in text:
         parts = urlsplit(text)
@@ -506,7 +453,6 @@ def parse_ref(text: str) -> Ref:
 
 
 def _get(hub: Hub, path: str):
-    """GET ``path``; None when the hub answers 403 or 404 (another project's, or one this person cannot read)."""
     try:
         return hub.call("GET", path)
     except HubError as exc:
@@ -516,8 +462,6 @@ def _get(hub: Hub, path: str):
 
 
 def locate(ref: Ref, found: list[Login], first: str | None = None) -> tuple[Login, str, dict] | None:
-    """The hub, project and decision or run ``ref`` names: on the link's hub when it gives one, in its project when
-    it gives one, else ``first`` (the harness's project) and then every project the person reads."""
     hubs = [login for login in found if not ref.host or urlsplit(login.url).hostname == ref.host]
     collection = "decisions" if ref.what == "decision" else "runs"
     for login in hubs:
@@ -538,7 +482,6 @@ def locate(ref: Ref, found: list[Login], first: str | None = None) -> tuple[Logi
 
 
 def _tail(hub: Hub, project: str, run: dict, count: int) -> list[dict]:
-    """The run's last ``count`` events of TAIL_KINDS: what the agent said and did, and the run's moves."""
     after = max(0, int(run.get("last_seq") or 0) - TAIL_WINDOW * count)
     query = [("after", after), ("limit", MAX_PAGE), *(("kind", kind) for kind in TAIL_KINDS)]
     path = f"{_project_path(project)}/runs/{run['id']}/events?{urlencode(query)}"
@@ -546,8 +489,6 @@ def _tail(hub: Hub, project: str, run: dict, count: int) -> list[dict]:
 
 
 def queued_why(hub: Hub, project: str, run: dict) -> str | None:
-    """Why no worker can take the queued ``run``, with the command that fixes it, as the hub says it (the diagnosis of
-    GET .../rerun-candidates); None when a worker can, or the hub does not say (another member's run, an older hub)."""
     try:
         found = _get(hub, f"{_project_path(project)}/runs/{run['id']}/rerun-candidates")
     except HubError:
@@ -558,7 +499,6 @@ def queued_why(hub: Hub, project: str, run: dict) -> str | None:
 def diagnose(
     run: dict, decision: dict | None, now: datetime, stale: int = STALE_MINUTES, nobody: str | None = None
 ) -> str:
-    """One line on where the run stands and what moves it; ``nobody`` is why no worker can take a queued run."""
     state = run["state"]
     idle = age_minutes(run.get("last_activity_at") or run.get("started_at") or run.get("queued_at"), now)
     if decision and decision.get("state") == "open":
@@ -581,8 +521,6 @@ def diagnose(
 
 
 def detail(ref: Ref, found: list[Login], first: str | None = None, events: int = EVENTS_SHOWN) -> dict | None:
-    """A decision or a run whole: the decision, its run, the run's leases and last events, a diagnosis and the
-    commands that act on it. None when no hub of ``found`` has it for this person."""
     located = locate(ref, found, first)
     if located is None:
         return None

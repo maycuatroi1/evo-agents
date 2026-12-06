@@ -15,7 +15,6 @@ from evo_agents.hub.server.plugins.repository.commands import installed_manifest
 
 
 async def plugin_commands(engine: AsyncEngine) -> dict[str, Any]:
-    """The answer of GET /v1/cli/plugins: the commands of the plugins installed and on, by plugin id."""
     found = []
     async with UnitOfWork(engine) as conn:
         rows = await installed_manifests(conn)

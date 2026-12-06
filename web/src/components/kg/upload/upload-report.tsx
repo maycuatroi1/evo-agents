@@ -16,10 +16,6 @@ import { UploadPipeline } from "./upload-pipeline";
 
 const LINK = "rounded-xs text-[13px] font-medium text-brand underline-offset-4 hover:text-brand-hover hover:underline max-md:py-3";
 
-/**
- * Only what went wrong gets a pill: an upload or its build that failed. One still moving says so in plain words beside
- * its name; one read and built says so by its report alone.
- */
 const FAILED: StatusLook = { tone: "danger", icon: CircleX };
 const MOVING = new Set(["uploading", "extracting"]);
 const BUILDING = new Set(["queued", "running"]);
@@ -43,7 +39,6 @@ const REASONS = new Set([
   "too_large",
 ]);
 
-/** A reason in words, or as the hub sent it when this page does not know it yet. */
 function useReason() {
   const t = useTranslations("kgUpload.reasons");
   return (reason: string) => (REASONS.has(reason) ? t(reason as "duplicate") : reason);
@@ -74,10 +69,6 @@ function Counts({ counts, testId }: { counts: Record<string, number>; testId: st
   );
 }
 
-/**
- * One upload's report: what it is, then (read) the files read, skipped and kept without text by reason, and links. With
- * `pipeline`, the flow after it too, phase by phase, until the graph is ready or a phase failed.
- */
 export function UploadReport({
   project,
   upload,

@@ -1,21 +1,4 @@
-"""The notice an isolated plugin sends: plugin_notice, and the keys that make a send happen once.
-
-Revision ID: 0097
-Revises: 0096
-Create Date: 2026-10-22
-
-The names below are copies of ``evo_agents.hub.tables_plugin_notices`` and ``evo_agents.hub.runs`` as of this
-revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions.
-
-An isolated plugin the project granted ``notifications:send`` sends the project's members a notice through
-``POST /v1/plugin-api/projects/{p}/notifications`` (plan plugin-notify-pm-workdays, criterion a1): notifications.
-notice_kind takes ``plugin_notice``, one kind for every plugin, whose details name the plugin, version, topic and key.
-plugin_notice_keys holds one row for each (project, plugin, key) that was sent, with the answer of the send: a second
-send with the same key creates nothing and answers the first one's result.
-
-Going back deletes the notices of the kind, puts the check of 0096 back and drops the table.
-"""
+"""The notice an isolated plugin sends: plugin_notice, and the keys that make a send happen once."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -27,8 +10,8 @@ branch_labels = None
 depends_on = None
 
 TABLE = "plugin_notice_keys"
-NOTICE = "plugin_notice"  # evo_agents.hub.runs.NOTICE_KINDS
-NOTICE_KINDS_0096 = (  # notifications_notice_kind_check as 0096 set it
+NOTICE = "plugin_notice"
+NOTICE_KINDS_0096 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",
@@ -50,7 +33,7 @@ NOTICE_KINDS_0096 = (  # notifications_notice_kind_check as 0096 set it
     "goal_review",
     "loop_brief",
 )
-NOTICE_KINDS = (*NOTICE_KINDS_0096, NOTICE)  # evo_agents.hub.runs.NOTICE_KINDS
+NOTICE_KINDS = (*NOTICE_KINDS_0096, NOTICE)
 
 col = sa.column
 

@@ -1,17 +1,5 @@
 """The health check of a channel account of the core plugin marketing: a read of the platform with the account's
-credential, or of its login session, that posts nothing (plan autonomous-oss-growth, step 22).
-
-Revision ID: 0129
-Revises: 0128
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.tables_marketing`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-marketing_channels gains health (unknown until the first check, then ok, failing or n/a for a channel no code posts
-on), health_reason (what the check read, or why it failed; never a credential) and health_checked_at. Going back drops
-the three columns; the results of the checks are lost, and the next check makes them again.
-"""
+credential, or of its login session, that posts nothing."""
 
 import sqlalchemy as sa
 from alembic import op

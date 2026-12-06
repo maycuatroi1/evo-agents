@@ -1,5 +1,3 @@
-"""The views of evo_agents.clikit: where each part of a result is written."""
-
 from __future__ import annotations
 
 import io

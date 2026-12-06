@@ -1,7 +1,4 @@
-"""The routes of the Curator's changes (``evo_agents.hub.server.changes.service.job`` describes the design): what a
-judge run reads and the verdict it posts, with the run's own key (``service.judge``), the list of a project's changes,
-an admin's close of a change with no pull request, and the drop of a change by its own Builder before its
-pull request opens (``service.manage``)."""
+"""The routes of the Curator's changes: a judge run's inputs and verdict, and the list, close and drop of a change."""
 
 from __future__ import annotations
 
@@ -32,9 +29,6 @@ REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code
 ChangeId = Annotated[int, Path(ge=1, le=MAX_ID)]
 
 
-# The judge run's side
-
-
 @worker_router.get("/runs/{run_id}/judge", response_model=JudgeInputs, responses=REFUSALS)
 async def judge_inputs(
     request: Request, run_id: RunId, user: CurrentUser, response: Response, judge_key: JudgeKey = None
@@ -58,16 +52,10 @@ async def record_verdict(
     return await judge.record_verdict(request.app.state, user, run_id, body, judge_key)
 
 
-# Reading
-
-
 @router.get("/{project}/curator/changes", response_model=ChangeList, responses=REFUSALS)
 async def list_changes(request: Request, project: ProjectName, user: CurrentUser) -> ChangeList:
     """The project's Curator changes, newest first, with the plans the caller may read."""
     return await manage.list_changes(request.app.state.engine, user, project)
-
-
-# Closing by hand
 
 
 @router.post("/{project}/curator/changes/{change_id}/close", response_model=Change, responses=REFUSALS)
@@ -76,9 +64,6 @@ async def close_change(
 ) -> Change:
     """Close a change with no pull request, left open or planned with no active run, saying why; admins only."""
     return await manage.close_change(request.app.state.engine, user, project, change_id, body)
-
-
-# Dropped by its Builder
 
 
 @worker_router.post(

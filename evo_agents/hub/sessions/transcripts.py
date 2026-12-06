@@ -1,36 +1,4 @@
-"""The transcripts of Claude Code and Codex sessions on this machine, as the hub keeps them: found, read and cut into
-parts here; ``evo_agents.hub.sessions.sync`` sends the parts and ``evo_agents.hub.server.runs.routes.transcripts`` keeps them.
-
-A session's transcript is the JSONL file its runtime writes, one JSON object a line, and the hub takes it whole: the
-session's own file (``file`` MAIN) and each of its subagents' (``subagents/...``), every line, with no threshold of
-messages. Where they are:
-
-- Claude Code: ``<projects>/<slug>/<session id>.jsonl``, and its subagents' under ``<projects>/<slug>/<session
-  id>/subagents/`` (``agent-<id>.jsonl``, or deeper for a workflow's agents), read from Claude Code 2.1.2xx. The
-  projects directories are ``$CLAUDE_CONFIG_DIR/projects`` (else ``~/.claude/projects``), every ``~/.claude*/projects``
-  (another config directory, as a second account uses) and those where a hook found a transcript. ``<slug>`` is the
-  directory the session started in, as ``evo_agents.hub.memory.places.slug`` names it, and decides its project as
-  memories decide theirs (``Places``).
-- Codex: ``$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl`` (else ``~/.codex``), and ``archived_sessions``. Codex
-  compresses an older rollout to ``.jsonl.zst``, which is read through ``compression.zstd`` (Python 3.14), the
-  ``zstandard`` module or the ``zstd`` command, whichever is there; without any, the file is skipped and said so. The
-  first line, ``session_meta``, names the session (``session_id``), the thread (``id``) and the directory (``cwd``): a
-  thread other than the session is a subagent, ``subagents/<thread id>.jsonl``. Read from codex-cli 0.163.
-
-A part is the whole lines from one byte of the file to at most PART_BYTES further (the first line whole however long),
-each line redacted on this machine with ``evo_agents.hub.redact.redact_data`` (a line that is not JSON with
-``redact``), the machine's hub token among the values replaced, as the digest is. A line redaction leaves unchanged
-keeps its bytes; another is written again as compact JSON. A line over MAX_LINE_BYTES becomes a note of its size
-(OMITTED). Line N of what the hub holds is line N of the file. The part is gzip of those lines (mtime 0, so the same
-lines make the same bytes) and goes as one blob of kind KIND, named by its SHA-256; the hub chains the parts' hashes
-into the transcript's (``chain``). A line not finished yet (no line break at the end) waits for the next part, so the
-hub never holds half a line.
-
-``~/.evo/hub/transcripts/`` (DIRECTORY) holds what this machine keeps of it: ``state.json`` (per hub, how far into
-each file the hub holds it, the projects directories seen and when the last sync ran), ``queue.json`` (the sessions
-the hooks named since), ``sync.lock`` (one sync at a time per machine), ``sync.log`` (one line per sync) and
-``parts/`` (the parts of a batch until it is sent). Standard library only: the hooks run on a core install.
-"""
+"""The transcripts of Claude Code and Codex sessions on this machine: found, read and cut into the parts the hub keeps."""
 
 from __future__ import annotations
 
@@ -60,20 +28,20 @@ from evo_agents.infra.lock import FileLock
 from evo_agents.infra.times import instant
 
 MiB = 1024 * 1024
-KIND = "transcript"  # the blob kind of a part (evo_agents.hub.blobs.core.KIND_LIMITS)
-MAIN = "main"  # the session's own transcript; a subagent's is subagents/...
+KIND = "transcript"
+MAIN = "main"
 FILE_KEY = re.compile(r"main|subagents(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}){1,5}")
 MAX_FILE_KEY = 512
 RUNTIMES = ("claude-code", "codex")
 CLAUDE, CODEX = RUNTIMES
-PART_BYTES = 8 * MiB  # of the file one part covers at most, unless its first line alone is longer
-MAX_LINE_BYTES = 32 * MiB  # a longer line is kept as a note of its size
-MAX_PART_BYTES = 48 * MiB  # gzip of one part at most, the blob kind's limit
-OMITTED = "evo-hub-omitted"  # the type of the note in place of a line over MAX_LINE_BYTES
-META_BYTES = 1 * MiB  # of a rollout's first line read for its session_meta
-HEAD_LINES = 50  # lines of a Claude Code transcript read for its directory
-MAX_DEPTH = 5  # directories under subagents/
-DIRECTORY = "transcripts"  # under ~/.evo/hub
+PART_BYTES = 8 * MiB
+MAX_LINE_BYTES = 32 * MiB
+MAX_PART_BYTES = 48 * MiB
+OMITTED = "evo-hub-omitted"
+META_BYTES = 1 * MiB
+HEAD_LINES = 50
+MAX_DEPTH = 5
+DIRECTORY = "transcripts"
 STATE_FILE = "state.json"
 QUEUE_FILE = "queue.json"
 LOCK_FILE = "sync.lock"
@@ -81,33 +49,31 @@ QUEUE_LOCK = "queue.lock"
 LOG_FILE = "sync.log"
 PARTS_DIR = "parts"
 STATE_VERSION = 1
-MAX_LOG_BYTES = 256 * 1024  # sync.log is cut to its last half past this
-QUEUE_WAIT = 2.0  # seconds a hook waits for the queue's lock
-MAX_QUEUE = 500  # sessions the queue keeps, the newest
+MAX_LOG_BYTES = 256 * 1024
+QUEUE_WAIT = 2.0
+MAX_QUEUE = 500
 DISABLE_VARIABLE = "EVO_HUB_TRANSCRIPTS"
-RUN_VARIABLE = "EVO_RUN_ID"  # the agent of a worker run: its log is on the hub already
+RUN_VARIABLE = "EVO_RUN_ID"
 OFF = frozenset({"0", "off", "false", "no"})
-SETTLE = 15  # seconds the sync a hook starts waits first, so the turns of a moment go in one part
-SWEEP_EVERY = 3600.0  # seconds after which SessionStart starts a sync though nothing is queued
+SETTLE = 15
+SWEEP_EVERY = 3600.0
 CHUNK = 1 * MiB
 
 
 class Unreadable(Exception):
-    """A transcript this machine cannot read; ``str`` says why, never what it holds."""
+    pass
 
 
 @dataclass(frozen=True)
 class Found:
-    """One transcript file on this machine."""
-
     path: Path
     session_id: str
-    file: str  # MAIN or subagents/...
+    file: str
     runtime: str
-    slug: str | None  # the directory its project is decided by; None when it cannot be told
+    slug: str | None
     cwd: str | None
     mtime: float
-    size: int  # on disk, compressed for a .zst
+    size: int
 
     @property
     def key(self) -> str:
@@ -120,9 +86,6 @@ class Found:
 
 @dataclass
 class Part:
-    """Lines ``first_line`` to ``first_line + lines - 1`` of a transcript, bytes ``start`` to ``end`` of its file,
-    redacted and gzipped into ``path``."""
-
     found: Found
     start: int
     end: int
@@ -137,7 +100,6 @@ class Part:
     cwd: str | None
 
     def wire(self, machine: str) -> dict:
-        """The part as POST .../transcripts/parts takes it."""
         return {
             "session_id": self.found.session_id,
             "file": self.found.file,
@@ -157,13 +119,10 @@ class Part:
 
 
 def chain(previous: str | None, sha256: str) -> str:
-    """The hash of a transcript after a part of hash ``sha256``: SHA-256 of the one before it (empty for none) and the
-    part's, both as hex."""
     return hashlib.sha256(((previous or "") + sha256).encode()).hexdigest()
 
 
 def enabled(env: Mapping[str, str] | None = None) -> bool:
-    """False when EVO_HUB_TRANSCRIPTS turns the upload off, and for the agent of a worker run."""
     env = os.environ if env is None else env
     if env.get(RUN_VARIABLE, "").strip():
         return False
@@ -174,11 +133,7 @@ def directory() -> Path:
     return hub_dir() / DIRECTORY
 
 
-# Finding transcripts
-
-
 def claude_roots(extra=(), env: Mapping[str, str] | None = None, home: Path | None = None) -> list[Path]:
-    """The Claude Code projects directories of this machine (see the module), those that exist, each once."""
     home = Path.home() if home is None else home
     found = [claude_projects(env)]
     with contextlib.suppress(OSError):
@@ -207,7 +162,6 @@ def _stat(path: Path):
 
 
 def _jsonl(directory: Path, depth: int = MAX_DEPTH) -> Iterator[Path]:
-    """The .jsonl files under ``directory``, ``depth`` levels down at most, symlinks left alone."""
     try:
         entries = sorted(os.scandir(directory), key=lambda entry: entry.name)
     except OSError:
@@ -231,7 +185,6 @@ def claude_session(path: Path, session_id: str, file: str, slug_name: str, since
 
 
 def claude_subagents(session_dir: Path, session_id: str, slug_name: str, since: float | None) -> Iterator[Found]:
-    """The subagents' transcripts of a Claude Code session, from its directory ``<slug>/<session id>``."""
     base = session_dir / "subagents"
     for path in _jsonl(base):
         file = "subagents/" + path.relative_to(base).as_posix()
@@ -241,7 +194,6 @@ def claude_subagents(session_dir: Path, session_id: str, slug_name: str, since: 
 
 
 def find_claude(root: Path, since: float | None = None) -> Iterator[Found]:
-    """The transcripts under one Claude Code projects directory changed at or after ``since`` (any when None)."""
     try:
         slugs = [entry for entry in os.scandir(root) if entry.is_dir(follow_symlinks=False)]
     except OSError:
@@ -264,7 +216,6 @@ def find_claude(root: Path, since: float | None = None) -> Iterator[Found]:
 
 
 def codex_meta(path: Path) -> tuple[str, str, str | None] | None:
-    """(session id, thread id, directory) of a Codex rollout, from its first line; None when it is not one."""
     with open_source(path) as stream:
         first = stream.readline(META_BYTES)
     try:
@@ -298,7 +249,6 @@ def codex_session(path: Path, since: float | None = None) -> Found | None:
 
 
 def find_codex(root: Path, since: float | None = None) -> Iterator[Found]:
-    """The rollouts under one Codex sessions directory changed at or after ``since``, a .jsonl before its .zst."""
     paths = sorted(path for path in root.rglob("rollout-*.jsonl*") if path.name.endswith((".jsonl", ".jsonl.zst")))
     for path in paths:
         found = codex_session(path, since)
@@ -307,8 +257,6 @@ def find_codex(root: Path, since: float | None = None) -> Iterator[Found]:
 
 
 def given(path: Path) -> list[Found]:
-    """The transcripts of the session whose transcript a hook named: a Codex rollout, or a Claude Code transcript with
-    its subagents'."""
     stat = _stat(path)
     if stat is None or not path.name.endswith((".jsonl", ".jsonl.zst")):
         return []
@@ -332,8 +280,6 @@ def given(path: Path) -> list[Found]:
 
 
 def find_all(since: float | None = None, extra_roots=()) -> list[Found]:
-    """Every transcript of this machine changed at or after ``since``, each (session, file) once: a Claude Code root
-    before another, a .jsonl before the .zst of the same thread."""
     found: dict[str, Found] = {}
     for root in claude_roots(extra_roots):
         for item in find_claude(root, since):
@@ -344,9 +290,6 @@ def find_all(since: float | None = None, extra_roots=()) -> list[Found]:
             if held is None or (held.compressed and not item.compressed):
                 found[item.key] = item
     return sorted(found.values(), key=lambda item: (item.mtime, item.key))
-
-
-# Reading
 
 
 def _zstd_module():
@@ -360,8 +303,6 @@ def _zstd_module():
 
 @contextlib.contextmanager
 def open_source(path: Path):
-    """The bytes of a transcript as a binary stream from its start: the file, or a .zst decompressed. Unreadable when
-    no zstd decoder is there."""
     if not path.name.endswith(".zst"):
         with open(path, "rb") as handle:
             yield handle
@@ -389,7 +330,6 @@ def open_source(path: Path):
 
 
 def _skip(stream, offset: int) -> int:
-    """Move ``stream`` ``offset`` bytes on; the bytes it moved."""
     with contextlib.suppress(OSError, ValueError, io.UnsupportedOperation):
         if stream.seekable():
             stream.seek(offset)
@@ -404,8 +344,6 @@ def _skip(stream, offset: int) -> int:
 
 
 def source_size(found: Found) -> int:
-    """The bytes of a transcript the hub can hold: those of its whole lines, up to its last line break, of the file or
-    of a .zst decompressed. A line still being written (or left so by a crash) does not count until it ends."""
     if not found.compressed:
         with open(found.path, "rb") as handle:
             end = handle.seek(0, os.SEEK_END)
@@ -428,8 +366,6 @@ def source_size(found: Found) -> int:
 
 
 def _line(stream) -> tuple[bytes | None, int, bool]:
-    """The next line of ``stream``: (its bytes, None for one over MAX_LINE_BYTES; its length; whether it ended with a
-    line break)."""
     raw = stream.readline(MAX_LINE_BYTES + 1)
     if raw.endswith(b"\n") or not raw:
         return raw, len(raw), bool(raw)
@@ -459,7 +395,6 @@ def _cwd_of(data) -> str | None:
 
 
 def clean_line(raw: bytes, values: list[str]) -> tuple[bytes, object]:
-    """One line of a transcript redacted (see the module), with its JSON value (None when it is not JSON)."""
     try:
         text, lossless = raw.decode("utf-8"), True
     except UnicodeDecodeError:
@@ -480,14 +415,11 @@ def clean_line(raw: bytes, values: list[str]) -> tuple[bytes, object]:
 def read_part(
     found: Found, start: int, first_line: int, values: list[str], into: Path | None = None, limit: int = PART_BYTES
 ) -> Part | None:
-    """The part of ``found`` from byte ``start`` (line ``first_line``): whole lines up to ``limit`` bytes, the first
-    whole however long, redacted and gzipped into a file under ``into`` (kept in memory with none). None when no whole
-    line follows ``start``. Raises OSError and Unreadable."""
     out = io.BytesIO()
     consumed, lines, first, last, cwd = 0, 0, None, None, None
     with open_source(found.path) as stream:
         if _skip(stream, start) < start:
-            return None  # the file is shorter than what the hub holds of it
+            return None
         while consumed < limit:
             raw, length, ended = _line(stream)
             if not ended:
@@ -530,9 +462,6 @@ def read_part(
     )
 
 
-# What this machine keeps
-
-
 def _file(path: Path) -> JsonFile:
     return JsonFile(path, mode=FILE_MODE, dir_mode=0o700, newline=True, indent=1, sort_keys=True)
 
@@ -542,15 +471,11 @@ def _read_json(path: Path) -> dict:
 
 
 def _write_json(path: Path, data: dict) -> None:
-    with contextlib.suppress(OSError):  # an optimization: the hub says again what it holds
+    with contextlib.suppress(OSError):
         _file(path).write(data)
 
 
 class State:
-    """``state.json``: per hub URL, per transcript (``<session>/<file>``) the file and how far into it the hub holds
-    it (``offset``, ``line``, the next line's number), with the file's size and mtime then; the Claude Code projects
-    directories hooks named; and when a sync last ran. Advisory: a file that cannot be read counts as empty."""
-
     def __init__(self, base: Path, hub_url: str):
         self.path = base / STATE_FILE
         self.hub_url = hub_url
@@ -584,7 +509,6 @@ class State:
         return entry if isinstance(entry, dict) else {}
 
     def unchanged(self, found: Found) -> bool:
-        """Whether the hub held the whole file the last time this machine looked, and the file is as it was then."""
         entry = self.get(found)
         return bool(entry.get("complete")) and (entry.get("size"), entry.get("mtime")) == (found.size, found.mtime)
 
@@ -597,9 +521,6 @@ class State:
 
 
 class Queue:
-    """``queue.json``: the sessions the Stop and SessionEnd hooks named, with their transcript, until a sync took them.
-    A hook adds under ``queue.lock``, waiting QUEUE_WAIT seconds at most; a sync drops what it handled."""
-
     def __init__(self, base: Path):
         self.base = base
         self.path = base / QUEUE_FILE
@@ -624,7 +545,6 @@ class Queue:
             _write_json(self.path, {"version": STATE_VERSION, "sessions": dict(newest)})
 
     def drop(self, taken: Mapping[str, dict]) -> None:
-        """Drop the entries of ``taken`` that no hook named again since they were taken."""
         with self._locked(wait=10.0):
             sessions = self.entries()
             for key, entry in taken.items():
@@ -634,7 +554,6 @@ class Queue:
 
 
 def log_line(base: Path, text: str) -> None:
-    """Append one line to ``sync.log``, which keeps its newer half once past MAX_LOG_BYTES."""
     with contextlib.suppress(OSError):
         base.mkdir(mode=0o700, parents=True, exist_ok=True)
         path = base / LOG_FILE
@@ -646,12 +565,8 @@ def log_line(base: Path, text: str) -> None:
             write_atomic(path, kept[kept.find(b"\n") + 1 :], FILE_MODE)
 
 
-# The hooks' side
-
-
 @contextlib.contextmanager
 def sync_lock(base: Path, wait: float = 0.0):
-    """Hold this machine's sync lock; yields False when another sync held it for ``wait`` seconds."""
     with FileLock(base / LOCK_FILE, mode=FILE_MODE).held(wait, 0.2) as held:
         yield held
 
@@ -662,8 +577,6 @@ def sync_running(base: Path) -> bool:
 
 
 def spawn_sync(base: Path, wait: int = SETTLE) -> bool:
-    """Start ``evo-agents hub sessions sync`` in the background, detached from the hook and from its output, unless a
-    sync of this machine runs already (it takes the queue again before it ends); whether one was started."""
     if sync_running(base):
         return False
     command = [sys.executable, "-m", "evo_agents", "hub", "sessions", "sync", "--wait", str(wait)]
@@ -691,9 +604,6 @@ def _signed_in() -> bool:
 
 
 def on_turn(payload: dict, *, ended: bool = False, now: float | None = None) -> None:
-    """What Stop (and, with ``ended``, SessionEnd) does for the session's transcript: queue it and start a sync in the
-    background. Sends nothing itself and takes a few milliseconds; nothing when not signed in, turned off, in a worker
-    run, or without a session id and an absolute transcript path."""
     session_id, transcript = payload.get("session_id"), payload.get("transcript_path")
     if not isinstance(session_id, str) or not SESSION_ID.fullmatch(session_id):
         return
@@ -707,8 +617,6 @@ def on_turn(payload: dict, *, ended: bool = False, now: float | None = None) -> 
 
 
 def on_session_start(now: float | None = None) -> None:
-    """SessionStart's share: a sync in the background when sessions wait in the queue, or the last sync of this
-    machine was SWEEP_EVERY ago or more. A machine that never synced waits for its first Stop, and writes nothing."""
     if not enabled():
         return
     try:

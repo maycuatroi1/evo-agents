@@ -1,18 +1,3 @@
-"""The broker of a run's browser live view on the worker (plan agent-browser, criterion a5), against the Chromium
-`evo-agents worker browser install` put in Playwright's cache (skipped on a machine where that command never ran) and
-the in-memory hub, whose end of WS /v1/worker/runs/{id}/browser the test reads and writes as the hub's relay would.
-
-- The broker connects as soon as the run's Chromium listens and says the mode and the tabs (STATE); it screencasts only
-  while someone views (VIEW), frames of at most 1280x800, the next one only once the viewer acked the last.
-- Agent mode: the viewer picks the tab it watches and nothing else it sends reaches the browser; a tab it watches behind
-  the agent's, where Chromium paints nothing, comes as a still. Human mode (the run interactive, or waiting on a login
-  decision): mouse, keys, composed and pasted text, back, forward, reload and a URL of http or https drive the tab
-  watched; any other scheme is refused with a notice, and a tab on file: is closed.
-- A popup is followed, and its closing brings the tab that opened it back.
-- The broker closes its end with 1000 when the browser closes, connects again after a drop, and not after a refusal.
-- In the daemon: a run dispatched with browser connects its broker as soon as its browser is built and closes it as
-  the run ends; a run without browser opens none (criterion a10)."""
-
 from __future__ import annotations
 
 import asyncio
@@ -58,9 +43,6 @@ PAGES = {
 }
 
 
-# The helpers' own rules
-
-
 def test_browser_view_mode_is_human_while_interactive_or_waiting_on_a_login():
     assert live.mode("interactive", False) == frames.HUMAN
     assert live.mode("waiting", True) == frames.HUMAN
@@ -101,18 +83,13 @@ def test_browser_view_worker_end_is_on_the_hubs_worker_routes():
         live.ws_url("ftp://hub.northwind.test", 7)
 
 
-# A broker against a real Chromium
-
-
 class View:
-    """The test's side of the broker of run RUN: the hub's end, and what it read of it."""
-
     def __init__(self, hub: FakeHub, browser: browser_session.BrowserSession, run, site: str):
         self.hub, self.browser, self.run, self.site = hub, browser, run, site
         self.link = None
         self.screens: list[dict] = []
         self.states: list[dict] = []
-        self.ack = True  # ack each screen frame as it comes
+        self.ack = True
 
     async def connected(self, index: int = 0):
         self.link = await self.hub.browser_link(RUN, index=index)
@@ -136,7 +113,6 @@ class View:
         return kind, payload
 
     async def state(self, until=lambda body: True, timeout: float = WAIT) -> dict:
-        """The next STATE for which ``until`` holds."""
         deadline = asyncio.get_running_loop().time() + timeout
         while True:
             left = deadline - asyncio.get_running_loop().time()
@@ -157,7 +133,6 @@ class View:
                 return frames.parse_screen(payload)[0]
 
     async def quiet(self, seconds: float) -> None:
-        """Read what comes for ``seconds``."""
         with contextlib.suppress(TimeoutError, AssertionError):
             async with asyncio.timeout(seconds):
                 while True:
@@ -180,7 +155,6 @@ class View:
         return await self.state(lambda body: active_tab(body)["url"] == self.site + path)
 
     async def browser_call(self, method: str, params: dict) -> dict:
-        """A DevTools command to the browser, as the run's agent would send it."""
         url = self.browser.cdp.replace("http://", "ws://", 1) + self.browser.socket
         async with aiohttp.ClientSession() as session, session.ws_connect(url) as socket:
             await socket.send_json({"id": 1, "method": method, "params": params})
@@ -215,7 +189,6 @@ async def serve_site() -> tuple[web.AppRunner, str]:
 
 @contextlib.asynccontextmanager
 async def broker(installed, tmp_path, state: str = "running", refusal: int | None = None):  # noqa: F811
-    """A run RUN in ``state`` whose browser runs and whose broker connects to an in-memory hub."""
     home = WorkerHome(tmp_path / "worker")
     install.write(home, installed)
     hub = FakeHub()
@@ -327,12 +300,12 @@ def test_browser_view_agent_mode_lets_the_viewer_pick_the_tab_it_watches(install
             made = await view.browser_call("Target.createTarget", {"url": view.site + "/moving"})
             found["agent_tab"] = await view.state(lambda body: len(body["tabs"]) == 2)
             await view.view(True)
-            found["behind"] = await view.screen()  # the tab watched is behind the agent's, where nothing paints
+            found["behind"] = await view.screen()
             await view.send({"type": "tab", "id": made["targetId"]})
             found["picked"] = await view.state(lambda body: body["active"] == made["targetId"])
             seen = len(view.screens)
             await view.screen()
-            await view.screen()  # a second frame: the screencast, not a still
+            await view.screen()
             found.update(first=first, frames=len(view.screens) - seen)
             await view.send({"type": "tab", "id": first["active"]})
             found["back"] = await view.state(lambda body: body["active"] == first["active"])
@@ -398,7 +371,7 @@ def test_browser_view_follows_a_popup_and_goes_back_to_its_opener_when_it_closes
             await view.click()
             popup = await view.state(lambda body: active_tab(body)["url"] == view.site + "/next")
             found["popup"] = popup
-            await view.send({"type": "back"})  # nothing behind the popup: it stays
+            await view.send({"type": "back"})
             await view.send({"type": "tab", "id": opener["id"]})
             found["picked"] = await view.state(lambda body: body["active"] == opener["id"])
             await view.send({"type": "tab", "id": active_tab(popup)["id"]})
@@ -428,7 +401,7 @@ def test_browser_view_navigates_back_forward_and_reload_in_human_mode(installed,
             await view.send({"type": "reload"})
             await view.quiet(0.5)
             await view.send({"type": "open", "url": view.site.removeprefix("http://") + "/form"})
-            await view.quiet(1.0)  # https on a plain port: refused by the page, never by the broker
+            await view.quiet(1.0)
             assert not any("notice" in body for body in view.states)
 
     asyncio.run(go())
@@ -467,9 +440,6 @@ def test_browser_view_does_not_connect_again_after_a_refusal(installed, tmp_path
 
     asyncio.run(go())
     assert found == {"links": 1, "refused": 4403}
-
-
-# In the daemon
 
 
 def test_browser_view_a_run_with_browser_connects_as_its_browser_is_built_and_one_without_never(

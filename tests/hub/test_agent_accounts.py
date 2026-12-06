@@ -1,12 +1,3 @@
-"""The accounts of an agent: env secrets an agent profile owns (``evo_agents.hub.server.agent_accounts``), criterion a1 of
-the plan agent-accounts. An admin of the project gives an agent with a name an account, renews it (the same secret id),
-changes its weight, priority, workers and end, pauses, resumes and deletes it, over PUT, PATCH and DELETE
-/v1/projects/{p}/agents/{handle}/accounts/{name} and ``hub agent account``; a writer or a reader gets 403; the default
-profile and a deleted one are 422; every account has at least one worker, the admin's own that is not revoked or a shared
-one, that serves the project; DENIED_ENV is refused; the value is sealed for its profile and opens nowhere else; deleting
-an account or its profile drops the value and bindings and revokes the leases out; each write adds an audit row naming
-@handle and the secret's id; no route, log line, audit row or table holds a value."""
-
 import io
 import logging
 import secrets
@@ -49,7 +40,6 @@ if pg.DSN:
 
 
 def sample(prefix: str = "sk-agent-") -> str:
-    """A value drawn for this test, so that finding it anywhere cannot be a coincidence."""
     return prefix + secrets.token_hex(16)
 
 
@@ -62,7 +52,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The members of ``tests.hub.test_runs``, the owner made an admin of the project, and the agent @auditor."""
     headers = members(client, github)
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=headers["admin"])
     assert granted.status_code == 200, granted.text
@@ -94,7 +83,6 @@ def added(client, headers, name: str, payload: dict, handle: str = "auditor") ->
 
 
 def rows(db, name: str | None = None) -> list:
-    """(id, owner_id, profile_id, name, sealed, nonce, key_id, deleted_at) of the secrets a profile owns."""
     s = tables.secrets
     query = select(s.c.id, s.c.owner_id, s.c.profile_id, s.c.name, s.c.sealed, s.c.nonce, s.c.key_id, s.c.deleted_at)
     query = query.where(s.c.profile_id.is_not(None)).order_by(s.c.id)
@@ -139,7 +127,6 @@ def test_agent_account_is_added_renewed_changed_paused_resumed_and_deleted_by_a_
     assert bindings(hub_db, secret_id) == [(sql(hub_db, select(tables.projects.c.id))[0][0], box["id"])]
     assert Sealer(KEY).open(Sealed(sealed, nonce, key_id), agent_secret_aad(pid, "claude-a")) == value
 
-    # renew: a new value for the same account, with its weight, priority and workers as they were
     set_ = client.patch(path("claude-a"), json={"weight": 5, "priority": 2}, headers=hub["owner"])
     assert set_.status_code == 200 and (set_.json()["weight"], set_.json()["priority"]) == (5, 2), set_.text
     again = client.patch(path("claude-a"), json={"value": renewed}, headers=hub["owner"])
@@ -149,7 +136,6 @@ def test_agent_account_is_added_renewed_changed_paused_resumed_and_deleted_by_a_
     assert Sealer(KEY).open(Sealed(row[4], row[5], row[6]), agent_secret_aad(pid, "claude-a")) == renewed
     assert row[4] != sealed
 
-    # a PUT of the name again replaces it whole and keeps the id
     third = sample()
     replaced = added(client, hub["owner"], "claude-a", body(third))
     assert (replaced["created"], replaced["id"], replaced["weight"], replaced["expires_at"]) == (
@@ -159,7 +145,6 @@ def test_agent_account_is_added_renewed_changed_paused_resumed_and_deleted_by_a_
         None,
     )
 
-    # workers, end, pause, resume
     other_box = add_worker(client, hub["owner"], "box-2")
     moved = client.patch(
         path("claude-a"),
@@ -180,7 +165,6 @@ def test_agent_account_is_added_renewed_changed_paused_resumed_and_deleted_by_a_
     assert client.delete(path("claude-a"), headers=hub["owner"]).status_code == 404
     assert client.patch(path("claude-a"), json={"paused": True}, headers=hub["owner"]).status_code == 404
 
-    # one audit row for each write, naming the agent and the secret's id, never the account's name or a value
     audit = audit_rows(hub_db)
     assert [(action, login, project) for action, _, login, project in audit] == [
         ("agent-account.put", OWNER, PROJECT),
@@ -209,7 +193,7 @@ def test_agent_account_is_refused_to_a_writer_and_a_reader_and_for_the_default_a
         ):
             assert response.status_code == 403 and "needs the admin role" in response.text, who
     assert put(client, hub["stranger"], "claude-a", body(sample())).status_code == 404
-    assert put(client, hub["admin"], "claude-a", body(sample())).status_code == 403  # a hub admin with no grant
+    assert put(client, hub["admin"], "claude-a", body(sample())).status_code == 403
     assert put(client, hub["owner"], "claude-a", body(sample()), handle="nobody").status_code == 404
 
     refused = put(client, hub["owner"], "claude-a", body(sample()), handle=PROJECT)
@@ -246,7 +230,7 @@ def test_agent_account_needs_a_worker_of_the_admin_or_a_shared_one_that_serves_t
     for name in ("theirs", "away", "gone", "nowhere"):
         refused = put(client, hub["owner"], "claude-a", body(value, workers=["mine", name]))
         assert refused.status_code == 422 and name in refused.text and value not in refused.text, name
-    assert rows(hub_db) == []  # no half-written account
+    assert rows(hub_db) == []
 
     assert share(client, hub["other"], theirs).status_code == 200
     account = added(client, hub["owner"], "claude-a", body(value, workers=["mine", "theirs"]))
@@ -304,10 +288,9 @@ def test_agent_account_is_unique_by_profile_and_name_and_a_member_secret_of_that
     assert member.status_code == 200, member.text
     assert [name for *_, name, _, _, _, _ in rows(hub_db)] == ["claude-a", "claude-a"]
     listed = client.get("/v1/secrets", headers=hub["owner"]).json()
-    # a member lists their own, never an agent's
     assert [secret["name"] for secret in listed if secret["name"] == "claude-a"] == ["claude-a"]
     client.delete("/v1/secrets/claude-a", headers=hub["owner"])
-    assert len([row for row in rows(hub_db) if row[7] is None]) == 2  # the member's delete left both agents' alone
+    assert len([row for row in rows(hub_db) if row[7] is None]) == 2
 
 
 def test_agent_account_deletes_with_the_profile_dropping_value_bindings_and_revoking_leases(client, hub, hub_db):
@@ -337,7 +320,7 @@ def test_agent_account_deletes_with_the_profile_dropping_value_bindings_and_revo
     assert all(row[4:7] == (None, None, None) and row[7] is not None for row in rows_now)
     assert bindings(hub_db, a[0]) == bindings(hub_db, b[0]) == []
     assert all(at is not None for _, at in sql(hub_db, select(leases.c.secret_id, leases.c.revoked_at)))
-    assert PLAN  # the plan of the run is the one test_runs pushed
+    assert PLAN
 
 
 def test_agent_account_command_adds_renews_changes_pauses_and_removes_one_without_printing_a_value(
@@ -419,4 +402,4 @@ def test_agent_account_commands_are_in_the_contract_and_take_no_value_on_their_c
     for name in names:
         flags = {option["flags"][0] for option in listed[name]["options"]}
         assert "--value" not in flags and "--token" not in flags, name
-    assert OTHER  # members of the plan
+    assert OTHER

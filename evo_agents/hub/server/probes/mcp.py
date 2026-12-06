@@ -16,7 +16,6 @@ from evo_agents.hub.server.security import Principal
 
 
 async def mcp_answer(request: Request, project: str, user: Principal, arguments: dict, *, sink: str | None):
-    """(text, data) of the MCP tool curator_probe_report."""
     async with request.app.state.engine.begin() as conn:
         access = await project_access(conn, user, project)
         need_reader(access)

@@ -25,10 +25,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("history.metaTitle", await names(params)) };
 }
 
-/**
- * The revisions of a plan (actor, time, summary) and the diff between two of them: ?from=&to= when both are
- * revisions the visitor sees, else the latest against the one before it. Read-only.
- */
 export default async function PlanRevisionsPage({ params, searchParams }: Props) {
   const { project, planId } = await names(params);
   const query = await searchParams;

@@ -1,9 +1,4 @@
-"""What a project's admin does with its outbound webhooks: list them, add one (its signing secret answered in that
-answer alone), change its URL, events or switch, give it a new secret, delete it with its outbox, and list its latest
-deliveries. Each is the admin's of the project: a webhook's URL may hold a receiver's key. The secret is sealed under
-EVO_HUB_SECRETS_KEY (``webhook_events.webhook_aad``), and no answer but the two that make one, no log line and no
-audit row holds it.
-"""
+"""What a project's admin does with its outbound webhooks."""
 
 from __future__ import annotations
 
@@ -82,7 +77,6 @@ def _secret() -> str:
 
 
 async def list_webhooks(engine, user: Principal, project: str) -> list[Webhook]:
-    """Project ``project``'s webhooks, with how many deliveries of each wait and failed."""
     async with engine.connect() as conn:
         access = await _admin_access(conn, user, project)
         return [_view(row) for row in await repository.webhooks_of(conn, access.project_id)]
@@ -91,7 +85,6 @@ async def list_webhooks(engine, user: Principal, project: str) -> list[Webhook]:
 async def create_webhook(
     engine, sealer: Sealer | None, config: HubConfig, user: Principal, project: str, body: WebhookCreate
 ) -> WebhookCreated:
-    """Add the webhook ``body`` to project ``project``; its signing secret is in this answer alone."""
     sealer = _sealer(sealer, config)
     secret = _secret()
     async with engine.begin() as conn:
@@ -116,7 +109,6 @@ async def create_webhook(
 
 
 async def update_webhook(engine, user: Principal, project: str, webhook_id: int, body: WebhookUpdate) -> Webhook:
-    """Change webhook ``webhook_id`` of project ``project`` as ``body`` says."""
     values: dict = {name: value for name, value in body.model_dump().items() if value is not None}
     if "events" in values:
         values["events"] = sorted(set(values["events"]), key=webhook_events.EVENTS.index)
@@ -132,7 +124,6 @@ async def update_webhook(engine, user: Principal, project: str, webhook_id: int,
 async def rotate_secret(
     engine, sealer: Sealer | None, config: HubConfig, user: Principal, project: str, webhook_id: int
 ) -> WebhookSecret:
-    """Give webhook ``webhook_id`` of project ``project`` a new signing secret, in this answer alone."""
     sealer = _sealer(sealer, config)
     secret = _secret()
     async with engine.begin() as conn:
@@ -145,7 +136,6 @@ async def rotate_secret(
 
 
 async def delete_webhook(engine, user: Principal, project: str, webhook_id: int) -> None:
-    """Delete webhook ``webhook_id`` of project ``project`` with its outbox."""
     async with engine.begin() as conn:
         access = await _admin_access(conn, user, project)
         await _one(conn, access, webhook_id)
@@ -154,7 +144,6 @@ async def delete_webhook(engine, user: Principal, project: str, webhook_id: int)
 
 
 async def list_deliveries(engine, user: Principal, project: str, webhook_id: int) -> list[WebhookDelivery]:
-    """Webhook ``webhook_id``'s latest deliveries, newest first."""
     async with engine.connect() as conn:
         access = await _admin_access(conn, user, project)
         await _one(conn, access, webhook_id)

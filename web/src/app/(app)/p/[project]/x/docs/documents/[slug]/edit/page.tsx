@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("edit", await documentParams(params)) };
 }
 
-/** The editor of a document's next version, on its latest version. */
 export default async function DocsEditRoute({ params }: Props) {
   const { project, slug } = await documentParams(params);
   const api = await serverApi();

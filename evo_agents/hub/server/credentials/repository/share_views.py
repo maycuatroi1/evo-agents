@@ -1,8 +1,4 @@
-"""How the hub reads a credential share (``evo_agents.hub.credentials.shares``): the shares of some secrets read in one
-query, as ``credentials.models.shares.CredentialShare``, which GET /v1/secrets, GET /v1/accounts and the share routes
-(``evo_agents.hub.server.credentials.service.shares``) give their owner. A share names its secret, grantee, projects and the
-logins of who created and revoked it; never a value.
-"""
+"""How the hub reads credential shares."""
 
 from __future__ import annotations
 
@@ -18,7 +14,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def share_query():
-    """The shares with every column of CredentialShare, plus the secret's id as ``secret_id``."""
     cs, s, units = tables.credential_shares, tables.secrets, tables.org_units
     grantee, creator, revoker = (tables.users.alias(name) for name in ("grantee", "creator", "revoker"))
     csp, projects = tables.credential_share_projects, tables.projects
@@ -72,7 +67,6 @@ def share_of(row) -> CredentialShare:
 async def shares_of(
     conn: AsyncConnection, secret_ids: list[int], *, live_only: bool = True
 ) -> dict[int, list[CredentialShare]]:
-    """The shares of each of ``secret_ids``, newest first: those not revoked, or all of them."""
     if not secret_ids:
         return {}
     cs = tables.credential_shares

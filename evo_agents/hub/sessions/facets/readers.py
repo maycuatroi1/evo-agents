@@ -1,28 +1,4 @@
-"""What a session's transcripts and a run's events say, read into a facet (``evo_agents.hub.sessions.facets.core``).
-
-- ``session_facet`` reads the transcript files of a session, its own (main) first and then its subagents', each a
-  Claude Code transcript or, when its first line is a ``session_meta``, a Codex rollout. A Claude Code transcript is
-  read as ``evo_agents.hub.sessions.digest`` reads it, and more: the hooks (the ``hook_*`` attachments, with their
-  ``durationMs``, and the ``stop_hook_summary`` lines), the skills (the Skill tool, and the ``invoked_skills``
-  attachments of the skills that came back into the context), the compactions with their trigger and size
-  (``compact_boundary``), the cost (the largest ``totalCostUSD`` of the ``cost-state`` lines of the main file), the
-  errors of the model's API (``api_error``), and the time of each call, from the line of its call to the line of its
-  result; in the main thread, the sources of its context (``facets.CONTEXT_SOURCES``): the files of the
-  ``instructions`` attachments (CLAUDE.md, AGENTS.md, a memory index), the blocks of ``mcp_instructions_delta``, the
-  ``skill_listing`` (a whole list unless ``isInitial`` is false, and whether the context already held one), the text
-  of hooks (``hook_additional_context`` and the content of ``hook_success``), and the text of each skill loaded (the
-  ``isMeta`` user line that starts with SKILL_TEXT, named by the Skill call of its ``sourceToolUseID``, else by its
-  directory) or brought back by a compaction (the content of ``invoked_skills``). What the person wrote counts in the
-  main thread only, a compaction's summary left out. A message of the model
-  counts once, with the usage of its last line, as in the digest. A Codex rollout is read through its items and token
-  counts, as the digest reads it; the usage of each of its threads (main and subagents) adds up.
-- ``run_facet`` reads the events of a run (``docs/workers.md``, "Event kinds"), from its log or from the hub: its tool
-  calls and their results, named as the run's tool figures name them (``tool_name``), the owner's messages as the
-  person's turns, and the compactions the runtime's raw output says; the usage and the cost come from the run's own
-  ``usage``, as its worker reported it.
-
-Standard library only.
-"""
+"""What a session's transcripts (Claude Code or Codex) and a run's events say, read into a facet."""
 
 from __future__ import annotations
 
@@ -35,8 +11,8 @@ from evo_agents.hub.sessions import digest
 from evo_agents.hub.sessions.digest import USAGE_KEYS
 from evo_agents.hub.sessions.facets.core import Tally, count, timestamp
 
-MAIN = "main"  # the session's own transcript (evo_agents.hub.sessions.transcripts.MAIN)
-NAMED_BY_TITLE = "claude-code"  # the runtime whose title of a call is its tool's name (server.runs.routes.tool_stats)
+MAIN = "main"
+NAMED_BY_TITLE = "claude-code"
 UNNAMED = "unknown"
 ENDED = ("completed", "failed")
 HOOK_TYPES = frozenset(
@@ -46,11 +22,9 @@ CODEX_TOKENS = {
     "cached_input_tokens": "cache_read_input_tokens",
     "cache_write_input_tokens": "cache_creation_input_tokens",
 }
-# The keys of a run's usage its worker reports (evo_agents.worker.runtimes.common): the largest context of one request,
-# and what the first request read from the cache and wrote to it.
 PEAK_CONTEXT = "peak_context_tokens"
 FIRST_REQUEST = ("first_request_cache_read_input_tokens", "first_request_cache_creation_input_tokens")
-SKILL_TEXT = "Base directory for this skill:"  # how Claude Code starts the text of a skill it loads, then its directory
+SKILL_TEXT = "Base directory for this skill:"
 CLEAR = "<command-name>/clear</command-name>"
 
 
@@ -80,18 +54,11 @@ def _result_chars(content) -> int:
     return len(content) if isinstance(content, str) else 0
 
 
-# A Claude Code session
-
-
 class FacetReader(ABC):
-    """What reads a session's transcript lines or a run's events into ``tally``, one at a time (``add``), and adds what
-    it kept back when the last is in (``close``). A line or an event that is not a JSON object is skipped."""
-
     def __init__(self, tally: Tally):
         self.tally = tally
 
     def add(self, line, file: str = MAIN, number: int = 0) -> None:
-        """Read ``line``, line ``number`` of ``file`` (a run's events have neither)."""
         if isinstance(line, dict):
             self.read(line, file, number)
 
@@ -99,24 +66,20 @@ class FacetReader(ABC):
     def read(self, line: dict, file: str, number: int) -> None: ...
 
     def close(self) -> None:
-        """Add to the tally what the reader kept back until the last line: nothing, unless a reader keeps some."""
         return
 
     @staticmethod
     def part(value: dict, key: str) -> dict:
-        """The object ``value`` holds at ``key``, empty when it holds something else."""
         found = value.get(key)
         return found if isinstance(found, dict) else {}
 
 
 class ClaudeReader(FacetReader):
-    """The lines of a Claude Code session's transcript files, into ``tally``."""
-
     def __init__(self, tally: Tally):
         super().__init__(tally)
-        self.usage: dict[str, dict] = {}  # message id: the usage of its last line
-        self.contexts: dict[str, int] = {}  # message id of the main thread: the tokens of its context
-        self.skill_calls: dict[str, str] = {}  # id of a Skill call: the skill it loads
+        self.usage: dict[str, dict] = {}
+        self.contexts: dict[str, int] = {}
+        self.skill_calls: dict[str, str] = {}
 
     def read(self, line: dict, file: str, number: int) -> None:
         kind = line.get("type")
@@ -176,7 +139,6 @@ class ClaudeReader(FacetReader):
             self._context(kind, found)
 
     def _context(self, kind, found: dict) -> None:
-        """A source of the main thread's context (``facets.CONTEXT_SOURCES``) an attachment names."""
         if kind == "instructions":
             for item in found.get("files") or []:
                 if isinstance(item, dict):
@@ -192,7 +154,6 @@ class ClaudeReader(FacetReader):
                 self.tally.context_text("hooks", text)
 
     def _meta(self, line: dict) -> None:
-        """A line the runtime wrote as the person's in the main thread (``isMeta``): the text of a skill it loaded."""
         text = _text(_items(line))
         if text.startswith(SKILL_TEXT):
             directory = text[len(SKILL_TEXT) :].split("\n", 1)[0].strip().rstrip("/")
@@ -240,9 +201,6 @@ class ClaudeReader(FacetReader):
             self.tally.context(context)
 
 
-# A Codex rollout
-
-
 def _codex_failed(item: dict) -> bool:
     exit_code = item.get("exit_code")
     if isinstance(exit_code, int) and not isinstance(exit_code, bool) and exit_code != 0:
@@ -259,9 +217,6 @@ def _codex_text(content) -> str:
 
 
 class CodexReader(FacetReader):
-    """The lines of one Codex rollout of a session (its own thread or a subagent's), into ``tally``. Its token counts
-    are running totals: the largest of each is the thread's, added to the session's when the file ends."""
-
     def __init__(self, tally: Tally, file: str):
         super().__init__(tally)
         self.file, self.main = file, file == MAIN
@@ -335,8 +290,6 @@ class CodexReader(FacetReader):
 
 
 def session_facet(files: Iterable[tuple[str, Iterable[tuple[int, object]]]], runtime: str | None = None) -> dict:
-    """The facet of a session whose transcript files are ``files``: each (its key, its lines as (number, JSON value)),
-    the session's own (main) first."""
     tally = Tally(runtime)
     claude = ClaudeReader(tally)
     for file, lines in files:
@@ -349,18 +302,13 @@ def session_facet(files: Iterable[tuple[str, Iterable[tuple[int, object]]]], run
                 reader = CodexReader(tally, file) if digest.is_codex(line) else claude
             reader.add(line, file, number)
         if reader is not None and reader is not claude:
-            reader.close()  # a Codex rollout's thread ends with its file; the Claude Code threads add up to the end
+            reader.close()
         tally.files.append({"file": file, "lines": last})
     claude.close()
     return tally.body()
 
 
-# A run
-
-
 def tool_name(runtime: str | None, title, kind) -> str:
-    """The name a run's call goes under, as its tool figures name it (``evo_agents.hub.server.runs.routes.tool_stats``): the title
-    for Claude Code, else the call's kind unless it is ``other``, else the title."""
     title, kind = str(title or "").strip(), str(kind or "").strip()
     if runtime == NAMED_BY_TITLE and title:
         return title[: digest.MAX_NAME]
@@ -384,8 +332,6 @@ def _event_text(body: dict) -> str:
 
 
 def run_usage(usage) -> dict:
-    """The tokens of a run's ``usage`` as a facet counts them (``digest.USAGE_KEYS``), from Claude Code's names or
-    Codex's (``cached_input_tokens`` inside ``input_tokens``)."""
     usage = usage if isinstance(usage, dict) else {}
     cached = count(usage.get("cached_input_tokens"))
     found = {key: count(usage.get(key)) or 0 for key in USAGE_KEYS}
@@ -396,8 +342,6 @@ def run_usage(usage) -> dict:
 
 
 class RunReader(FacetReader):
-    """The events of one run, in seq order, into ``tally``."""
-
     def __init__(self, tally: Tally, runtime: str | None):
         super().__init__(tally)
         self.runtime = runtime
@@ -448,8 +392,6 @@ class RunReader(FacetReader):
 
 
 class RunFacet:
-    """The facet of one run, its events added one at a time in seq order (each ``{seq, at, kind, body}``)."""
-
     def __init__(self, runtime: str | None):
         self.tally = Tally(runtime)
         self.reader = RunReader(self.tally, runtime)
@@ -460,8 +402,6 @@ class RunFacet:
         self.reader.add(event)
 
     def body(self, usage=None, cost: float | None = None) -> dict:
-        """The facet, with the tokens of the run's ``usage``, its peak context (PEAK_CONTEXT), the context of its first
-        request (FIRST_REQUEST) and ``cost``."""
         tally = self.tally
         tally.files.append({"file": "events", "lines": self.seen})
         tally.add_usage(run_usage(usage))
@@ -473,7 +413,6 @@ class RunFacet:
 
 
 def run_facet(runtime: str | None, events: Iterable, usage=None, cost: float | None = None) -> dict:
-    """The facet of a run of ``runtime`` whose events, in seq order, are ``events``: ``RunFacet``."""
     builder = RunFacet(runtime)
     for event in events:
         builder.add(event)

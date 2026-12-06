@@ -26,8 +26,8 @@ describe("githubCommitUrl", () => {
     expect(githubCommitUrl("agent-skills", COMMIT, repos)).toBe(
       "https://github.com/example-org/agent-skills/commit/0123abcd",
     );
-    expect(githubCommitUrl("internal", COMMIT, repos)).toBeNull(); // not on GitHub
-    expect(githubCommitUrl("agent-skills", COMMIT)).toBeNull(); // no project to ask
+    expect(githubCommitUrl("internal", COMMIT, repos)).toBeNull();
+    expect(githubCommitUrl("agent-skills", COMMIT)).toBeNull();
   });
 
   it("links nothing it cannot be sure of", () => {

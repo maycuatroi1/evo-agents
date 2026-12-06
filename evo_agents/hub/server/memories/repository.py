@@ -1,10 +1,4 @@
-"""The memories in the database: tables memories and memory_revisions, the agent profiles whose namespaces they are
-in, and what the Curator's promotion and the daily upkeep read and write of them.
-
-The statements are built once, or once per shape, with bind parameters: the reads and writes of memories run on every
-pull and push of every session, and building a statement on each call cost more than its round trip (docs/hub.md,
-Data access). A shape is the set of filters a request gives (``reach``).
-"""
+"""The SQL of memories and memory_revisions, including what promotion and upkeep read and write."""
 
 from __future__ import annotations
 
@@ -54,16 +48,13 @@ from evo_agents.hub.server.memories.models import (
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas import memory_agents as tables_memory_agents
 
-# What a memory shows of its upkeep
-
 
 def state_columns() -> tuple:
-    """The columns of memories a MemoryState shows."""
     m = tables.memories
     return m.c.read_at, m.c.archived_at, m.c.stale_at, m.c.promoted_at, m.c.promoted_into
 
 
-FRESH = {"archived_at": None, "stale_at": None, "promoted_at": None, "promoted_into": None}  # what a new revision sets
+FRESH = {"archived_at": None, "stale_at": None, "promoted_at": None, "promoted_into": None}
 
 _OPENED = (
     update(tables.memories)
@@ -76,12 +67,7 @@ async def mark_opened(conn: AsyncConnection, memory_id: int) -> None:
     await conn.execute(_OPENED, {"opened_id": memory_id})
 
 
-# The namespaces of agents and the provenance of a revision
-
-
 def namespace_condition(namespace: str):
-    """The condition on memories.profile_id of a listing or a search reaching ``namespace``, :namespace_id bound. The
-    agent of a run (BOTH, LIVE) reaches none of its memories the daily upkeep archived or the Curator promoted."""
     m = tables.memories
     named = m.c.profile_id == bindparam("namespace_id", type_=BigInteger)
     live = and_(named, m.c.archived_at.is_(None), m.c.promoted_at.is_(None))
@@ -90,7 +76,6 @@ def namespace_condition(namespace: str):
 
 
 def key_condition(kind: str):
-    """The namespace of the memory at a key, by ``kind`` of key: an agent's (:profile_id), else none."""
     m = tables.memories
     if kind == "agent":
         return m.c.profile_id == bindparam("profile_id", type_=BigInteger)
@@ -98,8 +83,6 @@ def key_condition(kind: str):
 
 
 def key_kind(kind: str) -> ColumnElement[bool]:
-    """What else the key of ``kind`` asks of the memory there: shared, the caller's (:user_id) own, or anything in the
-    agent's namespace."""
     m = tables.memories
     if kind == "agent":
         return true()
@@ -109,7 +92,6 @@ def key_kind(kind: str) -> ColumnElement[bool]:
 
 
 async def profile(conn: AsyncConnection, handle: str) -> tuple[int, str, bool] | None:
-    """The id, the project's name and whether it is the default of agent profile ``handle``; None for none."""
     ap, p = tables.agent_profiles, tables.projects
     found = select(ap.c.id, p.c.name, ap.c.is_default).join_from(ap, p, p.c.id == ap.c.project_id)
     row = (await conn.execute(found.where(ap.c.handle == handle))).first()
@@ -121,15 +103,13 @@ _WRITTEN = (
     .distinct()
     .where(tables.memory_revisions.c.run_id == bindparam("run_id", type_=BigInteger))
     .limit(MAX_RUN_WRITES + 1)
-)  # the memories run :run_id wrote
+)
 
 
 async def written_by_run(conn: AsyncConnection, run_id: int) -> set[int]:
-    """The memories run ``run_id`` wrote, up to one more than it may."""
     return set((await conn.execute(_WRITTEN, {"run_id": run_id})).scalars())
 
 
-# memory_revisions column: (parameter of the revision row, its type)
 COLUMNS = {
     "run_id": ("prov_run", BigInteger),
     "profile_id": ("prov_profile", BigInteger),
@@ -144,13 +124,10 @@ PARAMETERS = tuple(parameter for parameter, _ in COLUMNS.values())
 
 
 def provenance_parameters() -> list:
-    """The bind parameters of the provenance columns, in the order of COLUMNS."""
     return [bindparam(parameter, type_=kind) for parameter, kind in COLUMNS.values()]
 
 
 def provenance_columns():
-    """The columns of memory_revisions a revision's provenance shows, labelled ``prov_*``, and the joins they need
-    from memory_revisions: (columns, join)."""
     r, ap = tables.memory_revisions, tables.agent_profiles
     origin = tables.users.alias("origin")
     columns = (
@@ -170,12 +147,7 @@ def provenance_columns():
     return columns, join
 
 
-# Reading memories
-
-
 def memories(*extra) -> Select:
-    """The memories with what a Memory shows, column by field name, then owner_id, project_id and ``extra``: the
-    project's name, the logins of the owner and of the last writer and the handle of the agent joined in."""
     m, p, ap = tables.memories, tables.projects, tables.agent_profiles
     owner, writer = tables.users.alias("o"), tables.users.alias("u")
     return select(
@@ -208,15 +180,10 @@ def memories(*extra) -> Select:
 
 
 def row_of(found) -> Row:
-    """A row of ``memories()`` as the memory, its owner's, project's and agent's ids, by column name."""
     return Row(Memory(**found._mapping), found.owner_id, found.project_id, found.profile_id)
 
 
 def reach(*, personal: bool, scope: bool, project: bool, location: bool, namespace: str) -> list:
-    """The conditions on the memories that may be visible before labels count: one's (:user_id) personal memories
-    when ``personal`` (never for the agent of a run) and, in the projects :reach_projects one holds a grant on, the
-    shared memories, one's own and the agents' of ``namespace`` (``namespace_condition``); then the :scope,
-    :project_id and :location the caller narrowed to, those the other flags name."""
     m = tables.memories
     user_id = bindparam("user_id", type_=BigInteger)
     in_projects = and_(
@@ -238,8 +205,6 @@ def reach(*, personal: bool, scope: bool, project: bool, location: bool, namespa
 
 @functools.cache
 def _listed(deleted: bool, **shape) -> Select:
-    """A batch of the memories ``reach(**shape)`` selects after (:after_at, :after_id), in (updated_at, id)
-    order; tombstones too when ``deleted``."""
     m = tables.memories
     query = memories().where(*reach(**shape))
     if not deleted:
@@ -250,8 +215,6 @@ def _listed(deleted: bool, **shape) -> Select:
 
 @functools.cache
 def _searched(**shape) -> Select:
-    """A batch of the live memories ``reach(**shape)`` selects whose name or body matches :q, best first, from
-    row :offset."""
     m = tables.memories
     query = func.websearch_to_tsquery("simple", bindparam("q", type_=String)).column_valued("q")
     rank = func.ts_rank(m.c.search, query).label("rank")
@@ -265,14 +228,12 @@ def _searched(**shape) -> Select:
 
 
 async def listed(conn: AsyncConnection, deleted: bool, shape: dict, bound: dict, after: tuple) -> list[Row]:
-    """A batch of BATCH memories of ``shape`` with the parameters ``bound``, after (updated_at, id) ``after``."""
     query = _listed(deleted, **shape)
     rows = (await conn.execute(query, {**bound, "after_at": after[0], "after_id": after[1]})).all()
     return [row_of(values) for values in rows]
 
 
 async def searched(conn: AsyncConnection, shape: dict, bound: dict, q: str, offset: int) -> list[tuple[Row, float]]:
-    """A batch of BATCH memories of ``shape`` matching ``q``, best first, from row ``offset``, with their rank."""
     rows = (await conn.execute(_searched(**shape), {**bound, "q": q, "offset": offset})).all()
     return [(row_of(values), values.rank) for values in rows]
 
@@ -282,11 +243,10 @@ _GRANTED = (
     .join_from(tables.grants, tables.projects, tables.projects.c.id == tables.grants.c.project_id)
     .where(tables.grants.c.user_id == bindparam("user_id", type_=BigInteger))
     .order_by(tables.projects.c.name)
-)  # the names of the projects :user_id holds a grant on
+)
 
 
 async def granted_projects(conn: AsyncConnection, user_id: int) -> list[str]:
-    """The names of the projects ``user_id`` holds a grant on, by name."""
     return list((await conn.execute(_GRANTED, {"user_id": user_id})).scalars().all())
 
 
@@ -295,7 +255,6 @@ _LOCKED = _LOADED.with_for_update(of=tables.memories)
 
 
 async def load(conn: AsyncConnection, memory_id: int, *, lock: bool = False) -> Row | None:
-    """Memory ``memory_id``, locked for the transaction when ``lock``; None for none."""
     found = (await conn.execute(_LOCKED if lock else _LOADED, {"memory_id": memory_id})).one_or_none()
     return row_of(found) if found else None
 
@@ -306,13 +265,8 @@ async def has_repo(conn: AsyncConnection, project_id: int, name: str) -> bool:
     return (await conn.execute(found)).first() is not None
 
 
-# The memory at a key
-
-
 @functools.cache
 def _at_key(kind: str) -> Select:
-    """The memory at the key :scope, :project_id, :location and :name, locked: the shared one of the project when
-    ``kind`` is shared, the caller's (:user_id) own when owned, the agent's (:profile_id) when agent."""
     m = tables.memories
     user_id = bindparam("user_id", type_=BigInteger)
     return (
@@ -332,7 +286,6 @@ def _at_key(kind: str) -> Select:
 def key(
     scope: str, project_id: int | None, location: str, name: str, user_id: int, profile_id: int | None = None
 ) -> dict:
-    """The parameters of the memory at a key, in namespace ``profile_id``."""
     return {
         "profile_id": profile_id,
         "scope": scope,
@@ -344,7 +297,6 @@ def key(
 
 
 async def at_key(conn: AsyncConnection, kind: str, params: dict) -> Row | None:
-    """The memory at the key ``params`` (``key``) names for a key of ``kind``, locked; None for none."""
     found = (await conn.execute(_at_key(kind), params)).one_or_none()
     return row_of(found) if found else None
 
@@ -362,24 +314,18 @@ async def lock_key(
     project_id: int | None,
     profile_id: int | None,
 ) -> None:
-    """Hold, until the transaction ends, the lock that serialises the writes of the memory at a key."""
     owner = user_id if scope == "personal" or kind not in SHARED_TYPES else 0
     place = [scope, project_id, owner, location, name] + ([profile_id] if profile_id else [])
     lock = int.from_bytes(hashlib.sha256(json.dumps(place).encode()).digest()[:4], "big", signed=True)
     await conn.execute(_LOCK, {"lock_key": lock})
 
 
-# Writing memories
-
-
 async def insert_memory(conn: AsyncConnection, values: dict) -> int:
-    """Write a new memory of ``values`` at its first revision; its id."""
     m = tables.memories
     return (await conn.execute(insert(m).values(**values).returning(m.c.id))).scalar_one()
 
 
-# The next revision of memory :memory_id, written by :writer_id. The parameters name no column of memories: an
-# UPDATE would take a parameter named after a column as a value to set.
+# Parameters name no column of memories: an UPDATE takes a parameter named after a column as a value to set.
 CHANGED = (
     update(tables.memories)
     .values(
@@ -399,7 +345,6 @@ CHANGED = (
 async def change(
     conn: AsyncConnection, memory_id: int, kind: str, label: dict, body: str, deleted: bool, user_id: int
 ) -> None:
-    """Write the next revision of memory ``memory_id`` (CHANGED)."""
     params = {
         "memory_id": memory_id,
         "new_type": kind,
@@ -411,8 +356,6 @@ async def change(
     await conn.execute(CHANGED, params)
 
 
-# The revision row of memory :written_id as it now is, by :actor, with its provenance; the parameters name no column
-# of memory_revisions.
 REVISION = insert(tables.memory_revisions).from_select(
     ["memory_id", "revision", "type", "label", "body", "deleted", "actor_id", *COLUMNS],
     select(
@@ -429,16 +372,10 @@ REVISION = insert(tables.memory_revisions).from_select(
 
 
 async def add_revision(conn: AsyncConnection, memory_id: int, actor: int, provenance: dict) -> None:
-    """The revision row of memory ``memory_id`` as it now is, by ``actor``, with ``provenance`` (``prov_*``)."""
     await conn.execute(REVISION, {"written_id": memory_id, "actor": actor, **provenance})
 
 
-# The revisions of a memory
-
-
 def _revisions(*extra) -> Select:
-    """The revisions of memories with what a RevisionSummary shows, column by field name, its provenance
-    (``provenance_columns``), then ``extra``."""
     r, u = tables.memory_revisions, tables.users
     provenance, joined = provenance_columns()
     return select(
@@ -455,7 +392,6 @@ def _revisions(*extra) -> Select:
 
 
 async def history(conn: AsyncConnection, memory_id: int, before: int | None) -> list:
-    """A batch of the revisions of memory ``memory_id`` older than ``before``, the latest first."""
     r = tables.memory_revisions
     query = _revisions().where(r.c.memory_id == memory_id)
     if before is not None:
@@ -464,13 +400,9 @@ async def history(conn: AsyncConnection, memory_id: int, before: int | None) -> 
 
 
 async def revision(conn: AsyncConnection, memory_id: int, number: int):
-    """Revision ``number`` of memory ``memory_id`` with its body; None for none."""
     r = tables.memory_revisions
     query = _revisions(r.c.body).where(r.c.memory_id == memory_id, r.c.revision == number)
     return (await conn.execute(query)).one_or_none()
-
-
-# What the Curator's promotion reads and writes
 
 
 def _changed_memories():
@@ -501,8 +433,6 @@ def _changed_memories():
 
 
 async def changed_agent_memories(conn: AsyncConnection, project_id: int, since: datetime | None) -> list:
-    """The live agents' memories of the project written since ``since`` (all for None), newest first, each at its
-    revision with its provenance (``prov_*``) and the agent's handle."""
     return list((await conn.execute(_changed_memories(), {"project_id": project_id, "since": since})).all())
 
 
@@ -523,13 +453,10 @@ def _shared_memories():
 
 
 async def shared_memories(conn: AsyncConnection, project_id: int) -> list:
-    """The project's live shared memories (of no agent, type project or reference), by place."""
     return list((await conn.execute(_shared_memories(), {"project_id": project_id})).all())
 
 
 async def last_review(conn: AsyncConnection, run_id: int, project_id: int) -> datetime | None:
-    """When the project's last review run before ``run_id`` that ended done was claimed, which built its prompt; None
-    before the first."""
     r = tables.runs
     query = select(func.max(r.c.leased_at)).where(
         r.c.project_id == project_id, r.c.kind == "review", r.c.state == "done", r.c.id < run_id
@@ -538,7 +465,6 @@ async def last_review(conn: AsyncConnection, run_id: int, project_id: int) -> da
 
 
 async def auto_merge(conn: AsyncConnection, project_id: int) -> list:
-    """The tiers the auto_merge of the project's newest charter names."""
     c = tables.charters
     query = select(c.c.body).where(c.c.project_id == project_id).order_by(c.c.revision.desc()).limit(1)
     body = (await conn.execute(query)).scalar_one_or_none() or {}
@@ -551,7 +477,6 @@ async def update_proposal(conn: AsyncConnection, proposal_id: int, values: dict)
 
 
 async def mark_promoted(conn: AsyncConnection, memory_ids: list[int], into: int) -> None:
-    """Mark the memories ``memory_ids`` promoted into memory ``into`` now."""
     m = tables.memories
     await conn.execute(update(m).values(promoted_at=func.now(), promoted_into=into).where(m.c.id.in_(memory_ids)))
 
@@ -560,8 +485,6 @@ async def revision_of(conn: AsyncConnection, memory_id: int) -> int:
     m = tables.memories
     return (await conn.execute(select(m.c.revision).where(m.c.id == memory_id))).scalar_one()
 
-
-# The index of an agent's memories and their upkeep
 
 _INDEX_RUN = (
     select(
@@ -576,7 +499,7 @@ _INDEX_RUN = (
     .join(tables.projects, tables.projects.c.id == tables.runs.c.project_id)
     .join(tables.users, tables.users.c.id == tables.runs.c.dispatched_by)
     .where(tables.runs.c.id == bindparam("run_id", type_=BigInteger), ~tables.agent_profiles.c.is_default)
-)  # the profile of run :run_id, when not its project's default, its project and the person who dispatched it
+)
 
 INDEXED = (
     select(
@@ -595,16 +518,14 @@ INDEXED = (
     )
     .order_by(tables.memories.c.updated_at.desc(), tables.memories.c.id.desc())
     .limit(INDEX_ROWS)
-)  # the memories of profile :profile_id an index may list, newest first
+)
 
 
 async def index_run(conn: AsyncConnection, run_id: int):
-    """The profile of run ``run_id`` when it is not its project's default, its kind, project and owner; None else."""
     return (await conn.execute(_INDEX_RUN, {"run_id": run_id})).one_or_none()
 
 
 async def indexed(conn: AsyncConnection, profile_id: int) -> list:
-    """The memories of profile ``profile_id`` an index may list, newest first (INDEXED)."""
     return list((await conn.execute(INDEXED, {"profile_id": profile_id})).all())
 
 
@@ -612,7 +533,7 @@ _LIVE = (
     tables.memories.c.profile_id.is_not(None),
     ~tables.memories.c.deleted,
     tables.memories.c.promoted_at.is_(None),
-)  # the memories of agents, neither deleted nor promoted
+)
 
 _ARCHIVED = (
     update(tables.memories)
@@ -624,7 +545,7 @@ _ARCHIVED = (
         < bindparam("cutoff", type_=DateTime(timezone=True)),
         tables.memories.c.updated_at < bindparam("cutoff", type_=DateTime(timezone=True)),
     )
-)  # the memories of agents nobody opened or wrote since :cutoff, archived at :now
+)
 
 _CITING = select(
     tables.memories.c.id,
@@ -648,20 +569,16 @@ _RESTORED = (
 
 
 async def archive(conn: AsyncConnection, now: datetime, cutoff: datetime) -> int:
-    """Archive, at ``now``, the memories of agents nobody opened or wrote since ``cutoff``; how many."""
     return (await conn.execute(_ARCHIVED, {"now": now, "cutoff": cutoff})).rowcount
 
 
 async def citing(conn: AsyncConnection) -> list:
-    """The live memories of agents with their project, owner, body and stale mark."""
     return list((await conn.execute(_CITING)).all())
 
 
 async def mark_stale(conn: AsyncConnection, marks: list[dict]) -> None:
-    """Set the stale mark of each memory of ``marks`` (``marked_id``, ``stale``: a time or None)."""
     await conn.execute(_MARKED, marks)
 
 
 async def restore(conn: AsyncConnection, memory_id: int) -> None:
-    """Bring back archived memory ``memory_id``, as if just opened."""
     await conn.execute(_RESTORED, {"restored_id": memory_id})
