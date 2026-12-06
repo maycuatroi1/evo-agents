@@ -1,18 +1,3 @@
-"""Interactive runs on the worker (``evo_agents.worker.interactive.core``): takeover, handback, the tmux session and the web
-terminal.
-
-The checks step 10 of the worker-fleet plan names, with real tmux (skipped when the machine has none) and the fake
-runtime of ``tests.worker.fake_adapter``, whose terminal UI is ``tests/worker/fake_tui.py``: a takeover makes the tmux
-session ``evo-run-N`` and moves the run to interactive, and a handback goes on headless in the same session; the PTY
-bridge carries bytes both ways through the websocket of a hub under test; a worker that does not allow the terminal
-refuses it; a fake ``~/.claude.json`` gets the trust key and keeps every other key; a browser that connects again
-gets the output kept in the ring first. Around them: interactive mode from the start, leaving the UI, the UI's
-script, the command lines of the three runtimes' UIs, and their transcripts in the hub's event kinds.
-
-Nothing here writes the real ``~/.claude.json`` or ``~/.codex``: every HOME is a temporary one, and no real runtime or
-Remote Control is started (step 21 checks those by hand).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -37,11 +22,11 @@ from tests.hub import pg
 from tests.hub.test_digest import signature
 
 TMUX = shutil.which("tmux")
-WORKER_EXTRA = importlib.util.find_spec("aiohttp") is not None  # the daemon (run, hubapi) needs it to load
+WORKER_EXTRA = importlib.util.find_spec("aiohttp") is not None
 HUB_SKIP = pg.SKIP_REASON if not pg.DSN else "the daemon needs the worker extra, evo-ak[worker]"
 needs_tmux = pytest.mark.skipif(TMUX is None, reason="tmux is not on PATH")
 needs_hub = pytest.mark.skipif(not (pg.DSN and WORKER_EXTRA), reason=HUB_SKIP)
-HUB = "https://hub.test"  # the hub's public URL: the browser's Origin
+HUB = "https://hub.test"
 WS_WAIT = 30.0
 
 if pg.DSN and WORKER_EXTRA:
@@ -66,7 +51,6 @@ def _script(path: Path, body: str) -> Path:
 
 @pytest.fixture
 def tmux_socket():
-    """A tmux server of the test's own, killed at its end. A unix socket's path must stay short, hence /tmp."""
     directory = tempfile.mkdtemp(prefix="evo-tmux-", dir="/tmp")
     socket = os.path.join(directory, "s")
     yield socket
@@ -85,9 +69,6 @@ def screen(socket: str, name: str) -> str:
 
 def clients(socket: str) -> list[str]:
     return tmux(socket, "list-clients", "-F", "#{client_width}x#{client_height}").stdout.split()
-
-
-# The pieces, without a hub
 
 
 def test_claude_codes_trust_is_recorded_for_the_worktree_and_every_other_key_is_kept(tmp_path):
@@ -118,12 +99,10 @@ def test_claude_codes_trust_is_recorded_for_the_worktree_and_every_other_key_is_
     assert interactive.trust_folder(path, interactive.worktree_folders(link)) is False
     assert path.read_bytes() == before, "a folder trusted already leaves the file alone"
 
-    # An entry the folder has keeps its keys.
     assert interactive.trust_folder(path, ["/somewhere/else"]) is True
     entry = json.loads(path.read_text(encoding="utf-8"))["projects"]["/somewhere/else"]
     assert entry == {"hasTrustDialogAccepted": True, "allowedTools": ["Bash"]}
 
-    # CLAUDE_CONFIG_DIR moves the file; a state file that is a link is changed where it points.
     config_dir = tmp_path / "claude-config"
     assert interactive.claude_state_path({"HOME": str(home), "CLAUDE_CONFIG_DIR": str(config_dir)}) == (
         config_dir / ".claude.json"
@@ -141,7 +120,6 @@ def test_claude_codes_trust_is_recorded_for_the_worktree_and_every_other_key_is_
         "projects": {"/w": {"hasTrustDialogAccepted": True}},
     }
 
-    # A file that is not a JSON object is left as it is.
     broken = tmp_path / "broken.json"
     broken.write_text("{not json", encoding="utf-8")
     with pytest.raises(interactive.TrustError):
@@ -154,7 +132,6 @@ def _fake_bin(directory: Path, *, hook_flag: bool = True) -> Path:
     for name in ("claude", "opencode"):
         _script(directory / name, "exit 3")
     flag = " '      --dangerously-bypass-hook-trust'" if hook_flag else ""
-    # printf is the shell's own: the PATH of these tests holds the fakes alone
     _script(directory / "codex", f"printf '%s\\n' 'Usage: codex resume [OPTIONS] [SESSION_ID] [PROMPT]'{flag}")
     return directory
 
@@ -291,9 +268,7 @@ def test_claude_codes_ui_on_a_leased_oauth_token_has_no_remote_control_and_no_ap
     assert environment["CLAUDE_CODE_OAUTH_TOKEN"] == token
     assert set(claude.drop_env) == {"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "ANTHROPIC_API_KEY"}
 
-    # The pane's environment is the tmux server's under the script's, and that server may hold the daemon's key: the
-    # script unsets it, after it evaluated the run's leases.
-    printer = _script(tmp_path / "print-env", f"echo \"export CLAUDE_CODE_OAUTH_TOKEN='{token}'\"")  # `worker env`
+    printer = _script(tmp_path / "print-env", f"echo \"export CLAUDE_CODE_OAUTH_TOKEN='{token}'\"")
     script = interactive.write_script(
         tmp_path / "runs" / "7" / "evo-run-7.sh",
         ["/bin/sh", "-c", 'echo "key=${ANTHROPIC_API_KEY:-none} token=$CLAUDE_CODE_OAUTH_TOKEN"'],
@@ -309,7 +284,6 @@ def test_claude_codes_ui_on_a_leased_oauth_token_has_no_remote_control_and_no_ap
     done = subprocess.run(["/bin/sh", str(script)], env=server, capture_output=True, text=True, timeout=30)
     assert done.stdout.strip() == f"key=none token={token}", done.stderr
 
-    # The daemon's own token, not leased: Remote Control and the key stay as they were.
     own = interactive.ClaudeCodeTui(_tui_context(tmp_path, env=keys), "sid-1")
     assert own.command("evo-run-7")[-2:] == ["--remote-control", "evo-run-7"]
     assert own.environment()["ANTHROPIC_API_KEY"] == key and "ANTHROPIC_API_KEY" not in own.drop_env
@@ -356,7 +330,6 @@ def test_the_opencode_ui_shares_a_server_of_its_own_whose_events_the_run_logs(tm
     worktree = str(context.worktree)
     assert notes == [f"opencode serve listens on {server.url} for the terminal UI."]
     assert tui.session_id == OC_SESSION
-    # A person drives this session: no rules against questions, no note that nobody watches.
     assert server.requests[0] == ("create", {"directory": worktree}, {"title": "evo-agents run 7: the step"})
     assert server.requests[1] == (
         "prompt",
@@ -411,7 +384,7 @@ def test_the_transcripts_of_claude_code_and_codex_become_the_hubs_events():
         "tool_call_update",
     ]
     assert events[0].body == {"raw": {"type": "user", "text": "now fix the docs too"}}
-    assert events[2].body["content"]["text"] == "Reading the docs now."  # a narration is the agent's words
+    assert events[2].body["content"]["text"] == "Reading the docs now."
     assert events[4].body["kind"] == "execute" and events[4].body["rawInput"] == {"command": "ls"}
     assert events[6].body["entries"] == [{"content": "docs", "status": "in_progress", "priority": "medium"}]
     assert events[7].body["content"][0]["content"]["text"] == "a\nb"
@@ -501,7 +474,6 @@ def test_what_a_terminal_prints_becomes_text_and_the_ring_keeps_the_end_of_it(tm
 
     whole = "café \x1b[31mred\x1b[0m done\n".encode()
     escape = whole.index(b"\x1b[31m")
-    # A character cut in two, then an escape sequence cut in two, as tmux pipe-pane may write them.
     parts = [whole[:4], whole[4 : escape + 3], whole[escape + 3 :]]
     pane = tmp_path / "terminal.log"
     pane.write_bytes(parts[0])
@@ -606,7 +578,7 @@ def test_tmux_runs_the_ui_through_a_script_that_sets_the_agents_environment(tmp_
 
 def test_the_panes_script_evaluates_the_runs_leases_and_never_holds_their_values(tmp_path):
     token = "sk-lease-" + "0123456789abcdef" * 2
-    printer = _script(tmp_path / "print-env", f"echo \"export OPENAI_API_KEY='{token}'\"")  # stands for `worker env`
+    printer = _script(tmp_path / "print-env", f"echo \"export OPENAI_API_KEY='{token}'\"")
     env = {"PATH": os.environ["PATH"], "EVO_RUN_ID": "7", "OPENAI_API_KEY": token, "GIT_CONFIG_COUNT": "1"}
     script = interactive.write_script(
         tmp_path / "runs" / "7" / "evo-run-7.sh",
@@ -625,7 +597,7 @@ def test_the_panes_script_evaluates_the_runs_leases_and_never_holds_their_values
     assert lines.index("export EVO_RUN_ID=7") < evaluated < lines.index("unset CLAUDECODE"), (
         "after exports, before unsets"
     )
-    shell = {"PATH": os.environ["PATH"]}  # a pane's shell: the GIT_CONFIG_COUNT of a worker run stays out
+    shell = {"PATH": os.environ["PATH"]}
     done = subprocess.run(["/bin/sh", str(script)], capture_output=True, text=True, timeout=30, env=shell)
     assert done.stdout.strip() == f"key={token} count=none run=7", done.stderr
     assert not script.exists(), "the script removes itself once it runs"
@@ -633,13 +605,8 @@ def test_the_panes_script_evaluates_the_runs_leases_and_never_holds_their_values
     assert 'eval "$(' not in without.read_text(encoding="utf-8"), "a run without leases evaluates nothing"
 
 
-# Against a hub, with the daemon
-
-
 @pytest.fixture
 def interactive_stack(request, tmux_socket):
-    """``make_stack`` of the daemon's tests with web sign-in on the hub, tmux on the daemon's PATH and a tmux server
-    of the test's own, and the worker registered (allowing the web terminal unless told otherwise)."""
     if not (pg.DSN and WORKER_EXTRA):
         pytest.skip(HUB_SKIP)
     make = request.getfixturevalue("make_stack")
@@ -658,7 +625,7 @@ def interactive_stack(request, tmux_socket):
         assert registered.returncode == 0, registered.stderr
         stack.worker_token = (stack.state / "token").read_text(encoding="utf-8").strip()
         worker_id = json.loads((stack.state / "config.json").read_text(encoding="utf-8"))["worker_id"]
-        ready_node(stack.client, stack.db, worker_id, stack.worker_token)  # a node of the default agent's pool
+        ready_node(stack.client, stack.db, worker_id, stack.worker_token)
         return stack
 
     return started
@@ -692,8 +659,6 @@ def _on_screen(socket: str, name: str, text: str, stack) -> str:
 
 
 class Browser:
-    """The browser's end of a run's terminal: a websocket to the hub with the owner's web session, the hello first."""
-
     def __init__(self, stack, run_id: int, token: str, csrf: str):
         self.url = stack.url.replace("http://", "ws://") + f"/v1/projects/{PROJECT}/runs/{run_id}/terminal"
         self.token = token
@@ -738,7 +703,6 @@ class Browser:
         return bytes(self.output)
 
     async def closed(self, timeout: float = WS_WAIT) -> int | None:
-        """Wait for the hub to close the socket; its code."""
         import aiohttp
 
         deadline = time.monotonic() + timeout
@@ -796,7 +760,6 @@ def test_a_takeover_opens_the_session_in_tmux_and_a_handback_goes_on_headless_in
     assert os.path.realpath(record["tmux_socket"]) == os.path.realpath(tmux_socket)
     assert not list((stack.state / "runs" / str(run_id)).glob("*.sh")), "the UI's script removed itself"
 
-    # What the terminal prints reaches the run's log (the fake UI keeps no transcript).
     tmux(tmux_socket, "send-keys", "-t", f"={name}:", "typed in tmux", "Enter")
 
     def logged() -> bool:
@@ -903,7 +866,7 @@ def test_the_web_terminal_carries_bytes_both_ways_and_replays_its_ring_to_a_brow
 def test_a_worker_that_does_not_allow_the_web_terminal_says_so_and_attaches_nothing(
     interactive_stack, tmux_socket, hub_db
 ):
-    stack = interactive_stack()  # the hub has the worker allowing it; its owner turned it off on the machine
+    stack = interactive_stack()
     config_path = stack.state / "config.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     assert config["allow_web_terminal"] is True
@@ -948,7 +911,7 @@ def test_claude_codes_ui_with_a_config_dir_of_its_own_gets_the_hub_server_alone(
     fresh = interactive.ClaudeCodeTui(context, None)
     argv = fresh.command("evo-run-7")
     assert argv[0] == str(bin_dir / "claude") and argv[-1] == "Do the step."
-    assert argv[-2] == "--strict-mcp-config"  # before the prompt, so the prompt is no config file
+    assert argv[-2] == "--strict-mcp-config"
     servers = json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]
     assert list(servers) == ["evo-hub"] and servers["evo-hub"]["env"] == {}
     resumed = interactive.ClaudeCodeTui(context, "sid-1")

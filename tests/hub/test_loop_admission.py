@@ -1,17 +1,3 @@
-"""Admission of the Loop's work items in a tick (``evo_agents.hub.server.loop.admit``, ``caps``), as criterion a5 of
-plan loop-engine names it, on the hub with Postgres.
-
-Each tick checks the queued work items, oldest first, against the breaker, the work items of their cycle running, the
-repos a deliver's plan would hold, the runs handed out in the last hour and the nodes of the pool of the project's
-default agent; the first check that
-fails is the work item's reason and it stays queued, written once while it holds. One that passes goes to the
-hand-out, which the plan's step 6 writes; the hand-out here is a stand-in that hands a task run to the agent type
-through ``hand_own_task`` and inserts an author or a plan run with the caps of ``loop.caps``. A run handed out moves
-the work item to running with a ledger row ``dispatched`` and counts against the work items after it. A task run is
-capped by its agent type's daily_usd and refused once that is spent. The chain is ``tests.hub.test_loop_tick``'s:
-goal G-1 drives the canvas of Northwind Pantry, whose claim CL-1 links use case UC ORD-1; the plans are made up.
-"""
-
 from __future__ import annotations
 
 from functools import partial
@@ -48,20 +34,16 @@ from tests.hub.test_runs import PROJECT, add_worker
 from tests.hub.test_strategist_agent import CARD, OWNER, SLUG, edit
 from tests.hub.test_strategist_agent import TYPE as STRATEGIST_TYPE
 
-app_key = credentials_api.app_key  # a fixture
+app_key = credentials_api.app_key
 REPO, NOTES = "evo-agents", "notes"
 CASE = f"use_case:{SLUG}:CL-1:b1"
 
 
 def ticked(client, db, dispatch=None) -> dict:
-    """One tick of the project's Loop handing out runs with ``dispatch``."""
     return client.portal.call(partial(tick, client.app.state.engine, project_id(db), dispatch=dispatch))
 
 
 async def _loop_run(conn, project_id: int, work, view, worker) -> int:
-    """The author run of a build or the plan run of a deliver, as step 6 hands it out: to any node of the pool of the
-    project's default agent (its selector, no pin) in the name of the owner of the node admission picked, with the
-    caps of loop.caps."""
     values = {
         "kind": "plan" if work.kind == "deliver" else "author",
         "project_id": project_id,
@@ -89,7 +71,6 @@ async def _loop_run(conn, project_id: int, work, view, worker) -> int:
 
 
 def hand_out(*kinds: str):
-    """A stand-in for step 6's hand-out of ``kinds``: nothing for the others."""
 
     async def dispatch(conn, project_id, work, view, worker):
         if work.kind not in kinds:
@@ -107,7 +88,6 @@ def enable_strategist(client, hub, daily_usd: float = 5) -> None:
 
 
 def waits(db, key: str) -> list[tuple]:
-    """(kind, reason, detail, run) of each row of the ledger of work item ``key``."""
     i, e = tables.loop_items, tables.loop_item_events
     query = select(e.c.kind, e.c.reason, e.c.detail, e.c.run_id).join_from(e, i, i.c.id == e.c.item_id)
     return sql(db, query.where(i.c.key == key).order_by(e.c.id))
@@ -128,7 +108,6 @@ def set_run(db, run_id: int, **values) -> None:
 
 
 def shown(client, hub, db, key: str) -> dict:
-    """The figures work item ``key`` waits on, as GET .../loop/items shows them to a member (``waiting``)."""
     listed = client.get(f"/v1/projects/{PROJECT}/loop/items", headers=hub["owner"])
     assert listed.status_code == 200, listed.text
     (found,) = [entry for entry in listed.json()["items"] if entry["id"] == item(db, key)["id"]]
@@ -136,7 +115,6 @@ def shown(client, hub, db, key: str) -> dict:
 
 
 def queued(db, kind: str, key: str, **values) -> None:
-    """A work item of the development cycle queued for goal G-1, as the engine leaves one."""
     goal = sql(db, select(tables.goals.c.id))[0][0]
     row = {"project_id": project_id(db), "kind": kind, "cycle": "development", "key": key, "goal_id": goal}
     sql(db, insert(tables.loop_items).values(**row, engine="rules/1", **values))
@@ -159,7 +137,6 @@ def test_loop_admission_holds_business_work_items_at_the_cycle_cap_the_rate_the_
     loop = {"enabled": True, "business": {"max_running": 1}, "dispatches_per_hour": 1}
     policy(client, hub, loop)
     dispatch = hand_out("brainstorm", "use_case")
-    # the goal's brainstorm passes every check: a task run of @strategist within its type's daily cap
     assert ticked(client, hub_db, dispatch)["dispatched"] == 1
     brainstorm = item(hub_db, "brainstorm:G-1:r1")
     assert (brainstorm["state"], brainstorm["reason"], brainstorm["attempts"]) == ("running", None, 1)
@@ -170,7 +147,6 @@ def test_loop_admission_holds_business_work_items_at_the_cycle_cap_the_rate_the_
         ("dispatched", brainstorm["run_id"]),
     ]
 
-    # a use case comes while the business cycle is full: it waits, its reason written once
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "status": "testing", "test_card": CARD})
     push_baseline(client, hub, "CL-1")
     found = ticked(client, hub_db, dispatch)
@@ -186,15 +162,13 @@ def test_loop_admission_holds_business_work_items_at_the_cycle_cap_the_rate_the_
     assert ticked(client, hub_db, dispatch) == {"events": 0, "changed": 0}
     assert counts(hub_db) == before
 
-    # room in the cycle: the hour's one hand-out holds it
     loop["business"] = {"max_running": 2}
     policy(client, hub, loop)
     assert ticked(client, hub_db, dispatch)["waiting"] == 1
     assert waits(hub_db, CASE)[-1][:3] == ("waiting", "rate", {"dispatched": 1, "dispatches_per_hour": 1})
     assert shown(client, hub, hub_db, CASE) == {"dispatched": 1, "dispatches_per_hour": 1}
-    assert not {"cycle", "running", "max_running"} & set(item(hub_db, CASE)["detail"])  # the cycle's figures went
+    assert not {"cycle", "running", "max_running"} & set(item(hub_db, CASE)["detail"])
 
-    # room in the hour: @ba, not enabled, takes no task, and the use case says why
     loop["dispatches_per_hour"] = 6
     policy(client, hub, loop)
     ticked(client, hub_db, dispatch)
@@ -203,7 +177,6 @@ def test_loop_admission_holds_business_work_items_at_the_cycle_cap_the_rate_the_
     why = waits(hub_db, CASE)[-1][2]["why"]
     assert why.startswith("agent type ba of plugin srs is not enabled"), why
 
-    # the breaker tripped: everything queued holds, the run in flight goes on
     s = tables.loop_states
     sql(hub_db, update(s).values(breaker="tripped", breaker_reason="too many work items", tripped_at=func.now()))
     found = ticked(client, hub_db, dispatch)
@@ -223,17 +196,15 @@ def test_loop_admission_holds_builds_and_delivers_for_the_pool_and_the_repos_the
     pool = f"pool=agent-{PROJECT}"
     no_node = {"worker": pool, "why": f"no live worker holding {pool} serves the project"}
 
-    # no node of the default agent's pool serves the project: nothing of the development cycle runs
     assert ticked(client, hub_db, dispatch)["waiting"] == 3
     for key in ("deliver:pantry-reorder", "deliver:pantry-alerts", build):
         assert waits(hub_db, key) == [("waiting", "worker", no_node, None)]
-    assert item(hub_db, "brainstorm:G-1:r1")["reason"] is None  # a task run goes to its agent type's own pool
+    assert item(hub_db, "brainstorm:G-1:r1")["reason"] is None
     assert shown(client, hub, hub_db, build) == no_node
 
-    # studio, a node of the pool with one slot: the first deliver's plan run takes it and holds repo evo-agents
     worker = add_worker(client, hub["owner"], "studio", slots=1)
     found = ticked(client, hub_db, dispatch)
-    assert (found["dispatched"], found["waiting"]) == (1, 1)  # the build's reason stays worker: no ledger row
+    assert (found["dispatched"], found["waiting"]) == (1, 1)
     assert shown(client, hub, hub_db, build) == {"worker": "studio", "why": "worker studio has no free slot"}
     assert [row[:2] for row in waits(hub_db, build)] == [("waiting", "worker")]
     first = item(hub_db, "deliver:pantry-reorder")
@@ -248,7 +219,6 @@ def test_loop_admission_holds_builds_and_delivers_for_the_pool_and_the_repos_the
     )
     assert item(hub_db, build)["reason"] == "worker"
 
-    # the plan run done, its merge request not merged still holds the repo; the slot frees for the build
     ran = {"worker_id": worker["id"], "leased_at": func.now(), "finished_at": func.now()}
     set_run(hub_db, first["run_id"], state="done", **ran)
     i = tables.loop_items
@@ -263,7 +233,6 @@ def test_loop_admission_holds_builds_and_delivers_for_the_pool_and_the_repos_the
     assert (built["state"], pinned, selector_of(hub_db, built["run_id"])) == ("running", None, [pool])
     assert item(hub_db, "deliver:pantry-alerts")["reason"] == "concurrency"
 
-    # merged: the first deliver is done and frees the repo; the build's run queued on the pool holds its slot
     q = tables.merge_queue
     sql(hub_db, update(q).values(state="merged", merged_at=func.now()))
     found = ticked(client, hub_db, dispatch)
@@ -274,7 +243,6 @@ def test_loop_admission_holds_builds_and_delivers_for_the_pool_and_the_repos_the
         {"worker": "studio", "why": "worker studio has no free slot"},
     )
 
-    # the build's run cancelled by a person: the slot is free and the second deliver's plan run takes it
     set_run(hub_db, built["run_id"], state="cancelled", finished_at=func.now())
     found = ticked(client, hub_db, dispatch)
     assert found["dispatched"] == 1
@@ -301,7 +269,7 @@ def test_loop_caps_a_task_run_the_loop_hands_out_keeps_the_daily_cap_of_its_agen
     assert first.reason is None and run_row(hub_db, first.run_id)[1] == {"max_usd": 5.0}
     set_run(hub_db, first.run_id, usage={"total_cost_usd": 4.0})
     second = client.portal.call(hand)
-    assert run_row(hub_db, second.run_id)[1] == {"max_usd": 1.0}  # what is left of the day
+    assert run_row(hub_db, second.run_id)[1] == {"max_usd": 1.0}
     set_run(hub_db, second.run_id, usage={"total_cost_usd": 1.5})
     spent = client.portal.call(hand)
     assert (spent.run_id, spent.reason) == (None, "type_refused")
@@ -312,8 +280,6 @@ def test_loop_caps_a_task_run_the_loop_hands_out_keeps_the_daily_cap_of_its_agen
 
 
 def test_loop_a_deliver_whose_held_merge_request_a_person_merged_on_gitlab_is_done(client, hub, hub_db):
-    """The queue closed the merge request of the deliver's plan, which a person merged by hand on GitLab while it was
-    held at gate 3: the ledger's line closed says so, and the deliver is done with the merge GitLab named."""
     push_plan(client, hub, "pantry-reorder", (REPO,))
     policy(client, hub, {"enabled": True})
     pid, q, e = project_id(hub_db), tables.merge_queue, tables.merge_events

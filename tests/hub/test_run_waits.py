@@ -1,15 +1,3 @@
-"""A plan run waits for a time or an event of the hub instead of asking its owner when it came, and a decision stays
-open on an option that says not yet (``evo_agents.hub.server.runs.routes.run_waits``, ``decisions._hold``).
-
-The checks: a wait is an open decision of category wait that notifies nobody and lets the run wait; the reaper wakes it
-when its time comes, or sooner on an event of its project of its kind whose payload contains what it names, written
-after it was asked, and never on another; a run that waits only for a wait that wakes later than the minutes a run keeps
-its slot is parked at once, so it holds no worker, and one that wakes sooner keeps the slot, unless a run queued for its
-full node waits for that slot; a parked run resumes, by
-the reaper, when its wait wakes, and is not cancelled while its wait has not come; the owner may wake it sooner; the
-route refuses a wait it cannot keep; and an option that waits leaves the decision open, tells the agent nothing and
-takes no words."""
-
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -85,7 +73,6 @@ def project_id(hub_db) -> int:
 
 
 def record_event(client, hub_db, kind: str, payload: dict) -> int:
-    """An event of the project in hub_events, as a core plugin's emit writes it."""
 
     async def go():
         async with client.app.state.engine.begin() as conn:
@@ -95,13 +82,11 @@ def record_event(client, hub_db, kind: str, payload: dict) -> int:
 
 
 def came(hub_db, decision_id: int) -> None:
-    """The wait's time came."""
     d = tables.decisions
     sql(hub_db, update(d).values(wake_at=func.now() - timedelta(seconds=1)).where(d.c.id == decision_id))
 
 
 def a_waiting_run(client, hub, **body) -> tuple[dict, dict, dict]:
-    """A plan run of fleet, started with a session, on step 2, that waits for ``body``."""
     worker, run = started(client, hub)
     moved(client, worker, run["id"], "running", session_id=SESSION)
     reported(client, worker, run["id"], 2, "in_progress")
@@ -110,12 +95,8 @@ def a_waiting_run(client, hub, **body) -> tuple[dict, dict, dict]:
     return worker, run, wait
 
 
-# Waits
-
-
 @pytest.fixture
 def chat_client(hub_db, tmp_path, github, app_key):  # noqa: F811
-    """The hub of ``test_chat_runs``, with a GitHub App, where agents run in chats."""
     config = chat_tests.credentials_api.hub_config(hub_db, tmp_path, github, app_key)
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         client.db = hub_db
@@ -129,9 +110,6 @@ def chat_wait(client, worker: dict, run_id: int, **body):
 
 
 def test_chat_run_wait_parks_and_resumes(chat_client, github, hub_db, monkeypatch):
-    """A chat run waits as a plan run does: its turn ends with the wait open, the reaper parks it (no worker held),
-    and when the wait wakes the reaper resumes it in the same session, on the same worker, for the same thread, where
-    its next reply lands. One wait past the open waits of the thread, or of the person, is 409."""
     from evo_agents.hub import chat_runs
 
     client = chat_client
@@ -155,7 +133,7 @@ def test_chat_run_wait_parks_and_resumes(chat_client, github, hub_db, monkeypatc
 
     chat_tests.reply(client, worker, spec["id"], "I wait for the checks of #41 and come back here.")
     assert moved(client, worker, spec["id"], "waiting")["state"] == "waiting"
-    recover(client)  # nobody answers a wait: the run parks and gives its slot back
+    recover(client)
     parked = run_view(client, hub["owner"], spec["id"])
     assert parked["state"] == "parked"
 
@@ -178,20 +156,19 @@ def test_chat_run_wait_parks_and_resumes(chat_client, github, hub_db, monkeypatc
 
 
 def test_a_wait_is_an_open_decision_that_notifies_nobody_and_wakes_when_its_time_comes(client, hub, hub_db):
-    until = soon(5 / 60)  # within the minutes a run keeps its slot: it is not parked
+    until = soon(5 / 60)
     worker, run, wait = a_waiting_run(client, hub, until=until)
     assert (wait["category"], wait["state"], wait["question"], wait["step_key"]) == ("wait", "open", REASON, "2")
     assert datetime.fromisoformat(wait["wake_at"]) == datetime.fromisoformat(until)
     assert wait["wake_on"] is None and wait["held_at"] is None
     assert [option["key"] for option in wait["options"]] == ["now", "stop"]
     assert "Its time:" in wait["context"]
-    # the hub answers a wait itself: neither option is its default, so it recommends none
     assert (wait["recommended"], wait["recommended_reason"], wait["evidence"]) == (None, None, [])
     n = tables.notifications
     assert sql(hub_db, select(func.count()).select_from(n).where(n.c.decision_id == wait["id"])) == [(0,)]
 
     recover(client)
-    assert decision(client, hub["owner"], wait["id"])["state"] == "open"  # its time has not come
+    assert decision(client, hub["owner"], wait["id"])["state"] == "open"
     assert inbox(client, worker, run["id"]) == []
     assert run_view(client, hub["owner"], run["id"])["state"] == "waiting"
 
@@ -203,23 +180,23 @@ def test_a_wait_is_an_open_decision_that_notifies_nobody_and_wakes_when_its_time
     (message,) = inbox(client, worker, run["id"])
     assert message["decision_id"] == wait["id"] and message["text"] == woke["answer_text"]
     assert REASON in message["text"]
-    assert run_view(client, hub["owner"], run["id"])["state"] == "waiting"  # the worker takes it from here
+    assert run_view(client, hub["owner"], run["id"])["state"] == "waiting"
     recover(client)
-    assert decision(client, hub["owner"], wait["id"])["answered_at"] == woke["answered_at"]  # it wakes once
+    assert decision(client, hub["owner"], wait["id"])["answered_at"] == woke["answered_at"]
 
 
 def test_a_wait_wakes_on_an_event_of_its_kind_that_contains_what_it_names_and_came_after_it(client, hub, hub_db):
     contains = {"canvas": "evo-agents"}
-    record_event(client, hub_db, hub_events.BASELINE, {"v": 1, "canvas": "evo-agents", "number": 1})  # before it
+    record_event(client, hub_db, hub_events.BASELINE, {"v": 1, "canvas": "evo-agents", "number": 1})
     worker, run, wait = a_waiting_run(client, hub, until=soon(48), on=hub_events.BASELINE, contains=contains)
     assert wait["wake_on"] == {"kind": hub_events.BASELINE, "contains": contains}
     assert "An event `canvas.baseline` of project" in wait["context"]
 
-    record_event(client, hub_db, hub_events.CLAIM, {"v": 1, "canvas": "evo-agents", "claim": "CL-90"})  # another kind
-    record_event(client, hub_db, hub_events.BASELINE, {"v": 1, "canvas": "lumen", "number": 4})  # another canvas
+    record_event(client, hub_db, hub_events.CLAIM, {"v": 1, "canvas": "evo-agents", "claim": "CL-90"})
+    record_event(client, hub_db, hub_events.BASELINE, {"v": 1, "canvas": "lumen", "number": 4})
     recover(client)
     assert decision(client, hub["owner"], wait["id"])["state"] == "open"
-    assert run_view(client, hub["owner"], run["id"])["state"] == "parked"  # it wakes in days: no slot held meanwhile
+    assert run_view(client, hub["owner"], run["id"])["state"] == "parked"
 
     event_id = record_event(client, hub_db, hub_events.BASELINE, {"v": 1, "canvas": "evo-agents", "number": 2})
     recover(client)
@@ -239,8 +216,6 @@ def test_a_wait_wakes_on_an_event_of_its_kind_that_contains_what_it_names_and_ca
 
 
 def marked(client, headers, plan_id: str, step, status: str) -> dict:
-    """Step ``step`` of plan ``plan_id`` set to ``status`` as `evo-agents hub plan step` does: a PATCH of the revision
-    the hub holds."""
     revision = held_plan(client, headers, plan_id)["revision"]
     body = {"section": "steps", "step": step, "updates": {"status": status}, "if_revision": revision}
     response = client.patch(f"/v1/projects/{PROJECT}/plans/{plan_id}", json=body, headers=headers)
@@ -249,16 +224,15 @@ def marked(client, headers, plan_id: str, step, status: str) -> dict:
 
 
 def test_a_wait_on_a_step_of_another_plan_wakes_once_that_step_is_done_and_on_nothing_else(client, hub, hub_db):
-    push(client, hub["owner"], plan_body("northwind-launch"))  # the plan whose step 3 the run waits on
+    push(client, hub["owner"], plan_body("northwind-launch"))
     push(client, hub["owner"], plan_body("northwind-ops"))
-    # what `--contains plan=northwind-launch --contains step=3 --contains status=done` sends: 3 read as JSON
     contains = {"plan": "northwind-launch", "step": 3, "status": "done"}
     worker, run, wait = a_waiting_run(client, hub, until=soon(12), on=hub_events.PLAN_STEP, contains=contains)
     assert wait["wake_on"] == {"kind": "plan.step", "contains": {**contains, "step": "3"}}, "a step is text"
 
-    marked(client, hub["owner"], "northwind-launch", 2, "done")  # another step
-    marked(client, hub["owner"], "northwind-launch", 3, "in_progress")  # another status
-    marked(client, hub["owner"], "northwind-ops", 3, "done")  # another plan
+    marked(client, hub["owner"], "northwind-launch", 2, "done")
+    marked(client, hub["owner"], "northwind-launch", 3, "in_progress")
+    marked(client, hub["owner"], "northwind-ops", 3, "done")
     recover(client)
     assert decision(client, hub["owner"], wait["id"])["state"] == "open"
     assert run_view(client, hub["owner"], run["id"])["state"] == "parked"
@@ -292,13 +266,13 @@ def test_a_wait_on_a_step_of_another_plan_wakes_once_that_step_is_done_and_on_no
 def test_a_parked_run_resumes_by_the_reaper_when_its_wait_wakes_and_stays_parked_until_then(client, hub, hub_db):
     worker, run, wait = a_waiting_run(client, hub, until=soon(100))
     parked_id = run["id"]
-    recover(client)  # the first pass parks it: nobody answers a wait
+    recover(client)
     assert run_view(client, hub["owner"], parked_id)["state"] == "parked"
     assert last_reason(hub_db, parked_id) == [("it waits for a time or an event of the hub, which resumes it",)]
 
     set_run(hub_db, parked_id, parked_at=func.now() - timedelta(days=runs.PARKED_DAYS, seconds=1))
     recover(client)
-    assert run_view(client, hub["owner"], parked_id)["state"] == "parked"  # its wait has not come
+    assert run_view(client, hub["owner"], parked_id)["state"] == "parked"
 
     came(hub_db, wait["id"])
     recover(client)
@@ -316,9 +290,7 @@ def test_a_parked_run_resumes_by_the_reaper_when_its_wait_wakes_and_stays_parked
 
 
 def test_a_run_parked_in_the_pass_its_wait_woke_resumes_with_the_answer_it_had_not_taken(client, hub, hub_db):
-    """Runs #1568 and #1582: the reaper ran late, woke the wait of a run still waiting (the answer went to its inbox),
-    then parked it in the same pass, and no worker hands a parked run its inbox."""
-    worker, run, wait = a_waiting_run(client, hub, until=soon(0.05))  # wakes within the slot: the run keeps it
+    worker, run, wait = a_waiting_run(client, hub, until=soon(0.05))
     recover(client)
     assert run_view(client, hub["owner"], run["id"])["state"] == "waiting"
     came(hub_db, wait["id"])
@@ -338,15 +310,12 @@ def test_a_run_parked_in_the_pass_its_wait_woke_resumes_with_the_answer_it_had_n
     (message,) = inbox(client, worker, new_id)
     assert message["decision_id"] == wait["id"]
     recover(client)
-    assert run_view(client, hub["owner"], new_id)["state"] == "running"  # resumed once
+    assert run_view(client, hub["owner"], new_id)["state"] == "running"
 
 
 def test_the_wait_for_something_elsewhere_the_prompt_names_parks_the_run_and_resumes_it_on_its_worker(
     client, hub, hub_db
 ):
-    """Run #1537 waited hours for CI, PyPI and hub builds inside its session, holding its slot; the prompt
-    (``run_prompts.WAIT_RULE``) and the worker's hook of waits (``guards.waits.REFUSAL``) send such a wait to ``evo-agents worker
-    wait --until +15m``, which wakes later than the hold, so the reaper parks the run at once."""
     assert (
         "--until +15m" in run_prompts.WAIT_RULE and timedelta(minutes=15).total_seconds() > runs.DECISION_WAIT_SECONDS
     )
@@ -366,25 +335,25 @@ def test_a_run_with_a_question_open_beside_its_wait_keeps_its_slot_the_minutes_a
     asked(client, worker, run["id"])
     moved(client, worker, run["id"], "waiting")
     recover(client)
-    assert run_view(client, hub["owner"], run["id"])["state"] == "waiting"  # its owner may answer at once
+    assert run_view(client, hub["owner"], run["id"])["state"] == "waiting"
     park(hub_db, run["id"])
     recover(client)
     assert last_reason(hub_db, run["id"]) == [("nobody answered its decision within 10 minutes",)]
 
 
 def test_a_waiting_run_parks_at_once_when_a_run_queues_for_its_slot(client, hub, hub_db):
-    worker, run = started(client, hub)  # its worker has one slot
+    worker, run = started(client, hub)
     moved(client, worker, run["id"], "running", session_id=SESSION)
     asked(client, worker, run["id"])
     moved(client, worker, run["id"], "waiting")
     recover(client)
-    assert run_view(client, hub["owner"], run["id"])["state"] == "waiting"  # nothing waits for its slot: it keeps it
+    assert run_view(client, hub["owner"], run["id"])["state"] == "waiting"
     r = tables.runs
     (project, owner) = sql(hub_db, select(r.c.project_id, r.c.dispatched_by).where(r.c.id == run["id"]))[0]
     pinned = {"project_id": project, "dispatched_by": owner, "kind": "author", "pinned_worker_id": worker["id"]}
     pinned |= {"requested_runtime": "any", "runtime": "any", "mode": "headless", "approval": "auto", "timeout_s": 3600}
     pinned |= {"repos": [{"repo": "evo-agents", "base": "main"}], "request": "Write the plan of the wait fix."}
-    sql(hub_db, insert(r).values(pinned))  # a run queued for that worker alone, as a chat run of a busy pool is
+    sql(hub_db, insert(r).values(pinned))
     recover(client)
     assert run_view(client, hub["owner"], run["id"])["state"] == "parked"
     assert last_reason(hub_db, run["id"]) == [("a run queued for its node waits for the slot it holds",)]
@@ -395,7 +364,7 @@ def test_a_parked_run_whose_wait_came_is_cancelled_a_week_on_as_any(client, hub,
     park(hub_db, run["id"])
     recover(client)
     d = tables.decisions
-    sql(hub_db, update(d).values(state="cancelled").where(d.c.id == wait["id"]))  # say its run's owner ended it
+    sql(hub_db, update(d).values(state="cancelled").where(d.c.id == wait["id"]))
     set_run(hub_db, run["id"], parked_at=func.now() - timedelta(days=runs.PARKED_DAYS, seconds=1))
     recover(client)
     assert run_view(client, hub["owner"], run["id"])["state"] == "cancelled"
@@ -404,7 +373,7 @@ def test_a_parked_run_whose_wait_came_is_cancelled_a_week_on_as_any(client, hub,
 def test_the_owner_wakes_a_wait_sooner_with_an_answer(client, hub, hub_db):
     worker, run, wait = a_waiting_run(client, hub, on=hub_events.TASK_STATUS)
     late = datetime.fromisoformat(wait["wake_at"]) - datetime.now(UTC)
-    assert timedelta(days=runs.MAX_WAIT_DAYS) - late < timedelta(minutes=1)  # on alone: the longest wait
+    assert timedelta(days=runs.MAX_WAIT_DAYS) - late < timedelta(minutes=1)
     done = answered(client, hub["owner"], wait["id"], option="now", text="Approved it already.")
     assert (done["state"], done["answered_by"]) == ("answered", "owner")
     (message,) = inbox(client, worker, run["id"])
@@ -439,9 +408,6 @@ def test_a_wait_of_a_plugins_own_event_kind_is_taken(client, hub):
     assert waited(client, worker, run["id"], on="plugin.marketing.post_published")["wake_on"]["kind"] == (
         "plugin.marketing.post_published"
     )
-
-
-# An option that says not yet
 
 
 def test_an_option_that_waits_leaves_the_decision_open_and_tells_the_agent_nothing(client, hub, hub_db):

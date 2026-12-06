@@ -1,11 +1,3 @@
-"""The org chart of the hub (``evo_agents.hub.org``, ``evo_agents.hub.server.orgs.repository.chart``, ``.org_writes`` and
-``.org``), as criteria a1, a2 and a3 of plan org-chart name them: three tables in schema 0099 with their constraints,
-the root and a primary member seat for every user; the effective ceiling as a pure function; the rules of who changes
-what, without escalation, each change audited as an ``org.`` action; writes at once that keep the chart whole.
-
-The model and the effective ceiling run without Postgres; everything that needs the hub skips without
-EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import asyncio
@@ -20,14 +12,12 @@ from tests.hub import live, pg
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 TODAY = date(2026, 10, 22)
-# Dates the hub checks against its own today: a cohort's end and a seat's ends_on stay ahead of it whatever day it runs.
 COHORT_ENDS = (datetime.now(UTC).date() + timedelta(days=90)).isoformat()
 SEAT_ENDS = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
 ENDED = datetime(2026, 10, 1, tzinfo=UTC)
 
 
 def chart() -> Chart:
-    """root (A5) > lab (team, A4) > intern-2026 (cohort, A1, ends 2026-12-31); root > ops (team, no ceiling)."""
     units = {
         1: Unit(1, None, "root", "Organization", "org", ceiling="A5"),
         2: Unit(2, 1, "lab", "Lab", "team", ceiling="A4"),
@@ -39,12 +29,9 @@ def chart() -> Chart:
         11: Seat(11, 3, "intern", user_id=101, primary=True, reports_to=10),
         12: Seat(12, 4, "member", user_id=102, primary=True, ceiling="A2"),
         13: Seat(13, 2, "agent", profile_id=500, primary=True, sponsor_id=100),
-        14: Seat(14, 1, "member", user_id=101, primary=False),  # a secondary seat at the root decides nothing
+        14: Seat(14, 1, "member", user_id=101, primary=False),
     }
     return Chart(units, seats)
-
-
-# The effective ceiling (criterion a2)
 
 
 def test_orgchart_effective_is_the_lowest_ceiling_from_the_primary_seat_to_the_root_with_its_source():
@@ -65,7 +52,6 @@ def test_orgchart_effective_of_a_primary_seat_that_ended_is_a0_from_the_seat_its
     assert org.effective(c, 102, TODAY) == org.Effective("A0", "seat:12"), "its end date passed"
     after = date(2027, 1, 1)
     assert org.effective(c, 101, after) == org.Effective("A0", "seat:11"), "the end of the cohort holding it passed"
-    # a live primary seat decides over one that ended
     c.seats[15] = Seat(15, 2, "member", user_id=102, primary=True)
     assert org.effective(c, 102, TODAY) == org.Effective("A4", "unit:lab")
 
@@ -93,9 +79,6 @@ def test_orgchart_model_ancestors_stop_at_a_cycle_and_the_root_is_one():
         _ = looped.root
 
 
-# The rules (criterion a3), on the model
-
-
 def test_orgchart_access_rules_of_a_lead_without_escalation():
     c, admin = chart(), org.Actor(1, "octo-admin", admin=True)
     lead, intern = org.Actor(100, "lena", admin=False), org.Actor(101, "ivan", admin=False)
@@ -113,12 +96,9 @@ def test_orgchart_access_rules_of_a_lead_without_escalation():
     assert org.ceiling_refusal(c, lead, org.SEAT, c.seats[11], "A0", TODAY) is None
     assert org.ceiling_refusal(c, intern, org.UNIT, cohort, "A0", TODAY) is not None
     assert org.ceiling_refusal(c, admin, org.UNIT, c.units[1], "A5", TODAY) is None, "an admin sets the root's"
-    # a lead whose seat ended leads nothing
     c.seats[10] = Seat(10, 2, "lead", user_id=100, primary=True, ended_at=ENDED)
     assert org.create_refusal(c, lead, lab, TODAY) is not None
 
-
-# On the hub
 
 if pg.DSN:
     import psycopg
@@ -174,15 +154,11 @@ def org_audit(db) -> list[tuple]:
 
 
 def lab_with_lead(hub) -> int:
-    """Unit lab below the root, lena its lead (moved from the root), and cohort intern-2026 below it; lena's seat."""
     call(hub, "admin", "POST", "/units", {"slug": "lab", "parent": "root", "kind": "team", "name": "Lab"}, 201)
     seat = call(hub, "admin", "POST", "/seats", {"login": "lena", "unit": "lab", "role": "lead"}, 201)
     cohort = {"slug": "intern-2026", "parent": "lab", "kind": "cohort", "ends_on": COHORT_ENDS}
     call(hub, "lena", "POST", "/units", cohort, 201)
     return seat["id"]
-
-
-# Schema 0099 (criterion a1)
 
 
 @needs_pg
@@ -215,13 +191,13 @@ def test_orgchart_model_constraints_hold_in_the_database(hub, hub_db):
     seat = {"unit_id": lab, "user_id": ivan, "role": "member"}
     for bad, name in (
         (insert(u).values(slug="second-root", name="Second", kind="org"), "org_units_one_root_key"),
-        (insert(u).values(slug="loose", name="Loose", kind="team"), "org_units_check"),  # a team has a parent
+        (insert(u).values(slug="loose", name="Loose", kind="team"), "org_units_check"),
         (insert(u).values(slug="Bad Slug", name="B", kind="team", parent_id=lab), "org_units_check"),
         (insert(u).values(slug="t", name="T", kind="team", parent_id=lab, ends_on=TODAY), "org_units_check"),
         (insert(u).values(slug="lab", name="Again", kind="team", parent_id=lab), "org_units_slug_key"),
-        (insert(s).values({**seat, "is_primary": True}), "org_seats_one_primary_key"),  # ivan's root seat is primary
-        (insert(s).values({**seat, "role": "intern"}), "org_seats_check"),  # an intern reports to someone
-        (insert(s).values({**seat, "role": "agent"}), "org_seats_check"),  # agent is a profile's role
+        (insert(s).values({**seat, "is_primary": True}), "org_seats_one_primary_key"),
+        (insert(s).values({**seat, "role": "intern"}), "org_seats_check"),
+        (insert(s).values({**seat, "role": "agent"}), "org_seats_check"),
         (insert(s).values({**seat, "ends_on": date(2020, 1, 1), "starts_on": TODAY}), "org_seats_check"),
         (insert(c).values(scope="unit", scope_id=lab, revision=1, level="A6"), "autonomy_ceilings_check"),
         (insert(c).values(scope="team", scope_id=lab, revision=1, level="A1"), "autonomy_ceilings_check"),
@@ -231,13 +207,13 @@ def test_orgchart_model_constraints_hold_in_the_database(hub, hub_db):
     if profile:
         agent = {"unit_id": lab, "profile_id": profile[0][0], "role": "agent", "is_primary": True}
         with pytest.raises(psycopg.errors.CheckViolation, match="org_seats_check"):
-            sql(hub_db, insert(s).values(agent))  # no sponsor
+            sql(hub_db, insert(s).values(agent))
         with pytest.raises(psycopg.errors.CheckViolation, match="org_seats_check"):
-            sql(hub_db, insert(s).values({**agent, "sponsor_id": lena, "user_id": ivan}))  # a person and a profile
+            sql(hub_db, insert(s).values({**agent, "sponsor_id": lena, "user_id": ivan}))
     with pytest.raises(psycopg.errors.CheckViolation, match="org_seats_check"):
-        sql(hub_db, update(s).values(reports_to=lead_seat).where(s.c.id == lead_seat))  # never to itself
+        sql(hub_db, update(s).values(reports_to=lead_seat).where(s.c.id == lead_seat))
     good = {**seat, "role": "intern", "reports_to": lead_seat}
-    sql(hub_db, insert(s).values(good))  # a second, secondary seat of ivan, reporting to lena's
+    sql(hub_db, insert(s).values(good))
 
 
 def user_id(db, login: str) -> int:
@@ -250,18 +226,15 @@ def test_orgchart_model_a_users_row_gets_its_root_seat_when_it_is_made_and_never
     root = [seat for seat in shown(hub)["seats"] if seat["unit"] == "root"]
     assert {seat["login"] for seat in root} == {live.ADMIN, *(login for login, _ in PEOPLE)}
     assert all(seat["primary"] and seat["role"] == "member" and seat["effective"] == "A5" for seat in root)
-    # a grant to a login that never signed in makes its row and its seat in the same transaction
     hub.client.put(f"/v1/projects/{PROJECT}", json=registration(OPEN_SINKS), headers=hub.headers["admin"])
     grant = {"role": "writer", "max_level": "internal"}
     put = hub.client.put(f"/v1/admin/projects/{PROJECT}/grants/Northwind-Dev", json=grant, headers=hub.headers["admin"])
     assert put.status_code == 200, put.text
     assert [(seat["unit"], seat["primary"]) for seat in seats_of(hub, "Northwind-Dev")] == [("root", True)]
-    # its first sign-in claims the row, and the seat with it; a second grant adds nothing
     live.sign_in(hub.client, hub.github, "Northwind-Dev", 901)
     put = hub.client.put(f"/v1/admin/projects/{PROJECT}/grants/northwind-dev", json=grant, headers=hub.headers["admin"])
     assert put.status_code == 200, put.text
     assert len(seats_of(hub, "Northwind-Dev")) == 1
-    # an ended primary seat is never given back by a grant
     seat_id = seats_of(hub, "mia")[0]["id"]
     call(hub, "admin", "POST", f"/seats/{seat_id}/end")
     put = hub.client.put(f"/v1/admin/projects/{PROJECT}/grants/mia", json=grant, headers=hub.headers["admin"])
@@ -276,10 +249,8 @@ def test_orgchart_model_a_login_granted_before_it_signed_in_merges_its_seats_int
     hub.client.put(f"/v1/admin/projects/{PROJECT}/grants/lumen-new", json=grant, headers=hub.headers["admin"])
     lab_with_lead(hub)
     call(hub, "lena", "POST", "/seats", {"login": "lumen-new", "unit": "lab", "role": "member"}, 201)
-    # otto's account is renamed lumen-new on GitHub, and signs in: the two rows become one
     live.sign_in(hub.client, hub.github, "lumen-new", 804)
     held = sorted((seat["unit"], seat["primary"], seat["ended_at"] is None) for seat in seats_of(hub, "lumen-new"))
-    # the account keeps its own primary seat; the lab seat stays, secondary; the second root seat ends
     assert held == [("lab", False, True), ("root", False, False), ("root", True, True)]
     assert seats_of(hub, "otto") == []
 
@@ -335,10 +306,8 @@ def test_orgchart_model_an_intern_reports_to_a_live_seat_of_another_person_and_a
         "nobody"
         in call(hub, "lena", "POST", "/seats", {**intern, "login": "nobody", "reports_to": "lena"}, 404)["message"]
     )
-    # the seat ivan had at the root stays, secondary; his ceiling is the cohort's
     root_seat = next(s for s in seats_of(hub, "ivan") if s["unit"] == "root")
     assert root_seat["primary"] is False and root_seat["ended_at"] is None
-    # an agent profile's seat: role agent, a sponsor, always primary, one live seat a profile
     hub.client.put(f"/v1/projects/{PROJECT}", json=registration(OPEN_SINKS), headers=hub.headers["admin"])
     agent = {"agent": PROJECT, "project": PROJECT, "unit": "lab", "role": "agent"}
     assert "sponsor" in call(hub, "admin", "POST", "/seats", agent, 422)["message"]
@@ -363,9 +332,6 @@ def test_orgchart_model_an_intern_reports_to_a_live_seat_of_another_person_and_a
         "always has a sponsor"
         in call(hub, "admin", "PATCH", f"/seats/{placed['id']}", {"sponsor": None}, 422)["message"]
     )
-
-
-# Who changes what (criterion a3)
 
 
 @needs_pg
@@ -398,12 +364,10 @@ def test_orgchart_access_an_admin_changes_everything_the_root_and_its_ceiling_in
 def test_orgchart_access_a_lead_manages_below_without_escalation_and_others_are_told_why(hub):
     lead_seat = lab_with_lead(hub)
     assert shown(hub, "lena")["viewer"]["leads"] == ["lab"]
-    # a lead creates units below, adds members and interns to the unit, and every role below it
     call(hub, "lena", "POST", "/seats", {"login": "mia", "unit": "lab", "role": "member"}, 201)
     refused = call(hub, "lena", "POST", "/seats", {"login": "otto", "unit": "lab", "role": "lead"}, 403)
     assert "member and intern seats" in refused["message"]
     call(hub, "lena", "POST", "/seats", {"login": "otto", "unit": "intern-2026", "role": "lead"}, 201)
-    # ceilings: below alone, never above the lead's own level, never the unit they lead or a seat of theirs
     call(hub, "admin", "PUT", "/ceilings", {"unit": "lab", "level": "A3"})
     assert (
         "above their own effective level A3"
@@ -421,11 +385,9 @@ def test_orgchart_access_a_lead_manages_below_without_escalation_and_others_are_
         "a lead of root"
         in call(hub, "lena", "POST", "/units", {"slug": "x", "parent": "root", "kind": "team"}, 403)["message"]
     )
-    # a cohort a lead creates without a level gets A1, which must not lie above their own level
     call(hub, "admin", "PUT", "/ceilings", {"seat": lead_seat, "level": "A0"})
     refused = call(hub, "lena", "POST", "/units", {"slug": "c2", "parent": "lab", "kind": "cohort"}, 403)
     assert "above their own effective level A0" in refused["message"]
-    # someone with no lead seat
     for method, path, body in (
         ("POST", "/units", {"slug": "y", "parent": "lab", "kind": "team"}),
         ("POST", "/seats", {"login": "ivan", "unit": "lab", "role": "member"}),
@@ -454,9 +416,6 @@ def test_orgchart_access_a_lead_pulls_people_from_the_root_never_out_of_another_
     assert call(hub, "admin", "PATCH", f"/seats/{secondary['id']}", {"primary": True})["primary"] is True
     assert [s["unit"] for s in seats_of(hub, "mia") if s["primary"]] == ["lab"]
     call(hub, "admin", "PATCH", f"/seats/{secondary['id']}", {"primary": False}, 422)
-
-
-# Every change audited (criterion a3)
 
 
 @needs_pg
@@ -501,9 +460,6 @@ def test_orgchart_audit_every_change_names_the_actor_the_target_and_the_values_b
     c = tables.autonomy_ceilings
     notes = sql(hub_db, select(c.c.note, c.c.author_id).where(c.c.scope == "seat"))
     assert notes == [("a secret note", user_id(hub_db, "lena"))]
-
-
-# Writes at once (criterion a3)
 
 
 @needs_pg

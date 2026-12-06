@@ -1,5 +1,3 @@
-"""evo_agents.infra: Git, the atomic JSON file and RetryPolicy."""
-
 import asyncio
 import os
 import subprocess

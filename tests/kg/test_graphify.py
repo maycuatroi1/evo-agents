@@ -29,7 +29,7 @@ def test_extract_typescript():
     assert quals["SearchService.search"]["parent"] == "SearchService"
     assert quals["buildRouter"]["kind"] == "function"
     assert any(c["caller"] == "buildRouter" and c["callee"] == "SearchService.search" for c in out["calls"])
-    assert out["imports"][0][0] == "api/src/rank.ts"  # only the relative import; express is a package
+    assert out["imports"][0][0] == "api/src/rank.ts"
 
 
 def test_module_constants_of_typescript_are_symbols():
@@ -40,9 +40,9 @@ def test_module_constants_of_typescript_are_symbols():
     )
     out = gfy.extract(text, "web/src/use-run-log.ts")
     found = {s["qualname"]: s for s in out["symbols"] if s["kind"] == "constant"}
-    assert list(found) == ["STALL_MS", "_RETRY", "SECRETS_PAGE_KEY"]  # top level, upper case, first declaration
+    assert list(found) == ["STALL_MS", "_RETRY", "SECRETS_PAGE_KEY"]
     assert found["STALL_MS"]["line"] == 1 and found["SECRETS_PAGE_KEY"]["line"] == 3
-    assert gfy.constants(text, "src/a.py", []) == []  # the python extractor gives python's
+    assert gfy.constants(text, "src/a.py", []) == []
 
 
 def test_structure_stage_uses_graphify_for_typescript():
@@ -61,7 +61,6 @@ def test_structure_stage_uses_graphify_for_typescript():
     assert refs and refs[0]["target"]["type"] == "paths"
 
 
-# Languages whose extractor marks no node ``_callable``, so their symbols are found by the node's own file.
 STRUCTURAL = {
     "go/b/b.go": 'package b\n\nimport al "example.com/poly/go/a"\n\ntype Box struct{}\n\n'
     "func (b Box) Size() int { return al.Helper(1) }\n\nfunc Caller() int { return Box{}.Size() }\n",
@@ -72,7 +71,6 @@ STRUCTURAL = {
 
 
 def _as_on_windows(monkeypatch):
-    """Make graphify report each node's file the way it does on Windows: ``str()`` of a WindowsPath."""
     from graphify import extract as gx
 
     get = gx._get_extractor

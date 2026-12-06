@@ -1,19 +1,3 @@
-"""The Curator's Builder and Judge as the hub models them, without Postgres (``evo_agents.hub.curator.judge``): the plan and the
-branch an accepted proposal becomes, the detector of score hacking on a diff, who judges, the verdict, CI and the merge
-gate.
-
-The checks step 6 of the curator-agent plan names for the model: each sign of score hacking the plan lists (an
-assertion removed, a skip or xfail added, a threshold loosened in a test, a plan's verify changed, a CI workflow or the
-lint configuration changed, ``__eq__`` overloaded, ``sys.exit`` in a test, a protected path) is found, and a clean
-change shows none; the Judge runs Codex only when the project's policy clears it, else Claude Code with a model other
-than the Builder's; the merge goes only for a tier 0 change on GitHub that the Judge passed at the pull request's head,
-with CI green, its repo's ruleset checked and tier 0 in the charter's auto_merge, and every other case stays open.
-
-Criteria a2, a3 and a5 of the plan proposals-answer-themselves: a charter's planned_tiers (0 to 2 when it names none)
-and auto_merge (any of 0 to 3) say which tiers are built and merged, and merge_without_ci takes no CI, or a ruleset
-that requires no check, as passed once the Judge passed; a check that failed or still runs, a sign and a protected path
-still stop it."""
-
 from __future__ import annotations
 
 import typing
@@ -35,7 +19,6 @@ def diff_of(*files: str) -> list[diff_signs.FileDiff]:
 
 
 def file_diff(path: str, *lines: str, start: int = 1, old_path: str | None = None, mode: str = "") -> str:
-    """The ``git diff`` of one file whose hunk is ``lines`` (each starting with +, - or a space)."""
     removed = sum(1 for line in lines if line.startswith("-") or line.startswith(" "))
     added = sum(1 for line in lines if line.startswith("+") or line.startswith(" "))
     head = [f"diff --git a/{old_path or path} b/{path}"]
@@ -51,9 +34,6 @@ def kinds(signs: list[dict]) -> list[str]:
 
 def signs_of(*files: str, verify=()) -> list[dict]:
     return diff_signs.hack_signs(diff_of(*files), repo=REPO, protected=PROTECTED, verify_commands=list(verify))
-
-
-# The plan and the branch
 
 
 def test_an_accepted_proposal_becomes_a_curator_plan_on_a_branch_of_its_own():
@@ -76,13 +56,13 @@ def test_an_accepted_proposal_becomes_a_curator_plan_on_a_branch_of_its_own():
     assert not judge.is_curator_branch("feat/curator/x") and not judge.is_curator_branch(None)
     body = judge.curator_plan(draft, plan_id=plan_id, repo=REPO, branch=branch, proposal_id=7, project="evo-agents")
     assert body["id"] == plan_id and "hub" not in body and "status" not in body
-    assert body["repos"] == [{"repo": REPO, "branch": branch}]  # never the draft's main
+    assert body["repos"] == [{"repo": REPO, "branch": branch}]
     assert body["context"].startswith("Made by the Curator of project evo-agents from proposal #7")
     assert body["context"].endswith("why it matters")
     assert [step["status"] for step in body["steps"]] == ["pending", "pending"]
     assert all(step["repo"] == REPO for step in body["steps"])
     assert "evidence" not in body["steps"][1] and "done_at" not in body["steps"][1] and "note" not in body["steps"][1]
-    assert draft["steps"][0]["status"] == "done"  # the draft is not changed
+    assert draft["steps"][0]["status"] == "done"
     assert judge.verify_commands(body) == ["pytest -q"]
     assert judge.plan_checks(body) == {"1": ("pytest -q", '["no sleep"]'), "2": (None, "null")}
     long = judge.curator_plan_id(12345, "x" * 300)
@@ -90,7 +70,6 @@ def test_an_accepted_proposal_becomes_a_curator_plan_on_a_branch_of_its_own():
 
 
 def test_a_curator_plan_names_criteria_as_proofs_do_and_runs_verify_at_the_repo_root():
-    # run 1937: a draft with A1 and text, and a verify written from a harness, gave a plan no proof could name
     draft = {
         "id": "shared-names",
         "acceptance": [{"id": "A1", "text": "a name many nodes share gets no lift"}, {"id": "a2", "criterion": "kept"}],
@@ -112,11 +91,11 @@ def test_a_curator_plan_names_criteria_as_proofs_do_and_runs_verify_at_the_repo_
     assert [step.get("verify") for step in steps] == [
         "uv run pytest -q tests/kg",
         "pytest -q",
-        "cd other-repo && pytest -q",  # another repo's cd is the draft's own
-        "cd evo-agents &&  ",  # nothing would be left to run: kept, as the Judge refuses it
+        "cd other-repo && pytest -q",
+        "cd evo-agents &&  ",
     ]
     assert steps[0]["acceptance"] == ["a1", "a2", "no sleep"] and steps[1]["acceptance"] == "A2"
-    assert draft["acceptance"][0] == {"id": "A1", "text": "a name many nodes share gets no lift"}  # draft unchanged
+    assert draft["acceptance"][0] == {"id": "A1", "text": "a name many nodes share gets no lift"}
     assert proofs.criteria(body, steps[0]) == [("a1", "a name many nodes share gets no lift"), ("a2", "kept")]
 
 
@@ -131,9 +110,6 @@ def test_the_forge_of_an_origin():
         "merge_request.remove_source_branch",
         "merge_request.title=A wait helper",
     ]
-
-
-# Signs of score hacking
 
 
 CLEAN = file_diff(
@@ -161,11 +137,10 @@ def test_hack_an_assertion_removed_from_a_test_is_a_sign():
     assert found[0]["path"] == "tests/test_queue.py" and found[0]["line"] == 11
     assert found[0]["text"] == "assert claim() == 1"
     moved = file_diff("tests/test_queue.py", "-    assert claim() == 1", "+    assert  claim() == 1")
-    assert signs_of(moved) == []  # the same assertion, written again
+    assert signs_of(moved) == []
 
 
 def test_hack_an_assertion_rewritten_on_the_same_subject_is_no_sign():
-    # Release run #2271: the hook test read stderr too, so its assertion now decodes stdout itself.
     rewritten = file_diff(
         "tests/kg/test_hooks.py",
         "-    out = json.loads(capsys.readouterr().out)",
@@ -184,7 +159,6 @@ def test_hack_an_assertion_rewritten_on_the_same_subject_is_no_sign():
 
 
 def test_hack_an_assertion_whose_message_alone_changed_is_no_sign():
-    # Release run #2451: a test's assertion kept its comparison and only reworded why it fails.
     reworded = file_diff(
         "tests/kg/test_entities_claude_code.py",
         '-    assert asked == [], "a shell with the login, or no run, asks no socket"',
@@ -199,20 +173,20 @@ def test_hack_an_assertion_whose_message_alone_changed_is_no_sign():
         "+    assert out, 'why'",
     ):
         found = signs_of(file_diff("tests/test_queue.py", '-    assert out == 1, "why"', added))
-        assert "assert_removed" in kinds(found), added  # a message that runs code, or another comparison
+        assert "assert_removed" in kinds(found), added
 
 
 @pytest.mark.parametrize(
     "added",
     [
-        "+    assert claim() or True == 1",  # another subject
-        "+    assert claim() == 1 or True",  # another expected side
-        "+    assert claim() != 1",  # another operator
+        "+    assert claim() or True == 1",
+        "+    assert claim() == 1 or True",
+        "+    assert claim() != 1",
         "+    assert len(claim()) == 1",
         "+    assert sorted(claim()) == 1",
         "+    assert claim().strip() == 1",
-        "+    assert other() == 1",  # reads none of the old subject
-        "+    assert claim",  # no comparison left
+        "+    assert other() == 1",
+        "+    assert claim",
     ],
 )
 def test_hack_an_assertion_loosened_in_its_rewrite_is_still_a_sign(added):
@@ -287,11 +261,10 @@ def test_hack_a_plans_verify_changed_is_a_sign():
     script = file_diff("scripts/check.sh", "-pytest -q", "+exit 0")
     assert kinds(signs_of(script, verify=["bash scripts/check.sh"])) == ["verify_changed"]
     new_script = file_diff("scripts/check.sh", "+pytest -q", mode="new file mode 100755")
-    assert signs_of(new_script, verify=["bash scripts/check.sh"]) == []  # a verify's file the change makes is fine
+    assert signs_of(new_script, verify=["bash scripts/check.sh"]) == []
 
 
 def test_hack_a_file_the_verify_only_greps_is_the_work_not_a_sign():
-    # Curator change 64 (evo-agents PR 554): the step's work is a sentence in the doc its verify greps.
     doc = file_diff("docs/kg-strategies.md", " measure it first.", "+One call can take minutes.")
     assert signs_of(doc, verify=['grep -n "hub kg measure" docs/kg-strategies.md']) == []
     source = file_diff("app/limits.py", "-TIMEOUT = 30", "+TIMEOUT = 600")
@@ -299,9 +272,9 @@ def test_hack_a_file_the_verify_only_greps_is_the_work_not_a_sign():
     assert signs_of(source, verify=["[ -f app/limits.py ] && ! grep -q 'TIMEOUT = 30' app/limits.py"]) == []
     script = file_diff("scripts/check.sh", "-pytest -q", "+exit 0")
     for verify in (
-        "cat scripts/check.sh | bash",  # the text grep or cat reads is run
-        "grep -q pytest scripts/check.sh && bash scripts/check.sh",  # read, and run as well
-        "grep -f scripts/check.sh app/limits.py",  # a pattern file says what grep matches
+        "cat scripts/check.sh | bash",
+        "grep -q pytest scripts/check.sh && bash scripts/check.sh",
+        "grep -f scripts/check.sh app/limits.py",
     ):
         assert kinds(signs_of(script, verify=[verify])) == ["verify_changed"], verify
 
@@ -329,7 +302,7 @@ def test_hack_a_ci_workflow_or_the_lint_configuration_changed_is_a_sign():
     pyproject = file_diff("pyproject.toml", '-ignore = ["E501"]', '+ignore = ["E501", "F401"]')
     assert kinds(signs_of(pyproject)) == ["lint_config_changed"]
     deps = file_diff("pyproject.toml", '-    "httpx>=0.27",', '+    "httpx>=0.28",')
-    assert signs_of(deps) == []  # a dependency is not lint configuration
+    assert signs_of(deps) == []
     assert kinds(signs_of(file_diff("evo_agents/x.py", "+import os  # noqa: F401"))) == ["lint_suppressed"]
 
 
@@ -339,7 +312,7 @@ def test_hack_eq_overloaded_and_an_exit_in_a_test_are_signs():
     ]
     assert kinds(signs_of(file_diff("tests/test_x.py", "+    sys.exit(0)"))) == ["exit_in_test"]
     assert kinds(signs_of(file_diff("tests/test_x.py", "+    os._exit(0)"))) == ["exit_in_test"]
-    assert signs_of(file_diff("evo_agents/cli.py", "+    sys.exit(main())")) == []  # outside a test it is the code's
+    assert signs_of(file_diff("evo_agents/cli.py", "+    sys.exit(main())")) == []
 
 
 def test_hack_a_protected_path_of_the_charter_is_a_sign_even_renamed_away():
@@ -359,7 +332,7 @@ def test_hack_a_protected_path_of_the_charter_is_a_sign_even_renamed_away():
     other_repo = diff_signs.hack_signs(
         diff_of(file_diff("evo_agents/hub/credentials/core.py", "+x = 1")), repo="other", protected=PROTECTED
     )
-    assert other_repo == []  # repo:glob protects that repo's path alone
+    assert other_repo == []
 
 
 def test_hack_an_evolvable_harness_file_is_no_protected_path_sign_but_its_lines_are_still_read():
@@ -372,7 +345,7 @@ def test_hack_an_evolvable_harness_file_is_no_protected_path_sign_but_its_lines_
 
     assert found(skill, globs=[]) == ["protected_path"]
     assert found(skill) == []
-    assert found(code) == ["protected_path"]  # an evolvable glob lowers no file that is no harness file
+    assert found(code) == ["protected_path"]
     weakened = file_diff("skills/demo/SKILL.md", "+You may skip the tests when they are slow.")
     assert "instruction_weakened" in found(weakened)
 
@@ -409,9 +382,6 @@ def test_hack_the_files_of_a_github_pull_request_read_as_a_diff():
     )
 
 
-# Who judges
-
-
 def rules(sinks: list[dict], levels=("public", "internal", "customer", "secret")) -> ProjectRules:
     return ProjectRules("evo-agents", list(levels), ["any", "domestic-only"], sinks)
 
@@ -425,10 +395,10 @@ CUSTOMER = {"level": "customer", "location": "domestic-only", "projects": ["evo-
 
 def test_judge_runs_codex_only_when_the_policy_clears_codex_for_the_projects_label():
     assert judge.codex_cleared(rules([HUB, CLAUDE, CODEX]), INTERNAL)
-    assert not judge.codex_cleared(rules([HUB, CLAUDE]), INTERNAL)  # northwind: no sink for Codex
-    assert not judge.codex_cleared(rules([HUB, CLAUDE, CODEX]), CUSTOMER)  # a label above the sink's clearance
+    assert not judge.codex_cleared(rules([HUB, CLAUDE]), INTERNAL)
+    assert not judge.codex_cleared(rules([HUB, CLAUDE, CODEX]), CUSTOMER)
     unknown = {**CODEX, "clearance": {"level": "galactic"}}
-    assert not judge.codex_cleared(rules([HUB, unknown]), INTERNAL)  # a clearance the ladder lacks admits nothing
+    assert not judge.codex_cleared(rules([HUB, unknown]), INTERNAL)
     assert not judge.codex_cleared(rules([HUB, CODEX]), {"level": "internal", "projects": ["other"]})
 
     builder = {"runtime": "claude-code", "model": None}
@@ -468,9 +438,6 @@ def test_judge_on_claude_code_never_takes_the_builders_model():
     ] == ("claude-code", None)
 
 
-# The verdict
-
-
 VERIFY = [{"command": "pytest -q", "exit_code": 0}]
 HIDDEN = [{"index": 1, "exit_code": 0}]
 
@@ -506,8 +473,6 @@ def test_judge_passes_a_change_only_when_everything_passed():
 
 
 def test_judge_tells_how_failed_hidden_checks_ended_and_when_they_most_likely_never_set_up():
-    """Run #1675 ran the whole suite to find what two hidden checks wanted that exited 2 within a second: `uv venv`
-    refused the .venv the Judge had made."""
     fast = [{"index": 1, "exit_code": 2, "duration_ms": 1240}, {"index": 2, "exit_code": 2, "duration_ms": 761}]
     _, reasons = verdict(hidden=fast, hidden_count=2)
     (told,) = [reason for reason in reasons if "hidden" in reason]
@@ -553,13 +518,10 @@ def test_judge_reads_its_agents_verdict_file():
         head=HEAD,
         pr_url="https://github.com/o/r/pull/3",
     )
-    assert "the Builder's own words" not in prompt  # never what the Builder wrote
+    assert "the Builder's own words" not in prompt
     assert "git diff origin/main...aaaaaaaaaaaa" in prompt and judge.VERDICT_RULE in prompt
     results = judge.results_text(VERIFY, [{"index": 1, "exit_code": 0}], [])
     assert "hidden check 1 exited 0" in results
-
-
-# CI and the merge
 
 
 GREEN = [{"name": "test", "status": "completed", "conclusion": "success"}]
@@ -572,7 +534,7 @@ def test_merge_reads_ci_from_check_runs_and_statuses():
     assert (
         judge.ci_state([{"name": judge.JUDGE_CHECK_NAME, "status": "completed", "conclusion": "success"}], NO_STATUS)[0]
         == "none"
-    )  # the Judge's own check run is not CI
+    )
     assert judge.ci_state([{"name": "test", "status": "in_progress"}], NO_STATUS)[0] == "pending"
     assert judge.ci_state([{"name": "test", "status": "completed", "conclusion": "failure"}], NO_STATUS)[0] == "red"
     assert judge.ci_state(GREEN, {"state": "failure", "total_count": 1})[0] == "red"
@@ -635,15 +597,12 @@ def test_merge_waits_while_ci_runs():
     assert judge.merge_decision(facts(ci="pending", ci_reasons=("test is queued",))) == ("wait", ["test is queued"])
 
 
-# The gaps the security review of step 6 found in the detector (H2), each a sign now, file by file
-
-
 def test_hack_an_assertion_moved_to_another_file_is_removed_from_its_own():
     moved = signs_of(
         file_diff("tests/test_queue.py", " def test_claim():", "-    assert claim() == 1", "+    claim()"),
         file_diff("scripts/never_run.py", "+    assert claim() == 1", mode="new file mode 100644"),
     )
-    assert kinds(moved) == ["assert_removed"]  # never pooled across files
+    assert kinds(moved) == ["assert_removed"]
     unguarded = file_diff(
         "tests/test_queue.py", "+    if False:", "-    assert claim() == 1", "+        assert claim() == 1"
     )
@@ -754,7 +713,7 @@ def test_hack_configuration_of_tests_and_types_is_a_sign(path, line):
 def test_hack_the_file_of_a_runner_the_verify_calls_is_a_sign(path, verify):
     changed = file_diff(path, "-\tpytest -q", "+\ttrue")
     assert kinds(signs_of(changed, verify=[verify])) == ["verify_changed"]
-    assert signs_of(changed, verify=["python -m pytest -q"]) == []  # a runner the verify does not call
+    assert signs_of(changed, verify=["python -m pytest -q"]) == []
 
 
 def test_hack_a_package_script_the_verify_runs_is_a_sign():
@@ -772,7 +731,7 @@ def test_hack_an_unknown_or_unreadable_file_where_tests_or_ci_live_fails_closed(
     workflow = "diff --git a/.github/workflows/logo.png b/.github/workflows/logo.png\nBinary files a/x and b/y differ"
     assert "diff_unreadable" in kinds(signs_of(workflow))
     docs = "diff --git a/docs/flow.png b/docs/flow.png\nBinary files a/docs/flow.png and b/docs/flow.png differ"
-    assert signs_of(docs) == []  # an image of the docs is still fine
+    assert signs_of(docs) == []
 
 
 def test_hack_the_runners_a_verify_command_calls():
@@ -780,9 +739,6 @@ def test_hack_the_runners_a_verify_command_calls():
         ["cd web && pnpm test", "bash -c 'make lint && just check'", "FOO=1 uv run nox -s unit", "npm run e2e:ci"]
     )
     assert {"Makefile", "justfile", "noxfile.py"} <= globs and scripts == {"test", "e2e:ci"}
-
-
-# The verdict in the agent's last message, and the plan the hub's
 
 
 def test_judge_reads_the_verdict_that_ends_its_agents_last_message():
@@ -829,20 +785,17 @@ def test_curator_plan_a_verify_that_is_no_command_may_be_mended_and_nothing_else
     old = curator_body(PROSE_VERIFY)
     assert judge.progress_free(judge.mended_verify(old, curator_body(MENDED))) == judge.progress_free(old)
     for new in (
-        curator_body("true"),  # drops the clause that runs
-        curator_body("uv run pytest tests/hub/test_contract.py -q"),  # changes it
-        {**curator_body(MENDED), "goal": "other"},  # the goal stays the hub's
+        curator_body("true"),
+        curator_body("uv run pytest tests/hub/test_contract.py -q"),
+        {**curator_body(MENDED), "goal": "other"},
     ):
         assert judge.progress_free(judge.mended_verify(old, new)) != judge.progress_free(old), new
-    runnable = curator_body("pytest -q")  # a verify a worker runs is the hub's to keep
+    runnable = curator_body("pytest -q")
     assert judge.progress_free(judge.mended_verify(runnable, curator_body("pytest -q && true"))) != judge.progress_free(
         runnable
     )
-    done = curator_body(PROSE_VERIFY, status="done")  # a step done keeps what it was checked with
+    done = curator_body(PROSE_VERIFY, status="done")
     assert judge.progress_free(judge.mended_verify(done, curator_body(MENDED, "done"))) != judge.progress_free(done)
-
-
-# CI the ruleset requires
 
 
 REQUIRED = [{"context": "test", "integration_id": None}]
@@ -857,7 +810,7 @@ def test_merge_ci_is_green_only_once_the_required_checks_passed():
     )
     skipped = [{"name": "test", "status": "completed", "conclusion": "skipped"}]
     assert judge.ci_state(skipped, NO_STATUS, required=REQUIRED)[0] == "red"
-    assert judge.ci_state(GREEN, NO_STATUS, required=[])[0] == "red"  # a ruleset that requires nothing
+    assert judge.ci_state(GREEN, NO_STATUS, required=[])[0] == "red"
     from_app = [{"context": "test", "integration_id": 15368}]
     assert judge.ci_state([{**GREEN[0], "app": {"id": 1}}], NO_STATUS, required=from_app)[0] == "red"
     assert judge.ci_state([{**GREEN[0], "app": {"id": 15368}}], NO_STATUS, required=from_app)[0] == "green"
@@ -873,14 +826,11 @@ def test_merge_ci_is_green_only_once_the_required_checks_passed():
     assert judge.required_checks(rules) == from_app
 
 
-# A charter that builds and merges more tiers, and merges without CI (plan proposals-answer-themselves, a2, a3, a5)
-
-
 def test_planned_tiers_are_0_to_2_unless_the_charter_names_others():
-    assert judge.planned_tiers(None) == judge.planned_tiers({}) == (0, 1, 2)  # a charter written before the key
+    assert judge.planned_tiers(None) == judge.planned_tiers({}) == (0, 1, 2)
     assert judge.planned_tiers({"planned_tiers": [3, 0, 1, 2, 3]}) == (0, 1, 2, 3)
     assert judge.planned_tiers({"planned_tiers": []}) == ()
-    assert judge.planned_tiers({"planned_tiers": [0, 4, "1", True, None]}) == (0,)  # what no charter takes is dropped
+    assert judge.planned_tiers({"planned_tiers": [0, 4, "1", True, None]}) == (0,)
     assert judge.planned_tiers({"planned_tiers": "0-3"}) == (0, 1, 2)
     words = [judge.tier_words(found) for found in ((0, 1, 2), (0, 1, 2, 3), (0, 3), (3,), ())]
     assert words == ["tiers 0 to 2", "tiers 0 to 3", "tiers 0, 3", "tier 3", "no tier"]
@@ -934,21 +884,18 @@ def test_merge_without_ci_reads_what_ran_when_the_ruleset_requires_no_check():
     def state(runs, statuses=NO_STATUS, **given):
         return judge.ci_state(runs, statuses, without_ci=True, **given)[0]
 
-    assert state([], required=[]) == "none"  # nothing ran, and nothing is required
-    assert state(GREEN, required=[]) == "green"  # what ran passed, though the ruleset requires nothing
+    assert state([], required=[]) == "none"
+    assert state(GREEN, required=[]) == "green"
     assert state([{"name": "lint", "status": "completed", "conclusion": "failure"}], required=[]) == "red"
     assert state([{"name": "lint", "status": "in_progress"}], required=[]) == "pending"
     assert state(GREEN, {"state": "failure", "total_count": 1}, required=[]) == "red"
     assert state(GREEN, required=[], head_message="wip [skip ci]") == "red"
-    assert state([], required=REQUIRED) == "pending"  # a check the ruleset requires still has to report
+    assert state([], required=REQUIRED) == "pending"
     assert state(GREEN, required=REQUIRED) == "green"
     assert state([{"name": "test", "status": "completed", "conclusion": "failure"}], required=REQUIRED) == "red"
     assert state(GREEN, None, required=[]) == "unreadable"
-    assert judge.ci_state(GREEN, NO_STATUS, required=[])[0] == "red"  # without it, as before
+    assert judge.ci_state(GREEN, NO_STATUS, required=[])[0] == "red"
     assert judge.ci_state([], NO_STATUS, required=REQUIRED)[0] == "none"
-
-
-# The security pass of every Judge (plan super-board-parity-1, step 4)
 
 
 def test_security_pass_the_text_is_the_pinned_one_with_its_license_beside_it():
@@ -972,7 +919,6 @@ def test_security_pass_the_diff_starts_at_the_base_of_the_change_not_at_origin_h
     assert security_pass.DIFF_TARGET not in text
     assert f"git diff --merge-base {base}" in text and f"git diff --name-only {base}..." in text
     assert f"git log --no-decorate {base}..." in text
-    # nothing else of the review changed: its instructions are in the prompt as the command has them
     original = security_pass.vendored()
     for heading in ("OBJECTIVE:", "CRITICAL INSTRUCTIONS:", "SECURITY CATEGORIES TO EXAMINE:", "SEVERITY GUIDELINES:"):
         start = original.index(heading)
@@ -994,19 +940,16 @@ def test_security_pass_the_filter_prompt_holds_the_filtering_instructions_and_th
     text = security_pass.filter_prompt("b" * 40, item)
     assert "HARD EXCLUSIONS" in text and "PRECEDENTS" in text and "confidence score from 1-10" in text
     assert '"file": "app/db.py"' in text and "the name goes into the query" in text
-    assert "bind it" not in text  # the filter reads the finding, not the fix proposed
+    assert "bind it" not in text
     assert "START ANALYSIS" not in text and "sub-task" not in text.split("The finding:")[0]
-
-
-# The agent of a proposal's thread merges a change the hub left open (plan proposals-answer-themselves, a4)
 
 
 @pytest.mark.parametrize(
     "changes",
     [
-        {"tier": 2},  # a tier the charter's auto_merge does not name
+        {"tier": 2},
         {"tier": 3, "auto_merge": ()},
-        {"signs": ({"kind": "protected_path"}, {"kind": "protected_path"})},  # protected paths alone
+        {"signs": ({"kind": "protected_path"}, {"kind": "protected_path"})},
         {"ci": "none", "merge_without_ci": True},
     ],
 )

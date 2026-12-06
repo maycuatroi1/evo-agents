@@ -1,10 +1,3 @@
-"""What the list of chats and a chat's people show of their faces (``evo_agents.hub.server.chats.service.summaries``,
-``chats.models.views``), as criterion a4 of the plan agent-direct-chats names it: ChatSummary keeps its fields and adds the
-chat's kind, image, the agent of a direct chat, a few members other than the reader and the last message of its main
-line, as one short line without markdown whose text a reader who does not clear its label never gets; a person in a
-chat, on a message and in an event carries their GitHub avatar, none for a login that never signed in; and GET
-/v1/chats takes as many queries for many chats as for one."""
-
 from __future__ import annotations
 
 from functools import partial
@@ -24,7 +17,7 @@ from tests.hub import test_chats as group_chats
 from tests.hub.live import sql
 from tests.hub.test_runs import OTHER, OWNER, PROJECT, STRANGER
 
-client, hub = group_chats.client, group_chats.hub  # fixtures: project evo-agents, owner its admin, the agent @reviewer
+client, hub = group_chats.client, group_chats.hub
 agent, created, sent, page = group_chats.agent, group_chats.created, group_chats.sent, group_chats.page
 NEVER_SIGNED_IN = "lumen-dev"
 
@@ -56,11 +49,8 @@ def latest_id(db, chat_id: int) -> int:
     return sql(db, select(cm.c.id).where(cm.c.chat_id == chat_id).order_by(cm.c.seq.desc()).limit(1))[0][0]
 
 
-# The list
-
-
 def test_the_chat_summary_shows_the_faces_the_agent_and_the_last_message_of_each_chat(client, hub, hub_db):
-    group = created(client, hub["owner"], people=[OTHER], agents=["reviewer"])  # added: owner, reviewer, other
+    group = created(client, hub["owner"], people=[OTHER], agents=["reviewer"])
     color = group["agents"][0]["color"]
     root = sent(client, hub["owner"], group["id"], "## Plan\n**Ship** it, see [the plan](https://northwind.test/p)")
     sent(client, hub["other"], group["id"], "a reply in its thread", reply_to=root["id"])
@@ -79,7 +69,7 @@ def test_the_chat_summary_shows_the_faces_the_agent_and_the_last_message_of_each
     assert shown["direct_agent"] is None
     assert shown["faces"] == [reviewer_face(color), person_face(hub_db, OTHER)]
     last = shown["last_message"]
-    assert (last["id"], last["thread_root_id"], last["hidden"]) == (root["id"], None, False)  # the main line's
+    assert (last["id"], last["thread_root_id"], last["hidden"]) == (root["id"], None, False)
     assert last["preview"] == "Plan Ship it, see the plan"
     assert last["author"] == person_face(hub_db, OWNER) and last["created_at"] == root["created_at"]
     assert listed(client, hub["other"])[group["id"]]["faces"] == [person_face(hub_db, OWNER), reviewer_face(color)]
@@ -90,7 +80,6 @@ def test_the_chat_summary_shows_the_faces_the_agent_and_the_last_message_of_each
         reviewer_face(color),
         [reviewer_face(color)],
     )
-    # a direct chat's main line holds its threads: the answer under the message is its last message
     assert face["last_message"]["id"] == latest_id(hub_db, direct["id"])
     assert (mine[quiet["id"]]["faces"], mine[quiet["id"]]["last_message"]) == ([], None)
 
@@ -111,7 +100,7 @@ def test_a_chat_last_message_the_reader_does_not_clear_keeps_its_text_hidden(cli
 
 def test_the_chat_summary_takes_as_many_queries_for_six_chats_as_for_one(client, hub, hub_db):
     from evo_agents.hub.server.chats.service.summaries import (
-        chat_summaries,  # after the app: its imports go round otherwise
+        chat_summaries,
     )
 
     user = group_chats.principal(hub_db, OWNER)
@@ -122,7 +111,7 @@ def test_the_chat_summary_takes_as_many_queries_for_six_chats_as_for_one(client,
                 seen = []
 
                 def count(connection, cursor, statement, parameters, context, executemany):
-                    if connection is conn.sync_connection:  # the hub's own tasks use other connections
+                    if connection is conn.sync_connection:
                         seen.append(statement)
 
                 event.listen(engine.sync_engine, "before_cursor_execute", count)
@@ -146,9 +135,6 @@ def test_the_chat_summary_takes_as_many_queries_for_six_chats_as_for_one(client,
     client.put("/v1/chats/direct/auditor", headers=hub["owner"])
     six_chats, many = counted()
     assert len(six_chats) == 7 and many == few
-
-
-# People's GitHub avatars
 
 
 def test_people_carry_their_github_avatar_and_a_login_never_signed_in_has_none(client, hub, hub_db):
@@ -180,9 +166,6 @@ def test_people_carry_their_github_avatar_and_a_login_never_signed_in_has_none(c
         (OTHER, other),
         (NEVER_SIGNED_IN, None),
     ]
-
-
-# The preview
 
 
 @pytest.mark.parametrize(

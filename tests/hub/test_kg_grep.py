@@ -1,13 +1,3 @@
-"""POST /v1/kg/{project}/grep-links (``evo_agents.hub.server.kg.routes.grep``): what the hub's graph links to the lines a grep
-matched, the note of ``evo-agents kg hook post-search``.
-
-The demo project of ``tests.kg.projects`` is built in memory (``tests.kg.built``), its app repo labelled customer, and
-its rows are the hub's latest successful build. Checked: a member cleared for customer through the agents' sink gets
-the line the hook test expects (``tests.kg.test_hooks.SEARCH``); a member whose grant stops at internal, a sink that
-clears internal only and a sink the project does not declare get nothing; a non-member is told no such project; a hit naming a
-file the request lacks is refused; a project with no graph yet is 409; and a KG run's token reaches the route.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -61,7 +51,6 @@ BODY = {
 
 
 def install(db, project) -> None:
-    """The project's build in memory as the hub's latest successful build of demo, in its graph tables."""
     report = sync_build(project)
     projects = tables.projects
     found = select(
@@ -91,7 +80,7 @@ def install(db, project) -> None:
 @pytest.fixture
 def hub(hub_db, tmp_path, monkeypatch):
     home = tmp_path / "kg-home"
-    monkeypatch.setenv("EVO_KG_HOME", str(home))  # never this machine's kg home
+    monkeypatch.setenv("EVO_KG_HOME", str(home))
     project = make_project(tmp_path, home, app_level="customer")
     write(tmp_path / "demo-app" / "tests/test_search.py", TESTS)
     commit(tmp_path / "demo-app")
@@ -132,15 +121,15 @@ def links(hub, login: str, project: str = PROJECT, status: int = 200, **changes)
 
 def test_grep_links_answers_the_note_within_the_readers_clearance(hub):
     assert links(hub, "alice") == {"lines": [SEARCH]}
-    assert links(hub, "carol") == {"lines": []}  # the app repo is customer, carol's grant stops at internal
-    assert links(hub, "alice", sink="narrow") == {"lines": []}  # a sink that clears internal only
+    assert links(hub, "carol") == {"lines": []}
+    assert links(hub, "alice", sink="narrow") == {"lines": []}
     assert links(hub, "alice", sink="undeclared") == {"lines": []}
     assert links(hub, "alice", files=[{"repo": "app", "path": "app/missing.py"}]) == {"lines": []}
 
 
 def test_grep_links_refuses_what_it_cannot_answer(hub):
-    links(hub, "eve", status=404)  # no grant: the project is not one eve can see
-    links(hub, "alice", project=EMPTY, status=409)  # no graph yet
+    links(hub, "eve", status=404)
+    links(hub, "alice", project=EMPTY, status=409)
     links(hub, "alice", status=422, hits=[{"file": 1, "line": 5, "text": "def search(query):"}])
     links(hub, "alice", status=422, files=[{"repo": "app", "path": f"f{n}.py"} for n in range(101)])
 

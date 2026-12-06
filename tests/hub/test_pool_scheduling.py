@@ -1,18 +1,3 @@
-"""Where a run goes, step 2 of the worker-pools plan (criteria a2 and a3, and a9 for what stays as it was), in the
-pools of the agents (plan agent-dedicated-pools): ``evo_agents.hub.server.workers.repository.placement`` and the claim, the rerun
-candidates and the worker views that read it.
-
-a2: a node of a pool is ready only while its newest doctor report is at most 48 hours old and has no high finding its
-pool does not accept; a node that is not takes no run, and says why as ready and ready_reason in GET /v1/workers/{id}
-and in its pool's nodes; a worker of no pool is never gated, and takes no run of an agent.
-a3: a run of an agent asks pool=agent-<handle> and tolerates its pool's taints (``agent_placement.stamped``), and a
-node of that pool takes it whatever its own labels and taints; a dispatch picks no labels or taints
-(``tests.hub.test_agent_pool_placement``). A run of no agent (one from before agents) still goes by labels and taints:
-its labels must all be labels of the worker that claims it, its own, its pool's or the ones the hub gives it (os=,
-arch=, runtime=<name>); a worker with taints takes only such runs that tolerate each, or one pinned to it.
-a9: a run of no agent with no selector, on a worker with no taint, is claimed as before.
-"""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -41,7 +26,7 @@ from tests.hub.test_runs import (  # noqa: F401  (fixtures)
 )
 
 POOLS = "/v1/worker-pools"
-HOME = f"agent-{PROJECT}"  # the pool of the project's default agent, where a run that names no agent goes
+HOME = f"agent-{PROJECT}"
 HIGH = {"code": "other-admin", "severity": "high", "detail": "carol administers this machine (group sudo)."}
 MEDIUM = {"code": "machine-token-on-worker", "severity": "medium", "detail": "~/.evo/hub/token is a machine token."}
 
@@ -53,14 +38,12 @@ def pool(client, headers, name: str = "ci", **settings) -> dict:
 
 
 def home(client, hub) -> dict:
-    """The pool of the project's default agent, as a hub admin reads it."""
     response = client.get(f"{POOLS}/{HOME}", headers=hub["admin"])
     assert response.status_code == 200, response.text
     return response.json()
 
 
 def node(client, headers, db, name: str, of_pool: dict) -> dict:
-    """A worker of ``headers``' member, made a node of ``of_pool`` with no doctor report yet."""
     worker = add_worker(client, headers, name, pool=None)
     sql(db, update(tables.workers).where(tables.workers.c.id == worker["id"]).values(pool_id=of_pool["id"]))
     return worker
@@ -105,7 +88,7 @@ def test_a_pool_node_without_a_doctor_report_is_not_ready_and_claims_nothing(cli
     listed = pool_node(client, hub["admin"], HOME, lab)
     assert (listed["ready"], listed["ready_reason"]) == (False, view["ready_reason"])
     assert claim(client, lab) is None
-    doctor(client, lab, MEDIUM)  # a medium finding does not gate it
+    doctor(client, lab, MEDIUM)
     assert (shown(client, hub["owner"], lab)["ready"], shown(client, hub["owner"], lab)["ready_reason"]) == (True, None)
     assert pool_node(client, hub["admin"], HOME, lab)["ready"] is True
     assert claim(client, lab)["id"] == run["id"]
@@ -135,7 +118,7 @@ def test_a_pool_node_with_a_high_finding_is_ready_only_when_its_pool_accepts_the
     assert pool_node(client, hub["admin"], HOME, strict)["ready"] is False
     (pinned,) = dispatched(client, hub["owner"], [2])
     set_run(hub_db, pinned["id"], pinned_worker_id=strict["id"])
-    assert claim(client, strict) is None  # a run pinned to it waits for it to be ready too
+    assert claim(client, strict) is None
     assert run_view(client, hub["owner"], pinned["id"])["state"] == "queued"
     accepted = client.patch(f"{POOLS}/{HOME}", json={"accepted_findings": ["other-admin"]}, headers=hub["admin"])
     assert accepted.status_code == 200, accepted.text
@@ -153,8 +136,6 @@ def test_a_worker_of_no_pool_is_always_ready_without_a_doctor_report_and_takes_n
 
 
 def agentless(db, run_id: int, **placement) -> None:
-    """Run ``run_id`` made a run of no agent, as one dispatched before agents, placed by ``placement`` (its selector,
-    tolerations or pin; none by default)."""
     set_run(db, run_id, profile_id=None, profile_version=None, **{"selector": [], "tolerations": [], **placement})
 
 
@@ -177,14 +158,11 @@ def test_a_selector_run_goes_only_to_a_worker_with_every_label(client, hub, hub_
     agentless(hub_db, linux["id"], selector=["os=linux"])
     assert claim(client, plain) is None
     assert claim(client, gpu)["id"] == run["id"]
-    # an auto label it lacks keeps it from any worker
     assert claim(client, plain) is None
     assert run_view(client, hub["owner"], linux["id"])["state"] == "queued"
 
 
 def test_a_tainted_worker_takes_only_runs_that_tolerate_its_taints_or_are_pinned_to_it(client, hub, hub_db):
-    """A run of no agent; a node of an agent's pool takes the runs of its agent whatever its own taints (the claim's
-    placement gate passes a run of the node's own agent: ``claim_rules._gates``)."""
     box = add_worker(client, hub["owner"], "box", slots=2, pool=None)
     answer = tainted(client, hub["owner"], box, "Dedicated", "dedicated")
     assert answer["taints"] == ["dedicated"]
@@ -198,7 +176,7 @@ def test_a_tainted_worker_takes_only_runs_that_tolerate_its_taints_or_are_pinned
     set_run(hub_db, loose["id"], pinned_worker_id=box["id"])
     assert claim(client, box)["id"] == loose["id"], "pinned to it, a run goes there whatever its taints"
 
-    node = add_worker(client, hub["owner"], "node")  # a ready node of the pool of the project's default agent
+    node = add_worker(client, hub["owner"], "node")
     tainted(client, hub["owner"], node, "dedicated")
     (theirs,) = dispatched(client, hub["owner"], [2])
     assert claim(client, node)["id"] == theirs["id"], "its own taints keep no run of its agent from it"
@@ -207,7 +185,7 @@ def test_a_tainted_worker_takes_only_runs_that_tolerate_its_taints_or_are_pinned
 def test_a_pools_taints_apply_to_its_nodes(client, hub, hub_db):
     patched = client.patch(f"{POOLS}/{HOME}", json={"taints": ["ci-only"]}, headers=hub["admin"])
     assert patched.status_code == 200, patched.text
-    lab = add_worker(client, hub["owner"], "lab")  # a ready node of the pool
+    lab = add_worker(client, hub["owner"], "lab")
     assert shown(client, hub["owner"], lab)["taints"] == ["ci-only"]
     (run,) = dispatched(client, hub["owner"], [2])
     assert run_view(client, hub["owner"], run["id"])["tolerations"] == ["ci-only"], "a run of its agent tolerates them"
@@ -215,7 +193,7 @@ def test_a_pools_taints_apply_to_its_nodes(client, hub, hub_db):
 
 
 def test_the_rerun_candidates_count_the_selector_and_taints_as_the_claim_does(client, hub, hub_db):
-    old = add_worker(client, hub["owner"], "old")  # a ready node of the pool of the project's default agent
+    old = add_worker(client, hub["owner"], "old")
     box = add_worker(client, hub["owner"], "box", pool=None)
     tainted(client, hub["owner"], box, "dedicated")
     (run,) = dispatched(client, hub["owner"], [2])

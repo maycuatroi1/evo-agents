@@ -1,7 +1,3 @@
-"""Blob stores other than R2: the provider presets of the configuration (region, addressing style, deletes one key at a
-time), and ``evo-agents hub storage``, which checks a store and copies every blob of one store to another, checked
-against its SHA-256 and resumable. A fake S3 (moto, ``tests.hub.s3``); no Postgres."""
-
 import hashlib
 import json
 import os
@@ -40,7 +36,6 @@ def settings(s3, **env) -> dict:
 
 
 def other_bucket(s3, name: str) -> dict[str, str]:
-    """The environment of a second bucket on the same fake S3, created empty."""
     s3.client().create_bucket(Bucket=name)
     return {**s3.env(), "EVO_HUB_S3_BUCKET": name}
 
@@ -115,7 +110,6 @@ def test_a_provider_setting_without_the_store_is_a_config_error(variable):
 def test_every_provider_loads_and_its_store_signs_for_its_region(s3):
     for name, provider in S3_PROVIDERS.items():
         env = {S3_PROVIDER: name} if provider.region else {S3_PROVIDER: name, S3_REGION: "ap-southeast-1"}
-        # A host name: botocore keeps the path style for an IP address. Presigning calls nothing.
         store = BlobStore.from_settings(settings(s3, EVO_HUB_S3_ENDPOINT="https://s3.example.org", **env))
         try:
             url = urlsplit(store.presign_get(sha(name.encode())))
@@ -147,7 +141,7 @@ def test_a_store_without_delete_objects_deletes_one_key_a_call(s3):
 
 
 def test_the_listing_yields_every_blob_and_leaves_other_names_out(s3):
-    data = [os.urandom(n + 1) for n in range(1500)]  # two pages of the listing
+    data = [os.urandom(n + 1) for n in range(1500)]
     for blob in data:
         s3.put(blob_key(sha(blob)), blob)
     s3.put("blobs/sha256/not-a-hash", b"x")
@@ -189,7 +183,6 @@ def test_check_puts_copies_reads_lists_and_deletes_one_object_and_leaves_nothing
 
 
 def test_check_stops_at_a_missing_bucket_unless_it_may_create_it(s3):
-    # minio: moto takes a bucket without a location only for us-east-1, as AWS does.
     store = BlobStore.from_settings(settings(s3, EVO_HUB_S3_BUCKET="evo-hub-missing", **{S3_PROVIDER: "minio"}))
     try:
         steps = check(store)
@@ -224,11 +217,11 @@ def test_migrate_copies_each_blob_once_checked_against_its_hash_and_reports_a_da
 
         s3.client().put_object(Bucket=target.bucket, Key=blob_key(sha(data[5])), Body=b"\0" * len(data[5]))
         unverified = migrate(source, target, scratch=tmp_path)
-        assert unverified.copied == 0  # same size: taken as present without --verify
+        assert unverified.copied == 0
         verified = migrate(source, target, scratch=tmp_path, verify=True)
         assert (verified.copied, verified.present) == (1, 39)
         assert s3.client().get_object(Bucket=target.bucket, Key=blob_key(sha(data[5])))["Body"].read() == data[5]
-        assert list(tmp_path.iterdir()) == []  # every temporary file is gone
+        assert list(tmp_path.iterdir()) == []
 
         with pytest.raises(ValueError, match="the same bucket"):
             migrate(source, store_from_env(s3.env()))

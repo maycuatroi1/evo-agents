@@ -1,12 +1,9 @@
-"""The Pareto operators, the merge, the light tasks and the baseline cache key of ``evo_agents.hub.curator.evolve``."""
-
 import random
 
 import pytest
 
 from evo_agents.hub.curator import evolve
 
-# Three candidates on three tasks: s0 the seed, a specialist of t3 alone, b best in total.
 SCORES = {
     "s0": {"t1": 1, "t2": 0, "t3": 0},
     "a": {"t1": 0, "t2": 0, "t3": 1},
@@ -19,9 +16,9 @@ def test_pruning_keeps_every_tasks_ceiling_and_the_unique_specialist():
     survivors = evolve.prune_all(SCORES)
     top = evolve.ceiling(SCORES)
     assert evolve.ceiling({cand: SCORES[cand] for cand in survivors}) == top
-    assert "a" in survivors  # alone at the ceiling of t3, though its total is the lowest
-    assert "s0" not in survivors  # every task it tops, b tops too
-    assert len({"b", "c"} & set(survivors)) == 1  # of two equal candidates, one is enough
+    assert "a" in survivors
+    assert "s0" not in survivors
+    assert len({"b", "c"} & set(survivors)) == 1
 
 
 def test_of_two_equal_candidates_the_cheaper_one_survives():
@@ -57,7 +54,7 @@ def test_a_merge_takes_what_each_side_changed_and_leaves_conflicts_to_the_agent(
     parents = {"b": ["s0"], "c": ["b"], "d": ["s0"]}
     assert evolve.lca(parents, "c", "d") == "s0" and evolve.lca(parents, "c", "b") == "b"
     assert evolve.lca({}, "x", "y") is None
-    big = "x" * 300_000  # no length is capped
+    big = "x" * 300_000
     ancestor = {"skills/a/SKILL.md": "base", "AGENTS.md": "agents", "CLAUDE.md": "claude"}
     ours = {**ancestor, "skills/a/SKILL.md": big, "CLAUDE.md": "ours"}
     theirs = {**ancestor, "AGENTS.md": "new agents", "CLAUDE.md": "theirs", "skills/a/ref.md": "added"}

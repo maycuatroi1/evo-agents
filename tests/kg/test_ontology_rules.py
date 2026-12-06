@@ -1,6 +1,3 @@
-"""The rules an ontology states (``evo_agents.kg.ontology_rules``): what the schema accepts of them, and the check
-of a snapshot that finds wrong endpoints, too many targets or sources, cycles, duplicate keys and missing props."""
-
 import json
 import re
 from pathlib import Path
@@ -17,12 +14,12 @@ ONTOLOGY = {
     "node_kinds": [
         "Concept",
         {"name": "Service", "keys": ["slug", ["repo", "path"]], "required_props": ["owner"]},
-        {"name": "File", "required_props": ["path"]},  # a hub kind refined by rules only
+        {"name": "File", "required_props": ["path"]},
     ],
     "relations": [
         {"name": "owns", "domain": ["Service"], "range": ["File"], "cardinality": "one_to_many"},
         {"name": "runs_on", "domain": ["Service"], "cardinality": "many_to_one"},
-        {"name": "depends_on", "acyclic": True},  # a hub relation refined by rules only
+        {"name": "depends_on", "acyclic": True},
         "relates_to",
     ],
 }
@@ -96,27 +93,27 @@ def test_rules_of_reads_only_what_states_a_rule():
 def test_check_finds_each_kind_of_violation():
     nodes = [
         node("svc:a", "Service", slug="a", owner="ops"),
-        node("svc:b", "Service", slug="a", owner="ops"),  # the slug of svc:a
-        node("svc:c", "Service", repo="r", path="p"),  # no owner
-        node("svc:d", "Service", repo="r", path="p", owner="ops"),  # the repo and path of svc:c
+        node("svc:b", "Service", slug="a", owner="ops"),
+        node("svc:c", "Service", repo="r", path="p"),
+        node("svc:d", "Service", repo="r", path="p", owner="ops"),
         node("file:x", "File", path="x"),
-        node("file:y", "File"),  # no path
+        node("file:y", "File"),
         node("concept:z", "Concept"),
         node("host:1", "Concept"),
         node("host:2", "Concept"),
     ]
     edges = [
         edge("svc:a", "owns", "file:x"),
-        edge("svc:b", "owns", "file:x"),  # file:x has two owners: one_to_many
-        edge("concept:z", "owns", "file:y"),  # a Concept owns nothing: wrong source
+        edge("svc:b", "owns", "file:x"),
+        edge("concept:z", "owns", "file:y"),
         edge("svc:a", "runs_on", "host:1"),
-        edge("svc:a", "runs_on", "host:2"),  # two hosts: many_to_one
+        edge("svc:a", "runs_on", "host:2"),
         edge("svc:b", "runs_on", "host:1"),
         edge("svc:a", "depends_on", "svc:b"),
         edge("svc:b", "depends_on", "svc:c"),
-        edge("svc:c", "depends_on", "svc:a"),  # a cycle of three
-        edge("svc:d", "depends_on", "svc:d"),  # a loop
-        edge("svc:d", "relates_to", "svc:d"),  # no rule
+        edge("svc:c", "depends_on", "svc:a"),
+        edge("svc:d", "depends_on", "svc:d"),
+        edge("svc:d", "relates_to", "svc:d"),
     ]
     found = check(snapshot(nodes, edges), rules_of(ONTOLOGY))
     by_rule = {}

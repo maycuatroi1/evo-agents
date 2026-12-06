@@ -1,21 +1,3 @@
-"""A release cycle after its tag: the hub follows the CI of the tag's workflow, fixes a red tag forward and stops with a
-triage thread and a decision (``evo_agents.hub.releases.ci``, ``evo_agents.hub.server.releases.service.watch``,
-``evo_agents.hub.server.releases.service.cycles``, ``evo_agents.hub.server.releases.service.answer``).
-
-The checks step 3 of the daily-release plan names. a3: release.yml of the tag passes with every job, publish included,
-and the cycle is published, its owner told on the web and Telegram with the version, the workflow run and the page on
-PyPI; no run of the workflow 30 minutes after the tag, or one going over 3 hours, stops the cycle. a4: a red tag's
-failed jobs and the end of their logs give the failed test ids (pytest's FAILED and ERROR lines, Playwright's failed
-tests, else the job and its failed step) and a fix run in mode fix with them; a failure of the infrastructure alone
-runs the failed jobs again once instead; the fix lands as the next patch, the red tag staying; a fix with signs of
-test hacking is never merged and stops the cycle. a5: the cycle stops on its cap, on one test red at two tags in a
-row, on a timeout, on a failed run or on hacking, with a thread in the project's triage chat and a decision of three
-options for its owner, and goes on with nothing until the answer. a6: a red newest tag opens, at the daily check, a
-cycle that starts with its fix, even with no packaging change; a tag a person pushes while a cycle is open becomes a
-tag it follows. GitHub is the fake of ``tests.hub.fake_github``, with GitHub Actions; the workers' App holds actions
-write there unless a test says otherwise.
-"""
-
 from __future__ import annotations
 
 import json
@@ -92,7 +74,6 @@ E2E = "[chromium] e2e/releases.spec.ts › Releases › shows the cycle"
 
 
 def logged(*lines: str) -> str:
-    """A job's log as GitHub writes it: each line after its time."""
     return "\n".join(f"2026-10-21T23:{n % 60:02d}:00.1234567Z {line}" for n, line in enumerate(lines))
 
 
@@ -144,13 +125,11 @@ def red_jobs(log: str = PYTEST_LOG, job: str = "ci / test-windows (3.12)") -> li
 
 @pytest.fixture
 def world(hub_db, tmp_path, github, app_key):  # noqa: F811
-    """test_release_runs' world, the workers' App holding actions write on evo-agents."""
     yield from _world(hub_db, tmp_path, github, app_key, ACTIONS)
 
 
 @pytest.fixture
 def blind(hub_db, tmp_path, github, app_key):  # noqa: F811
-    """The same world, the App's installation granting no actions."""
     yield from _world(hub_db, tmp_path, github, app_key, NO_ACTIONS)
 
 
@@ -159,7 +138,7 @@ def _world(hub_db, tmp_path, github, app_key, permissions):  # noqa: F811
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         headers = credential_members(client, github)
         grant(client, headers, OWNER, "admin")
-        claimable(client)  # the release and fix runs are the default agent's: claimed while its account pool has one
+        claimable(client)
         install(github, REPO, permissions=permissions)
         repo_at(github, HEAD)
         at_head(github)
@@ -180,7 +159,6 @@ def settle(world) -> dict:
 
 
 def tagged(world) -> tuple[int, str]:
-    """The cut run landed: v0.25.0 on its merge commit, which main's tip names 0.25.0; (run id, merge commit)."""
     run_id = cut(world)
     assert land(world) == {"tagged": 1}
     merge = tag_of(world.github, "v0.25.0")[0]
@@ -222,8 +200,6 @@ def claimed(world, mode: str = "fix") -> dict:
 
 
 def fixed(world, run_id: int, version: str = "0.25.1", *, head: str = FIXED, files: list | None = None) -> dict:
-    """The fix run pushed release/<version> at ``head`` (a pull request of it listing ``files``) and ended done; the
-    landing pass."""
     if files is not None:
         world.github.push(MINE, REPO, release_runs.branch_of(version), head, files=files)
     answer = pushed(world, run_id, version, head=head, decision=f"Decision: {version}, the next patch of the red tag.")
@@ -233,7 +209,6 @@ def fixed(world, run_id: int, version: str = "0.25.1", *, head: str = FIXED, fil
 
 
 def red_tag_fixing(world) -> tuple[str, int]:
-    """v0.25.0 tagged, its CI red with TEST_A and TEST_B, and its fix run queued and claimed; (merge, fix run id)."""
     _, merge = tagged(world)
     ci(world, "v0.25.0", merge, "failure", red_jobs())
     assert watch(world) == {"fix": 1}
@@ -264,8 +239,6 @@ def overdue_tag(world) -> None:
 
 
 def stopped_on_timeout(world) -> dict:
-    """v0.25.0 tagged and no run of its workflow for 31 minutes, three times: the hub followed it again twice, then
-    the cycle stopped; the cycle's row."""
     tagged(world)
     for _ in range(release_ci.AUTO_RETRIES):
         overdue_tag(world)
@@ -278,9 +251,6 @@ def stopped_on_timeout(world) -> dict:
 def retries(db) -> dict:
     c = tables.release_cycles
     return sql(db, select(c.c.retries).order_by(c.c.id.desc()).limit(1))[0][0]
-
-
-# The model
 
 
 def test_the_failed_test_ids_of_a_fix_come_from_pytest_and_playwright_else_the_job_and_its_step():
@@ -363,7 +333,7 @@ def test_the_hacking_signs_of_a_fix_spare_importorskip_and_a_platform_skip_with_
     assert signs(patch("tests/test_x.py", '+@pytest.mark.skipif(sys.platform == "win32")', " def test_m():")) == [
         "skip_added"
     ], "a platform skip without its reason"
-    moved = (  # release/0.70.5 (#746): one more run kind, its comment moved to a line of its own
+    moved = (
         '-    assert runs.RUN_KINDS[-4] == releases.RELEASE_KIND == "release"  # question (0100), browser (0118)',
         "+    # question (0100), browser (0118), command (0244) and evolve (0257) after it",
         '+    assert runs.RUN_KINDS[-5] == releases.RELEASE_KIND == "release"',
@@ -375,9 +345,6 @@ def test_the_hacking_signs_of_a_fix_spare_importorskip_and_a_platform_skip_with_
     assert signs(patch("tests/test_x.py", *quoted)) == ["assert_removed"], "a # inside quotes is no comment"
     assert signs(patch("evo_agents/x.py", "-    return a", "+    return b")) == [], "code is no test"
     assert signs(patch(".github/workflows/ci.yml", "-  timeout: 10", "+  timeout: 20")) == []
-
-
-# a3: published, or a timeout
 
 
 def test_a_tag_whose_workflow_passes_with_publish_is_published_and_its_owner_told_on_the_web_and_telegram(world):
@@ -457,15 +424,12 @@ def test_no_run_of_the_workflow_30_minutes_after_the_tag_is_followed_again_twice
 def test_a_workflow_running_over_three_hours_is_a_timeout_stop(world):
     _, merge = tagged(world)
     t = tables.release_tags
-    sql(world.db, update(t).values(watched_since=func.now() - timedelta(hours=3, minutes=10)))  # tagged then
+    sql(world.db, update(t).values(watched_since=func.now() - timedelta(hours=3, minutes=10)))
     started = (datetime.now(UTC) - timedelta(hours=3, minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
     ci(world, "v0.25.0", merge, None, [], started_at=started, status="in_progress")
     assert watch(world) == {"stopped": 1}
     found = cycle(world.db)
     assert found["stop_cause"] == "timeout" and "is still going 3 hours after it started" in found["stop_reason"]
-
-
-# a4: a fix, an infra failure run again, signs of hacking
 
 
 def test_a_red_tag_queues_a_fix_run_with_its_failed_tests_and_the_end_of_their_logs(world):
@@ -573,7 +537,7 @@ def test_a_fix_with_signs_of_test_hacking_is_not_merged_and_stops_the_cycle(worl
 
 def test_a_fix_that_rewrites_or_removes_an_assertion_lands_flagged_for_its_owner(world):
     _, fix_id = red_tag_fixing(world)
-    files = [  # release/0.73.4 (#794): an assertion brought up to the prompt the default branch writes now
+    files = [
         patch(
             "tests/hub/test_author_model.py",
             " def test_the_author_prompt_names_its_revision():",
@@ -602,16 +566,12 @@ HACKING = [
 
 
 def refused_fix(world) -> int:
-    """A fix of v0.25.0 whose change shows a sign of test hacking: refused, its pull request open on release/0.25.1
-    and its cycle stopped; the fix run's id."""
     _, fix_id = red_tag_fixing(world)
     assert fixed(world, fix_id, files=HACKING) == {"refused": 1}
     return fix_id
 
 
 def continued(world) -> None:
-    """The owner answers ``continue`` to the stopped cycle: open again, and no run queued while release/0.25.1 of the
-    refused run is on origin (the next run would push that same branch)."""
     rows = release_rows(world.db)
     assert answer(world, cycle(world.db)["decision_id"], "continue").status_code == 200
     assert cycle(world.db)["state"] == "open"
@@ -619,7 +579,6 @@ def continued(world) -> None:
 
 
 def second_fix(world) -> int:
-    """The second fix run of the same red tag, which the settling pass queued: claimed and running; its id."""
     second = claimed(world)
     assert second["release"]["red_tag"] == "v0.25.0"
     return second["id"]
@@ -664,7 +623,7 @@ def test_a_release_branch_that_moved_since_the_refusal_is_left_as_it_is_and_stop
 def test_a_person_who_merges_the_refused_pull_request_as_they_answer_continue_gets_it_tagged_and_no_run(world):
     fix_id = refused_fix(world)
     world.github.merge_by_hand(MINE, REPO, "release/0.25.1", "a-member", "9" * 40)
-    continued(world)  # cycle #41, run #12580: the run queued here pushed release/0.73.4 again, push_conflict
+    continued(world)
     assert settle(world) == {"adopted": 1}
     assert tag_of(world.github, "v0.25.1")[0] == "9" * 40
     assert landed_row(world.db, fix_id)["tagged"] == "v0.25.1"
@@ -727,9 +686,6 @@ def test_a_fix_that_adds_importorskip_and_a_platform_skip_with_its_reason_is_no_
     assert fixed(world, fix_id, files=files) == {"tagged": 1}
 
 
-# a5: stops, the thread and the decision
-
-
 def test_the_same_test_red_at_two_tags_in_a_row_stops_the_cycle(world):
     _, fix_id = red_tag_fixing(world)
     assert fixed(world, fix_id) == {"tagged": 1}
@@ -789,7 +745,6 @@ def test_a_stop_opens_a_thread_in_the_triage_chat_and_asks_the_owner_a_decision_
     assert (run_id, category, state) == (spec["id"], "release", "open")
     assert [item["key"] for item in options] == ["continue", "close", "pause"]
     assert options[0]["label"] == "Go on" and "cap" not in question and "the bump script failed" in question
-    # the hub recommends closing it, which spends nothing and keeps the schedule, and says so
     assert [item["key"] for item in options if item.get("recommended")] == ["close"]
     reason = sql(world.db, select(d.c.recommended_reason).where(d.c.id == found["decision_id"]))[0][0]
     assert reason.startswith("Closing spends nothing more and keeps the schedule")
@@ -800,7 +755,7 @@ def test_a_stop_opens_a_thread_in_the_triage_chat_and_asks_the_owner_a_decision_
     assert sql(world.db, select(tc.c.chat_id).where(tc.c.plan_id.is_(None))) == [(found["triage_chat_id"],)]
     [body] = thread_messages(world, found["triage_chat_id"])
     for said in ("stopped (run_failed)", "the bump script failed", "Cost so far: $0.00.", "@"):
-        assert (said in body) is (said != "@"), said  # facts, and no agent mentioned: the owner decides
+        assert (said in body) is (said != "@"), said
     assert f"decision #{decision_id}" in body and f"/inbox?decision={decision_id}" in body
     r = tables.runs
     assert sql(world.db, select(func.count()).select_from(r).where(r.c.kind == "chat")) == [(0,)]
@@ -821,7 +776,7 @@ def test_a_stopped_cycle_does_not_go_on_until_its_decision_and_keeps_the_check_b
 
 def test_a_stopped_cycle_a_newer_tag_supersedes_closes_and_cancels_its_decision(world):
     found = stopped_on_timeout(world)
-    world.github.tag(MINE, REPO, "v0.25.1", HEAD)  # released by hand, outside the cycle, on nightly
+    world.github.tag(MINE, REPO, "v0.25.1", HEAD)
     state = world.app.state
     assert world.client.portal.call(partial(release_pass, state.engine, state.github_app, now=NEXT)) == {
         "unchanged": 1
@@ -843,7 +798,7 @@ def test_a_stopped_cycle_a_newer_tag_supersedes_closes_and_cancels_its_decision(
 
 def test_a_stopped_cycle_with_a_run_active_or_no_newer_tag_stays_busy(world):
     found = stopped_on_timeout(world)
-    world.github.tag(MINE, REPO, "v0.24.5", HEAD)  # newer than its base, older than the v0.25.0 it made
+    world.github.tag(MINE, REPO, "v0.24.5", HEAD)
     state = world.app.state
     assert world.client.portal.call(partial(release_pass, state.engine, state.github_app, now=NEXT)) == {"busy": 1}
     world.github.tag(MINE, REPO, "v0.26.0", HEAD)
@@ -862,7 +817,6 @@ def checked(world, now: datetime) -> dict:
 
 
 def nightly_at_the_tag(world) -> None:
-    """nightly moved to v0.25.0, whose tree the fake holds: the next check reads no packaging change."""
     merge = tag_of(world.github, "v0.25.0")[0]
     world.github.snapshot(MINE, REPO, merge, HEAD_FILES)
     world.github.tag(MINE, REPO, "nightly", merge)
@@ -972,11 +926,8 @@ def test_a_stop_of_a_landing_refused_asks_the_owner_too(world):
     assert found["stop_cause"] == "refused" and found["decision_id"] is not None
 
 
-# a6: a red newest tag, a tag a person pushed
-
-
 def test_a_red_latest_tag_opens_a_cycle_that_starts_with_its_fix_even_with_no_packaging_change(world):
-    world.github.tag(MINE, REPO, "nightly", DOCS)  # only docs and tests changed since v0.24.0
+    world.github.tag(MINE, REPO, "nightly", DOCS)
     run = ci(world, "v0.24.0", BASE, "failure", red_jobs())
     set_schedule(world, repo=REPO)
     assert fire(world, SIX) == {"opened": 1}
@@ -1013,16 +964,13 @@ def test_a_green_latest_tag_with_a_packaging_change_cuts_as_before(world):
 def test_a_human_tag_pushed_while_a_cycle_is_open_is_followed(world):
     opened(world)
     world.github.tag(MINE, REPO, "v0.24.1", PERSON)
-    world.github.tag(MINE, REPO, "v0.24.0-hotfix", PERSON)  # no version X.Y.Z: not a release tag
+    world.github.tag(MINE, REPO, "v0.24.0-hotfix", PERSON)
     assert watch(world) == {"followed": 1}
     assert [(item["tag"], item["commit"], item["run_id"]) for item in tags(world.db)] == [("v0.24.1", PERSON, None)]
     assert watch(world) == {}, "followed once"
     ci(world, "v0.24.1", PERSON)
     assert watch(world) == {"published": 1}
     assert cycle(world.db)["state"] == "published"
-
-
-# The App without actions
 
 
 def test_an_installation_without_actions_says_actions_permission_and_tells_the_owner_once(blind):
@@ -1041,15 +989,11 @@ def test_an_installation_without_actions_says_actions_permission_and_tells_the_o
     assert found["stop_cause"] == "timeout" and "actions_permission" in found["stop_reason"]
 
 
-# The CI of a release branch before its tag (service.pretag)
-
 PRETAG, BRANCH = "ci.yml", "release/0.25.0"
 PRETAG_GREEN = [{"name": "changes"}, {"name": "test (ubuntu-latest, 3.12)"}, {"name": "ci-ok"}]
 
 
 def candidate(world) -> int:
-    """The schedule runs ci.yml on a release branch before its tag; its cut run pushed release/0.25.0 at PUSHED and
-    the landing dispatched ci.yml there; the cut run's id."""
     set_schedule(world, repo=REPO, pretag_workflow=PRETAG)
     cut_id = cut(world)
     assert land(world) == {"dispatched": 1}
@@ -1083,7 +1027,7 @@ def test_a_schedule_with_a_pretag_workflow_dispatches_it_on_the_branch_and_tags_
     assert world.github.pull_of(MINE, REPO, BRANCH) is None and tag_of(world.github, "v0.25.0") is None
     assert candidate_ci(world.db, cut_id)["ci_state"] == "pending"
     assert land(world) == {"waiting": 1}, "no run of ci.yml yet"
-    ci(world, "v0.25.0", PUSHED)  # a run of release.yml, or of a push, is not the CI the hub dispatched
+    ci(world, "v0.25.0", PUSHED)
     run = branch_ci(world, status="in_progress", conclusion=None)
     assert land(world) == {"waiting": 1}
     assert candidate_ci(world.db, cut_id)["ci_state"] == "running"
@@ -1206,11 +1150,7 @@ def test_the_release_job_checks_lands_then_watches(world):
     assert landed_row(world.db, cut_id)["tagged"] == "v0.25.0"
 
 
-# Retries before a stop: a cause with a machine answer (release_ci.RETRY_KINDS)
-
-
 def lease_lapsed(world, run_id: int) -> None:
-    """The lease of run ``run_id`` ran out, and the reaper's pass ended it (failed: a release run has one attempt)."""
     r = tables.runs
     sql(world.db, update(r).where(r.c.id == run_id).values(lease_expires_at=func.now() - timedelta(minutes=1)))
     world.client.portal.call(partial(end_lease_expired, world.app.state.engine, 10, Counter()))
@@ -1227,7 +1167,6 @@ def test_a_run_that_lost_its_worker_is_queued_again_twice_said_in_the_thread_the
         assert queued != run_id and mode == "cut" and len(release_rows(world.db)) == n + 1
         said = thread_messages(world, found["triage_chat_id"])[-1]
         assert f"release run #{run_id} failed" in said and f"retry {n} of 2 for lost" in said
-        # A worker that lost 2 runs claims none for a while (docs/workers.md, Quarantine): each retry goes to another.
         world.worker = credential_worker(world.client, world.headers["owner"], f"mac-{n}")
         run_id = claimed(world, "cut")["id"]
         assert run_id == queued
@@ -1246,8 +1185,6 @@ def test_a_run_failed_of_another_cause_stops_the_cycle_at_once(world):
 
 
 def conflicted(world) -> tuple[int, int]:
-    """The cut run pushed release/0.25.0 at PUSHED and lost its worker; the run queued in its place found that branch
-    on origin and failed push_conflict; (the first run's id, the second's)."""
     first = opened(world)["id"]
     assert pushed(world, first, "0.25.0").status_code == 201
     lease_lapsed(world, first)

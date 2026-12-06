@@ -1,19 +1,3 @@
-"""The leases of a run on the worker (``evo_agents.worker.credentials.core``): held in the daemon's memory, handed to git
-through the run's socket and helper, to the agent through its environment, and given back.
-
-The checks step 8 of the worker-credentials plan names: ``git credential fill`` with the run's environment answers the
-lease's token and never calls the machine's own helper (a fake one writes a file when it is called); a push to a local
-``git http-backend`` behind Basic auth works with the lease and fails once the lease is given back; no file under the
-temporary HOME holds a lease value; the script of an interactive pane holds none either (it evaluates ``evo-agents
-worker env``); an SSH origin is rewritten to https in the run's environment only. Around them: the git configuration
-of the leased origins, the socket answering its own uid alone, a GitHub token near its end asked for again, the values
-masked in logs and events, the notes of origins git reaches with the machine's own, and a hub that refuses or does not
-answer.
-
-Every HOME is a temporary one, with ``GIT_CONFIG_NOSYSTEM``: nothing reads or writes this machine's git configuration
-or ``~/.evo/worker``.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -40,7 +24,7 @@ from evo_agents.worker.interactive import core as interactive
 from tests.worker.git_http import GitHttp
 
 ROOT = Path(__file__).parents[2]
-WORKER_EXTRA = importlib.util.find_spec("aiohttp") is not None  # RunCredentials.take calls the hub with hubapi
+WORKER_EXTRA = importlib.util.find_spec("aiohttp") is not None
 needs_worker = pytest.mark.skipif(not WORKER_EXTRA, reason="the daemon needs the worker extra, evo-ak[worker]")
 RUN = 7
 GITLAB = "https://git.example.org/group"
@@ -53,7 +37,6 @@ IDENTITY = {
 
 
 def sample(prefix: str) -> str:
-    """A value drawn for this test, so that finding it anywhere cannot be a coincidence."""
     return prefix + secrets.token_hex(16)
 
 
@@ -81,16 +64,11 @@ def app_lease(lease_id: int, owner: str, value: str, minutes: float) -> dict:
 
 
 def hub_lease(lease_id: int, value: str, base_url: str = "https://hub.northwind.example") -> dict:
-    """The lease of a run's own token of the hub, as the hub hands it to a run that runs as its owner."""
     name = f"{RUN_ACCESS}:northwind-owner"
     return Lease(lease_id, HUB_KIND, RUN_ACCESS, name, env_var=HUB_TOKEN_ENV, value=value, base_url=base_url).to_json()
 
 
 class StubHub:
-    """The two calls of ``hubapi.WorkerHub`` the leases make: each ask answers the next of ``answers`` (the last one
-    again once they run out); an exception among them is raised. ``url`` is the hub the daemon reaches, as
-    ``WorkerHub.url``."""
-
     def __init__(self, *answers, url: str | None = None):
         self.url = url
         self.answers = list(answers)
@@ -110,9 +88,6 @@ class StubHub:
 
 
 class Machine:
-    """A temporary HOME whose git configuration names a helper of the machine's own for every URL and for
-    git.example.org, which notes each call in ``called``; and the worker's state directory under it."""
-
     def __init__(self, tmp: Path):
         self.tmp = tmp
         self.home = tmp / "home"
@@ -148,7 +123,6 @@ class Machine:
         return RunCredentials(run_id, self.worker, self.env, self.note)
 
     def files_holding(self, *values: str) -> list[Path]:
-        """The files under HOME that hold one of ``values``."""
         found = []
         for path in self.home.rglob("*"):
             if path.is_file() and not path.is_symlink():
@@ -164,7 +138,6 @@ def machine(tmp_path) -> Machine:
 
 
 async def run(argv, env, cwd=None, stdin: str = "") -> subprocess.CompletedProcess:
-    """A command in a process of its own, while this event loop goes on serving the run's socket."""
     proc = await asyncio.create_subprocess_exec(
         *argv,
         env=env,
@@ -189,9 +162,6 @@ def fill(url: str) -> str:
 
 def answered(stdout: str) -> dict:
     return dict(line.split("=", 1) for line in stdout.splitlines() if "=" in line)
-
-
-# The git configuration, without a hub
 
 
 def test_the_git_configuration_resets_the_helpers_of_leased_origins_and_rewrites_an_ssh_one():
@@ -224,7 +194,7 @@ def test_the_git_configuration_resets_the_helpers_of_leased_origins_and_rewrites
     origins = [
         "git@gitlab.lumenops.example:fir-gb-lumen/lumen-kb-docs.git",
         "https://github.com/maycuatroi1/evo-agents.git",
-        "https://github.com/heron-team/lumen-identity.git",  # no lease: the machine's helpers stay
+        "https://github.com/heron-team/lumen-identity.git",
         "https://github.com/maycuatroi1/evo-agents.git",
     ]
     helper = "!evo-agents worker git-credential --run 7"
@@ -263,7 +233,6 @@ def test_an_http_origin_a_lease_covers_is_rewritten_to_https_and_its_helper_keye
         (f"url.{https}.insteadOf", http),
     ]
     assert not any(key.startswith("credential.http://") for key, _ in credentials.git_config([http], [lease], helper))
-    # an https origin is not rewritten
     assert credentials.git_config([https], [lease], helper) == credentials.git_config([http], [lease], helper)[:3]
 
 
@@ -280,9 +249,6 @@ def test_git_reads_the_attributes_its_helper_gets_and_the_helper_is_this_evo_age
     assert helper.startswith("!") and helper.endswith(" worker git-credential --run 9")
     assert sys.executable in helper or "evo-agents" in helper, "by absolute path, never what PATH finds first"
     assert credentials.env_command(9).endswith(" worker env --run 9")
-
-
-# With the run's socket
 
 
 @needs_worker
@@ -335,7 +301,6 @@ def test_git_credential_fill_answers_the_lease_and_never_calls_the_machines_help
 
 
 def served_checkout(machine: Machine) -> tuple[Path, Path]:
-    """A bare origin.git under ``served`` (for ``GitHttp``) and a checkout of it under HOME with a first commit."""
     served = machine.tmp / "served"
     git("init", "--quiet", "--bare", str(served / "origin.git"), env=machine.env)
     checkout = machine.home / "ws" / "repo"
@@ -353,9 +318,9 @@ def test_a_push_of_an_http_origin_goes_over_https_with_the_lease_and_fails_once_
 
     with GitHttp(served, "oauth2", token) as server:
         machine.env.update(server.env)
-        origin = server.repo_url("origin.git", "http")  # the server answers https alone
+        origin = server.repo_url("origin.git", "http")
         git("remote", "set-url", "origin", origin, cwd=checkout, env=machine.env)
-        hub = StubHub({"leases": [git_lease(1, server.url, token)], "missing": []})  # an https prefix covers it
+        hub = StubHub({"leases": [git_lease(1, server.url, token)], "missing": []})
 
         async def go():
             from evo_agents.worker import gitops
@@ -542,9 +507,6 @@ def test_a_second_refusal_is_not_tried_again_and_an_origin_without_a_lease_is_no
 
 @needs_worker
 def test_a_repo_the_hub_leased_nothing_for_keeps_the_machines_credentials_though_a_lease_covers_its_owner(machine):
-    """Run 14 of fabrikam-lms: the hub leased github-app:maycuatroi1, whose token GitHub made for the run's nine repos the
-    project lists, and named evo-agents missing, which the project did not list. The lease's prefix is the whole owner,
-    so it covers evo-agents too; git handed its token for evo-agents got 403."""
     token = sample("ghs_")
     reason = "project fabrikam-lms lists no origin for evo-agents"
     harness = "https://github.com/maycuatroi1/fabrikam-lms-harness.git"
@@ -589,7 +551,7 @@ def test_a_push_of_a_repo_the_hub_leased_nothing_for_asks_the_hub_again_once(mac
         origin = server.repo_url("origin.git")
         git("remote", "set-url", "origin", origin, cwd=checkout, env=machine.env)
         unlisted = {
-            "leases": [git_lease(1, server.url, token)],  # covers the whole server, as github-app covers its owner
+            "leases": [git_lease(1, server.url, token)],
             "missing": [{"repo": "repo", "origin": None, "reason": reason}],
         }
         listed = {"leases": [git_lease(2, server.url, token)], "missing": []}
@@ -674,7 +636,6 @@ def test_lease_values_are_masked_in_the_log_and_in_events_while_a_run_holds_them
     logs.configure(log_path, stderr=False)
 
     def logged(text: str, **extra) -> str:
-        """The line worker.log got for ``text``."""
         logging.getLogger("evo_agents.worker").warning(text, extra=extra)
         return log_path.read_text(encoding="utf-8").splitlines()[-1]
 
@@ -687,13 +648,11 @@ def test_lease_values_are_masked_in_the_log_and_in_events_while_a_run_holds_them
         body = {"text": f"echo {token}", "output": {"lines": [f"x{oauth}y", 3]}, "n": 1}
         assert credentials.scrub(body) == {"text": "echo ***", "output": {"lines": ["x***y", 3]}, "n": 1}
 
-        # Run 7 gave its leases back: its own values are masked no more, the one run 8 holds too still is.
         await one.release()
         line = logged(f"after run 7: {token} {shared} {oauth}")
         assert token in line and shared not in line and oauth not in line
         assert credentials.scrub(f"{token} {shared} {oauth}") == f"{token} *** ***"
 
-        # Run 8 too: the daemon holds no value any more, and masks none of them.
         await two.release()
         line = logged(f"after run 8: {shared} {oauth}")
         assert shared in line and oauth in line
@@ -714,13 +673,12 @@ def test_a_value_replaced_stays_masked_until_the_run_gives_its_leases_back(machi
         {"leases": [app_lease(1, "maycuatroi1", old, 60), env_lease(2, "WORKER_ECHO", token)]},
         {"leases": [app_lease(3, "maycuatroi1", new, 60)]},
     )
-    logs.mask(token)  # masked for good, as the daemon masks its worker token
+    logs.mask(token)
 
     async def go():
         leases = machine.leases()
         await leases.take(hub, {})
         assert await leases.renew()
-        # the token renewed away still works until its end: it stays masked while the run lasts
         assert credentials.scrub(f"{old} {new}") == "*** ***"
         assert scrub_log(f"git said {old} {new}") == "git said *** ***"
         await leases.release()
@@ -777,9 +735,6 @@ def test_the_commands_of_git_and_of_the_pane_ask_the_runs_socket(machine):
     assert gone.returncode == 0 and gone.stdout == "" and "holds no credentials" in gone.stderr
     assert gone_env.returncode == 1 and gone_env.stdout == ""
     assert machine.files_holding(token, oauth) == []
-
-
-# A run that runs as its owner: its token of the hub in its agent's environment
 
 
 def test_run_access_env_takes_the_runs_token_of_the_hub_alone():
@@ -927,9 +882,6 @@ def test_the_agent_gets_the_runs_token_of_the_hub_from_its_lease_never_from_the_
     assert (let[HUB_TOKEN_ENV], let[HUB_URL_ENV]) == (token, "https://agents.northwind.example")
 
 
-# What the run says, and a hub that does not lease
-
-
 @needs_worker
 def test_origins_without_a_lease_are_noted_and_keep_the_machines_credentials(machine):
     hub = StubHub(
@@ -995,9 +947,6 @@ def test_a_hub_that_refuses_or_does_not_answer_leaves_the_run_to_the_machines_cr
     assert down.asks == 2
     assert old_hub.given_back == [], "nothing was leased by a hub that refused"
     assert refused.git_vars == {} and unanswered.agent_vars == {}
-
-
-# A repo a chat run's agent opens
 
 
 @needs_worker
@@ -1135,11 +1084,7 @@ def test_op_open_asks_the_chat_runs_opener_on_a_socket_it_opens_without_leases(m
     assert none == {"error": f"run {RUN + 1} holds no socket on this worker to open a repo"}, "no opener: no socket"
 
 
-# A credential request: the agent asks, the owner answers, the daemon takes the run's leases again
-
-
 def ask_args(**given) -> argparse.Namespace:
-    """The arguments of `evo-agents worker ask` as its parser leaves them."""
     values = {
         "category": "credential",
         "option": None,
@@ -1221,7 +1166,7 @@ def test_credential_request_answered_takes_the_leases_again_and_worker_env_print
         asks_after_other = hub.asks
         await Agent.credentials_answered(agent, [answer(5)])
         asks_after_request = hub.asks
-        await Agent.credentials_answered(agent, [answer(5)])  # the same answer again: taken once
+        await Agent.credentials_answered(agent, [answer(5)])
         held = dict(leases.agent_vars)
         after = await run(command, machine.env)
         await leases.release()
@@ -1288,7 +1233,7 @@ def test_chat_secret_referred_to_in_a_message_takes_the_leases_again_once(machin
         asks_before = hub.asks
         message = {"id": 10, "text": "northwind wrote: deploy with [secret:chat-7-42-1]"}
         await Agent.credentials_answered(agent, [message])
-        await Agent.credentials_answered(agent, [message])  # the same reference again: taken once
+        await Agent.credentials_answered(agent, [message])
         held = dict(leases.agent_vars)
         await leases.release()
         return asks_before, held

@@ -1,10 +1,3 @@
-"""Runs that are stuck (plan plan-runs-reach-done, criterion a6; ``evo_agents.hub.server.runs.service.stuck``): a run
-queued for two hours that no worker can take, or waiting or parked for a day with no open decision, tells the member
-who dispatched it once with the action notice ``run_stuck`` and writes ``run.stuck`` in a project with ops on; a run
-queued a week that still no worker can take is cancelled with the reason ``no_worker``. ``hub inbox`` lists the notice
-from the notifications, whatever the window of runs it reads.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -65,7 +58,7 @@ def test_a_run_no_worker_can_take_tells_its_dispatcher_once(client, hub, hub_db)
 
 
 def test_a_run_queued_a_week_that_no_worker_can_take_is_cancelled(client, hub, hub_db):
-    system(hub_db, None)  # ops off: the notice goes, no event is written
+    system(hub_db, None)
     run_id = a_run(client, hub_db, "queued")
     queued_for(hub_db, run_id, timedelta(days=stuck.CANCEL_DAYS, hours=1))
     assert sweep(client)["cancelled"] == 1

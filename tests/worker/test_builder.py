@@ -1,11 +1,3 @@
-"""@builder on the worker (``evo_agents.core_plugins.builder``), as criterion a12 of the plan hub-agent-plugins names
-it: the bundle the hub builds from the package of the core plugin builder (``plugins.core.image_bundle``) is a pack
-the worker builds as any other, builder/builder with its instructions and two skills, one for proposing a change of a
-setting and one for writing a plugin, which carries the CI template that tests, signs and publishes a plugin's
-version; the manifest is a core plugin's whose agent type takes work from a project's admins alone. The hub's side,
-the proposals and the runs, is ``tests.hub.test_builder``'s.
-"""
-
 from __future__ import annotations
 
 import json
@@ -27,14 +19,12 @@ CI = f"{PACK}/skills/plugin-authoring/ci.yml"
 
 @pytest.fixture
 def builder(monkeypatch) -> core.CorePlugin:
-    """The core plugin builder, read from its entry point as the hub reads it."""
     monkeypatch.setattr(core, "entry_points", lambda *, group: [BUILDER] if group == ENTRY_POINT_GROUP else [])
     (plugin,) = core.core_plugins()
     return plugin
 
 
 def files(held) -> dict[str, bytes]:
-    """The files of bundle ``held`` by path."""
     return {entry.path: entry.data for entry in held.contents.files}
 
 

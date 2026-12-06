@@ -1,9 +1,3 @@
-"""The floor of a run's cap for an agent type (``task_runs.run_floor``), criteria a1, a2 and a3 of the plan
-task-run-cost-floor: a run is handed only while what is left of the type's cap, after what its ended runs cost and what
-each run not ended holds, is not under the floor; it gets that remainder as its cost cap; a next attempt of a task run
-is counted by the same rule, not by the cap copied from the run before.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -47,7 +41,6 @@ def project_id(hub_db) -> int:
 
 
 def moved_to(hub_db, run_id: int, state: str, cost: float) -> None:
-    """Run ``run_id`` in ``state`` having cost ``cost``, as a hub-runtime run a holder took (the checks of runs)."""
     over = state in TERMINAL_STATES
     taken = {"runtime": "hub", "requested_runtime": "hub", "leased_at": func.now()}
     if over:
@@ -58,8 +51,6 @@ def moved_to(hub_db, run_id: int, state: str, cost: float) -> None:
 
 
 def own_task(client, hub_db, task: str = "Fix it"):
-    """hand_own_task of the plugin for its agent type triager, in a transaction of its own."""
-    # imported late: the hub modules import in a fixed order
     from evo_agents.hub.server.runs.routes import task_dispatch
 
     pid = project_id(hub_db)
@@ -84,7 +75,7 @@ def again(client, run_id: int):
 def test_a1_a2_the_case_of_2026_11_19_hands_nothing_with_a_cent_under_the_floor_left(client, hub, hub_db):
     enabled(client, hub["owner"], daily_usd=5)
     key = plugin_key(client, hub["plugin_id"])
-    first = handed(client, key)["run_id"]  # cap 5.00 of a type that spent nothing yet
+    first = handed(client, key)["run_id"]
     moved_to(hub_db, first, "done", 4.99)
     assert task_runs_count(hub_db) == 1
     for _ in range(5):
@@ -116,15 +107,15 @@ def test_a2_a_run_holds_what_it_spent_when_that_is_more_than_the_floor(client, h
     run_id, _ = own_task(client, hub_db)
     moved_to(hub_db, run_id, "running", 3.5)
     key = plugin_key(client, hub["plugin_id"])
-    assert hand(client, key).status_code == 201  # 5 - 3.5 = 1.5, over the floor
-    assert hand(client, key).status_code == 429  # 1.5 - 1 held by the run just handed: 0.5 left
+    assert hand(client, key).status_code == 201
+    assert hand(client, key).status_code == 429
 
 
 def test_a2_the_floor_of_the_type_is_never_above_its_cap_and_a_cap_under_the_floor_still_hands(client, hub, hub_db):
-    enabled(client, hub["owner"], daily_usd=0.5)  # the floor in effect is min($1.00, $0.50)
+    enabled(client, hub["owner"], daily_usd=0.5)
     run_id, why = own_task(client, hub_db)
     assert why is None and of_run(hub_db, run_id, "budget")[0][0]["max_usd"] == 0.5
-    assert own_task(client, hub_db)[0] is None  # the first holds the whole cap
+    assert own_task(client, hub_db)[0] is None
 
 
 def test_a3_hand_again_counts_the_cap_of_the_attempt_by_the_rule_not_by_the_one_copied(client, hub, hub_db):
@@ -134,15 +125,11 @@ def test_a3_hand_again_counts_the_cap_of_the_attempt_by_the_rule_not_by_the_one_
     moved_to(hub_db, first, "lost", 2.0)
     second, why = again(client, first)
     assert why is None and second is not None
-    assert of_run(hub_db, second, "budget")[0][0]["max_usd"] == 3  # 5 - 2 spent, the old cap 5 not copied
-    # the attempt now holds the floor; another run costs the room under it
+    assert of_run(hub_db, second, "budget")[0][0]["max_usd"] == 3
     moved_to(hub_db, second, "failed", 2.5)
-    third, why = again(client, second)  # 5 - 2 - 2.5 = 0.5, under the floor
+    third, why = again(client, second)
     assert third is None and "under the floor of $1.00" in why, why
     assert sql(hub_db, select(func.count()).select_from(R).where(R.c.parent_run_id == second)) == [(0,)]
-
-
-# Setting the floor (step 3)
 
 
 def test_put_without_a_floor_shows_the_hub_default_and_none_set(client, hub):

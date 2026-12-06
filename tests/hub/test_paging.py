@@ -1,13 +1,3 @@
-"""Optional paging of the five lists that answer a bare JSON array (step 8 of the structure-guardrails plan).
-
-GET /v1/projects/{project}/plans, /v1/skills, /v1/workers, /v1/projects and /v1/admin/users take ``limit`` (at most
-1,000) and ``offset``. The checks: without either the answer is the whole list, as before; with them it is that slice
-of the whole list in its order, and pages laid end to end give the whole list back; X-Total-Count is the length of
-the whole list either way, also past its end; the label rule filters plans before the page is cut, so a member sees
-pages and a count of what it may read only; out-of-range values are 422; and the OpenAPI document declares both
-parameters and the header. ``Page`` and the document run without Postgres; the routes skip without EVO_HUB_TEST_DSN.
-"""
-
 import pytest
 
 from tests.hub import live
@@ -33,7 +23,6 @@ def client(hub_db, tmp_path, github):
 
 
 def fetch(client, path: str, headers: dict, **params) -> tuple[list, int]:
-    """The list a GET answers and its X-Total-Count."""
     response = client.get(path, params=params, headers=headers)
     assert response.status_code == 200, response.text
     assert isinstance(response.json(), list)
@@ -41,15 +30,13 @@ def fetch(client, path: str, headers: dict, **params) -> tuple[list, int]:
 
 
 def check_paging(client, path: str, headers: dict, **params) -> list:
-    """Every page of the list at ``path`` is its slice of the whole list, with the whole list's length in
-    X-Total-Count; the whole list, which it returns, is what the route answers without paging."""
     whole, total = fetch(client, path, headers, **params)
     assert total == len(whole) >= 3, path
     for limit, offset in ((1, 0), (2, 1), (MAX_LIMIT, 0), (len(whole), 1), (1, len(whole) - 1)):
         page, count = fetch(client, path, headers, **params, limit=limit, offset=offset)
         assert (page, count) == (whole[offset : offset + limit], total), (path, limit, offset)
-    assert fetch(client, path, headers, **params, offset=2) == (whole[2:], total)  # an offset alone: the rest
-    assert fetch(client, path, headers, **params, offset=len(whole)) == ([], total)  # past the end: empty, counted
+    assert fetch(client, path, headers, **params, offset=2) == (whole[2:], total)
+    assert fetch(client, path, headers, **params, offset=len(whole)) == ([], total)
     laid_end_to_end = []
     for offset in range(0, total, 2):
         laid_end_to_end += fetch(client, path, headers, **params, limit=2, offset=offset)[0]
@@ -60,12 +47,9 @@ def check_paging(client, path: str, headers: dict, **params) -> list:
     return whole
 
 
-# Without Postgres
-
-
 def test_a_page_of_a_list_is_its_slice_and_the_whole_list_is_the_default():
     items = list(range(7))
-    assert WHOLE.whole and WHOLE.of(items) == items  # no response to carry the count: a handler called as a function
+    assert WHOLE.whole and WHOLE.of(items) == items
     assert Page(limit=3).of(items) == [0, 1, 2]
     assert Page(limit=3, offset=5).of(items) == [5, 6]
     assert Page(offset=6).of(items) == [6]
@@ -93,10 +77,7 @@ def test_the_openapi_document_declares_limit_offset_and_x_total_count_on_the_fiv
         assert (params["offset"]["schema"]["minimum"], params["offset"]["required"]) == (0, False), path
         ok = get["responses"]["200"]
         assert ok["headers"][TOTAL_COUNT]["schema"]["type"] == "integer", path
-        assert ok["content"]["application/json"]["schema"]["type"] == "array", path  # still a bare list
-
-
-# The five lists
+        assert ok["content"]["application/json"]["schema"]["type"] == "array", path
 
 
 @needs_pg
@@ -154,7 +135,7 @@ def test_skills_paging_counts_the_skills_the_caller_sees(client, github, hub_db)
         ("project", "beta", 2),
         ("project", "delta", 2),
     ]
-    stranger = hubs["stranger"].headers  # no grant: the global skills alone, and a count of those
+    stranger = hubs["stranger"].headers
     assert fetch(client, "/v1/skills", stranger, limit=1) == ([whole[0]], 2)
     assert fetch(client, "/v1/skills", hubs["reader"].headers, scope="project", limit=1, offset=1) == ([whole[3]], 2)
 
@@ -172,10 +153,10 @@ def test_workers_paging_counts_live_workers_unless_revoked_ones_are_asked_for(cl
     assert client.post(f"/v1/workers/{ids[1]}/revoke", headers=alice).status_code == 200
 
     live_ones = check_paging(client, "/v1/workers", alice)
-    assert [w["id"] for w in live_ones] == [ids[4], ids[3], ids[2], ids[0]]  # newest first
+    assert [w["id"] for w in live_ones] == [ids[4], ids[3], ids[2], ids[0]]
     every = check_paging(client, "/v1/workers", alice, revoked="true")
     assert [w["id"] for w in every] == ids[::-1]
-    assert fetch(client, "/v1/workers", hubs["bob"].headers, limit=10) == ([], 0)  # bob owns none
+    assert fetch(client, "/v1/workers", hubs["bob"].headers, limit=10) == ([], 0)
 
 
 @needs_pg
@@ -188,7 +169,7 @@ def test_projects_paging_counts_the_projects_the_caller_holds_a_grant_on(client,
     response = client.put("/v1/admin/projects/omega/grants/reader", json=grant, headers=admin)
     assert response.status_code == 200, response.text
 
-    every = check_paging(client, "/v1/projects", admin)  # a hub admin sees every project
+    every = check_paging(client, "/v1/projects", admin)
     assert [p["name"] for p in every] == ["alpha", PROJECT, "kappa", "omega"]
     reader = hubs["reader"].headers
     assert [p["name"] for p in fetch(client, "/v1/projects", reader)[0]] == [PROJECT, "omega"]
@@ -207,5 +188,5 @@ def test_admin_users_paging_keeps_each_users_grants(client, github):
     assert [g["project"] for g in by_login["alice"]["grants"]] == [PROJECT]
     for offset in range(len(whole)):
         (one,), _ = fetch(client, "/v1/admin/users", admin, limit=1, offset=offset)
-        assert one == by_login[one["login"]]  # the grants of a user on a page are all of that user's grants
+        assert one == by_login[one["login"]]
     assert client.get("/v1/admin/users", params={"limit": 1}, headers=hubs["alice"].headers).status_code == 403

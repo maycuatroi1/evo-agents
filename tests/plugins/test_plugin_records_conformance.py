@@ -1,6 +1,3 @@
-"""``evo-agents plugin test`` against a stand-in hub: a plugin that keeps records may call only the records API of its
-own project, for the permissions it asked and with the delegation of the call it serves."""
-
 from __future__ import annotations
 
 import json

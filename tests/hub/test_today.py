@@ -1,12 +1,3 @@
-"""Today (plan hub-mobile-phase-0, criterion a7): GET /v1/me/today worked out at each call, over the projects the
-caller holds a grant on, with the checks of GET /v1/me/overview; the questions asked of the caller; at most eight things
-that changed since the caller's seen mark, each with a link; the seen mark that only moves forward, the window of 24
-hours without one and of seven days for an old one; and the job hub.today_digest, which pushes the summary to a member
-away from the hub, at the local time they chose, once a day.
-
-The world is test_overview's: projects A (hub sink clearing customer) and B, plans rollout, docs and vault (labelled
-customer) of A, and their members."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -63,7 +54,7 @@ MARKS, NOTIFICATIONS, DELIVERIES = tables.today_marks, tables.notifications, tab
 
 @pytest.fixture
 def client(hub_db, tmp_path, github, monkeypatch):
-    monkeypatch.setenv("PGTZ", SESSION_ZONE)  # libpq starts each session of this process in that zone
+    monkeypatch.setenv("PGTZ", SESSION_ZONE)
     config = live.hub_config(hub_db, tmp_path, github, public_url=HUB_URL, vapid_private_key=VAPID_KEY)
     with TestClient(create_app(config), base_url=HUB_URL) as client:
         yield client
@@ -100,7 +91,6 @@ def at(item: dict) -> datetime:
 
 
 def done(client, headers, project: str, plan_id: str, step: int) -> None:
-    """Step ``step`` of the plan marked done, as `evo-agents hub plan step` does."""
     url = f"/v1/projects/{project}/plans/{plan_id}"
     revision = client.get(url, headers=headers).json()["revision"]
     updates = {"status": "done", "done_at": "2026-10-25"}
@@ -114,7 +104,6 @@ def cost(db, run_id: int, usd: float) -> None:
 
 
 def published(db, project: str, owner: str, ended_at: datetime, tag: str = "v1.2.3") -> int:
-    """A cycle of the project's daily release, published at ``ended_at`` with ``tag``."""
     owner_id, pid = user_id(db, owner), project_id(db, project)
     schedule = {"project_id": pid, "repo": "evo-agents", "check_at": "09:00", "timezone": "UTC", "target_ref": "main"}
     schedule |= {"tag_pattern": "v*", "workflow": "release.yml", "paths": ["pyproject.toml"]}
@@ -128,8 +117,6 @@ def published(db, project: str, owner: str, ended_at: datetime, tag: str = "v1.2
 
 
 def owned_problem(db, project: str, owner: str, values: list[tuple[datetime, float]]) -> None:
-    """Problem P-1 of the project, owned by ``owner``, whose metric is the last value of key app.latency, measured
-    at each moment of ``values``."""
     owner_id, pid = user_id(db, owner), project_id(db, project)
     k, s, p, r = tables.signal_keys, tables.signals, tables.problems, tables.problem_revisions
     key_id = sql(
@@ -163,13 +150,9 @@ def admin_of(db, project: str, login: str) -> None:
     sql(db, update(g).values(role="admin").where(*where))
 
 
-# Needs you
-
-
 def test_needs_you_lists_the_questions_asked_of_you_the_oldest_first_with_when_their_run_parks(
     client, members, world, hub_db
 ):
-    # The world's failed run ended an hour before the UTC day began: from 23:00 UTC on, out of the last 24 hours.
     runs = tables.runs
     ended = db_now(hub_db) - timedelta(hours=1)
     sql(hub_db, update(runs).values(finished_at=ended).where(runs.c.id == world["failed_yesterday"]))
@@ -192,7 +175,6 @@ def test_needs_you_lists_the_questions_asked_of_you_the_oldest_first_with_when_t
     ((waiting_since,),) = sql(hub_db, select(runs.c.waiting_since).where(runs.c.id == world["waiting"]))
     assert datetime.fromisoformat(mine["parks_at"]) == waiting_since + WAIT
     assert shown["summary"].startswith("2 questions wait for your answer. In the last 24 hours: ")
-    # A question of another member's run asked of you is yours; one of your run asked of someone else is theirs.
     asked_of(hub_db, world["d_other"], OWNER)
     asked_of(hub_db, world["d_mine"], OTHER)
     shown = today_of(client, members[OWNER])
@@ -201,21 +183,14 @@ def test_needs_you_lists_the_questions_asked_of_you_the_oldest_first_with_when_t
     ((parked_at,),) = sql(hub_db, select(runs.c.parked_at).where(runs.c.id == world["parked"]))
     assert datetime.fromisoformat(parked["parks_at"]) == parked_at
     assert [item["id"] for item in today_of(client, members[OTHER])["needs_you"]] == [world["d_mine"]]
-    # A question asked of you on a plan your grant does not reach is not shown, as the overview hides it.
     asked_of(hub_db, world["d_vault"], READER)
     assert today_of(client, members[READER])["needs_you"] == []
     assert today_of(client, members[BEA])["needs_you_count"] == 1
     assert today_of(client, members[STRANGER])["needs_you"] == []
 
 
-# What changed
-
-
 @pytest.fixture
 def news(client, members, hub_db) -> dict:
-    """Since owner's mark two hours ago: a release, a failed run, a problem whose metric moved, runs that cost, a
-    parked run, two plan steps done (one of vault) and a proposal; and things before the mark or of others. The plans
-    were pushed with steps 1 and 5 done after the mark: those are none of the news."""
     now = db_now(hub_db)
     wid = add_worker(client, members[OWNER], "mac-mini")["id"]
     for login in (OWNER, READER, INSIDER):
@@ -304,22 +279,18 @@ def test_today_lists_what_changed_since_your_mark_in_the_order_it_happened_each_
 
 
 def test_today_shows_a_member_only_what_their_grant_reaches_and_what_is_theirs(client, members, news, hub_db):
-    # reader: the release and the step of rollout; nothing of owner's runs, problem or proposals, nor vault's step
     shown = today_of(client, members[READER])
     assert [(item["kind"], item["title"]) for item in shown["items"]] == [
         ("release", "Released v1.2.3 of evo-agents"),
         ("step_done", "API"),
     ]
-    # insider reaches customer: vault's step too
     assert [item["title"] for item in today_of(client, members[INSIDER])["items"]] == [
         "Released v1.2.3 of evo-agents",
         "API",
         "Docs",
     ]
-    # bea holds a grant on B alone, and the stranger on nothing
     assert today_of(client, members[BEA])["items"] == []
     assert today_of(client, members[STRANGER])["items"] == []
-    # other's own failed run is theirs; with no mark their window is the last 24 hours
     theirs = today_of(client, members[OTHER])
     assert [item["kind"] for item in theirs["items"]] == ["release", "run_failed", "step_done"]
     assert theirs["seen_at"] is None
@@ -354,17 +325,15 @@ def test_the_seen_mark_only_moves_forward_and_sets_the_window(client, members, h
     first = today_of(client, headers)
     assert first["seen_at"] is None and first["items"] == [] and first["caught_up"] is True
     assert datetime.fromisoformat(first["seen_until"]) - datetime.fromisoformat(first["since"]) == timedelta(hours=24)
-    marked = seen(client, headers)  # now
+    marked = seen(client, headers)
     assert datetime.fromisoformat(today_of(client, headers)["since"]) == marked
-    assert seen(client, headers, marked - timedelta(hours=1)) == marked  # an earlier mark leaves it
-    later = seen(client, headers, marked + timedelta(days=3))  # never past now
+    assert seen(client, headers, marked - timedelta(hours=1)) == marked
+    later = seen(client, headers, marked + timedelta(days=3))
     assert marked <= later <= db_now(hub_db)
-    # A mark older than seven days counts from seven days ago.
     set_mark(hub_db, OWNER, db_now(hub_db) - timedelta(days=30))
     old = today_of(client, headers)
     window = datetime.fromisoformat(old["seen_until"]) - datetime.fromisoformat(old["since"])
     assert window == timedelta(days=7) and old["summary"].endswith("nothing changed in the last 7 days.")
-    # A time without its zone, or another key, is refused; the routes need a sign-in.
     url = "/v1/me/today/seen"
     assert client.post(url, json={"seen_at": "2026-10-25T08:00:00"}, headers=headers).status_code == 422
     assert client.post(url, json={"seen": "2026-10-25T08:00:00Z"}, headers=headers).status_code == 422
@@ -386,15 +355,8 @@ def test_the_summary_is_made_from_templates():
     )
 
 
-# The summary push
-
-
 @pytest.fixture
 def away(client, members, hub_db) -> dict:
-    """Owner, with a browser that takes pushes, away from the hub and from Today for nine hours, with a failed run an
-    hour ago; bea with a browser too, seen an hour ago. Owner's summary is due now, at their digest_at in a fixed-offset
-    zone where it is noon, whatever the wall clock, so no step of a test crosses a local midnight; bea's digest_at, in
-    the same zone, is twelve hours away, so her default (07:30 in the hub's zone) never falls due by the clock of CI."""
     now = db_now(hub_db)
     wid = add_worker(client, members[OWNER], "mac-mini")["id"]
     run_id = add_run(hub_db, wid, A, ROLLOUT, "failed", OWNER, step="1", finished_at=now - timedelta(hours=1))
@@ -405,7 +367,7 @@ def away(client, members, hub_db) -> dict:
         assert response.status_code == 201, response.text
     ahead = (12 - now.astimezone(UTC).hour) % 24
     ahead -= 24 if ahead > 12 else 0
-    zone = f"Etc/GMT{-ahead:+d}" if ahead else "UTC"  # POSIX signs: Etc/GMT-5 is UTC+5
+    zone = f"Etc/GMT{-ahead:+d}" if ahead else "UTC"
     local = now.astimezone(ZoneInfo(zone))
     for login, digest_at in ((OWNER, local), (BEA, local + timedelta(hours=12))):
         settings = {"time_zone": zone, "digest_at": f"{digest_at:%H:%M}"}
@@ -431,12 +393,11 @@ def summaries(db) -> list[tuple]:
 
 def test_a_member_away_gets_one_summary_push_at_their_time_with_a_link_to_today(client, members, away, hub_db, service):
     now = away["now"]
-    assert digests(client, now - 2 * MINUTE) == {"not_due": 1}  # bea was seen an hour ago: not asked
+    assert digests(client, now - 2 * MINUTE) == {"not_due": 1}
     assert digests(client, now) == {"today": 1}
-    assert digests(client, now + MINUTE) == {"sent": 1}  # once a day
+    assert digests(client, now + MINUTE) == {"sent": 1}
     sentence = "Nothing waits for your answer. Since you last looked: a failed run."
     assert summaries(hub_db) == [(user_id(hub_db, OWNER), None, "Today on the hub", sentence, "/today", True)]
-    # It goes to owner's devices alone: no delivery on the web, read already, so the bell does not count it.
     targets = select(DELIVERIES.c.channel_id, DELIVERIES.c.device_id.is_not(None)).join_from(
         DELIVERIES, NOTIFICATIONS, NOTIFICATIONS.c.id == DELIVERIES.c.notification_id
     )
@@ -452,21 +413,17 @@ def test_a_member_away_gets_one_summary_push_at_their_time_with_a_link_to_today(
         None,
     )
     assert service.to(away["phones"][BEA]) == []
-    # The next day it goes again, once; bea, away by then, waits for her own digest_at, twelve hours off.
     assert digests(client, now + timedelta(days=1)) == {"not_due": 1, "today": 1}
     assert len(summaries(hub_db)) == 2
 
 
 def test_no_summary_push_goes_to_a_member_seen_lately_or_caught_up(client, members, away, hub_db):
     now, users, runs = away["now"], tables.users, tables.runs
-    # Owner looked at Today an hour ago: not away, whatever last_seen_at says.
     set_mark(hub_db, OWNER, now - timedelta(hours=1))
     assert digests(client, now) == {}
-    # Seen on the hub an hour ago.
     set_mark(hub_db, OWNER, now - timedelta(hours=9))
     sql(hub_db, update(users).values(last_seen_at=now - timedelta(hours=1)).where(users.c.login == OWNER))
     assert digests(client, now) == {}
-    # Away, but nothing changed since the mark: no push, and the day is spent.
     sql(hub_db, update(users).values(last_seen_at=now - timedelta(hours=9)).where(users.c.login == OWNER))
     sql(hub_db, update(runs).values(finished_at=now - timedelta(hours=10)).where(runs.c.id == away["run"]))
     assert digests(client, now) == {"caught_up": 1}
@@ -488,8 +445,7 @@ def test_a_member_who_turns_the_summary_off_or_has_no_device_gets_none(client, m
 def test_the_summary_push_is_due_at_digest_at_in_the_members_time_zone_for_three_hours(client, members, away):
     now = away["now"]
     assert digests(client, now - 2 * MINUTE) == {"not_due": 1}
-    assert digests(client, now + timedelta(hours=3)) == {"not_due": 1}  # three hours late: it waits a day
-    # In Tokyo (UTC+9 all year) a digest_at of now in UTC is nine hours gone, or fifteen hours ahead.
+    assert digests(client, now + timedelta(hours=3)) == {"not_due": 1}
     tokyo = {"time_zone": "Asia/Tokyo", "digest_at": f"{now.astimezone(UTC):%H:%M}"}
     assert client.put("/v1/me/notification-settings", json=tokyo, headers=members[OWNER]).status_code == 200
     assert digests(client, now) == {"not_due": 1}

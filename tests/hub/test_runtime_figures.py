@@ -1,14 +1,3 @@
-"""The runtime and the harness of the night's figures on the hub (``evo_agents.hub.server.runtime_figures``), the
-lenses runtime and harness with their metrics in the ledger, and schema 0061.
-
-Step 9 of plan history-driven-curator, criterion a8: curator.collect counts, from the facets of the sessions and the
-runs and from the runs' own usage, the tokens by source, the shares of the prompt cache, the cost of each session, run
-and merged pull request, the peak context, the compactions, the median and the 95th percentile of each hook and tool,
-and the size of the always-loaded files of each repo; the spool the digests say (plan lean-cached-context) is used, not
-measured again; a finding and a proposal of each lens are kept, with metrics in the ledger; schema 0061 goes down and
-up. Criterion a13: no command, flag or key changes. The api runs in this process (TestClient), as in
-``tests.hub.test_review_runs``, whose fixture ``review`` holds the project, its charter and a digest."""
-
 from __future__ import annotations
 
 import json
@@ -61,8 +50,6 @@ def buckets(*pairs: tuple[int, int]) -> list[int]:
 
 
 def session_body(read: int, write: int, *, cost: float | None, peak: int, agents: int, hook_ms: int) -> dict:
-    """The facet of a Claude Code session of the project: its tokens, cost and context, a compaction, a hook, a tool,
-    the sources of its context and its always-loaded files."""
     return {
         "messages": 20,
         "model": "claude-opus-5-5",
@@ -127,7 +114,6 @@ def add_facet(db, **values) -> None:
 
 
 def ended_run(review, plan_id: str, usage: dict, body: dict | None = None, *, hours: int = 1) -> int:
-    """A step run of ``plan_id`` that ended ``hours`` ago on review's worker with ``usage``, and its facet ``body``."""
     db, r = review.db, tables.runs
     revision = sql(
         db, select(func.max(tables.plan_revisions.c.revision)).where(tables.plan_revisions.c.plan_id == plan_id)
@@ -161,9 +147,6 @@ def ended_run(review, plan_id: str, usage: dict, body: dict | None = None, *, ho
 
 @pytest.fixture
 def busy(review):  # noqa: F811
-    """review's project with two Claude Code sessions whose facets say their runtime and harness (one pushed its
-    digest too, with the spool), the digest of review (no tokens), a run of plan shipped whose repo evo-agents merged
-    yesterday as pull request 41 (agent-skills a month ago), and a run of that plan that ended ten days ago."""
     db, owner = review.db, review.headers["owner"]
     label = label_of(db)
     heavy = session_body(9000, 1000, cost=1.5, peak=150_000, agents=4000, hook_ms=3000)
@@ -271,9 +254,6 @@ def test_the_nights_figures_hold_the_runtime_and_the_harness_of_the_sessions_and
     assert first["runtime"]["sessions"] == runtime["sessions"] and first["harness"] == harness
 
 
-# The lenses
-
-
 def ledger_metrics(review, proposal_id: int) -> dict:
     response = review.client.get(
         f"/v1/projects/{PROJECT}/curator/proposals/{proposal_id}/ledger", headers=review.headers["owner"]
@@ -320,9 +300,6 @@ def test_a_finding_and_a_proposal_of_the_lenses_runtime_and_harness_carry_their_
     }
 
 
-# Schema 0061
-
-
 def test_schema_0061_takes_the_two_lenses_and_going_back_deletes_what_they_wrote(busy):
     run_id = held_review(busy)
     client, worker = busy.client, busy.worker
@@ -335,7 +312,6 @@ def test_schema_0061_takes_the_two_lenses_and_going_back_deletes_what_they_wrote
     move_to(busy.db, "0060", down=True)
     assert sql(busy.db, select(tables.findings.c.lens)) == [("cost",)]
     assert sql(busy.db, select(func.count()).select_from(tables.proposals))[0][0] == 0
-    # the check of 0060 refuses the lens; written in the table, as the routes of this release need schema 0062
     f = tables.findings
     copied = select(
         f.c.project_id, f.c.run_id, literal("runtime"), f.c.severity, literal("again"), f.c.evidence, f.c.label

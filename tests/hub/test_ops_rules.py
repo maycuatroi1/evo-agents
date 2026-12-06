@@ -1,8 +1,3 @@
-"""Tier 0 of the queue of operations events (plan hub-steward, criterion a6; ``evo_agents.hub.server.ops.service.rules``): a
-chat or task run that failed because of its machine is handed again once its worker is healthy, and only once; a run
-an Orchestrator took, or that failed of its work, is not; notices whose work is done are marked read. No model.
-"""
-
 from __future__ import annotations
 
 from datetime import date
@@ -41,7 +36,6 @@ CHECKOUT = {"error": "git fetch of evo-agents failed: no route to host", "failur
 
 
 def health_beat(client, worker: dict, free_gb: float = 120.5, login: str = "ok") -> None:
-    """A heartbeat of ``worker`` that reports its health: ``free_gb`` of free disk, every runtime's login ``login``."""
     health = {"disk": {"free_gb": free_gb, "free_pct": 40.0}, "logins": dict.fromkeys(worker["runtimes"], login)}
     body = {
         "runtimes": worker["runtimes"],
@@ -104,7 +98,7 @@ def test_a_login_a_hub_account_stands_for_is_no_fault_of_the_worker(client, hub,
     _, spec = started(client, hub, worker, chat)
     set_run(hub_db, spec["id"], runtime="claude-code")
     ra = tables.run_accounts
-    sql(hub_db, delete(ra).where(ra.c.run_id == spec["id"]))  # a run that took no hub account
+    sql(hub_db, delete(ra).where(ra.c.run_id == spec["id"]))
     moved(client, worker, spec["id"], "failed", **CHECKOUT)
     health_beat(client, worker, login="unauthorized")
     assert run_pass(client)["redelivered"] == 0, "the run logs in with the machine's login, which is out"
@@ -112,14 +106,14 @@ def test_a_login_a_hub_account_stands_for_is_no_fault_of_the_worker(client, hub,
     _, second = started(client, hub, worker, created(client, hub["owner"]))
     set_run(hub_db, second["id"], runtime="claude-code")
     sec = tables.secrets
-    (secret_id,) = sql(hub_db, select(sec.c.id).where(sec.c.name == "token-reviewer"))[0]  # the fixture's account
+    (secret_id,) = sql(hub_db, select(sec.c.id).where(sec.c.name == "token-reviewer"))[0]
     sql(hub_db, insert(ra).values(run_id=second["id"], env_var=TOKEN_VAR, secret_id=secret_id, how="pool"))
     moved(client, worker, second["id"], "failed", **CHECKOUT)
     health_beat(client, worker, login="unauthorized")
     assert run_pass(client)["redelivered"] == 1, "its lease gave it a hub account: the machine's login is no matter"
     health = {"worker_id": worker["id"], "disk": "ok", "logins": {"claude-code": "unauthorized", "codex": "missing"}}
     w = tables.workers
-    offered = {**worker["runtimes"], "codex": {"available": True}}  # codex taken off it would be no item either
+    offered = {**worker["runtimes"], "codex": {"available": True}}
     sql(hub_db, update(w).values(runtimes=offered).where(w.c.id == worker["id"]))
     record(client, hub_db, hub_events.WORKER_HEALTH, **health)
     run_pass(client)
@@ -133,7 +127,7 @@ def test_a_run_an_orchestrator_took_or_that_failed_of_its_work_is_not_handed_aga
     worker = chat_worker(client, hub["owner"], "studio")
     run_pass(client)
     chat = created(client, hub["owner"])
-    taken, unanswered, work = [], [], []  # (message, run) of each
+    taken, unanswered, work = [], [], []
     for into, body in ((taken, CHECKOUT), (unanswered, CHECKOUT), (work, {"error": "the tests fail"})):
         mention, spec = started(client, hub, worker, chat, "@reviewer please look at the wait test")
         moved(client, worker, spec["id"], "failed", **body)
@@ -209,9 +203,7 @@ def test_a_task_failed_of_its_machine_is_handed_again_for_its_plugin_and_done_no
 
     assert claim(client, laptop)["id"] == second
     moved(client, laptop, second, "running", "verifying", "done")
-    set_run(
-        hub_db, second, schedule_id=schedule, dispatched_via="schedule", schedule_night=date(2026, 11, 11)
-    )  # stands for a night-shift run
+    set_run(hub_db, second, schedule_id=schedule, dispatched_via="schedule", schedule_night=date(2026, 11, 11))
     assert run_pass(client)["read"] == 1, "the run was done again; the night shift is still paused"
     assert unread(hub_db) == [("curator_paused",)]
     sql(hub_db, update(s).values(paused_at=None, pause_reason=None).where(s.c.id == schedule))

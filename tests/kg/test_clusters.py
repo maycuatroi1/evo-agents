@@ -1,5 +1,3 @@
-"""Clusters of a build (``evo_agents.kg.clusters``): the projection, two levels, labels, stable ids, in a build."""
-
 import random
 
 import pytest
@@ -8,7 +6,7 @@ from evo_agents.kg import clusters as kg_clusters
 from evo_agents.kg.graph.model import Graph, edge_id
 from evo_agents.schema.policy import Label, Policy
 from tests.kg import built
-from tests.kg.built import sync_build  # imported from here by tests.kg.test_review
+from tests.kg.built import sync_build
 from tests.kg.hub_graph import hub_status
 from tests.kg.projects import commit, make_project, write
 
@@ -48,8 +46,6 @@ def link(graph: Graph, src: str, rel: str, dst: str, label: Label = INTERNAL) ->
 
 
 def communities(count: int = 30, size: int = 8, seed: int = 3) -> Graph:
-    """``count`` groups of ``size`` files, dense inside, a few edges between: file ``f<group>_<i>`` under
-    ``<topic>/``, so each group has its own word."""
     rng = random.Random(seed)
     graph = Graph()
     for g in range(count):
@@ -85,7 +81,7 @@ def test_cluster_projection_folds_symbols_and_sections_and_leaves_noise_out():
     node(graph, "app:c.py", "File", "c.py", CUSTOMER, path="c.py")
     link(graph, "app:a.py", "defines", "app:a.py::f")
     link(graph, "app:a.py::f", "calls", "app:b.py::g")
-    link(graph, "app:a.py::f", "calls", "app:b.py::g")  # one edge: the id repeats
+    link(graph, "app:a.py::f", "calls", "app:b.py::g")
     link(graph, "app:b.py::g", "calls", "app:a.py::f")
     link(graph, "doc:guide.md#usage", "mentions", "app:a.py::f")
     link(graph, "doc:guide.md#usage", "part_of", "doc:guide.md")
@@ -99,7 +95,7 @@ def test_cluster_projection_folds_symbols_and_sections_and_leaves_noise_out():
     link(graph, "plan:x#2", "mentions", "app:a.py")
     link(graph, "chat:1", "mentions", "app:a.py")
     link(graph, "app:c.py", "imports", "app:a.py")
-    link(graph, "app:b.py", "imports", "app:a.py", CHAT)  # an edge of a narrower audience
+    link(graph, "app:b.py", "imports", "app:a.py", CHAT)
 
     weights = kg_clusters.project(graph, kg_clusters.shared_ceiling(POLICY))
     assert weights == {
@@ -127,18 +123,17 @@ def test_cluster_two_levels_labels_sizes_kinds_and_links():
     top = {cid: c for cid, c in found.clusters.items() if c["level"] == 1}
     assert len(top) >= 20
     projected = {n for pair in kg_clusters.project(graph, kg_clusters.shared_ceiling(POLICY)) for n in pair}
-    assert set(found.members) == projected  # a node with no edge in the projection is in no cluster
+    assert set(found.members) == projected
     for cid, c in top.items():
         members = [nid for nid, (t, _) in found.members.items() if t == cid]
         assert c["size"] == len(members) and c["kinds"] == {"File": len(members)} and c["parent"] is None
         words = c["label"].split(", ")
         assert 1 <= len(words) <= kg_clusters.LABEL_WORDS
-    # A cluster of one group is named by that group's word first.
     group = {nid for nid in graph.nodes if nid.startswith("f05_")}
     named = [c for cid, c in top.items() if group <= {n for n, (t, _) in found.members.items() if t == cid}]
     assert named and named[0]["label"].split(", ")[0] == "topic05"
     assert found.links and all(level == 1 and a < b and w > 0 for (level, a, b), w in found.links.items())
-    assert kg_clusters.compute(graph, POLICY) == found  # the same graph and inputs, the same clusters
+    assert kg_clusters.compute(graph, POLICY) == found
 
 
 @needs_engine
@@ -158,7 +153,6 @@ def test_cluster_second_level_splits_a_large_cluster(monkeypatch):
 def test_cluster_ids_survive_a_changed_file():
     graph = communities()
     before = kg_clusters.compute(graph, POLICY)
-    # One file moves: it loses its edges and gains two into another group.
     for eid in [eid for eid, e in graph.edges.items() if "f07_3" in (e["src"], e["dst"])]:
         del graph.edges[eid]
     link(graph, "f07_3", "imports", "f12_2")
@@ -195,9 +189,6 @@ def test_cluster_hubs_join_the_cluster_they_reach_most(monkeypatch):
     assert found.members["doc:history.md"][0] == found.members["f03_2"][0]
 
 
-# -- builds ----------------------------------------------------------------------------------------------------------
-
-
 @needs_engine
 def test_cluster_build_writes_clusters_with_a_stable_content_hash(tmp_path, kg_env):
     project = make_project(tmp_path, kg_env)
@@ -212,7 +203,7 @@ def test_cluster_build_writes_clusters_with_a_stable_content_hash(tmp_path, kg_e
     first = report.content_hash
     store.close()
 
-    again = built.build(project, force=True, verify=True)  # the same corpus, started from its own clusters
+    again = built.build(project, force=True, verify=True)
     assert again.ok and again.verify["match"] and again.coverage["clusters"]["warm"] is True
     assert again.content_hash == first
 

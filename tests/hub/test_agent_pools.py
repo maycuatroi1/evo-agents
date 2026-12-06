@@ -1,10 +1,3 @@
-"""The pool of each agent, step 1 of the plan agent-dedicated-pools (criteria a1 and a7): every agent has one pool,
-``agent-<handle>``, made with it and by migration 0189 for the agents that exist; a pool belongs to at most one agent;
-an admin of the project or of the hub manages it with the routes of worker pools (join tokens, labels, taints, the
-doctor codes it accepts) and a member who is not an admin is refused; no agent has a placement to move any more
-(migration 0194 dropped it with ``PUT .../placement`` and ``hub agent placement``); the pools of members behave as
-before and take no name the agents' pools use. Migrations 0189 and 0194 are tested in ``tests.hub.test_migrate``."""
-
 import pytest
 
 from tests.hub import live, pg
@@ -86,7 +79,7 @@ def test_an_admin_of_the_project_or_the_hub_manages_the_pool_and_others_are_refu
             ["tool-missing"],
             2,
         )
-    for who in ("other", "reader"):  # members of the project who are no admin
+    for who in ("other", "reader"):
         for method, path, extra in (
             ("get", pool_path("helper"), {}),
             ("post", pool_path("helper", "tokens"), {"json": {}}),
@@ -121,7 +114,7 @@ def test_a_member_pool_behaves_as_before_and_never_takes_the_prefix_of_the_agent
     assert made.json()["agent"] is None
     refused = client.post(POOLS, json={"name": "Agent-ci", "projects": [PROJECT]}, headers=hub["owner"])
     assert refused.status_code == 422 and "pools of agents" in refused.json()["message"]
-    assert client.get(f"{POOLS}/ci", headers=hub["admin"]).status_code == 404  # still the owner's alone
+    assert client.get(f"{POOLS}/ci", headers=hub["admin"]).status_code == 404
 
 
 def test_no_agent_moves_between_placements_any_more(client, hub, hub_db):

@@ -1,19 +1,3 @@
-"""@strategist, the agent type strategist of the core plugin canvas, on the hub (``evo_agents.hub.server.canvas``:
-``agent``, ``acting``, ``commands``, ``proposals``, ``brainstorm``), as criterion a5 of plan living-lean-canvas names it.
-
-An admin of a project that enabled canvas enables the type under a member (``run_as``): the profile @strategist with
-the pack canvas/strategist, its own pool agent-strategist and an account pool. The plugin's tools are on the hub's
-/mcp only where the project enables it. A writer mentions @strategist in a chat: its run goes under run_as's name to a
-node of the agent's pool and acts for that writer, whose command applies at
-once as an agent's rev for them, at the rev the agent read (a claim changed since is refused with what changed), and
-an undo in chat takes back the writer's last command. A brainstorm is a task run that only proposes: new claims at
-assumption, each with a test card; a writer accepts or rejects each, and a proposal whose claim changed goes stale.
-What rests on simulated users carries the synthetic flag; @strategist never moves a claim to validated, confirms
-evidence or decides a proposal. The agent on the worker is a stand-in: the test calls the tools with the worker's token
-and the run, as its MCP client would. The pack's files are ``tests.worker.test_strategist_agent``'s. The product of
-the canvas, Northwind Pantry, is made up.
-"""
-
 from __future__ import annotations
 
 import dataclasses
@@ -57,7 +41,7 @@ from tests.hub.test_plugin_points import tool_names
 from tests.hub.test_plugin_runtimes import set_plugins
 from tests.hub.test_runs import PROJECT
 
-app_key = credentials_api.app_key  # a fixture
+app_key = credentials_api.app_key
 OWNER, OTHER, CHI, READER = credentials_api.OWNER, credentials_api.OTHER, "chi", "reader"
 READ_ONLY = {"role": "reader", "max_level": "internal"}
 CORE = {
@@ -82,7 +66,6 @@ SIGNAL_KEY = "pantry.reorder.weekly_share"
 
 @pytest.fixture
 def strategist_core(monkeypatch):
-    """The entry points of the core plugins with canvas's and srs's, as the package installed declares them."""
     points = [point for point in core.entry_points(group=ENTRY_POINT_GROUP) if point.name not in CORE]
     points += list(CORE.values())
     monkeypatch.setattr(core, "entry_points", lambda *, group: list(points) if group == ENTRY_POINT_GROUP else [])
@@ -100,7 +83,6 @@ def client(hub_db, tmp_path, github, app_key, s3, strategist_core):  # noqa: F81
 
 @pytest.fixture
 def hub(client, members) -> dict:  # noqa: F811
-    """``members`` with plugin canvas enabled, chi's canvas of Northwind Pantry and its first claim CL-1."""
     enable(client, members["owner"], "canvas")
     made = client.post(f"{BASE}/canvases", json={"slug": SLUG, "name": "Northwind Pantry"}, headers=members["chi"])
     assert made.status_code == 201, made.text
@@ -109,7 +91,6 @@ def hub(client, members) -> dict:  # noqa: F811
 
 
 def enable_strategist(client, hub, run_as: str = OWNER) -> dict:
-    """The admin enables the agent type strategist under ``run_as``; @strategist has an account pool."""
     typed = client.put(TYPE, json={"run_as": run_as, "daily_usd": 5}, headers=hub["owner"])
     assert typed.status_code == 200, typed.text
     with_accounts(client, "strategist", run_as)
@@ -117,8 +98,6 @@ def enable_strategist(client, hub, run_as: str = OWNER) -> dict:
 
 
 def owners_worker(client, hub, name: str = "studio", slots: int = 3) -> dict:
-    """A worker of owner that runs chat and task runs and builds the packs of plugin canvas: a ready node of the pool of
-    @strategist, which the type made (enable it first)."""
     worker = chat_worker(client, hub["owner"], name, slots=slots, pool="strategist")
     assert set_plugins(client, hub["owner"], worker, ["canvas"]).status_code == 200
     return worker
@@ -147,7 +126,6 @@ def decided(client, headers, proposal_id: int, verb: str = "accept", **body):
 
 
 def chat_agent(client, hub, studio, text: str, *, by: str = "other", reply_to=None) -> tuple[dict, dict, dict]:
-    """``by``'s mention of @strategist, its run claimed by ``studio`` and running: (message, spec, the agent)."""
     chat = created(client, hub[by], "Canvas", people=[OWNER, CHI], agents=("strategist",))
     message, found = mention(client, hub[by], chat["id"], text)
     assert found["refusal"] is None, found
@@ -157,15 +135,11 @@ def chat_agent(client, hub, studio, text: str, *, by: str = "other", reply_to=No
 
 
 def enums(schema) -> set:
-    """Every value an enum of ``schema`` allows, at any depth."""
     if isinstance(schema, list):
         return set().union(*(enums(item) for item in schema)) if schema else set()
     if not isinstance(schema, dict):
         return set()
     return set(schema.get("enum") or ()) | enums([value for key, value in schema.items() if key != "enum"])
-
-
-# The agent type and its tools
 
 
 def test_strategist_type_makes_its_profile_with_the_pack_and_its_tools_show_only_where_canvas_is_on(client, members):
@@ -186,10 +160,8 @@ def test_strategist_type_makes_its_profile_with_the_pack_and_its_tools_show_only
     made = client.get(f"/v1/projects/{PROJECT}/agents/strategist", headers=members["reader"]).json()
     assert (made["name"], made["instructions"]) == ("Strategist", STRATEGIST_INSTRUCTIONS)
     assert "never move a claim to validated and never approve a baseline" in made["instructions"]
-    # it reads the SRS with the tools of plugin srs, where the project keeps it
     enable(client, members["owner"], "srs")
     assert {"srs__read", "srs__search"} <= set(tool_names(client, members["other"], **session))
-    # a member's own session reads, and never edits, undoes, proposes or adds evidence
     client.post(f"{BASE}/canvases", json={"slug": SLUG, "name": "Northwind Pantry"}, headers=members["chi"])
     text, error = tool(client, members["other"], "canvas__read", PROJECT)
     assert not error and f"- {SLUG}: Northwind Pantry; no claim" in text, text
@@ -217,7 +189,6 @@ def test_strategist_type_makes_its_profile_with_the_pack_and_its_tools_show_only
 
 
 def another_project(client, members, name: str) -> str:
-    """Project ``name``, owner its admin, with plugin canvas enabled; the path of its agent type strategist."""
     body = {**credentials_api.registration(credentials_api.DISPATCHED), "sinks": OPEN_SINKS}
     registered = client.put(f"/v1/projects/{name}", json=body, headers=members["admin"])
     assert registered.status_code == 200, registered.text
@@ -234,7 +205,6 @@ def test_strategist_type_takes_a_handle_of_its_own_where_another_project_holds_t
     owner = members["owner"]
     enable(client, owner, "canvas")
     assert enable_strategist(client, members)["handle"] == "strategist"
-    # the next project gets @strategist-<project>, since a handle is unique on the hub
     lab = another_project(client, members, "northwind-lab")
     taken = client.put(lab, json={"run_as": OWNER, "daily_usd": 5, "handle": "strategist"}, headers=owner)
     assert taken.status_code == 409 and "@strategist, the handle" in taken.text, taken.text
@@ -243,12 +213,10 @@ def test_strategist_type_takes_a_handle_of_its_own_where_another_project_holds_t
     assert (typed.json()["handle"], typed.json()["enabled"]) == ("strategist-northwind-lab", True)
     made = client.get("/v1/projects/northwind-lab/agents/strategist-northwind-lab", headers=owner).json()
     assert (made["name"], made["instructions"]) == ("Strategist", STRATEGIST_INSTRUCTIONS)
-    # a handle never changes: a later enable names the profile's or none
     renamed = client.put(lab, json={"run_as": OWNER, "daily_usd": 5, "handle": "planner"}, headers=owner)
     assert renamed.status_code == 409 and "never changes" in renamed.text, renamed.text
     again = client.put(lab, json={"run_as": OWNER, "daily_usd": 7, "handle": "strategist-northwind-lab"}, headers=owner)
     assert again.status_code == 200 and again.json()["daily_usd"] == 7, again.text
-    # with both the template's and the project's taken, the admin names one
     lumen = another_project(client, members, "lumen-lab")
     held = {"handle": "strategist-lumen-lab", "name": "Someone else", "instructions": "x"}
     assert client.post("/v1/projects/lumen-lab/agents", json=held, headers=owner).status_code == 201
@@ -273,9 +241,6 @@ def test_strategist_tool_schemas_copy_the_plugins_names_and_leave_validated_out(
     assert set(tools.TEST_CARD["properties"]) == set(content.CARD_FIELDS)
     for given in tools.TOOLS:
         assert "validated" not in enums(given.input_schema), "no tool of @strategist takes the status validated"
-
-
-# Edits in chat
 
 
 def test_strategist_applies_a_writers_command_at_once_as_theirs_and_refuses_a_claim_changed_since(client, hub, hub_db):
@@ -310,14 +275,12 @@ def test_strategist_applies_a_writers_command_at_once_as_theirs_and_refuses_a_cl
     )
     made = claim_of(client, hub["reader"], "CL-2")
     assert (made["status"], made["test_card"]["hypothesis"]) == ("assumption", CARD["hypothesis"])
-    # a new claim starts as an assumption; validated is no status of the tool's, and the hub refuses it anyway
     testing = {**segment, "status": "testing"}
     text, error = tool(client, agent, "canvas__edit", canvas=SLUG, changes=[testing], reason="x")
     assert error and "starts as an assumption" in text, text
     validated = {"claim": "CL-1", "base_rev": 2, "status": "validated"}
     text, error = tool(client, agent, "canvas__edit", canvas=SLUG, changes=[validated], reason="x")
     assert error and text.startswith("error: bad arguments for canvas__edit"), text
-    # someone else changed CL-1 since the agent read it: the whole edit is refused with what changed
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "confidence": "high"})
     stale = [
         {"claim": "CL-1", "base_rev": 2, "text": "Shops run out of milk"},
@@ -327,9 +290,7 @@ def test_strategist_applies_a_writers_command_at_once_as_theirs_and_refuses_a_cl
     assert error and "CL-1 changed since you read them: nothing was written" in text, text
     assert f"- CL-1 is at rev 3, changed by {CHI}; you read rev 2: confidence: 'medium' -> 'high'" in text, text
     assert claim_of(client, hub["reader"], "CL-2")["rev"] == 1
-    # the run's token reaches none of the routes: no accept, no confirm, no edit through the API
     assert client.post(f"{CANVAS}/edit", json={"changes": [sharper]}, headers=agent).status_code in (401, 403)
-    # a writer who lost writer has their command refused
     granted(client, hub, OTHER, READ_ONLY)
     text, error = tool(client, agent, "canvas__edit", canvas=SLUG, changes=[segment], reason="x")
     assert error and "needs the writer role" in text, text
@@ -347,7 +308,6 @@ def test_strategist_undo_takes_back_the_writers_last_command_then_the_one_before
     again = {"claim": "CL-1", "base_rev": 2, "confidence": "low"}
     tool(client, agent, "canvas__edit", canvas=SLUG, changes=[again], reason="first command, once more")
     ended(client, studio, spec["id"], usage={"total_cost_usd": 0.1})
-    # the second command, in the same thread: a new run of the session, started by its own message
     second, found = mention(client, hub["other"], first["chat"]["id"], "@strategist mark CL-1 retired", first["id"])
     spec2 = running(client, studio, "chat")
     agent2 = agent_of(studio, spec2["id"])
@@ -360,7 +320,6 @@ def test_strategist_undo_takes_back_the_writers_last_command_then_the_one_before
         reason="second",
     )
     assert not error, text
-    # undo: the second command goes; undo again: the first, back to before its first rev of each claim
     text, error = tool(client, agent2, "canvas__undo", canvas=SLUG)
     assert not error and f"Took back the command of chat message {second['id']}" in text, text
     assert "- CL-1: back to rev 3, as rev 5" in text, text
@@ -377,7 +336,6 @@ def test_strategist_undo_takes_back_the_writers_last_command_then_the_one_before
     assert claim_of(client, hub["reader"], "CL-2")["archived"]
     text, error = tool(client, agent2, "canvas__undo", canvas=SLUG)
     assert error and "nothing to undo" in text, text
-    # a claim changed after the command refuses its undo whole
     tool(
         client,
         agent2,
@@ -389,7 +347,6 @@ def test_strategist_undo_takes_back_the_writers_last_command_then_the_one_before
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 7, "confidence": "high"})
     text, error = tool(client, agent2, "canvas__undo", canvas=SLUG)
     assert error and "CL-1 changed since the command" in text and f"changed by {CHI}" in text, text
-    # an undo of a rev named, as the API's
     text, error = tool(client, agent2, "canvas__undo", canvas=SLUG, claims=[{"claim": "CL-1", "rev": 8}])
     assert not error and "- CL-1 [assumption] rev 9" in text, text
 
@@ -408,12 +365,8 @@ def test_strategist_never_moves_a_claim_to_validated_even_by_undo(client, hub):
     text, error = tool(client, agent, "canvas__undo", canvas=SLUG)
     assert error and "an agent never moves CL-1 to validated, even when a member asks" in text, text
     assert claim_of(client, hub["reader"], "CL-1")["status"] == "invalidated"
-    # the member does it themselves
     undone = client.post(f"{CANVAS}/undo", json={"revs": [{"claim": "CL-1", "rev": 3}]}, headers=hub["other"])
     assert undone.status_code == 200 and undone.json()["claims"][0]["status"] == "validated", undone.text
-
-
-# A brainstorm proposes
 
 
 def test_strategist_brainstorm_is_a_task_run_that_proposes_assumptions_with_test_cards(client, hub, hub_db):
@@ -443,12 +396,10 @@ def test_strategist_brainstorm_is_a_task_run_that_proposes_assumptions_with_test
     ):
         assert said in spec["prompt"], said
     agent = agent_of(studio, run_id)
-    # a task run changes no claim
     text, error = tool(
         client, agent, "canvas__edit", canvas=SLUG, changes=[{"cell": "problem", "text": "x"}], reason="x"
     )
     assert error and "only the agent of a chat run of @strategist" in text, text
-    # a proposed claim carries a test card; validated is not proposed
     bare = {"cell": "revenue_streams", "text": "Shops pay a monthly fee"}
     text, error = tool(client, agent, "canvas__propose", canvas=SLUG, proposals=[bare], reason="x", synthetic=False)
     assert error and "carries a test card with at least a hypothesis and a test" in text, text
@@ -489,10 +440,8 @@ def test_strategist_brainstorm_is_a_task_run_that_proposes_assumptions_with_test
     assert {"field": "test_card.hypothesis", "before": None, "after": "Shops pay 20 USD a month"} in opened[2][
         "changes"
     ]
-    # the agent's token decides nothing; a reader neither
     assert decided(client, agent, opened[2]["id"]).status_code in (401, 403)
     assert decided(client, hub["reader"], opened[2]["id"]).status_code == 403
-    # a writer accepts a new claim: an assumption at rev 1, written as theirs
     accepted = decided(client, hub["other"], opened[2]["id"])
     assert accepted.status_code == 200, accepted.text
     assert (accepted.json()["status"], accepted.json()["claim"], accepted.json()["rev"]) == ("accepted", "CL-2", 1)
@@ -511,14 +460,12 @@ def test_strategist_brainstorm_is_a_task_run_that_proposes_assumptions_with_test
     assert first["reason"].startswith(f"proposal {opened[2]['id']}: the riskiest guesses")
     again = decided(client, hub["chi"], opened[2]["id"])
     assert again.status_code == 409 and "is accepted" in again.json()["message"], again.text
-    # rejected, with why
     rejected = decided(client, hub["chi"], opened[1]["id"], "reject", reason="wholesalers do not talk to them")
     assert (rejected.json()["status"], rejected.json()["decided_by"], rejected.json()["decided_reason"]) == (
         "rejected",
         CHI,
         "wholesalers do not talk to them",
     )
-    # the claim of the change moved since: the proposal is stale and accepted no more
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 1, "text": "Shops run out of milk"})
     (stale,) = listed(client, hub["reader"], "stale")
     assert stale["id"] == opened[0]["id"]
@@ -551,9 +498,6 @@ def test_strategist_accepting_a_proposal_keeps_the_rules_of_every_edit(client, h
     assert claim_of(client, hub["reader"], "CL-1")["status"] == "testing"
 
 
-# Signals and evidence
-
-
 def test_strategist_finds_signals_and_adds_evidence_that_counts_once_a_writer_confirms_it(client, hub):
     key = {"name": SIGNAL_KEY, "kind": "number", "unit": "ratio", "description": "shops that reorder weekly"}
     assert client.post(f"/v1/projects/{PROJECT}/signal-keys", json=key, headers=hub["owner"]).status_code == 201
@@ -570,7 +514,6 @@ def test_strategist_finds_signals_and_adds_evidence_that_counts_once_a_writer_co
     assert "(tenant northwind)" in text
     text, error = tool(client, agent, "canvas__signals", key="pantry.reorder.unknown")
     assert not error and "No value of pantry.reorder.unknown" in text, text
-    # a simulation is synthetic whatever the agent says, and never real
     simulated = {"canvas": SLUG, "claim": "CL-1", "direction": "supports", "synthetic": False}
     text, error = tool(client, agent, "canvas__evidence", kind="simulation", summary="Five personas agree", **simulated)
     assert not error and "simulation, supports, synthetic" in text and "and never, being synthetic" in text, text

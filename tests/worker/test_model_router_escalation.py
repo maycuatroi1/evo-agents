@@ -1,8 +1,3 @@
-"""The Token strategy's rules and the worker's side of them (plan token-and-quota-economy, criterion a3): the rating
-with no model call, the escalation after a failed easy or medium run, the strategies under the quota, and the worker
-taking the hub's choice without a scorer, or scoring a run the hub left to it and taking its leases again. None of these
-needs a database; the claim and the leases on the hub are in ``tests/hub/test_token_strategy_routing.py``."""
-
 from __future__ import annotations
 
 import asyncio
@@ -29,9 +24,6 @@ SPARE = Quota(weekly_left=0.8, five_hour_used=0.2, known=True)
 RESERVE = Quota(weekly_left=0.05, five_hour_used=0.2, known=True)
 HOT = Quota(weekly_left=0.8, five_hour_used=0.95, known=True)
 SPENT = Quota(weekly_left=0.0, five_hour_used=1.0, known=True)
-
-
-# Rating
 
 
 def step(**fields) -> dict:
@@ -92,18 +84,15 @@ def test_token_strategy_escalates_one_level_after_a_failed_easy_or_medium_run():
     assert model_router.at_least("easy", None) == "easy"
 
 
-# Choosing
-
-
 @pytest.mark.parametrize(
     ("strategy", "difficulty", "quota", "model", "branch"),
     [
         ("surplus-first", "easy", SPARE, "haiku", "ladder"),
-        ("surplus-first", "easy", None, "haiku", "ladder"),  # no account reported: counts unused
+        ("surplus-first", "easy", None, "haiku", "ladder"),
         ("surplus-first", "easy", RESERVE, "glm/glm-4.6", "overflow"),
         ("surplus-first", "medium", HOT, "glm/glm-4.6", "overflow"),
-        ("surplus-first", "hard", RESERVE, "opus", "ladder"),  # the reserve is kept for hard work
-        ("surplus-first", "hard", SPENT, "opus", "ladder"),  # the overflow names no hard model
+        ("surplus-first", "hard", RESERVE, "opus", "ladder"),
+        ("surplus-first", "hard", SPENT, "opus", "ladder"),
         ("cost-first", "easy", SPARE, "glm/glm-4.6", "overflow"),
         ("cost-first", "hard", SPARE, "opus", "ladder"),
         ("quota-burn", "easy", SPARE, "opus", "ladder"),
@@ -121,9 +110,6 @@ def test_token_strategy_record_keeps_the_hubs_decision_and_leaves_out_what_is_nu
     )
     assert (found["scored"], found["source"], len(found["reason"])) == (False, "rule", model_router.MAX_REASON_CHARS)
     assert "gateway" not in found
-
-
-# The worker
 
 
 HUB_RATED = {"scorer": "haiku", "ladder": dict.fromkeys(("easy", "medium", "hard"), "glm/glm-4.6"),
@@ -178,7 +164,7 @@ def test_token_strategy_worker_takes_its_leases_again_after_the_scorer_picks_a_g
     asyncio.run(_agent(PENDING, calls).reroute_leases(found))
     assert calls == [("report", "running", {"routing": found}), ("swap",)]
 
-    calls.clear()  # the hub chose the model: the leases of the claim are already the model's
+    calls.clear()
     asyncio.run(_agent(HUB_RATED, calls).reroute_leases(found))
     native = {**PENDING, "ladder": {"easy": "haiku", "medium": "sonnet", "hard": "opus"}}
     asyncio.run(_agent(native, calls).reroute_leases(found))

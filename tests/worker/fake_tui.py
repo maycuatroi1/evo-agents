@@ -1,8 +1,4 @@
-"""A terminal UI for the worker's tests, in place of a runtime's: ``fake_tui.py SESSION NAME [FIRST_PROMPT_LINE]``.
-
-It prints its session and tmux session, and the first line of its prompt when it has one, then reads lines: each one
-is echoed as ``echo: <line>``, ``clear`` clears the screen, and ``exit`` ends it with status 0.
-"""
+"""A terminal UI for the worker's tests, in place of a runtime's: ``fake_tui.py SESSION NAME [FIRST_PROMPT_LINE]``."""
 
 import sys
 

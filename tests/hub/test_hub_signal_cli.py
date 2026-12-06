@@ -1,12 +1,3 @@
-"""``evo-agents hub signal push|list``, ``hub signal keys list|add|archive`` and ``hub signal ingest
-create|list|revoke`` (``evo_agents.hub.cli.signal``), as members run them against a hub: the commands and their
-``--json`` keys are in the contract (seam hub-cli-v1), an admin declares keys and makes an ingest key whose token is
-printed once, a service sends a batch with it, a writer pushes one signal and a batch from a file, a reader lists them,
-and an archived key and a revoked ingest key take nothing more (criterion a3 of plan living-lean-canvas). The service,
-Northwind's knowledge base, is made up.
-
-The parsing runs without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import json
@@ -66,8 +57,6 @@ if pg.DSN:
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github):
-    """The hub under uvicorn, its project with owner its admin, alice a writer and eve a reader, a home signed in for
-    each."""
     app = create_app(live.hub_config(hub_db, tmp_path, github))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as client:
         admin = live.bearer(live.sign_in(client, github, live.ADMIN, 302)["token"])

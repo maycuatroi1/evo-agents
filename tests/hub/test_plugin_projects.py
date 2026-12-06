@@ -1,15 +1,3 @@
-"""Plugins in projects, as criterion a3 of the plan hub-agent-plugins names them: an admin of a project reads what an
-installed plugin asks for, each permission with what it lets it do, and enables it by granting exactly that; writers
-and readers only read; a plugin's config is checked against its schema, a secret field sealed and never shown again;
-each write makes a new version of its layer and a rollback copies an older one; the effective config merges the
-plugin's defaults, the hub's layer, the project's, an agent profile's and a run's; each run records the version and
-the effective config digest of every plugin of its project when a worker claims it; each enable, disable, grant and
-config change is audited. Then ``evo-agents hub plugin list --project|enable|disable|config|rollback`` against the hub
-under uvicorn.
-
-The plugin is written straight into the store's tables (``install``): publishing and installing a signed bundle is
-``tests.hub.test_plugin_store``'s."""
-
 from __future__ import annotations
 
 import asyncio
@@ -55,7 +43,6 @@ ASKED = ["runs:read", "chats:write"]
 
 
 def install(db, version: str = "1.0.0", *, permissions=ASKED, name: str = "sandbox") -> int:
-    """Plugin ``name`` installed at ``version``, asking for ``permissions``, as the store would hold it."""
     p, v, users = tables.plugins, tables.plugin_versions, tables.users
     data = manifest(id=name, version=version, permissions=list(permissions), config=CONFIG)
     with live.engine(db).begin() as conn:
@@ -79,7 +66,6 @@ def turn_off(db, reason: str | None, name: str = "sandbox") -> None:
 
 
 def grants_of(db, name: str = "sandbox") -> dict:
-    """``plugin_grants.project_grants`` of plugin ``name``, as step 4 reads it for a plugin's token."""
     import psycopg
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlalchemy.pool import NullPool
@@ -107,7 +93,6 @@ def client(hub_db, tmp_path, github):
 
 
 def prepare(client, github, db) -> dict:
-    """The members of ``tests.hub.test_runs``, owner an admin of the project, and plugin sandbox installed."""
     headers = members(client, github)
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=headers["admin"])
     assert granted.status_code == 200, granted.text
@@ -169,9 +154,6 @@ def plugin_audit(db) -> list[tuple]:
     return audit_rows(db, "plugin")
 
 
-# Enabling, and what a plugin may do
-
-
 def test_plugin_consent_shows_what_it_asks_for_and_an_admin_enables_it_by_granting_exactly_that(client, hub, hub_db):
     for who in ("owner", "other", "reader"):
         listed = client.get(path(), headers=hub[who])
@@ -193,13 +175,11 @@ def test_plugin_consent_shows_what_it_asks_for_and_an_admin_enables_it_by_granti
         ]
         assert (plugin["granted"], plugin["pending"], plugin["config_schema"]) == ([], [], CONFIG)
     assert client.get(path(), headers=hub["stranger"]).status_code == 404
-    assert client.get(path(), headers=hub["admin"]).status_code == 403  # a hub admin without a grant
+    assert client.get(path(), headers=hub["admin"]).status_code == 403
     assert client.get(path("nowhere"), headers=hub["owner"]).status_code == 404
 
-    # writers and readers only read
     for who in ("other", "reader"):
         assert "needs the admin role on project evo-agents" in message(enable(client, hub[who]), 403)
-    # the grant is exactly what the plugin asks for, read before it is given
     for wrong in (["runs:read"], [*ASKED, "plans:read"], ["runs:read", "runs:read", "chats:write"], []):
         refused = message(enable(client, hub["owner"], wrong), 422)
         assert "plugin sandbox 1.0.0 asks for runs:read, chats:write" in refused and "nothing changed" in refused
@@ -210,7 +190,7 @@ def test_plugin_consent_shows_what_it_asks_for_and_an_admin_enables_it_by_granti
     assert all(item["granted"] for item in plugin["permissions"])
     assert client.get(path("sandbox"), headers=hub["reader"]).json()["enabled"] is True
     assert grants_of(hub_db) == {PROJECT: ("runs:read", "chats:write")}
-    assert enabled(client, hub["owner"])["granted"] == ASKED  # the same grant again changes nothing
+    assert enabled(client, hub["owner"])["granted"] == ASKED
     target = f"{PROJECT}/plugin:sandbox@1.0.0"
     assert plugin_audit(hub_db) == [
         ("plugin.project-enable", target, OWNER, PROJECT),
@@ -224,13 +204,12 @@ def test_plugin_enable_again_grants_what_an_upgrade_asks_for_and_a_turned_off_pl
     enabled(client, hub["owner"])
     install(hub_db, "1.1.0", permissions=["runs:read", "plans:read"])
     plugin = client.get(path("sandbox"), headers=hub["other"]).json()
-    # what it may do is what was granted that 1.1.0 still asks for: chats:write stays in the table, not in the grant
     assert (plugin["version"], plugin["granted"], plugin["pending"]) == ("1.1.0", ["runs:read"], ["plans:read"])
     assert [(item["name"], item["granted"]) for item in plugin["permissions"]] == [
         ("runs:read", True),
         ("plans:read", False),
     ]
-    assert grants_of(hub_db) == {PROJECT: ("runs:read",)}  # granted and still asked for
+    assert grants_of(hub_db) == {PROJECT: ("runs:read",)}
 
     regranted = enabled(client, hub["owner"], ["runs:read", "plans:read"])
     assert (regranted["granted"], regranted["pending"]) == (["runs:read", "plans:read"], [])
@@ -258,9 +237,6 @@ def test_plugin_enable_again_grants_what_an_upgrade_asks_for_and_a_turned_off_pl
     assert plugin_audit(hub_db)[-1] == ("plugin.project-disable", f"{PROJECT}/plugin:sandbox@1.1.0", OWNER, PROJECT)
 
 
-# Config layers
-
-
 def test_plugin_config_is_checked_against_its_schema_versioned_rolled_back_and_never_shows_a_secret(
     client, hub, hub_db
 ):
@@ -283,7 +259,7 @@ def test_plugin_config_is_checked_against_its_schema_versioned_rolled_back_and_n
     )
     second = written(client, hub["owner"], {"values": {"retries": 2}})
     assert (second["version"], second["values"], second["secrets"]) == (2, {"greeting": "hi", "retries": 2}, ["token"])
-    assert written(client, hub["owner"], {"values": {"retries": 2}})["version"] == 2  # nothing changed, no version
+    assert written(client, hub["owner"], {"values": {"retries": 2}})["version"] == 2
     assert "is at version 2, not 1" in message(
         write(client, hub["owner"], {"unset": ["retries"], "if_version": 1}), 409
     )
@@ -309,7 +285,6 @@ def test_plugin_config_is_checked_against_its_schema_versioned_rolled_back_and_n
     stale = client.post(rollback, json={"version": 1, "if_version": 3}, headers=hub["owner"])
     assert "is at version 4, not 3" in message(stale, 409)
 
-    # an agent profile's layer
     add_agent(client, hub["owner"])
     agent = written(client, hub["owner"], {"values": {"channel": "ops"}}, agent="helper")
     assert (agent["layer"], agent["agent"], agent["version"], agent["values"]) == (
@@ -320,7 +295,6 @@ def test_plugin_config_is_checked_against_its_schema_versioned_rolled_back_and_n
     )
     assert "has no agent @nobody" in message(write(client, hub["owner"], {"values": {}}, agent="nobody"), 404)
 
-    # the secret is sealed and never comes back, in an answer, the table or the audit
     configs = tables.plugin_configs
     stored = live.sql(hub_db, select(configs.c.secrets).where(configs.c.version == 1, configs.c.layer == "project"))
     assert set(stored[0][0]["token"]) == {"ciphertext", "nonce", "key_id"}
@@ -336,7 +310,6 @@ def test_plugin_config_is_checked_against_its_schema_versioned_rolled_back_and_n
     ]
     assert TOKEN not in str(plugin_audit(hub_db))
 
-    # without the hub's key no secret is written, while plain values still are
     client.app.state.sealer, sealer = None, client.app.state.sealer
     try:
         assert "EVO_HUB_SECRETS_KEY" in message(write(client, hub["owner"], {"values": {"token": TOKEN}}), 503)
@@ -361,7 +334,7 @@ def test_plugin_config_instance_layer_is_the_hub_admins_and_effective_config_mer
 
     enabled(client, hub["owner"])
     bare = effective(client, hub["reader"])
-    assert bare["agent"] == PROJECT  # the default profile: what a run that names no agent gets
+    assert bare["agent"] == PROJECT
     assert {f["name"]: (f["value"], f["layer"], f["version"]) for f in bare["fields"]} == {
         "greeting": ("from the hub", "instance", 1),
         "retries": (3, "instance", 1),
@@ -381,14 +354,10 @@ def test_plugin_config_instance_layer_is_the_hub_admins_and_effective_config_mer
     helper = effective(client, hub["reader"], agent="helper")
     assert {f["name"]: (f["value"], f["layer"]) for f in helper["fields"]}["retries"] == (4, "agent")
     assert helper["digest"] != project["digest"]
-    # a rollback that copies the secret's sealed value gives the digest back
     written(client, hub["owner"], {"values": {"token": "tok-another-one"}})
     assert effective(client, hub["reader"])["digest"] != project["digest"]
     assert client.post(path("sandbox", "config/rollback"), json={"version": 1}, headers=hub["owner"]).status_code == 200
     assert effective(client, hub["reader"])["digest"] == project["digest"]
-
-
-# Runs
 
 
 def test_plugin_config_of_a_run_is_its_own_layer_and_its_claim_records_version_and_digest(client, hub, hub_db):
@@ -404,12 +373,12 @@ def test_plugin_config_of_a_run_is_its_own_layer_and_its_claim_records_version_a
         assert why in refused and "nothing was dispatched" in refused
     assert dispatch(client, hub["owner"], [2], plugin_config={"Bad Name": {}}).status_code == 422
 
-    worker = add_worker(client, hub["owner"], "mac-mini")  # a node of the pool of the project's default agent
-    node = add_worker(client, hub["owner"], "helper-box", pool="helper")  # and one of @helper's
+    worker = add_worker(client, hub["owner"], "mac-mini")
+    node = add_worker(client, hub["owner"], "helper-box", pool="helper")
     home = {"runtimes": node["runtimes"], "checkouts": node["checkouts"], "free_slots": 1, "runs": []}
-    home["features"] = [AGENT_HOME]  # a run under the profile helper needs it (tests.hub.test_claim_agent_home)
+    home["features"] = [AGENT_HOME]
     assert client.post("/v1/worker/heartbeat", json=home, headers=node["headers"]).status_code == 200
-    give_account_pool(hub_db, PROJECT, "helper", OWNER)  # a run of @helper takes its account from it
+    give_account_pool(hub_db, PROJECT, "helper", OWNER)
     own = dispatched(client, hub["owner"], [2], profile="helper", plugin_config={"sandbox": {"channel": "ops"}})[0]
     plain = dispatched(client, hub["owner"], [4])[0]
     reader = hub["reader"]
@@ -423,21 +392,17 @@ def test_plugin_config_of_a_run_is_its_own_layer_and_its_claim_records_version_a
 
     (record,) = recorded(plain["id"])
     assert (record["name"], record["version"]) == ("sandbox", "1.0.0")
-    assert record["config_digest"] == effective(client, reader)["digest"]  # no layer of its own: the project's
+    assert record["config_digest"] == effective(client, reader)["digest"]
     (with_own,) = recorded(own["id"])
     helper = effective(client, reader, agent="helper")
-    assert with_own["config_digest"] not in (helper["digest"], record["config_digest"])  # its channel counts
+    assert with_own["config_digest"] not in (helper["digest"], record["config_digest"])
     runs = tables.runs
     assert live.sql(hub_db, select(runs.c.plugin_config).where(runs.c.id == own["id"])) == [
         ({"sandbox": {"channel": "ops"}},)
     ]
-    # what a run ran with stays as its claim found it
     written(client, hub["owner"], {"values": {"greeting": "changed later"}})
     assert recorded(plain["id"])[0]["config_digest"] == record["config_digest"]
     assert client.get(f"/v1/projects/{PROJECT}/runs/{plain['id']}/plugins", headers=hub["stranger"]).status_code == 404
-
-
-# The command line
 
 
 def test_hub_plugin_enable_and_config_cli_grant_write_roll_back_and_print_the_effective_config(
@@ -478,7 +443,6 @@ def test_hub_plugin_enable_and_config_cli_grant_write_roll_back_and_print_the_ef
         again = json.loads(ok(plugin_cli("owner", "enable", "sandbox", "--project", PROJECT, "--yes", "--json")).out)
         assert_json_keys("hub plugin enable", again)
 
-        # the project's layer: --set as JSON or text, a secret from stdin, never on the command line or printed
         base = ("config", "sandbox", "--project", PROJECT)
         set_ = ok(plugin_cli("owner", *base, "--set", "greeting=hi there", "--set", "retries=2", "--json"))
         layer = json.loads(set_.out)
@@ -497,7 +461,6 @@ def test_hub_plugin_enable_and_config_cli_grant_write_roll_back_and_print_the_ef
         rolled = ok(plugin_cli("owner", "rollback", "sandbox", "--project", PROJECT, "--to", "1")).out
         assert rolled == f"Rolled the layer of project {PROJECT} of plugin sandbox back to v1, as v3.\n"
 
-        # the effective config of every plugin the project enabled
         printed = ok(plugin_cli("other", "config", "--project", PROJECT, "--effective")).out
         assert f"Plugin sandbox 1.0.0 in project {PROJECT}, for @{PROJECT}:" in printed
         assert '  greeting = "hi there"  [project v3]' in printed and "  problem: token: required" in printed
@@ -510,7 +473,6 @@ def test_hub_plugin_enable_and_config_cli_grant_write_roll_back_and_print_the_ef
             in plugin_cli("owner", "config", "sandbox", "--instance", "--effective").err
         )
 
-        # the hub's own layer, for hub admins
         hub_layer = ok(plugin_cli("admin", "config", "sandbox", "--instance", "--set", "channel=ops")).out
         assert hub_layer.startswith("Plugin sandbox, the hub's own layer, v1, by octo-admin")
         assert "needs a hub admin" in plugin_cli("owner", "config", "sandbox", "--instance", "--set", "channel=ops").err

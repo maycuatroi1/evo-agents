@@ -1,10 +1,3 @@
-"""Blockers of a task (``evo_agents.hub.server.tasks.service.blockers``), as criterion a1 of plan pm-daily-tracking names
-them: a blocker is a flag beside the status, set by a writer against a member, another task or a text, cleared or
-edited later, with one row of the task's history each time; an open decision of a run that belongs to the task is a
-blocker read at the time; the tasks list says which tasks are blocked and keeps them with ``?blocked=true``. A sprint
-records when it turned active.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -55,7 +48,6 @@ def blocked(client, headers) -> list[str]:
 
 
 def ask(hub_db, run_id: int) -> int:
-    """An open decision of run ``run_id``."""
     d, r = tables.decisions, tables.runs
     values = {
         "run_id": r.c.id,
@@ -138,7 +130,7 @@ def test_tasks_blocker_is_edited_cleared_and_each_change_is_history(client, hub)
     assert (moved["reason"], moved["waiting_kind"], moved["waiting_on"]) == ("the key was lost", "task", "T-2")
     assert unblock(client, hub["bao"], "T-1", first["id"], expect=422, waiting_task="T-1")
     unblock(client, hub["bao"], "T-1", 999, expect=404, cleared=True)
-    unblock(client, hub["bao"], "T-2", first["id"], expect=404, cleared=True)  # another task's blocker
+    unblock(client, hub["bao"], "T-2", first["id"], expect=404, cleared=True)
 
     gone = unblock(client, hub["bao"], "T-1", first["id"], cleared=True)
     assert gone["cleared_at"] is not None and gone["cleared_by"] == "bao"
@@ -189,7 +181,7 @@ def test_tasks_blocker_an_open_decision_of_a_linked_run_or_step_blocks_until_it_
         f"/v1/projects/{PROJECT}/decisions/{decision}/answer", json={"option": "yes"}, headers=hub["owner"]
     )
     assert answered.status_code == 200, answered.text
-    assert blocked(client, hub["eve"]) == ["T-1"]  # only the blocker set by hand is left
+    assert blocked(client, hub["eve"]) == ["T-1"]
     assert [b["kind"] for b in shown(client, hub["eve"], "T-2")["blockers"]] == []
 
 
@@ -211,11 +203,11 @@ def test_tasks_blocker_sprint_records_when_it_turned_active(client, hub):
 @pytest.mark.parametrize(
     "change",
     [
-        lambda k: update(k.blockers).values(waiting_text="the bank"),  # a member and a text
-        lambda k: update(k.blockers).values(waiting_user_id=None),  # nobody
-        lambda k: update(k.blockers).values(waiting_task_id=k.blockers.c.task_id, waiting_user_id=None),  # itself
+        lambda k: update(k.blockers).values(waiting_text="the bank"),
+        lambda k: update(k.blockers).values(waiting_user_id=None),
+        lambda k: update(k.blockers).values(waiting_task_id=k.blockers.c.task_id, waiting_user_id=None),
         lambda k: update(k.blockers).values(reason=""),
-        lambda k: update(k.blockers).values(cleared_at=k.blockers.c.since),  # cleared by nobody
+        lambda k: update(k.blockers).values(cleared_at=k.blockers.c.since),
     ],
     ids=["two-sides", "no-side", "itself", "reason", "cleared-unsigned"],
 )

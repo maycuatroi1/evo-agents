@@ -1,6 +1,3 @@
-"""`kg bench` on the memory sets: a small LongMemEval and MemoryAgentBench made here, nothing downloaded
-(evo_agents.kg.bench.memory, docs/kg-bench.md)."""
-
 import json
 from collections import namedtuple
 from pathlib import Path
@@ -29,7 +26,6 @@ TOPICS = [
 
 
 def _id(prefix: str, part: str, start: int = 0) -> str:
-    """The first question id from ``prefix<n>`` that falls in ``part``."""
     n = start
     while memory.question_part(f"{prefix}{n}") != part:
         n += 1
@@ -63,7 +59,6 @@ def _write(path: Path, rows, as_list: bool = False) -> None:
 
 @pytest.fixture
 def sets(tmp_path, monkeypatch, kg_env):
-    """Both memory sets in a mirror (JSON in place of their parquet), and the cache: (cache, mirror, ids)."""
     monkeypatch.setattr(graphs, "disk_usage", lambda path: ROOMY)
     monkeypatch.setattr(memory, "SOURCES", {memory.LONGMEMEVAL: (LME,), memory.MEMORYAGENTBENCH: (MAB_AR, MAB_CR)})
     monkeypatch.setattr(memory, "MAB_ABILITY", {MAB_AR.file: memory.MAB_ACCURATE, MAB_CR.file: memory.MAB_FORGETTING})
@@ -166,7 +161,7 @@ def test_scores_are_those_of_the_sets_retrieval_script():
     two = memory.session_metrics([3, 1, 4, 5, 6, 0], [1, 0])
     assert two["recall_all@5"] == 0.0 and two["recall_any@5"] == 1.0 and two["recall_all@10"] == 1.0
     assert two["ndcg_any@5"] == round((1 / 1.584962500721156) / (1 + 1 / 1.584962500721156), 4)
-    assert memory.session_metrics([1, 0], [1, 0], unmatched=1)["recall_all@5"] == 0.0  # one never found
+    assert memory.session_metrics([1, 0], [1, 0], unmatched=1)["recall_all@5"] == 0.0
     assert memory.session_metrics([], [2])["ndcg_any@10"] == 0.0
     assert memory.is_abstention("gpt4_2655b836_abs") and not memory.is_abstention("gpt4_2655b836")
     assert memory.question_part("0a995998") == memory.question_part("0A995998")
@@ -229,7 +224,7 @@ def test_run_scores_the_labelled_questions_and_builds_every_graph(sets, kg_env, 
     lme, mab = summary["benches"][memory.LONGMEMEVAL], summary["benches"][memory.MEMORYAGENTBENCH]
     assert lme["primary"] == "recall_all@5" and lme["limit"] == memory.LIMIT and "test" not in lme["parts"]
     assert lme["revision"] == {"t/lme": "1" * 40}
-    assert lme["parts"]["holdout"]["n"] == 1 and lme["parts"]["tune"]["n"] == 1  # the abstention one left out
+    assert lme["parts"]["holdout"]["n"] == 1 and lme["parts"]["tune"]["n"] == 1
     assert lme["build"]["built"] == 2 and lme["build"]["failed"] == 0
     held = next(r for r in summary["tasks"] if r["id"] == ids["holdout"])
     assert held["metrics"]["recall_all@5"] == 1.0 and held["error"] is None and held["skipped"] is None
@@ -244,11 +239,10 @@ def test_run_scores_the_labelled_questions_and_builds_every_graph(sets, kg_env, 
     assert rows["factconsolidation_sh_6k"]["retrieval"] == memory.NO_LABELS
     assert rows["longmemeval_s*"]["retrieval"]["holdout"]["n"] == 1
     assert mab["parts"]["holdout"]["n"] == 1 and mab["parts"]["holdout"]["primary"] == 1.0
-    assert {d: r["graphs"] for d, r in rows.items()} == {d: 1 for d in rows}  # unlabelled: built whatever its part
+    assert {d: r["graphs"] for d, r in rows.items()} == {d: 1 for d in rows}
 
     required = ["--require", f"{memory.LONGMEMEVAL},{memory.MEMORYAGENTBENCH}", "--split", "holdout"]
     assert main(["kg", "bench", "show", str(out), *required]) == 0
-    # a second run reuses every graph and every answer
     again = tmp_path / "results" / "again.json"
     assert main(["kg", "bench", "run", memory.LONGMEMEVAL, *argv, "--out", str(again)]) == 0
     second = compare.load_summary(again)["benches"][memory.LONGMEMEVAL]

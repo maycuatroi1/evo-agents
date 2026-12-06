@@ -1,10 +1,3 @@
-"""The optional event bus (``evo_agents.hub.bus``, ``evo_agents.hub.deliverer``): without EVO_HUB_BROKER_URL the hub
-delivers through its jobs as before; with it, a commit's deliveries reach their plugin within seconds through RabbitMQ,
-once each and in order, and nothing is lost while the broker is away.
-
-The tests marked ``broker`` run against a real RabbitMQ named by EVO_HUB_TEST_BROKER_URL and skip without it; each
-uses an exchange and queues of its own, so tests running at once on one broker never take each other's messages."""
-
 from __future__ import annotations
 
 import asyncio
@@ -42,13 +35,11 @@ from tests.hub.test_runs import add_worker, claim, dispatched
 
 BROKER = os.environ.get("EVO_HUB_TEST_BROKER_URL", "").strip()
 broker = pytest.mark.skipif(not BROKER, reason="EVO_HUB_TEST_BROKER_URL is not set: these tests need RabbitMQ")
-WITHIN = 5.0  # seconds from a commit to its plugin, with the bus
-STOP_WITHIN = 30.0  # seconds for a deliverer to stop and its broker to close
+WITHIN = 5.0
+STOP_WITHIN = 30.0
 
 
 class FakeBroker:
-    """A stand-in for ``deliverer.Broker``: it records what it published, or refuses while ``down``."""
-
     def __init__(self):
         self.published, self.down, self.ready = [], False, True
 
@@ -81,7 +72,7 @@ def _committed(client, hub, db) -> list[int]:
     worker = add_worker(client, hub["owner"], "mac-mini", slots=3)
     dispatched(client, hub["owner"], [2, 4, 5])
     for _ in range(3):
-        claim(client, worker)  # a run.state event each
+        claim(client, worker)
     ids = _ids(db)
     assert len(ids) >= 2, "runs queued then one claimed: several run.state deliveries"
     return ids
@@ -93,9 +84,6 @@ def _clear_jobs(db) -> None:
 
 def _soon_jobs(db, task: str) -> list[tuple]:
     return [row for row in _waiting(db, task) if row[1] == task]
-
-
-# Without the broker (a1)
 
 
 def test_without_the_broker_a_commit_queues_its_jobs_and_health_says_off(client, hub, hub_db, fake, monkeypatch):
@@ -132,11 +120,8 @@ def test_health_reports_a_broker_away_as_error_and_stays_ok(hub_db, tmp_path, gi
     assert found.status_code == 200 and body["broker"] == "error" and body["status"] == "ok" and body["failed"] == []
 
 
-# With the bus: the relay, without a broker of its own
-
-
 def test_with_the_bus_a_commit_wakes_the_relay_instead_of_queueing_a_job(client, hub, hub_db, fake, monkeypatch):
-    _clear_jobs(hub_db)  # what the setup queued before the bus was on
+    _clear_jobs(hub_db)
     monkeypatch.setenv(bus.BROKER_VARIABLE, "amqp://guest:guest@127.0.0.1:1/")
     _committed(client, hub, hub_db)
     enable(client, hub["owner"], permissions=ASKED)
@@ -165,7 +150,6 @@ def test_the_relay_publishes_each_due_delivery_once_in_order_and_again_when_nobo
     on_hub(client, lambda app: relay.relay_once())
     assert fake_broker.published == [("plugin.sample.run.state", {"id": ids[0]})], "a message the broker lost"
 
-    # A delivery tried and put off is published again once it falls due, not before.
     fake.answers["event"] = plugin_events.PluginCallError(-32603, "busy", retry_after=1)
     assert on_hub(client, lambda app: plugin_events.deliver_one(app.state.engine, ids[1], host=fake)) == "retried"
     fake_broker.published.clear()
@@ -207,7 +191,6 @@ def test_while_the_broker_is_away_the_jobs_deliver_and_the_bus_carries_it_again_
     d = tables.plugin_deliveries
     assert live.sql(hub_db, select(d.c.published_at).order_by(d.c.id)) == [(None,)] * len(ids)
 
-    # The job queued then delivers everything due, as without the bus; the minute's pass leaves what is fresh.
     async def minute(app):
         return await plugin_events.deliver(
             app.state.engine, host=fake, schedule=False, grace=plugin_events.BUS_GRACE_SECONDS
@@ -220,8 +203,6 @@ def test_while_the_broker_is_away_the_jobs_deliver_and_the_bus_carries_it_again_
 
 
 def test_a_relay_cancelled_mid_transaction_stops_even_when_the_rollback_fails():
-    """A stop that cancels the relay inside a transaction whose rollback raises (an invalidated connection) still ends
-    it: the error that replaced the CancelledError is not one to try again on."""
     relay = deliverer.Deliverer(None, FakeBroker(), dsn="")
 
     async def relay_once():
@@ -244,8 +225,6 @@ def test_a_relay_cancelled_mid_transaction_stops_even_when_the_rollback_fails():
 
 
 def test_a_relay_whose_cancel_a_library_swallowed_still_stops(monkeypatch):
-    """A stop whose CancelledError the driver swallows inside ``relay_once``, which then returns as if nothing
-    happened, still ends the relay instead of leaving it to wait for the next wake."""
 
     class Engine:
         @contextlib.asynccontextmanager
@@ -280,12 +259,8 @@ def test_a_relay_whose_cancel_a_library_swallowed_still_stops(monkeypatch):
     asyncio.run(scenario())
 
 
-# With a real RabbitMQ (a2, a3, a6)
-
-
 @pytest.fixture
 def rabbit(monkeypatch):
-    """A broker of the test's own: an exchange and queue names no other test uses, deleted after."""
     if not BROKER:
         pytest.skip("EVO_HUB_TEST_BROKER_URL is not set: these tests need RabbitMQ")
     tag = secrets.token_hex(4)
@@ -328,7 +303,7 @@ def _stop(client, started) -> None:
 
     async def end(app):
         stop.set()
-        await asyncio.wait_for(task, STOP_WITHIN)  # a stop that never ends fails here rather than hold the run
+        await asyncio.wait_for(task, STOP_WITHIN)
         await asyncio.wait_for(found.broker.close(), STOP_WITHIN)
 
     on_hub(client, end)
@@ -359,18 +334,16 @@ def test_with_a_broker_events_reach_the_plugin_within_seconds_once_and_in_order(
         _ready(started)
         worker = add_worker(client, hub["owner"], "mac-mini", slots=3)
         dispatched(client, hub["owner"], [2, 4, 5])
-        claim(client, worker)  # committed: a run.state event; no procrastinate worker runs in this test
+        claim(client, worker)
         took = _until(lambda: len(_events(fake)) >= 1)
         assert took < WITHIN
         ids = _ids(hub_db)
         assert _events(fake) == ids, "in the order they were committed"
 
-        # The same id published again is acked and dropped: the claim on the outbox decides.
         on_hub(client, lambda app: started[0].broker.publish(bus.routing_key("sample", "run.state"), {"id": ids[0]}))
         time.sleep(1.0)
         assert _events(fake) == ids and _states(hub_db) == ["delivered"] * len(ids)
 
-        # Many at once keep their order through the plugin's single active consumer.
         claim(client, worker)
         claim(client, worker)
         _until(lambda: len(_events(fake)) == len(_ids(hub_db)), 15)
@@ -387,11 +360,11 @@ def test_a_broker_away_loses_nothing_and_the_bus_carries_it_once_back(client, hu
         worker = add_worker(client, hub["owner"], "mac-mini")
         dispatched(client, hub["owner"], [2])
         claim(client, worker)
-        _until(lambda: _soon_jobs(hub_db, jobs.DELIVER_PLUGIN_EVENTS) != [])  # the jobs deliver meanwhile
+        _until(lambda: _soon_jobs(hub_db, jobs.DELIVER_PLUGIN_EVENTS) != [])
         assert _events(fake) == []
     finally:
         _stop(client, away)
-    _clear_jobs(hub_db)  # no job runs here: the bus must deliver
+    _clear_jobs(hub_db)
     started = _start(client, fake)
     try:
         _ready(started)
@@ -409,7 +382,7 @@ def test_a_message_the_broker_lost_is_published_again_by_the_sweeper(client, hub
     worker = add_worker(client, hub["owner"], "mac-mini")
     dispatched(client, hub["owner"], [2])
     claim(client, worker)
-    live.sql(hub_db, update(d).values(published_at=func.now()))  # carried by a relay that died before publishing
+    live.sql(hub_db, update(d).values(published_at=func.now()))
     started = _start(client, fake)
     try:
         _ready(started)
@@ -439,4 +412,4 @@ def test_hub_deliver_refuses_to_start_without_the_broker(monkeypatch, capsys):
     monkeypatch.delenv(bus.BROKER_VARIABLE, raising=False)
     monkeypatch.setenv("EVO_HUB_DSN", "postgresql://h@127.0.0.1:1/h")
     assert main(["hub", "deliver"]) == 2
-    assert HOST_TOKEN  # the fixtures' module is loaded
+    assert HOST_TOKEN

@@ -1,11 +1,3 @@
-"""Runs that need a network go to a worker that reaches it (plan workers-know-their-networks, step 3).
-
-A plan run asks net=<name> of the project's default networks, the plan's and those of its steps not done; a step run
-those of its step; every other run of the project its default networks; plan and step runs the plan's worker_labels
-too (``runs.service.networks``). A run no ready node of its pool reaches stays queued, says why, and the admins hear of
-each outage once; a plan whose steps need networks no node reaches at once is queued as step runs.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -52,7 +44,6 @@ def declare(client, headers, *names: str, default=()) -> None:
 
 
 def reaches(client, worker: dict, *names: str) -> dict:
-    """A heartbeat of ``worker`` whose probes found ``names`` green and every other network it probes red."""
     asked = beat(client, worker).get("networks") or []
     now = datetime.now(UTC).isoformat()
     reports = []
@@ -74,7 +65,6 @@ def put_plan(client, headers, body: dict, plan_id: str = REACH):
 
 
 def network_plan(steps: dict[int, list[str]], **extra) -> dict:
-    """The rollout plan of the run tests, each step of ``steps`` naming those networks."""
     body = plan_body()
     for step in body["steps"]:
         if step["id"] in steps:
@@ -163,7 +153,7 @@ def test_run_waits_queued_without_reaching_node(client, hub):
     declare(client, admin, VPN)
     assert put_plan(client, admin, network_plan({4: [VPN]})).status_code == 200
     node = add_worker(client, admin, "lumen-a")
-    reaches(client, node)  # probes it, red
+    reaches(client, node)
     (run,) = step_runs(client, admin, [4])
     assert claim(client, node) is None, "a worker without net=lumen-vpn never takes it"
     assert client.get(f"/v1/projects/{PROJECT}/runs/{run['id']}", headers=admin).json()["state"] == "queued"
@@ -213,10 +203,10 @@ def test_one_notice_per_network_outage(client, hub, hub_db):
     reaches(client, node, VPN)
     assert claim(client, node)["id"] == first["id"]
     assert control(client, admin, second["id"], "cancel").status_code == 200
-    (third,) = step_runs(client, admin, [5])  # queues while a node reaches it: the outage is over
+    (third,) = step_runs(client, admin, [5])
     assert len(notices()) == 1
 
-    reaches(client, node)  # and it is lost a second time
+    reaches(client, node)
     assert control(client, admin, third["id"], "cancel").status_code == 200
     step_runs(client, admin, [5])
     assert len(notices()) == 2
@@ -228,13 +218,13 @@ def test_plan_splits_into_step_runs_when_no_node_covers_all(client, hub):
     assert put_plan(client, admin, network_plan({4: [VPN], 5: [LAN]})).status_code == 200
     vpn_node, lan_node = add_worker(client, admin, "lumen-a"), add_worker(client, admin, "lumen-b")
     reaches(client, vpn_node, VPN)
-    reaches(client, lan_node, VPN, LAN)  # covers both: one plan run
+    reaches(client, lan_node, VPN, LAN)
     whole = plan_run(client, admin)
     assert whole.status_code == 201, whole.text
     assert whole.json()["kind"] == "plan"
     assert control(client, admin, whole.json()["id"], "cancel").status_code == 200
 
-    reaches(client, lan_node, LAN)  # now no node reaches both at once
+    reaches(client, lan_node, LAN)
     split = plan_run(client, admin)
     assert split.status_code == 201, split.text
     assert split.json()["kind"] == "step" and "queued a run of each step ready" in split.json()["warning"]

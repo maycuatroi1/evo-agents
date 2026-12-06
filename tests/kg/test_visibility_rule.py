@@ -1,8 +1,3 @@
-"""The rule of who reads an element of a graph (``evo_agents.kg.visibility.Visibility``: ``sees``, ``under``, ``pick``,
-``reads``), run through every place that decides it over the same cases: the masks of a snapshot, its view, the label a
-reader reads a guarded element with, the hub run's reads (``labelled``, ``entity_map_reads``), a branch's operations,
-the clusters every reader reads and the check that a reader sees a whole build."""
-
 from __future__ import annotations
 
 import json
@@ -26,13 +21,12 @@ NOBODY = frozenset()
 
 PUBLIC = (0, 0, "T", NOBODY)
 INTERNAL = (1, 0, "T", NOBODY)
-ELSEWHERE = (0, 1, "T", NOBODY)  # public level, a location above the lowest
+ELSEWHERE = (0, 1, "T", NOBODY)
 SECRET = (2, 1, "T", NOBODY)
 IN_CHAT = (0, 0, "T", CHAT)
 IN_OTHER = (0, 0, "T", OTHER)
-TOP = (0, 0, "T", EVERY)  # the highest audience: only a reader that is every principal reads it
+TOP = (0, 0, "T", EVERY)
 
-# each element's policy: one label, or the labels of its guards; a guard's props say which guard it is
 POLICIES = {
     "public": PUBLIC,
     "internal": INTERNAL,
@@ -51,13 +45,13 @@ class Case:
     policy: str
     reader: frozenset[str]
     ceiling: tuple[int, int] | None
-    reads: bool  # with ``ceiling`` as the reader's grant; None reads nothing
-    picked: int | None = 0  # the guard the reader reads the element with (``pick``); 0 for one label it sees
+    reads: bool
+    picked: int | None = 0
 
 
 CASES = [
     Case("public", NOBODY, (0, 0), True),
-    Case("public", NOBODY, None, False, 0),  # no grant
+    Case("public", NOBODY, None, False, 0),
     Case("internal", NOBODY, (0, 0), False),
     Case("internal", NOBODY, (1, 0), True),
     Case("elsewhere", NOBODY, (1, 0), False),
@@ -69,11 +63,10 @@ CASES = [
     Case("in-chat", EVERY, (0, 0), True),
     Case("top", CHAT | OTHER, (2, 1), False, None),
     Case("top", EVERY, (0, 0), True),
-    # guards: any one lets a reader in, the first it reads within the ceiling is the one it reads
     Case("chat-or-public", NOBODY, (0, 0), True, 1),
     Case("chat-or-public", CHAT, (0, 0), True, 0),
     Case("chat-or-public", NOBODY, None, False, 1),
-    Case("secret-or-chat", NOBODY, (0, 0), False, 0),  # it sees the first, which is above the ceiling
+    Case("secret-or-chat", NOBODY, (0, 0), False, 0),
     Case("secret-or-chat", NOBODY, (2, 1), True, 0),
     Case("secret-or-chat", CHAT, (0, 0), True, 1),
     Case("secret-or-chat", CHAT, (2, 1), True, 0),
@@ -92,7 +85,6 @@ def _guards(policy: tuple) -> tuple:
 
 
 def _row(nid: str, policy: tuple) -> tuple:
-    """The NODE_COLUMNS row of a node of ``policy``: its label its first guard's, its props that guard's index."""
     guards = _guards(policy)
     lvl, loc, integrity, audience = guards[0] if guards else policy
     aud = json.dumps(sorted(audience)) if audience else None
@@ -119,7 +111,6 @@ def test_every_place_that_decides_who_reads_an_element_answers_the_rule(case: Ca
     sees, under = Visibility.sees(policy, reader), Visibility.under(policy, reader, ceiling)
     guards = _guards(policy)
 
-    # the rule
     assert Visibility.policy(node) == policy
     assert Visibility.reads(policy, reader, ceiling) is case.reads
     assert case.reads == (ceiling is not None and sees and under)
@@ -127,7 +118,6 @@ def test_every_place_that_decides_who_reads_an_element_answers_the_rule(case: Ca
         assert Visibility.pick(guards, reader, ceiling) == case.picked
     assert sees == (case.picked is not None)
 
-    # the masks of a snapshot: a byte per policy, the ceiling of a view (None: any level)
     policies = snapshot_masks.of(snap)
     sight = snapshot_masks.Sight(policies, reader)
     number = policies.node[snap.index[case.policy]]
@@ -136,7 +126,6 @@ def test_every_place_that_decides_who_reads_an_element_answers_the_rule(case: Ca
     picked_label = None if case.picked is None else (guards[case.picked] if guards else policy)
     assert snapshot_masks.label_read(policies.keys[number], reader, ceiling) == picked_label
 
-    # a view of it, and the row as the reader reads it
     view = snap.view(reader, ceiling)
     assert view.sees(node) is sees and view.under(node, ceiling) is under
     read = read_as(node, reader, ceiling)
@@ -149,29 +138,24 @@ def test_every_place_that_decides_who_reads_an_element_answers_the_rule(case: Ca
     else:
         assert view.node(case.policy) is None
 
-    # a reader of a session or of the hub's web: what the view lets through, then the label it reads
     one = Visibility(clearance=ceiling, audience=reader)
     assert (sees and one.label(view.read(node, ceiling)["label"])) is case.reads
 
-    # the hub run's reads with ``ceiling`` as the grant
     (labelled,) = labelled_nodes(view, node_id=case.policy)
     assert labelled.seen is sees and labelled.within(ceiling) is case.reads
     assert (case.policy in {r[0] for r in entity_map_reads.node_rows(view, ceiling)}) is case.reads
 
-    # a branch reads a row by its own label, its first guard: stricter than the rule for a reader of a later guard
     own = guards[0] if guards else policy
     by_label = Visibility.reads(own, reader, ceiling)
     assert (case.policy in branch_ops.visible(rows, reader, ceiling)) is by_label
     assert by_label <= case.reads
 
-    # the clusters every reader reads: a reader of no audience, by the element's own label
     if reader == NOBODY and ceiling is not None and not guards:
         shared = {"label": Label(policy[0], policy[1], policy[2], frozenset(), policy[3])}
         assert clusters.shared(shared, ceiling) is case.reads
 
 
 def test_a_label_whose_level_or_location_is_unknown_is_above_every_ceiling():
-    """A NULL level or location (the columns are nullable) fails closed, as an unreadable guard does."""
     for label in ((None, 0, "T", NOBODY), (0, None, "T", NOBODY)):
         assert Visibility.sees(label, NOBODY)
         assert not Visibility.under(label, NOBODY, (9, 9)) and Visibility.under(label, NOBODY, None)
@@ -199,5 +183,4 @@ def test_a_label_whose_level_or_location_is_unknown_is_above_every_ceiling():
 def test_a_reader_sees_a_whole_build_when_its_top_label_and_audience_are_within(
     top, audience, clearance, reader, whole
 ):
-    """``sees_all``: what ``Visibility.reading`` and ``SnapshotSearch`` say of a build before reading it."""
     assert Visibility(clearance=clearance, audience=reader).holds_all(top, audience) is whole

@@ -1,12 +1,3 @@
-"""Seats that end (plan org-chart, criterion a5; ``evo_agents.hub.org``, ``evo_agents.hub.server.orgs.service.expiry``): the
-hourly job ends the seats past their end date or that of their cohort, with the hub as the actor of the audit, and
-running it again writes nothing; ``POST /v1/org/seats/{id}/end`` does the same at once. A person whose primary seat
-ended is at A0: the leases still out of their runs, on every project, go back and their GitHub tokens are revoked, the
-worker of such a run gets no new ones, and a run they dispatch is refused with 403 naming the unit and the day. What
-their grant lets them read stays, and a person whose seat is live sees nothing change.
-
-The model runs without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
@@ -22,8 +13,6 @@ TODAY = date(2026, 10, 22)
 
 
 def chart() -> Chart:
-    """root > lab (team) > intern-2026 (cohort, ends 2026-10-20); lena leads lab, ivan interns in the cohort, mia's
-    seat at the root ends 2026-10-21, and sam's seat at the root ended by hand on 2026-10-05."""
     units = {
         1: Unit(1, None, "root", "Organization", "org", ceiling="A5"),
         2: Unit(2, 1, "lab", "Lab", "team"),
@@ -34,7 +23,7 @@ def chart() -> Chart:
         11: Seat(11, 3, "intern", user_id=101, primary=True, reports_to=10),
         12: Seat(12, 1, "member", user_id=102, primary=True, ends_on=date(2026, 10, 21)),
         13: Seat(13, 1, "member", user_id=103, primary=True, ended_at=datetime(2026, 10, 5, 9, tzinfo=UTC)),
-        14: Seat(14, 2, "member", user_id=101, primary=False),  # a secondary seat keeps nobody in office
+        14: Seat(14, 2, "member", user_id=101, primary=False),
     }
     return Chart(units, seats)
 
@@ -54,15 +43,12 @@ def test_orgchart_expiry_the_day_a_seat_ended_and_who_is_at_a0():
         "dispatching a run is refused"
     )
     assert org.ended_refusal(c, 100, "lena", TODAY, what="dispatching a run") is None
-    # a seat ended by hand after its end date passed names the end date
     c.seats[12] = Seat(
         12, 1, "member", user_id=102, primary=True, ends_on=date(2026, 10, 21), ended_at=datetime.now(UTC)
     )
     assert org.end_day(c, c.seats[12], TODAY) == date(2026, 10, 21)
 
 
-# The job queue is the hub's (the hub-server extra, procrastinate), which macOS and Windows do not install: like the
-# other tests of the hub's periodic jobs, it runs where the hub tests do.
 @needs_pg
 def test_orgchart_expiry_the_job_runs_hourly_and_queues_at_most_one():
     from evo_agents.hub import jobs
@@ -72,8 +58,6 @@ def test_orgchart_expiry_the_job_runs_hourly_and_queues_at_most_one():
     assert periodic[jobs.EXPIRE_SEATS].cron == "5 * * * *"
     assert queue.tasks[jobs.EXPIRE_SEATS].queueing_lock == jobs.EXPIRE_SEATS
 
-
-# On the hub
 
 if pg.DSN:
     from sqlalchemy import func, select, update
@@ -124,8 +108,6 @@ def expire(client) -> dict:
 
 
 def two_runs_with_leases(client, hub, github) -> tuple:
-    """A run of owner and one of someone-else, each holding its leases: (owner's worker, run, GitHub token; theirs).
-    Their accounts are in the account pool of the project's default agent, whose next turn goes to someone-else's."""
     install(github, "evo-agents")
     env_secret(client, hub["owner"], "claude-oauth", "CLAUDE_CODE_OAUTH_TOKEN", sample())
     env_secret(client, hub["other"], "their-oauth", "CLAUDE_CODE_OAUTH_TOKEN", sample())
@@ -154,7 +136,6 @@ def test_orgchart_expiry_ending_a_primary_seat_takes_back_the_leases_and_refuses
     assert ended.status_code == 200, ended.text
     assert (ended.json()["effective"], ended.json()["source"]) == ("A0", f"seat:{seat['id']}")
 
-    # The leases of owner's run go back at once, and GitHub revokes its token; someone-else's run keeps its own.
     assert [row[4] for row in leases_of(hub_db, run_id)] == [True, True]
     assert revoked_at_github(github) == [token]
     assert audit_rows(hub_db, "credential.revoke")[-1][0].endswith(" by=org-seat-end")
@@ -171,12 +152,10 @@ def test_orgchart_expiry_ending_a_primary_seat_takes_back_the_leases_and_refuses
     plan_run = client.post(f"/v1/projects/{PROJECT}/plan-runs", json={"plan_id": PLAN}, headers=hub["owner"])
     assert plan_run.status_code == 403 and refused.json()["message"] == plan_run.json()["message"]
 
-    # What owner's grant lets them read stays, and someone-else dispatches as before.
     assert client.get(f"/v1/projects/{PROJECT}/runs", headers=hub["owner"]).status_code == 200
     assert client.get(f"/v1/projects/{PROJECT}/plans/{PLAN}", headers=hub["owner"]).status_code == 200
     assert dispatch(client, hub["other"], 2).status_code == 201
 
-    # A new primary seat puts owner back in office.
     added = client.post(
         "/v1/org/seats", json={"login": OWNER, "unit": "root", "role": "member", "primary": True}, headers=hub["admin"]
     )
@@ -194,7 +173,6 @@ def test_orgchart_expiry_the_hourly_job_ends_the_seats_of_a_cohort_past_its_end_
     assert placed.status_code == 201 and placed.json()["primary"], placed.text
     assert expire(client) == {"ended": 0, "runs": 0}, "nothing ended yet"
 
-    # The cohort's end passes: owner is at A0 before the job runs, and the job ends the seat and takes the leases.
     u = tables.org_units
     sql(hub_db, update(u).values(ends_on=func.current_date() - 2).where(u.c.slug == "intern-2026"))
     day = db_today(hub_db).toordinal() - 2
@@ -223,7 +201,6 @@ def test_orgchart_expiry_the_hourly_job_ends_the_seats_of_a_cohort_past_its_end_
     assert [row[4] for row in leases_of(hub_db, their_run)] == [False]
     assert ask(client, worker["headers"], run_id).status_code == 403
 
-    # Running it again writes nothing.
     assert expire(client) == {"ended": 0, "runs": 0}
     assert audit_rows(hub_db, "org.seat_end") == seat_audit
     assert audit_rows(hub_db, "credential.revoke") == revoke

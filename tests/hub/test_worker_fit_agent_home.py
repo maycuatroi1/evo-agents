@@ -1,7 +1,3 @@
-"""The fit of a worker for a run under an agent profile that is not its project's default
-(``runs.service.worker_fit.lacks_agent_home``): the pick of a chat run's worker and the candidates of a run refuse a
-daemon without the feature agent_home exactly when the claim would (``profiles.claim_clause``), and say so."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -30,7 +26,6 @@ def profile(*, default: bool = False, runtimes: list[str] | None = None) -> Simp
 
 def worker(features=OLD, runtimes=("claude-code", "codex")) -> SimpleNamespace:
     reports = {name: UP for name in runtimes}
-    # The place_* columns of worker_placement.columns, as a worker of no pool, no label and no taint has them.
     placement = {
         "place_pool": None,
         "place_labels": [],
@@ -66,7 +61,7 @@ def worker(features=OLD, runtimes=("claude-code", "codex")) -> SimpleNamespace:
 
 def test_a_daemon_without_agent_home_is_unfit_for_another_profiles_claude_code_run_and_says_why():
     old, scout = worker(), profile()
-    assert lacks_agent_home(old, scout)  # any: Claude Code comes first
+    assert lacks_agent_home(old, scout)
     why = unfit_worker(old, scout, "machine", "chat")
     assert why == (
         "runs evo-agents 0.9.0, which gives no Claude Code agent of @scout a config dir of its own (feature agent_home): "

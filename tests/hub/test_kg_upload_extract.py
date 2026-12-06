@@ -1,12 +1,3 @@
-"""The worker's reading of an uploaded archive into its source's items (plan kg-upload-archive, step 2): the job
-``hub.extract_uploads`` checks the archive's SHA-256, walks it without unpacking it, stores the items next to it,
-releases the uploads of the same source it replaces and queues a build, after which kg_search finds what only the PDF
-and only the docx say. Its log holds upload ids, counts and reasons; the paths of its report reach only a grant that
-sees the upload's label.
-
-The api and the worker run in this process and the blob store is moto's, as in ``tests.hub.test_kg``; the archive is
-the fixture of ``scripts/kg_upload_fixture.py``."""
-
 from __future__ import annotations
 
 import asyncio
@@ -75,7 +66,6 @@ def hub(hub_db, tmp_path, s3):
 
 
 def configure(hub, tmp_path: Path) -> Machine:
-    """Push a run of project alpha so the hub holds its knowledge config, and build it."""
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", doc("guide", "How the app works."))
     assert push(hub, laptop).ok
@@ -94,7 +84,6 @@ def upload(hub, path: Path, *, source: str = SOURCE, member: str = "alice", labe
 
 
 def extract(hub) -> dict:
-    """One pass of the job ``hub.extract_uploads``, as the worker runs it."""
     config = make_config(hub.db, hub.worker_dir, hub.s3)
 
     async def main():

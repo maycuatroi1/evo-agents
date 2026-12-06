@@ -1,7 +1,3 @@
-"""The job hub.local_spend (``evo_agents.hub.local.spend``): a local run whose machine sent no usage reports gets its
-spend from the transcripts the hub holds of its session, once a fingerprint, and a run with reports of its own is left
-to them."""
-
 from datetime import UTC, datetime, timedelta
 from functools import partial
 
@@ -54,7 +50,7 @@ COST_STATE = {
 }
 LINES = [
     assistant("m1", OPUS, 1000, 500),
-    assistant("m1", OPUS, 1000, 500),  # a second block of the same message
+    assistant("m1", OPUS, 1000, 500),
     assistant("m2", OPUS, 2000),
     COST_STATE,
     assistant("m3", OPUS, 500),

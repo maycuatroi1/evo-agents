@@ -1,10 +1,3 @@
-"""The handoff between the agents of an agent system (criterion a13 of plan multi-agent-systems): an ask carries a
-brief (goal, output, bounds, done-when, refs) that heads the prompt of the run asked and that its span records; an
-ask off the asker's interacts edges is refused without a reason and runs off design with one; the budget of a trace
-refuses the next ask; ``worker agent forward --run RUN`` posts the last answer of a run of the same trace verbatim,
-written by its agent and forwarded by the run's. An agent of no system asks as before.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -54,8 +47,6 @@ def test_forward_takes_the_run_whose_answer_it_posts():
     assert args.run == 42 and args.func is agent.AGENT_FORWARD
 
 
-# On the hub
-
 from tests.hub import pg  # noqa: E402
 
 if pg.DSN:
@@ -91,7 +82,6 @@ if pg.DSN:
         return response.json()
 
     def system_desk(client, hub, spec: dict = SPEC) -> tuple:
-        """The system review (in -> reviewer -> fixer), a worker for each agent, and the owner's run of @reviewer."""
         put_system(client, hub["owner"], spec)
         studio = chat_worker(client, hub["owner"], "studio", slots=3)
         fixer = chat_worker(client, hub["owner"], "fixer-node", slots=3, pool="fixer")
@@ -182,7 +172,6 @@ if pg.DSN:
         (span,) = [s for s in spans_of(hub_db) if s["tool"] == "agent_forward" and s["status"] == "ok"]
         assert span["attributes"]["evo.forwarded_run_id"] == child and span["message_id"] == done["message_id"]
 
-        # a run of another trace is not forwarded
         other_chat = created(client, hub["owner"], title="Another talk", agents=["reviewer"])
         _, elsewhere = started(client, hub, studio, other_chat, "@reviewer read the release notes")
         moved(client, studio, elsewhere["id"], "verifying", "done")

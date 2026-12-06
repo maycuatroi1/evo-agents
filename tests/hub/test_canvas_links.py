@@ -1,18 +1,3 @@
-"""What a claim of the core plugin canvas links, as criterion a7 of plan living-lean-canvas names it: the use cases of
-the plugin srs that realize it and the keys of the project's registry of signals that measure it
-(``evo_agents.hub.server.canvas.service.links``); and, as criterion a3 of plan problem-oriented-hub names it, the problems of
-the project it answers: one open or solved links, a code the project lacks or a dropped problem is refused, a link held
-before its problem was dropped stays, an export holds them and an import leaves out those the project lacks, problem
-show lists the claims that link it, and canvas__read names them.
-
-Checked here, on the hub: an edit links a use case by its code or an alias and keeps the code the SRS names it by, and
-links a declared signal key; the links are part of the claim's content, so each change is a rev with its diff, and an
-undo takes it back. A link the project does not hold is refused (422) and nothing is written: a code of no item, an
-item that is no use case, a use case of a project that does not enable srs, a key the registry lacks or archived; a
-link a claim holds already stays though its key was archived since. An export holds the links, and an import leaves
-out, with a warning, those the project does not hold. The product of the sample canvas, Northwind Pantry, is made up.
-"""
-
 from __future__ import annotations
 
 import copy
@@ -35,7 +20,7 @@ from evo_agents.plugins.core import ENTRY_POINT_GROUP
 from tests.hub import live
 from tests.hub.test_canvas_plugin import BASE, PROJECT, SLUG, edit, made, members, problem, shown, undo
 
-__all__ = ["members"]  # a fixture this module uses
+__all__ = ["members"]
 
 CORE = {
     "canvas": EntryPoint("canvas", "evo_agents.hub.server.canvas:MANIFEST", ENTRY_POINT_GROUP),
@@ -48,7 +33,6 @@ STOCKOUTS = "pantry.stock.outs_per_week"
 
 @pytest.fixture
 def plugins_core(monkeypatch):
-    """The entry points of the core plugins with canvas's and srs's, as the package installed declares them."""
     points = [point for point in core.entry_points(group=ENTRY_POINT_GROUP) if point.name not in CORE]
     points += list(CORE.values())
     monkeypatch.setattr(core, "entry_points", lambda *, group: list(points) if group == ENTRY_POINT_GROUP else [])
@@ -75,8 +59,6 @@ def declare(client, headers, name: str) -> None:
 
 @pytest.fixture
 def hub(client, members) -> dict:
-    """``members`` with srs and canvas enabled, alice's draft of the sample SRS (UC ORD-1, alias UC-ORD-001), the
-    signal keys of lead days and stock-outs, and alice's canvas of Northwind Pantry."""
     for plugin in ("srs", "canvas"):
         enable(client, members["owner"], plugin)
     body = {"markdown": SAMPLE_SRS.read_text(encoding="utf-8"), "slug": "demo-shop"}
@@ -96,15 +78,15 @@ def refused(client, headers, change: dict, why: str) -> None:
 def test_canvas_claim_links_a_use_case_by_code_or_alias_and_a_declared_signal_key_in_its_revs(client, hub):
     done = edit(client, hub["alice"], problem(use_cases=["uc-ord-001"], signal_keys=[STOCKOUTS]))
     (claim,) = done["claims"]
-    assert (claim["use_cases"], claim["signal_keys"]) == (["UC ORD-1"], [STOCKOUTS])  # the SRS's code
+    assert (claim["use_cases"], claim["signal_keys"]) == (["UC ORD-1"], [STOCKOUTS])
     changed = edit(
         client,
         hub["bao"],
         {"claim": "CL-1", "base_rev": 1, "use_cases": ["UC ORD-2", "UC ORD-1"], "signal_keys": [LEAD_DAYS, STOCKOUTS]},
     )
-    assert changed["claims"][0]["use_cases"] == ["UC ORD-1", "UC ORD-2"]  # sorted
+    assert changed["claims"][0]["use_cases"] == ["UC ORD-1", "UC ORD-2"]
     again = edit(client, hub["bao"], {"claim": "CL-1", "base_rev": 2, "use_cases": ["uc  ord-2", "UC ORD-1"]})
-    assert again["written"] == []  # the same links, however written: no rev
+    assert again["written"] == []
     whole = shown(client, hub["eve"], "CL-1")
     assert whole["rev"] == 2 and whole["revs"][1]["content"]["signal_keys"] == [LEAD_DAYS, STOCKOUTS]
     assert {(c["field"], tuple(c["before"]), tuple(c["after"])) for c in whole["revs"][1]["changes"]} == {
@@ -128,7 +110,7 @@ def test_canvas_claim_links_refuse_what_the_project_does_not_hold_and_write_noth
         ({"signal_keys": ["Pantry Basket"]}, "signal_keys takes the keys of signals"),
     ):
         refused(client, hub["alice"], {"claim": "CL-1", "base_rev": 1, **change}, why)
-        refused(client, hub["alice"], problem(**change), why)  # a new claim too
+        refused(client, hub["alice"], problem(**change), why)
     many = client.post(
         f"{BASE}/canvases/{SLUG}/edit",
         json={"changes": [problem(use_cases=[f"UC ORD-{n}" for n in range(21)])]},
@@ -143,7 +125,7 @@ def test_canvas_claim_links_refuse_what_the_project_does_not_hold_and_write_noth
     archived = client.post(f"/v1/projects/{PROJECT}/signal-keys/{LEAD_DAYS}/archive", headers=hub["owner"])
     assert archived.status_code == 200, archived.text
     kept = edit(client, hub["alice"], {"claim": "CL-1", "base_rev": 1, "text": "Shops run out by Thursday"})
-    assert kept["claims"][0]["signal_keys"] == [LEAD_DAYS]  # held already: it stays
+    assert kept["claims"][0]["signal_keys"] == [LEAD_DAYS]
     refused(client, hub["alice"], problem(signal_keys=[LEAD_DAYS]), f"signal key {LEAD_DAYS} of project")
 
 
@@ -183,8 +165,6 @@ def test_canvas_export_holds_the_links_and_an_import_leaves_out_those_the_projec
     assert (made_claim["use_cases"], made_claim["signal_keys"]) == (["UC ORD-2"], [STOCKOUTS])
 
 
-# Problems (plan problem-oriented-hub, criterion a3)
-
 STOCK_OUTS = {
     "statement": "Corner shops run out of milk between deliveries",
     "who": "the owners of corner shops",
@@ -210,7 +190,7 @@ def test_canvas_claim_links_problems_that_are_open_or_solved_and_keeps_one_dropp
         problem_made(client, hub["alice"], ref, {**STOCK_OUTS, "statement": f"{STOCK_OUTS['statement']} ({ref})"})
     problem_closed(client, hub["alice"], "P-3", "solved", "a second delivery on Wednesday")
     made_one = edit(client, hub["alice"], problem(problems=["P-3", "P-1", "P-1"]))
-    assert made_one["claims"][0]["problems"] == ["P-1", "P-3"]  # by number, once each; a solved one links
+    assert made_one["claims"][0]["problems"] == ["P-1", "P-3"]
     changed = edit(client, hub["bao"], {"claim": "CL-1", "base_rev": 1, "problems": ["P-2", "P-1"]})
     assert changed["claims"][0]["problems"] == ["P-1", "P-2"]
     whole = shown(client, hub["eve"], "CL-1")
@@ -227,11 +207,11 @@ def test_canvas_claim_links_problems_that_are_open_or_solved_and_keeps_one_dropp
             f"{BASE}/canvases/{SLUG}/edit", json={"changes": [problem(**change)]}, headers=hub["alice"]
         )
         assert answer.status_code == 422 and why in answer.json()["message"], answer.text
-    assert shown(client, hub["eve"], "CL-1")["rev"] == 2  # nothing was written
+    assert shown(client, hub["eve"], "CL-1")["rev"] == 2
 
     problem_closed(client, hub["owner"], "P-2", "dropped", "the same as P-1")
     kept = edit(client, hub["alice"], {"claim": "CL-1", "base_rev": 2, "text": "Shops run out by Thursday"})
-    assert kept["claims"][0]["problems"] == ["P-1", "P-2"]  # linked before it was dropped: it stays
+    assert kept["claims"][0]["problems"] == ["P-1", "P-2"]
     refused(client, hub["alice"], problem(problems=["P-2"]), f"problem P-2 of project {PROJECT} is dropped")
     taken_back = undo(client, hub["bao"], ("CL-1", 3))["claims"][0]
     assert taken_back["problems"] == ["P-1", "P-2"]
@@ -253,7 +233,7 @@ def test_problem_show_lists_the_claims_that_link_it_and_an_export_holds_them(cli
     assert [(c["canvas"], c["code"], c["cell"], c["status"]) for c in answer.json()["claims"]] == [
         (SLUG, "CL-1", "problem", "assumption"),
         (SLUG, "CL-2", "solution", "assumption"),
-    ]  # an archived claim is left out
+    ]
     assert answer.json()["claims"][0]["canvas_name"] == "Northwind Pantry"
     assert answer.json()["plans"] == []
 
@@ -283,8 +263,6 @@ def opportunity_made(client, headers, ref: str, body: dict = DEPOT) -> dict:
 
 
 def test_canvas_claim_links_opportunities_that_are_not_dropped_and_keeps_one_dropped_since(client, hub):
-    """Plan opportunity-intake, criterion a5: a claim links at most 20 opportunities of its project beside its
-    problems, through an edit, its revs, an undo, an export and an import."""
     for ref in ("O-1", "O-2", "O-3"):
         opportunity_made(client, hub["alice"], ref, {**DEPOT, "statement": f"{DEPOT['statement']} ({ref})"})
     closed = client.post(
@@ -294,7 +272,7 @@ def test_canvas_claim_links_opportunities_that_are_not_dropped_and_keeps_one_dro
     )
     assert closed.status_code == 200, closed.text
     made_one = edit(client, hub["alice"], problem(opportunities=["O-3", "O-1", "O-1"]))
-    assert made_one["claims"][0]["opportunities"] == ["O-1", "O-3"]  # by number, once each; a missed one links
+    assert made_one["claims"][0]["opportunities"] == ["O-1", "O-3"]
     assert made_one["claims"][0]["problems"] == []
     changed = edit(client, hub["bao"], {"claim": "CL-1", "base_rev": 1, "opportunities": ["O-2", "O-1"]})
     assert changed["claims"][0]["opportunities"] == ["O-1", "O-2"]
@@ -312,7 +290,7 @@ def test_canvas_claim_links_opportunities_that_are_not_dropped_and_keeps_one_dro
             f"{BASE}/canvases/{SLUG}/edit", json={"changes": [problem(**change)]}, headers=hub["alice"]
         )
         assert answer.status_code == 422 and why in answer.json()["message"], answer.text
-    assert shown(client, hub["eve"], "CL-1")["rev"] == 2  # nothing was written
+    assert shown(client, hub["eve"], "CL-1")["rev"] == 2
 
     dropped = client.post(
         f"/v1/projects/{PROJECT}/opportunities/O-2/close",
@@ -321,7 +299,7 @@ def test_canvas_claim_links_opportunities_that_are_not_dropped_and_keeps_one_dro
     )
     assert dropped.status_code == 200, dropped.text
     kept = edit(client, hub["alice"], {"claim": "CL-1", "base_rev": 2, "text": "Shops run out by Thursday"})
-    assert kept["claims"][0]["opportunities"] == ["O-1", "O-2"]  # linked before it was dropped: it stays
+    assert kept["claims"][0]["opportunities"] == ["O-1", "O-2"]
     refused(client, hub["alice"], problem(opportunities=["O-2"]), f"opportunity O-2 of project {PROJECT} is dropped")
     taken_back = undo(client, hub["bao"], ("CL-1", 3))["claims"][0]
     assert taken_back["opportunities"] == ["O-1", "O-2"]
@@ -407,8 +385,6 @@ def test_canvas_read_names_the_problems_a_claim_links():
 
 
 def test_canvas_claim_delivery_is_code_unless_it_says_action_and_goes_through_edit_undo_export_and_import(client, hub):
-    """Plan problem-intake, criterion a3: a claim's delivery is code (the default) or action, written by an edit, kept
-    in its revs, undone with them, exported, and imported."""
     made_one = edit(client, hub["alice"], problem())
     assert made_one["claims"][0]["delivery"] == "code"
     assert shown(client, hub["eve"], "CL-1")["delivery"] == "code"

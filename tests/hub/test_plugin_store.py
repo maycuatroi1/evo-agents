@@ -1,13 +1,3 @@
-"""The hub's store of plugins (``evo_agents.hub.server.plugins.service.store``): a hub admin publishes a signed bundle through
-the blob store, installs, upgrades and removes a version; the hub refuses, with the reason in the message, a bundle
-that is unsigned, signed wrongly, altered, of a publisher the operator does not trust, a core plugin of a publisher
-that is not core, or outside its engines and plugin API; at each start it turns off an installed plugin that no
-longer runs on its release and tells the hub admins, and serves on. Then ``evo-agents hub plugin`` against
-``hub serve``.
-
-Everything here needs the hub: it skips without EVO_HUB_TEST_DSN and gets a database and a moto bucket of its own
-(``tests.hub.s3``). Sigstore signatures go through ``tests.plugins.samples.FakeSigstore``."""
-
 from __future__ import annotations
 
 import json
@@ -37,7 +27,6 @@ from tests.plugins.samples import (
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 pytest.importorskip("cryptography")
 
-# acme signs with a key and with its release workflow, evo is a core publisher, beta is trusted for another plugin.
 PUBLISHERS = (
     f"{ed25519_publishers()},acme=sigstore:{WORKFLOW},{ed25519_publishers(publisher='evo')},"
     f"{ed25519_publishers(OTHER_SEED, 'beta')}"
@@ -65,16 +54,12 @@ def make_app(hub_db, tmp_path, s3, *, publishers: str = PUBLISHERS, hub_version:
     if hub_version is not None:
         app.state.hub_version = hub_version
     app.state.plugin_sigstore = sigstore or FakeSigstore()
-    # The store as published bundles fill it: the core plugins of the image (builder, Telegram) stay out of it here, and
-    # test_plugin_points and the command line's test below show them beside published ones.
     app.state.core_plugins = CoreRegistry(())
     return app
 
 
 @contextmanager
 def started(hub_db, tmp_path, s3, **changes):
-    """A hub with the plugin publishers above (``make_app`` takes ``changes``), its admin and alice, a member who is
-    not one."""
     from fastapi.testclient import TestClient
 
     app = make_app(hub_db, tmp_path, s3, **changes)
@@ -90,7 +75,6 @@ def hub(hub_db, tmp_path, s3):
 
 
 def committed(hub, data: bytes, login: str = live.ADMIN) -> None:
-    """Upload and commit ``data`` as a bundle the hub holds itself, as `hub plugin publish` does."""
     from tests.hub.s3 import put_presigned
 
     item = {"sha256": _sha(data), "size": len(data), "kind": "plugin-bundle"}
@@ -153,7 +137,7 @@ def test_plugin_install_publish_list_show_upgrade_and_remove(hub):
     assert (version["signature_kind"], version["publisher"], version["tier"]) == ("ed25519", "acme", "isolated")
     assert version["signed_by"].startswith("ed25519:") and version["permissions"] == ["runs:read", "chats:write"]
     again = publish(hub, first, ed25519_signature(first.data), commit=False)
-    assert again.status_code == 200 and again.json()["created"] is False  # the same bytes change nothing
+    assert again.status_code == 200 and again.json()["created"] is False
 
     listed = hub.client.get("/v1/plugins", headers=hub.who[live.ADMIN]).json()
     assert [(p["name"], p["state"], p["installed_version"], p["latest_version"]) for p in listed] == [
@@ -180,7 +164,7 @@ def test_plugin_install_publish_list_show_upgrade_and_remove(hub):
     assert removed.json()["installed_version"] is None and removed.json()["latest_version"] == "1.1.0"
     assert "is not installed" in refusal(act(hub, "sandbox", "remove"), 409)
     assert "is not installed" in refusal(act(hub, "sandbox", "upgrade"), 409)
-    assert act(hub, "sandbox", "install", "1.0.0").json()["installed_version"] == "1.0.0"  # any version by number
+    assert act(hub, "sandbox", "install", "1.0.0").json()["installed_version"] == "1.0.0"
     assert "has no version 9.9.9" in refusal(act(hub, "sandbox", "upgrade", "9.9.9"), 404)
     assert "no plugin ghost on this hub" in refusal(
         hub.client.get("/v1/plugins/ghost", headers=hub.who[live.ADMIN]), 404
@@ -200,9 +184,6 @@ def test_plugin_install_publish_list_show_upgrade_and_remove(hub):
 
 @needs_pg
 def test_plugin_install_refuses_a_backend_the_plugin_host_could_not_run(hub):
-    """The second review of PR #72 (L4): the plugin host has no killer user for a plugin whose id on the hub is
-    MAX_PLUGIN_ID or more, as that user would meet the backends'. The hub refuses to install such a plugin's backend,
-    and says why, rather than let the host refuse to start it."""
     from sqlalchemy import func, select
 
     from evo_agents.plugins.bundle import pack
@@ -235,7 +216,7 @@ def test_plugin_install_is_for_hub_admins_and_a_version_never_changes(hub):
         json={"items": [{"sha256": packed.sha256, "size": len(packed.data), "kind": "plugin-bundle"}]},
         headers=hub.who["alice"],
     )
-    assert asked.status_code == 403  # the hub's own blobs are for hub admins only
+    assert asked.status_code == 403
 
     assert "is not committed for the hub" in refusal(publish(hub, packed, ed25519_signature(packed.data), commit=False))
     assert publish(hub, packed, ed25519_signature(packed.data)).status_code == 200
@@ -283,14 +264,12 @@ def test_plugin_sign_refusals_name_the_reason_and_record_nothing(hub):
     assert refusal(publish(hub, garbage, ed25519_signature(garbage.data))).startswith("refused (malformed): not a gzip")
     assert rows(hub.db, "plugins") == rows(hub.db, "plugin_versions") == 0 and audit_rows(hub.db) == []
 
-    # A Sigstore signature of the publisher's workflow, and a core plugin of a core publisher, are taken.
     signed = publish(hub, packed, sigstore_signature(packed.data))
     assert signed.status_code == 200, signed.text
     assert (signed.json()["version"]["signature_kind"], signed.json()["version"]["signed_by"]) == ("sigstore", SIGNER)
     evo_core = bundle_of(hub.tmp / "evo-core", id="evo-core", publisher="evo", tier="core")
     assert publish(hub, evo_core, ed25519_signature(evo_core.data)).status_code == 200
 
-    # A signature that cannot be checked here records nothing and says so.
     def unavailable(data, bundle):
         raise SignatureUnavailable("cannot load Sigstore's trust root (OSError: offline); try again shortly")
 
@@ -326,13 +305,12 @@ def test_plugin_install_checks_the_stored_bytes_and_the_publisher_again(hub, hub
     packed = bundle_of(hub.tmp / "v1")
     assert publish(hub, packed, ed25519_signature(packed.data)).status_code == 200
     changed = bytearray(packed.data)
-    changed[len(changed) // 2] ^= 0xFF  # the same size, other bytes
+    changed[len(changed) // 2] ^= 0xFF
     hub.s3.put(blob_key(packed.sha256), bytes(changed))
     message = refusal(act(hub, "sandbox", "install"))
     assert message.startswith("refused (altered): the blob store holds other bytes than bundle")
     hub.s3.put(blob_key(packed.sha256), packed.data)
 
-    # The operator stopped trusting acme's key: what was published before is not installed any longer.
     with TestClient(make_app(hub_db, tmp_path, s3, publishers=f"acme=sigstore:{WORKFLOW}")) as client:
         refused = client.post("/v1/plugins/sandbox/install", json={}, headers=hub.who[live.ADMIN])
         assert refusal(refused).startswith("refused (untrusted): publisher acme signs with Sigstore on this hub")
@@ -356,20 +334,20 @@ def notices(db) -> list[tuple]:
 
 @needs_pg
 def test_plugin_compat_at_start_turns_off_what_no_longer_runs_and_tells_the_hub_admins(hub_db, tmp_path, s3):
-    with started(hub_db, tmp_path, s3, hub_version="0.16.1") as hub:  # a hub the plugin runs on
+    with started(hub_db, tmp_path, s3, hub_version="0.16.1") as hub:
         old = bundle_of(tmp_path / "old", engines={"evo-agents": ">=0.16, <0.17"})
         assert publish(hub, old, ed25519_signature(old.data)).status_code == 200
         assert act(hub, "sandbox", "install").status_code == 200
     assert notices(hub_db) == []
 
-    with started(hub_db, tmp_path, s3, hub_version="0.17.0") as hub:  # the hub was upgraded past the plugin
+    with started(hub_db, tmp_path, s3, hub_version="0.17.0") as hub:
         shown = hub.client.get("/v1/plugins/sandbox", headers=hub.who[live.ADMIN]).json()
         assert (shown["state"], shown["installed_version"]) == ("disabled", "1.0.0")
         reason = (
             "plugin sandbox 1.0.0 does not run on evo-agents 0.17.0: it runs on evo-agents >=0.16, <0.17, not on 0.17.0"
         )
         assert shown["disabled_reason"] == reason and shown["disabled_at"] is not None
-        assert hub.client.get("/v1/health/live").status_code == 200  # the hub serves on
+        assert hub.client.get("/v1/health/live").status_code == 200
         [(login, kind, title, link, details)] = notices(hub_db)
         assert (login, kind, link) == (live.ADMIN, "plugin_disabled", "/admin/plugins")
         assert title == "Plugin sandbox turned off: it does not run on evo-agents 0.17.0"
@@ -378,7 +356,7 @@ def test_plugin_compat_at_start_turns_off_what_no_longer_runs_and_tells_the_hub_
         assert "refused (incompatible)" in refusal(act(hub, "sandbox", "install", "1.0.0"))
         assert "has no version that runs on this hub" in refusal(act(hub, "sandbox", "install"), 409)
 
-    with started(hub_db, tmp_path, s3, hub_version="0.17.0") as hub:  # a second start says nothing new
+    with started(hub_db, tmp_path, s3, hub_version="0.17.0") as hub:
         assert len(notices(hub_db)) == 1
         fixed = bundle_of(tmp_path / "fixed", version="1.1.0", engines={"evo-agents": ">=0.16"})
         assert publish(hub, fixed, ed25519_signature(fixed.data)).status_code == 200
@@ -403,9 +381,6 @@ def test_plugin_compat_check_that_fails_at_start_leaves_the_hub_serving(hub_db, 
     with TestClient(make_app(hub_db, tmp_path, s3)) as client:
         assert client.get("/v1/health/live").status_code == 200
     assert any("cannot check the installed plugins" in record.getMessage() for record in caplog.records)
-
-
-# The CLI against `hub serve`
 
 
 def sign_in(home: Path, url: str, login: str, token: str) -> None:
@@ -461,9 +436,6 @@ def test_plugin_install_cli_publishes_lists_shows_installs_upgrades_and_removes_
 
         listed = json.loads(ok(plugin_cli(["list", "--json"], home)).stdout)
         assert_json_keys("hub plugin list", listed)
-        # beside sandbox, the core plugins installed beside evo-agents, which the hub records as it starts: builder of
-        # evo-ak, and those of deploy/hub/core-plugins.txt once it is installed (telegram and chats); canvas, srs and
-        # tasks are features of the hub, which the store does not list
         image = [(plugin.manifest.id, "installed", plugin.manifest.version) for plugin in core_plugins()]
         assert ("builder", "installed", "1.0.0") in set(image)
         found = [(p["name"], p["state"], p["latest_version"]) for p in listed]

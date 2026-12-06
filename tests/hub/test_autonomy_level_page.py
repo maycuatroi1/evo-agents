@@ -1,8 +1,3 @@
-"""What the web's autonomy pages read (``evo_agents.hub.server.autonomy.service.page`` and the preview of
-``autonomy_stops``), plan autonomy-levels step 7: the caller's own settings with the ceiling over their preference,
-the classes it lowers, the stop that holds them and the 30-day figures; every seat's mode of each class with the
-stops that hold; and the count of runs a stop would cancel, read with the same rights as the stop."""
-
 from __future__ import annotations
 
 import pytest
@@ -55,14 +50,14 @@ def test_autonomy_level_page_settings_without_a_preference_or_a_ceiling_are_a5_f
 def test_autonomy_level_page_settings_name_the_ceiling_over_the_preference_and_the_classes_it_lowers(
     client, hub, hub_db
 ):
-    interns(client, hub)  # owner leads lab
+    interns(client, hub)
     org(client, hub["admin"], "PUT", "/org/ceilings", {"unit": "lab", "level": "A2"})
     pref(client, hub["owner"], "A4", classes={"K10": "deny"})
     view = settings(client, hub["owner"])
     assert (view["level"], view["level_source"], view["pref_level"], view["revision"]) == ("A2", "unit:lab", "A4", 1)
     assert view["pref_classes"] == {"K10": "deny"}
     assert (view["ceiling"], view["ceiling_source"]) == ("A2", "unit:lab") and "lab" in view["ceiling_detail"]
-    k6 = view["classes"]["K6"]  # A4 sets auto, the ceiling A2 ask
+    k6 = view["classes"]["K6"]
     assert (k6["mode"], k6["ceiling"], k6["ceiling_source"], k6["pref"], k6["lowered"]) == (
         "ask",
         "ask",
@@ -70,7 +65,7 @@ def test_autonomy_level_page_settings_name_the_ceiling_over_the_preference_and_t
         "auto",
         True,
     )
-    k10 = view["classes"]["K10"]  # the preference is stricter than the ceiling: not lowered
+    k10 = view["classes"]["K10"]
     assert (k10["mode"], k10["source"], k10["lowered"]) == ("deny", f"pref:{OWNER}", False)
 
 
@@ -117,7 +112,7 @@ def test_autonomy_level_page_org_gives_each_seat_its_mode_of_each_class(client, 
 
 
 def test_autonomy_level_page_preview_counts_the_runs_with_the_rights_of_the_stop(client, hub):
-    interns(client, hub)  # owner and the admin lead lab; someone-else is an intern of its cohort
+    interns(client, hub)
     dispatched(client, hub["other"], [2])
     dispatched(client, hub["other"], [5])
     dispatched(client, hub["owner"], [4])

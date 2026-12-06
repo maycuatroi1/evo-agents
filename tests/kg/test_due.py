@@ -20,7 +20,7 @@ def stamp(ago: dt.timedelta) -> str:
 
 
 def source(base: Path, sid: str, refresh=None) -> dict:
-    fake = FakeSource(base / f"fake-{sid}.json")  # same items for every project, so sharing is harmless
+    fake = FakeSource(base / f"fake-{sid}.json")
     fake.set(items=[doc("a")])
     spec = {
         "id": sid,
@@ -90,7 +90,7 @@ def test_due_sources_with_fake_runs_and_frozen_clock(tmp_path, kg_env):
     add_run(corpus, "old-ok-then-failed", "ok", 2 * hour)
     add_run(corpus, "old-ok-then-failed", "failed", minute)
     add_run(corpus, "only-failed", "failed", minute)
-    add_run(corpus, "within-slack", "ok", 57 * minute)  # an hourly tick lands a little before the hour
+    add_run(corpus, "within-slack", "ok", 57 * minute)
     add_run(corpus, "too-recent", "ok", 50 * minute)
     add_run(corpus, "daily", "ok", 20 * hour)
     add_run(corpus, "no-refresh-old", "ok", 30 * 24 * hour)
@@ -137,16 +137,15 @@ def test_sync_due_all_one_failing_project_does_not_stop_the_others(tmp_path, kg_
     report = json.loads(capsys.readouterr().out)
     outcomes = {p["project"]: p for p in report["projects"]}
     assert report["ok"] is False
-    assert list(outcomes) == ["alpha", "broken", "idle", "zeta"]  # gone has no harness left: skipped
+    assert list(outcomes) == ["alpha", "broken", "idle", "zeta"]
     assert "refresh 'soon'" in outcomes["broken"]["error"] and outcomes["broken"]["ok"] is False
     assert outcomes["alpha"]["ok"] and [r["source"] for r in outcomes["alpha"]["runs"]] == ["docs"]
     assert outcomes["zeta"]["ok"] and outcomes["zeta"]["due"] == ["docs"]
     assert outcomes["idle"]["ok"] and outcomes["idle"]["runs"] == [] and outcomes["idle"]["build"] is None
     built = {name: project.builds for name, project in hub.hubs.items()}
-    assert built == {"alpha": 1, "broken": 0, "idle": 0, "zeta": 1}  # the hub builds what was read
-    assert hub.hubs["zeta"].ingested and not (kg_env / "zeta" / "state.json").exists()  # no corpus here
+    assert built == {"alpha": 1, "broken": 0, "idle": 0, "zeta": 1}
+    assert hub.hubs["zeta"].ingested and not (kg_env / "zeta" / "state.json").exists()
 
-    # Nothing is due an instant later, so nothing runs or builds; broken still fails the exit code.
     assert main(["kg", "sync", "--due", "--all", "--build"]) == 1
     out = capsys.readouterr().out
     assert "FAIL project broken:" in out and "project alpha: nothing due" in out
@@ -155,7 +154,7 @@ def test_sync_due_all_one_failing_project_does_not_stop_the_others(tmp_path, kg_
 
 def test_sync_due_all_succeeds_without_failing_projects(tmp_path, kg_env, hub_for, capsys):
     remember(load_project_at(harness(tmp_path, "alpha", [source(tmp_path, "docs", "1h")]), kg_env))
-    assert main(["kg", "sync", "--due", "--all"]) == 1  # not signed in to a hub: nothing can sync
+    assert main(["kg", "sync", "--due", "--all"]) == 1
     assert "FAIL sync: the hub: not signed in" in capsys.readouterr().out
     hub_for("alpha")
     assert main(["kg", "sync", "--due", "--all"]) == 0
@@ -171,7 +170,6 @@ def test_sync_due_flag_combinations_are_rejected(tmp_path, kg_env, capsys):
 
 
 def with_refresh(project):
-    """The demo project with its git source due every hour."""
     text = project.knowledge_path.read_text()
     project.knowledge_path.write_text(text.replace("    connector: git\n", "    connector: git\n    refresh: 1h\n"))
     return load_project_at(project.harness.root, project.home)
@@ -186,9 +184,9 @@ def test_a_git_source_still_at_the_commit_it_read_writes_no_log(tmp_path, kg_env
     logs, cursor = sorted(corpus.log_dir.iterdir()), corpus.cursor("app")
 
     (same,) = sync_project(project, ["app"])
-    assert same.ok and same.unchanged and same.items == 0 and same.log is None  # kg sync --build builds none
+    assert same.ok and same.unchanged and same.items == 0 and same.log is None
     assert sorted(corpus.log_dir.iterdir()) == logs and corpus.cursor("app") == cursor
-    assert corpus.runs("app", limit=1)[0]["detail"]["unchanged"] is True  # on record: the clock of refresh restarts
+    assert corpus.runs("app", limit=1)[0]["detail"]["unchanged"] is True
     assert due_sources(project, corpus, now + dt.timedelta(minutes=30)) == []
 
     write(app / "app/search.py", "def search(query):\n    return [query]\n")
@@ -206,7 +204,7 @@ def test_a_git_source_is_read_again_when_its_config_changed_or_its_last_run_fail
     assert by_source["app"].unchanged and not by_source["harness"].unchanged
     corpus = project.corpus()
     (cluster,) = [r for r in corpus.items("harness") if r.record["props"].get("path") == "CLUSTER.md"]
-    assert "not committed anywhere" in corpus.body_text(cluster.record)  # the harness is read from its files
+    assert "not committed anywhere" in corpus.body_text(cluster.record)
 
     add_run(corpus, "app", "failed", dt.timedelta(0))
     (failed_before,) = sync_project(project, ["app"])
@@ -216,10 +214,10 @@ def test_a_git_source_is_read_again_when_its_config_changed_or_its_last_run_fail
     text = excluding.knowledge_path.read_text()
     excluding.knowledge_path.write_text(text.replace("    repo: app\n", "    repo: app\n    exclude: [docs/old.md]\n"))
     (narrower,) = sync_project(load_project_at(harness, kg_env), ["app"])
-    assert not narrower.unchanged and narrower.removals == 1  # docs/old.md is no longer selected
+    assert not narrower.unchanged and narrower.removals == 1
 
     refresh_only = load_project_at(harness, kg_env)
     text = refresh_only.knowledge_path.read_text()
     refresh_only.knowledge_path.write_text(text.replace("    repo: app\n", "    repo: app\n    refresh: 6h\n"))
     (same,) = sync_project(load_project_at(harness, kg_env), ["app"])
-    assert same.unchanged  # when a source runs is not what it reads
+    assert same.unchanged

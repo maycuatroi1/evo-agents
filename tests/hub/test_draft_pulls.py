@@ -1,14 +1,3 @@
-"""The draft pull requests of run branches (``evo_agents.hub.server.merge.service.draft_pulls``), from the push to the end.
-
-Opening: a branch with nothing its base lacks, or that changes only what a run makes beside the work (a ``.venv``
-link), gets no pull request, and its open draft is closed; the draft goes into the base the worker names, an open one
-moved there; with none named, the project's default branch goes first on a tie. Settling: a draft whose head is in its
-base is closed naming the pull request that merged it; one that changes only a ``.venv`` is closed; once its trace
-ended, one a merged pull request linked in the trace replaced is closed naming it, and one the hub cannot settle opens
-the thread of rule draft to the Orchestrator, once; a draft merged or closed by hand is kept so, and a draft is read at
-most every CHECK_MINUTES.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -64,7 +53,6 @@ def pull_number(github, number: int) -> FakePull:
 
 
 def merged_elsewhere(github, number: int, branch: str, sha: str, files: list) -> FakePull:
-    """Pull request ``number`` of ``branch`` at ``sha`` changing ``files``, merged into main."""
     github.push(MINE, REPO, branch, sha, files=files)
     pull = FakePull(
         number, MINE, REPO, branch, sha, "main", state="closed", merged=True, merged_at="2026-11-12T00:00:00Z"
@@ -79,13 +67,9 @@ def ended_long_ago(db, run_id: int) -> None:
 
 
 def unchecked(db, run_id: int) -> None:
-    """Forget when the hub read the draft kept on run ``run_id``, so the next pass reads it again."""
     r = tables.runs
     (pulls,) = sql(db, select(r.c.pulls).where(r.c.id == run_id))[0]
     sql(db, update(r).values(pulls=[{**item, "checked_at": None} for item in pulls]).where(r.c.id == run_id))
-
-
-# Opening
 
 
 def test_a_branch_that_changes_only_a_venv_link_gets_no_pull_request(client, hub, hub_db, github):
@@ -107,7 +91,7 @@ def test_a_push_with_no_commit_its_base_lacks_closes_the_open_draft(client, hub,
     opened = in_chats(client, worker, spec["id"], "chat/pulls", body).json()
     assert (opened["number"], opened["opened"]) == (1, True)
     assert kept_of(hub_db, spec["id"])["state"] == "open"
-    github.hold(MINE, REPO, "main", "2" * 40)  # the agent's commits went into main another way
+    github.hold(MINE, REPO, "main", "2" * 40)
     github.push(MINE, REPO, body["branch"], "2" * 40)
     again = in_chats(client, worker, spec["id"], "chat/pulls", {**body, "head": "2" * 40}).json()
     assert again["number"] is None
@@ -144,9 +128,6 @@ def test_a_worker_that_names_no_base_gets_the_projects_default_branch_on_a_tie(c
     assert pull_number(github, opened["number"]).base == "develop"
 
 
-# Settling
-
-
 def test_a_draft_whose_head_merged_through_another_pull_request_is_closed_naming_it(client, hub, hub_db, github):
     worker, _, _, spec, body = pushed_branch(client, hub, github)
     assert in_chats(client, worker, spec["id"], "chat/pulls", body).json()["number"] == 1
@@ -169,7 +150,7 @@ def test_a_draft_that_changes_only_a_venv_is_closed_by_the_pass(client, hub, hub
     worker, _, _, spec, body = pushed_branch(client, hub, github)
     github.push(MINE, REPO, body["branch"], body["head"], files=CODE)
     assert in_chats(client, worker, spec["id"], "chat/pulls", body).json()["number"] == 1
-    github.push(MINE, REPO, body["branch"], body["head"], files=VENV)  # its code went in elsewhere, the link stayed
+    github.push(MINE, REPO, body["branch"], body["head"], files=VENV)
     unchecked(hub_db, spec["id"])
     assert settle(client) == {"closed": 1}
     (comment,) = comments_on(github, 1)
@@ -183,7 +164,7 @@ def test_a_draft_left_when_its_trace_ended_closes_for_the_merged_pull_request_th
     worker, chat, _, spec, body = pushed_branch(client, hub, github)
     github.push(MINE, REPO, body["branch"], body["head"], files=CODE)
     assert in_chats(client, worker, spec["id"], "chat/pulls", body).json()["number"] == 1
-    merged_elsewhere(github, 2, "chat/9999", "6" * 40, CODE)  # the same fix, made again and merged
+    merged_elsewhere(github, 2, "chat/9999", "6" * 40, CODE)
     link = f"Merged the fix through https://github.com/{MINE}/{REPO}/pull/2."
     posted = in_chats(client, worker, spec["id"], "chat/messages", {"body": link})
     assert posted.status_code == 201, posted.text
@@ -207,7 +188,6 @@ def test_a_draft_the_hub_cannot_settle_is_asked_of_the_orchestrator_once(client,
     worker, _, _, spec, body = pushed_branch(client, hub, github)
     github.push(MINE, REPO, body["branch"], body["head"], files=CODE)
     assert in_chats(client, worker, spec["id"], "chat/pulls", body).json()["number"] == 1
-    # a merged pull request the trace links, but of other files: no replacement
     merged_elsewhere(github, 2, "chat/9999", "6" * 40, [{"filename": "docs/other.md", "status": "added"}])
     in_chats(client, worker, spec["id"], "chat/messages", {"body": f"See {REPO}#2."})
     ended_long_ago(hub_db, spec["id"])
@@ -272,8 +252,6 @@ def test_what_needs_no_pull_request():
 
 
 def test_the_hub_writes_no_bare_mention_to_github(monkeypatch):
-    """The title and body of a pull request the hub opens or changes, and its comments, carry each @name in a code
-    span: a session's title such as "@ea-dev in Work: ..." would mention the GitHub user ea-dev."""
     import asyncio
     from types import SimpleNamespace
 

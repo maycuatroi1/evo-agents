@@ -1,6 +1,3 @@
-"""The facet flags the kg_search whose header names uncovered words (``UNCOVERED_MARK``), the trail splits the chains a
-grep followed by it, and the nightly retrieval figure adds the split up (plan kg-sql-schema-coverage-lift, a7)."""
-
 from evo_agents.hub.kg.eval.coverage import retrieval
 from evo_agents.hub.sessions.facets.core import KgTrail
 from evo_agents.kg.refs import UNCOVERED_MARK
@@ -14,7 +11,7 @@ UNCOVERED = f"{UNCOVERED_MARK} lease, label internal,U\n[app:app/queue.py::Queue
 def chain(trail: KgTrail, text: str, then_grep: bool) -> None:
     trail.called("c", "kg_search", {"query": "claim a job"})
     trail.result("kg_search", text, "c")
-    trail.step(None, then_grep)  # a call that is not the graph's ends the chain; a grep right after marks it
+    trail.step(None, then_grep)
 
 
 def test_a_chain_is_uncovered_when_one_search_in_it_named_words_and_a_grep_follows_by_kind():

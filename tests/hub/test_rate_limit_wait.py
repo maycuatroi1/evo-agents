@@ -1,12 +1,3 @@
-"""A run's account hits its usage limit and no other account is ready: the hub answers wait to a plan or chat run
-(``evo_agents.hub.server.runs.service.rate_limits``) instead of stop.
-
-The hub opens a wait (a decision of category wait, ``run_waits.hub_wait``) that wakes when an account is ready, so the
-run parks and holds no slot, and answers ``wait`` with the decision and that time; the run's event says so. It answers
-wait only to a daemon whose heartbeat lists ``limit_waits`` (an older one gets stop, as before), only to a run of a kind
-that waits, and only when the wake is within MAX_WAIT: past it, the run stops. A queued run whose account picked by
-hand cools down stays queued at the pool's gate until the account is ready."""
-
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -41,7 +32,6 @@ def waits_of(db, run_id: int) -> list[tuple]:
 
 
 def account_events(db, run_id: int) -> list[dict]:
-    """The run's events of a usage limit (a plan run writes other system events too)."""
     return [event for event in events(db, run_id) if "account_event" in event]
 
 
@@ -66,7 +56,7 @@ def test_a_plan_run_with_no_account_ready_waits_for_the_first_one_ready(client, 
     assert datetime.fromisoformat(answer["ready_at"]) == soonest
     ((decision_id, state, wake_at),) = waits_of(hub_db, run_id)
     assert answer["decision_id"] == decision_id and state == "open" and wake_at == soonest
-    assert not revoked(hub_db, lease_id)  # the run keeps its account until it parks
+    assert not revoked(hub_db, lease_id)
     (event,) = account_events(hub_db, run_id)
     assert event["account_event"] == "wait" and event["decision_id"] == decision_id
     assert "the run waits" in event["text"] and "the run stops" not in event["text"]
@@ -81,7 +71,7 @@ def test_a_wait_past_its_own_reset_lasts_until_the_owner_cooldown_when_none_was_
     before = datetime.now(UTC)
     answer = answer_of(client, worker, run_id, lease_of(client, worker, run_id), rate_limit_type=None)
     assert answer["action"] == "wait"
-    own = account_row(hub_db, "claude-a")[0]  # the policy's cooldown_seconds, without a reset of the runtime
+    own = account_row(hub_db, "claude-a")[0]
     assert datetime.fromisoformat(answer["ready_at"]) == own and before < own < before + runs_max_wait()
 
 

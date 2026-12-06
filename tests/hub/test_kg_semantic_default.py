@@ -1,6 +1,3 @@
-"""A project registered now starts at semantic mode index, and ``hub kg semantic`` reports what its build recorded.
-Fake connections stand in for Postgres."""
-
 import asyncio
 
 import pytest
@@ -79,7 +76,7 @@ def test_kg_status_takes_the_vectors_from_the_hubs_record_of_the_build_since_the
         and "vectors" not in summary["coverage"]
     )
     assert kg_semantic_cli.semantic_json("demo", 3, found["coverage"]["vectors"])["model_available"]
-    session.graph = BuiltGraph(3, "0" * 64, 0, "h", 2, 1, built.finished_at)  # a build that did not embed
+    session.graph = BuiltGraph(3, "0" * 64, 0, "h", 2, 1, built.finished_at)
     assert HubSession.recorded(session, summary) is summary
     assert HubSession.recorded(type("S", (), {"graph": built})(), {"ready": False}) == {"ready": False}
 

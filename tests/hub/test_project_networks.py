@@ -1,11 +1,3 @@
-"""The networks of a project and the label net=<name> (plan workers-know-their-networks, step 1).
-
-An admin of a project sets, lists and deletes its networks (/v1/projects/{p}/networks); anyone else with a grant
-lists them, and a write of theirs gets 403 and writes nothing. The heartbeat answer names the networks of the projects
-a worker takes runs for, and the worker has the label net=<name> while its daemon's latest probe of the network found
-every target green and is at most five minutes old (``workers.repository.placement.network_labels``).
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -36,7 +28,6 @@ TARGETS = ["git.northwind.test:443", "10.20.0.5:5432"]
 
 
 def admin_of_project(client, hub) -> dict:
-    """The headers of owner, made an admin of the project."""
     grant = {"role": "admin", "max_level": "internal"}
     response = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=grant, headers=hub["admin"])
     assert response.status_code == 200, response.text
@@ -54,7 +45,6 @@ def labels(client, headers, worker: dict) -> list[str]:
 
 
 def report(status: str = "green", at: datetime | None = None, failed: str | None = None, error: str | None = None):
-    """A probe of the network lumen-vpn: every target green but ``failed``, which is red with ``error``."""
     targets = [
         {"target": t, "status": "red" if t == failed else "green", "error": error if t == failed else None}
         for t in TARGETS
@@ -85,7 +75,7 @@ def test_admin_sets_lists_deletes_networks(client, hub):
     assert changed.status_code == 200, changed.text
     assert (changed.json()["targets"], changed.json()["default"]) == (["git.northwind.test:443"], False)
 
-    listed = client.get(NETWORKS, headers=hub["reader"])  # any member reads them
+    listed = client.get(NETWORKS, headers=hub["reader"])
     assert listed.status_code == 200, listed.text
     assert [n["name"] for n in listed.json()["networks"]] == [VPN]
     assert listed.json()["can_change"] is False
@@ -106,7 +96,7 @@ def test_admin_sets_lists_deletes_networks(client, hub):
 
 
 def test_non_admin_cannot_set_network(client, hub):
-    for who in ("other", "reader"):  # a writer and a reader of the project
+    for who in ("other", "reader"):
         refused = set_vpn(client, hub[who])
         assert refused.status_code == 403, refused.text
         assert "needs the admin role" in refused.text
@@ -124,7 +114,7 @@ def test_non_admin_cannot_set_network(client, hub):
 def test_net_label_follows_fresh_green_probe(client, hub):
     admin = admin_of_project(client, hub)
     worker = add_worker(client, hub["owner"], "mac")
-    assert "networks" not in beat(client, worker)  # no network: the answer leaves the field out
+    assert "networks" not in beat(client, worker)
     assert set_vpn(client, admin).status_code == 200
 
     answer = beat(client, worker)
@@ -134,9 +124,9 @@ def test_net_label_follows_fresh_green_probe(client, hub):
     beat(client, worker, networks=[report()])
     assert f"net={VPN}" in labels(client, admin, worker)
 
-    other = add_worker(client, hub["owner"], "linux", pool=None)  # serves the project by its own registration
+    other = add_worker(client, hub["owner"], "linux", pool=None)
     assert beat(client, other)["networks"] == [{"project": PROJECT, "name": VPN, "targets": TARGETS}]
-    beat(client, other, networks=[{**report(), "project": "lumen-ops"}])  # a network it was not asked for
+    beat(client, other, networks=[{**report(), "project": "lumen-ops"}])
     assert f"net={VPN}" not in labels(client, admin, other)
 
 
@@ -158,13 +148,13 @@ def test_stale_or_red_probe_drops_label(client, hub):
     assert f"net={VPN}" not in labels(client, admin, worker), "a probe over 5 minutes old counts as none"
 
     partial = report()
-    partial["targets"] = partial["targets"][:1]  # a target left unprobed
+    partial["targets"] = partial["targets"][:1]
     beat(client, worker, networks=[partial])
     assert f"net={VPN}" not in labels(client, admin, worker)
 
     beat(client, worker, networks=[report()])
     assert f"net={VPN}" in labels(client, admin, worker)
-    beat(client, worker)  # a heartbeat with no report, as from an older daemon
+    beat(client, worker)
     assert f"net={VPN}" not in labels(client, admin, worker)
 
     beat(client, worker, networks=[report()])

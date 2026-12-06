@@ -1,17 +1,3 @@
-"""The quota of a Z.ai or Kimi Code provider account, plan token-and-quota-economy, criterion a1
-(``evo_agents.hub.quota``, ``evo_agents.hub.server.accounts.service.quota``).
-
-The hub reads GET <origin>/api/monitor/usage/quota/limit with the account's key as a Bearer token, pinned to the public
-address it checked, for a member's account and an agent's alike; it maps the five-hour limit (unit 3, or 5_HOUR) to
-``windows.five_hour`` and the weekly one (unit 6, or WEEKLY) to ``windows.seven_day``, each a share from 0 to 1 that
-resets at a UTC time, keeps them in ``accounts.last_usage`` and ``last_usage_at``, and cools the account down until
-the reset of a window used up. An error never carries the key. POST /v1/provider-accounts/{name}/quota, the route of
-an agent's account, ``evo-agents hub provider-account quota`` and ``GatewaySync`` (every QUOTA_INTERVAL seconds and
-after a sweep took back keys) read it. Kimi Code is read alike at GET <origin>/coding/v1/usages with the key in
-x-api-key: ``usages`` gives the five-hour, weekly and monthly windows as ratios, ``limits`` and ``usage`` as counts. The
-providers are httpx.MockTransport and the resolver a dict, both on the app's state.
-"""
-
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
@@ -31,7 +17,6 @@ def ms(moment: datetime) -> int:
 
 
 def limits(five: float, week: float, *, five_reset: datetime = FIVE_RESET, week_reset: datetime = WEEK_RESET) -> dict:
-    """An answer of Z.ai's quota API: the five-hour and weekly token limits and the monthly calls of its tools."""
     return {
         "code": 200,
         "success": True,
@@ -43,9 +28,6 @@ def limits(five: float, week: float, *, five_reset: datetime = FIVE_RESET, week_
             ]
         },
     }
-
-
-# What an answer says
 
 
 def test_units_and_names_map_to_the_five_hour_and_weekly_windows():
@@ -80,7 +62,6 @@ MONTH_RESET = datetime(2026, 12, 25, 0, 0, tzinfo=UTC)
 
 
 def usages(five: float, month: float, *, five_reset: datetime = FIVE_RESET) -> dict:
-    """An answer of Kimi Code's usages API: the five-hour window as a count and as a ratio, and the month's ratios."""
     return {
         "limits": [
             {
@@ -122,8 +103,6 @@ def test_kimi_ratios_map_to_the_five_hour_and_monthly_windows_and_counts_fill_th
         assert kimi_usage(body) is None
 
 
-# Through the hub
-
 needs_db = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 if pg.DSN:
     from fastapi.testclient import TestClient
@@ -148,9 +127,6 @@ AGENT = f"/v1/projects/{PROJECT}/agents/auditor/provider-accounts" if pg.DSN els
 
 
 class ZaiQuota:
-    """The quota APIs as the hub reaches them: Z.ai's (a Bearer token) and Kimi Code's (x-api-key), the answer set for
-    a key, else 401 echoing the key it got."""
-
     def __init__(self) -> None:
         self.answers: dict[str, dict] = {}
         self.seen: list[httpx.Request] = []
@@ -185,7 +161,6 @@ def zai(key: str) -> dict:
 
 
 def agent_zai(client, headers, key: str):
-    """The agent @auditor's Z.ai account zai-agent, bound to a worker of the owner's."""
     add_worker(client, headers, "box")
     body = {"provider": "zai", "value": key, "workers": ["box"], "models": ["glm-5.3"]}
     made = client.put(f"{AGENT}/zai-agent", json=body, headers=headers)
@@ -248,7 +223,7 @@ def test_an_error_never_carries_the_key(client, hub, hub_db, endpoint, caplog):
     caplog.set_level(logging.DEBUG)
     key = sample("zai-")
     written(client, hub["owner"], "zai-main", zai(key))
-    response = quota(client, hub["owner"], "zai-main")  # Z.ai refuses it and echoes the key
+    response = quota(client, hub["owner"], "zai-main")
     found = response.json()
     assert (found["ok"], found["status"], found["usage"]) == (False, 401, None)
     assert found["error"].startswith("HTTP 401") and key not in response.text and key not in caplog.text
@@ -322,7 +297,7 @@ def test_gateway_sync_reads_the_quotas_every_interval_and_after_a_sweep(client, 
         sync.quota_interval = 3600
         seen = []
         try:
-            for _ in range(3):  # the first round reads; the second is within the interval; the third swept keys
+            for _ in range(3):
                 await sync.round()
                 seen.append(len(endpoint.seen))
         finally:

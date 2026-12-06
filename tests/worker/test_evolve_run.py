@@ -1,14 +1,3 @@
-"""An evolve run on the worker (``evo_agents.worker.runner.evolve``, ``evolve_loop``, ``evolve_eval``,
-``evolve_workspace``), without a hub or a runtime: the loop over a fake hub and fake seams (the agent, the verify and a
-task's directory), and the git of the best candidate against a local bare repository.
-
-The checks step 2 of the pareto-curator-evolution plan names on the worker: the tree of the evolution is written
-(iterations/, frontier.json, evolution_summary.jsonl, eval_traces/ with the whole output of a failed verify); a cached
-baseline arm is not run again and an uncached one runs once and is posted; the proposer's directory and prompt hold
-neither a holdout task nor any verify command; a long candidate is not cut; a merge of two front candidates that
-changed different files is lca_merge's, and one that changed the same file goes to the agent; the best candidate is
-reported and, for a git target, committed on its branch and pushed."""
-
 from __future__ import annotations
 
 import asyncio
@@ -62,12 +51,9 @@ class FakeHub:
 
 
 class FakeSeams:
-    """A task's directory holds the candidate's files; the task's verify passes when the file its rule names holds
-    its word. The proposer and the agent of a merge are ``propose`` and ``resolve``."""
-
     def __init__(self, root: Path, rules: dict[str, tuple[str, str]], propose=None, resolve=None):
         self.root = root
-        self.rules = rules  # verify command -> (path, word)
+        self.rules = rules
         self.propose = propose or (lambda folder, number: None)
         self.resolve = resolve or (lambda folder: None)
         self.laid_out: list[str] = []
@@ -163,22 +149,18 @@ def test_the_loop_writes_its_tree_reads_a_cached_arm_and_hides_verify_and_holdou
     evolution = Evolution(given, hub, seams, tree, rng=random.Random(1), merge_every=0)
     best = asyncio.run(evolution.run())
 
-    # the cached arm is read, the other runs once and is posted
     assert [(arm["task_kind"], arm["task_id"]) for arm in hub.arms] == [("probe", 1)]
     assert hub.arms[0]["baseline_digest"] == digest and hub.arms[0]["result"]["score"] == 0.0
     assert [name for name in seams.laid_out if name.startswith("0-")] == ["0-baseline-probe_1"]
-    # the holdout task is never measured, its prompt nowhere
     assert not any("holdout" in name or "replay_3" in name for name in seams.laid_out)
     assert "x" not in seams.verified
-    # the seed, then a child, posted whole: 200k characters, not cut
     seed, child = hub.candidates[0], hub.candidates[1]
     assert seed["origin"] == "seed" and seed["parents"] == [] and seed["scores"] == {"probe:1": 0.0, "replay:2": 1.0}
     assert child["origin"] == "mutate" and child["parents"] == ["101"]
     assert child["components"][SKILL] == long_text and child["components"][SIDE] == "side v1\n"
     assert child["scores"] == {"probe:1": 1.0, "replay:2": 1.0}
-    assert len(hub.candidates) == 2  # the second iteration's proposer wrote the same files: nothing measured again
+    assert len(hub.candidates) == 2
     assert best is not None and best.id == "102"
-    # the tree
     root = tree.root
     assert (root / "iterations" / "1" / "candidate" / SKILL).read_text(encoding="utf-8") == long_text
     assert json.loads((root / "iterations" / "1" / "parent.json").read_text())["parent"] == "101"
@@ -191,13 +173,11 @@ def test_the_loop_writes_its_tree_reads_a_cached_arm_and_hides_verify_and_holdou
     assert "stdout: checking" in failed["checks"][0]["output"] and "stderr: expected" in failed["checks"][0]["output"]
     assert failed["tool_errors"] == ["Bash: command not found: frob"] and failed["turns"] == 3
     assert failed["cost_usd"] == 0.5 and failed["prompt"] == "Do the probe task."
-    # the proposer works in the tree, which holds no verify command and no holdout task, nor does its prompt
     proposer = [(directory, prompt) for directory, prompt in seams.prompts if "This is iteration" in prompt]
     assert proposer and all(directory == root for directory, _ in proposer)
     text = every_text(root) + "\n".join(prompt for _, prompt in proposer)
     for secret in ("probe-answer-key", "replay-answer-key", "check-probe.sh", HOLDOUT):
         assert secret not in text
-    # what the hub keeps of a trace: the end of a failed check's output, no command
     kept = json.dumps(seed["traces"])
     assert "stderr: expected" in kept and "answer-key" not in kept
 
@@ -208,7 +188,7 @@ def test_the_budget_of_cost_stops_the_loop(tmp_path):
     hub = FakeHub()
     evolution = Evolution(given, hub, seams, workspace.Tree(tmp_path / "t"), merge_every=0)
     asyncio.run(evolution.run())
-    assert len(hub.candidates) == 1  # the two baseline arms spent the dollar: no proposer ran
+    assert len(hub.candidates) == 1
     assert not any("This is iteration" in prompt for _, prompt in seams.prompts)
 
 
@@ -247,7 +227,7 @@ def test_a_merge_of_two_front_candidates_that_changed_different_files_takes_both
     assert last["origin"] == "merge" and last["parents"] == [a.id, b.id]
     assert last["components"] == {"a.md": "a A+\n", "b.md": "b B+\n"}
     assert last["scores"] == {"probe:1": 1.0, "probe:2": 1.0}
-    assert not any("/merge/" in prompt for _, prompt in seams.prompts)  # no agent: lca_merge took both
+    assert not any("/merge/" in prompt for _, prompt in seams.prompts)
     assert evolution.best().id == str(hub.next_id)
 
 
@@ -294,7 +274,7 @@ def test_the_best_candidate_is_committed_on_its_branch_and_pushed(tmp_path):
 
     async def body():
         baseline = await baseline_at(checkout, base, [SKILL])
-        texts = {SKILL: long_text, SIDE: None}  # the side file removed
+        texts = {SKILL: long_text, SIDE: None}
 
         async def push(worktree: Path) -> gitops.Pushed:
             return await gitops.push(worktree, "curator/7-demo", protected=("main",), kind="curator")
@@ -303,14 +283,14 @@ def test_the_best_candidate_is_committed_on_its_branch_and_pushed(tmp_path):
         return baseline, pushed
 
     baseline, pushed = asyncio.run(body())
-    assert baseline == {SKILL: "# Demo\nrules v1\n", SIDE: "side v1\n"}  # the skill's side file read with it
+    assert baseline == {SKILL: "# Demo\nrules v1\n", SIDE: "side v1\n"}
     assert pushed is not None and pushed.branch == "curator/7-demo"
     head = git("rev-parse", "refs/heads/curator/7-demo", cwd=origin)
     assert head == pushed.head and git("rev-parse", f"{head}^", cwd=origin) == base
     assert git("show", f"{head}:{SKILL}", cwd=origin) == long_text.strip()
     assert SIDE not in git("ls-tree", "-r", "--name-only", head, cwd=origin).split()
-    assert git("rev-parse", "refs/heads/main", cwd=origin) == base  # the default branch untouched
-    assert not (tmp_path / "best").exists()  # the worktree removed
+    assert git("rev-parse", "refs/heads/main", cwd=origin) == base
+    assert not (tmp_path / "best").exists()
 
 
 def test_a_push_to_the_default_branch_is_refused(tmp_path):
@@ -391,7 +371,6 @@ def test_each_candidate_keeps_the_asi_of_each_task_and_the_next_mutation_reads_i
     ]
     assert asi["failed_tools"] == ["Bash: command not found: frob"] and asi["summary"] == "I looked at the task."
     assert seed["traces"]["replay:2"]["checks"] == [{"exit_code": 0}]
-    # the mutation's prompt holds what its parent showed on the task it failed, and not on the one it passed
     proposer = [prompt for _, prompt in seams.prompts if "This is iteration 1." in prompt]
     assert proposer and "probe:1" in proposer[0] and "stderr: expected the word GOOD" in proposer[0]
     assert "I looked at the task." in proposer[0] and "replay:2" not in proposer[0]
@@ -401,8 +380,6 @@ def test_each_candidate_keeps_the_asi_of_each_task_and_the_next_mutation_reads_i
 def test_a_task_verify_runs_with_its_paths_into_a_developers_checkout_written_as_where_each_repo_is(
     tmp_path, monkeypatch
 ):
-    """Replay tasks 105 and 115 of evolution #1 (run #8864) failed on every arm in 0.4 s: their verify reads
-    ``git -C ~/github/evo-agents``, a checkout of the developer's machine the worker has not."""
     from types import SimpleNamespace
 
     from evo_agents.worker.runner import evolve as runner
@@ -434,4 +411,4 @@ def test_a_task_verify_runs_with_its_paths_into_a_developers_checkout_written_as
     for _ in range(2):
         asyncio.run(seams.verify(command, repository))
     assert ran[0] == (f"git -C {sibling} show origin/main:x && cd {repository} && ls", repository)
-    assert fetched == ["evo-agents"]  # the other repo's checkout is fetched once, before its first verify
+    assert fetched == ["evo-agents"]

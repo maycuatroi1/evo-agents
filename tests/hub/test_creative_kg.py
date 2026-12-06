@@ -1,16 +1,3 @@
-"""Creative documents of the feature docs as typed nodes of the project's knowledge graph
-(``evo_agents.hub.server.docs.typed``): a document declares its type, its links, its level and its audience in the YAML
-block its Markdown opens with, and the next build holds it as a node of that kind with edges of those relations, under
-the label it declares.
-
-Checked first without a database: what a block declares against the project's ontology and ladder, the label it joins,
-and the item the hub keeps of it. Then end to end on the hub: a campaign and the audience it targets, declared in the
-brand space of a chat of alice and dave, are typed nodes with a ``targets`` edge, the label level and the audience of
-that chat; carol, outside the chat, finds neither by kg_node or kg_search; an approval above alice's clearance shows to
-her as locked, its kind and label and nothing it holds; and a document whose audience cannot be read stays out of the
-graph. The documents are made up (Northwind, Lumen), as in ``tests.hub.test_docs_kg``.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -56,23 +43,20 @@ def campaign_body(chat: int | str) -> str:
     return block + "# Spring\n\nThe Northwind spring campaign speaks to makers who build at night.\n"
 
 
-# -- what a document declares --------------------------------------------------------------------------------------
-
-
 def test_a_block_declares_the_type_links_level_and_audience_the_project_lets_it():
     found = typed.declared(campaign_body(12), FRAME)
     assert (found.kind, found.level, found.audience, found.closed) == ("Campaign", "internal", ("chat:12",), False)
-    assert found.links == (("targets", AUDIENCE),)  # follows is no relation it knows, Not_A_Slug no slug
+    assert found.links == (("targets", AUDIENCE),)
     assert found.text.startswith("# Spring") and "---" not in found.text
     plain = typed.declared("# Notes\n\nNo block.\n", FRAME)
     assert plain == typed.Declared("# Notes\n\nNo block.\n")
     hub_kind = typed.declared(front(type="Document", level="top"), FRAME)
-    assert hub_kind.kind is None and hub_kind.level == "secret"  # a hub kind is refused, an unknown level is the top
-    assert typed.declared(front(type="Campaign"), typed.Frame.of(LEVELS, None)).kind is None  # no ontology, no type
+    assert hub_kind.kind is None and hub_kind.level == "secret"
+    assert typed.declared(front(type="Campaign"), typed.Frame.of(LEVELS, None)).kind is None
     shouting = typed.Frame.of(LEVELS, {"node_kinds": ["DOCUMENT", "COMMIT", "Campaign"]})
-    assert shouting.kinds == {"Campaign"}  # a hub kind in other letters would share the id of the document's node
+    assert shouting.kinds == {"Campaign"}
     broken = "---\ntype: [Campaign\n---\nText.\n"
-    assert typed.declared(broken, FRAME) == typed.Declared(broken)  # a block that is no YAML declares nothing
+    assert typed.declared(broken, FRAME) == typed.Declared(broken)
     closed = typed.declared(front(type="Insight", audience="[chat:3, team:lumen]"), FRAME)
     assert closed.closed and closed.audience == ()
 
@@ -82,7 +66,7 @@ def test_the_label_is_the_stored_one_joined_with_the_declared_level_and_audience
     stored = {"level": "internal", "integrity": "U"}
     assert typed.label(stored, found, tuple(LEVELS)) == {"level": "customer", "integrity": "U", "audience": ["chat:4"]}
     lower = typed.Declared("", level="public")
-    assert typed.label({"level": "secret"}, lower, tuple(LEVELS)) == {"level": "secret"}  # never lowered
+    assert typed.label({"level": "secret"}, lower, tuple(LEVELS)) == {"level": "secret"}
     joined = typed.label({"level": "internal", "audience": ["chat:9"]}, found, tuple(LEVELS))
     assert joined["audience"] == ["chat:4", "chat:9"]
 
@@ -112,13 +96,8 @@ def test_the_item_of_a_typed_document_declares_its_node_its_edges_and_its_label(
     assert kept["label"] == {"level": "internal", "integrity": "U", "audience": ["chat:12"]}
 
 
-# -- on the hub ---------------------------------------------------------------------------------------------------
-
-
 @pytest.fixture
 def hub(hub_db, tmp_path, s3):
-    """Project alpha with the feature docs on (``tests.hub.test_docs_kg``), the ontology of a creative project, and a
-    brand space: a chat of alice and dave with the project's agent, which carol is not in."""
     from tests.hub import live
     from tests.hub.test_kg import PROJECT, grant, open_hub
 
@@ -168,7 +147,7 @@ def test_declared_documents_are_typed_nodes_of_their_brand_space_and_locked_abov
     _rebuild(hub)
 
     typed_id, audience_id = f"{SOURCE}:campaign:{CAMPAIGN}", f"{SOURCE}:audience:{AUDIENCE}"
-    for member in ("alice", "dave"):  # the members of the brand space
+    for member in ("alice", "dave"):
         campaign = node(hub, typed_id, member)
         assert (campaign["kind"], campaign["name"]) == ("Campaign", "Spring campaign")
         assert campaign["label"] == {
@@ -186,13 +165,11 @@ def test_declared_documents_are_typed_nodes_of_their_brand_space_and_locked_abov
         hit.startswith(f"{SOURCE}:document:{CAMPAIGN}") for hit in found_ids(hub, "spring campaign speaks to makers")
     )
 
-    # carol is not in the brand space: neither node, nor the document, nor a hit of its text
     for hidden in (typed_id, audience_id, f"{SOURCE}:document:{CAMPAIGN}"):
         assert call_tool(hub, "kg_node", {"id": hidden}, member="carol").json()["isError"], hidden
     hits = found_ids(hub, "spring campaign speaks to makers", "carol") + found_ids(hub, "night makers", "carol")
     assert not any(hit.startswith((typed_id, audience_id, f"{SOURCE}:document:")) for hit in hits), hits
 
-    # the approval is labelled customer, above alice's grant: she learns it exists, its kind and label, nothing more
     approval_id = f"{SOURCE}:approval:{APPROVAL}"
     locked = tool_ok(hub, "kg_node", {"id": approval_id})["structuredContent"]
     assert locked["node"] == {
@@ -203,10 +180,9 @@ def test_declared_documents_are_typed_nodes_of_their_brand_space_and_locked_abov
     }
     assert (locked["out"], locked["in"], locked["evidence"]) == ([], [], [])
     assert "Signed by the lead" not in str(locked) and "Spring approval" not in str(locked)
-    assert node(hub, approval_id, "dave")["name"] == "Spring approval"  # dave's grant reaches it
+    assert node(hub, approval_id, "dave")["name"] == "Spring approval"
     document = call_tool(hub, "kg_node", {"id": f"{SOURCE}:document:{APPROVAL}"}).json()
-    assert document["isError"]  # the untyped document node does not ask to show locked
+    assert document["isError"]
 
-    # a document whose audience cannot be read stays out of the graph, for every member
     for gone in (f"{SOURCE}:insight:{LEAK}", f"{SOURCE}:document:{LEAK}"):
         assert call_tool(hub, "kg_node", {"id": gone}, member="dave").json()["isError"], gone

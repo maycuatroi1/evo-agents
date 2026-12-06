@@ -1,14 +1,3 @@
-"""Paid plugins between two hubs (plan plugin-market, criterion a7): a seller's hub lists a plugin and uploads its
-signed bundle; a buying hub orders it from the seller its market names, a seller admin marks the order paid with an
-invoice number, which issues a licence; the buyer receives it at its next check, checks it offline and installs the
-bundle the seller serves for that licence alone. Then the reminder before the licence ends, the lapse after its grace,
-the renewal that turns the plugin on again, the month's revenue split 80/20 and its payout, the seller's signals, the
-audit trail, and the refusals: the feature off, a licence of another hub, a wrong secret, no key to seal with.
-
-Each hub has a database of its own (the buyer ``hub_db``, the seller a clone of the same template), and the buyer
-reaches the seller through an ``httpx.MockTransport`` that hands each request to the seller's TestClient
-(``app.state.seller_transport``). It skips without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import base64
@@ -34,7 +23,6 @@ KEY = secrets.token_bytes(32)
 
 
 def forward(target):
-    """A transport that hands each request to TestClient ``target``."""
     import httpx
 
     def answer(request):
@@ -194,7 +182,6 @@ def test_a_hub_buys_a_paid_plugin_installs_it_with_its_licence_and_it_lapses_and
     ]
     assert "token" not in str(licences) and "secret" not in licences["purchases"][0]
 
-    # A week before the end: one notice, once.
     until = add_months(today, 2)
     monkeypatch.setattr(market_licenses, "today_utc", lambda: until - timedelta(days=3))
     assert check(hubs)["reminded"] == [PLUGIN]
@@ -203,7 +190,6 @@ def test_a_hub_buys_a_paid_plugin_installs_it_with_its_licence_and_it_lapses_and
     kinds = live.sql(hubs.buyer.db, select(n.c.notice_kind).where(n.c.notice_kind == "market_license_expiring"))
     assert kinds == [("market_license_expiring",)]
 
-    # Seven days after the end: off everywhere, its config kept; the store does not turn it on again.
     monkeypatch.setattr(market_licenses, "today_utc", lambda: until + timedelta(days=7))
     assert check(hubs)["lapsed"] == [PLUGIN]
     row = plugin_row(hubs)
@@ -211,7 +197,6 @@ def test_a_hub_buys_a_paid_plugin_installs_it_with_its_licence_and_it_lapses_and
     refused = call(hubs.buyer, "POST", f"/v1/plugins/{PLUGIN}/install", json={}, status=409)
     assert "no licence of this hub covers today" in str(refused)
 
-    # A renewal runs on from the end of the last licence and turns the plugin on again.
     renewal = buy(hubs, source, 1)["purchase"]["number"]
     renewed = call(hubs.seller, "POST", f"/v1/seller/orders/{renewal}/paid", json={"invoice": "INV-0002"})
     assert (renewed["valid_from"], renewed["valid_until"]) == (until.isoformat(), add_months(until, 1).isoformat())
@@ -220,7 +205,6 @@ def test_a_hub_buys_a_paid_plugin_installs_it_with_its_licence_and_it_lapses_and
     row = plugin_row(hubs)
     assert row["state"] == "installed" and row["disabled_reason"] is None
 
-    # The month's revenue, split 80/20, and its payout once the month is over.
     month = today.strftime("%Y-%m")
     revenue = call(hubs.seller, "GET", "/v1/seller/revenue", params={"month": month})
     assert [
@@ -237,7 +221,6 @@ def test_a_hub_buys_a_paid_plugin_installs_it_with_its_licence_and_it_lapses_and
     assert paid_out["publishers"][0]["paid_out"]["publisher_usd"] == 118.8
     assert "already" in str(call(hubs.seller, "POST", "/v1/seller/payouts", json=payout, status=409))
 
-    # The seller's signals, both keys registered in its project.
     sk, s = tables.signal_keys, tables.signals
     keys = live.sql(hubs.seller.db, select(sk.c.name, sk.c.kind).order_by(sk.c.name))
     assert keys == [("market.active_licenses", "number"), ("market.revenue_usd_month", "number")]
@@ -352,7 +335,7 @@ def test_seller_order_expiry_and_the_open_orders_counted_by_address_not_hub_id(h
 
     placed = [order(n) for n in range(seller_api.MAX_OPEN_PER_BUYER)]
     assert [answer.status_code for answer in placed] == [201] * seller_api.MAX_OPEN_PER_BUYER
-    refused = order(99)  # another hub id from the same address
+    refused = order(99)
     assert refused.status_code == 429 and "from this address" in refused.json()["message"]
     first = placed[0].json()
     o = tables.market_orders
@@ -362,6 +345,6 @@ def test_seller_order_expiry_and_the_open_orders_counted_by_address_not_hub_id(h
         f"/v1/seller-api/orders/{first['number']}", headers={"X-Evo-Order-Secret": first["secret"]}
     )
     assert read.status_code == 200 and read.json()["state"] == "cancelled"
-    assert order(99).status_code == 201  # the expired order no longer counts
+    assert order(99).status_code == 201
     orders = call(hubs.seller, "GET", "/v1/seller/orders", params={"state": "open"})["orders"]
     assert len(orders) == seller_api.MAX_OPEN_PER_BUYER and first["number"] not in {row["number"] for row in orders}

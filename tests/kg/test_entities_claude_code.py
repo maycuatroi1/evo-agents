@@ -1,8 +1,3 @@
-"""The entities step through Claude Code (``evo_agents.kg.claude_code``): a command of evo-agents runs ``claude``
-headless with the model the mapping names, on the subscription login and never an API key; the mapping names an
-llm-backend sink that must clear each item; a refused login or a limit stops the step at the item and a later build
-goes on from the memo; a machine without ``claude`` defers its items to a run that has it."""
-
 import io
 import json
 import subprocess
@@ -19,11 +14,9 @@ from tests.kg import built
 from tests.kg.test_extract_entities import entity_nodes, setup
 
 MODEL_ID = "claude-haiku-5-5"
-API_KEY = "sk-ant-api03-" + "k" * 24  # fictional values: the test checks they never show
+API_KEY = "sk-ant-api03-" + "k" * 24
 OAUTH = "sk-ant-oat01-" + "o" * 24
 
-# A stand-in for Claude Code: it logs its argv and what of the login it saw, and answers as ``claude -p
-# --output-format json`` does. Its mode file says how: ok, nocost, login, limit, or limit-after-N.
 FAKE_CLAUDE = """#!{python}
 import json, os, sys
 here = os.path.dirname(os.path.abspath(__file__))
@@ -63,11 +56,10 @@ COMMAND = [sys.executable, "-m", "evo_agents.kg.claude_code"]
 
 @pytest.fixture
 def fake_claude(tmp_path, monkeypatch):
-    """The fake claude, named by EVO_KG_CLAUDE; returns (calls, set_mode)."""
     where = tmp_path / "claude-bin"
     where.mkdir()
     script = where / "claude"
-    if sys.platform == "win32":  # Windows runs no shebang: a .cmd runs the script with this Python
+    if sys.platform == "win32":
         (where / "claude.py").write_text(FAKE_CLAUDE.format(python=sys.executable), encoding="utf-8")
         script = where / "claude.cmd"
         script.write_text(f'@"{sys.executable}" "%~dp0claude.py" %*\n')
@@ -219,7 +211,7 @@ def test_without_claude_the_build_defers_its_items_and_takes_the_answers_of_a_ru
     assert {r["model"] for r in outbox} == {MODEL_ID} and all(r["text"] and r["key"] for r in outbox)
     assert all(set(r) == {"key", "item", "text", "node_kinds", "relations", "model"} for r in outbox)
 
-    monkeypatch.setenv(claude_code.BINARY_ENV, str(script))  # the run on the agent's machine, which has claude
+    monkeypatch.setenv(claude_code.BINARY_ENV, str(script))
     inbox = {r["key"]: claude_code.answer(r) for r in outbox}
     assert len(calls()) == 3
     monkeypatch.setenv(claude_code.BINARY_ENV, str(tmp_path / "no-claude-here"))
@@ -238,8 +230,6 @@ def test_a_command_that_asks_to_stop_halts_the_step(tmp_path, kg_env):
 
 
 def test_in_a_run_claude_takes_the_pool_login_from_the_run_socket_when_the_shell_lacks_it(fake_claude, monkeypatch):
-    """Claude Code keeps CLAUDE_CODE_OAUTH_TOKEN out of its tools' shells, so `hub kg entities` run by an agent asks
-    the run's socket for the lease; only the login is taken, and outside a run nothing is asked."""
     calls, _ = fake_claude
     asked = []
 
@@ -267,7 +257,6 @@ def test_in_a_run_claude_takes_the_pool_login_from_the_run_socket_when_the_shell
 
 
 def test_the_command_line_hands_the_knowledge_graph_the_workers_lease_lookup(monkeypatch):
-    """kg imports no worker: evo_agents.cli sets the lookup run_login asks a run's socket with."""
     from evo_agents import cli
     from evo_agents.worker.credentials import commands as credential_commands
 

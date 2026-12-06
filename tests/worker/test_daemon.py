@@ -1,28 +1,3 @@
-"""The worker daemon against a real hub: ``evo-agents worker run`` in a process of its own, with an adapter that
-follows the adapter interface (``tests.worker.fake_adapter``, sending the sample events of the runtimes), a hub under
-uvicorn in a thread of this process, and a bare repository on disk as the origin of the checkout.
-
-The checks step 8 of the worker-fleet plan names: a run is claimed, its events reach the hub, the daemon runs the
-verify commands again, commits what was left and pushes the branch; a push to main is refused (and so is a
-detached HEAD); events written while the hub is down wait in the spool and reach it in seq order once it is back;
-SIGTERM in the middle of a run stops the claims and lets the run end; a verify command that exits other than 0 fails
-the run; worker.log holds no token. Around them: the owner's messages and cancel, joining with a pairing code,
-status, drain and revoke.
-
-Step 6 of the plan-runs-and-decisions plan: the run's commit leaves out what hooks wrote (``.claude/skills/.learned/``)
-and copies of hub plans as the hub wrote them, and names them in the run's log; an agent a daemon killed with SIGKILL
-left running is stopped by the next daemon, which removes the run's worktree and evo-run branch once the hub no longer
-holds the run, and keeps the worktree of a run the hub parked.
-
-Step 8 of the worker-credentials plan: a run whose owner set secrets fetches and pushes its origin, a ``git
-http-backend`` behind Basic auth, with its lease, its agent gets the env lease and the lease's token from ``git
-credential fill``, the machine's own helper is never asked, no event, log line or file under HOME holds a value, and
-the push fails once the run gave its leases back; an origin no secret covers is left to the machine's credentials,
-with a note saying so.
-
-Plan agent-dedicated-pools: every run here is one of the project's default agent, on a worker that is a ready node of
-its pool, leased the account its account pool holds (``Stack.register``, ``lend_account``)."""
-
 import asyncio
 import json
 import os
@@ -69,7 +44,7 @@ from tests.worker import fake_adapter
 
 ROOT = Path(__file__).parents[2]
 REPO = "evo-agents"
-BRANCH = "feat/queue"  # the branch plan_body() gives the repo
+BRANCH = "feat/queue"
 WORKER = "mac-mini"
 GIT_IDENTITY = {
     "GIT_AUTHOR_NAME": "Plan Owner",
@@ -78,7 +53,7 @@ GIT_IDENTITY = {
     "GIT_COMMITTER_EMAIL": "owner@example.org",
 }
 TOKEN_LEAK = re.compile(r"ev[hsw]_(?!\*\*\*)[A-Za-z0-9_-]{8,}")
-OAUTH = "sk-ant-oat01-" + "d" * 40  # owner's Claude Code token, which the runs of the default agent are leased
+OAUTH = "sk-ant-oat01-" + "d" * 40
 WAIT = 90.0
 
 
@@ -94,8 +69,6 @@ def wait_until(predicate, what: str, timeout: float = WAIT, explain=lambda: ""):
 
 
 class Server:
-    """The hub under uvicorn on a port of its own, in a thread; it can stop and start again on the same port."""
-
     def __init__(self, config, port: int):
         self.config = config
         self.port = port
@@ -140,10 +113,6 @@ def git(*args, cwd: Path | None = None, env=None) -> str:
 
 
 class Stack:
-    """A hub with project evo-agents and the plan rollout pushed by owner, whose default agent has an account pool
-    holding owner's Claude Code token (``lend_account``), a home directory for the worker with the owner signed in to
-    the hub, a checkout of evo-agents whose origin is a bare repository, and the harness registry pointing at it."""
-
     def __init__(self, tmp: Path, server: Server, client: httpx.Client, headers: dict, machine_token: str, db):
         self.tmp = tmp
         self.db = db
@@ -161,7 +130,7 @@ class Stack:
         self.daemon_log = tmp / "daemon.out"
         self.worker_token: str | None = None
         self.daemons: list[subprocess.Popen] = []
-        bin_dir = tmp / "bin"  # git alone on PATH: the runtimes of this machine stay out of the test
+        bin_dir = tmp / "bin"
         bin_dir.mkdir()
         os.symlink(shutil.which("git"), bin_dir / "git")
         self.env = pg.clean_env(
@@ -211,8 +180,6 @@ class Stack:
         }
         registry.write_text(json.dumps({"clusters": [cluster]}), encoding="utf-8")
 
-    # The worker
-
     def scenarios(self, scenarios: dict) -> None:
         self.scenarios_path.write_text(json.dumps(scenarios), encoding="utf-8")
 
@@ -220,7 +187,6 @@ class Stack:
         return pg.cli(["worker", *args], env or self.env)
 
     def register(self, slots: int = 1) -> dict:
-        """The worker registered, a ready node of the pool of the project's default agent, where its runs go."""
         result = self.cli("register", "--name", WORKER, "--project", PROJECT, "--slots", str(slots))
         assert result.returncode == 0, result.stderr
         self.worker_token = (self.state / "token").read_text(encoding="utf-8").strip()
@@ -243,7 +209,6 @@ class Stack:
         return proc
 
     def kill_daemons(self) -> None:
-        """Stop every daemon the test started, also when it failed before stopping them."""
         for proc in self.daemons:
             if proc.poll() is None:
                 proc.kill()
@@ -261,7 +226,6 @@ class Stack:
         wait_until(seen, f"{text!r} in the daemon's log", timeout, self.daemon_output)
 
     def wait_heartbeats(self, count: int) -> None:
-        """Wait until the hub has ``count`` more heartbeats of the worker than it has now."""
         worker_id = json.loads((self.state / "config.json").read_text(encoding="utf-8"))["worker_id"]
 
         def last() -> str | None:
@@ -285,8 +249,6 @@ class Stack:
             proc.kill()
             proc.wait()
             pytest.fail(f"the daemon did not stop within {timeout}s of SIGTERM:\n{self.daemon_output()}")
-
-    # The hub
 
     def push_plan(self, body: dict) -> None:
         path = f"/v1/projects/{PROJECT}/plans/{body['id']}"
@@ -334,8 +296,6 @@ class Stack:
         assert response.status_code == 200, response.text
         return next(item for item in response.json()["body"]["steps"] if item["id"] == key)
 
-    # Git
-
     def origin_rev(self, ref: str) -> str | None:
         done = subprocess.run(
             ["git", "--git-dir", str(self.origin), "rev-parse", "--verify", "--quiet", ref],
@@ -350,8 +310,6 @@ class Stack:
     def worktree(self, run_id: int) -> Path:
         return self.state / "worktrees" / f"{PROJECT}-{run_id}"
 
-    # Secrets
-
     def assert_no_token(self, text: str, where: str) -> None:
         for token in (self.worker_token, self.machine_token):
             assert token and token not in text, f"a token is in {where}"
@@ -360,9 +318,6 @@ class Stack:
 
 
 def ready_node(client: httpx.Client, db, worker_id: int, token: str, handle: str = PROJECT) -> None:
-    """Worker ``worker_id`` (its token ``token``) made a node of the pool of agent ``handle``, ready by a doctor report
-    of no finding. The pool accepts every code the doctor knows: the report the daemon sends at its start finds what
-    the test machine is (a home others read, an admin besides its user), which is not what these tests are about."""
     w, p = tables.workers, tables.worker_pools
     live.sql(db, update(p).values(accepted_findings=list(doctor.CODES)).where(p.c.name == f"agent-{handle}"))
     pool_id = select(p.c.id).where(p.c.name == f"agent-{handle}").scalar_subquery()
@@ -373,7 +328,6 @@ def ready_node(client: httpx.Client, db, worker_id: int, token: str, handle: str
 
 
 def lend_account(client: httpx.Client, db, owner: dict) -> None:
-    """Owner's env secret of OAUTH, in an account pool of the project that its default agent uses (``pool_secret``)."""
     body = {"projects": [PROJECT], "kind": "env", "env_var": "CLAUDE_CODE_OAUTH_TOKEN", "value": OAUTH}
     saved = client.put("/v1/secrets/claude-main", json=body, headers=owner)
     assert saved.status_code == 200, saved.text
@@ -381,8 +335,6 @@ def lend_account(client: httpx.Client, db, owner: dict) -> None:
 
 
 def pool_secret(db, name: str) -> None:
-    """The member's secret ``name``, in an account pool of the project that its default agent uses: the account a run
-    of the agent is leased (the pool's rows written here; the project's admins would make them)."""
     ap, p, s, pools = tables.agent_profiles, tables.projects, tables.secrets, tables.account_pools
     ((project_id,),) = live.sql(db, select(p.c.id).where(p.c.name == PROJECT))
     ((secret_id, owner_id),) = live.sql(db, select(s.c.id, s.c.owner_id).where(s.c.name == name))
@@ -397,11 +349,10 @@ def pool_secret(db, name: str) -> None:
 
 @pytest.fixture
 def make_stack(hub_db, tmp_path, github):
-    """Start the hub with the configuration changes given and set up the rest (``Stack``)."""
     with ExitStack() as stack:
 
         def started(**changes) -> Stack:
-            sealing = {"secrets_key": secrets.token_bytes(KEY_BYTES)}  # the account a run is leased is sealed
+            sealing = {"secrets_key": secrets.token_bytes(KEY_BYTES)}
             config = live.hub_config(
                 hub_db, tmp_path, github, session_secret=live.session_secret(), **{**sealing, **changes}
             )
@@ -412,7 +363,7 @@ def make_stack(hub_db, tmp_path, github):
             admin = bearer(live.sign_in(client, github, ADMIN, 801)["token"])
             owner_token = live.sign_in(client, github, OWNER, 802)["token"]
             owner = bearer(owner_token)
-            body = registration()  # the project's origin of evo-agents is the bare repository the checkout has
+            body = registration()
             body["repos"] = [
                 {**repo, "origin": str(tmp_path / "origin.git")} if repo["name"] == REPO else repo
                 for repo in body["repos"]
@@ -424,23 +375,19 @@ def make_stack(hub_db, tmp_path, github):
             assert pushed.status_code == 200, pushed.text
             lend_account(client, hub_db, owner)
             made = Stack(tmp_path, server, client, owner, owner_token, hub_db)
-            stack.callback(made.kill_daemons)  # before the hub stops
+            stack.callback(made.kill_daemons)
             return made
 
         yield started
 
 
 def finished_cleanly(stack: Stack, proc: subprocess.Popen) -> None:
-    """The daemon stops on SIGTERM with exit status 0, and nothing it wrote holds a token."""
     assert stack.stop_daemon(proc) == 0, stack.daemon_output()
     log_text = (stack.state / "worker.log").read_text(encoding="utf-8")
     stack.assert_no_token(log_text, "worker.log")
     stack.assert_no_token(stack.daemon_output(), "the daemon's stderr")
     for line in log_text.splitlines():
-        json.loads(line)  # every line is one JSON object
-
-
-# The checks of the step
+        json.loads(line)
 
 
 def test_a_run_is_claimed_verified_committed_and_pushed_with_its_events_on_the_hub(make_stack, s3):
@@ -469,7 +416,6 @@ def test_a_run_is_claimed_verified_committed_and_pushed_with_its_events_on_the_h
     run = stack.wait_state(run_id, "done", "failed")
     assert run["state"] == "done", (run["error"], stack.daemon_output()[-6000:])
 
-    # The commit the hub records is the branch on origin: the agent's commit, then the rest as "run #N: title".
     assert run["commit_sha"] == stack.origin_rev(f"refs/heads/{BRANCH}")
     assert stack.origin_git("log", "--format=%s", "-2", BRANCH).splitlines() == [
         f"run #{run_id}: Queue",
@@ -487,7 +433,6 @@ def test_a_run_is_claimed_verified_committed_and_pushed_with_its_events_on_the_h
     uploaded = wait_until(lambda: stack.run(run_id)["diff_sha256"] and stack.run(run_id), "the run's log and diff")
     assert uploaded["log_sha256"] and uploaded["diff_sha256"], "the log and the diff go to the blob store at the end"
 
-    # The events reached the hub in order, numbered without a gap.
     events = stack.events(run_id)
     assert [event["seq"] for event in events] == list(range(1, len(events) + 1))
     kinds = [event["kind"] for event in events]
@@ -508,15 +453,12 @@ def test_a_run_is_claimed_verified_committed_and_pushed_with_its_events_on_the_h
     moves = [event["body"]["to"] for event in events if event["kind"] == "state"]
     assert moves == ["leased", "running", "verifying", "done"]
 
-    # The plan has the step done; the owner's checkout was left alone; the worktree let go of the branch.
     assert stack.step(2)["status"] == "done"
     assert git("symbolic-ref", "--short", "HEAD", cwd=stack.checkout) == "main"
     assert git("status", "--porcelain", cwd=stack.checkout) == ""
     worktree = stack.worktree(run_id)
     assert (worktree / "feature.txt").read_text(encoding="utf-8") == "hello\n"
 
-    # The daemon reports done, gives the leases back and settles the events before it lets go of the branch, the last
-    # thing a run does: the hub's state comes first, so wait for the worktree rather than read it once.
     def detached() -> bool:
         head = subprocess.run(["git", "-C", str(worktree), "symbolic-ref", "-q", "HEAD"], capture_output=True)
         return head.returncode != 0
@@ -528,7 +470,6 @@ def test_a_run_is_claimed_verified_committed_and_pushed_with_its_events_on_the_h
     )
     assert not any((stack.state / "spool").iterdir()), "the spool is empty once the hub has every event"
 
-    # The state directory is private.
     assert stat.S_IMODE((stack.state).stat().st_mode) == 0o700
     for name in ("token", "config.json", "worker.log"):
         assert stat.S_IMODE((stack.state / name).stat().st_mode) == 0o600, name
@@ -619,7 +560,7 @@ def test_waits_for_event_events_wait_in_the_spool_while_the_hub_is_down_and_reac
         explain=stack.daemon_output,
     )
     stack.wait_log("events not sent; they wait in the spool", proc)
-    stack.wait_log('"state": "verifying"', proc)  # the agent ended; the daemon tells the hub, which is away
+    stack.wait_log('"state": "verifying"', proc)
     assert proc.poll() is None, "the run goes on without the hub"
     stack.server.start()
 
@@ -653,7 +594,7 @@ def test_waits_for_event_sigterm_stops_the_claims_and_lets_the_held_run_end(make
     proc.send_signal(signal.SIGTERM)
     stack.wait_log("stopping: no new claims", proc)
     second = stack.dispatch([4])[0]["id"]
-    stack.wait_heartbeats(2)  # heartbeats go on; a claim would have taken the run by now
+    stack.wait_heartbeats(2)
     assert stack.run(second)["state"] == "queued"
     assert proc.poll() is None, "the daemon waits for the run it holds"
     go.touch()
@@ -702,9 +643,6 @@ def test_a_worktree_on_another_branch_fails_the_run_with_branch_mismatch_naming_
     assert "is on refs/heads/elsewhere, not refs/heads/" in run["error"], run["error"]
     assert stack.origin_rev(f"refs/heads/{BRANCH}") is None, "nothing was pushed"
     finished_cleanly(stack, proc)
-
-
-# Around them
 
 
 def test_a_plan_branch_checked_out_by_the_owner_is_left_alone_and_pushed_from_a_run_branch(make_stack):
@@ -771,7 +709,7 @@ def test_join_with_a_pairing_code_then_status_drain_and_revoke(make_stack):
     code = pairing.json()["code"]
     signed_in = stack.home / ".evo" / "hub"
     parked = stack.tmp / "hub-credentials"
-    signed_in.rename(parked)  # joining needs no sign-in
+    signed_in.rename(parked)
 
     joined = stack.cli("join", "--url", stack.url, "--code", code.lower())
     assert joined.returncode == 0, joined.stderr
@@ -803,7 +741,7 @@ def test_join_with_a_pairing_code_then_status_drain_and_revoke(make_stack):
     assert stack.cli("drain", "--resume").returncode == 0
     assert stack.client.get(f"/v1/workers/{worker_id}", headers=stack.owner).json()["drained_at"] is None
 
-    service_files = (  # a background service installed for this user, as launchd and systemd keep it
+    service_files = (
         stack.home / "Library" / "LaunchAgents" / "io.github.maycuatroi1.evo-agents.worker.plist",
         stack.home / ".config" / "systemd" / "user" / "evo-agents-worker.service",
     )
@@ -869,7 +807,6 @@ def test_worker_projects_changes_the_projects_in_place_here_or_by_name_and_the_d
     unknown = stack.cli("projects", "--remove", "nowhere")
     assert unknown.returncode == 1 and "does not serve nowhere" in unknown.stderr
 
-    # by name, from a machine signed in to the hub: the daemon takes the list at its next heartbeat
     proc = stack.start_daemon()
     removed = stack.cli("projects", "--worker", WORKER, "--remove", "blog")
     assert removed.returncode == 0, removed.stderr
@@ -889,20 +826,15 @@ def test_a_revoked_worker_stops_its_daemon_with_the_status_a_service_does_not_re
     proc = stack.start_daemon()
     revoked = stack.client.post(f"/v1/workers/{config['worker_id']}/revoke", headers=stack.owner)
     assert revoked.status_code == 200, revoked.text
-    assert proc.wait(WAIT) == 3, stack.daemon_output()  # RestartPreventExitStatus=3 in the systemd unit
+    assert proc.wait(WAIT) == 3, stack.daemon_output()
     assert "the hub no longer takes this worker" in stack.daemon_output()
 
-    # Under the LaunchAgent, which sets EVO_WORKER_REVOKED_EXIT to 0: launchd starts any other status again.
     again = stack.cli("run", env={**stack.env, "EVO_WORKER_REVOKED_EXIT": "0"})
     assert again.returncode == 0, again.stderr
     assert (stack.state / "worker.log").read_text(encoding="utf-8").count("the hub no longer takes this worker") == 2
 
 
-# A cron job's command run (plan hub-cron-jobs, criterion a5)
-
-
 def queue_command(stack: Stack, command: str) -> int:
-    """A command run of ``command`` with no repo for owner, as a cron job queues one (``queue_command_run``)."""
     p, u = tables.projects, tables.users
     ((project_id,),) = live.sql(stack.db, select(p.c.id).where(p.c.name == PROJECT))
     ((owner_id,),) = live.sql(stack.db, select(u.c.id).where(u.c.login == OWNER))
@@ -924,8 +856,6 @@ def queue_command(stack: Stack, command: str) -> int:
 
 
 def test_a_command_run_that_exits_0_ends_done_on_the_hub_and_one_that_exits_other_than_0_failed(make_stack):
-    """The hub takes the daemon's report of done for a command run, which carries no verify command (run #5454 of
-    the live trial sat in verifying: the hub refused its done as if it were a step run)."""
     stack = make_stack()
     stack.register()
     proc = stack.start_daemon()
@@ -946,13 +876,10 @@ def test_a_command_run_that_exits_0_ends_done_on_the_hub_and_one_that_exits_othe
     finished_cleanly(stack, proc)
 
 
-# What a run's commit leaves out, and the agents a dead daemon left
-
-
 def test_hook_files_and_untouched_plan_copies_stay_out_of_the_runs_commit(make_stack):
     stack = make_stack()
     view = stack.client.get(f"/v1/projects/{PROJECT}/plans/{PLAN}", headers=stack.owner).json()
-    copy = render(view["body"], PROJECT, view["revision"], view["digest"])  # as `hub plan export` writes it
+    copy = render(view["body"], PROJECT, view["revision"], view["digest"])
     edited = copy.replace("goal: Ship the run queue.", "goal: Ship the run queue, edited by the agent.")
     assert edited != copy
     learned = ".claude/skills/.learned/auto-skill/SKILL.md"
@@ -971,7 +898,7 @@ def test_hook_files_and_untouched_plan_copies_stay_out_of_the_runs_commit(make_s
                         "plans/active/edited.yaml": edited,
                     }
                 },
-                {"git": ["add", "--all"]},  # staged by the agent: the daemon still keeps them out
+                {"git": ["add", "--all"]},
                 {"result": {"verify_commands": ["test -f feature.txt"]}},
             ]
         }
@@ -997,7 +924,7 @@ def test_hook_files_and_untouched_plan_copies_stay_out_of_the_runs_commit(make_s
     finished_cleanly(stack, proc)
 
 
-ORPHAN_LEASE = 4  # seconds of a lease in the orphan tests, so a dead daemon's run is let go of soon
+ORPHAN_LEASE = 4
 SLEEPER = [sys.executable, "-c", "import time; time.sleep(600)"]
 
 
@@ -1010,7 +937,6 @@ def group_alive(pgid: int) -> bool:
 
 
 def agent_of(stack: Stack, run_id: int) -> dict | None:
-    """runs/<run>/agent.json once it names a process group."""
     path = stack.state / "runs" / str(run_id) / "agent.json"
     try:
         agent = json.loads(path.read_text(encoding="utf-8"))
@@ -1020,7 +946,6 @@ def agent_of(stack: Stack, run_id: int) -> dict | None:
 
 
 def reap(stack: Stack) -> dict:
-    """One pass of the hub's reaper (the job hub.recover_runs), on the hub's database."""
 
     async def once() -> dict:
         config = HubConfig(dsn=stack.server.config.dsn, data_dir=stack.tmp, pool_min_size=1, pool_max_size=1)
@@ -1034,8 +959,6 @@ def reap(stack: Stack) -> dict:
 
 
 def orphan(stack: Stack) -> tuple[int, int, subprocess.Popen]:
-    """Run step 2 with an agent that starts a process in a session of its own and waits, then kill the daemon with
-    SIGKILL: the run's id, the agent's process group (alive), and the dead daemon."""
     started, never = stack.tmp / "started", stack.tmp / "never"
     stack.scenarios({"2": [{"spawn": SLEEPER}, {"chunks": [1, 1]}, {"touch": str(started)}, {"wait_for": str(never)}]})
     stack.register()
@@ -1053,7 +976,6 @@ def orphan(stack: Stack) -> tuple[int, int, subprocess.Popen]:
 
 
 def dealt_with(stack: Stack, run_id: int) -> dict:
-    """The line of worker.log that says what the daemon did with the orphan of run ``run_id``, once it is there."""
 
     def found() -> dict | None:
         for line in (stack.state / "worker.log").read_text(encoding="utf-8").splitlines():
@@ -1102,8 +1024,6 @@ def test_an_orphan_agent_of_a_run_the_hub_let_go_is_stopped_and_its_worktree_rem
 def test_an_orphan_agent_of_a_parked_run_is_stopped_and_its_worktree_kept(make_stack, hub_db):
     stack = make_stack()
     run_id, pgid, _ = orphan(stack)
-    # The hub parks a plan run that waited a day for its owner; a run of one step is parked here by hand, which is
-    # all the heartbeat looks at (state parked, on this worker).
     runs = tables.runs
     parked = update(runs).values(state="parked", parked_at=func.now(), lease_expires_at=None, counted_at=None)
     live.sql(hub_db, parked.where(runs.c.id == run_id))
@@ -1122,7 +1042,7 @@ def test_an_orphan_agent_of_a_parked_run_is_stopped_and_its_worktree_kept(make_s
 def test_an_orphan_agent_of_a_run_the_hub_still_holds_is_stopped_and_its_lease_runs_out(make_stack):
     stack = make_stack(run_lease_seconds=ORPHAN_LEASE)
     run_id, pgid, _ = orphan(stack)
-    proc = stack.start_daemon()  # at once: the hub still holds the run for this worker
+    proc = stack.start_daemon()
     wait_until(lambda: not group_alive(pgid), "the new daemon to stop the agent", explain=stack.daemon_output)
     record = dealt_with(stack, run_id)
     assert record["hub_state"] == "running" and record["worktree"].startswith("kept: the hub still holds the run")
@@ -1135,7 +1055,7 @@ def test_an_orphan_agent_of_a_run_the_hub_still_holds_is_stopped_and_its_lease_r
         time.sleep(0.5)
         return False
 
-    stack.scenarios({})  # the next attempt ends at once should this daemon claim it once the worker is steady
+    stack.scenarios({})
     wait_until(lost, "the run's lease to run out: no heartbeat after the first names it", explain=stack.daemon_output)
     finished_cleanly(stack, proc)
 
@@ -1143,7 +1063,7 @@ def test_an_orphan_agent_of_a_run_the_hub_still_holds_is_stopped_and_its_lease_r
 def test_a_run_fetches_and_pushes_with_its_leases_which_it_gives_back_at_its_end(make_stack, hub_db, github):
     import secrets as random
 
-    token, oauth = "glpat-" + random.token_hex(16), OAUTH  # the account of the default agent's pool (make_stack)
+    token, oauth = "glpat-" + random.token_hex(16), OAUTH
     stack = make_stack(secrets_key=random.token_bytes(32))
     called = stack.tmp / "machine-helper-called"
     helper = stack.tmp / "machine-helper.sh"
@@ -1153,7 +1073,7 @@ def test_a_run_fetches_and_pushes_with_its_leases_which_it_gives_back_at_its_end
     cli_log, seen_config = stack.tmp / "cli.jsonl", stack.tmp / "git-config.env"
     stack.env.update({"GIT_CONFIG_NOSYSTEM": "1", "EVO_FAKE_CLI": str(cli_log)})
 
-    with GitHttp(stack.tmp, "oauth2", token) as server:  # serves the bare origin.git of the stack, over https
+    with GitHttp(stack.tmp, "oauth2", token) as server:
         stack.env.update(server.env)
         origin = server.repo_url("origin.git")
         git("remote", "set-url", "origin", origin, cwd=stack.checkout, env=stack.env)
@@ -1183,7 +1103,6 @@ def test_a_run_fetches_and_pushes_with_its_leases_which_it_gives_back_at_its_end
         assert run["state"] == "done", (run["error"], stack.daemon_output()[-6000:])
         wait_until(lambda: not (stack.state / "runs" / str(run_id) / "cred.sock").exists(), "the run's socket to go")
 
-        # The fetch and the push went with the lease; the agent had its token and its variable.
         assert run["commit_sha"] == stack.origin_rev(f"refs/heads/{BRANCH}")
         assert server.statuses("POST") and set(server.statuses("POST")) == {200}
         commands = [json.loads(line) for line in cli_log.read_text(encoding="utf-8").splitlines()]
@@ -1191,7 +1110,6 @@ def test_a_run_fetches_and_pushes_with_its_leases_which_it_gives_back_at_its_end
         assert f"password={token}" in commands[1]["stdout"].splitlines(), "git credential fill answers the lease"
         assert not called.exists(), "the machine's own helper was never asked"
 
-        # The leases went back at the end of the run, and git has no credential for the origin any more.
         leases = tables.credential_leases
         rows = live.sql(hub_db, select(leases.c.revoked_at.is_not(None)).where(leases.c.run_id == run_id))
         assert rows and all(revoked for (revoked,) in rows)
@@ -1211,7 +1129,6 @@ def test_a_run_fetches_and_pushes_with_its_leases_which_it_gives_back_at_its_end
         assert late.returncode != 0 and stack.origin_rev("refs/heads/late") is None, late.stderr
         assert not called.exists()
 
-    # No value in the run's events, worker.log or any file under HOME.
     events = json.dumps(stack.events(run_id))
     assert token not in events and oauth not in events
     assert 'test \\"$CLAUDE_CODE_OAUTH_TOKEN\\" = \\"***\\"' in events, "the agent's command, masked"

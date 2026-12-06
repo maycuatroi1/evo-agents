@@ -1,8 +1,3 @@
-"""The disk reserve of a worker (plan hub-steward, criterion a4): under ``disk_reserve_gb`` free on the drive of its
-worktrees, the daemon removes the worktrees of ended runs no parked or running run needs, oldest first and their
-uncommitted changes kept on a recovery ref, claims no run while the drive stays short, and tells the hub its reserve;
-a parked run's worktrees stay."""
-
 from __future__ import annotations
 
 import asyncio
@@ -49,8 +44,6 @@ def _checkout(path: Path) -> Path:
 
 
 class _Drive:
-    """A drive whose free gigabytes grow by ``per_worktree`` for each worktree of ``home`` removed."""
-
     def __init__(self, home: WorkerHome, free_gb: float, per_worktree: float):
         self.home, self.free, self.per = home, free_gb, per_worktree
         self.start = self._count()
@@ -91,9 +84,9 @@ def test_under_its_reserve_the_daemon_removes_ended_worktrees_oldest_first_and_k
     oldest = _run(home, checkout, 1, timedelta(hours=5))
     (oldest / "README.md").write_text("never committed\n", encoding="utf-8")
     _run(home, checkout, 2, timedelta(hours=3))
-    _run(home, checkout, 3, timedelta(hours=1))  # the drive is over its reserve before this one's turn
+    _run(home, checkout, 3, timedelta(hours=1))
     _run(home, checkout, 4, timedelta(days=2), state="parked")
-    _run(home, checkout, 5, None)  # running
+    _run(home, checkout, 5, None)
     drive = _Drive(home, 5.0, 10.0)
     monkeypatch.setattr(daemon_cleanup.health, "disk", drive.disk)
 
@@ -109,7 +102,7 @@ def test_under_its_reserve_the_daemon_removes_ended_worktrees_oldest_first_and_k
 
 def test_a_daemon_short_of_its_reserve_claims_nothing_and_says_its_reserve_to_the_hub(tmp_path, monkeypatch):
     checkout, home, daemon = _stack(tmp_path, reserve=25)
-    _run(home, checkout, 1, timedelta(days=1), state="parked")  # nothing it may remove
+    _run(home, checkout, 1, timedelta(days=1), state="parked")
     monkeypatch.setattr(daemon_cleanup.health, "disk", _Drive(home, 3.0, 0.0).disk)
 
     async def held() -> bool:
@@ -166,7 +159,6 @@ def test_below_its_reserve_the_daemon_makes_room_up_to_the_reserve_and_its_headr
 
 
 def _beat(daemon: Daemon, before: dict | None) -> dict:
-    """The health of ``daemon``'s heartbeat as the hub stores it, with its band (``ops_events.with_band``)."""
     cleaner = daemon.cleaner
     found = daemon_cleanup.health.report(
         daemon.home.worktrees_dir, {}, cleaner.reserve_gb, cleaner.reported_headroom_gb
@@ -177,10 +169,6 @@ def _beat(daemon: Daemon, before: dict | None) -> dict:
 def test_a_cleanup_that_stalls_between_the_reserve_and_its_headroom_says_a_headroom_of_0_so_runs_come_again(
     tmp_path, monkeypatch
 ):
-    """The drive dips under the reserve, the hub's band goes low, and the cleanup frees all it may but stops short of
-    the reserve and its headroom: the heartbeat then says a headroom of 0, so the band turns ok and the worker is given
-    runs again, also when the drive slips a little while it stays over the reserve. A later cleanup goes on to the
-    target, and the full headroom is said again there."""
     checkout, home, daemon = _stack(tmp_path)
     _run(home, checkout, 1, timedelta(hours=5))
     drive = _Drive(home, 19.0, 3.0)
@@ -193,10 +181,10 @@ def test_a_cleanup_that_stalls_between_the_reserve_and_its_headroom_says_a_headr
     assert cleaner.stalled and cleaner.reported_headroom_gb == 0.0
     after = _beat(daemon, dipped)
     assert after["disk"]["free_gb"] == 22.0 and after["disk"]["band"] == "ok", "the hub gives it runs again"
-    drive.free = 18.97  # running runs wrote 30 MB since
+    drive.free = 18.97
     assert _beat(daemon, after)["disk"]["band"] == "ok"
 
-    _run(home, checkout, 2, timedelta(hours=1))  # a run ended since: the next cleanup goes on to the target
+    _run(home, checkout, 2, timedelta(hours=1))
     monkeypatch.setattr(daemon_cleanup.health, "disk", _Drive(home, 22.0, 3.0).disk)
     assert asyncio.run(daemon.claims._short_of_room()) is False and home.worktree_path("demo", 2).is_dir()
     assert asyncio.run(cleaner.make_room()) == [2]
@@ -204,11 +192,8 @@ def test_a_cleanup_that_stalls_between_the_reserve_and_its_headroom_says_a_headr
 
 
 def test_a_dip_only_a_heartbeat_saw_ends_with_the_band_ok_once_the_claims_make_room(tmp_path, monkeypatch):
-    """A running run's file takes the drive under the reserve for one heartbeat and goes before any cleanup ran: the
-    band is low, and back over the reserve the claims make room up to the target, or say a headroom of 0 when nothing
-    more may go, so the band turns ok."""
     checkout, home, daemon = _stack(tmp_path)
-    _run(home, checkout, 1, timedelta(days=1), state="parked")  # nothing it may remove
+    _run(home, checkout, 1, timedelta(days=1), state="parked")
     drive = _Drive(home, 18.0, 0.0)
     monkeypatch.setattr(daemon_cleanup.health, "disk", drive.disk)
     dipped = _beat(daemon, None)
@@ -224,8 +209,6 @@ def test_a_dip_only_a_heartbeat_saw_ends_with_the_band_ok_once_the_claims_make_r
 def test_a_daemon_restarted_between_the_reserve_and_its_headroom_makes_room_and_ends_with_the_band_ok(
     tmp_path, monkeypatch
 ):
-    """After a dip, the drive is back at 22 GB and the daemon restarts: the new daemon has no memory of the dip, makes
-    room from the free disk it reads, and the band the hub held low turns ok."""
     checkout, home, daemon = _stack(tmp_path)
     _run(home, checkout, 1, timedelta(hours=5))
     monkeypatch.setattr(daemon_cleanup.health, "disk", _Drive(home, 19.0, 0.0).disk)
@@ -247,8 +230,6 @@ def test_a_headroom_set_by_hand_that_is_not_a_size_falls_back_to_the_default_hea
 
 
 class _SharedDrive:
-    """A drive shared by worker homes, whose free gigabytes grow by ``per_worktree`` for each worktree removed."""
-
     def __init__(self, homes: list[WorkerHome], free_gb: float, per_worktree: float):
         self.homes, self.free, self.per = homes, free_gb, per_worktree
         self.start = self._count()
@@ -274,7 +255,7 @@ def test_with_nothing_of_its_own_left_to_remove_the_daemon_makes_room_in_sibling
     _run(home, checkout, 1, timedelta(hours=6))
     oldest = _run(sibling, checkout, 10, timedelta(hours=5))
     (oldest / "README.md").write_text("never committed in a sibling\n", encoding="utf-8")
-    _run(sibling, checkout, 11, timedelta(hours=3))  # the drive is over its reserve before this one's turn
+    _run(sibling, checkout, 11, timedelta(hours=3))
     drive = _SharedDrive([home, sibling], 5.0, 10.0)
     monkeypatch.setattr(daemon_cleanup.health, "disk", drive.disk)
 
@@ -294,10 +275,10 @@ def test_running_parked_adopted_and_just_ended_runs_of_a_sibling_home_stay_howev
     sibling = _sibling(tmp_path)
     _run(sibling, checkout, 10, timedelta(hours=5))
     _run(sibling, checkout, 12, timedelta(days=2), state="parked")
-    _run(sibling, checkout, 13, None)  # running
-    _run(sibling, checkout, 14, timedelta(days=1), resumed_by=20)  # a run went on from it
+    _run(sibling, checkout, 13, None)
+    _run(sibling, checkout, 14, timedelta(days=1), resumed_by=20)
     _run(sibling, checkout, 15, timedelta(days=1), moved_to="/elsewhere")
-    _run(sibling, checkout, 16, timedelta(minutes=1))  # its own daemon may still hold it
+    _run(sibling, checkout, 16, timedelta(minutes=1))
     shared = sibling.worktree_path("demo", 13) / "inner"
     shared.mkdir()
     sibling.save_run(
@@ -335,8 +316,6 @@ def test_a_sibling_home_whose_cleanup_lock_is_held_or_that_is_not_a_worker_home_
 
 
 def test_the_cleanup_deletes_the_temporary_directory_of_runs_that_ended_and_keeps_the_others(tmp_path):
-    """A run's agent writes its scratch files under its own TMPDIR (``WorkerHome.run_tmp``): it goes once the run ended,
-    whatever becomes of its worktree, as nothing cleaned what runs left straight in /tmp (T-5, 2026-11-16)."""
     checkout, home, daemon = _stack(tmp_path)
     for run_id, ended, extra in (
         (1, timedelta(hours=2), {}),
@@ -369,12 +348,7 @@ def test_own_home_cleanup_skips_when_cleanup_lock_stays_held_past_wait(tmp_path,
     assert asyncio.run(daemon.cleaner.make_room()) == [1]
 
 
-# The container engine (``stacks``): the Compose stacks runs leave and the engine's caches
-
-
 class _Engine(daemon_cleanup.stacks.Engine):
-    """An engine of Compose stacks ``items``; ``on_prune`` is what a prune of its caches frees."""
-
     def __init__(self, items, on_prune=None):
         super().__init__("docker")
         self.items, self.on_prune = list(items), on_prune
@@ -517,7 +491,7 @@ def test_the_cleanup_stops_the_stacks_of_ended_runs_removes_those_of_gone_worktr
     ended = _run(home, checkout, 1, timedelta(hours=1))
     parked = _run(home, checkout, 2, timedelta(hours=1), state="parked")
     running = _run(home, checkout, 3, None)
-    fresh = _run(home, checkout, 4, timedelta(minutes=1))  # its own daemon may still hold it
+    fresh = _run(home, checkout, 4, timedelta(minutes=1))
     gone = home.worktrees_dir / "demo" / "run-99"
     engine = daemon.cleaner.engine = _Engine(
         [

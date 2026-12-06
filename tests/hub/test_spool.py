@@ -1,16 +1,3 @@
-"""The PostToolUse hook of the evo-hub plugin (``evo-agents hub hook post-tool-use``, ``evo_agents.hub.spool``).
-
-A result of Bash, Grep, WebFetch or an MCP tool longer than the threshold is written whole to ~/.evo/tool-output (the
-directories 0700, the file 0600) and the model gets its head, its tail and the file's path, in the shape the tool
-returns, which Claude Code needs; a Read without offset or limit has a higher threshold of its own and keeps a larger
-head. Everything else passes unchanged: a short result, a failed one, an image, a Read of a range, a call that reads a
-spool file, a tool of evo-hub or evo-kg, a Bash call that prints a plan's handoff, Codex's payloads, a hook that runs
-out of time or meets an error. The hook exits 0 whatever happens, prints the replacement or nothing, never names the
-middle of a result on stderr, talks to no hub, and deletes spool files older than EVO_SPOOL_DAYS.
-
-The payloads follow what Claude Code 2.1.294 handed a hook on 2026-10-12, and WebFetch's what its transcripts of 2.1.286
-to 2.1.299 hold (the shapes are in spool's docstring). Every test runs with a home directory of its own."""
-
 import io
 import json
 import os
@@ -27,7 +14,7 @@ import pytest
 from evo_agents.cli import main
 from evo_agents.hub import spool
 
-MIDDLE = "Wombat-Middle-Marker"  # in the middle of a long output only: must never reach the hook's output
+MIDDLE = "Wombat-Middle-Marker"
 SESSION = "bbedc7e6-0ef8-453f-ae51-64f3fdc18f19"
 CALL = "toolu_01ABCdef234"
 VARIABLES = (
@@ -50,7 +37,6 @@ def own_home(tmp_path, monkeypatch) -> Path:
 
 
 def long_text(size: int = 50_000, line: str = "row {:05d} " + "b" * 40) -> str:
-    """``size`` characters of numbered lines, with MIDDLE once in the middle."""
     lines, used, number = [], 0, 0
     while used <= size:
         text = MIDDLE if number == 450 else line.format(number)
@@ -112,9 +98,6 @@ def mode(path: Path) -> int:
 posix_modes = pytest.mark.skipif(os.name == "nt", reason="Windows keeps no POSIX mode bits")
 
 
-# Bash
-
-
 def test_a_short_result_passes_unchanged_and_writes_nothing(own_home, monkeypatch, capsys):
     code, out, err = run_hook(payload("Bash", bash_response("x" * spool.THRESHOLD)), monkeypatch, capsys)
     assert (code, out, err) == (0, "", "")
@@ -126,7 +109,7 @@ def test_a_long_bash_result_goes_to_a_private_file_and_the_model_gets_head_tail_
     own_home, monkeypatch, capsys
 ):
     stdout = long_text(20_000)
-    previous = os.umask(0)  # the modes are exact whatever the umask
+    previous = os.umask(0)
     try:
         code, out, err = run_hook(payload("Bash", bash_response(stdout)), monkeypatch, capsys)
     finally:
@@ -154,7 +137,7 @@ def test_claude_codes_own_saved_copy_of_a_very_long_output_fills_the_spool_file(
     whole = long_text(50_001)
     saved = tmp_path / "tool-results" / "bwp1unkq4.txt"
     saved.parent.mkdir()
-    saved.write_bytes(whole.encode("utf-8"))  # the output's own bytes: write_text would make each \n \r\n on Windows
+    saved.write_bytes(whole.encode("utf-8"))
     response = bash_response(whole[:30_000], persistedOutputPath=str(saved), persistedOutputSize=50_001)
     code, out, err = run_hook(payload("Bash", response), monkeypatch, capsys)
     output = replaced(out)
@@ -180,9 +163,6 @@ def test_a_successful_commands_stderr_stays_whole_when_short_and_goes_to_the_fil
     output = replaced(run_hook(payload("Bash", bash_response("ok\n", noisy * 4)), monkeypatch, capsys)[1])
     assert output["stderr"].endswith("the error at the end\n") and spool.STDERR_NOTE in output["stderr"]
     assert output["stdout"].startswith("ok\n") and "only its start and end are shown here" in output["stdout"]
-
-
-# Read, Grep and MCP tools
 
 
 def test_a_long_read_keeps_whole_first_lines_and_says_where_to_read_on(own_home, monkeypatch, capsys):
@@ -296,9 +276,6 @@ def test_a_long_web_fetch_result_keeps_its_shape_and_its_head_and_tail(own_home,
     assert run_hook(payload("WebFetch", short), monkeypatch, capsys) == (0, "", "")
 
 
-# What passes unchanged
-
-
 @pytest.mark.parametrize(
     "data",
     [
@@ -316,15 +293,15 @@ def test_a_long_web_fetch_result_keeps_its_shape_and_its_head_and_tail(own_home,
             bash_response("x" * 50_000),
             {"command": "cd ~/h && uvx --from evo-ak==0.18.0 evo-agents hub plan handoff rollout --project p"},
         ),
-        payload("Bash", "x" * 50_000),  # not Claude Code's shape
+        payload("Bash", "x" * 50_000),
         payload("Bash", bash_response("x" * 50_000, isImage=True)),
         payload("Grep", {"mode": "count", "numFiles": 3}),
         payload("mcp__a__b", {"content": [{"type": "text", "text": "x" * 50_000}]}),
         payload("mcp__a__b", [{"type": "image", "data": "x" * 50_000}]),
         payload("Bash", bash_response("x" * 50_000), hook_event_name="PostToolUseFailure"),
         payload("Bash", bash_response("x" * 50_000), hook_event_name="SessionStart"),
-        payload("Bash", "x" * 50_000, turn_id="019a", model="gpt-5.5"),  # Codex
-        payload("mcp__a__b", [{"type": "text", "text": "x" * 50_000}], turn_id="019a"),  # Codex
+        payload("Bash", "x" * 50_000, turn_id="019a", model="gpt-5.5"),
+        payload("mcp__a__b", [{"type": "text", "text": "x" * 50_000}], turn_id="019a"),
         payload("Bash", bash_response("x" * 50_000), {"command": "sed -n 1,400p ~/.evo/tool-output/s/c.txt"}),
         payload(
             "Read", {"type": "text", "file": {"content": "x" * 50_000}}, {"file_path": "/h/.evo/tool-output/a.txt"}
@@ -365,9 +342,6 @@ def test_the_threshold_comes_from_the_environment_and_0_or_off_turns_the_hook_of
         assert spool.keep_days({spool.DAYS_VARIABLE: wrong}) == spool.DAYS
 
 
-# The hook never fails the session
-
-
 def test_the_hook_exits_0_and_names_only_the_type_when_it_cannot_write(own_home, monkeypatch, capsys):
     (own_home / ".evo").write_text("a file where the directory should be", encoding="utf-8")
     code, out, err = run_hook(payload("Bash", bash_response(long_text())), monkeypatch, capsys)
@@ -378,9 +352,6 @@ def test_the_hook_exits_0_and_names_only_the_type_when_it_cannot_write(own_home,
 
 @pytest.mark.wall_clock
 def test_the_hook_stops_within_its_budget_and_leaves_the_result(monkeypatch, capsys):
-    # SIGALRM cuts one long blocking call short. Windows has none: hooks.budget's timer interrupts the main thread,
-    # which sees it when the call it is in returns (Claude Code's hook timeout bounds a call that never does), so
-    # there the slow hook is many short calls.
     step = 5.0 if hasattr(signal, "setitimer") else 0.05
 
     def slow(*args, **kwargs):
@@ -407,9 +378,6 @@ def test_the_hook_talks_to_no_hub_even_when_signed_in(own_home, monkeypatch, cap
     assert (code, err) == (0, "") and replaced(out)
     assert connections == []
     assert "evo_test_token_never_printed" not in out
-
-
-# Old spool files
 
 
 def test_old_spool_files_are_deleted_at_most_once_an_hour(own_home, monkeypatch, capsys):
@@ -442,18 +410,15 @@ def test_nothing_is_pruned_when_nothing_is_spooled(own_home, monkeypatch, capsys
     assert old.exists(), "a short result costs no directory walk"
 
 
-# The plugin's hooks.json, run as Claude Code runs it
-
-
 def test_the_plugin_command_spools_through_evo_agents_and_exits_0_without_it(own_home, tmp_path):
     from tests.hub import pg
     from tests.hub.test_hooks import SH, fake_evo_agents, hook_runs, plugin_hooks
 
-    group = plugin_hooks()["PostToolUse"][0]  # the second group is the local-tool hook: tests/hub/test_local_sync.py
+    group = plugin_hooks()["PostToolUse"][0]
     assert group["matcher"] == "Bash|Read|Grep|WebFetch|mcp__.*"
     (hook,) = group["hooks"]
     assert hook_runs(hook["command"]) == "hub hook post-tool-use"
-    assert hook["timeout"] >= spool.BUDGET + 5  # the interpreter starts inside Claude Code's limit
+    assert hook["timeout"] >= spool.BUDGET + 5
     data = json.dumps(payload("Bash", bash_response(long_text())))
 
     def run(path: str) -> subprocess.CompletedProcess:

@@ -1,15 +1,3 @@
-"""A member's emails on the hub (schema 0068, ``evo_agents.hub.server.identity.routes.user_emails``) and ``evo-agents hub email
-list|add|remove``.
-
-An address belongs to one member, whatever its case: another member adding it gets 409, the same member adding it
-again gets the row back. A member manages their own addresses; a hub admin manages anyone's with ``user`` (``--user
-LOGIN``); anyone else naming another member gets 403. ``login_of_email`` names the login of an address from the rows,
-or from GitHub's noreply address without a row, and None for any other. Sign-in still asks GitHub for ``read:user``
-alone. No audit row holds an address.
-
-The function, the contract and the checks of an address run without Postgres; everything that needs the hub skips
-without EVO_HUB_TEST_DSN."""
-
 import asyncio
 from types import SimpleNamespace
 
@@ -29,9 +17,6 @@ EMAIL_KEYS = ["id", "email", "login", "created_at"]
 
 def email_cli(monkeypatch, capsys, home, *args: str) -> SimpleNamespace:
     return run_cli(monkeypatch, capsys, home, "hub", "email", *args)
-
-
-# Without a hub
 
 
 def test_a_listed_address_names_its_member_whatever_its_case():
@@ -55,7 +40,7 @@ def test_githubs_noreply_address_names_its_login_without_a_row(email, login):
 
 
 def test_a_listed_noreply_address_names_the_member_that_listed_it():
-    renamed = {"12345+octo-old@users.noreply.github.com": "octo"}  # the noreply address of the login before a rename
+    renamed = {"12345+octo-old@users.noreply.github.com": "octo"}
     assert login_of_email("12345+Octo-Old@users.noreply.github.com", renamed) == "octo"
 
 
@@ -107,7 +92,7 @@ def test_the_email_commands_are_in_the_contract_with_the_keys_of_the_hubs_row():
 
 @pytest.mark.parametrize("command", ["add", "remove"])
 def test_add_and_remove_check_the_address_before_asking_the_hub(monkeypatch, capsys, tmp_path, command):
-    home = write_credentials(tmp_path / "home", HUB_URL, "octo", "evh_unused")  # never reached: refused before
+    home = write_credentials(tmp_path / "home", HUB_URL, "octo", "evh_unused")
     result = email_cli(monkeypatch, capsys, home, command, "octo at northwind")
     assert result.code == 2 and result.out == ""
     assert (
@@ -122,8 +107,6 @@ def test_sign_in_still_asks_github_for_read_user_alone():
 
     assert web_auth.SCOPE == hub_client.DEVICE_SCOPE == "read:user"
 
-
-# Against a hub
 
 if pg.DSN:
     import httpx
@@ -141,7 +124,6 @@ MEMBERS = {"octo": ("octo", 101), "other": ("lumen-dev", 102), "admin": (live.AD
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github):
-    """An in-process hub with the members octo and lumen-dev and the hub admin signed in, their headers by role."""
     with TestClient(create_app(live.hub_config(hub_db, tmp_path, github))) as client:
         headers = {
             who: live.bearer(live.sign_in(client, github, *account)["token"]) for who, account in MEMBERS.items()
@@ -170,7 +152,7 @@ def test_a_member_lists_adds_and_removes_their_own_emails(hub):
     assert first.status_code == 201
     row = first.json()
     assert list(row) == EMAIL_KEYS and (row["email"], row["login"]) == ("Octo@Northwind.example", "octo")
-    again = add(hub, "octo", "octo@NORTHWIND.example")  # the same address in another case: the row it has
+    again = add(hub, "octo", "octo@NORTHWIND.example")
     assert again.status_code == 200 and again.json() == row
     assert add(hub, "octo", "octo@lumen.example").status_code == 201
     assert listed(hub, "octo") == [("octo@lumen.example", "octo"), ("Octo@Northwind.example", "octo")]
@@ -187,9 +169,9 @@ def test_an_address_another_member_holds_is_a_409_whatever_its_case(hub):
     assert add(hub, "octo", "octo@northwind.example").status_code == 201
     taken = add(hub, "other", "OCTO@northwind.example")
     assert taken.status_code == 409 and taken.json()["error"] == "conflict"
-    assert "octo" not in taken.json()["message"].replace("OCTO@northwind.example", "")  # a member learns no login
+    assert "octo" not in taken.json()["message"].replace("OCTO@northwind.example", "")
     told = add(hub, "admin", "Octo@Northwind.Example", user="lumen-dev")
-    assert told.status_code == 409 and "(octo's)" in told.json()["message"]  # an admin does
+    assert told.status_code == 409 and "(octo's)" in told.json()["message"]
     assert listed(hub, "other") == []
 
 
@@ -202,7 +184,7 @@ def test_another_members_emails_need_a_hub_admin(hub):
         call(hub, "other", "DELETE", f"/v1/emails/{mine['id']}"),
     ):
         assert response.status_code == 403 and response.json()["error"] == "forbidden"
-    assert listed(hub, "octo", user="OCTO") == [("octo@northwind.example", "octo")]  # one's own login, any case
+    assert listed(hub, "octo", user="OCTO") == [("octo@northwind.example", "octo")]
 
     assert listed(hub, "admin", user="Octo") == [("octo@northwind.example", "octo")]
     given = add(hub, "admin", "octo@lumen.example", user="octo")
@@ -219,7 +201,7 @@ def test_the_hub_refuses_a_bad_address_another_logins_noreply_address_and_one_to
     assert bad.status_code == 422 and "is not an email address" in bad.json()["message"]
     theirs = add(hub, "octo", "102+lumen-dev@users.noreply.github.com")
     assert theirs.status_code == 422 and "noreply address of lumen-dev" in theirs.json()["message"]
-    assert add(hub, "octo", "101+Octo@users.noreply.github.com").status_code == 201  # one's own adds nothing, harmless
+    assert add(hub, "octo", "101+Octo@users.noreply.github.com").status_code == 201
     for n in range(1, MAX_EMAILS):
         assert add(hub, "octo", f"octo{n}@northwind.example").status_code == 201
     over = add(hub, "octo", "one-more@northwind.example")
@@ -266,7 +248,6 @@ def test_logins_of_emails_reads_the_rows_then_githubs_noreply_addresses(hub):
 
 @pytest.fixture
 def served(hub_db, tmp_path, github):
-    """The hub under uvicorn, and a home signed in to it for octo and for the hub admin."""
     with serving(create_app(live.hub_config(hub_db, tmp_path, github))) as url, httpx.Client(base_url=url) as client:
         homes = {}
         for who in ("octo", "admin"):

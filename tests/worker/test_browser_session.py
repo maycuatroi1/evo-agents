@@ -1,19 +1,3 @@
-"""The browser of a run on the worker (plan agent-browser, criterion a3), with the Chromium `evo-agents worker browser
-install` put in Playwright's cache: these tests start it for real, and skip only on a machine where that command never
-ran. The daemon runs in this process with the fake runtime and the in-memory hub of ``tests.worker.test_plan_runs``.
-
-- The install writes what it found to the worker's home, and again changes nothing (``browser.install``).
-- Chromium starts with the same flags every time, --headless=new, no --enable-automation, the password store basic,
-  and its DevTools on 127.0.0.1 alone; navigator.webdriver is not true there and its user agent says no HeadlessChrome.
-- A run dispatched with browser gets EVO_BROWSER_CDP, its Chromium in ``runs/<run>/browser`` while the run is held,
-  and nothing of it once the run ends or is parked: no process, no directory.
-- One more browser than the max fails with cause environment, no Chromium installed with cause missing_tool, which the
-  preflight says first, with node missing from the run's PATH.
-- A daemon names the feature browser and its Chromium in its heartbeat once the install ran, and at its start stops
-  the Chromium a daemon before it left and removes the browser directories of the runs it does not hold.
-- A run without browser is as before (criterion a10): no Chromium, no directory, no EVO_BROWSER_CDP even when the
-  daemon's own environment has one."""
-
 from __future__ import annotations
 
 import asyncio
@@ -53,12 +37,11 @@ from tests.worker.test_plan_runs import (
 )
 from tests.worker.test_preflight import stopped
 
-GONE_WITHIN = 10.0  # seconds what is left of a closed Chromium has to vanish from the process table
+GONE_WITHIN = 10.0
 
 
 @pytest.fixture(scope="module")
 def installed(tmp_path_factory) -> install.Installed:
-    """The Chromium of Playwright's cache, installed once for the module into a worker home of its own."""
     if install.locate(os.environ) is None:
         pytest.skip(f"no Chromium of {install.PLAYWRIGHT} in Playwright's cache: run `{install.COMMAND}` first")
     home = WorkerHome(tmp_path_factory.mktemp("browser-home") / "worker")
@@ -68,18 +51,15 @@ def installed(tmp_path_factory) -> install.Installed:
 
 
 def holder(home: WorkerHome) -> types.SimpleNamespace:
-    """What a BrowserSession reads of its daemon."""
     return types.SimpleNamespace(home=home, env=dict(os.environ), browsers={})
 
 
 def naming(text: str) -> list[str]:
-    """The processes whose command line names ``text``."""
     table = subprocess.run(["ps", "-A", "-o", "pid=,command="], capture_output=True, text=True, check=True).stdout
     return [line.strip() for line in table.splitlines() if text in line]
 
 
 def none_left(directory: Path) -> list[str]:
-    """Wait for no process to name ``directory``; those left after GONE_WITHIN seconds."""
     deadline = time.monotonic() + GONE_WITHIN
     while (left := naming(str(directory))) and time.monotonic() < deadline:
         time.sleep(0.1)
@@ -101,7 +81,6 @@ def mode(path: Path) -> int:
 
 
 async def page_says(cdp: str) -> tuple[object, str]:
-    """navigator.webdriver and navigator.userAgent of a new page of the browser at ``cdp``."""
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as session:
         async with session.put(f"{cdp}/json/new?about:blank") as answered:
             target = await answered.json(content_type=None)
@@ -123,9 +102,6 @@ async def version_of(cdp: str) -> dict:
             return await answered.json(content_type=None)
 
 
-# The install and the flags
-
-
 def test_browser_session_install_again_changes_nothing_and_max_changes_the_max_alone(installed, tmp_path):
     home = WorkerHome(tmp_path / "worker")
     install.write(home, installed)
@@ -140,15 +116,15 @@ def test_browser_session_install_again_changes_nothing_and_max_changes_the_max_a
     assert 1 <= installed.max <= runs.MAX_BROWSERS
     assert mode(install.directory(home)) == 0o700 and mode(install.directory(home) / install.STATE) == 0o600
 
-    other = 3 if installed.max == 2 else 2  # the install's max follows the memory free when it ran
+    other = 3 if installed.max == 2 else 2
     two, changed = install.install(home, os.environ, max_browsers=other, say=lambda _: None)
     assert changed and two == install.read(home) and two.max == other
     assert (two.executable, two.version, two.sandbox) == (installed.executable, installed.version, installed.sandbox)
     assert install.install(home, os.environ, max_browsers=other, say=lambda _: None) == (two, False)
     with pytest.raises(install.InstallError, match="--max takes 1 to"):
         install.install(home, os.environ, max_browsers=0, say=lambda _: None)
-    assert install.default_max(cores=8, memory=6 * install.GIB) == 4  # by memory: 1.5 GiB each
-    assert install.default_max(cores=4, memory=64 * install.GIB) == 3  # a core left for the agents
+    assert install.default_max(cores=8, memory=6 * install.GIB) == 4
+    assert install.default_max(cores=4, memory=64 * install.GIB) == 3
     assert install.default_max(cores=1, memory=1) == 1
 
 
@@ -180,9 +156,6 @@ def test_browser_session_flags_are_the_same_every_start_and_turn_automation_off(
     assert "--no-sandbox" in chromium.flags(profile, "153.0.8010.12", sandbox=False)
     (agent,) = [flag.removeprefix("--user-agent=") for flag in first if flag.startswith("--user-agent=")]
     assert "Chrome/153.0.0.0" in agent and "Headless" not in agent
-
-
-# The session
 
 
 def test_browser_session_opens_on_127_0_0_1_and_close_leaves_no_process_and_no_directory(installed, tmp_path):
@@ -220,7 +193,6 @@ def test_browser_session_opens_on_127_0_0_1_and_close_leaves_no_process_and_no_d
 
 
 def listening(port: int) -> list[str] | None:
-    """The addresses a process listens on at ``port``, as lsof says them; None without lsof."""
     lsof = shutil.which("lsof")
     if lsof is None:
         return None
@@ -234,7 +206,7 @@ def test_browser_session_past_the_max_fails_with_cause_environment_and_without_c
     home = WorkerHome(tmp_path / "worker")
     install.write(home, dataclasses.replace(installed, max=1))
     daemon = holder(home)
-    daemon.browsers[3] = object()  # the browser of another run, the one this worker holds at once
+    daemon.browsers[3] = object()
     with pytest.raises(RunFailed) as failed:
         asyncio.run(browser_session.BrowserSession(daemon, 4).open())
     assert failed.value.fields["cause"] == "environment" and "its max" in failed.value.error
@@ -265,9 +237,9 @@ def test_browser_session_sweep_stops_the_chromium_a_daemon_left_and_keeps_what_i
     home = WorkerHome(tmp_path / "worker")
     install.write(home, installed)
     left = browser_session.BrowserSession(holder(home), 5)
-    asyncio.run(left.open())  # and the daemon that opened it dies: nobody closes it
+    asyncio.run(left.open())
     pid = left.process.pid
-    threading.Thread(target=left.process.wait, daemon=True).start()  # as init reaps what a dead daemon left
+    threading.Thread(target=left.process.wait, daemon=True).start()
     held = browser_session.run_directory(home, 6)
     (held / browser_session.PROFILE).mkdir(parents=True)
     stray = home.runs_dir / "notes" / browser_session.DIRECTORY
@@ -278,9 +250,6 @@ def test_browser_session_sweep_stops_the_chromium_a_daemon_left_and_keeps_what_i
     assert none_left(left.directory) == []
     assert held.is_dir() and stray.is_dir(), "a held run's browser, and what is no run's, stay"
     assert asyncio.run(browser_session.sweep(home)) == [6] and not held.exists()
-
-
-# Runs on the daemon
 
 
 def test_browser_session_a_run_with_browser_gets_its_chromium_while_held_and_nothing_of_it_after(installed, machine):
@@ -353,8 +322,8 @@ def test_browser_session_a_parked_run_closes_its_chromium(installed, machine):
 def test_browser_session_a_run_without_browser_is_as_before_and_the_start_sweeps_what_was_left(installed, machine):
     install.write(machine.home, installed)
     left = browser_session.run_directory(machine.home, 41) / browser_session.PROFILE
-    left.mkdir(parents=True)  # the browser of a run a daemon before this one held
-    machine.env[browser_session.VARIABLE] = "http://127.0.0.1:9"  # the daemon's own, of no run
+    left.mkdir(parents=True)
+    machine.env[browser_session.VARIABLE] = "http://127.0.0.1:9"
     env_path, held, release = machine.tmp / "env.json", machine.tmp / "held", machine.tmp / "release"
     machine.scenarios(
         {

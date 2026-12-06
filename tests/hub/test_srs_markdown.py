@@ -1,9 +1,3 @@
-"""The core plugin srs reads and writes Markdown (``evo_agents.hub.server.srs.models.markdown``) and checks a document
-(``checks``), without the hub: the sample SRS of tests/hub/fixtures/srs, written for these tests and holding no content
-of any client, imports to the items its headings and tables name, with the same codes, and exports back to its source
-(criterion a2 of plan srs-tasks-plugins). Each check finds what it is for.
-"""
-
 from __future__ import annotations
 
 import re
@@ -11,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-# srs.models.template imports code_key from evo_agents.hub.tables.areas.srs, whose tables need SQLAlchemy.
 pytest.importorskip("sqlalchemy", reason="the core plugin srs needs the hub-server extra, evo-ak[hub-server]")
 
 from evo_agents.hub.server.srs import USE_CASE_FIELDS
@@ -102,7 +95,7 @@ def test_srs_a_use_case_keeps_intent_context_expectation_and_every_other_row_of_
         "context": "The customer hands over one instance and one integration account",
         "expectation": "The provider is saved as reachable or unreachable with the reason",
         "mức_ưu_tiên": "Cao",
-    }  # the head (Item, Content) and a table no row of which the template names stay out
+    }
     assert [step["step"] for step in use_case.fields["steps"]] == ["1"]
     assert set(markdown.ITEM_FIELDS.values()) <= set(USE_CASE_FIELDS)
 

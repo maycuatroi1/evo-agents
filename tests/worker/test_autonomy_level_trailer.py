@@ -1,9 +1,3 @@
-"""The trailers and the ledger of a run on the worker (plan autonomy-levels, criterion a10): every commit of a run names
-its principal and its agent (``Evo-Principal: <login>``, ``Evo-Agent: <handle>``), the daemon's commit in its message
-and the agent's own through the run's hooks (``runner.authorship``), never the runtime or the model; the hook's event
-of each classed command names the run, its principal and its agent; a lease value never reaches what the daemon keeps
-of an event. Who authors the commits: test_commit_author."""
-
 from __future__ import annotations
 
 import os

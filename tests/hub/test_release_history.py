@@ -1,12 +1,3 @@
-"""The release cycles of a project that ended, as the web's Releases page lists them under the cycle open now
-(``GET /v1/projects/{p}/releases/cycles``, ``evo_agents.hub.server.releases.routes.releases``).
-
-Step 4 of the daily-release plan: the page shows the schedule, the cycle open now and the cycles before it. A cycle
-that ended, published or closed, is listed newest first with its runs (their mode, state, cost and landing) and the
-tags it followed with their CI, a page of ``limit`` from ``offset`` with the total; the open cycle stays in the
-status alone. Any member with a grant reads the list.
-"""
-
 from __future__ import annotations
 
 from datetime import date
@@ -41,8 +32,6 @@ WORKFLOW_URL = f"https://github.com/{MINE}/{REPO}/actions/runs/7001"
 
 
 def published(world) -> tuple[int, int]:
-    """The 06:00 check opened a cycle and queued its cut run; the run ended done at $4.25, the hub tagged v0.25.0 and
-    its workflow passed, so the cycle is published: (cycle id, run id)."""
     set_schedule(world, repo=REPO)
     assert fire(world, SIX) == {"opened": 1}
     c, rr, r, t = tables.release_cycles, tables.release_runs, tables.runs, tables.release_tags
@@ -60,7 +49,6 @@ def published(world) -> tuple[int, int]:
 
 
 def another_cycle(world, state: str, **values) -> int:
-    """A cycle of the project's schedule with no run, in ``state``; its id."""
     c, s = tables.release_cycles, tables.release_schedules
     [(schedule_id, project_id)] = sql(world.db, select(s.c.id, s.c.project_id))
     row = {"project_id": project_id, "schedule_id": schedule_id, "state": state, "start": "cut"}

@@ -1,8 +1,3 @@
-"""The owners of groups of use case codes and the switch that lets an approval go without @ba, on the hub (the config's
-``owners`` and ``wait_for_ba``; ``evo_agents.hub.server.srs.service.use_case_reviews.may_decide``, ``reviews``, ``notices``).
-The sample is ``tests/hub/fixtures/srs/demo-shop-srs.md``: chi writes version 1, whose use cases UC ORD-1, UC ORD-2 and
-UC RET-1 are all to review; owner (admin) and someone-else are the other writers, reader only reads."""
-
 from __future__ import annotations
 
 import pytest
@@ -66,12 +61,11 @@ def test_srs_owners_review_their_group_with_the_admins_and_every_other_group_sta
     assert listed == {"UC ORD-1": ([CHI], False), "UC ORD-2": ([CHI], False), "UC RET-1": ([], True)}
     mine = {c["code"]: c["may_review"] for c in queue(client, hub["chi"])[0]["use_cases"]}
     assert mine == dict.fromkeys(CASES, True), "the owner, author too, reviews with self_approval on"
-    # someone-else approves the version as a whole: it counts for UC RET-1 alone, which no owner holds
     wide = whole(client, hub["other"], 1)
     assert wide.status_code == 200 and wide.json()["state"] == "in_review", wide.text
     assert states(client, hub["chi"], 1) == {"UC ORD-1": "pending", "UC ORD-2": "pending", "UC RET-1": "approved"}
-    assert one(client, hub["chi"], 1, "UC ORD-1").status_code == 200  # the owner
-    last = one(client, hub["owner"], 1, "UC ORD-2")  # an admin
+    assert one(client, hub["chi"], 1, "UC ORD-1").status_code == 200
+    last = one(client, hub["owner"], 1, "UC ORD-2")
     assert last.status_code == 200 and last.json()["state"] == "approved", last.text
     (case,) = [c for c in last.json()["use_cases"] if c["code"] == "UC ORD-2"]
     assert [(r["reviewer"], r["decision"]) for r in case["reviews"]] == [(OWNER, "approve")], "who approved it stays"
@@ -99,7 +93,7 @@ def test_srs_owners_are_told_their_own_use_cases_and_the_admins_when_no_owner_ma
 
 
 def test_srs_owners_who_may_not_review_leave_their_use_cases_to_the_admins(client, hub):
-    configured(client, hub["owner"], {"owners": {"ORD": [CHI], "RET": [CHI]}})  # chi wrote them, no self_approval
+    configured(client, hub["owner"], {"owners": {"ORD": [CHI], "RET": [CHI]}})
     imported(client, hub["chi"])
     submitted(client, hub["chi"], 1)
     assert told(client, hub["chi"]) == told(client, hub["other"]) == []
@@ -111,14 +105,14 @@ def test_srs_wait_for_ba_off_tells_the_reviewers_at_submit_and_approves_while_ba
     client, hub, graph
 ):
     configured(client, hub["owner"], {"wait_for_ba": False})
-    billing(client, hub["chi"])  # the source of the finding
+    billing(client, hub["chi"])
     studio, run_id, agent = reviewing(client, hub)
     (notice,) = kind_of(client, hub["other"], notices.REVIEW)
     assert f"@ba is still reviewing it (run #{run_id})" in notice["body"], notice["body"]
     assert [(v["held_by"], v["deciding"]) for v in queue(client, hub["other"])] == [(None, 0)]
     early = one(client, hub["other"], 1, "UC ORD-1")
     assert early.status_code == 200 and early.json()["state"] == "in_review", early.text
-    recorded(client, agent, item="BR ORD2-1")  # a finding to decide about UC ORD-2
+    recorded(client, agent, item="BR ORD2-1")
     moved(client, studio, run_id, "verifying", "done", summary="One finding.")
     assert [(v["held_by"], v["deciding"]) for v in queue(client, hub["other"])] == [(None, 1)]
     assert one(client, hub["other"], 1, "UC ORD-2").status_code == 200

@@ -1,13 +1,3 @@
-"""The runtime and the harness of the night's figures, as the hub models them (``evo_agents.hub.runtime_metrics``), the
-sources of context a facet reads from a Claude Code transcript (``evo_agents.hub.sessions.facets.readers``), and the lenses
-runtime and harness with their metrics in the ledger (``evo_agents.hub.curator.review``, ``evo_agents.hub.curator.ledger``).
-
-Step 9 of plan history-driven-curator, criterion a8 (its model): tokens by source (the always-loaded files, the
-instructions of MCP servers, the skill list, hooks, the output of tools, MCP tools apart), the shares of the prompt
-cache read and written, the cost of each session, run and merged pull request, the peak context, the compactions, the
-median and the 95th percentile of the time of each hook and tool, the size of the always-loaded files by repo; a lens
-on each with metrics in the ledger; proposal #22, the tokens and the peak context of the sessions. No database."""
-
 import json
 from datetime import date, timedelta
 
@@ -37,8 +27,6 @@ def instructions(*files: tuple[str, str, str]) -> dict:
 
 
 def context_session() -> list[dict]:
-    """claude_session with what the harness put into its main thread: two always-loaded files and the user's, the
-    instructions of two MCP servers, the skill list, the text of two hooks (one a list), and an MCP tool's output."""
     return [
         instructions(
             ("/Users/alice/github/app/CLAUDE.md", "Project", "@AGENTS.md"),
@@ -50,7 +38,7 @@ def context_session() -> list[dict]:
         hooked("SessionStart:startup", "python3 check.py --notice", 120, content=HOOK_TEXTS[0]),
         attached("hook_additional_context", content=list(HOOK_TEXTS[1:]), hookName="SessionStart"),
         *claude_session(),
-        instructions(("/Users/alice/github/app/AGENTS.md", "Project", AGENTS)),  # again, after a /clear
+        instructions(("/Users/alice/github/app/AGENTS.md", "Project", AGENTS)),
         answered("msg_m", 40, tool_use("toolu_m", MCP_TOOL, plan_id="p")),
         result("toolu_m", 41, "p" * 2000),
     ]
@@ -58,9 +46,6 @@ def context_session() -> list[dict]:
 
 def subagent_with_rules() -> list[dict]:
     return [instructions(("/Users/alice/github/app/AGENTS.md", "Project", AGENTS)), *subagent()]
-
-
-# The sources of context in a facet
 
 
 def test_a_claude_code_facet_says_what_each_source_put_into_its_main_thread():
@@ -111,12 +96,12 @@ def test_a_whole_skill_list_that_comes_again_before_a_compaction_counts_as_again
         attached("skill_listing", content=whole, isInitial=True, skillCount=40),
         attached("skill_listing", content=added, isInitial=False, skillCount=1),
         *claude_session()[:4],
-        attached("skill_listing", content=whole, isInitial=True, skillCount=40),  # a resume, same context
+        attached("skill_listing", content=whole, isInitial=True, skillCount=40),
         attached("skill_listing", content=whole[:5000], isInitial=True, skillCount=39),
         compacted(50),
-        attached("skill_listing", content=whole, isInitial=True, skillCount=40),  # the compacted context needs it
+        attached("skill_listing", content=whole, isInitial=True, skillCount=40),
         said("<command-name>/clear</command-name>", 52),
-        attached("skill_listing", content=whole, skillCount=40),  # an older client says no isInitial
+        attached("skill_listing", content=whole, skillCount=40),
     ]
     body = session_facet([("main", numbered(lines))], "claude-code")
     assert body["sources"]["skills"] == 4 * 6000 + 300 + 5000, "the list counts whole, every time it came"
@@ -130,7 +115,7 @@ def test_the_text_of_each_skill_loaded_counts_by_the_skill_its_call_named_and_no
         result("toolu_k", 4, "Launching skill: evo-hub:using-agent-hub"),
         skill_text(HUB_SKILL, 4, sourceToolUseID="toolu_k"),
         said("<command-name>/execute-plan</command-name>", 5),
-        skill_text(PLAN_SKILL, 5),  # typed as /name: no call, named by its directory
+        skill_text(PLAN_SKILL, 5),
         skill_text("<local-command-caveat>Caveat: the messages below were generated locally</local-command-caveat>", 6),
         compacted(7),
         attached(
@@ -200,9 +185,6 @@ def test_the_harness_names_the_skill_list_again_and_the_skills_whose_text_filled
     assert ledger.read_metric(figures, "skill_body_tokens") == 4000.0
 
 
-# The runtime
-
-
 def facet_body(read=0, write=0, given=0, output=0, *, cost=None, peak=None, first=None, compactions=0, **parts):
     usage = {
         "input_tokens": given,
@@ -232,7 +214,7 @@ def run(run_id: int, kind: str, usage: dict, body: dict | None = None, plan_id: 
 SESSIONS = [
     session("s-heavy", facet_body(9000, 1000, 100, 500, cost=1.5, peak=120_000, first=30_000, compactions=1)),
     session("s-light", facet_body(1000, 500, 50, 100, peak=60_000, first=20_000), messages=4),
-    session("s-old", facet_body(peak=None)),  # a digest of an older client: no tokens, no peak
+    session("s-old", facet_body(peak=None)),
 ]
 RUNS = [
     run(
@@ -250,7 +232,7 @@ RUNS = [
         },
         {"compactions": 2, "compaction": {"auto": 1, "manual": 1, "largest_tokens": 90_000}},
     ),
-    run(8, "review", {"input_tokens": 900, "cached_input_tokens": 600, "output_tokens": 40}, plan_id=None),  # Codex
+    run(8, "review", {"input_tokens": 900, "cached_input_tokens": 600, "output_tokens": 40}, plan_id=None),
 ]
 
 
@@ -338,9 +320,9 @@ def test_merged_pull_requests_carry_the_cost_of_the_runs_of_their_plans():
 
 def test_the_median_and_95th_percentile_come_from_the_buckets_of_the_facets():
     buckets = [0] * (len(facets.BUCKETS_MS) + 1)
-    buckets[2] = 10  # ten calls of at most 1 s
+    buckets[2] = 10
     assert bucket_quantile(buckets, 0.5) == 1000 and bucket_quantile(buckets, 0.5, 700) == 700
-    buckets[-1] = 90  # ninety above the last bound
+    buckets[-1] = 90
     assert (
         bucket_quantile(buckets, 0.95) == facets.BUCKETS_MS[-1] and bucket_quantile(buckets, 0.95, 400_000) == 400_000
     )
@@ -349,7 +331,6 @@ def test_the_median_and_95th_percentile_come_from_the_buckets_of_the_facets():
 
 
 def timed(*pairs: tuple[int, int]) -> list[int]:
-    """Buckets with ``n`` calls in the bucket of ``ms``, for each (ms, n)."""
     buckets = [0] * (len(facets.BUCKETS_MS) + 1)
     for ms, n in pairs:
         buckets[facets.bucket(ms)] += n
@@ -397,9 +378,6 @@ def test_each_hook_and_tool_has_its_mean_median_and_95th_percentile_over_session
     assert found["tools"] == [
         {"tool": "Bash", "timed": 3, "mean_ms": 13_533, "p50_ms": 300, "p95_ms": 100_000, "sessions": 1, "runs": 1}
     ]
-
-
-# The harness
 
 
 def harness_session(name: str, sources: dict | None, loaded: list[dict], tools: list[dict]) -> Item:
@@ -462,9 +440,6 @@ def test_the_harness_counts_each_source_in_tokens_and_the_always_loaded_files_by
         None,
         None,
     )
-
-
-# The lenses and the ledger
 
 
 def night(activity: int, *, cost: float, write: int, p95: int, loaded: int, fixed: int, hook_ms: int = 0) -> dict:
@@ -554,7 +529,7 @@ def test_the_prompt_shows_the_figure_of_a_lens_of_the_night_first_and_short_and_
 
 def test_a_level_compares_as_it_is_a_count_per_session_or_run_and_a_cost_from_half_a_dollar():
     before = night(4, cost=2.0, write=900, p95=150_000, loaded=1300, fixed=6800)
-    busier = night(8, cost=2.0, write=900, p95=150_000, loaded=1300, fixed=6800)  # twice the activity
+    busier = night(8, cost=2.0, write=900, p95=150_000, loaded=1300, fixed=6800)
     changes = {
         item["key"]: item["change"]
         for item in ledger.outcome_of(ledger.trigger_of(before, "harness", []), busier)["metrics"]
@@ -573,5 +548,5 @@ def test_a_level_compares_as_it_is_a_count_per_session_or_run_and_a_cost_from_ha
     assert ledger.worse_evidence(longer, outcome) == ["session:s-heavy"]
     worse_harness = ledger.outcome_of(ledger.trigger_of(before, "harness", []), longer)
     assert ledger.worse_evidence(longer, worse_harness) == ["session:s-fixed"]
-    assert ledger.compare("session_cost_usd", 0.1, 10, 0.4, 10) == "same"  # under MIN_WORSE_USD
+    assert ledger.compare("session_cost_usd", 0.1, 10, 0.4, 10) == "same"
     assert ledger.compare("session_cost_usd", 1.0, 10, 2.0, 10) == "worse"

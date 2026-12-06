@@ -1,13 +1,3 @@
-"""The rules of the hub (``evo_agents.hub.rules``, ``evo_agents.hub.server.rules`` and ``evo_agents.hub.cli.rule``),
-as criteria a1, a11 and a12 of plan corrections-reach-every-run name them: a rule has content, a scope (personal,
-project or repo with a path), a status (proposed, active, retired), a source, a label, an author, revisions and
-recurrences; a writer of a project writes, accepts and retires its rules and a reader reads them; each person does the
-same with their own personal rules, which nobody else sees; ``set --from-memory`` makes a rule of a feedback memory of
-the caller and keeps a link to it, and the memory stays as it was.
-
-The model and the command line's parsing run without Postgres; everything that needs the hub skips without
-EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import pytest
@@ -23,9 +13,6 @@ needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 FEEDBACK = "---\nname: no-force-push\nmetadata:\n  type: feedback\n---\nNever force-push a shared branch.\n"
 
 
-# The model
-
-
 def test_rule_codes_scopes_and_changed_fields():
     assert (rules.code(7), rules.number_of("R-7"), rules.number_of("P-7")) == ("R-7", 7, None)
     assert rules.parse_scope("personal") == ("personal", None, None)
@@ -36,7 +23,7 @@ def test_rule_codes_scopes_and_changed_fields():
         with pytest.raises(ValueError):
             rules.parse_scope(wrong)
     assert rules.changed({"content": "a", "status": "active"}, {"content": "a", "status": "retired"}) == ["status"]
-    assert TYPES == ("user", "feedback", "project", "reference")  # a rule is no memory type
+    assert TYPES == ("user", "feedback", "project", "reference")
 
 
 def test_proposals_match_the_active_rule_they_say_again():
@@ -47,7 +34,7 @@ def test_proposals_match_the_active_rule_they_say_again():
     assert rules.matching("Do not force-push a shared branch, ever.", active)["id"] == 1
     assert rules.matching("Run only the tests the change puts at risk.", active) is None
     assert rules.matching("anything", active, named=2)["id"] == 2
-    assert rules.matching("anything", active, named=3) is None  # named, and not active in reach
+    assert rules.matching("anything", active, named=3) is None
     assert (rules.repeat_rate(0, 0), rules.repeat_rate(4, 1), rules.repeat_rate(3, 2)) == (None, 25.0, 66.67)
 
 
@@ -58,8 +45,6 @@ def test_rule_commands_are_in_the_contract():
     options = {option["flags"][0] for option in printed["hub rule set"]["options"]}
     assert {"--from-memory", "--content", "--scope", "--proposed", "--label"} <= options
 
-
-# On the hub
 
 if pg.DSN:
     from datetime import timedelta
@@ -104,13 +89,11 @@ def test_rules_of_a_project_are_written_by_a_writer_read_by_a_reader_and_kept_as
         )
     )
     assert (repo["scope"], repo["repo"], repo["path"], repo["status"]) == ("repo", "lumen-web", "src", "proposed")
-    # the reader sees both; a stranger sees neither, as if they were not
     listed = _ok(hub.client.get("/v1/rules", params={"project": PROJECT}, headers=hub.headers["reader"]))
-    assert [rule["code"] for rule in listed] == ["R-1", "R-2"]  # active first
+    assert [rule["code"] for rule in listed] == ["R-1", "R-2"]
     stranger = live.bearer(live.sign_in(hub.client, github, "mallory", 799)["token"])
     assert hub.client.get("/v1/rules", params={"project": PROJECT}, headers=stranger).status_code == 404
     assert hub.client.get("/v1/rules/R-1", headers=stranger).status_code == 404
-    # accept, retire and write as revisions; the reader does none of them
     assert hub.client.post("/v1/rules/R-2/accept", json={}, headers=hub.headers["reader"]).status_code == 403
     accepted = _ok(hub.client.post("/v1/rules/R-2/accept", json={"note": "agreed"}, headers=hub.headers["alice"]))
     assert (accepted["status"], accepted["revision"], accepted["changed"]) == ("active", 2, True)
@@ -153,7 +136,6 @@ def test_a_personal_rule_is_its_owners_alone_and_one_made_from_a_feedback_memory
     assert (made["scope"], made["owner"], made["project"], made["source"]) == ("personal", "alice", None, "memory")
     assert made["content"] == "Never force-push a shared branch." and made["memory_id"] == pushed.json()["id"]
     assert made["source_ref"] == f"memory:{made['memory_id']}"
-    # nobody else reads it, writes it or lists it; its owner does
     for who in ("owner", "reader"):
         assert hub.client.get(f"/v1/rules/{made['code']}", headers=hub.headers[who]).status_code == 404
         assert _ok(hub.client.get("/v1/rules", headers=hub.headers[who])) == []
@@ -161,14 +143,10 @@ def test_a_personal_rule_is_its_owners_alone_and_one_made_from_a_feedback_memory
     assert retire.status_code == 404
     assert [r["code"] for r in _ok(hub.client.get("/v1/rules", headers=hub.headers["alice"]))] == [made["code"]]
     assert _ok(hub.client.post(f"/v1/rules/{made['code']}/retire", json={}, headers=hub.headers["alice"]))["changed"]
-    # the memory is as it was
     body = live.sql(
         hub_db, select(tables.memories.c.type, tables.memories.c.body).where(tables.memories.c.id == made["memory_id"])
     )
     assert tuple(body[0]) == ("feedback", FEEDBACK)
-
-
-# In the prompt of every run (criteria a2, a3)
 
 
 def _worker(hub) -> int:
@@ -178,7 +156,6 @@ def _worker(hub) -> int:
 
 
 def _run(hub, hub_db, who: str, repo: str, kind: str = "author") -> int:
-    """A run of the project dispatched by ``who``, that works in ``repo``, leased by a worker of alice."""
     runs, projects, users = tables.runs, tables.projects, tables.users
     if not hasattr(hub, "worker"):
         hub.worker = _worker(hub)
@@ -243,8 +220,7 @@ def test_project_rule_reaches_runs_of_every_member(hub, hub_db):
         prompts["owner"].index(own["code"])
         < prompts["owner"].index(repo["code"])
         < prompts["owner"].index(project["code"])
-    )  # personal, then repo, then project
-    # each load is recorded once per run, and read with rule show
+    )
     _prompt(hub, runs["alice"])
     number = rules.number_of(project["code"])
     assert [(run, outcome) for run, rule, outcome in _loads(hub_db) if rule == number] == [
@@ -254,7 +230,6 @@ def test_project_rule_reaches_runs_of_every_member(hub, hub_db):
     assert (shown["loads"], shown["cuts"]) == (3, 0)
     assert sorted(load["run_id"] for load in shown["load_list"]) == sorted(runs.values())
     assert {load["outcome"] for load in shown["load_list"]} == {"loaded"}
-    # a rule its budget leaves out is recorded as cut
     long = [
         _ok(_make(hub, "alice", scope="project", project=PROJECT, content=f"{letter} " * 1500))["code"]
         for letter in "xyz"
@@ -280,18 +255,13 @@ def test_rules_load_with_context_answers_off(hub, hub_db):
     off = _prompt(hub, run_id)
     assert "# Rules" not in off and on.startswith(off.rstrip("\n"))
     _context(hub, rules=True, answers=True)
-    assert _prompt(hub, run_id) == on  # no answer to confirm: the rules block alone, as before
-    # a command runs no agent: no rules in it
+    assert _prompt(hub, run_id) == on
     command = _run(hub, hub_db, "alice", "northwind-shop", kind="command")
     assert "# Rules" not in _prompt(hub, command)
     assert {row[0] for row in _loads(hub_db)} == {run_id}
 
 
-# Proposals from corrections, their expiry and the daily signal
-
-
 def _worker_run(hub, hub_db, who: str, kind: str = "author") -> tuple[int, dict]:
-    """A run of ``who`` held by a worker of alice, and the headers of that worker's token."""
     if not hasattr(hub, "worker_token"):
         host = {"hostname": "lab.local", "os": "linux", "arch": "x86_64", "agent_version": "0.4.0"}
         body = {"name": "lab", "projects": [PROJECT], "slots": 2, **host}
@@ -320,12 +290,11 @@ def test_candidate_matching_active_rule_counts_recurrence(hub, hub_db):
     assert (again["recurrence"], again["number"], again["rule"]["code"]) == (True, 1, rule["code"])
     named = _ok(_propose(hub, run_id, worker, content="Keep main clean.", evidence="again!", of_rule=rule["code"]))
     assert (named["recurrence"], named["number"], named["rule"]["recurrences"]) == (True, 2, 2)
-    assert live.sql(hub_db, count)[0][0] == before  # no new rule
+    assert live.sql(hub_db, count)[0][0] == before
     c = tables.rule_recurrences
     rows = live.sql(hub_db, select(c.c.source, c.c.source_ref, c.c.evidence, c.c.created_by).order_by(c.c.number))
     assert rows[0] == ("run", f"run:{run_id}", said["evidence"], None)
     assert all(project_id is not None for (project_id,) in live.sql(hub_db, select(c.c.project_id)))
-    # any other proposal is a proposed rule, shown to the person the run acts for
     other = {"content": "Run only the tests a change puts at risk.", "evidence": "khong, dung chay ca suite"}
     new = _ok(_propose(hub, run_id, worker, **other))
     assert (new["recurrence"], new["asked_of"]) == (False, "owner")
@@ -337,15 +306,12 @@ def test_candidate_matching_active_rule_counts_recurrence(hub, hub_db):
     n = tables.notifications
     notices = live.sql(hub_db, select(n.c.title, n.c.link).where(n.c.notice_kind == rules.NOTICE))
     assert notices == [(f"Proposed rule {new['rule']['code']}: accept, edit or drop it", f"/p/{PROJECT}/rules")]
-    # one action answers it: the person accepts it, and the same words are then a recurrence
     _ok(hub.client.post(f"/v1/rules/{new['rule']['code']}/accept", json={}, headers=hub.headers["owner"]))
     assert _ok(_propose(hub, run_id, worker, **other))["recurrence"] is True
-    # a rule that is not active in reach, and a run with no agent, are refused
     refused = _propose(hub, run_id, worker, content="x", evidence="y", of_rule="R-999")
     assert refused.status_code == 422 and "R-999 is no active rule" in refused.json()["message"]
     command, _ = _worker_run(hub, hub_db, "owner", kind="command")
     assert _propose(hub, command, worker, content="x", evidence="y").status_code == 404
-    # a local session proposes from its person's own correction, shown to them
     local = {"content": "Answer in Vietnamese in this chat.", "evidence": "sao lai tra loi bang tieng Anh"}
     mine = _ok(hub.client.post("/v1/rules/propose", json={**local, "project": PROJECT}, headers=hub.headers["reader"]))
     assert (mine["recurrence"], mine["asked_of"], mine["rule"]["source"]) == (False, "reader", "session")
@@ -379,7 +345,7 @@ def test_unanswered_candidate_expires(hub, hub_db):
     assert (shown["status"], shown["note"], shown["revision"]) == ("retired", rules.EXPIRED_NOTE, 2)
     for code, status in ((fresh, "proposed"), (accepted, "active")):
         assert _ok(hub.client.get(f"/v1/rules/{code}", headers=hub.headers["alice"]))["status"] == status
-    assert _call(hub, expire) == []  # once
+    assert _call(hub, expire) == []
 
 
 @needs_pg
@@ -405,7 +371,7 @@ def test_repeat_correction_rate_signal(hub, hub_db):
     s, k = tables.signals, tables.signal_keys
     query = select(k.c.name, s.c.value, s.c.external_id).join(k, k.c.id == s.c.key_id)
     day = datetime.now(UTC).date().isoformat()
-    assert live.sql(hub_db, query) == [(rules.SIGNAL_KEY, 33.33, f"{rules.SIGNAL_KEY}:{day}")]  # 1 of 3 corrections
+    assert live.sql(hub_db, query) == [(rules.SIGNAL_KEY, 33.33, f"{rules.SIGNAL_KEY}:{day}")]
     again = upkeep()
     assert (again["pushed"], again["duplicates"]) == (0, 1) and len(live.sql(hub_db, query)) == 1
 

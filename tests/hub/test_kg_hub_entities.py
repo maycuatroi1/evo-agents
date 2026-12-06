@@ -1,10 +1,3 @@
-"""The entities step of a build on the hub with a url model (plan kg-zip-to-answers, step 2, criterion a3): the build
-calls the OpenAI-compatible endpoint itself with the key it was handed in memory (``kg_build.build_graph``,
-``entity_keys``), never through the environment; items above the sink's clearance are not sent; the ceilings hold; the
-key is in no coverage, log line, graph, memo or prompt, and an error that quotes it is kept without it. The built-in
-strategy multi-hop-api is that model, and multi-hop keeps Claude Code. The hub's side that opens the key from a secret
-(``evo_agents.hub.server.kg.repository.entity_key``) runs against Postgres when EVO_HUB_TEST_DSN is set."""
-
 import asyncio
 import gzip
 import json
@@ -29,7 +22,7 @@ from tests.hub import pg
 from tests.hub.live import sql
 from tests.kg.test_extract_entities import setup
 
-KEY = "sk-or-v1-test-0123456789abcdef"  # not a real key: what the tests look for everywhere
+KEY = "sk-or-v1-test-0123456789abcdef"
 ENV = "OPENROUTER_API_KEY"
 URL = "https://openrouter.ai/api/v1"
 
@@ -43,9 +36,6 @@ def kg_env(tmp_path, monkeypatch):
 
 
 class Endpoint:
-    """An OpenAI-compatible endpoint as the ``openai`` client reaches it: it keeps the key each client was made with and
-    the prompts it was sent, and answers as the model of ``tests.kg.test_extract_entities`` does."""
-
     def __init__(self, fail: str | None = None):
         self.keys: list[str | None] = []
         self.prompts: list[str] = []
@@ -75,7 +65,6 @@ class Endpoint:
 
 
 def url_project(tmp_path, kg_env, **extra):
-    """The project of ``tests.kg.test_extract_entities`` with its entities mapping on the url model of multi-hop-api."""
     project, _ = setup(tmp_path, kg_env, sink="llm")
     before = kg_settings.read(project.root)
     mapping = {k: v for k, v in before.entities.items() if k != "command"}
@@ -170,13 +159,10 @@ def test_multi_hop_api_reaches_openrouter_through_the_sink_llm_with_the_ceilings
     assert entities.check(mapping) == mapping
 
 
-# --- The key from a secret on the hub (kg_entity_key), against Postgres ---
-
 MAPPING = strategy.builtins()["multi-hop-api"].settings["entities"]
 
 
 def hub_rows(db):
-    """Members ``creator`` (who made the project) and ``other``, and the project: their ids."""
     u, p = tables.users, tables.projects
     creator = sql(db, insert(u).values(login="creator").returning(u.c.id))[0][0]
     other = sql(db, insert(u).values(login="other").returning(u.c.id))[0][0]
@@ -202,7 +188,7 @@ def put_secret(db, sealer, owner, name, value, *, kind="env", env_var=ENV, base_
     sealed = sealer.seal(value, secret_aad(owner, name, kind))
     row = {"owner_id": owner, "name": name, "kind": kind, "sealed": sealed.ciphertext, "nonce": sealed.nonce}
     row |= {"key_id": sealed.key_id, "env_var": env_var if kind == "env" else None} | extra
-    if "deleted_at" in extra:  # deleting a secret drops its value
+    if "deleted_at" in extra:
         row |= {"sealed": None, "nonce": None, "key_id": None}
     secret_id = sql(db, insert(s).values(row).returning(s.c.id))[0][0]
     if base_url:
@@ -244,7 +230,7 @@ def test_the_build_opens_the_creators_key_and_prefers_one_bound_to_the_project(h
     creator, other, project = hub_rows(hub_db)
     assert find(hub_db, sealer, project) == ({}, None)
     assert find(hub_db, None, project) == ({}, None), "a hub without a sealing key opens nothing"
-    put_secret(hub_db, sealer, other, "theirs", "sk-other")  # another member's, not bound: not theirs to spend
+    put_secret(hub_db, sealer, other, "theirs", "sk-other")
     gone = datetime.now(UTC) - timedelta(hours=1)
     put_secret(hub_db, sealer, creator, "old", "sk-old", expires_at=gone)
     put_secret(hub_db, sealer, creator, "deleted", "sk-deleted", deleted_at=func.now())
@@ -266,7 +252,6 @@ def test_the_build_opens_the_creators_key_and_prefers_one_bound_to_the_project(h
 
 @needs_pg
 def test_a_key_goes_only_to_the_host_it_belongs_to(hub_db):
-    """A writer of the settings names the url and key_env: neither another host nor another variable opens a key."""
     from evo_agents.hub.server.credentials.models.sealing import Sealer
 
     sealer = Sealer(random.token_bytes(32))
@@ -293,7 +278,6 @@ def test_a_key_goes_only_to_the_host_it_belongs_to(hub_db):
 def test_a_project_made_by_upload_runs_its_entities_in_the_hub_build_with_its_creators_key(
     hub_db, tmp_path, s3, monkeypatch, caplog
 ):
-    """No worker run: the upload, the settings of multi-hop-api, a secret of the creator, and the hub's own jobs."""
     from sqlalchemy import select
 
     from evo_agents.hub.server.credentials.models.sealing import Sealer
@@ -334,7 +318,6 @@ def test_a_project_made_by_upload_runs_its_entities_in_the_hub_build_with_its_cr
 
 
 def opened(data: bytes | None) -> bytes:
-    """A blob's bytes, unpacked when gzip packed them."""
     try:
         return gzip.decompress(data or b"")
     except (OSError, EOFError):

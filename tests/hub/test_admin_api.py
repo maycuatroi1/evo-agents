@@ -1,12 +1,3 @@
-"""The admin API the web's admin area uses: every route under /v1/admin answers 403 to a member, whether by
-machine token or web session, and a cookie write without X-Evo-CSRF is 403 and changes nothing. The audit trail
-filters by actor, action, project and time range and pages by cursor without overlap or gaps; each row carries
-the project its action happened in, from schema 0007, which also fills the rows written before it. The token list
-shows every user's tokens, and revoking one makes it 401 at once, answers 404 and 409 for unknown and revoked ids,
-and leaves an audit row naming the token and its owner. The worker's daily hub.prune_audit deletes the rows older than
-EVO_HUB_AUDIT_DAYS (365 by default, 30 to 3650, a bad value stops the hub) and logs how many, and the trail, its
-actions and the overview read on."""
-
 import asyncio
 import dataclasses
 import json
@@ -72,7 +63,6 @@ def grant_path(project: str, login: str) -> str:
 
 
 def admin_routes() -> list[tuple[str, str]]:
-    """Every operation under /v1/admin in the API contract, with its path parameters filled in."""
     filled = {"{project}": "demo", "{login}": "someone", "{token_id}": "1", "{invite_id}": "1"}
     routes = []
     for path, operations in document()["paths"].items():
@@ -106,7 +96,7 @@ def test_every_admin_route_is_403_for_a_member_by_token_and_by_web_session(clien
             response = client.request(method, path, json=body, headers=headers)
             assert response.status_code == 403, (method, path, response.text)
             assert response.json()["error"] == "forbidden" and "EVO_HUB_ADMINS" in response.json()["message"]
-    assert count(hub_db, tables.audit) == before  # a refusal writes nothing
+    assert count(hub_db, tables.audit) == before
     assert sql(hub_db, select(tables.tokens.c.revoked_at).where(tables.tokens.c.id == 1)) == [(None,)]
 
 
@@ -169,9 +159,6 @@ def test_users_come_by_login_whatever_its_case_and_grants_by_project(client, git
     assert [g["project"] for g in overview["grants"]] == ["alpha", "mid", "zeta"]
 
 
-# The audit trail
-
-
 def audit_page(client, admin, **params) -> dict:
     response = client.get("/v1/admin/audit", params=params, headers=admin)
     assert response.status_code == 200, response.text
@@ -190,7 +177,7 @@ def all_pages(client, admin, **params) -> list[list[dict]]:
 
 def test_the_trail_filters_by_actor_and_pages_without_overlap_or_gaps(client, github, hub_db, admin):
     add_project(hub_db)
-    for _ in range(6):  # each sign-in is one auth.login row of its actor
+    for _ in range(6):
         live.sign_in(client, github, "member", 501)
     live.sign_in(client, github, "other", 502)
     assert client.put(grant_path("demo", "member"), json=READER, headers=admin).status_code == 200
@@ -199,15 +186,14 @@ def test_the_trail_filters_by_actor_and_pages_without_overlap_or_gaps(client, gi
     assert everything["next_cursor"] is None
     assert [row["action"] for row in everything["items"]] == ["auth.login"] * 6
     assert {row["actor"] for row in everything["items"]} == {"member"}
-    assert audit_page(client, admin, actor="MEMBER", limit=200) == everything  # logins are case-insensitive
+    assert audit_page(client, admin, actor="MEMBER", limit=200) == everything
 
     pages = all_pages(client, admin, actor="member", limit=4)
     assert [len(page) for page in pages] == [4, 2]
     assert [row["id"] for page in pages for row in page] == [row["id"] for row in everything["items"]]
     keys = [(row["at"], row["id"]) for page in pages for row in page]
-    assert keys == sorted(keys, reverse=True)  # newest first, and each page goes on where the last one stopped
+    assert keys == sorted(keys, reverse=True)
 
-    # A row written between two pages lands on the first page, not inside the next one.
     first = audit_page(client, admin, actor="member", limit=4)
     live.sign_in(client, github, "member", 501)
     second = audit_page(client, admin, actor="member", limit=4, cursor=first["next_cursor"])
@@ -238,8 +224,8 @@ def test_the_trail_filters_by_action_project_and_time(client, github, hub_db, ad
     middle = grants[1]["at"]
     since = audit_page(client, admin, action="grant.put", since=middle)["items"]
     until = audit_page(client, admin, action="grant.put", until=middle)["items"]
-    assert [row["id"] for row in since] == [grants[0]["id"], grants[1]["id"]]  # since is inclusive
-    assert [row["id"] for row in until] == [grants[2]["id"]]  # until is exclusive
+    assert [row["id"] for row in since] == [grants[0]["id"], grants[1]["id"]]
+    assert [row["id"] for row in until] == [grants[2]["id"]]
 
     actions = client.get("/v1/admin/audit/actions", headers=admin).json()
     assert actions == ["auth.login", "grant.put", *live.image_actions()]
@@ -250,11 +236,11 @@ def test_the_trail_filters_by_action_project_and_time(client, github, hub_db, ad
     [
         {"limit": 0},
         {"limit": 201},
-        {"since": "2026-10-04T00:00:00"},  # no time zone
+        {"since": "2026-10-04T00:00:00"},
         {"since": "2026-10-05T00:00:00Z", "until": "2026-10-04T00:00:00Z"},
         {"since": "2026-10-04T00:00:00Z", "until": "2026-10-04T00:00:00Z"},
         {"cursor": "not-a-cursor"},
-        {"cursor": encode_cursor(datetime(2026, 10, 4), 1)},  # no time zone
+        {"cursor": encode_cursor(datetime(2026, 10, 4), 1)},
         {"actor": "-bad"},
         {"action": "Grant.Put"},
         {"project": "Demo"},
@@ -298,7 +284,6 @@ def creator(db, project_id: int) -> int:
 
 
 def add_note(db, project_id: int, user_id: int) -> int:
-    """A memory note.md of the project, written by ``user_id``; its id."""
     memories = tables.memories
     note = insert(memories).values(
         scope="project",
@@ -342,13 +327,11 @@ def test_a_memory_action_is_filed_under_the_memory_s_project(client, hub_db):
 
 
 def move_to(db, revision: str, *, down: bool = False) -> None:
-    """Upgrade the database to ``revision`` in one transaction, or downgrade it each revision on its own
-    (``pg.migrate_in_steps``), so that going down from the head holds no lock on the whole chain at once."""
     engine = hub_migrate._engine(db.dsn)
     try:
         with engine.begin() as conn:
-            if down:  # the tables of the installed core plugins hold keys to the hub's, which a downgrade drops
-                kept = installed_tables() - PLUGIN_OWNED_TABLES  # the hub's own chain drops its old ones
+            if down:
+                kept = installed_tables() - PLUGIN_OWNED_TABLES
                 plugin_tables = MetaData()
                 plugin_tables.reflect(conn, only=lambda name, _: name in kept)
                 for dropped in reversed(plugin_tables.sorted_tables):
@@ -379,11 +362,11 @@ def test_0007_files_the_rows_written_before_it_under_their_project(hub_db):
         ("skill.publish", "skill:global/stop-slop"),
         ("memory.put", f"memory:{memory_id}"),
         ("auth.login", "web"),
-        ("grant.put", "gone/member role=reader max_level=public"),  # a project no longer registered
+        ("grant.put", "gone/member role=reader max_level=public"),
         ("kg.build", "demo-two"),
     ]
     trail, projects = tables.audit, tables.projects
-    for action, target in rows:  # schema 0006 has no audit.project_id: the insert names only the columns it sets
+    for action, target in rows:
         sql(hub_db, insert(trail).values(actor_id=user_id, action=action, target=target))
 
     result = migrate(hub_db.dsn)
@@ -405,7 +388,7 @@ def test_0007_files_the_rows_written_before_it_under_their_project(hub_db):
         None,
         "demo-two",
     ]
-    with pytest.raises(Exception, match="audit rows are never updated"):  # the trigger is back on
+    with pytest.raises(Exception, match="audit rows are never updated"):
         sql(hub_db, update(trail).values(target="changed"))
 
     move_to(hub_db, "0006", down=True)
@@ -415,11 +398,7 @@ def test_0007_files_the_rows_written_before_it_under_their_project(hub_db):
     assert len(sql(hub_db, select(trail.c.id))) == len(rows)
 
 
-# Retention of the audit trail
-
-
 def old_row(db, days: float) -> int:
-    """A grant.put row written ``days`` days ago; its id."""
     trail = tables.audit
     row = insert(trail).values(
         at=func.now() - timedelta(days=days), action="grant.put", target="demo/member role=reader max_level=internal"
@@ -428,7 +407,6 @@ def old_row(db, days: float) -> int:
 
 
 def prune_audit(client, **changes) -> dict:
-    """One pass of the daily job hub.prune_audit, as the worker runs it, on the api's configuration with ``changes``."""
     state = client.app.state
     found = SimpleNamespace(engine=state.engine, config=dataclasses.replace(state.config, **changes))
     return client.portal.call(queue.tasks[jobs.PRUNE_AUDIT].func, SimpleNamespace(additional_context={"hub": found}))
@@ -451,7 +429,6 @@ def test_the_audit_retention_prunes_rows_older_than_evo_hub_audit_days_and_logs_
     kept = {row[0] for row in sql(hub_db, select(tables.audit.c.id))}
     assert not {ancient, past_a_year} & kept
     assert {within_a_year, past_a_month, recent, *signed_in} <= kept
-    # what reads the trail goes on: its pages, its actions and the admin overview
     page = audit_page(client, admin, action="grant.put", limit=200)
     assert [row["id"] for row in page["items"]] == [recent, past_a_month, within_a_year]
     assert client.get("/v1/admin/audit/actions", headers=admin).json() == [
@@ -461,7 +438,7 @@ def test_the_audit_retention_prunes_rows_older_than_evo_hub_audit_days_and_logs_
     ]
     assert client.get("/v1/admin/overview", headers=admin).status_code == 200
 
-    assert prune_audit(client) == {"deleted": 0, "days": 365}  # nothing left that old
+    assert prune_audit(client) == {"deleted": 0, "days": 365}
     assert prune_audit(client, audit_days=30) == {"deleted": 2, "days": 30}
     assert [row["id"] for row in audit_page(client, admin, action="grant.put")["items"]] == [recent]
     assert [row["id"] for row in audit_page(client, admin, action="auth.login")["items"]] == signed_in
@@ -476,7 +453,7 @@ def test_the_audit_retention_runs_daily_and_is_queued_at_most_once():
 def test_the_audit_retention_keeps_365_days_unless_evo_hub_audit_days_says_otherwise():
     env = {"EVO_HUB_DSN": "postgresql://hub@db/hub"}
     assert load_config(env).audit_days == 365
-    assert load_config({**env, "EVO_HUB_AUDIT_DAYS": ""}).audit_days == 365  # empty, as compose passes it unset
+    assert load_config({**env, "EVO_HUB_AUDIT_DAYS": ""}).audit_days == 365
     assert load_config({**env, "EVO_HUB_AUDIT_DAYS": "30"}).audit_days == 30
     assert load_config({**env, "EVO_HUB_AUDIT_DAYS": "3650"}).audit_days == 3650
     for value in ("0", "29", "3651", "a year"):
@@ -492,9 +469,6 @@ def test_a_bad_audit_retention_stops_the_hub_and_names_the_variable(command):
     assert result.returncode == 2, result.stderr
     (line,) = pg.log_lines(result.stderr)
     assert line["variable"] == "EVO_HUB_AUDIT_DAYS" and "must be at least 30" in line["msg"]
-
-
-# Tokens of every user
 
 
 def tokens_page(client, admin, **params) -> dict:
@@ -528,7 +502,7 @@ def test_the_token_list_shows_every_user_s_tokens_and_pages_by_cursor(client, gi
     assert "token_hash" not in row and session not in str(listed)
 
     members = tokens_page(client, admin, login="Member", kind="machine")["items"]
-    assert [row["host"] for row in members] == ["desk", "laptop"]  # newest first
+    assert [row["host"] for row in members] == ["desk", "laptop"]
 
     first = tokens_page(client, admin, limit=2)
     second = tokens_page(client, admin, limit=2, cursor=first["next_cursor"])
@@ -587,9 +561,6 @@ def test_the_contract_documents_the_refusals_of_the_new_routes():
     assert {"404", "409"} <= set(paths["/v1/admin/tokens/{token_id}"]["delete"]["responses"])
 
 
-# The admin flag of a login
-
-
 def admin_path(login: str) -> str:
     return f"/v1/admin/users/{login}/admin"
 
@@ -609,7 +580,7 @@ def test_a_hub_admin_makes_a_member_a_hub_admin_and_takes_it_back_but_never_from
     made = client.put(admin_path("Member"), headers=admin)
     assert made.status_code == 200, made.text
     assert made.json() == {"login": "member", "admin": True, "listed": False, "granted": True}
-    assert client.put(admin_path("member"), headers=admin).status_code == 200  # set already: no second audit row
+    assert client.put(admin_path("member"), headers=admin).status_code == 200
     assert admin_audits(hub_db) == [("user:member admin=on",)]
     users = {u["login"]: u["admin"] for u in client.get("/v1/admin/users", headers=member).json()}
     assert users == {ADMIN: True, "member": True}
@@ -633,7 +604,7 @@ def test_the_last_hub_admin_is_never_taken_back(config, github, hub_db):
     with TestClient(create_app(dataclasses.replace(config, admins=frozenset())), base_url="https://hub.test") as client:
         chi = bearer(live.sign_in(client, github, "chi", 501)["token"])
         live.sign_in(client, github, "dee", 502)
-        assert client.put(admin_path("dee"), headers=chi).status_code == 403  # no admin yet
+        assert client.put(admin_path("dee"), headers=chi).status_code == 403
         u = tables.users
         sql(hub_db, update(u).where(u.c.login == "chi").values(admin_granted_at=func.now()))
 

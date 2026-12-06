@@ -1,7 +1,4 @@
-"""A scriptable in-process connector for tests.
-
-Its source config names a JSON file; tests rewrite that file between syncs to simulate edits, additions,
-deletions and failures at the source."""
+"""A scriptable in-process connector for tests."""
 
 import json
 from pathlib import Path
@@ -38,11 +35,11 @@ def run(ctx):
     for raw in spec.get("items", []):
         rev_time = raw.get("rev_time", "2026-10-01T00:00:00Z")
         item = make_item(sid, raw["key"], raw["text"], raw["rev"], rev_time, raw.get("kind", "doc"))
-        if raw.get("label"):  # the item's own label, which raises the source's
+        if raw.get("label"):
             item["label"] = raw["label"]
-        if raw.get("path"):  # the file the item is, as a file connector gives it
+        if raw.get("path"):
             item["props"] = {"path": raw["path"]}
-        if raw.get("fragments"):  # fragments as a connector of its own cut them, anchors and all
+        if raw.get("fragments"):
             item["fragments"] = raw["fragments"]
         item = finalize_item(item)
         if raw.get("corrupt"):
@@ -57,7 +54,7 @@ def run(ctx):
         yield {"type": "tombstone", "id": f"{sid}:doc:{key}"}
     if spec.get("cursor") is not None:
         yield {"type": "state", "cursor": spec["cursor"]}
-    if spec.get("kinds"):  # a complete listing of each of these kinds of item, instead of one of the whole source
+    if spec.get("kinds"):
         for kind in spec["kinds"]:
             count = sum(1 for raw in spec.get("items", []) if raw.get("kind", "doc") == kind)
             yield {"type": "listing", "scope": f"{sid}:{kind}:", "complete": True, "count": count}

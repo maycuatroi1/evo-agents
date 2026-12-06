@@ -1,13 +1,3 @@
-"""A run whose worker loses a network waits for it, and moves to another node when the wait lasts (plan
-workers-know-their-networks, criterion a5).
-
-`evo-agents worker wait --network NAME` opens a wait that parks the run; the reaper wakes it once the run's worker
-reaches NAME again in a probe made after the wait, and the run resumes on that worker. Past an hour with its run
-parked, another ready node of the pool that reaches NAME takes the work over: the run is cancelled with
-network_unreachable and its next attempt queued unpinned with the same selector; with no such node the run keeps
-waiting and its dispatcher hears of it once (``runs.service.run_waits.wake_network_waits``).
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -40,7 +30,6 @@ REASON = "git.northwind.test:443 of lumen-vpn times out from this worker"
 
 
 def probe(client, worker: dict, green: bool, at: datetime | None = None) -> None:
-    """What the hub keeps of ``worker``'s latest probe of lumen-vpn, as its heartbeat would leave it."""
     at = at or datetime.now(UTC)
     kept = [{"name": VPN, "green": green, "probed_at": at.isoformat(), "error": None if green else "timeout"}]
     w = tables.workers
@@ -61,8 +50,6 @@ def wait_row(client, decision_id: int):
 
 
 def waiting_on_network(client, hub, *names: str) -> tuple[dict, dict, list[dict]]:
-    """A plan run whose step 4 needs lumen-vpn, claimed by the first node of ``names``, which then lost lumen-vpn and
-    waits for it: the plan run, the wait and the nodes."""
     admin = admin_of_project(client, hub)
     declare(client, admin, VPN)
     assert put_plan(client, admin, network_plan({4: [VPN]})).status_code == 200

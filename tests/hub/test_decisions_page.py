@@ -1,17 +1,3 @@
-"""The decision board of a project and the notices of the Loop's clock (``evo_agents.hub.server.loop``: ``board``,
-``board_gates``, ``board_chain``, ``notices``), as criterion a8 of plan loop-engine names it, and schema 0096, on the
-hub with Postgres.
-
-GET /v1/projects/{p}/decision-board gathers what waits for a person: the three gates (the month's review of the goals
-and a goal past its deadline; a baseline and a proposal of a claim of a canvas; a proposal of @builder of kind policy,
-a repo of the merge queue and the Loop stopped by their breakers), then what the Loop's chain waits on (its decision
-after a third failure, a run's decision, an author's question, a merge request held, a merge by hand, an audit sample,
-an SRS version to review and its settle chat); each with since when, who may decide it and where, to anyone with a
-grant, who sees only what they may read. The job hub.loop_notices sends goal_review on the first day of a month and
-the Loop's brief at 07:00 for a project whose Curator sends none, once each, on the web and on Telegram, and nothing
-for a project whose Loop is off. The chain is ``tests.hub.test_loop_tick``'s.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -50,7 +36,7 @@ from tests.hub.test_runs import OTHER, OWNER, PROJECT
 from tests.hub.test_strategist_agent import CANVAS, CARD, CHI, READER, SLUG, edit
 from tests.hub.test_value_check import NUMBER_KEY
 
-app_key = credentials_api.app_key  # a fixture
+app_key = credentials_api.app_key
 BOARD = f"/v1/projects/{PROJECT}/decision-board"
 DECIDE = f"/p/{PROJECT}/decide"
 
@@ -78,7 +64,6 @@ def db_now(db) -> datetime:
 
 
 def a_run(client, db, owner: str = OWNER, plan_id: str | None = None) -> int:
-    """An author run of ``owner``, as the Loop hands one out."""
     values = {
         "kind": "author",
         "project_id": project_id(db),
@@ -105,7 +90,6 @@ def asked(db, run_id: int, category: str, question: str) -> int:
 
 
 def waiting(db, kind: str, key: str, reason: str, **values) -> int:
-    """A work item of goal G-1 waiting for a person for ``reason``, as the engine leaves one."""
     i = tables.loop_items
     goal = sql(db, select(tables.goals.c.id).where(tables.goals.c.number == 1))[0][0]
     cycle = "business" if kind in ("brainstorm", "use_case") else "development"
@@ -119,18 +103,13 @@ def canvas_of(db) -> tuple[int, dict]:
     return sql(db, select(k.c.id, k.c.label).where(k.c.slug == SLUG))[0]
 
 
-# The three gates
-
-
 def test_decisions_page_gathers_the_three_gates_with_who_decides_each_and_where(client, hub, hub_db):
     policy(client, hub, {"enabled": True})
     pid, owner = project_id(hub_db), user_id(hub_db, OWNER)
-    # gate 1: a goal past its deadline, and the month's review once the hub asked for it
     late = {"statement": "Corner shops reorder twice a week", "metric": METRIC, "deadline": "2026-01-31"}
     assert client.put(f"{GOALS}/G-2", json=late, headers=hub["owner"]).status_code == 200
     first = db_now(hub_db).astimezone(UTC).replace(day=1, hour=10, minute=0, second=0, microsecond=0)
-    assert sent(client, first) == {"goal_review": 1}  # owner, the admin and the owner of both goals
-    # gate 2: chi moves CL-1 to testing and opens its baseline; an agent proposes a new claim
+    assert sent(client, first) == {"goal_review": 1}
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "status": "testing", "test_card": CARD})
     assert client.post(BASELINES, json={"claim": "CL-1"}, headers=hub["chi"]).status_code == 201
     canvas_id, label = canvas_of(hub_db)
@@ -138,7 +117,6 @@ def test_decisions_page_gathers_the_three_gates_with_who_decides_each_and_where(
     proposal = {"canvas_id": canvas_id, "kind": "create", "fields": {"cell": "solution", "text": "A reorder button"}}
     proposal |= {"reason": "Shops forget to reorder", "label": label, "actor": "agent", "user_id": owner}
     ((proposal_id,),) = sql(hub_db, insert(p).values(proposal).returning(p.c.id))
-    # gate 3: @builder proposes a policy, a repo of the merge queue and the Loop stop on their breakers
     b = tables.builder_proposals
     change = {"kind": "policy", "change": {"set": {"loop.dispatches_per_hour": 3}}, "base_version": 1}
     change |= {"project_id": pid, "summary": "Hand out three runs an hour", "proposed_by": owner}
@@ -150,7 +128,7 @@ def test_decisions_page_gathers_the_three_gates_with_who_decides_each_and_where(
     stopped = {"breaker": "tripped", "breaker_reason": "31 work items in an hour", "tripped_at": func.now()}
     sql(hub_db, update(s).where(s.c.project_id == pid).values(stopped))
 
-    found = board(client, hub["reader"])  # a reader reads it all, and decides none of it
+    found = board(client, hub["reader"])
     assert (found["project"], found["loop"]) == (PROJECT, True)
     assert found["counts"] == {"goal": 2, "canvas": 2, "policy": 3, "exception": 0, "srs": 0}
     assert [entry["group"] for entry in found["items"]] == ["goal"] * 2 + ["canvas"] * 2 + ["policy"] * 3
@@ -189,7 +167,6 @@ def test_decisions_page_gathers_the_three_gates_with_who_decides_each_and_where(
         loop["title"].startswith("The Loop stopped: 31 work items in an hour") and loop["link"] == f"/p/{PROJECT}/loop"
     )
 
-    # a goal written since the review asked for it closes the review; the gates go as they are decided
     assert client.put(f"{GOALS}/G-2", json={**late, "deadline": "2027-01-31"}, headers=hub["owner"]).status_code == 200
     sql(hub_db, update(s).where(s.c.project_id == pid).values(breaker="armed"))
     after = board(client, hub["owner"])
@@ -221,11 +198,8 @@ def test_decisions_page_lists_the_proposer_of_a_baseline_among_its_deciders_once
     assert (baseline["decided_by"], baseline["deciders"]) == ("writer", sorted([CHI, OWNER, OTHER]))
 
 
-# The proposals of a claim: what each proposes, the goal its brainstorm was for, rejected together, stale
-
-
 PROPOSALS = f"{CANVAS}/proposals"
-GOAL_1 = {"statement": "Corner shops reorder every week", "metric": METRIC, "canvas": SLUG}  # the hub fixture's G-1
+GOAL_1 = {"statement": "Corner shops reorder every week", "metric": METRIC, "canvas": SLUG}
 WEEKLY = {"metric": NUMBER_KEY, "aggregate": "mean", "window_days": 30, "comparator": ">=", "threshold": 0.4}
 
 
@@ -234,9 +208,6 @@ def goal_id(db, number: int) -> int:
 
 
 def brainstormed(client, db, goal: int, texts: list[str], *, ledger: bool = True) -> tuple[int, list[int]]:
-    """The run the Loop handed out to brainstorm goal G-``goal`` and the new claims of the Solution cell it proposed,
-    as its agent puts them: (the run, the proposals). With ``ledger`` the work item is done and only its ledger names
-    the run; otherwise the work item holds the run, still running."""
     run_id = a_run(client, db)
     i, e = tables.loop_items, tables.loop_item_events
     row = {"project_id": project_id(db), "kind": "brainstorm", "cycle": "business", "goal_id": goal_id(db, goal)}
@@ -301,7 +272,7 @@ def test_decisions_page_says_what_each_proposal_proposes_with_the_goal_and_run_i
     }
     assert found[search]["proposal"]["goal"]["code"] == "G-2", "the work item holds the run it handed out"
     assert found[search]["proposal"]["run"] == second_run
-    other = found[changed]["proposal"]  # a change reads as its claim does now
+    other = found[changed]["proposal"]
     assert (other["kind"], other["claim"], other["cell"], other["fields"]) == (
         "change",
         "CL-1",
@@ -350,7 +321,7 @@ def test_a_goal_whose_statement_or_metric_changes_makes_the_open_proposals_of_it
     assert client.post(f"{PROPOSALS}/reject", json=body, headers=hub["chi"]).status_code == 200
     ids = [older, rejected, current, other_goal]
 
-    later = {**GOAL_1, "deadline": "2027-03-31"}  # a new deadline asks the same of the canvas
+    later = {**GOAL_1, "deadline": "2027-03-31"}
     assert client.put(f"{GOALS}/G-1", json=later, headers=hub["owner"]).json()["revision"] == 2
     assert [statuses(hub_db, ids)[number][0] for number in ids] == ["open", "rejected", "open", "open"]
 
@@ -366,7 +337,7 @@ def test_a_goal_whose_statement_or_metric_changes_makes_the_open_proposals_of_it
     accept = client.post(f"{PROPOSALS}/{current}/accept", headers=hub["chi"])
     assert accept.status_code == 409, "a stale proposal is accepted no more"
 
-    _, (fresh,) = brainstormed(client, hub_db, 1, ["Reorder from the receipt"])  # the Loop brainstorms G-1 again
+    _, (fresh,) = brainstormed(client, hub_db, 1, ["Reorder from the receipt"])
     worded = {**second, "statement": "Shops find a product in one tap"}
     assert client.put(f"{GOALS}/G-2", json=worded, headers=hub["owner"]).status_code == 200
     assert statuses(hub_db, [other_goal, fresh]) == {
@@ -375,11 +346,7 @@ def test_a_goal_whose_statement_or_metric_changes_makes_the_open_proposals_of_it
     }
 
 
-# What the Loop's chain waits on
-
-
 def settle_chat(db, version_id: int, people: list[str]) -> int:
-    """The settle chat of version ``version_id``, ``people`` in it."""
     t, s = tables, tables.srs
     profile = {"project_id": project_id(db), "handle": "ba-settle", "name": "BA", "color": "#336699"}
     profile |= {"permissions": {}, "created_by": user_id(db, OWNER)}
@@ -397,13 +364,11 @@ def settle_chat(db, version_id: int, people: list[str]) -> int:
 def test_decisions_page_lists_what_the_loops_chain_waits_on_and_who_answers_it(client, hub, hub_db):
     policy(client, hub, {"enabled": True})
     pid = project_id(hub_db)
-    # the third failure of a brainstorm: a decision of category loop on its last run, asked of owner
     failed = a_run(client, hub_db)
     loop_decision = asked(hub_db, failed, "loop", "Work item failed 3 times: run it again, drop it, or leave it?")
     brainstorm = waiting(
         hub_db, "brainstorm", "brainstorm:G-1:r1", "loop_decision", detail={"decision": {"id": loop_decision}}
     )
-    # a build whose author run asks a decision of other, and one whose author run asks in its chat
     deciding = a_run(client, hub_db, OTHER)
     run_decision = asked(hub_db, deciding, "architecture", "One table or two?")
     build = waiting(
@@ -418,7 +383,6 @@ def test_decisions_page_lists_what_the_loops_chain_waits_on_and_who_answers_it(c
     question = waiting(
         hub_db, "build", "build:srs:demo-shop:1:UC ORD-2", "author_question", detail={"asked_in": chatting}
     )
-    # a deliver whose merge request is blocked, one whose repo is merged by hand, and an audit sample not answered
     push_plan(client, hub, "reorder-button", (REPO,))
     q = tables.merge_queue
     request = {"project_id": pid, "repo": REPO, "iid": 7, "source": "plan", "target_branch": "main"}
@@ -442,7 +406,6 @@ def test_decisions_page_lists_what_the_loops_chain_waits_on_and_who_answers_it(c
     )
     m = tables.merge_samples
     ((sample_id,),) = sql(hub_db, insert(m).values(project_id=pid, queue_id=merge_id).returning(m.c.id))
-    # chi's version 1 of demo-shop under review, drafted for one use case and held by a settle chat for another
     submitted(client, hub["chi"], 1)
     v = tables.srs.versions
     ((version_id,),) = sql(hub_db, select(v.c.id).where(v.c.number == 1))
@@ -471,7 +434,7 @@ def test_decisions_page_lists_what_the_loops_chain_waits_on_and_who_answers_it(c
     (chat,) = of_kind(found, "author_question")
     assert chat["link"] == f"/p/{PROJECT}/runs/{chatting}?tab=chat" and chat["work_item"] == question
     (blocked,) = of_kind(found, "merge_held")
-    assert blocked["title"] == (  # a hold for a person says how an admin passes it
+    assert blocked["title"] == (
         f"Merge request !7 of {REPO} blocked at gate 3 (score hacking): the diff shows signs of score hacking "
         f"(ci_changed), firs...; an admin passes it: `evo-agents hub merge pass {REPO} 7 --reason ...`"
     )
@@ -495,7 +458,6 @@ def test_decisions_page_lists_what_the_loops_chain_waits_on_and_who_answers_it(c
         chat_id,
     )
 
-    # answered or moved on, they leave the board
     d = tables.decisions
     sql(hub_db, update(d).where(d.c.id == run_decision).values(state="cancelled"))
     i = tables.loop_items
@@ -510,12 +472,9 @@ def test_decisions_page_shows_a_decision_only_to_who_reads_its_run(client, hub, 
     run_id = a_run(client, hub_db, plan_id="reorder-button")
     decision = asked(hub_db, run_id, "loop", "Run it again?")
     waiting(hub_db, "deliver", "deliver:reorder-button", "loop_decision", detail={"decision": {"id": decision}})
-    granted(client, hub, READER, {"role": "reader", "max_level": "public"})  # below the plan's label, internal
+    granted(client, hub, READER, {"role": "reader", "max_level": "public"})
     assert board(client, hub["reader"])["counts"]["exception"] == 0, "the reader reads no run of that plan"
     assert board(client, hub["owner"])["counts"]["exception"] == 1
-
-
-# The notices of the Loop's clock
 
 
 def notices_of(db, kind: str) -> list[tuple]:
@@ -548,7 +507,7 @@ def test_decisions_page_goal_review_goes_out_on_the_first_of_a_month_once_on_the
     assert sent(client, first) == {}, "the Loop is off"
     policy(client, hub, {"enabled": True})
     assert sent(client, first - timedelta(hours=11)) == {}, "the last day of October"
-    assert sent(client, first) == {"goal_review": 2}  # owner, the admin, and chi, the goal's owner
+    assert sent(client, first) == {"goal_review": 2}
     assert sent(client, first + timedelta(days=3)) == {}, "once a month"
     rows = notices_of(hub_db, "goal_review")
     assert [row[0] for row in rows] == [OWNER, CHI]
@@ -564,13 +523,13 @@ def test_decisions_page_goal_review_goes_out_on_the_first_of_a_month_once_on_the
 
 def test_brief_of_the_loop_goes_to_goal_owners_at_seven_when_the_curator_sends_none(client, hub, hub_db):
     policy(client, hub, {"enabled": True, "timezone": "Asia/Ho_Chi_Minh"})
-    seven = datetime(2026, 10, 20, 0, 0, tzinfo=UTC)  # 07:00 in Ho Chi Minh City
+    seven = datetime(2026, 10, 20, 0, 0, tzinfo=UTC)
     brainstorm = waiting(hub_db, "brainstorm", "brainstorm:G-1:r1", "loop_decision")
     review = waiting(hub_db, "use_case", "use_case:northwind-pantry:CL-1:b1", "srs_review")
     e = tables.loop_item_events
     ledger = [
         {"item_id": brainstorm, "kind": "dispatched", "state": "running", "at": seven - timedelta(hours=3)},
-        {"item_id": review, "kind": "dispatched", "state": "running", "at": seven - timedelta(hours=30)},  # too old
+        {"item_id": review, "kind": "dispatched", "state": "running", "at": seven - timedelta(hours=30)},
         {"item_id": review, "kind": "done", "state": "done", "at": seven - timedelta(hours=1)},
     ]
     sql(hub_db, insert(e).values(ledger))

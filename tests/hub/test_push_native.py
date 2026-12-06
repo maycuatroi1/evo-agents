@@ -1,13 +1,3 @@
-"""The senders of the hub's apps (plan hub-mobile-phase-0, criterion a2): APNs over HTTP/2 with an ES256 provider
-token, FCM's HTTP v1 API with an OAuth token of a service account, each against a fake in this process, never Apple or
-Google. A decision asked of a member reaches their iPhones and Android phones through the outbox; a token APNs answers
-410, BadDeviceToken or Unregistered for, or FCM answers UNREGISTERED for, removes that device alone; a busy or broken
-service is tried again; a sender without its variables is off, and GET /v1/push/config says so.
-
-The fake APNs is an HTTP/2 server on 127.0.0.1 in a thread of its own (h2c with prior knowledge, since it has no
-certificate): it speaks HTTP/2 alone, as APNs does, so a push it records went over HTTP/2. The fake Google is an httpx
-MockTransport with the token endpoint, which checks the service account's signed assertion, and FCM's send method."""
-
 from __future__ import annotations
 
 import asyncio
@@ -78,18 +68,14 @@ BODY = f"{QUESTION}\nRecommended: Move to Postgres"
 
 
 def verify_jwt(token: str, public_key) -> tuple[dict, dict]:
-    """The header and the claims of ``token`` once its signature checks with ``public_key`` (ES256 or RS256)."""
     head, claims, signature = token.split(".")
     signed, raw = f"{head}.{claims}".encode(), unb64(signature)
     if isinstance(public_key, ec.EllipticCurvePublicKey):
         der = encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big"))
-        public_key.verify(der, signed, ec.ECDSA(hashes.SHA256()))  # InvalidSignature otherwise
+        public_key.verify(der, signed, ec.ECDSA(hashes.SHA256()))
     else:
         public_key.verify(raw, signed, padding.PKCS1v15(), hashes.SHA256())
     return json.loads(unb64(head)), json.loads(unb64(claims))
-
-
-# The fake APNs: HTTP/2 alone
 
 
 @dataclass
@@ -107,9 +93,6 @@ class ApnsPush:
 
 
 class FakeApns:
-    """An APNs of one environment: an HTTP/2 server on a port of 127.0.0.1, in a thread with its own event loop. It
-    records each push and answers 200 with an apns-id, or (status, reason) as ``answers`` says for a device token."""
-
     def __init__(self):
         self.pushes: list[ApnsPush] = []
         self.answers: dict[str, tuple[int, str]] = {}
@@ -144,7 +127,7 @@ class FakeApns:
         streams: dict[int, dict] = {}
         try:
             while data := await reader.read(65536):
-                for event in conn.receive_data(data):  # h2 raises on anything but HTTP/2
+                for event in conn.receive_data(data):
                     if isinstance(event, h2.events.RequestReceived):
                         streams[event.stream_id] = {"headers": dict(event.headers), "body": b""}
                     elif isinstance(event, h2.events.DataReceived):
@@ -154,7 +137,7 @@ class FakeApns:
                         self._answer(conn, event.stream_id, streams.pop(event.stream_id))
                 writer.write(conn.data_to_send())
                 await writer.drain()
-        except Exception as exc:  # the test reads it: a client that does not speak HTTP/2 lands here
+        except Exception as exc:
             self.errors.append(f"{type(exc).__name__}: {exc}")
         finally:
             writer.close()
@@ -194,25 +177,17 @@ def apns_service(apple, monkeypatch) -> dict[str, FakeApns]:
         assert server.errors == []
 
 
-# The fake Google: its token endpoint and FCM's HTTP v1 API
-
-
 def fcm_error(status_code: int, status: str, code: str | None = None) -> dict:
-    """An error of FCM's HTTP v1 API, with its FcmError code when ``code`` is given."""
     details = [{"@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", "errorCode": code}] if code else []
     return {"error": {"code": status_code, "message": "fake", "status": status, "details": details}}
 
 
 class FakeGoogle:
-    """Google's token endpoint, which checks the service account's assertion and gives an access token, and FCM's
-    send method, which records each message and answers 200 with its name, or (status, body, headers) as ``answers``
-    says for a registration token."""
-
     def __init__(self):
         self.assertions: list[dict] = []
         self.issued: list[str] = []
         self.token_answer: tuple[int, dict] | None = None
-        self.messages: list[tuple[str, str, dict]] = []  # (URL, Authorization, body)
+        self.messages: list[tuple[str, str, dict]] = []
         self.answers: dict[str, tuple[int, dict, dict]] = {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -266,21 +241,16 @@ def android(name: str) -> dict:
 
 
 def device_rows(db) -> dict[int, tuple]:
-    """(state, attempts, last_error) of each delivery to a device, by device."""
     query = select(DELIVERIES.c.device_id, DELIVERIES.c.state, DELIVERIES.c.attempts, DELIVERIES.c.last_error)
     return {row[0]: tuple(row[1:]) for row in sql(db, query.where(DELIVERIES.c.device_id.is_not(None)))}
 
 
 def due_now(db) -> None:
-    """Every delivery to a device that waits, due now."""
     sql(db, update(DELIVERIES).values(next_at=func.now()).where(DELIVERIES.c.device_id.is_not(None)))
 
 
 def removed_by_hub(db) -> list[str]:
     return sorted(target for action, target in audited(db) if action == "push_device.remove" and "by=hub" in target)
-
-
-# Which senders are on
 
 
 def test_push_config_says_apns_and_fcm_are_on_with_their_variables_and_off_without(hub_db, tmp_path, github):
@@ -311,9 +281,6 @@ def test_a_sender_without_its_variables_fails_its_deliveries_at_once_and_its_tes
         test = client.post(f"/v1/me/push/devices/{phone['id']}/test", headers=hub["owner"])
         assert test.status_code == 503 and "EVO_HUB_APNS_TEAM_ID" in test.json()["message"]
         assert len(google.messages) == 1 and phone["id"] in {d["id"] for d in devices(client, hub["owner"])}
-
-
-# APNs
 
 
 def test_a_decision_reaches_each_iphone_over_http2_signed_with_one_provider_token(client, hub, hub_db, apns_service):
@@ -393,9 +360,6 @@ def test_an_expired_provider_token_is_dropped_and_the_next_try_signs_a_new_one(c
     first, second = apns_service["sandbox"].pushes
     assert first.headers["authorization"] != second.headers["authorization"]
     verify_jwt(second.headers["authorization"].split(" ", 1)[1], APNS_KEY.public_key())
-
-
-# FCM
 
 
 def test_a_decision_reaches_each_android_phone_with_one_access_token_of_the_service_account(
@@ -493,9 +457,6 @@ def test_a_service_account_google_refuses_fails_the_delivery_and_keeps_the_devic
         "check EVO_HUB_FCM_SERVICE_ACCOUNT"
     )
     assert google.messages == [] and [d["id"] for d in devices(client, hub["owner"])] == [phone["id"]]
-
-
-# What both carry, and a test push
 
 
 def test_redact_a_restricted_project_push_to_an_app_carries_only_the_kind_the_project_and_the_link(

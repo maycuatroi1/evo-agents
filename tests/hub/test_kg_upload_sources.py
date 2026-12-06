@@ -1,8 +1,3 @@
-"""Uploaded archives as sources of a project's graph, held as a core plugin's source is (plan kg-upload-archive, step
-2): the build adds the newest upload read of each source to its config, with the upload's label; a config pushed
-afterwards neither drops it nor is refused for it; ``hub kg forget-source`` deletes it with its archives and items;
-kg_status and the build's coverage name each with its label and latest upload."""
-
 from __future__ import annotations
 
 from pathlib import Path

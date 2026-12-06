@@ -1,6 +1,3 @@
-"""The memory gate of a worker's claims (``memory_room``): a box whose daemons share one cgroup limit claims nothing
-while that limit stalls, and says no free slot to the hub meanwhile."""
-
 from __future__ import annotations
 
 import asyncio
@@ -26,7 +23,6 @@ def _box(
     available_kb: int = 4 * 1024 * 1024,
     v2: bool = True,
 ) -> tuple[Path, Path]:
-    """A fake /sys/fs/cgroup and /proc: this process in SERVICE under SLICE, which holds the limit."""
     cgroup, proc = tmp_path / "cgroup", tmp_path / "proc"
     (proc / "self").mkdir(parents=True)
     (proc / "pressure").mkdir()
@@ -60,17 +56,16 @@ def test_a_slice_at_its_limit_that_stalls_holds_claims_back(tmp_path):
 
 
 def test_a_slice_near_its_limit_that_does_not_stall_still_takes_runs(tmp_path):
-    """memory.current counts page cache, which the kernel gives back: near the limit without a stall is not full."""
     cgroup, proc = _box(tmp_path, full_avg60=0.0)
     room = read_room(cgroup, proc)
     assert round(room.room_mb) == 100 and short_of(room, 1024, 10) is None
     stalling = Room(room.room_mb, 3.0, room.where)
-    assert "100 MB left" in short_of(stalling, 1024, 10)  # under the floor and stalling a little: held back
+    assert "100 MB left" in short_of(stalling, 1024, 10)
 
 
 def test_the_lower_of_memory_high_and_memory_max_is_the_limit(tmp_path):
     cgroup, proc = _box(tmp_path, high="max", current=8 * 1024 * MB)
-    assert round(read_room(cgroup, proc).room_mb) == 1024  # memory.max 9 GiB less 8 GiB
+    assert round(read_room(cgroup, proc).room_mb) == 1024
 
 
 def test_without_cgroup_v2_the_machine_is_read(tmp_path):
@@ -111,7 +106,7 @@ def test_a_daemon_whose_memory_stalls_claims_nothing_and_says_no_free_slot(tmp_p
     home = WorkerHome(tmp_path / "worker")
     home.ensure()
     config = WorkerConfig(url="https://hub.example.org", worker_id=1, name="box", projects=["demo"], slots=2)
-    env = {k: v for k, v in os.environ.items() if not k.startswith("EVO_WORKER_MEMORY_")}  # the config's defaults
+    env = {k: v for k, v in os.environ.items() if not k.startswith("EVO_WORKER_MEMORY_")}
     daemon = Daemon(home, config, "evw_x", adapters={}, env={**env, "EVO_WORKER_HEARTBEAT_SECONDS": "0.2"})
     stalled = Room(80.0, 60.0, f"/{SLICE}")
     monkeypatch.setattr(memory_room, "read_room", lambda: stalled)
@@ -119,14 +114,14 @@ def test_a_daemon_whose_memory_stalls_claims_nothing_and_says_no_free_slot(tmp_p
     assert asyncio.run(daemon.claims._short_of_memory()) is True
     assert daemon.heartbeat.body([])["free_slots"] == 0
     assert asyncio.run(daemon.claims._short_of_memory()) is True
-    assert sum("no claims" in record.getMessage() for record in caplog.records) == 1  # said once a hold
+    assert sum("no claims" in record.getMessage() for record in caplog.records) == 1
 
     monkeypatch.setattr(memory_room, "read_room", lambda: Room(4000.0, 0.0, "machine"))
     assert asyncio.run(daemon.claims._short_of_memory()) is False
     assert daemon.heartbeat.body([])["free_slots"] == 2
 
     monkeypatch.setattr(memory_room, "read_room", lambda: stalled)
-    daemon.env["EVO_WORKER_MEMORY_STALL_MAX"] = "0"  # the variables win over the config, each turning its test off
-    assert asyncio.run(daemon.claims._short_of_memory()) is True  # 80 MB left, under the floor, and stalling
+    daemon.env["EVO_WORKER_MEMORY_STALL_MAX"] = "0"
+    assert asyncio.run(daemon.claims._short_of_memory()) is True
     daemon.env["EVO_WORKER_MEMORY_FLOOR_MB"] = "0"
     assert asyncio.run(daemon.claims._short_of_memory()) is False

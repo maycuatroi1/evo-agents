@@ -1,19 +1,3 @@
-"""The graph files older builds uploaded leave the bucket: the retention deletes the artifacts of older graphs
-(``evo_agents.hub.kg.build.prune``, ``evo_agents.hub.blobs.gc``). A build keeps its graph in the hub's tables and uploads no
-file (``evo_agents.hub.kg.build.build``), so each test gives its builds the artifact such a build had by hand
-(``seed_artifact``): bytes in the bucket, a kg-graph row in ``blobs`` and the build's ``artifact_*`` columns.
-
-Checked here: a prune keeps
-the artifacts of each project's newest graphs (an artifact several builds share counted once), drops the others from
-the build rows and ``blobs`` before deleting their objects, never touches run logs, source blobs or skill bundles, is
-refused to anyone but a hub admin, and deletes nothing the second time. Every hash the restore drill of the
-deployment reads (``blobs``, ``skill_versions``, ``kg_builds``, ``kg_ingests``) has its object after a prune. A build
-that finishes while a prune runs, two prunes at once, and a commit of an artifact's bytes racing its deletion all
-leave rows and objects consistent. The CLI's ``hub kg prune`` runs against ``hub serve``.
-
-The api and the worker run in this process, as in ``tests.hub.test_kg``, whose machines and helpers these tests use;
-the blob store is moto's server (``tests.hub.s3``)."""
-
 from __future__ import annotations
 
 import asyncio
@@ -64,8 +48,6 @@ from tests.hub.test_kg import (
     tool_ok,
 )
 
-# What the restore drill of the deployment reads, statement for statement: the distinct (hash, size) pairs of these
-# four tables, the builds' only where they still hold an artifact. Every hash these name must have its object.
 DRILL = {
     "blobs": select(tables.blobs.c.sha256, tables.blobs.c.size).distinct(),
     "skill_versions": select(tables.skill_versions.c.sha256, tables.skill_versions.c.size).distinct(),
@@ -74,7 +56,6 @@ DRILL = {
     .where(tables.kg_builds.c.artifact_sha256.is_not(None)),
     "kg_ingests": select(tables.kg_ingests.c.log_sha256, tables.kg_ingests.c.log_size).distinct(),
 }
-# The catalogs the concurrency tests watch the advisory locks in.
 pg_locks = table("pg_locks", column("database"), column("locktype"), column("granted", Boolean))
 pg_database = table("pg_database", column("oid"), column("datname", Text))
 BETA = "beta"
@@ -90,8 +71,6 @@ def hub(hub_db, tmp_path, s3):
 
 
 def run_worker(hub, keep: int = MAX_KG_KEEP_ARTIFACTS) -> None:
-    """Run every queued job with a worker in this process, until none is left. Its own retention keeps ``keep``
-    graphs: the hourly one may come due during a test, and must not prune what the test prunes itself."""
     config = dataclasses.replace(make_config(hub.db, hub.worker_dir, hub.s3), kg_keep_artifacts=keep)
 
     async def main():
@@ -119,9 +98,6 @@ def run_worker(hub, keep: int = MAX_KG_KEEP_ARTIFACTS) -> None:
 def seed_artifact(
     hub, build: dict, project: str = PROJECT, shares: dict | None = None, data: bytes | None = None
 ) -> dict:
-    """Give ``build`` the artifact a build had before the hub kept graphs in its tables: a graph file of its own in
-    the bucket and in ``blobs`` (kind kg-graph, no creator), ``data`` or bytes naming the build, or the one of
-    ``shares``, which it then names in ``artifact_reused_from``. The build as the api shows it then."""
     builds = tables.kg_builds
     if shares is None:
         data = data or f"the graph file of build {build['id']}".encode()
@@ -143,8 +119,6 @@ def seed_artifact(
 
 
 def graph(hub, machine: Machine, version: int) -> dict:
-    """Push a run whose content is new (version ``version`` of the guide) and build it; the build, with an artifact
-    of its own."""
     machine.sync("docs", doc("guide", f"How the app works, version {version}.", rev=str(version)))
     assert push(hub, machine).ok
     run_worker(hub)
@@ -154,7 +128,6 @@ def graph(hub, machine: Machine, version: int) -> dict:
 
 
 def rebuild(hub, shares: dict) -> dict:
-    """Build the project again, its content unchanged; the build, pointing at the artifact of ``shares``."""
     response = hub.client.post(f"/v1/kg/{PROJECT}/builds", headers=hub.alice)
     assert response.status_code == 202 and response.json()["queued"], response.text
     run_worker(hub)
@@ -164,7 +137,6 @@ def rebuild(hub, shares: dict) -> dict:
 
 
 def objects(hub) -> dict[str, int]:
-    """Every object under blobs/sha256/ in the bucket: hash to size."""
     found = {}
     pages = hub.s3.client().get_paginator("list_objects_v2").paginate(Bucket=hub.s3.bucket, Prefix=BLOB_PREFIX)
     for page in pages:
@@ -174,7 +146,6 @@ def objects(hub) -> dict[str, int]:
 
 
 def assert_drill_holds(hub) -> None:
-    """The restore drill's check: no hash it reads lacks its object, and no object has another size."""
     present = objects(hub)
     for name, statement in DRILL.items():
         rows = {(sha256, size) for sha256, size in query(hub.db, statement)}
@@ -184,7 +155,6 @@ def assert_drill_holds(hub) -> None:
 
 
 def corpus(hub) -> set[str]:
-    """The hashes of every run log and source blob the hub holds."""
     blobs = tables.blobs
     return {row[0] for row in query(hub.db, select(blobs.c.sha256).where(blobs.c.kind.in_(["kg-log", "kg-blob"])))}
 
@@ -205,7 +175,6 @@ def add_beta(hub) -> None:
 
 
 def publish_bundle(hub, tmp_path) -> str:
-    """A global skill published by the admin; its bundle's hash."""
     data = pack(live_skill(tmp_path)).data
     item = {"sha256": sha(data), "size": len(data), "kind": "skill-bundle"}
     asked = hub.client.post("/v1/blobs/uploads", json={"items": [item]}, headers=hub.admin)
@@ -229,14 +198,11 @@ def live_skill(tmp_path):
     return directory
 
 
-# The retention
-
-
 def test_prune_keeps_each_project_s_newest_graphs_and_deletes_only_older_artifacts(hub, tmp_path):
     bundle = publish_bundle(hub, tmp_path)
     laptop = Machine(tmp_path, "laptop")
     b1 = graph(hub, laptop, 1)
-    b2 = rebuild(hub, b1)  # shares b1's artifact
+    b2 = rebuild(hub, b1)
     b3, b4, b5 = (graph(hub, laptop, version) for version in (2, 3, 4))
     add_beta(hub)
     beta_build = graph_of(hub, Machine(tmp_path, "beta-laptop", project=BETA), BETA)
@@ -269,7 +235,7 @@ def test_prune_keeps_each_project_s_newest_graphs_and_deletes_only_older_artifac
     assert done.status_code == 200, done.text
     assert done.json() == {**dry.json(), "dry_run": False}
     after = objects(hub)
-    assert set(before) - set(after) == set(old)  # the two oldest artifacts, nothing else
+    assert set(before) - set(after) == set(old)
     assert kept_corpus <= set(after) and corpus(hub) == kept_corpus and bundle in after
     assert {b4["artifact_sha256"], b5["artifact_sha256"], beta_build["artifact_sha256"]} <= set(after)
     assert kg_graphs(hub) == {b4["artifact_sha256"], b5["artifact_sha256"], beta_build["artifact_sha256"]}
@@ -301,13 +267,11 @@ def test_prune_keeps_each_project_s_newest_graphs_and_deletes_only_older_artifac
     )
     assert audit == [(f"{PROJECT} keep=2", PROJECT, live.ADMIN)]
     assert_drill_holds(hub)
-    # the newest graph still answers, and a second prune finds nothing to do
     assert tool_ok(hub, "kg_status")["structuredContent"]["hub_build"]["build_id"] == b5["id"]
     again = prune_api(hub, keep=2).json()
     assert again["deleted"] == 0 and all(p["pruned"] == 0 for p in again["projects"])
     assert objects(hub) == after
 
-    # one project at a time, with the hub's own keep: beta holds a single graph, which always stays
     only = prune_api(hub, project=BETA).json()
     assert only["keep"] == 3 and only["projects"] == [
         {"project": BETA, "artifacts": 1, "kept": 1, "pruned": 0, "pruned_bytes": 0, "builds": 0}
@@ -315,7 +279,6 @@ def test_prune_keeps_each_project_s_newest_graphs_and_deletes_only_older_artifac
 
 
 def graph_of(hub, machine: Machine, project: str) -> dict:
-    """Push ``machine``'s first run of project ``project`` and build it; the build."""
     machine.sync("docs", doc("guide", f"How {project} works."))
     assert push(hub, machine).ok
     run_worker(hub)
@@ -347,26 +310,26 @@ def test_graph_files_prunes_every_graph_file_of_a_project_whose_graph_the_tables
     b1, b2 = (graph(hub, laptop, version) for version in (1, 2))
     kept_corpus = corpus(hub)
     hourly = prune_api(hub, keep=3, dry_run=True).json()
-    assert hourly["graph_files"] is False and hourly["deleted"] == 0  # the newest graphs keep their file
+    assert hourly["graph_files"] is False and hourly["deleted"] == 0
     dry = prune_api(hub, keep=3, dry_run=True, graph_files=True).json()
     assert dry["graph_files"] is True and dry["projects"][0]["pruned"] == 2 and dry["projects"][0]["kept"] == 0
-    assert kg_graphs(hub) == {b1["artifact_sha256"], b2["artifact_sha256"]}  # a dry run deletes nothing
+    assert kg_graphs(hub) == {b1["artifact_sha256"], b2["artifact_sha256"]}
     done = prune_api(hub, keep=3, graph_files=True)
     assert done.status_code == 200, done.text
     assert done.json()["deleted"] == 2 and kg_graphs(hub) == set()
     assert not {b1["artifact_sha256"], b2["artifact_sha256"]} & set(objects(hub))
-    assert corpus(hub) == kept_corpus  # run logs and source blobs stay
+    assert corpus(hub) == kept_corpus
     response = hub.client.post(
         f"/v1/kg/{PROJECT}/tools/kg_search", json={"arguments": {"query": "app"}}, headers=hub.alice
     )
-    assert response.status_code == 200 and not response.json().get("isError")  # the tools read the tables
+    assert response.status_code == 200 and not response.json().get("isError")
 
 
 def test_every_hash_the_restore_drill_reads_has_its_object_after_the_hourly_prune(hub, tmp_path):
     from evo_agents.hub import jobs
 
     periodic = {p.task.name: p for p in queue.periodic_registry.periodic_tasks.values()}
-    assert periodic[jobs.PRUNE_KG_ARTIFACTS].cron == "31 * * * *"  # hourly
+    assert periodic[jobs.PRUNE_KG_ARTIFACTS].cron == "31 * * * *"
     assert queue.tasks[jobs.PRUNE_KG_ARTIFACTS].queueing_lock == jobs.PRUNE_KG_ARTIFACTS
 
     publish_bundle(hub, tmp_path)
@@ -386,19 +349,16 @@ def test_every_hash_the_restore_drill_reads_has_its_object_after_the_hourly_prun
             await pool.close()
 
     asyncio.run(defer())
-    run_worker(hub, keep=1)  # the worker's job, with EVO_HUB_KG_KEEP_ARTIFACTS=1
+    run_worker(hub, keep=1)
     jobs = procrastinate_jobs.c
     statuses = query(hub.db, select(cast(jobs.status, Text)).where(jobs.task_name == PRUNE_KG_ARTIFACTS))
-    assert statuses and {row[0] for row in statuses} == {"succeeded"}  # the hourly tick may have run one too
+    assert statuses and {row[0] for row in statuses} == {"succeeded"}
     assert len(kg_graphs(hub)) == 1 and first["artifact_sha256"] not in objects(hub)
     assert_drill_holds(hub)
     builds, trail = tables.kg_builds, tables.audit
     pruned = query(hub.db, select(func.count()).where(builds.c.artifact_pruned_at.is_not(None)))[0][0]
-    assert pruned == 3  # two builds shared the first artifact
-    assert query(hub.db, select(trail.c.actor_id).where(trail.c.action == "kg.prune")) == [(None,)]  # the hub itself
-
-
-# Concurrency
+    assert pruned == 3
+    assert query(hub.db, select(trail.c.actor_id).where(trail.c.action == "kg.prune")) == [(None,)]
 
 
 def waiting_on_the_blob_lock(hub) -> int:
@@ -415,11 +375,11 @@ def test_a_build_that_finishes_while_a_prune_runs_is_kept_and_nothing_dangles(hu
     laptop = Machine(tmp_path, "laptop")
     first, second = graph(hub, laptop, 1), graph(hub, laptop, 2)
     laptop.sync("docs", doc("guide", "How the app works, version 3.", rev="3"))
-    assert push(hub, laptop).ok  # queues a third build, of new content
+    assert push(hub, laptop).ok
     recording, release = threading.Event(), threading.Event()
     original = blob_gc.lock_shared
 
-    async def held(conn):  # the build holds the lock while it writes its row, until the test lets it go
+    async def held(conn):
         await original(conn)
         recording.set()
         await asyncio.to_thread(release.wait, 30)
@@ -434,7 +394,7 @@ def test_a_build_that_finishes_while_a_prune_runs_is_kept_and_nothing_dangles(hu
         while not waiting_on_the_blob_lock(hub):
             assert time.monotonic() < deadline, "the prune did not wait for the build"
             time.sleep(0.05)
-        assert pruning.is_alive() and not answers  # the prune waits while the build records
+        assert pruning.is_alive() and not answers
         release.set()
         pruning.join(30)
         deadline = time.monotonic() + 30
@@ -454,7 +414,6 @@ def test_a_build_that_finishes_while_a_prune_runs_is_kept_and_nothing_dangles(hu
             "builds": 1,
         }
     ]
-    # the third build uploaded nothing: its graph is in the tables, and the newest artifact stays
     assert third["graph_kept"] and third["artifact_sha256"] is None and third["artifact_pruned_at"] is None
     assert objects(hub)[second["artifact_sha256"]] == second["artifact_size"]
     assert kg_graphs(hub) == {second["artifact_sha256"]}
@@ -479,7 +438,7 @@ def test_two_prunes_at_once_delete_each_artifact_once(hub, tmp_path):
             store.close()
 
     reports = asyncio.run(both())
-    assert sorted(sum(p.pruned for p in r.projects) for r in reports) == [0, 3]  # one of them marked all three
+    assert sorted(sum(p.pruned for p in r.projects) for r in reports) == [0, 3]
     assert sum(r.deleted for r in reports) == 3 and all(r.pending == 0 for r in reports)
     assert len(set(before) - set(objects(hub))) == 3
     deletions = tables.blob_deletions
@@ -496,15 +455,13 @@ def test_an_artifact_s_bytes_committed_while_the_retention_deletes_them_are_put_
     item = {"sha256": first["artifact_sha256"], "size": len(data), "kind": "kg-blob"}
     asked = hub.client.post("/v1/blobs/uploads", json={"project": BETA, "items": [item]}, headers=hub.alice)
     assert asked.status_code == 200, asked.text
-    (ticket,) = asked.json()["uploads"]  # beta does not hold it, even though alpha does
+    (ticket,) = asked.json()["uploads"]
     assert put_presigned(ticket["url"], data) == 200
     store = hub.app.state.blobs
     original = store.publish_all
     pruned = []
 
     def publish_then_prune(uploads, held=frozenset()):
-        # The hub holds the hash (alpha's artifact), so the commit skips the copy. Before it writes beta's row, the
-        # retention drops alpha's artifact and deletes the object.
         written = original(uploads, held)
         if not pruned:
 
@@ -518,7 +475,7 @@ def test_an_artifact_s_bytes_committed_while_the_retention_deletes_them_are_put_
                     own.close()
 
             pruned.append(asyncio.run(run()))
-            assert hub.s3.get(blob_key(first["artifact_sha256"])) is None  # gone, for now
+            assert hub.s3.get(blob_key(first["artifact_sha256"])) is None
         return written
 
     monkeypatch.setattr(store, "publish_all", publish_then_prune)
@@ -527,7 +484,7 @@ def test_an_artifact_s_bytes_committed_while_the_retention_deletes_them_are_put_
     )
     assert committed.status_code == 200, committed.text
     assert pruned and pruned[0].deleted == 1
-    assert hub.s3.get(blob_key(first["artifact_sha256"])) == data  # the commit put the bytes back
+    assert hub.s3.get(blob_key(first["artifact_sha256"])) == data
     blobs, projects, deletions = tables.blobs, tables.projects, tables.blob_deletions
     holders = query(
         hub.db,
@@ -539,12 +496,8 @@ def test_an_artifact_s_bytes_committed_while_the_retention_deletes_them_are_put_
     deleting = select(func.count()).where(deletions.c.sha256 == first["artifact_sha256"])
     assert query(hub.db, deleting) == [(0,)]
     assert_drill_holds(hub)
-    # nothing refers to it as an artifact any more, and a later prune leaves beta's blob alone
     assert prune_api(hub, keep=1).json()["deleted"] == 0
     assert hub.s3.get(blob_key(first["artifact_sha256"])) == data
-
-
-# The command line
 
 
 def test_the_cli_prunes_as_a_hub_admin_only(hub_db, tmp_path, s3):

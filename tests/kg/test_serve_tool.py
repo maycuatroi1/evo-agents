@@ -1,5 +1,3 @@
-"""The kg_* tools as commands: one table of the tools a session answers, each with its schema."""
-
 import pytest
 
 from evo_agents.hub.kg.serve.graph import HubSession, HubStatus

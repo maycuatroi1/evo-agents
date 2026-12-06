@@ -1,11 +1,3 @@
-"""The transcripts of sessions on this machine (``evo_agents.hub.sessions.transcripts``): where they are found, how a part is
-read and redacted, and what the hooks queue and start.
-
-Step 2 of plan history-driven-curator, criterion a1 on the machine's side: every transcript of a Claude Code or Codex
-session, its subagents' too, whatever the number of messages, compressed rollouts included; a part holds whole lines
-only, redacted with ``redact_data`` and numbered as the file is; the same lines make the same blob; and a hook only
-writes the queue and starts a sync it does not wait for. No database: ``test_session_transcripts`` sends them."""
-
 import gzip
 import json
 import os
@@ -62,9 +54,6 @@ def found_at(path: Path, file: str = MAIN, session: str = SESSION) -> Found:
 
 def unpacked(part) -> bytes:
     return gzip.decompress(part.path.read_bytes() if part.path else b"")
-
-
-# Finding transcripts
 
 
 def test_claude_code_transcripts_and_their_subagents_are_found_under_every_projects_directory(own_home):
@@ -145,7 +134,7 @@ def test_without_a_zstd_decoder_a_compressed_rollout_is_unreadable_and_said_so(o
     with pytest.raises(transcripts.Unreadable, match="no zstd decoder"):
         with transcripts.open_source(path):
             pass
-    assert transcripts.find_all() == []  # skipped when found, never a failure
+    assert transcripts.find_all() == []
 
 
 def test_the_transcript_a_hook_names_brings_its_subagents(own_home):
@@ -157,14 +146,11 @@ def test_the_transcript_a_hook_names_brings_its_subagents(own_home):
     assert transcripts.given(own_home / "missing.jsonl") == []
 
 
-# Parts
-
-
 def test_a_part_holds_whole_lines_redacted_numbered_as_the_file_and_the_same_lines_make_the_same_blob(own_home):
     secret = said(f"use {ANTHROPIC_KEY} and my token {HUB_TOKEN}", 3)
     path = lines_of(own_home / "t.jsonl", [said("plain", 1), {**secret, "cwd": "/work/app"}, "not json " + HUB_TOKEN])
     with open(path, "ab") as handle:
-        handle.write(b'{"type": "user", "unfinished')  # still being written: waits for the next part
+        handle.write(b'{"type": "user", "unfinished')
     item = found_at(path)
     part = read_part(item, 0, 1, [HUB_TOKEN], into=own_home / "parts")
     assert transcripts.source_size(item) == part.end, "the unfinished line is not the hub's to hold yet"
@@ -187,7 +173,7 @@ def test_a_part_holds_whole_lines_redacted_numbered_as_the_file_and_the_same_lin
 
 def test_a_part_stops_at_its_limit_on_a_line_boundary_and_a_huge_line_becomes_a_note(own_home, monkeypatch):
     path = lines_of(own_home / "t.jsonl", [said("a" * 100, 1), said("b" * 100, 2), said("c" * 100, 3)])
-    first = read_part(found_at(path), 0, 1, [], limit=250)  # the second line passes it, the third waits
+    first = read_part(found_at(path), 0, 1, [], limit=250)
     assert first.lines == 2 and path.read_bytes()[: first.end].count(b"\n") == 2
     monkeypatch.setattr(transcripts, "MAX_LINE_BYTES", 50)
     huge = read_part(found_at(path), 0, 1, [], into=own_home / "parts")
@@ -200,9 +186,6 @@ def test_the_chain_of_a_transcript_is_each_hash_after_the_one_before():
     first = chain(None, "a" * 64)
     assert first == chain("", "a" * 64) != chain(first, "b" * 64)
     assert len(chain(first, "b" * 64)) == 64
-
-
-# What the hooks do
 
 
 def signed_in(home: Path, url: str = "https://hub.example.org") -> None:

@@ -1,7 +1,3 @@
-"""The arguments the hub puts in a kg tool call of a run's agent (``evo_agents.hub.server.kg``): the default graph of
-the run's system goes only to a tool that takes ``graph``, so kg_status and kg_more answer instead of refusing an
-argument they do not have; ``branch`` is read on the hub, and a local session refuses one."""
-
 from __future__ import annotations
 
 import pytest

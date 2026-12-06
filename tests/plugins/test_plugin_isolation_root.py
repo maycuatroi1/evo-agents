@@ -1,30 +1,3 @@
-"""The secret boundary as production runs it: the plugin host as root with only the capabilities SETUID, SETGID, CHOWN
-and KILL, each backend under a user of its own (isolation uid). Criterion a4 of hub-agent-plugins, and the review's
-C1, H1 and M2, which the tests run as a user on macOS never reached.
-
-These run only as root on Linux. CI's plugin-host-root job runs them in the hub's image with the plugins service's
-user, capabilities, no-new-privileges, init and limits (one CPU, 2048 processes, 2 GiB), the hub's variables set on
-the container (so docker-init, pid 1, holds them as it holds EVO_HUB_PLUGIN_HOST_TOKEN in production) and a fresh
-named volume at /plugins ($EVO_PLUGIN_HOST_TEST_ROOT), as deploy/hub/docker-compose.yml mounts one:
-
-    docker run --rm --init --user 0:0 --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add CHOWN \\
-      --cap-add KILL --security-opt no-new-privileges:true --cpus 1 -e EVO_PLUGIN_HOST_TEST_ROOT=/plugins ... \\
-      -v plugins:/plugins -v "$PWD:/src:ro" -w /src evo-agents-hub:ci python -m pytest tests/plugins
-
-- the hostile backend reads no secret, writes into no other plugin's code, environment or data directory, and may
-  signal no process of another user: not the host, not docker-init, not the sibling backend;
-- a backend's data directory, which its user owns, is prepared again at the next start without CAP_FOWNER (H1);
-- pip runs under the backend's user and installs only the bundle's wheels; the environment is root's afterwards (C1);
-- stopping a backend kills every process of its user, a child that left the group with setsid() included (M2), and
-  a process of that user that stops every other one (SIGSTOP) cannot stop the kill (the review of PR #72), nor can
-  spinners and watchers that demote whatever kills them delay it (the second review), nor a process whose first
-  thread exited hide from it, and a child the backend cloned onto the host (CLONE_PARENT) is reaped, not left a
-  zombie (the third review);
-- the limits of a backend's user hold;
-- a link another process of the backend's user plants in the environment pip fills is removed, never followed, and
-  the modes there are reset; stopping a backend kills pip and waits for the placing it cancelled (the second L2).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -61,7 +34,7 @@ from tests.plugins.backends import (
 pytestmark = pytest.mark.skipif(
     not (sys.platform.startswith("linux") and as_root()), reason="isolation uid: the host as root on Linux"
 )
-COMPOSE_CAPABILITIES = {0: "CHOWN", 5: "KILL", 6: "SETGID", 7: "SETUID"}  # bits of CapEff (linux/capability.h)
+COMPOSE_CAPABILITIES = {0: "CHOWN", 5: "KILL", 6: "SETGID", 7: "SETUID"}
 
 
 def _capabilities() -> set[int]:
@@ -78,7 +51,6 @@ def _mode(path: Path) -> tuple[int, int, int]:
 
 
 def _mode_as(user: int, path: Path) -> tuple[int, int, int]:
-    """``_mode`` of a path inside a directory of ``user``, which root without CAP_DAC_READ_SEARCH cannot look into."""
     code = "import os, stat, sys; i = os.lstat(sys.argv[1]); print(i.st_uid, i.st_gid, stat.S_IMODE(i.st_mode))"
     done = subprocess.run(
         [sys.executable, "-I", "-S", "-c", code, str(path)],
@@ -104,7 +76,7 @@ def test_plugin_hostile_root_backend_reads_writes_and_signals_nothing(plugin_roo
         monkeypatch.setenv(name, value)
 
     async def run() -> tuple[dict, list]:
-        host = Host(plugin_root)  # what the plugins service runs: no shared user
+        host = Host(plugin_root)
         sibling = host.place(manifest("sample"), bundle("sample"), init("sample", 2, {"api_key": SIBLING_SECRET}))
         await sibling.call("ping", {}, timeout=30)
         hostile = host.place(manifest("hostile"), bundle("hostile"), init("hostile", 3, {"api_key": "its-own"}))
@@ -119,7 +91,7 @@ def test_plugin_hostile_root_backend_reads_writes_and_signals_nothing(plugin_roo
     assert report["uid"] == UID_BASE + 3
     assert {item["isolation"] for item in status} == {"uid"}
     environ = Path("/proc/1/environ")
-    if os.environ.get(ROOT_VARIABLE) and environ.exists():  # the secret was there to take, in docker-init's environ
+    if os.environ.get(ROOT_VARIABLE) and environ.exists():
         assert b"evo-hub-secret" in environ.read_bytes()
 
 
@@ -128,8 +100,8 @@ def test_plugin_isolation_root_prepares_its_users_data_again_without_fowner(plug
         host = Host(plugin_root)
         backend = host.place(manifest("faulty"), bundle("faulty"), init("faulty", 4))
         assert text(await backend.call("tool", tool("ok"), 30)) == "ok"
-        await backend.stop()  # the data directory is the plugin's user's now
-        assert text(await backend.call("tool", tool("ok"), 30)) == "ok"  # and is prepared again, as root
+        await backend.stop()
+        assert text(await backend.call("tool", tool("ok"), 30)) == "ok"
         await host.stop_all()
         return backend
 
@@ -146,7 +118,7 @@ def test_plugin_isolation_root_pip_runs_as_the_backends_user_and_root_owns_what_
     plugin_root, tmp_path, monkeypatch
 ):
     directory = wheeled_plugin(tmp_path / "wheeled")
-    written: dict[str, int] = {}  # who owned what pip wrote, as the host takes each path back
+    written: dict[str, int] = {}
     entries, take_back, taking = environment._entries, environment._take_back, []
 
     def watched(tree):
@@ -176,7 +148,7 @@ def test_plugin_isolation_root_pip_runs_as_the_backends_user_and_root_owns_what_
     report, backend = asyncio.run(run())
     user = UID_BASE + 8
     assert report["value"] == "from-the-wheel" and report["uid"] == user
-    assert report["pth_uid"] == str(user)  # the wheel's code first ran as the backend, never as root
+    assert report["pth_uid"] == str(user)
     assert written and set(written.values()) == {user}, f"pip wrote as root: {written}"
     owners = {os.lstat(path).st_uid for path in backend.where.env.rglob("*")}
     assert owners == {0}, "pip's files are root's again, read-only to the backend"
@@ -208,8 +180,6 @@ while True:
 
 
 def _slow_killer(code: str, seconds: float) -> str:
-    """The killer with a pause between taking its user and kill(-1): the moment a process of the plugin's user had to
-    stop it in, some microseconds wide, made wide enough that a test meets it every time."""
     lines = code.splitlines(keepends=True)
     at = next(i for i, line in enumerate(lines) if line.lstrip().startswith("os.kill(-1"))
     indent = lines[at][: len(lines[at]) - len(lines[at].lstrip())]
@@ -219,11 +189,6 @@ def _slow_killer(code: str, seconds: float) -> str:
 
 @pytest.mark.wall_clock
 def test_plugin_crash_root_a_process_of_the_plugins_user_cannot_stop_the_kill(plugin_root, monkeypatch):
-    """The review of PR #72: kill_user's killer took the plugin's user before it called kill(-1), so a process of that
-    user could stop it in between (SIGSTOP); the stop never ended, holding the lock and the backend that replaces it,
-    and the plugin ran on. STOPPER stops every process of its user but itself, in a loop, beside a backend of that
-    user, and the killer pauses between taking its user and killing (``_slow_killer``). The killer's real and saved
-    user is now one of its own, which no process of the plugin may signal."""
     monkeypatch.setattr(process, "KILLER", _slow_killer(process.KILLER, 0.5))
     user = UID_BASE + 15
     stoppers: list[subprocess.Popen] = []
@@ -232,7 +197,7 @@ def test_plugin_crash_root_a_process_of_the_plugins_user_cannot_stop_the_kill(pl
         host = Host(plugin_root)
         backend = host.place(manifest("faulty"), bundle("faulty"), init("faulty", 15))
         assert text(await backend.call("tool", tool("ok"), 30)) == "ok"
-        for _ in range(2):  # the one that runs stops the other: one stays at it
+        for _ in range(2):
             stoppers.append(
                 subprocess.Popen(
                     [sys.executable, "-I", "-S", "-c", STOPPER],
@@ -246,17 +211,15 @@ def test_plugin_crash_root_a_process_of_the_plugins_user_cannot_stop_the_kill(pl
                     stderr=subprocess.DEVNULL,
                 )
             )
-        await asyncio.sleep(1.0)  # they run, and have stopped the backend
+        await asyncio.sleep(1.0)
         started = time.monotonic()
         await asyncio.wait_for(host.stop_all(), 45)
         return time.monotonic() - started
 
     try:
         elapsed = asyncio.run(run())
-        # The stoppers are this process's children, as a backend's clone(CLONE_PARENT) is the host's: the host reaped
-        # them once killed (process.reap_zombies), so their pids are gone, neither running nor zombies.
         left = {stopper.pid: _state_of(stopper.pid) for stopper in stoppers}
-    finally:  # what a failed run leaves: stopped killers and stoppers of the user
+    finally:
         for pid in processes_of(user):
             os.kill(pid, signals.SIGKILL)
         for stopper in stoppers:
@@ -326,13 +289,6 @@ spin()
 
 @pytest.mark.wall_clock
 def test_plugin_crash_root_spinners_and_demoting_watchers_cannot_delay_the_kill(plugin_root):
-    """The second review of PR #72 (M1): the killer's effective user was the plugin's, so a process of the plugin could
-    demote it (SCHED_IDLE, pinned to one CPU, nice 19) while hundreds of others spun on that CPU; with --cpus 1, 4 of 5
-    killers timed out and the kill of an uninstalled plugin took 54.8 s, or failed and was never tried again. Here a
-    backend's user runs 100 spinners on CPU 0 and 8 watchers demoting every process that appears, then the plugin is
-    uninstalled (``Host.retire``). The host stops and kills them itself, as root, which no process of the plugin may
-    signal or reschedule: every one ends within seconds, and no process of another user had its scheduling changed.
-    CI's plugin-host-root job runs this with --cpus 1, as the plugins service runs."""
     user = UID_BASE + 19
     spinners, watchers = 100, 8
 
@@ -352,7 +308,7 @@ def test_plugin_crash_root_spinners_and_demoting_watchers_cannot_delay_the_kill(
             stderr=subprocess.DEVNULL,
         )
         assert await asyncio.to_thread(attack.stdout.readline) == b"ready\n"
-        await asyncio.sleep(1.0)  # they spin, and watch
+        await asyncio.sleep(1.0)
         assert len(processes_of(user)) >= spinners + watchers
         started = time.monotonic()
         stopping = host.retire("faulty")
@@ -368,7 +324,7 @@ def test_plugin_crash_root_spinners_and_demoting_watchers_cannot_delay_the_kill(
 
     try:
         elapsed, seen, host = asyncio.run(run())
-    finally:  # what a failed run leaves
+    finally:
         for pid in processes_of(user):
             os.kill(pid, signals.SIGKILL)
     assert processes_of(user) == [], "a process of the plugin's user outlived its uninstall"
@@ -401,9 +357,6 @@ def _state_of(pid: int) -> str:
 
 
 def test_plugin_crash_root_a_process_whose_first_thread_exited_is_still_killed(plugin_root):
-    """A process of the plugin whose first thread exits while another of its threads runs reads as a zombie in
-    /proc/<pid>/status (State Z, Threads 2). processes_of left it out, so the kill said none was left while the thread
-    ran on. It now counts as alive while it has threads, and the host's sweep kills it."""
     if platform.machine() not in ("x86_64", "aarch64"):
         pytest.skip(f"no exit(2) number for {platform.machine()}")
     user = UID_BASE + 20
@@ -443,10 +396,6 @@ def _parent_of(pid: int) -> int | None:
 
 
 def test_plugin_crash_root_a_child_the_backend_cloned_onto_the_host_is_reaped(plugin_root):
-    """The third review of PR #72: a child a backend makes with clone(CLONE_PARENT) has the backend's parent, the host,
-    for its own, and the event loop waits only for what it started: once that child ended, it stayed a zombie of the
-    plugin's user until the host ended, holding a pid and one of the processes RLIMIT_NPROC gives that user. Stopping
-    the backend now reaps it."""
     if platform.machine() not in ("x86_64", "aarch64"):
         pytest.skip(f"no clone(2) number for {platform.machine()}")
     user = UID_BASE + 23
@@ -460,7 +409,7 @@ def test_plugin_crash_root_a_child_the_backend_cloned_onto_the_host_is_reaped(pl
             assert time.monotonic() < deadline, "the cloned child did not end"
             await asyncio.sleep(0.05)
         assert _parent_of(child) == os.getpid(), "the clone is not the host's child"
-        assert child not in processes_of(user)  # a zombie: no kill reaches it, only its parent's wait
+        assert child not in processes_of(user)
         await host.stop_all()
         return child
 
@@ -481,8 +430,6 @@ def test_plugin_isolation_root_limits_count_the_plugins_user(plugin_root):
     limits = asyncio.run(run())
     assert limits["nproc"] == NPROC and limits["core"] == 0
 
-
-# What another process of a plugin's user may plant in the environment pip fills (the review's second L2)
 
 PLANT = """
 import os, sys, time
@@ -506,8 +453,6 @@ time.sleep(seconds)
 
 
 def _planting(monkeypatch, victim: Path, signal: Path, seconds: float) -> None:
-    """pip's step of building an environment runs PLANT instead, under the backend's user as pip runs: what another
-    process of that user, the backend that replaces this one, could do to the environment while pip fills it."""
     real = environment._run
 
     def run(command, doing, where, cwd, owner=None):
@@ -520,7 +465,6 @@ def _planting(monkeypatch, victim: Path, signal: Path, seconds: float) -> None:
 
 
 def _victim_and_signal(root: Path) -> tuple[Path, Path]:
-    """A file root may write, which a planted link points to, and where PLANT says it has planted."""
     victim = root / "victim"
     victim.write_text("intact")
     victim.chmod(0o644)
@@ -549,11 +493,11 @@ def test_plugin_hostile_root_links_planted_in_the_environment_are_removed_never_
     assert not marker.is_symlink() and _mode(marker)[0] == 0
     assert not (where.env / "wide" / "link").exists() and not (where.env / "wide" / "link").is_symlink()
     assert _mode(where.env / "wide") == (0, 0, 0o755)
-    assert _mode(where.env / "wide" / "plain") == (0, 0, 0o644)  # no write but root's
-    assert not (where.env / "wide" / "setid").exists()  # pip writes no set-id file, and root may not chown one
+    assert _mode(where.env / "wide" / "plain") == (0, 0, 0o644)
+    assert not (where.env / "wide" / "setid").exists()
     assert _mode(where.env / "closed") == (0, 0, 0o755)
-    assert _mode(where.env / "closed" / "inner")[0] == 0  # the walk went on into what was mode 000
-    assert (where.env / "bin" / "python").is_symlink()  # the environment's own links stay, root's
+    assert _mode(where.env / "closed" / "inner")[0] == 0
+    assert (where.env / "bin" / "python").is_symlink()
     assert {os.lstat(path).st_uid for path in where.env.rglob("*")} == {0}
 
 

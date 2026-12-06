@@ -1,9 +1,3 @@
-"""The Curator's change the merge queue on GitLab merges (``evo_agents.hub.server.merge.service.turn.curator_merged``; plan
-gitlab-merge-queue, criterion a5): once the queue merges the merge request of a change its Judge passed, the change is
-merged too, with the merge's commits and a line in the proposal's ledger, as a merge on GitHub leaves it. The world is
-``tests.hub.test_curator_changes``'s; the gates and Judges of the queue are ``tests.hub.test_merge_gate``'s to drive.
-"""
-
 from __future__ import annotations
 
 from functools import partial
@@ -50,10 +44,10 @@ def test_merge_queue_merges_the_curators_merge_request_and_its_change_is_merged(
     world.client.portal.call(advance)
     q = tables.merge_queue
     (row,) = sql(world.db, select(q.c.state, q.c.fingerprint))
-    assert row[0] == "judging" and row[1]  # gates 0 to 3 passed: its Judges come next
+    assert row[0] == "judging" and row[1]
     passed = {"first": {"passed": True}, "fingerprint": row[1]}
     ready = {"state": "ready", "queued_at": func.now(), "judge_run_id": None, "judge_key": None, "verdict": passed}
-    sql(world.db, update(q).values(ready))  # its Judges passed it, as tests/hub/test_merge_gate.py drives them
+    sql(world.db, update(q).values(ready))
 
     assert world.client.portal.call(advance) == {"merged": 1}
     assert opened.state == "merged" and project.branches["main"] == HEAD

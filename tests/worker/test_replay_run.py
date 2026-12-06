@@ -1,13 +1,3 @@
-"""A replay run on the worker (``evo_agents.worker.runner.replay``), without Postgres: the daemon in this process with
-the fake runtime, the in-memory hub, and the checkouts alpha and beta of ``tests.worker.test_plan_runs``.
-
-The checks step 10 of the history-driven-curator plan names on the worker: each arm in a new repository at the task's
-base commit that holds nothing of the history after it, arm a with the harness files of the default branch and arm b
-with those of the change's branch (a skill whole under .claude/skills of the arm's directory), the step's verify run on
-each arm's work as code the worker does not trust (no worker variable, no credential), each arm's result posted with the
-run's own key, half the run's caps for each arm, nothing pushed; and a task whose commits are not on origin refused as
-unusable without an agent."""
-
 from __future__ import annotations
 
 import json
@@ -38,8 +28,6 @@ def commit(checkout, files: dict[str, str], message: str) -> str:
 
 
 def history(machine) -> dict:  # noqa: F811
-    """On alpha's main: the harness at v1 (the step's base), the step's commit, the harness at v2 and a later file;
-    then the change's branch with the harness at v3. Every commit names."""
     alpha = machine.checkouts["alpha"]
     found = {"seed": machine.seeds["alpha"]}
     harness = {"AGENTS.md": "rules v1\n", "skills/helper/SKILL.md": "skill v1\n", "skills/helper/notes.md": "notes\n"}
@@ -78,7 +66,6 @@ def curator(machine, commits: list[str], *, repo: str = "alpha", head: str | Non
 
 
 def probe(arm: str, machine) -> dict:  # noqa: F811
-    """An action that writes what the arm's agent sees to files of the test."""
     out = machine.tmp / f"seen-{arm}"
     return {
         "sh": (
@@ -121,25 +108,22 @@ def test_replay_run_runs_both_arms_from_the_base_commit_and_posts_each_with_its_
     assert a["harness_paths"] == b["harness_paths"] == ["AGENTS.md", "skills/helper/SKILL.md"]
     assert [item["exit_code"] for item in a["verify"]] != [0] and [item["exit_code"] for item in b["verify"]] == [0]
     assert a["duration_ms"] >= 0 and a["tool_errors"] == 0 and a["session_id"]
-    # each arm in a repository of its own at the base commit, with the harness of its side and no later history
     assert (seen(machine, "a", "agents"), seen(machine, "b", "agents")) == ("rules v2\n", "rules v3\n")
     assert (seen(machine, "a", "skill"), seen(machine, "b", "skill")) == ("skill v1\n", "skill v3\n")
     assert seen(machine, "a", "skill-files").split() == ["SKILL.md", "notes.md"]
     for arm in ("a", "b"):
         log = seen(machine, arm, "log").split()
-        assert log[1:] == [commits["base"], commits["seed"]], log  # the harness commit on top of the base, no more
+        assert log[1:] == [commits["base"], commits["seed"]], log
         assert commits["step"] not in log and commits["later"] not in log
         assert seen(machine, arm, "cwd").strip().endswith(f"/{arm}")
-    # the verify ran as code the worker does not trust: none of the worker's variables
     env = (machine.tmp / "verify-env.txt").read_text(encoding="utf-8")
     assert "EVO_RUN_ID" not in env and "EVO_WORKER_HOME" not in env
-    # half the run's caps for each arm's agent
     starts = [item for item in machine.starts() if item["run"] == run_id]
     assert [start["cwd"].rsplit("/", 1)[-1] for start in starts] == ["a", "b"]
     assert [start["budget"]["max_usd"] for start in starts] == [0.5, 0.5]
     assert starts[0]["budget"]["max_seconds"] == 600 and starts[1]["budget"]["max_seconds"] >= 600
     assert all("Write done.txt in alpha with the word done." in start["prompt"] for start in starts)
-    assert machine.origin_rev("alpha", f"refs/heads/{BRANCH}") == commits["head"]  # nothing pushed
+    assert machine.origin_rev("alpha", f"refs/heads/{BRANCH}") == commits["head"]
     assert machine.origin_rev("alpha", "refs/heads/main") == commits["later"]
     assert hub.judge_refused == []
 
@@ -168,7 +152,7 @@ def test_replay_run_of_a_change_in_another_repo_writes_its_files_in_a_folder_of_
     first, second = found["hub"].replays
     assert first["result"]["harness_paths"] == ["CLAUDE.md"] and second["result"]["harness_sha"] == beta_head
     assert (out / "claude").read_text(encoding="utf-8") == "beta v1\nbeta v2\n"
-    assert (out / "files").read_text(encoding="utf-8").split() == ["CLAUDE.md", "CLAUDE.md"]  # its files alone
+    assert (out / "files").read_text(encoding="utf-8").split() == ["CLAUDE.md", "CLAUDE.md"]
     assert "README.md" in (out / "a").read_text(encoding="utf-8")
 
 
@@ -205,7 +189,7 @@ def test_replay_runs_agent_command_of_a_plan_says_what_a_replay_run_does_instead
     (command,) = [item for item in machine.commands() if item["run"] == found["run"]]
     assert command["exit"] != 0
     assert "is a replay run, which does a step of the project's history again" in command["stderr"]
-    assert json.dumps(command)  # it ran in the arm's directory as the agent
+    assert json.dumps(command)
 
 
 def test_a_verify_path_into_a_developers_checkout_is_written_as_where_the_repo_is_here():
@@ -217,7 +201,7 @@ def test_a_verify_path_into_a_developers_checkout_is_written_as_where_the_repo_i
         "evo-agents": Path("/w/checkouts/evo-agents"),
         "evo-agents-harness": Path("/r/evals/0/evo-agents-harness"),
     }
-    command = (  # the verify of replay task 105 of project evo-agents, written on a developer's machine
+    command = (
         'test "$(git -C ~/github/evo-agents show origin/main:evo_agents/__init__.py)" = x && evo-agents worker status'
     )
     assert localized(command, places) == (
@@ -229,7 +213,6 @@ def test_a_verify_path_into_a_developers_checkout_is_written_as_where_the_repo_i
     assert (
         localized("cd /home/bob/github/evo-agents-harness/ && ls", places) == "cd /r/evals/0/evo-agents-harness/ && ls"
     )
-    # another name, a hidden folder, a path not under a home, and a place the shell would split are left as they are
     kept = "ls ~/github/evo-agents-x ~/.evo/evo-agents /srv/home/bob/github/evo-agents"
     assert localized(kept, places) == kept
     assert localized("ls ~/github/beta", {"beta": Path("/a b/beta")}) == "ls ~/github/beta"
@@ -243,7 +226,6 @@ def test_replay_run_runs_a_verify_written_for_a_developers_workspace_on_the_arm_
 
     async def body(hub, daemon):
         spec = curator(machine, [commits["step"]], head=commits["head"])
-        # as the step's verify was written where the step ran: the repos side by side under ~/github
         spec["replay"]["task"]["verify"] = [
             f'grep -q done ~/github/alpha/done.txt && test -n "$(git -C ~/github/beta rev-parse HEAD)" '
             f"&& pwd > {machine.tmp}/verify-cwd-$(basename $(dirname $PWD))"
@@ -254,8 +236,6 @@ def test_replay_run_runs_a_verify_written_for_a_developers_workspace_on_the_arm_
 
     with_daemon(machine, body)
     first, second = found["hub"].replays
-    # arm a wrote nothing and fails on its own work, arm b passes: ~/github/alpha is the arm's repository, and
-    # ~/github/beta the worker's checkout of beta, not a folder of the developer's machine
     assert (first["result"]["passed"], second["result"]["passed"]) == (False, True)
     assert (machine.tmp / "verify-cwd-b").read_text(encoding="utf-8").strip().endswith("/b/alpha")
     assert beta.is_dir()

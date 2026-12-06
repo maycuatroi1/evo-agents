@@ -1,19 +1,3 @@
-"""What the model reads from the MCP tools in a real Claude Code session.
-
-``claude -p`` calls plan_handoff of a hub served by ``hub serve`` on a local port, through ``evo-agents hub mcp``, and
-kg_context of ``evo-agents kg serve`` on a small graph. The tool result Claude Code puts before the model is, byte for
-byte, the text of ``evo-agents hub plan handoff`` and of ``evo-agents kg query``: Claude Code shows the model a
-result's structuredContent instead of its text when it has one, which is why the servers send the text alone. The
-PostToolUse hook of evo-kg runs on the same call and records the labels it read from the text block's _meta.
-
-The same session calls plan_show of a plan whose text runs past CAP_CHARS: the model gets its first part and a
-handle, kg_more gives it the rest as text, and the parts, joined, are what ``evo-agents hub plan show`` prints.
-
-It needs ``claude`` signed in on this machine and EVO_REAL_CLAUDE=1, and costs one short Haiku session; CI skips it.
-The session loads no settings, plugins or MCP servers of the machine (``--setting-sources project`` in an empty
-directory, ``--strict-mcp-config``).
-"""
-
 from __future__ import annotations
 
 import json
@@ -64,7 +48,6 @@ def put(url: str, path: str, body: dict, headers: dict) -> None:
 
 
 def big_plan() -> dict:
-    """A plan whose text runs past CAP_CHARS, in Vietnamese as the plans of the harnesses are."""
     what = " ".join(["Bước này đổi phần đọc của hub, ghi lại vì sao chọn cách đó và lệnh kiểm nó."] * 10)
     steps = [
         {"id": n, "title": f"Bước {n} của plan lớn", "repo": "evo-agents", "what": what, "verify": "pytest -q"}
@@ -74,8 +57,6 @@ def big_plan() -> dict:
 
 
 def joined(first: str, continued: list[tuple[dict, str]]) -> str:
-    """The whole text of a cut result: its first part without the note, then what each kg_more gave without its own.
-    The cut drops the newline it falls on (``kg serve``'s envelope)."""
     head, note = first.rsplit(TRUNCATED, 1)
     handle = note.rsplit("handle ", 1)[1].rstrip("]")
     assert continued and all(arguments == {"handle": handle} for arguments, _ in continued), continued
@@ -86,8 +67,6 @@ def joined(first: str, continued: list[tuple[dict, str]]) -> str:
 
 
 def shown_to_the_model(stream: str) -> dict[str, list[tuple[dict, str]]]:
-    """Per tool called in a stream-json transcript, in the order of the calls: their inputs and the text of their
-    results as the model got them."""
     calls, shown = {}, {}
     for line in stream.splitlines():
         event = json.loads(line)
@@ -99,7 +78,7 @@ def shown_to_the_model(stream: str) -> dict[str, list[tuple[dict, str]]]:
             elif block.get("type") == "tool_result":
                 name, arguments = calls[block["tool_use_id"]]
                 if not name.startswith("mcp__evo-"):
-                    continue  # ToolSearch, which loads the deferred MCP tools
+                    continue
                 content = block["content"]
                 if isinstance(content, list):
                     assert all(part["type"] == "text" for part in content), content
@@ -176,7 +155,7 @@ def test_claude_code_shows_the_model_the_text_the_cli_prints(hub_db, tmp_path, m
                 "mcp__evo-hub__plan_handoff,mcp__evo-kg__kg_context,mcp__evo-hub__plan_show,mcp__evo-hub__kg_more",
             ],  # fmt: skip
             cwd=session_dir,
-            env={**os.environ, "EVO_SPOOL_THRESHOLD": "off"},  # the hooks of evo-hub stay out anyway
+            env={**os.environ, "EVO_SPOOL_THRESHOLD": "off"},
             capture_output=True,
             text=True,
             timeout=600,

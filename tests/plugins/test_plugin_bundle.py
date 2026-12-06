@@ -1,7 +1,3 @@
-"""Plugin bundles: packing a directory gives the same bytes every time, keeps the execute bit and nothing else of a
-file's metadata, and leaves out what a checkout leaves behind; reading a bundle checks it whole, refusing whatever
-could land outside the plugin's directory or mislead, and what is too large."""
-
 from __future__ import annotations
 
 import gzip
@@ -39,7 +35,6 @@ def test_plugin_bundle_packs_one_directory_into_the_same_bytes_every_time(tmp_pa
     with tarfile.open(fileobj=io.BytesIO(packed.data), mode="r:gz") as tar:
         members = {member.name: member for member in tar.getmembers()}
     assert {(m.mtime, m.uid, m.gid, m.uname, m.gname) for m in members.values()} == {(0, 0, 0, "", "")}
-    # Executable by its mode on POSIX, by its #! line on Windows, which has no execute bit (bundle._read_file).
     assert members["backend/run.sh"].mode == 0o755
     assert members["web/index.html"].mode == 0o644
 
@@ -56,7 +51,7 @@ def test_plugin_bundle_packing_refuses_links_a_missing_manifest_and_a_wrong_one(
     linked = write_plugin(tmp_path / "linked")
     try:
         (linked / "web" / "link.html").symlink_to(linked / "web" / "index.html")
-    except OSError:  # Windows without the privilege to make links
+    except OSError:
         pytest.skip("this machine cannot make symbolic links")
     with pytest.raises(BundleError, match="is not a regular file"):
         pack(linked)
@@ -67,7 +62,6 @@ def entry(name: str, data: bytes = b"x", kind: bytes = tarfile.REGTYPE, linkname
 
 
 def tarball(*entries: tuple, with_manifest: bool = True, gzipped: bool = True) -> bytes:
-    """A tar of ``entries`` as they are, after an evo-plugin.json unless ``with_manifest`` is false."""
     buffer = io.BytesIO()
     items = ([entry(MANIFEST, json.dumps(manifest()).encode())] if with_manifest else []) + list(entries)
     with tarfile.open(fileobj=buffer, mode="w", format=tarfile.PAX_FORMAT) as tar:
@@ -82,8 +76,6 @@ def tarball(*entries: tuple, with_manifest: bool = True, gzipped: bool = True) -
     return gzip.compress(buffer.getvalue(), mtime=0) if gzipped else buffer.getvalue()
 
 
-# Each case's id is its problem: an id made of the bundle's bytes holds NUL characters and runs long, and pytest puts
-# the id in the variable PYTEST_CURRENT_TEST, which Windows refuses then.
 REFUSED = [
     (b"not a tarball", "not a gzip-compressed tar"),
     (tarball(entry("web/a.html"), gzipped=False), "not a gzip-compressed tar"),
@@ -120,7 +112,7 @@ def test_plugin_bundle_reading_is_bounded_in_bytes_and_in_entries(monkeypatch):
     with pytest.raises(BundleError, match="over 0 MiB together"):
         read_bundle(tarball(entry("big", b"x" * 8192)))
     monkeypatch.setattr(plugin_bundle, "TAR_OVERHEAD", 0)
-    with pytest.raises(BundleError, match="decompresses to over"):  # headers count too, not only the files
+    with pytest.raises(BundleError, match="decompresses to over"):
         read_bundle(tarball(*(entry(f"f{index}", b"") for index in range(20))))
 
 

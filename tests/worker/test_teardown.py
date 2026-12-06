@@ -1,6 +1,3 @@
-"""The end of a run on a full disk (``Run._wind_down``): every write of the spool, the log and the outputs raises
-OSError, and still the run's leases go back, its record says finished_at and its branches are let go."""
-
 import asyncio
 import errno
 import functools
@@ -27,7 +24,6 @@ async def full(*args, **kwargs):
 
 
 def stub_run(home: WorkerHome, done: list) -> SimpleNamespace:
-    """What ``Run._wind_down`` and ``Run.event`` use of a run, each write of it failing as on a full disk."""
 
     async def release(**kwargs):
         done.append("leases")
@@ -49,7 +45,7 @@ def stub_run(home: WorkerHome, done: list) -> SimpleNamespace:
         _background=set(),
         agent=SimpleNamespace(terminal=SimpleNamespace(close_web=full), close_browser=closed),
         outputs=SimpleNamespace(close=full),
-        _move_keys=full,  # moving the run's ssh keys out of ~/.ssh cannot write either
+        _move_keys=full,
         _stop_scope=stopped,
         end_pending=False,
         credentials=SimpleNamespace(release=release),
@@ -74,11 +70,11 @@ def test_disk_full_teardown_gives_the_leases_back_writes_finished_at_and_lets_th
     done: list = []
     run = stub_run(home, done)
     home.save_run(run.record)
-    monkeypatch.setattr(home_module, "write_atomic", full_disk)  # no room for a temporary file either
-    monkeypatch.setattr("builtins.open", full_disk)  # nor for the run's log
+    monkeypatch.setattr(home_module, "write_atomic", full_disk)
+    monkeypatch.setattr("builtins.open", full_disk)
 
     async def go():
-        run.note("the run ended")  # the spool and the log cannot take it: the event is lost, nothing raises
+        run.note("the run ended")
         await Run._wind_down(run, asyncio.create_task(asyncio.sleep(0)))
 
     asyncio.run(go())

@@ -1,6 +1,3 @@
-"""The entities step: off without a strategy that turns it on, local or sink-cleared models only, answers cut to the
-ontology, results cached, a ceiling per build."""
-
 import json
 import sys
 import tomllib
@@ -33,7 +30,6 @@ print(json.dumps({
 
 
 def calls(log: Path) -> int:
-    """The model's calls: a file each, since appends to one file from calls at once lost a line on Windows."""
     return sum(1 for _ in log.iterdir()) if log.exists() else 0
 
 
@@ -76,7 +72,6 @@ def setup(tmp_path, kg_env, *, sink=None, extra=None, enable=True, level="intern
 
 
 def entity_nodes(project):
-    """(id, kind, status, props as JSON) of the entity nodes of the project's latest build."""
     snap = built.snapshot_of(project)
     found = [n for n in snap.nodes if n["id"].startswith("entity:")] if snap is not None else []
     return [(n["id"], n["kind"], n["status"], json.dumps(n["props"])) for n in found]

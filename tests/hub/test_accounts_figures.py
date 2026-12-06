@@ -1,12 +1,3 @@
-"""What a member reads of their accounts at work (``evo_agents.hub.server.accounts.service.views``): the figures of GET
-/v1/accounts and GET /v1/accounts/{name}, the accounts of a run on GET .../runs/{id}/accounts, and
-``evo-agents hub account show``.
-
-The checks the claude-account-rotation plan names for its fourth step, on the hub's side: each account shows the last
-usage the CLI reported, its runs and their estimated cost over 24 hours and 7 days, and the runs holding it; a run's
-page reads the account it took by name, how, and each usage limit it hit with the account it moved to. Around them: a
-member reads their own alone, a hub admin too, and nothing carries a value."""
-
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -40,7 +31,6 @@ def by_name(found: list[dict]) -> dict[str, dict]:
 
 
 def cost(db, run_id: int, usd: float, days_ago: float = 0) -> None:
-    """Run ``run_id`` reports ``usd`` in its usage, and its leases were issued ``days_ago`` days ago."""
     sql(db, update(tables.runs).where(tables.runs.c.id == run_id).values(usage={"total_cost_usd": usd}))
     if days_ago:
         cl = tables.credential_leases
@@ -55,7 +45,6 @@ def run_accounts(client, headers, run_id: int):
 def test_each_account_shows_its_runs_cost_usage_and_the_runs_holding_it(client, hub, hub_db):
     values = three(client, hub["owner"])
     worker = worker_of(client, hub["owner"], "mac-mini", slots=3)
-    # three runs in a row take a, b and c; a's run ended 3 days ago, b's an hour ago, c's holds it now
     old = run_on(client, hub["owner"], worker, "evo-agents")
     assert account_of(client, worker, old) == "claude-a"
     assert report(client, worker, old, "failed", error="done").status_code == 200
@@ -81,7 +70,6 @@ def test_each_account_shows_its_runs_cost_usage_and_the_runs_holding_it(client, 
     assert c["last_usage"]["status"] == "allowed_warning" and c["last_usage"]["utilization"] == 0.85
     assert c["last_usage"]["windows"]["five_hour"]["utilization"] == 0.85 and c["last_usage_at"] is not None
 
-    # a run older than 7 days counts no more
     cost(hub_db, old, 1.5, days_ago=8)
     one = client.get("/v1/accounts/claude-a", headers=hub["owner"])
     assert one.status_code == 200 and one.headers["cache-control"] == "no-store"
@@ -132,7 +120,7 @@ def test_a_run_shows_its_account_and_each_failover_by_name_to_its_owner_alone(cl
     assert (taken["env_var"], taken["account"], taken["how"], taken["failovers"], taken["events"]) == (
         VAR,
         "claude-a",
-        "worker",  # the pool's accounts are on every node of the agent's pool
+        "worker",
         0,
         [],
     )
@@ -144,7 +132,6 @@ def test_a_run_shows_its_account_and_each_failover_by_name_to_its_owner_alone(cl
     assert (event["action"], event["account"], event["to"]) == ("failover", "claude-a", "claude-b")
     assert datetime.fromisoformat(event["cooldown_until"]) == RESET
 
-    # a cools down and c is paused: the next limit stops the run, and says so
     assert client.patch("/v1/accounts/claude-c", json={"paused": True}, headers=hub["owner"]).status_code == 200
     answer = answer_of(client, worker, run_id, lease_of(client, worker, run_id), resets_at=RESET.isoformat())
     assert answer["action"] == "stop"
@@ -156,7 +143,6 @@ def test_a_run_shows_its_account_and_each_failover_by_name_to_its_owner_alone(cl
     for value in values.values():
         assert value not in json.dumps(taken)
 
-    # the other member, a writer of the project, and a hub admin see the run, not its accounts
     for who in ("other", "admin"):
         refused = run_accounts(client, hub[who], run_id)
         assert refused.status_code in (403, 404)

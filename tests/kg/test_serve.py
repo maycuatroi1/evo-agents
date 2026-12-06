@@ -67,7 +67,6 @@ def built(tmp_path, home, **kw):
 
 
 def built_wider(tmp_path, home, **kw):
-    """The demo project plus a test that verifies search, a second search.py, and a step scheduling KB-02."""
     project = make_project(tmp_path, home, **kw)
     app = tmp_path / "demo-app"
     test = "from app.search import search\n\n\ndef test_search():\n    assert search('q')\n"
@@ -86,7 +85,6 @@ def built_wider(tmp_path, home, **kw):
 
 
 def built_kin(tmp_path, home):
-    """The demo project plus a class and its subclasses in another file, and a Swift file."""
     project = make_project(tmp_path, home)
     app = tmp_path / "demo-app"
     write(app / "app/shapes.py", "class Base:\n    def run(self):\n        return 1\n")
@@ -103,8 +101,6 @@ def built_kin(tmp_path, home):
 
 
 def add_edge(project, src, rel, dst, status, level=1):
-    """Put an edge straight into the latest build: statuses and labels no stage produces here. A session asked
-    before reads the graph it was given: ask a new one."""
     held = kept.HELD[project.root]
     row = (edge_id(src, rel, dst), src, rel, dst, "{}", status, 0.5, level, 0, "U", None)
     held.rows = replace(held.rows, edges=(*held.rows.edges, row))
@@ -134,7 +130,6 @@ def test_tools_answer(tmp_path, kg_env):
 
 
 def test_no_result_names_an_element_outside_the_visible_set(tmp_path, kg_env):
-    # The app repo is customer-level; the agent sink is cleared for internal only.
     project = built(tmp_path, kg_env, app_level="customer")
     hidden = {n["id"] for n in kept.nodes_of(project) if n["label"][0] > 1}
     assert "symbol:app:app/search.py::search" in hidden
@@ -156,7 +151,6 @@ def test_noninterference_between_projects(tmp_path, kg_env):
     world_b.mkdir()
     home_a, home_b = world_a / "home", world_b / "home"
 
-    # World A: project demo alone. World B: demo built next to another project in the same home.
     alone = built(world_a, home_a)
     other = make_project(world_b, home_b, name="other")
     together = make_project(world_b, home_b)
@@ -198,8 +192,6 @@ def test_mcp_protocol_and_truncation(tmp_path, kg_env, monkeypatch):
 
 
 def test_a_client_gets_the_text_alone_unless_it_asks_for_the_data(tmp_path, kg_env, monkeypatch):
-    # Claude Code 2.1.296 shows the model a result's structuredContent instead of its text when it has one: the model
-    # would read JSON 2.7 to 3.3 times longer than the text, which CAP_CHARS and the budgets bound.
     project = built(tmp_path, kg_env)
     session = hub_session(project, "agent")
 
@@ -214,12 +206,12 @@ def test_a_client_gets_the_text_alone_unless_it_asks_for_the_data(tmp_path, kg_e
     read = {"project": "demo", "label": data["label"], "results_read": labels_in(data)[1]}
     assert shown["content"][0]["_meta"] == {READ_META: read} and read["results_read"] > 0
     assert tool(2, "kg_node", {"id": "plan:demo"}, {serve.DATA_META: True}) == full
-    assert tool(3, "kg_node", {"id": "plan:demo"}, {serve.DATA_META: "yes"}) == shown  # only true asks
-    call = {"name": "kg_status", "arguments": {}}  # the hub's
+    assert tool(3, "kg_node", {"id": "plan:demo"}, {serve.DATA_META: "yes"}) == shown
+    call = {"name": "kg_status", "arguments": {}}
     status = handle(hub_session(project, "agent"), {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": call})
     status = status["result"]
     assert list(status) == ["content"]
-    assert status["content"][0]["_meta"][READ_META]["label"]["level"] == "internal"  # the sources it describes
+    assert status["content"][0]["_meta"][READ_META]["label"]["level"] == "internal"
     missing = tool(5, "kg_node", {"id": "nope"})
     assert missing == {"content": missing["content"], "isError": True}
 
@@ -227,13 +219,12 @@ def test_a_client_gets_the_text_alone_unless_it_asks_for_the_data(tmp_path, kg_e
     cut = tool(6, "kg_node", {"id": "plan:demo"})
     text = cut["content"][0]["text"]
     assert list(cut) == ["content"] and "[truncated:" in text and len(text) < 400
-    assert cut["content"][0]["_meta"] == {READ_META: read}  # counted before the cut
+    assert cut["content"][0]["_meta"] == {READ_META: read}
     more = tool(7, "kg_more", {"handle": text.rsplit("handle ", 1)[1].rstrip("]")})
     assert list(more) == ["content"] and "_meta" not in more["content"][0] and more["content"][0]["text"]
 
 
 def test_eval_mocks_carry_the_real_tool_list():
-    # The plugin evals answer from mocks; _tools.json gives the mocked tools their real descriptions and schemas.
     saved = Path(__file__).parents[2] / "plugins" / "evo-kg" / "evals" / "mocks" / "evo-kg" / "_tools.json"
     assert json.loads(saved.read_text(encoding="utf-8")) == {"tools": serve.TOOLS}
 
@@ -255,7 +246,7 @@ def test_impact_by_id_walks_back_to_dependents_and_groups_documents(tmp_path, kg
     assert got == {
         SEARCH: (1, "calls", "resolved"),
         SEARCH_PY: (1, "defines", "parsed"),
-        HANDLE: (2, "calls", "resolved"),  # server.py imports search from app.search and calls it
+        HANDLE: (2, "calls", "resolved"),
         SERVER_PY: (2, "imports", "parsed"),
         "app:file:tests/test_search.py": (2, "imports", "parsed"),
         TEST_SEARCH: (2, "verifies", "declared"),
@@ -265,7 +256,6 @@ def test_impact_by_id_walks_back_to_dependents_and_groups_documents(tmp_path, kg
     assert docs["plan:demo/step:2"] == [SERVER_PY]
     assert not set(docs) & set(got)
     text = result["content"][0]["text"]
-    # The text names nodes by their readable ids, and a symbol's name only once, in its id.
     assert "[app:app/search.py::search] Symbol (parsed) lines 5-6" in text
     assert "-calls-> [app:app/search.py::rank_results] (resolved)" in text
     assert "documents to re-check:" in text
@@ -280,11 +270,9 @@ def test_impact_by_paths_and_by_diff(tmp_path, kg_env):
     assert [s["id"] for s in by_path["structuredContent"]["seeds"]] == [SEARCH_PY]
     assert set(impacted(by_path)) == {SERVER_PY, "app:file:tests/test_search.py"}
 
-    # The changed line sits in rank_results: the file and that symbol are the seeds, search is not.
     more = "--- a/search.py\n+++ b/search.py\n@@ -1 +1 @@\n-x\n+y\n--- a/nowhere.py\n+++ b/nowhere.py\n"
     by_diff = session.call("kg_impact", {"diff": DIFF + more})["structuredContent"]
     assert [s["id"] for s in by_diff["seeds"]] == [SEARCH_PY, RANK]
-    # A bare path names no repo: two files end with it, so both come back instead of a guess.
     assert by_diff["ambiguous"] == [{"path": "search.py", "candidates": [SEARCH_PY, "app:file:lib/search.py"]}]
     assert by_diff["unmatched"] == ["nowhere.py"]
     assert SEARCH in {r["node"]["id"] for r in by_diff["impacted"]}
@@ -292,7 +280,6 @@ def test_impact_by_paths_and_by_diff(tmp_path, kg_env):
     in_search = "--- a/app/search.py\n+++ b/app/search.py\n@@ -6 +6 @@\n-    return rank_results([query])\n+    pass\n"
     seeds = session.call("kg_impact", {"diff": in_search})["structuredContent"]["seeds"]
     assert [s["id"] for s in seeds] == [SEARCH_PY, SEARCH]
-    # An import added at the top of a file falls in no symbol: the file alone is the seed.
     top = "--- a/app/server.py\n+++ b/app/server.py\n@@ -1,1 +1,2 @@\n from app.search import search\n+import os\n"
     seeds = session.call("kg_impact", {"diff": top})["structuredContent"]["seeds"]
     assert [s["id"] for s in seeds] == [SERVER_PY]
@@ -309,7 +296,6 @@ def test_impact_reads_changed_lines_from_a_diff():
 
 def test_impact_follows_no_proposed_edge(tmp_path, kg_env):
     project = built(tmp_path, kg_env)
-    # Server.handle calls search for real (resolved by the build); rank_results does not call it.
     add_edge(project, RANK, "calls", SEARCH, "proposed")
     add_edge(project, "symbol:app:app/server.py::Server", "calls", SEARCH, "introspected")
     add_edge(project, "harness:file:CLUSTER.md#demo", "mentions", SEARCH, "proposed")
@@ -324,7 +310,6 @@ def test_impact_follows_no_proposed_edge(tmp_path, kg_env):
 
 def test_impact_follows_no_extracted_edge(tmp_path, kg_env):
     project = built(tmp_path, kg_env)
-    # What the entities step states (kg.entities.links): an entity a model named, linked to the code its name names.
     add_edge(project, "entity:Concept:search", "refers_to", SEARCH, "extracted")
     add_edge(project, RANK, "calls", SEARCH, "extracted")
     got = impacted(hub_session(project, "agent").call("kg_impact", {"id": SEARCH, "depth": 2}))
@@ -336,7 +321,7 @@ def test_impact_and_path_do_not_expand_hubs(tmp_path, kg_env, monkeypatch):
     project = built(tmp_path, kg_env)
     session = hub_session(project, "agent")
     assert SERVER_PY in impacted(session.call("kg_impact", {"id": RANK}))
-    monkeypatch.setattr(serve_impact, "HUB_DEGREE", 5)  # app/search.py has six edges, its symbols fewer
+    monkeypatch.setattr(serve_impact, "HUB_DEGREE", 5)
     monkeypatch.setattr(serve_walk, "HUB_DEGREE", 5)
     result = session.call("kg_impact", {"id": RANK})
     hubs = [r["node"]["id"] for r in result["structuredContent"]["impacted"] if r["hub"]]
@@ -360,7 +345,6 @@ def test_impact_and_path_hide_what_the_sink_cannot_see(tmp_path, kg_env):
     assert "harness:file:knowledge.yaml" in impacted(wide.call("kg_impact", contracts))
     assert "harness:file:knowledge.yaml" not in impacted(agent.call("kg_impact", contracts))
 
-    # The only path between the two harness files runs through a customer-level file.
     ends = {"from": "harness:file:knowledge.yaml", "to": "harness:file:harness.yaml"}
     assert wide.call("kg_path", ends)["structuredContent"]["hops"] == 2
     blocked = agent.call("kg_path", ends)
@@ -372,7 +356,6 @@ def test_impact_and_path_hide_what_the_sink_cannot_see(tmp_path, kg_env):
 
 def test_path_takes_the_shortest_then_the_strongest(tmp_path, kg_env):
     project = built(tmp_path, kg_env)
-    # An equally short path through proposed edges, via a parent that sorts first.
     add_edge(project, "app:file:app/__init__.py", "mentions", RANK, "proposed")
     add_edge(project, SERVER_PY, "imports", "app:file:app/__init__.py", "proposed")
     session = hub_session(project, "agent")
@@ -435,8 +418,8 @@ def test_impact_follows_inherits_and_overrides_and_names_every_relation(tmp_path
     rows = {r["node"]["id"]: (r["rel"], r["rels"], r["to"]) for r in result["structuredContent"]["impacted"]}
     base_run = kin("shapes.py::Base.run")
     assert rows == {
-        kin("kids.py::Child.run"): ("calls", ["calls", "overrides"], base_run),  # super().run() in an override
-        kin("kids.py::Plain.go"): ("calls", ["calls"], base_run),  # self.run() in a subclass that keeps run
+        kin("kids.py::Child.run"): ("calls", ["calls", "overrides"], base_run),
+        kin("kids.py::Plain.go"): ("calls", ["calls"], base_run),
         kin("kids.py::Quiet.run"): ("overrides", ["overrides"], base_run),
     }
     text = result["content"][0]["text"]
@@ -462,28 +445,25 @@ def test_impact_notes_the_coverage_of_its_seeds_languages(tmp_path, kg_env):
     missing = CROSS_FILE_CALLS["python"].missing
     assert f"coverage of python seeds: calls across files yes, not: {missing}; inheritance yes; overrides yes" in text
     assert f"coverage of swift seeds: calls across files no ({CROSS_FILE_CALLS['swift'].note});" in text
-    # A seed that is no code gets no note; the field is there all the same, for clients that read it.
     plain = session.call("kg_impact", {"id": "usecase:KB-01"})
     assert plain["structuredContent"]["coverage"] == [] and "coverage of" not in plain["content"][0]["text"]
 
 
 def test_impact_reads_every_edge_into_a_seed_and_says_when_it_cuts(tmp_path, kg_env, monkeypatch):
     project = built(tmp_path, kg_env)
-    add_edge(project, "harness:file:knowledge.yaml", "depends_on", RANK, "parsed", level=2)  # hidden from agent
-    add_edge(project, SERVER_PY, "calls", RANK, "proposed")  # never followed, never counted
+    add_edge(project, "harness:file:knowledge.yaml", "depends_on", RANK, "parsed", level=2)
+    add_edge(project, SERVER_PY, "calls", RANK, "proposed")
     agent, wide = hub_session(project, "agent"), hub_session(project, "wide")
     whole = agent.call("kg_impact", {"id": RANK})
     assert whole["structuredContent"]["cut"] == [] and "cut:" not in whole["content"][0]["text"]
 
-    monkeypatch.setattr(serve_impact, "SEED_EDGES", 1)  # a page of one edge: every edge is still read
+    monkeypatch.setattr(serve_impact, "SEED_EDGES", 1)
     assert agent.call("kg_impact", {"id": RANK}) == whole
 
-    # RANK has a calls, a defines and a mentions edge the agent sink sees, and a fourth only the wide one does.
     monkeypatch.setattr(serve_impact, "IMPACT_SEED_EDGES", 1)
     cut = agent.call("kg_impact", {"id": RANK})
     data = cut["structuredContent"]
     assert data["cut"] == [{"seed": RANK, "read": 1, "total": 3}]
-    # Only the first edge by rel, calls from search, was read: search.py comes back through search, not RANK.
     assert impacted(cut) == {
         SEARCH: (1, "calls", "resolved"),
         HANDLE: (2, "calls", "resolved"),
@@ -495,7 +475,6 @@ def test_impact_reads_every_edge_into_a_seed_and_says_when_it_cuts(tmp_path, kg_
     )
     assert data["summary"].endswith("; 1 seed(s) cut")
     assert wide.call("kg_impact", {"id": RANK})["structuredContent"]["cut"][0]["total"] == 4
-    # The old fields keep their shape: a client that reads only these sees what it saw before.
     entry = whole["structuredContent"]["impacted"][0]
     assert {"hop", "node", "rel", "status", "to", "hub"} <= set(entry)
 
@@ -529,16 +508,12 @@ def test_docs_and_skill_print_the_coverage_tables():
         assert {names[name]: cells for name, *cells in rows} == {k: list(v) for k, v in expected.items()}, path
 
 
-# The text of the tools: readable ids, labels once, budgets and caps, the argument names agents guess
-
-
 def test_readable_ids_name_files_sections_and_symbols_and_map_back():
     assert readable(SEARCH) == "app:app/search.py::search"
     assert readable(SEARCH_PY) == "app:app/search.py"
     assert readable("app:file:docs/guide.md#setup") == "app:docs/guide.md#setup"
     for other in ("plan:demo/step:2", "repo:app", "seam:search-api", "usecase:KB-01", "dir:app:docs", "source:app"):
         assert readable(other) == other
-    # A source named like another kind's prefix keeps its stored ids, so a readable id never reads as a plan's.
     assert readable("plan:file:notes.md") == "plan:file:notes.md"
     assert readable("symbol:repo:a.py::f") == "symbol:repo:a.py::f"
     for node_id in (SEARCH, SEARCH_PY, "app:file:docs/guide.md#setup", "plan:demo/step:2"):
@@ -564,7 +539,6 @@ def test_every_tool_takes_readable_and_stored_ids_alike(tmp_path, kg_env):
         stored_result = session.call(name, by_stored)
         assert not stored_result.get("isError"), (name, stored_result)
         assert session.call(name, by_readable)["structuredContent"] == stored_result["structuredContent"], name
-    # A readable id copied from a result into kg_search finds that node first.
     found = session.call("kg_search", {"query": "app:app/search.py::search"})["structuredContent"]["results"]
     assert found[0]["id"] == SEARCH
 
@@ -576,19 +550,15 @@ def test_text_lines_carry_no_uri_and_print_a_shared_label_once(tmp_path, kg_env)
         result = session.call(name, args)
         text = result["content"][0]["text"]
         if name == "kg_node":
-            continue  # kg_node gives the URI, below
+            continue
         assert "uri=" not in text and "https://" not in text, name
-        # Every node of the demo is internal: the label is printed once, at the top, and on no node line; kg_search
-        # prints it in its header.
         top = text.splitlines()[0 if name == "kg_search" else 1]
         assert top.endswith("label internal,U" if name == "kg_search" else ": internal,U"), (name, text[:300])
         assert ", internal,U)" not in text, name
     card = session.call("kg_node", {"id": SEARCH_PY})["content"][0]["text"]
-    assert card.startswith("[app:app/search.py] File (parsed, internal,U)")  # one node: its line names its label
-    assert "github.com/acme/demo-app" in card  # kg_node still gives the URI, in its props and evidence
+    assert card.startswith("[app:app/search.py] File (parsed, internal,U)")
+    assert "github.com/acme/demo-app" in card
 
-    # The app is customer-level: through the wide sink a result mixes labels; the common one is printed once and a
-    # line names its node's own label only when it is another.
     wide = hub_session(built_wider(tmp_path / "mixed", kg_env, app_level="customer"), "wide")
     text = wide.call("kg_context", {"ids": ["usecase:KB-01"], "hops": 2})["content"][0]["text"]
     head, *lines = text.splitlines()
@@ -609,36 +579,31 @@ def test_a_chat_message_line_names_its_chat_and_thread_and_never_its_text(tmp_pa
         "label": (1, 0, "U", frozenset({"chat:5"})),
         "props": {"chat": 5, "thread": 40, "seq": 7, "author_kind": "person", "author": "alice", "run": None},
     }
-    # its id, its author and time (its name), its chat and its thread; its text is in no prop, and the others stay out
     assert NodeText(session).line(said) == (
         "[plugin.chats:message:41] ChatMessage '#7 alice 2026-10-19T08:00:00Z' (parsed, internal,U audience chat:5) "
         "chat=5 thread=40"
     )
-    # the brief line of kg_search: no kind its id spells, no chat its label names, the thread it does not start
     shared = "internal,U audience chat:5"
     assert NodeText(session).line(said, shared=shared, status="parsed") == (
         "[plugin.chats:message:41] '#7 alice 2026-10-19T08:00:00Z' thread=40"
     )
     root = {**said, "id": "plugin.chats:message:40", "name": "#40 bob 2026-10-19T07:00:00Z"}
     assert NodeText(session).line(root, shared=shared, status="parsed") == (
-        "[plugin.chats:message:40] 'bob 2026-10-19T07:00:00Z'"  # its number and its thread: its id says both
+        "[plugin.chats:message:40] 'bob 2026-10-19T07:00:00Z'"
     )
-    elsewhere = {**said, "label": (1, 0, "U", frozenset({"chat:6"}))}  # a chat its label names not: said
+    elsewhere = {**said, "label": (1, 0, "U", frozenset({"chat:6"}))}
     assert NodeText(session).line(elsewhere, shared=shared, status="parsed").endswith(" chat=5 thread=40")
-    # a node of any other kind that has such props prints them not: an item without an audience reads as before
     other = {**said, "id": "docs:doc:minutes", "kind": "Document", "name": "minutes", "label": (1, 0, "U")}
-    assert (
-        NodeText(session).line(other) == "[docs:doc:minutes] Document (parsed, internal,U)"
-    )  # the id ends with its name
+    assert NodeText(session).line(other) == "[docs:doc:minutes] Document (parsed, internal,U)"
 
 
 def test_search_follows_a_step_or_a_section_to_the_code_it_mentions(tmp_path, kg_env):
     session = hub_session(built(tmp_path, kg_env), "agent")
     result = session.call("kg_search", {"query": "Wire the server to search", "limit": 5})
     lines = result["content"][0]["text"].splitlines()
-    assert lines[1].startswith("[plan:demo/step:2] 'Server'")  # its words: the step first, its id spells its kind
-    assert lines[0] == "label internal,U"  # the label every result shares, once; "parsed", their status, goes unsaid
-    assert lines[2] == "  -> [app:app/server.py]"  # then the file its text names
+    assert lines[1].startswith("[plan:demo/step:2] 'Server'")
+    assert lines[0] == "label internal,U"
+    assert lines[2] == "  -> [app:app/server.py]"
     data = result["structuredContent"]
     assert [r["id"] for r in data["results"]][:2] == ["plan:demo/step:2", SERVER_PY]
     assert data["mentioned_by"] == {SERVER_PY: "plan:demo/step:2"}
@@ -646,7 +611,6 @@ def test_search_follows_a_step_or_a_section_to_the_code_it_mentions(tmp_path, kg
     assert {r["kind"] for r in only_steps["structuredContent"]["results"]} == {"PlanStep"}
     assert only_steps["structuredContent"]["mentioned_by"] == {}
 
-    # The app is customer-level and the agent sink clears internal: the step shows, the file it mentions does not.
     narrow = hub_session(built(tmp_path / "narrow", kg_env, app_level="customer"), "agent")
     hidden = narrow.call("kg_search", {"query": "Wire the server to search"})["structuredContent"]
     assert [r["id"] for r in hidden["results"]][:1] == ["plan:demo/step:2"]
@@ -654,8 +618,6 @@ def test_search_follows_a_step_or_a_section_to_the_code_it_mentions(tmp_path, kg
 
 
 def result_lines(text: list[str]) -> dict[str, str]:
-    """The line of each result of a kg_search text by its readable id, written whole: a node the hit above mentions
-    without its ``-> ``, a symbol or section under its file's line with the file's id before its ``::`` or ``#``."""
     out: dict[str, str] = {}
     file = ""
     for line in text:
@@ -674,24 +636,24 @@ def test_search_lines_say_once_what_every_result_shares_and_when_none_holds_the_
     session = hub_session(built(tmp_path, kg_env), "agent")
     result = session.call("kg_search", {"query": "Wire the server to search"})
     text = result["content"][0]["text"].splitlines()
-    assert text[0] == "label internal,U"  # shared once; the limit's count and the status parsed go unsaid
-    assert text[1] == "[plan:demo/step:2] 'Server' pending"  # its number and kind are in its id
-    assert "[app:app/server.py::Server]" in text  # its file is listed above it: after the first five, its id alone
+    assert text[0] == "label internal,U"
+    assert text[1] == "[plan:demo/step:2] 'Server' pending"
+    assert "[app:app/server.py::Server]" in text
     ranked = [readable(r["id"]) for r in result["structuredContent"]["results"]]
     assert ranked.index("app:app/server.py::Server") >= FULL_LINES
     server = next(n for n in result["structuredContent"]["results"] if n["id"].endswith("server.py::Server"))
-    shown = {**server, "label": (1, 0, "U")}  # no kind, status or label: its id spells the first, the others are shared
+    shown = {**server, "label": (1, 0, "U")}
     assert NodeText(session).line(shown, "internal,U", status="parsed") == "[app:app/server.py::Server] L4-6"
     lines = result_lines(text[1:])
-    assert sorted(lines) == sorted(ranked)  # one line a result, whichever block it is in
+    assert sorted(lines) == sorted(ranked)
     assert len(lines) == 10 and lines[ranked[0]] != f"[{ranked[0]}]"
-    assert all(re.fullmatch(r"\[[^\]]+\]", lines[ref]) for ref in ranked[FULL_LINES:])  # past the 5th: the id alone
+    assert all(re.fullmatch(r"\[[^\]]+\]", lines[ref]) for ref in ranked[FULL_LINES:])
     weak = session.call("kg_search", {"query": "server search zebra", "limit": 10})
     lines = weak["content"][0]["text"].splitlines()
-    assert lines[0] == "no shown result holds: zebra, label internal,U"  # the word, not a count of them
+    assert lines[0] == "no shown result holds: zebra, label internal,U"
     assert weak["structuredContent"]["uncovered"] == ["zebra"]
-    assert result["structuredContent"]["uncovered"] == []  # every word held: the text says nothing of it
-    assert len(weak["structuredContent"]["results"]) == 10  # none holds the query: still the limit asked
+    assert result["structuredContent"]["uncovered"] == []
+    assert len(weak["structuredContent"]["results"]) == 10
     listed = result_lines(lines[1:])
     ranked = [readable(r["id"]) for r in weak["structuredContent"]["results"]]
     assert len(listed) == 10 and all(re.fullmatch(r"\[[^\]]+\]", listed[ref]) for ref in ranked[FULL_LINES:])
@@ -708,7 +670,6 @@ def test_search_lines_say_once_what_every_result_shares_and_when_none_holds_the_
         "[plan:demo/step:3] 'Wire' (resolved, internal,U) done"
     )
     assert NodeText(session).line(step, "internal,U", status="resolved") == "[plan:demo/step:3] 'Wire' done"
-    # the query is the reader's own words: a step it names by its title goes without the title
     assert NodeText(session).line(step, "internal,U", status="resolved", asked=" wire ") == "[plan:demo/step:3] done"
     assert (
         NodeText(session).line(step, "internal,U")
@@ -726,10 +687,10 @@ def test_search_lines_say_once_what_every_result_shares_and_when_none_holds_the_
 
 def test_a_search_in_vietnamese_finds_the_code_its_english_terms_name(tmp_path, kg_env):
     session = hub_session(built(tmp_path, kg_env), "agent")
-    found = session.call("kg_search", {"query": "máy chủ"})["structuredContent"]  # "server", which no node says
+    found = session.call("kg_search", {"query": "máy chủ"})["structuredContent"]
     assert found["terms"] == ["server"] and SERVER_PY in [r["id"] for r in found["results"]][:5]
     only = session.call("kg_search", {"query": "máy chủ", "kinds": ["PlanStep"]})["structuredContent"]
-    assert {r["kind"] for r in only["results"]} <= {"PlanStep"}  # kinds asked: no code lane
+    assert {r["kind"] for r in only["results"]} <= {"PlanStep"}
 
 
 def test_the_first_results_name_as_many_files_as_they_can_and_a_step_its_title_names_leads_its_files():
@@ -738,15 +699,15 @@ def test_the_first_results_name_as_many_files_as_they_can_and_a_step_its_title_n
 
     ranked = [
         node("a::f", "a.py"),
-        node("a::g", "a.py"),  # of a file listed above: after the first five
-        node("plan:p/step:1", kind="PlanStep", name="Wire it"),  # no file: a place of its own
+        node("a::g", "a.py"),
+        node("plan:p/step:1", kind="PlanStep", name="Wire it"),
         node("b", "b.py", "File"),
         node("c", "c.py", "File"),
         node("d", "d.py", "File"),
         node("e", "e.py", "File"),
     ]
     assert [n["id"] for n in spread_files(ranked)] == ["a::f", "plan:p/step:1", "b", "c", "d", "a::g", "e"]
-    assert len(spread_files(ranked[:FULL_LINES])) == FULL_LINES  # nothing dropped
+    assert len(spread_files(ranked[:FULL_LINES])) == FULL_LINES
     assert names_step(ranked[2:], "wire  IT") and not names_step(ranked[2:], "wire it now") and not names_step([], "x")
 
 
@@ -756,7 +717,6 @@ def test_chat_messages_past_the_first_three_and_history_leave_the_first_five():
 
     chats = [node(f"c:message:{i}", "ChatMessage") for i in range(1, 6)]
     step = node("plan:p/step:1", "PlanStep")
-    # three chat messages lead at most: the fourth waits after the step, with the full lines taken
     assert [n["id"] for n in spread_files([*chats, step])] == [
         "c:message:1",
         "c:message:2",
@@ -769,7 +729,6 @@ def test_chat_messages_past_the_first_three_and_history_leave_the_first_five():
 
     sha, pr = node("app:commit:1a2b3c4d", "Commit"), node("app:pr:7", "PullRequest")
     hits = [sha, step, pr, chats[0]]
-    # commits and pull requests go after every other hit unless the query asks for history
     assert [n["id"] for n in history_last(hits, "wire the server")] == [
         "plan:p/step:1",
         "c:message:1",
@@ -778,7 +737,7 @@ def test_chat_messages_past_the_first_three_and_history_leave_the_first_five():
     ]
     for asked in ("which commit wired it", "the PR that merged it", "what did 1a2b3c4 change", "PRs of last week"):
         assert asks_history(asked) and history_last(hits, asked) == hits
-    for plain in ("wire the server", "the deadbeef handler", "version 1234567"):  # a sha has a letter and a digit
+    for plain in ("wire the server", "the deadbeef handler", "version 1234567"):
         assert not asks_history(plain)
 
 
@@ -792,15 +751,12 @@ def test_search_says_when_no_result_holds_every_word_and_counts_them_in_its_data
     lines = result["content"][0]["text"].splitlines()
     assert "no shown result holds: tuesday" in lines[0].split(", ")
     assert result["structuredContent"]["uncovered"] == ["tuesday"]
-    # a document's line names no kind its bare repo:path spells, and no count of words: the data has it
     quarry = next(line for line in lines if line.startswith("[app:docs/quarry.md]"))
     assert " Document" not in quarry and not any("words=" in line for line in lines)
-    # The hub quotes no passage under a result: its snapshot gives the word counts of a match, not its snippet.
     assert result["structuredContent"]["matched"]["app:file:docs/quarry.md"]["words"] == 2
-    # every word held: no note
     both = session.call("kg_search", {"query": "zephyr quarry"})["content"][0]["text"]
     assert "none holds" not in both and " words=" not in both
-    prefix = session.call("kg_search", {"query": "zephyr quar"})  # a prefix of a held word is held
+    prefix = session.call("kg_search", {"query": "zephyr quar"})
     assert prefix["structuredContent"]["uncovered"] == []
     assert "no shown result holds" not in prefix["content"][0]["text"]
     one = session.call("kg_search", {"query": "zephyr"})["content"][0]["text"].splitlines()
@@ -817,8 +773,8 @@ def test_context_keeps_nodes_and_edges_within_its_budget_and_counts_the_rest(tmp
         text, data = result["content"][0]["text"], result["structuredContent"]
         assert len(text.encode("utf-8")) / 3 <= budget, (budget, len(text.encode("utf-8")))
         shown = {e["src"] for e in data["edges"]} | {e["dst"] for e in data["edges"]}
-        assert shown <= {n["id"] for n in data["nodes"]}  # no edge to a node the text does not show
-        assert text.count("\n  [") == len(data["edges"])  # every edge it keeps is in the text
+        assert shown <= {n["id"] for n in data["nodes"]}
+        assert text.count("\n  [") == len(data["edges"])
     tight = session.call("kg_context", {"query": "search", "budget_tokens": 500, "hops": 3})
     left = tight["structuredContent"]["left_out"]
     assert left["nodes"] + left["edges"] > 0 or left["beyond"]
@@ -831,23 +787,20 @@ def test_impact_lists_the_first_dependents_of_each_hop_and_counts_the_rest(tmp_p
     session = hub_session(project, "agent")
     whole = session.call("kg_impact", {"id": RANK})["structuredContent"]
     assert whole["limit"] == IMPACT_LIMIT and whole["left_out"]["hops"] == {}
-    # Documents are listed a quarter as many: 5 of the 6 that mention what RANK reaches.
     assert (len(whole["documents"]), whole["left_out"]["documents"]) == (6, 1)
     capped = session.call("kg_impact", {"id": RANK, "limit": 1})
     text, data = capped["content"][0]["text"], capped["structuredContent"]
-    assert impacted(capped) == impacted({"structuredContent": whole})  # the data keeps every dependent
+    assert impacted(capped) == impacted({"structuredContent": whole})
     per_hop = {hop: sum(r["hop"] == hop for r in data["impacted"]) for hop in (1, 2)}
     assert per_hop == {1: 2, 2: 4}
     assert data["left_out"] == {"hops": {"1": 1, "2": 3}, "documents": len(data["documents"]) - 1}
     assert "hop 1: first 1 of 2\n" in text and "  ... 1 more at hop 1: raise limit" in text
     assert "hop 2: first 1 of 4\n" in text and "  ... 3 more at hop 2: raise limit" in text
-    # The strongest edge first: at hop 1 the file defines rank_results (parsed), search calls it (resolved).
     assert "hop 1: first 1 of 2\n  [app:app/search.py] File (parsed) -defines->" in text
     assert text.count(" -mentions-> ") == 1 and f"documents to re-check: first 1 of {len(data['documents'])}" in text
 
 
 def test_impact_of_store_py_on_a_real_sized_graph_stays_short(tmp_path, kg_env):
-    # Thirty files that import one module, each named in a plan step: two hops and a document group over the limit.
     project = make_project(tmp_path, kg_env)
     app = tmp_path / "demo-app"
     for i in range(30):
@@ -871,7 +824,6 @@ def test_tools_take_the_argument_names_agents_guess(tmp_path, kg_env):
         got, want = session.call(name, guessed), session.call(name, own)
         assert not want.get("isError") and got == want, (name, guessed, got)
 
-    # The names Codex sent kg_impact and kg_context between 2026-09-20 and 2026-10-17.
     for key in ("files", "targets", "changed"):
         same("kg_impact", {key: ["app:app/search.py"]}, {"paths": ["app:app/search.py"]})
     for key in ("target", "name"):
@@ -882,7 +834,6 @@ def test_tools_take_the_argument_names_agents_guess(tmp_path, kg_env):
     same("kg_path", {"source": RANK, "target": SERVER_PY}, {"from": RANK, "to": SERVER_PY})
     same("kg_node", {"node_id": SEARCH}, {"id": SEARCH})
     same("kg_search", {"q": "search", "kind": "Symbol"}, {"query": "search", "kinds": ["Symbol"]})
-    # A path given as an id, and an id given as a path.
     same("kg_impact", {"id": "app/search.py"}, {"paths": ["app/search.py"]})
     same("kg_impact", {"paths": [RANK]}, {"id": RANK})
 
@@ -892,7 +843,7 @@ def test_tools_take_the_argument_names_agents_guess(tmp_path, kg_env):
         "error: kg_impact has no argument 'budget_tokens'; it takes branch, deprecated, depth, diff, graph, id, ids, limit, paths"
     )
     assert "Session." not in session.call("kg_search", {"query": "x", "unknown": 1})["content"][0]["text"]
-    assert session.call("kg_impact", {"id": RANK, "limit": "many"})["isError"]  # a bad value is an error, not a crash
+    assert session.call("kg_impact", {"id": RANK, "limit": "many"})["isError"]
 
 
 def test_instructions_descriptions_and_skill_name_only_statuses_the_graph_has():
@@ -917,13 +868,12 @@ def test_results_print_the_lines_of_a_section_and_a_symbol(tmp_path, kg_env):
     found = session.call("kg_search", {"query": "zanzibarquokka", "limit": 3})
     lines = found["content"][0]["text"].splitlines()
     hit = next(line for line in lines if line.startswith("[app:docs/long.md#long]"))
-    # The hub names a long section's own lines, not the passage that holds the word: its snapshot keeps no passages.
     assert hit.endswith(" L1-5"), hit
 
     guide = session.call("kg_search", {"query": "rank_results internally"})["content"][0]["text"]
-    assert "[app:docs/guide.md#details] L9-12" in guide  # a short one: its own lines; its id names it
+    assert "[app:docs/guide.md#details] L9-12" in guide
     symbol = session.call("kg_search", {"query": "rank_results"})["content"][0]["text"]
-    assert "[app:app/search.py::rank_results] L1-2" in symbol  # first and last line
+    assert "[app:app/search.py::rank_results] L1-2" in symbol
     node = session.call("kg_node", {"id": "app:file:docs/guide.md#details"})["content"][0]["text"]
     assert "lines 9-12" in node.splitlines()[0]
     context = session.call("kg_context", {"query": "rank_results", "budget_tokens": 4000})["content"][0]["text"]
@@ -931,8 +881,6 @@ def test_results_print_the_lines_of_a_section_and_a_symbol(tmp_path, kg_env):
 
 
 class Always(random.Random):
-    """A draw that always explores, and picks the first candidate and the last rank."""
-
     def random(self):
         return 0.0
 
@@ -959,7 +907,7 @@ def test_a_search_explores_only_with_an_explorer_and_says_where_and_with_what_ch
     result = exploring.call("kg_search", query)
     text = result["content"][0]["text"]
     ids = [r["id"] for r in result["structuredContent"]["results"]]
-    assert len(ids) == 5 and ids[:4] == shown[:4] and ids[4] in past  # rank 5: a hit from past the results
+    assert len(ids) == 5 and ids[:4] == shown[:4] and ids[4] in past
     rank, chance, ref = explore.marked(text)
     assert (rank, ref) == (5, readable(ids[4]))
     assert 0 < chance <= 0.05 / 2
@@ -972,18 +920,17 @@ def test_a_search_explores_only_with_an_explorer_and_says_where_and_with_what_ch
 
 def test_an_explorer_draws_at_its_rate_and_needs_results_to_put_a_candidate_after():
     pick = Explorer(rate=1.0, rng=random.Random(3)).pick
-    assert pick([1, 2], ["c"]) is None  # fewer than three results: no rank 4 to go to
+    assert pick([1, 2], ["c"]) is None
     index, rank, chance = pick([1, 2, 3], ["c", "d"])
     assert rank == 4 and index in (0, 1) and chance == pytest.approx(1.0 / 1 / 2)
     assert pick([1, 2, 3, 4, 5], []) is None
-    assert Explorer(rng=Always()).pick([1, 2, 3, 4, 5], ["c"]) is None  # tests run at RATE 0 (tests/conftest.py)
-    drawn = Explorer(rate=0.05, rng=random.Random(1))  # the hub's RATE
+    assert Explorer(rng=Always()).pick([1, 2, 3, 4, 5], ["c"]) is None
+    drawn = Explorer(rate=0.05, rng=random.Random(1))
     explored = sum(drawn.pick([1, 2, 3, 4, 5], ["c"]) is not None for _ in range(4000))
-    assert 120 < explored < 280  # about one search in twenty
+    assert 120 < explored < 280
 
 
 def built_with_code_text(tmp_path, home):
-    """The demo project plus a setting read in a view, a template and a stylesheet naming a selector and a class."""
     project = make_project(tmp_path, home)
     app = tmp_path / "demo-app"
     write(app / "app/settings.py", "LUMEN_CARDS_ENABLED = True\n")
@@ -1004,26 +951,23 @@ def test_search_finds_where_a_name_is_written_in_code_templates_and_stylesheets(
     flag = session.call("kg_search", {"query": "LUMEN_CARDS_ENABLED"})
     data = flag["structuredContent"]
     ids = [r["id"] for r in data["results"]]
-    assert "app:file:app/views.py" in ids  # where it is read: no edge of the graph says so
+    assert "app:file:app/views.py" in ids
     assert data["code"]["app:file:app/views.py"] == [5]
     assert "[app:app/views.py] L5" in flag["content"][0]["text"].splitlines()
 
     selector = session.call("kg_search", {"query": "app-course-card"})["structuredContent"]
-    assert selector["code"].get("app:file:app/templates/card.html") == [2]  # one word: the dashes are inside it
+    assert selector["code"].get("app:file:app/templates/card.html") == [2]
     css = session.call("kg_search", {"query": "course-card"})["structuredContent"]
     assert css["code"].get("app:file:app/styles/card.scss") == [1]
-    assert css["code"].get("app:file:app/templates/card.html") == [1]  # app-course-card is another word
+    assert css["code"].get("app:file:app/templates/card.html") == [1]
 
-    # A question in prose looks up only the words written like identifiers.
     prose = session.call("kg_search", {"query": "Wire the server to search"})["structuredContent"]
     assert prose["code"] == {}
     asked = session.call("kg_search", {"query": "where do the views read LUMEN_CARDS_ENABLED"})["structuredContent"]
     assert "app:file:app/views.py" in asked["code"]
 
-    # Template text is not in the index of prose: a document still answers a question in prose first.
     assert not any("app-course-card" in (row[4] or "") for _, row in kept.rows_of(project).keyed)
     store = session.graph_store
-    # A word more files hold than are read per word names a kind of file, not one: it is left out.
     assert {nid for nid, _ in store.code_files(["course-card"], limit=2)} == {
         "app:file:app/templates/card.html",
         "app:file:app/styles/card.scss",
@@ -1034,7 +978,7 @@ def test_search_finds_where_a_name_is_written_in_code_templates_and_stylesheets(
 def test_search_keeps_to_the_repo_it_is_given(tmp_path, kg_env):
     session = hub_session(built(tmp_path, kg_env), "agent")
     wide = session.call("kg_search", {"query": "search"})["structuredContent"]["results"]
-    assert any(readable(r["id"]).partition(":")[0] != "app" for r in wide)  # steps, seams and the harness too
+    assert any(readable(r["id"]).partition(":")[0] != "app" for r in wide)
     for repo in ("app", "APP"):
         only = session.call("kg_search", {"query": "search", "repo": repo})["structuredContent"]["results"]
         assert only and all(in_repo(r, "app") for r in only)
@@ -1052,16 +996,13 @@ def test_code_words_read_a_short_query_whole_and_a_long_one_for_identifiers():
     assert code_words("where is getCourseCard called in the lumen app") == ["getCourseCard"]
     assert code_words("ab 12 the") == []
     text = "x = 1\nLUMEN_FLAG = 2\nprint(LUMEN_FLAG_OLD)\n  lumen_flag()\n"
-    assert lines_holding(text, ["LUMEN_FLAG"]) == [2, 4]  # whole words only, case aside
-    # an ASCII text is searched whole; its lines are counted where str.splitlines cuts them, as a text of another
-    # script is read line by line
+    assert lines_holding(text, ["LUMEN_FLAG"]) == [2, 4]
     breaks = "a\r\nlumen_flag\rb\x0cc lumen-flag\x1e\n\nLumen_Flag x\vlumen_flag lumen_flag\n"
     assert lines_holding(breaks, ["lumen_flag"], 5) == [2, 7, 8]
     assert lines_holding(breaks + "đ", ["lumen_flag"], 5) == [2, 7, 8]
-    # a text of another script is read whole too, bare (accents and đ folded) as each of its lines reads
     vi = "Bản ghi\u2028x Lumen\u0301-cảng\x85\u0301ghi đa\r\nÐa BAN$ ban\nkiểm-toán"
     assert lines_holding(vi, ["ban", "ghi"], 5) == [1, 3, 4] and lines_holding(vi, ["ban", "ghi"], 2) == [1, 3]
-    assert lines_holding(vi, ["da", "toan", "lumen"], 5) == [3]  # Ð is no đ; "-" joins a word
+    assert lines_holding(vi, ["da", "toan", "lumen"], 5) == [3]
     assert lines_holding(vi, ["kiểm"], 1) == [] and lines_holding(vi, ["ghi\nx"], 5) == []
 
 

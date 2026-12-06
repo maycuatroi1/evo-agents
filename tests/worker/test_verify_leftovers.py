@@ -1,7 +1,3 @@
-"""A verify command that starts a server in the background (``cmd &``) leaves nothing running once it exited: what it
-left is killed, so no port stays taken and the output ends, both for the verify of ``evo-agents worker step``
-(``step.verify.verify``) and for the one the daemon runs again at the end of a run (``runner.verify.shell``)."""
-
 import asyncio
 import os
 import time
@@ -19,7 +15,7 @@ def alive(pid: int) -> bool:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    with open(f"/proc/{pid}/stat", encoding="utf-8") as handle:  # reaped by init, or a zombie of nobody's
+    with open(f"/proc/{pid}/stat", encoding="utf-8") as handle:
         return handle.read().rsplit(")", 1)[1].split()[0] != "Z"
 
 

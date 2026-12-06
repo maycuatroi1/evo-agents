@@ -1,5 +1,3 @@
-"""``evo-agents worker browser login NAME`` (plan agent-browser, step 9): a window on this screen, no run."""
-
 import argparse
 import sys
 import types
@@ -29,7 +27,6 @@ def args(**changes) -> argparse.Namespace:
 
 
 def here(**changes) -> types.SimpleNamespace:
-    """The context of a login on this machine; it refuses before it reads the worker's home."""
     return types.SimpleNamespace(args=args(**changes), home=None)
 
 

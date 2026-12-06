@@ -1,15 +1,3 @@
-"""Named graphs of a project (``docs/kg.md``, Named graphs): ``evo_agents.kg.graph.scope``, ``evo_agents.hub.
-kg_named_graphs``, the routes of ``evo_agents.hub.server.kg.routes.graphs`` and ``evo-agents hub kg graph``.
-
-Checked here, on the fixture of ``tests.hub.kg_fixture`` (two sources: docs and deals) built in memory and read through the hub's engine: a kg
-tool call without ``graph`` answers exactly as one with ``graph="default"``; with a named graph, kg_search,
-kg_context, kg_node, kg_path and kg_impact return only the nodes and edges of its sources, and the labels the sink
-clears still filter; an unknown name is an error naming ``evo-agents hub kg graph list``; the tool schemas gain
-``graph`` and nothing else; the cross-project read and ``worker agent read --graph`` pass it on; the CLI calls the
-routes. With a test database (``EVO_HUB_TEST_DSN``): the routes create, list, update and delete named graphs for a
-writer and refuse a reader, a name taken and ``default``; the hub's tool route and the web search narrow by them.
-"""
-
 from __future__ import annotations
 
 import json
@@ -67,9 +55,6 @@ def ids(result: dict) -> set[str]:
 
 def text(result: dict) -> str:
     return json.dumps(result.get("structuredContent", {}), ensure_ascii=False)
-
-
-# The kg tools
 
 
 @pytest.mark.parametrize(
@@ -151,9 +136,6 @@ def test_the_tool_schemas_gain_graph_on_the_five_tools_only():
         assert "graph" not in by_name[name]["inputSchema"].get("properties", {}), name
 
 
-# Names and sources
-
-
 @pytest.mark.parametrize("name", ["deals", "lumen-ops", "a.b_c-1", "0" * 63])
 def test_a_graph_name(name):
     assert kg_named_graphs.check_name(name) == name
@@ -172,9 +154,6 @@ def test_sources_lose_repeats_and_refuse_what_cannot_be_a_source():
             kg_named_graphs.check_sources(bad)
     with pytest.raises(kg_named_graphs.GraphError):
         kg_named_graphs.check_sources([f"s{i}" for i in range(kg_named_graphs.MAX_SOURCES + 1)])
-
-
-# The cross-project read
 
 
 def test_the_cross_project_read_passes_graph_on_to_the_kg_tool():
@@ -197,9 +176,6 @@ def test_agent_read_graph_goes_in_the_body_of_a_kg_read_only():
     memory = SimpleNamespace(project="lumen-ops", tool="memory-search", limit=5, text="x", ids=None, graph="deals")
     with pytest.raises(WorkerStateError):
         read_body(memory)
-
-
-# The CLI
 
 
 class FakeHub:
@@ -253,8 +229,6 @@ def test_an_update_that_changes_nothing_is_refused_before_the_hub(fake_hub, caps
     assert run_cli("update", "deals-only", "--project", "northwind") == 2
     assert fake_hub.calls == [] and "say what changes" in capsys.readouterr().err
 
-
-# The hub (needs a test database)
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 PROJECT = "kggraphs"

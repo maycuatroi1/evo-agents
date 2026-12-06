@@ -1,7 +1,3 @@
-"""What an agent of an agent system knows of it (``evo_agents.hub.system.context``): the System section of its prompt,
-the brief of an ask, the refusal off its interacts edges, the budget of a trace, the metrics of a trace, and the prompt
-budget that holds them all (criterion a4 of plan multi-agent-systems)."""
-
 from __future__ import annotations
 
 import pytest
@@ -79,9 +75,7 @@ def test_the_helpers_read_edges_graphs_orchestrator_and_design():
 
 
 def test_the_system_section_keeps_to_its_byte_budget():
-    many = [
-        {"id": f"a{i}", "kind": "agent", "profile": f"lumen-agent-{i}"} for i in range(40)
-    ]  # every edge with the longest description a spec takes
+    many = [{"id": f"a{i}", "kind": "agent", "profile": f"lumen-agent-{i}"} for i in range(40)]
     spec = {
         **SPEC,
         "purpose": "p" * 2000,

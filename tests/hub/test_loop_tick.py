@@ -1,28 +1,3 @@
-"""The tick of a project's Loop (``evo_agents.hub.server.loop``: ``tick``, ``view``, ``state``; ``evo_agents.hub.
-loop_jobs``), as criteria a4 and a11 of plan loop-engine name them, on the hub with Postgres.
-
-The Loop is off by default and comes on with a revision of the autonomy policy, its cursor at the project's newest
-event: nothing from before is read again. Each event of a project whose Loop is on queues a tick, one waiting at a time
-per project, and every 5 minutes each such project gets one. A tick reads the events past its cursor, the clock and the
-work items not finished, and writes work items with their ancestors, a key that makes each once, and a ledger; with no
-hand-out it hands out no run, it calls no model, and with nothing new it writes no work item. The chain here: goal G-1
-with a metric drives the canvas of Northwind Pantry, whose claim CL-1 links use case UC ORD-1 of the made-up SRS
-document demo-shop; a baseline moves CL-1 to testing, someone-else approves version 1 of demo-shop, the plugin srs makes
-its frame tasks, and the Loop's build waits on the frame task of UC ORD-1 until it is ready, then in the queue for want
-of a node of the default agent's pool (``tests.hub.test_loop_admission`` has the rest of admission). Reading the same
-events again, and an event told twice, make nothing more. A claim invalidated, a goal closed and the Loop turned off
-cancel what is left. A project with the Loop off is as before the plan: no state, no tick, no work item.
-
-The engine is rules/2 (plan problem-oriented-hub, criterion a6): once G-1 answers problem P-1, each work item carries
-P-1; in a project whose solutions skip use cases (``loop.use_cases`` never) CL-1 makes a build straight from the
-claim, a claim of the Problem cell a discover, and a claim of another cell no core work item; the routes name the
-problem of each work item and of a chain. rules/2 goes on from the cursor rules/1 left and makes no work item again.
-
-A deliver whose plan run merged the pull request of its branch on GitHub itself, or one for each of its steps, goes to
-done with no person: the tick reads the pull requests with the workers' App and marks the repo merged in the plan as the
-run's dispatcher; a repo on GitLab a person merges is read the same way with the project's forge secret.
-"""
-
 from __future__ import annotations
 
 import dataclasses
@@ -75,7 +50,7 @@ from tests.hub.test_runs import PROJECT
 from tests.hub.test_strategist_agent import BASE, CANVAS, CARD, SLUG, edit
 from tests.hub.test_value_check import NUMBER_KEY, add_key
 
-app_key = credentials_api.app_key  # a fixture
+app_key = credentials_api.app_key
 CORE = {
     name: EntryPoint(name, f"evo_agents.core_plugins.{name}:MANIFEST", ENTRY_POINT_GROUP)
     for name in ("canvas", "srs", "tasks")
@@ -100,7 +75,6 @@ SHORTAGE = {
 
 @pytest.fixture
 def loop_core(monkeypatch):
-    """The entry points of the core plugins with canvas's, srs's and tasks's, as the package installed declares them."""
     points = [point for point in core.entry_points(group=ENTRY_POINT_GROUP) if point.name not in CORE]
     points += list(CORE.values())
     monkeypatch.setattr(core, "entry_points", lambda *, group: list(points) if group == ENTRY_POINT_GROUP else [])
@@ -118,16 +92,12 @@ def client(hub_db, tmp_path, github, app_key, s3, loop_core):  # noqa: F811
 
 @pytest.fixture
 def hub(client, members) -> dict:  # noqa: F811
-    """``members`` with plugins canvas, srs and tasks on, chi's draft of demo-shop, chi's canvas of Northwind Pantry
-    with claim CL-1 of the Solution cell linking use case UC ORD-1, a key of kind number, and goal G-1 of owner, whose
-    metric is not met, driving the canvas. The project keeps an SRS document, so its solutions go through use cases
-    (``loop.use_cases`` auto)."""
     for plugin, permissions in (("canvas", ()), ("srs", ()), ("tasks", ["plans:read"])):
         enable(client, members["owner"], plugin, permissions)
     made = client.post(f"{BASE}/canvases", json={"slug": SLUG, "name": "Northwind Pantry"}, headers=members["chi"])
     assert made.status_code == 201, made.text
     edit(client, members["chi"], {"cell": "solution", "text": "A reorder list built from the shop's last orders"})
-    imported(client, members["chi"])  # demo-shop's version 1, a draft, holds UC ORD-1
+    imported(client, members["chi"])
     edit(client, members["chi"], {"claim": "CL-1", "base_rev": 1, "use_cases": ["UC ORD-1"]})
     add_key(client, members, NUMBER_KEY, "number")
     goal = {"statement": "Corner shops reorder every week", "metric": METRIC, "canvas": SLUG}
@@ -147,8 +117,6 @@ def policy(client, hub, loop: dict) -> dict:
 
 
 def harness_listed(client, hub) -> None:
-    """Register the project again with its harness among its repos, with an origin (``test_plans.registration``
-    gives the harness's path alone): the Loop hands out an author run only then."""
     body = {
         **credentials_api.registration({**credentials_api.DISPATCHED, HARNESS: HARNESS_ORIGIN}),
         "sinks": OPEN_SINKS,
@@ -158,8 +126,6 @@ def harness_listed(client, hub) -> None:
 
 
 def ticked(client, db) -> dict:
-    """One tick of the project's Loop as the worker runs hub.loop_tick for it, with no hand-out: the runs are
-    ``tests.hub.test_loop_dispatch``'s."""
     return client.portal.call(partial(tick, client.app.state.engine, project_id(db), dispatch=None))
 
 
@@ -187,7 +153,6 @@ def ledger(db) -> list[tuple]:
 
 
 def counts(db) -> tuple[int, int, int]:
-    """(work items, rows of their ledger, runs): what a tick may write."""
     return tuple(
         sql(db, select(func.count()).select_from(name))[0][0]
         for name in (tables.loop_items, tables.loop_item_events, tables.runs)
@@ -205,7 +170,6 @@ def newest_event(db) -> int:
 
 
 def push_baseline(client, hub, ref: str) -> None:
-    """chi opens a baseline of claim ``ref`` at once and someone-else accepts it: it is approved."""
     opened = client.post(BASELINES, json={"claim": ref}, headers=hub["chi"])
     assert opened.status_code == 201, opened.text
     number = opened.json()["number"]
@@ -218,7 +182,7 @@ def push_baseline(client, hub, ref: str) -> None:
 def test_loop_tick_a_project_with_the_loop_off_has_no_state_no_tick_and_no_work_item(client, hub, hub_db):
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "status": "testing", "test_card": CARD})
     push_baseline(client, hub, "CL-1")
-    policy(client, hub, {})  # a policy with no loop section: the Loop stays off
+    policy(client, hub, {})
     policy(client, hub, {"enabled": False, "timezone": "Asia/Ho_Chi_Minh"})
     assert state(hub_db) is None and waiting_ticks(hub_db) == []
     assert ticked(client, hub_db) == {"off": 1}
@@ -234,15 +198,13 @@ def test_loop_tick_comes_on_with_the_policy_reads_from_the_newest_event_and_queu
     written = policy(client, hub, {"enabled": True})
     assert written["effective"]["loop"]["enabled"] is True and written["effective"]["loop"]["stable_hours"] == 0
     pid = project_id(hub_db)
-    assert state(hub_db) == (True, newest, "armed", False)  # no backfill: the cursor at the newest event
+    assert state(hub_db) == (True, newest, "armed", False)
     assert waiting_ticks(hub_db) == [({"project_id": pid}, f"loop:{pid}")]
-    # each event of the project queues a tick; while one waits, the next joins it
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "status": "testing", "test_card": CARD})
     edit(client, hub["chi"], {"cell": "solution", "text": "A reorder button"})
     report = client.portal.call(partial(loop_jobs.queue_ticks, client.app.state.engine, client.app.state.jobs._manager))
-    assert report == {"projects": 1, "queued": 0}  # one waits already
+    assert report == {"projects": 1, "queued": 0}
     assert waiting_ticks(hub_db) == [({"project_id": pid}, f"loop:{pid}")]
-    # the worker's jobs: the periodic one every 5 minutes, the tick the server hands down
     periodic = {p.task.name: p for p in queue.periodic_registry.periodic_tasks.values()}
     assert periodic[jobs.LOOP_TICKS].cron == "*/5 * * * *"
     assert queue.tasks[jobs.LOOP_TICKS].queueing_lock == jobs.LOOP_TICKS
@@ -252,7 +214,6 @@ def test_loop_tick_comes_on_with_the_policy_reads_from_the_newest_event_and_queu
     handed = SimpleNamespace(additional_context={"hub": SimpleNamespace(engine=engine, loop_tick=tick)})
     found = client.portal.call(partial(queue.tasks[jobs.LOOP_TICK].func, handed, project_id=pid))
     assert found["events"] == 2 and state(hub_db)[1] == newest_event(hub_db) and state(hub_db)[3] is True
-    # off: no tick reads anything any more
     policy(client, hub, {"enabled": False})
     assert state(hub_db)[0] is False and ticked(client, hub_db) == {"off": 1}
 
@@ -260,17 +221,14 @@ def test_loop_tick_comes_on_with_the_policy_reads_from_the_newest_event_and_queu
 def test_loop_tick_runs_a_goal_to_the_builds_of_its_claim_once_however_often_it_reads_the_chain(client, hub, hub_db):
     policy(client, hub, {"enabled": True})
     pid, start = project_id(hub_db), state(hub_db)[1]
-    # row 1: the goal's revision makes a brainstorm, at once and once
     assert ticked(client, hub_db)["changed"] == 1
     assert items(hub_db) == [("brainstorm:G-1:r1", "brainstorm", "queued", None)]
     brainstorm = item(hub_db, "brainstorm:G-1:r1")
     assert (brainstorm["owner"], brainstorm["engine"], brainstorm["cycle"]) == ("@strategist", "rules/2", "business")
-    # nothing new: the tick writes no work item, no ledger row and no run
     before = counts(hub_db)
     assert ticked(client, hub_db) == {"events": 0, "changed": 0}
     assert counts(hub_db) == before
 
-    # row 3: a baseline moves CL-1 to testing
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "status": "testing", "test_card": CARD})
     push_baseline(client, hub, "CL-1")
     assert ticked(client, hub_db)["changed"] == 1
@@ -283,7 +241,6 @@ def test_loop_tick_runs_a_goal_to_the_builds_of_its_claim_once_however_often_it_
     )
     assert case["claim_id"] is not None and case["event_id"] is not None
 
-    # row 6: version 1 of demo-shop, which adds UC ORD-1, approved: the use case done, a build waiting for its frame
     submitted(client, hub["chi"], 1)
     assert review(client, hub["other"], 1).json()["state"] == "approved"
     ticked(client, hub_db)
@@ -299,8 +256,6 @@ def test_loop_tick_runs_a_goal_to_the_builds_of_its_claim_once_however_often_it_
         None,
     )
     assert (built["claim_id"], built["cycle"]) == (case["claim_id"], "development")
-    # row 7: the plugin srs makes the frame tasks (no split run: @ba is off), and the build queues on its own; no
-    # node of the default agent's pool serves the project, so admission holds it (criterion a5)
     delivered(client)
     ticked(client, hub_db)
     built = item(hub_db, f"build:{FRAME}")
@@ -315,7 +270,6 @@ def test_loop_tick_runs_a_goal_to_the_builds_of_its_claim_once_however_often_it_
     made = sql(hub_db, select(func.count()).select_from(t))[0][0]
     assert made == 3, "the Loop makes no task: the three frames are the plugin srs's"
 
-    # reading the whole chain again, and the baseline told twice, make nothing more
     chain = counts(hub_db)
     s = tables.loop_states
     sql(hub_db, update(s).where(s.c.project_id == pid).values(cursor=start))
@@ -335,21 +289,19 @@ def test_loop_tick_runs_a_goal_to_the_builds_of_its_claim_once_however_often_it_
     assert again["events"] > 5 and again["changed"] == 0
     assert counts(hub_db) == chain
 
-    # row 4: CL-1 invalidated cancels the build, notes it in the chain and tells the open frame task
     claim = client.get(f"{CANVAS}/claims/CL-1", headers=hub["chi"]).json()
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": claim["rev"], "status": "invalidated"})
     push_baseline(client, hub, "CL-1")
     ticked(client, hub_db)
     assert items(hub_db)[2] == (f"build:{FRAME}", "build", "cancelled", "claim_invalidated")
     noted = [row for row in ledger(hub_db) if row[1] == "noted"]
-    assert noted == [(f"build:{FRAME}", "noted", "queued", "worker")]  # noted as the event is read, then cancelled
+    assert noted == [(f"build:{FRAME}", "noted", "queued", "worker")]
     c = tables.tasks.comments
     ((body,),) = sql(hub_db, select(c.c.body).where(c.c.task_id == frame_id))
     assert body.startswith(f"Claim CL-1 of canvas {SLUG} is invalidated since baseline 2")
     ticked(client, hub_db)
     assert len([row for row in ledger(hub_db) if row[1] == "noted"]) == 1
 
-    # row 14: the goal closed cancels its brainstorm; the Loop off cancels whatever is left
     goal = client.post(f"{GOALS}/G-1/close", json={"reason": "dropped"}, headers=hub["owner"])
     assert goal.status_code == 200, goal.text
     ticked(client, hub_db)
@@ -369,18 +321,17 @@ def test_loop_tick_turning_the_loop_off_cancels_what_is_not_finished_and_a_tripp
     sql(hub_db, update(s).values(breaker="tripped", breaker_reason="too many work items", tripped_at=func.now()))
     held = state(hub_db)[1]
     assert ticked(client, hub_db) == {"events": 0, "changed": 0, "breaker": 1, "waiting": 1}
-    assert state(hub_db)[1] == held  # the events wait past the cursor; none is lost
-    assert items(hub_db) == [("brainstorm:G-1:r1", "brainstorm", "queued", "breaker")]  # admission holds it
+    assert state(hub_db)[1] == held
+    assert items(hub_db) == [("brainstorm:G-1:r1", "brainstorm", "queued", "breaker")]
     sql(hub_db, update(s).values(breaker="armed"))
     ticked(client, hub_db)
     assert items(hub_db) == [
         ("brainstorm:G-1:r1", "brainstorm", "queued", None),
-        (f"use_case:{SLUG}:CL-1:b1", "use_case", "watching", "stable"),  # 24 hours before a baseline counts
+        (f"use_case:{SLUG}:CL-1:b1", "use_case", "watching", "stable"),
     ]
     policy(client, hub, {"enabled": False})
     assert [row[2:] for row in items(hub_db)] == [("cancelled", "loop_off"), ("cancelled", "loop_off")]
     assert [row[1:] for row in ledger(hub_db)][-2:] == [("cancelled", "cancelled", "loop_off")] * 2
-    # on again: the cursor at the newest event, and the keys of the cancelled work items still taken
     policy(client, hub, {"enabled": True, "stable_hours": 24})
     assert state(hub_db)[:2] == (True, newest_event(hub_db))
     ticked(client, hub_db)
@@ -394,11 +345,7 @@ def test_loop_tick_keeps_a_long_key_unique_within_its_column():
     assert len(fit_key(long_a)) == 500 and fit_key(long_a) != fit_key(long_b)
 
 
-# rules/2: the Loop goes from the problem a goal answers
-
-
 def answers_shortage(client, hub, db) -> int:
-    """Problem P-1 of the project, which goal G-1 answers from its revision 2; P-1's id."""
     written = client.put(f"/v1/projects/{PROJECT}/problems/P-1", json=SHORTAGE, headers=hub["chi"])
     assert written.status_code == 200, written.text
     goal = {"statement": "Corner shops reorder every week", "metric": METRIC, "canvas": SLUG, "problem": "P-1"}
@@ -421,10 +368,8 @@ def test_loop_tick_rules2_goes_from_a_problem_to_a_build_of_a_claim_and_a_discov
     assert items(hub_db) == [("brainstorm:G-1:r2", "brainstorm", "queued", None)]
     assert item(hub_db, "brainstorm:G-1:r2")["engine"] == "rules/2"
 
-    # CL-1, a solution, in testing: a build straight from the claim, no use case (the project keeps none for the Loop)
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "status": "testing", "test_card": CARD})
     push_baseline(client, hub, "CL-1")
-    # CL-2, a problem, in testing: a discover of @strategist; CL-3, a customer segment, makes no core work item
     edit(client, hub["chi"], {"cell": "problem", "text": "Shops cannot tell what sold out", "problems": ["P-1"]})
     edit(client, hub["chi"], {"cell": "customer_segments", "text": "Corner shops of one owner"})
     for ref in ("CL-2", "CL-3"):
@@ -433,7 +378,7 @@ def test_loop_tick_rules2_goes_from_a_problem_to_a_build_of_a_claim_and_a_discov
     ticked(client, hub_db)
     build_key, discover_key = f"build:claim:{SLUG}:CL-1:b1", f"discover:{SLUG}:CL-2:b2"
     assert items(hub_db)[1:] == [
-        (build_key, "build", "queued", "worker"),  # no node of the default agent's pool: admission holds it
+        (build_key, "build", "queued", "worker"),
         (discover_key, "discover", "queued", None),
     ]
     built, found = item(hub_db, build_key), item(hub_db, discover_key)
@@ -454,7 +399,6 @@ def test_loop_tick_rules2_goes_from_a_problem_to_a_build_of_a_claim_and_a_discov
     assert (found["cycle"], found["owner"], found["claim_id"]) == ("business", "@strategist", built["claim_id"] + 1)
     assert set(problems_of(hub_db).values()) == {problem_id}, "each work item carries the problem of its goal"
 
-    # the routes name the problem of each work item and of a chain, and list a problem's work items and a discover
     listed = client.get(LOOP_ITEMS, params={"problem": "P-1"}, headers=hub["reader"]).json()["items"]
     assert sorted((entry["kind"], entry["problem"]) for entry in listed) == [
         ("brainstorm", "P-1"),
@@ -469,7 +413,6 @@ def test_loop_tick_rules2_goes_from_a_problem_to_a_build_of_a_claim_and_a_discov
     assert chain["stages"]["claim"]["code"] == "CL-2"
     assert client.get(LOOP_ITEMS, params={"problem": "G-1"}, headers=hub["reader"]).status_code == 422
 
-    # reading the chain again, with the events renumbered by telling them again, makes nothing more
     before = counts(hub_db)
     s, e = tables.loop_states, tables.hub_events
     sql(hub_db, update(s).values(cursor=start))
@@ -518,13 +461,11 @@ def test_loop_tick_rules2_goes_on_from_the_cursor_rules1_left_and_moves_its_work
     assert (case["engine"], case["state"], case["problem_id"]) == ("rules/1", "queued", None)
     made = counts(hub_db)
 
-    # rules/2 from the cursor rules/1 left, and over the whole chain again: the same keys, nothing more
     assert ticked(client, hub_db)["changed"] == 0
     sql(hub_db, update(tables.loop_states).values(cursor=start))
     assert ticked(client, hub_db)["changed"] == 0
     assert counts(hub_db) == made
 
-    # the goal answers a problem now: rules/1's use case moves as it did, and the build that comes of it carries P-1
     problem_id = answers_shortage(client, hub, hub_db)
     submitted(client, hub["chi"], 1)
     assert review(client, hub["other"], 1).json()["state"] == "approved"
@@ -546,7 +487,6 @@ def test_loop_tick_use_cases_auto_follows_the_srs_documents_of_the_project(clien
         async with client.app.state.engine.begin() as conn:
             return await use_cases(conn, pid, {"use_cases": value})
 
-    # the plugin srs on and demo-shop not archived: auto goes through use cases; always and never fix it
     assert [client.portal.call(mode, value) for value in ("auto", "always", "never")] == [True, True, False]
     assert policy(client, hub, {"enabled": True})["effective"]["loop"]["use_cases"] == "auto"
     d = tables.srs.documents
@@ -555,7 +495,6 @@ def test_loop_tick_use_cases_auto_follows_the_srs_documents_of_the_project(clien
     refused = client.put(POLICY, json={"policy": {"loop": {"use_cases": "sometimes"}}}, headers=hub["owner"])
     assert refused.status_code == 422 and "loop.use_cases: one of always, never, auto" in refused.text
 
-    # with no SRS document left, a solution in testing makes a build straight from its claim
     ticked(client, hub_db)
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "status": "testing", "test_card": CARD})
     push_baseline(client, hub, "CL-1")
@@ -570,7 +509,6 @@ SRS_METRIC = {"key": "srs.backlog.open", "aggregate": "last", "comparator": "<="
 
 
 def srs_goal(client, hub, hub_db) -> tuple[int, int]:
-    """Goal G-1 aimed at demo-shop, whose version 1 is approved before the Loop is on; (document, goal) ids."""
     body = {"statement": "Deliver the order service", "srs_document": "demo-shop", "metric": SRS_METRIC}
     assert client.put(f"{GOALS}/G-1", json=body, headers=hub["owner"]).status_code == 200
     submitted(client, hub["chi"], 1)
@@ -592,7 +530,7 @@ def test_loop_tick_srs_goal_builds_each_group_of_its_confirmed_backlog_once_and_
     client, hub, hub_db
 ):
     document, goal = srs_goal(client, hub, hub_db)
-    policy(client, hub, {"enabled": True})  # on late: what was approved before it came is the backlog
+    policy(client, hub, {"enabled": True})
     ticked(client, hub_db)
     assert items(hub_db) == [], "the baseline is not confirmed: no build, and an SRS goal makes no brainstorm"
     confirm(hub_db, document, goal)
@@ -615,7 +553,6 @@ def test_loop_tick_srs_goal_builds_each_group_of_its_confirmed_backlog_once_and_
     ticked(client, hub_db)
     assert counts(hub_db)[:2] == before[:2], "the same tick again makes nothing: the group has a work item"
 
-    # the author run of the first build wrote a plan: a deliver of it, as for any build; done, its use cases are delivered
     codes = [case["code"] for case in first["detail"]["backlog"]["use_cases"]]
     i = tables.loop_items
     sql(hub_db, update(i).where(i.c.id == first["id"]).values(state="done", reason=None, finished_at=func.now()))
@@ -631,12 +568,11 @@ def test_loop_tick_srs_goal_builds_each_group_of_its_confirmed_backlog_once_and_
     s = tables.srs_delivery
     evidence = [e for (e,) in sql(hub_db, select(s.c.evidence).where(s.c.code.in_(codes)))]
     expected = {"plan": "srs-plan", "merges": [], "after_sha": [], "deliver": deliver, "build": first["id"]}
-    expected |= {"no_acceptance": True, "first_pass": True}  # demo-shop's use cases have no acceptance criteria
+    expected |= {"no_acceptance": True, "first_pass": True}
     assert evidence == [expected] * len(codes)
     open_codes = sorted(set(covered) - set(codes))
     assert {ledger[code] for code in open_codes} <= {("delivering", "deliver")}
 
-    # a build cancelled puts its use cases back in the backlog, and the next tick makes the next round of its group
     second = item(hub_db, keys[1])
     cancelled = {"state": "cancelled", "reason": "person", "finished_at": func.now()}
     sql(hub_db, update(i).where(i.c.id == second["id"]).values(**cancelled))
@@ -654,13 +590,12 @@ def test_loop_tick_turning_the_loop_off_settles_the_use_cases_its_cancelled_buil
     confirm(hub_db, document, goal)
     ticked(client, hub_db)
     assert {state for state, _ in ledger_of(hub_db).values()} == {"delivering"}
-    policy(client, hub, {"enabled": False})  # no tick runs after this: the same operation settles the ledger
+    policy(client, hub, {"enabled": False})
     assert {row[2] for row in items(hub_db)} == {"cancelled"}
     assert {state for state, _ in ledger_of(hub_db).values()} == {"undelivered"}, "nothing is stuck as delivering"
 
 
 def author_run(hub_db, worker: int, state: str) -> int:
-    """An author run of the project with no plan, in ``state``, on ``worker``."""
     now = datetime.now(UTC)
     owner = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == credentials_api.OWNER))[0][0]
     run = {"project_id": project_id(hub_db), "kind": "author", "title": "Plan the group", "request": "Plan the group"}
@@ -686,14 +621,12 @@ def test_loop_tick_a_use_case_an_admin_sets_as_built_elsewhere_leaves_its_build_
     i, r = tables.loop_items, tables.runs
     worker = credentials_api.worker_of(client, hub["owner"], "studio")["id"]
 
-    # an author run that ends with no plan is a failure, and the build is queued again for another run
     first = author_run(hub_db, worker, "done")
     sql(hub_db, update(i).where(i.c.id == build["id"]).values(state="running", run_id=first))
     ticked(client, hub_db)
     again = item(hub_db, build["key"])
     assert (again["state"], again["failures"]) == ("queued", 1)
 
-    # the next run waits for its owner, who says the use case is built in another repository
     second = author_run(hub_db, worker, "running")
     sql(hub_db, update(i).where(i.c.id == build["id"]).values(state="running", run_id=second))
     fix = f"{GOALS}/G-1/baseline/fix"
@@ -709,7 +642,6 @@ def test_loop_tick_a_use_case_an_admin_sets_as_built_elsewhere_leaves_its_build_
     assert (shown["state"], shown["source"]) == ("unknown", "admin") and "another repository" in shown["reason"]
     assert {ledger_of(hub_db)[code] for code in rest} == {("undelivered", "deliver")}, "its other use cases go back"
 
-    # the run ends with no plan: the build stays cancelled and no build takes the use case again
     sql(hub_db, update(r).where(r.c.id == second).values(state="done", finished_at=func.now()))
     ticked(client, hub_db)
     ticked(client, hub_db)
@@ -762,8 +694,6 @@ SINCE = datetime(2026, 11, 19, 8, 0, tzinfo=UTC)
 def merged_pull(
     github, number: int, at: datetime | None, sha: str, branch: str = GITHUB_BRANCH, opened: datetime | None = None
 ) -> None:
-    """Pull request ``number`` of ``branch`` of evo-agents, opened at ``opened``, merged at ``at`` as merge commit
-    ``sha``; open still when ``at`` is None."""
     stamp = "%Y-%m-%dT%H:%M:%SZ"
     github.pulls[(credentials_api.MINE, "evo-agents", number)] = FakePull(
         number,
@@ -782,8 +712,6 @@ def merged_pull(
 
 
 def github_deliver(client, hub, hub_db, github) -> tuple[int, datetime, int]:
-    """The Loop on; plan GITHUB_PLAN on evo-agents, a repo on GitHub, whose plan run on GITHUB_BRANCH, queued an hour
-    ago, is done, and its deliver running: (the run's id, now, the dispatcher's id)."""
     policy(client, hub, {"enabled": True})
     body = {
         "id": GITHUB_PLAN,
@@ -827,12 +755,8 @@ def plan_repo(client, hub, plan_id: str = GITHUB_PLAN) -> dict:
 def test_loop_tick_a_deliver_whose_plan_run_merged_its_pull_request_on_github_is_done_with_no_person(
     client, hub, hub_db, github
 ):
-    """evo-agents is on GitHub, a repo the queue does not merge. A deliver whose plan run is done waits for a person
-    while no pull request of the run's branch merged since the run was queued (one merged before is not the run's); the
-    tick that reads the run's pull request merged marks the repo merged in the plan as the run's dispatcher and moves
-    the deliver to done in the same tick, and the ticks after it read nothing more."""
     run_id, now, owner = github_deliver(client, hub, hub_db, github)
-    merged_pull(github, 1, now - timedelta(hours=2), "b" * 40)  # an older pull request of the same branch
+    merged_pull(github, 1, now - timedelta(hours=2), "b" * 40)
 
     assert "merged" not in tick_with_app(client, hub_db)
     found = item(hub_db, f"deliver:{GITHUB_PLAN}")
@@ -856,10 +780,6 @@ def test_loop_tick_a_deliver_whose_plan_run_merged_its_pull_request_on_github_is
 def test_loop_tick_a_deliver_whose_plan_run_merged_a_pull_request_for_each_step_on_github_is_done_once_none_is_open(
     client, hub, hub_db, github
 ):
-    """The plan run shipped its steps on branches of their own (``<branch>-s<n>``, ``<branch>-<n>``), each with its
-    pull request, and none of its own branch. While one step's pull request is open the deliver waits for a person; once
-    it merged, the tick marks the repo merged with the newest one and names each step's. A branch that only starts with
-    the run's, and a step's pull request merged before the run was queued, count for nothing."""
     run_id, now, _ = github_deliver(client, hub, hub_db, github)
     merged_pull(github, 1, now - timedelta(minutes=40), "1" * 40, f"{GITHUB_BRANCH}-s1", now - timedelta(minutes=50))
     merged_pull(github, 2, None, "", f"{GITHUB_BRANCH}-s2", now - timedelta(minutes=30))
@@ -884,7 +804,6 @@ def test_loop_tick_a_deliver_whose_plan_run_merged_a_pull_request_for_each_step_
 
 
 def step(number: int, branch: str, state: str, opened: float, merged: float | None = None) -> Change:
-    """A change of ``branch``, opened and merged ``opened`` and ``merged`` hours after SINCE."""
     at = None if merged is None else SINCE + timedelta(hours=merged)
     return Change(number, branch, state, SINCE + timedelta(hours=opened), at, f"{number:040x}")
 
@@ -907,16 +826,11 @@ def step(number: int, branch: str, state: str, opened: float, merged: float | No
     ids=["all-merged", "one-open", "merged-before", "one-before", "prefix-only", "others-open", "own-branch"],
 )
 def test_loop_tick_settled_reads_the_pull_requests_of_a_run_branch_and_of_its_steps(changes, number, steps):
-    """The run on branch b merged when b's own pull request merged since, or else when its step branches (b-<n>,
-    b-s<n>) opened or merged since are merged, at least one since and none open: the newest one, naming each."""
     found = github_merges.settled(changes, "b", SINCE)
     assert (found and found.number, found and found.steps) == (number, steps)
 
 
 def test_loop_tick_a_step_merge_request_on_gitlab_marks_a_repo_a_person_merges(world):
-    """lumen-kb-docs is on GitLab in mode off, a repo a person merges. Its merge requests are read with the project's
-    forge secret: a step's merge request still open leaves it, and once every step's merged the repo is marked merged in
-    the plan, the note naming each."""
     owner_headers = world.headers["owner"]
     merge_gate_tests.put_policy(world.client, owner_headers, {})
     body = merge_gate_tests.plan_body(steps_done=True)

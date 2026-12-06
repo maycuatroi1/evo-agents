@@ -1,13 +1,3 @@
-"""Account pools, step 3 of the plan agent-dedicated-pools (criteria a4 and a7).
-
-a4: project admins and hub admins make named account pools, put env and provider accounts in them and attach one to an
-agent (an agent has one account pool; a pool serves many agents; a writer may do none of it); a run of an agent in pool
-mode leases the accounts of its pool alone, never the dispatcher's secret for a model variable, and waits in the queue
-when no account of the pool is usable; dispatching or mentioning an agent in pool mode with no account pool is refused
-with a message that tells an admin to attach one.
-a7: a run of the Curator or a local run is not held by a pool. Step 8 removed the legacy mode, so every agent is in pool mode.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -43,8 +33,6 @@ POOLS = f"/v1/projects/{PROJECT}/account-pools"
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The members of ``test_credentials_api`` with the owner an admin of the project, the other member a writer and
-    the agent @auditor (in pool mode)."""
     headers = credentials_api.members(client, github)
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/owner", json=ADMIN_GRANT, headers=headers["admin"])
     assert granted.status_code == 200, granted.text
@@ -52,7 +40,7 @@ def hub(client, github) -> dict:
         f"/v1/admin/projects/{PROJECT}/grants/{credentials_api.ADMIN}",
         json=credentials_api.WRITER,
         headers=headers["admin"],
-    )  # the hub admin keeps accounts of their own, which needs a role on the project
+    )
     assert writer.status_code == 200, writer.text
     made = client.post(
         f"/v1/projects/{PROJECT}/agents", json={"handle": "auditor", "name": "Auditor"}, headers=headers["owner"]
@@ -78,7 +66,6 @@ def attach(client, headers, pool: str | None, handle: str = "auditor"):
 
 
 def node(client, db, headers, name: str = "box", handle: str = "auditor") -> dict:
-    """A worker of the member that is a ready node of the pool of agent ``handle``."""
     worker = plain_worker(client, headers, name)
     beat(client, worker, features=[runs.AGENT_HOME])
     sql(db, update(tables.workers).where(tables.workers.c.id == worker["id"]).values(pool_id=pool_id(db, handle)))
@@ -100,30 +87,27 @@ def test_admins_make_pools_add_accounts_and_attach_one_but_a_writer_may_do_none_
     env_secret(client, hub["admin"], "claude-b", VAR, sample("b-"))
     assert client.post(POOLS, json={"name": "main"}, headers=hub["other"]).status_code == 403
     assert client.get(POOLS, headers=hub["other"]).status_code == 403
-    make_pool(client, hub["owner"], "main", "claude-a")  # an admin of the project
-    assert (
-        client.post(POOLS, json={"name": "MAIN"}, headers=hub["owner"]).status_code == 409
-    )  # a name once, in any case
+    make_pool(client, hub["owner"], "main", "claude-a")
+    assert client.post(POOLS, json={"name": "MAIN"}, headers=hub["owner"]).status_code == 409
     assert client.put(f"{POOLS}/main/accounts", json={"name": "claude-a"}, headers=hub["other"]).status_code == 403
     shown = client.get(f"{POOLS}/main", headers=hub["owner"]).json()
     assert [(a["name"], a["kind"], a["env_var"]) for a in shown["accounts"]] == [("claude-a", "env", VAR)]
     assert shown["agents"] == []
 
-    # a hub admin makes one and puts an account of their own in it
     made = client.post(POOLS, json={"name": "spare"}, headers=hub["admin"])
     assert made.status_code == 201, made.text
     added = client.put(f"{POOLS}/spare/accounts", json={"name": "claude-b"}, headers=hub["admin"])
     assert added.status_code == 200 and [a["name"] for a in added.json()["accounts"]] == ["claude-b"]
     assert client.put(f"{POOLS}/main/accounts", json={"name": "nope"}, headers=hub["owner"]).status_code == 404
 
-    assert attach(client, hub["other"], "main").status_code == 403  # a writer
+    assert attach(client, hub["other"], "main").status_code == 403
     attached = attach(client, hub["owner"], "main")
     assert attached.status_code == 200 and attached.json()["account_pool"] == "main"
-    assert attach(client, hub["admin"], "spare").json()["account_pool"] == "spare"  # one pool for an agent: replaced
+    assert attach(client, hub["admin"], "spare").json()["account_pool"] == "spare"
     assert attach(client, hub["owner"], "main").json()["account_pool"] == "main"
     assert attach(client, hub["owner"], "absent").status_code == 404
     assert client.get(f"{POOLS}/main", headers=hub["owner"]).json()["agents"] == ["auditor"]
-    assert client.delete(f"{POOLS}/main", headers=hub["owner"]).status_code == 409  # an agent uses it
+    assert client.delete(f"{POOLS}/main", headers=hub["owner"]).status_code == 409
     assert attach(client, hub["owner"], None).json()["account_pool"] is None
     removed = client.delete(f"{POOLS}/main/accounts/{shown['accounts'][0]['id']}", headers=hub["owner"])
     assert removed.status_code == 200 and removed.json()["accounts"] == []
@@ -142,7 +126,7 @@ def test_admins_make_pools_add_accounts_and_attach_one_but_a_writer_may_do_none_
 
 def test_a_run_of_an_agent_in_pool_mode_leases_the_pools_account_never_the_dispatchers_secret(client, hub, hub_db):
     mine, pooled = sample("owner-"), sample("pool-")
-    env_secret(client, hub["owner"], "dispatchers", VAR, mine)  # the dispatcher's own Claude token
+    env_secret(client, hub["owner"], "dispatchers", VAR, mine)
     env_secret(client, hub["admin"], "pooled", VAR, pooled)
     make_pool(client, hub["admin"], "main", "pooled")
     assert attach(client, hub["admin"], "main").status_code == 200
@@ -166,7 +150,7 @@ def test_with_no_usable_account_in_the_pool_the_run_waits_in_the_queue_and_takes
     worker = node(client, hub_db, hub["owner"])
     run_id = dispatch(client, hub["owner"]).json()[0]["id"]
     s = tables.secrets
-    sql(hub_db, update(s).where(s.c.name == "pooled").values(expires_at=s.c.created_at))  # past its end
+    sql(hub_db, update(s).where(s.c.name == "pooled").values(expires_at=s.c.created_at))
     assert client.post("/v1/worker/claim", json={"wait_s": 0}, headers=worker["headers"]).json()["run"] is None
     r = tables.runs
     assert sql(hub_db, select(r.c.state).where(r.c.id == run_id)) == [("queued",)]

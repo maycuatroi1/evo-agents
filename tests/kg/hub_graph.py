@@ -1,8 +1,6 @@
 """A hub that answers the reads of the kg CLI over graphs built in the test: ``kg serve``, ``kg query`` and ``kg eval``
 through its /mcp, ``kg status``, ``kg profile`` and ``kg semantic`` through POST tools/kg_status, and ``kg settings``
-through its settings routes. The hub answers with its own engine, ``evo_agents.hub.kg.serve.graph.HubSession``, over a
-snapshot of the graph the test built in memory (``tests.kg.built``), as the hub reads one of its tables; the settings
-live in the project's directory (``evo_agents.kg.settings``)."""
+through its settings routes."""
 
 from __future__ import annotations
 
@@ -23,8 +21,6 @@ URL = "https://hub.lumenops.example"
 
 
 class NoGraph:
-    """What the hub answers every kg_* tool of a project it holds no graph of (``hub.server.kg.tool_result``)."""
-
     def __init__(self, project: str):
         self.project = project
 
@@ -34,9 +30,6 @@ class NoGraph:
 
 
 class GraphHub:
-    """``projects``: the projects of the hub by name. ``asked``: (method, path) of every REST call, then of every tool
-    called through /mcp as ("MCP", name)."""
-
     url = URL
     token = "evo_test"
 
@@ -48,11 +41,9 @@ class GraphHub:
         if name not in self.projects:
             raise HubError(f"HTTP 404: no project {name}")
         project = self.projects[name]
-        return load_project_at(project.harness.root, project.home)  # read again: a test may change its files
+        return load_project_at(project.harness.root, project.home)
 
     def session(self, name: str | None, sink: str | None) -> Session | NoGraph:
-        """The hub's engine for ``name`` as ``sink`` asks, by default the project's first agent-session sink; a
-        session that says what the hub says of a project without a graph (``NoGraph``)."""
         project = self.project(name)
         sinks = (project.knowledge.get("policy") or {}).get("sinks") or []
         sink = sink or next((s["id"] for s in sinks if s.get("kind") == "agent-session"), "agent")
@@ -62,11 +53,11 @@ class GraphHub:
         snap, view, summary = found
         b = snap.build
         policy = project.policy
-        ceiling = None  # a sink knowledge.yaml does not declare sees nothing, as on the hub
+        ceiling = None
         if sink in policy.sinks:
             clearance = policy.clearance(sink)
             ceiling = Label(clearance.level, clearance.location, "U", frozenset({project.name}))
-        elif sink == "cli":  # the tests' operator, who holds the corpus, who reads every label
+        elif sink == "cli":
             ceiling = Label(len(policy.levels) - 1, len(policy.locations) - 1, "U", frozenset({project.name}))
         vectors = (summary.get("coverage") or {}).get("vectors")
         built = BuiltGraph(b, None, None, snap.content_hash, 0, 0, datetime.now(UTC), vectors=vectors)
@@ -87,8 +78,6 @@ class GraphHub:
         raise HubError(f"HTTP 404: {method} {path}")
 
     def grep_links(self, name: str, body: dict) -> list[str]:
-        """POST grep-links as the hub answers it (``evo_agents.hub.server.kg.routes.grep``), with the session's (level,
-        location) clearance, none for a sink knowledge.yaml does not declare; 409 without a graph."""
         session = self.session(name, body.get("sink"))
         if isinstance(session, NoGraph):
             raise HubError("HTTP 409: no graph yet", 409)
@@ -125,8 +114,6 @@ class GraphHub:
 
 
 def search_tuning(project: Project) -> kg_settings.Tuning:
-    """What the project's settings tune search by: the override a test asked for, else its settings.json, else the
-    defaults."""
     asked = kg_settings.override_of()
     if asked is not None:
         return asked
@@ -137,8 +124,6 @@ def search_tuning(project: Project) -> kg_settings.Tuning:
 
 
 def graph_of(project: Project) -> tuple[Snapshot, SnapshotView, dict] | None:
-    """The snapshot of the project's latest build, its view as the project's settings tune search, and its summary:
-    the build ``tests.kg.built`` keeps; None before one."""
     snap = snapshot_of(project)
     if snap is None:
         return None
@@ -146,7 +131,6 @@ def graph_of(project: Project) -> tuple[Snapshot, SnapshotView, dict] | None:
 
 
 def sign_in(monkeypatch, *projects: Project) -> GraphHub:
-    """This machine signed in to a GraphHub of ``projects``, for the REST calls and for /mcp."""
     from evo_agents.hub import client
     from evo_agents.hub.mcp import proxy as mcp_proxy
 
@@ -165,10 +149,8 @@ def sign_in(monkeypatch, *projects: Project) -> GraphHub:
 
 
 def hub_session(project: Project, sink: str | None = None) -> Session | NoGraph:
-    """The hub's engine for ``project`` as ``sink`` asks, as GraphHub answers it."""
     return GraphHub({project.name: project}).session(project.name, sink)
 
 
 def hub_status(project: Project, sink: str | None = None) -> dict:
-    """The hub's kg_status of ``project`` as ``sink`` asks: its text and its data."""
     return hub_session(project, sink).call("kg_status", {})

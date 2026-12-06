@@ -1,13 +1,3 @@
-"""The daemon takes the worker settings of the heartbeat answer (slots, name, labels) without a restart, in this
-process against the in-memory hub of ``tests.worker.fake_hub``, without Postgres.
-
-The checks of step 2 of the worker-settings-web plan: settings that differ from config.json change the config in
-memory and on disk (0600, the other fields kept) with one log line; more slots are claimed at the next turn; fewer
-stop no run, the daemon only claims nothing until it holds fewer runs than the new slots; an answer without settings
-(a hub before schema 0026) changes nothing; the free slots a heartbeat reports go up to 16, and
-``worker register --slots`` takes 1 to 16. And the projects the worker serves, which its owner changes in place: they
-reach config.json the same way, with the repos ``worker projects`` wrote there for a new project."""
-
 from __future__ import annotations
 
 import argparse
@@ -41,8 +31,6 @@ def plan_of_three() -> dict:
 
 
 def waiting_steps(on, tmp_path, keys: dict[str, str]) -> dict[str, tuple]:
-    """A scenario for each step key (key -> the file it writes) whose agent touches a file, then waits for another;
-    key -> (started, release)."""
     files = {key: (tmp_path / f"started-{key}", tmp_path / f"release-{key}") for key in keys}
     on.scenarios(
         {
@@ -72,7 +60,7 @@ def test_more_slots_from_the_heartbeat_settings_are_claimed_without_a_restart(ma
         first = hub.queue_step_run(PLAN, "1", "alpha", "feat/alpha")
         await wait_for(files["1"][0].exists, "the first agent to start")
         second = hub.queue_step_run(PLAN, "2", "beta", "feat/beta")
-        await asyncio.sleep(1.5)  # far longer than a claim takes here
+        await asyncio.sleep(1.5)
         assert hub.runs[second]["state"] == "queued", "one slot, one run"
         assert hub.last_heartbeat["free_slots"] == 0
 
@@ -85,7 +73,7 @@ def test_more_slots_from_the_heartbeat_settings_are_claimed_without_a_restart(ma
         (said,) = records(caplog, CHANGED)
         assert said.changed == {"slots": {"old": 1, "new": 2}}
 
-        await asyncio.sleep(1.0)  # more heartbeats with the same settings: nothing new
+        await asyncio.sleep(1.0)
         assert len(records(caplog, CHANGED)) == 1
         for key in ("1", "2"):
             files[key][1].write_text("go", encoding="utf-8")
@@ -152,7 +140,6 @@ def test_the_projects_in_the_settings_reach_config_json_with_the_repos_written_t
 
     async def body(hub: FakeHub, daemon):
         before = list(daemon.config.projects)
-        # what `worker projects --add blog` on this machine writes before the daemon hears of it
         on_file = machine.home.load_config()
         on_file.repos["blog"] = {"workspace": None, "repos": [{"name": "blog"}], "harness": None}
         machine.home.save(on_file)
@@ -209,7 +196,7 @@ def test_settings_as_the_hub_sends_them_are_read_and_unknown_keys_left():
     assert settings_of(value) == {"slots": 16, "name": "mac", "labels": ["gpu"]}
     projects = {**value, "projects": ["blog", "demo"]}
     assert settings_of(projects) == {"slots": 16, "name": "mac", "labels": ["gpu"], "projects": ["blog", "demo"]}
-    assert settings_of({**value, "projects": []}) == {"slots": 16, "name": "mac", "labels": ["gpu"]}  # none sent
+    assert settings_of({**value, "projects": []}) == {"slots": 16, "name": "mac", "labels": ["gpu"]}
 
 
 def test_register_slots_takes_1_to_16():

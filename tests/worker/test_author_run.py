@@ -1,19 +1,3 @@
-"""Author runs on the worker, without Postgres: the daemon in this process with the fake runtime, the in-memory hub,
-and the two checkouts (alpha and beta) of ``tests.worker.test_plan_runs``, alpha standing for the project's harness.
-
-The checks step 1 of the hub-plan-authoring plan names on the worker: an author run's worktrees are detached at
-origin's default branch, of the harness and of each other repo the worker has a checkout of; the run commits and
-pushes nothing, even what the agent committed; the agent has create-exec-plan as the claim names it, written under
-.claude/skills of its directory, without any sync of skills on the machine; a claim without that skill, or a bundle
-other than the one the hub recorded, fails the run before the agent starts; the agent runs in EVO_RUN_KIND author; the
-daemon says it runs author runs; Claude Code's question tools are off for an author run; the commands of a plan run's
-and of a review run's agent refuse inside one.
-
-And those step 3 names: the last message of each turn of the agent goes to the run's chat, and the run then waits for
-its owner's reply, which starts the next turn in the same session; a run its owner ended the chat of ends done once the
-turn is over, without waiting; a parked author run keeps its directory, worktrees and skills, and the reply resumes it
-in them and in its session."""
-
 from __future__ import annotations
 
 import asyncio
@@ -54,7 +38,6 @@ def skill_bundle(tmp_path: Path, text: str = SKILL_TEXT) -> bytes:
 
 
 async def ended_by_owner(hub, run_id: int) -> str:
-    """Wait until the author run waits for its owner's reply, end its chat as its owner, and wait for its end."""
     assert await hub.wait_state(run_id, "waiting", "done", "failed", timeout=WAIT) == "waiting", hub.texts(run_id)
     hub.finish(run_id)
     return await hub.wait_state(run_id, "done", "failed", timeout=WAIT)
@@ -88,7 +71,7 @@ def test_an_author_run_reads_detached_worktrees_with_the_hubs_skill_and_pushes_n
 
         commands = [entry for entry in machine.commands() if entry["run"] == run_id]
         lines = commands[0]["stdout"].splitlines()
-        assert lines[:3] == ["author", "detached", alpha_head]  # at origin's default branch, on no branch
+        assert lines[:3] == ["author", "detached", alpha_head]
         assert "alpha" in lines and "beta" in lines and "gamma" not in lines
         assert "Author mode: ask in chat." in commands[0]["stdout"]
         assert commands[1]["exit"] == 1 and "is an author run, which writes a plan" in commands[1]["stderr"]
@@ -106,7 +89,6 @@ def test_an_author_run_reads_detached_worktrees_with_the_hubs_skill_and_pushes_n
         assert start["cwd"] == str(directory) and start["prompt"].startswith("Write the plan of a wait helper.")
         assert "Repos of the project this worker has no checkout of: gamma." in start["prompt"]
 
-        # the agent committed in the harness's worktree: nothing reached origin
         assert machine.origin_rev("alpha", "refs/heads/main") == alpha_head
         assert machine.origin("alpha", "for-each-ref", "--format=%(refname)", "refs/heads") == "refs/heads/main"
         assert git("rev-parse", "HEAD", cwd=machine.checkouts["alpha"]) == alpha_head
@@ -146,7 +128,7 @@ def test_an_author_run_needs_the_harness_checked_out_and_claude_code(machine):  
 
     async def body(hub, daemon):
         ticket = hub.add_skill(author.AUTHOR_SKILL, 1, skill_bundle(machine.tmp))
-        harness_missing = hub.queue_author_run(["gamma", "alpha"], [ticket])  # no checkout, no origin to clone
+        harness_missing = hub.queue_author_run(["gamma", "alpha"], [ticket])
         assert await hub.wait_state(harness_missing, "done", "failed", timeout=WAIT) == "failed"
         failed = hub.runs[harness_missing]
         assert "no checkout of demo/gamma, and neither project demo nor another project" in failed["error"]
@@ -275,9 +257,6 @@ def test_an_author_run_of_a_plan_puts_that_plan_only_and_put_refuses_outside_an_
     with_daemon(machine, body)
 
 
-# The chat (step 3)
-
-
 def test_an_author_run_posts_each_turn_to_its_chat_and_the_reply_starts_the_next_turn_in_its_session(
     machine,  # noqa: F811
 ):
@@ -368,14 +347,14 @@ def test_a_parked_author_run_keeps_its_directory_and_the_reply_resumes_it_there_
         ticket = hub.add_skill(author.AUTHOR_SKILL, 3, skill_bundle(machine.tmp))
         parked = hub.queue_author_run(["alpha", "beta"], [ticket])
         assert await hub.wait_state(parked, "waiting", "done", "failed", timeout=WAIT) == "waiting", hub.texts(parked)
-        hub.park(parked)  # nobody replied within a day
+        hub.park(parked)
         await wait_for(lambda: parked not in daemon.runs, "the parked run to free its slot")
         record = machine.home.load_run(parked)
         assert record["state"] == "parked" and record["session_id"] and record["parked_at"]
         assert any("The hub parked the run" in text for text in hub.texts(parked))
         assert (machine.directory(parked) / ".claude" / "skills" / author.AUTHOR_SKILL / "SKILL.md").exists()
 
-        resumed = hub.reply(parked, "Poll every second.")  # the reply to a parked run queues the run that resumes it
+        resumed = hub.reply(parked, "Poll every second.")
         assert resumed != parked and hub.runs[resumed]["spec"]["resume_of_run_id"] == parked
         assert await ended_by_owner(hub, resumed) == "done", hub.texts(resumed)
         found.update(parked=parked, resumed=resumed, hub=hub, session=record["session_id"])
@@ -407,11 +386,7 @@ def test_a_parked_author_run_keeps_its_directory_and_the_reply_resumes_it_there_
     assert not any("Skills from the hub" in text for text in texts), "the parked run's skills stay; none is fetched"
 
 
-# Decisions (criteria a3 and a4 of the author-run-decisions plan)
-
-
 def ask_decision(category: str, question: str) -> dict:
-    """The agent's `evo-agents worker ask` of a decision with two options, the first recommended."""
     return {
         "cli": [
             "ask",
@@ -486,7 +461,7 @@ def test_an_author_run_waits_for_every_answer_of_a_turn_and_its_agent_takes_them
         assert await hub.wait_state(run_id, "waiting", "done", "failed", timeout=WAIT) == "waiting", hub.texts(run_id)
         await wait_for(lambda: any(WAITS_FOR_DECISIONS in text for text in hub.texts(run_id)), "the note of the wait")
         assert hub.answer(1, "a") == run_id
-        await asyncio.sleep(1.0)  # a few heartbeats: one answer of two starts no turn
+        await asyncio.sleep(1.0)
         assert hub.runs[run_id]["state"] == "waiting" and len(machine.starts()) == 1
         assert hub.answer(2, "b") == run_id
         await wait_for(lambda: len(hub.runs[run_id].get("chat", [])) == 2, "the agent's turn on the answers")

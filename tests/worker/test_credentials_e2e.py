@@ -1,35 +1,3 @@
-"""A worker that holds no credential of its owner, end to end: ``evo-agents hub serve`` and ``evo-agents hub worker``
-(whose reaper finds runs lost) in processes of their own on a database of the test's own, with the fake GitHub of the
-hub's tests playing the hub's GitHub App, an ``EVO_HUB_SECRETS_KEY`` drawn for the test, and ``git http-backend`` on
-127.0.0.1 behind Basic auth (``tests.worker.git_http``) as the origin of the run's repo.
-
-The worker is a temporary HOME with no ``~/.evo/hub`` (no machine token), no gh configuration and no ``~/.ssh``: it
-joins with a pairing code its owner made, so the only credential it keeps is its worker token. Its environment is
-built from nothing, so no SSH agent, GH_TOKEN or API key of the machine running pytest reaches it; its git
-configuration names a credential helper of the machine's own that notes each call, and the system's is not read
-(GIT_CONFIG_NOSYSTEM). The daemon is the real ``evo-agents worker run``, whose runtime is the fake adapter of
-``tests.worker.fake_adapter``. The owner works through the hub's API with a machine token this test holds and the
-machine never sees.
-
-The checks step 14 of the worker-credentials plan names. The owner sets an env secret (a CLAUDE_CODE_OAUTH_TOKEN of
-their own drawing) and a git secret for the git http-backend, both bound to the worker, and dispatches a step whose
-agent writes the environment it got and runs ``git push``: the env lease is in the agent's environment, the push and
-the daemon's own fetch and push reach the origin with the git lease, and the machine's helper is never called. The
-agent reaches the hub's MCP through ``evo-agents hub mcp`` with the worker's token: kg_search answers from the graph
-of the run's project, and another project the owner writes in is refused, as is a session opened on it. Once the run
-is over the daemon gave its leases back (DELETE on the lease route), every lease is revoked and the audit holds
-credential.lease and credential.revoke for the run. A second step, on a repo whose origin is on github.com, gets a
-token of the hub's App, and the fake GitHub receives DELETE /installation/token for it when the run ends. Throughout,
-no file under the temporary HOME holds a secret's value, a GitHub token or the owner's token, and neither do the
-daemon's output nor the hub's logs. A daemon killed with SIGKILL in the middle of a run cannot give its leases back:
-the reaper finds the run lost, revokes its leases and revokes its GitHub token at the fake.
-
-A run of one step gets the leases of its own repo only, so the git secret and the App's token come in two runs:
-evo-agents, whose origin is the git http-backend, and evo-cli, whose origin on the hub is on github.com, where the
-fake's App is installed. No test reaches github.com, so the checkout of evo-cli on the worker fetches from and pushes
-to a bare repository on disk; its run gets a token it never uses, which is what the hub must revoke all the same.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -74,17 +42,17 @@ from tests.worker.test_end_to_end import LEASE_SECONDS, Hub
 
 ROOT = Path(__file__).parents[2]
 PLAN = "leased-credentials"
-REPO = "evo-agents"  # its origin is the git http-backend, which a git secret of the owner covers
-APP_REPO = "evo-cli"  # its origin on the hub is on github.com, where the fake GitHub's App is installed
+REPO = "evo-agents"
+APP_REPO = "evo-cli"
 GITHUB_OWNER = "maycuatroi1"
 OWNER_GITHUB_ID = 902
 BRANCHES = {REPO: "feat/leased", APP_REPO: "feat/app-token"}
 STEPS = {REPO: 1, APP_REPO: 2}
-OTHER_PROJECT = "fabrikam-lms"  # a project the owner writes in too; the agent of a run of PROJECT reaches none of it
+OTHER_PROJECT = "fabrikam-lms"
 OTHER_PLAN = "lms-rollout"
 WORKER = "mac-mini"
-GIT_USER = "oauth2"  # the user the git secret goes with, as GitLab takes a project access token
-AGENT_PUSH = "agent/leased"  # the branch the agent pushes itself
+GIT_USER = "oauth2"
+AGENT_PUSH = "agent/leased"
 KG_QUERY = "leases"
 WAIT = 120.0
 MCP_HEADERS = {"Accept": "application/json", "Content-Type": "application/json", "MCP-Protocol-Version": "2025-11-25"}
@@ -92,13 +60,10 @@ HELLO = {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"na
 
 
 def sample(prefix: str) -> str:
-    """A value drawn for this test, so that finding it anywhere cannot be a coincidence."""
     return prefix + secrets.token_hex(16)
 
 
 def setup_env(home: Path) -> dict[str, str]:
-    """The environment of the test's own git: a HOME of its own and no system configuration, so nothing reads the
-    configuration of the machine running pytest."""
     return {
         "PATH": os.environ["PATH"],
         "HOME": str(home),
@@ -110,7 +75,6 @@ def setup_env(home: Path) -> dict[str, str]:
 
 
 def app_key() -> tuple[str, str]:
-    """A key pair for the GitHub App: the private PEM the hub signs with, the public one the fake checks."""
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     private = key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()
@@ -149,8 +113,6 @@ def other_plan() -> dict:
     }
 
 
-# The graph of the run's project, built on a laptop and installed as the hub's latest build
-
 KNOWLEDGE = """\
 version: 1
 project: {project}
@@ -168,8 +130,6 @@ sources:
 
 
 def install_graph(db: pg.Database, cache: Path, root: Path, monkeypatch) -> None:
-    """A graph of PROJECT synced under ``root`` and built in memory as the hub builds it, recorded as the project's
-    latest successful build and kept in the hub's graph tables as the head of its main; ``cache`` is not written."""
     from evo_agents.kg.project import load_project_at
     from evo_agents.kg.sync import sync_project
     from tests.kg import built as memory
@@ -202,19 +162,10 @@ def install_graph(db: pg.Database, cache: Path, root: Path, monkeypatch) -> None
     columns = ["project_id", "status", "content_hash", "nodes", "edges"]
     inserted = insert(builds).from_select([*columns, "started_at", "finished_at"], built)
     ((build_id, project_id),) = live.sql(db, inserted.returning(builds.c.id, builds.c.project_id))
-    # the hub reads the graph from its tables, from the main head on
     keep_rows(db, project_id, build_id, memory.rows_of(project))
 
 
-# The worker machine
-
-
 class Machine:
-    """The worker: a HOME with no machine token, no gh and no SSH key, a checkout of each repo, the harness registry
-    pointing at them, and a git configuration whose credential helper is the machine's own and notes each call in
-    ``helper_calls``. The fake runtime follows ``scenarios``; what each ``cli`` and ``sh`` action did goes to
-    commands.jsonl. Nothing under ``tmp`` but ``home`` is the machine's: the test's files go there."""
-
     def __init__(self, world: World, name: str, scenarios: dict):
         self.world = world
         self.name = name
@@ -229,7 +180,7 @@ class Machine:
         self.helper_calls = self.tmp / "machine-helper-calls"
         self.daemons: list[subprocess.Popen] = []
         self.token = ""
-        bin_dir = self.tmp / "bin"  # git alone on PATH: no gh, no ssh, no runtime of this machine
+        bin_dir = self.tmp / "bin"
         bin_dir.mkdir(parents=True)
         os.symlink(shutil.which("git"), bin_dir / "git")
         self.home.mkdir()
@@ -246,14 +197,13 @@ class Machine:
             "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_TERMINAL_PROMPT": "0",
             "EVO_WORKER_HEARTBEAT_SECONDS": "1",
-            **world.git_http.env,  # git trusts the CA of the git http-backend, which answers https alone
+            **world.git_http.env,
             **GIT_IDENTITY,
             **fake_adapter.environment(self.scenarios_path, starts=self.starts_path, cli=self.commands_path),
         }
         local = setup_env(self.home)
         for repo, checkout in self.checkouts.items():
             git("clone", "--quiet", str(world.bare[repo]), str(checkout), env=local)
-        # the origin of evo-agents is the git http-backend; it was cloned from its directory, with no credential
         git("remote", "set-url", "origin", world.origins[REPO], cwd=self.checkouts[REPO], env=local)
         registry = self.home / ".claude" / "harness" / "registry.json"
         registry.parent.mkdir(parents=True)
@@ -270,7 +220,6 @@ class Machine:
         return pg.cli(list(args), self.env)
 
     def join(self) -> None:
-        """Join with a pairing code the owner made: no sign-in on this machine."""
         body = {"name": self.name, "projects": [PROJECT], "slots": 1}
         pairing = self.world.client.post("/v1/workers/pairings", json=body, headers=self.world.owner)
         assert pairing.status_code == 201, pairing.text
@@ -279,7 +228,7 @@ class Machine:
         self.token = (self.state / "token").read_text(encoding="utf-8").strip()
         assert self.token.startswith("evw_")
         worker_id = json.loads((self.state / "config.json").read_text(encoding="utf-8"))["worker_id"]
-        ready_node(self.world.client, self.world.hub.db, worker_id, self.token)  # a node of the default agent's pool
+        ready_node(self.world.client, self.world.hub.db, worker_id, self.token)
 
     def start_daemon(self) -> subprocess.Popen:
         with open(self.daemon_log, "ab") as out:
@@ -320,13 +269,11 @@ class Machine:
         return [json.loads(line) for line in self.commands_path.read_text(encoding="utf-8").splitlines()]
 
     def leased(self, run_id: int) -> list[str]:
-        """The variables the daemon told the runtime the leases of run ``run_id`` set, at its agent's start."""
         starts = [json.loads(line) for line in self.starts_path.read_text(encoding="utf-8").splitlines()]
         (start,) = [start for start in starts if start["run"] == run_id]
         return start["leased"]
 
     def files_holding(self, values: list[str]) -> list[Path]:
-        """The files under HOME that hold one of ``values``; a file the daemon removes meanwhile holds none."""
         found = []
         for path in self.home.rglob("*"):
             with contextlib.suppress(OSError):
@@ -337,15 +284,7 @@ class Machine:
         return found
 
 
-# The hub and the owner
-
-
 class World:
-    """The hub with the secrets key and the GitHub App, the git http-backend, project evo-agents (evo-agents behind
-    the git http-backend, evo-cli on github.com) and project fabrikam-lms, the owner a writer of both, the plan of each
-    pushed, a graph of evo-agents, and the App installed on maycuatroi1/evo-cli; the worker, once ``machine`` made
-    it."""
-
     def __init__(self, tmp: Path, hub: Hub, client: httpx.Client, github, git_http: GitHttp, tokens: dict):
         self.tmp = tmp
         self.hub = hub
@@ -355,13 +294,13 @@ class World:
         self.admin = bearer(tokens["admin"])
         self.owner = bearer(tokens["owner"])
         self.owner_tokens = list(tokens.values())
-        self.oauth = sample("sk-ant-oat01-")  # the owner's CLAUDE_CODE_OAUTH_TOKEN
-        self.glpat = git_http.password  # the owner's token for the git http-backend
+        self.oauth = sample("sk-ant-oat01-")
+        self.glpat = git_http.password
         self.machines: list[Machine] = []
-        self.secret_ids: dict[str, int] = {}  # the owner's secrets by name, as the audit names them by id
+        self.secret_ids: dict[str, int] = {}
         self.bare = {REPO: git_http.root / f"{REPO}.git", APP_REPO: tmp / f"{APP_REPO}.git"}
         self.origins = {
-            REPO: git_http.repo_url(f"{REPO}.git", "http"),  # an http origin: the server answers https alone
+            REPO: git_http.repo_url(f"{REPO}.git", "http"),
             APP_REPO: f"https://github.com/{GITHUB_OWNER}/{APP_REPO}.git",
         }
         env = setup_env(tmp)
@@ -389,18 +328,12 @@ class World:
         return f"{daemons}\n--- git http-backend\n{served}\n{self.hub.logs()}"
 
     def values(self) -> list[str]:
-        """Every value no file of the worker's HOME, no log and no event may hold: the owner's secrets, the owner's and
-        the admin's tokens, and what the fake GitHub handed out or holds, the tokens its App made among them."""
         return [self.oauth, self.glpat, *self.owner_tokens, *self.github.secrets()]
 
-    # As the owner
-
     def put_secrets(self, worker: str) -> None:
-        """The owner's two secrets, bound to project evo-agents on ``worker``; the env secret is the account of the
-        account pool of the project's default agent, whose runs these are."""
         bound = {"projects": [PROJECT], "workers": [worker]}
         env = {"kind": "env", "env_var": "CLAUDE_CODE_OAUTH_TOKEN", "value": self.oauth, **bound}
-        prefix = self.git_http.url  # https, the form of normalize_origin, which covers the http origin
+        prefix = self.git_http.url
         bodies = {"claude-oauth": env, "git-http": {"kind": "git", "url_prefix": prefix, "value": self.glpat, **bound}}
         for name, body in bodies.items():
             response = self.client.put(f"/v1/secrets/{name}", json=body, headers=self.owner)
@@ -439,7 +372,6 @@ class World:
         return found
 
     def leases(self, run_id: int) -> dict[str, dict]:
-        """The leases of the run as its owner sees them, by name."""
         response = self.client.get(f"/v1/projects/{PROJECT}/runs/{run_id}/credentials", headers=self.owner)
         assert response.status_code == 200, response.text
         assert all(value not in response.text for value in self.values())
@@ -454,7 +386,6 @@ class World:
         return [e["body"]["text"] for e in response.json()["events"] if isinstance(e["body"].get("text"), str)]
 
     def audit(self, action: str, run_id: int) -> list[dict]:
-        """The audit rows of ``action`` naming run ``run_id``, oldest first."""
         response = self.client.get("/v1/admin/audit", params={"action": action, "limit": 200}, headers=self.admin)
         assert response.status_code == 200, response.text
         assert all(value not in response.text for value in self.values())
@@ -462,7 +393,6 @@ class World:
         return sorted(rows, key=lambda row: row["id"])
 
     def hub_lines(self, msg: str, run_id: int) -> list[dict]:
-        """The JSON lines of hub serve's log with this message about run ``run_id``."""
         found = []
         for line in self.hub.api_log.read_text(encoding="utf-8", errors="replace").splitlines():
             with contextlib.suppress(ValueError):
@@ -472,17 +402,13 @@ class World:
         return found
 
     def revoked_at_github(self) -> list[str]:
-        """The tokens the fake GitHub was asked to revoke with DELETE /installation/token, in order."""
         calls = [call for call in self.github.calls("/installation/token") if call.method == "DELETE"]
         return [call.headers.get("authorization", "").partition(" ")[2] for call in calls]
 
     def mcp(self, token: str, message: dict, headers: dict) -> httpx.Response:
-        """``message`` to /mcp with ``token`` and ``headers``, as an agent's own client would send it."""
         return self.client.post("/mcp", json=message, headers={**bearer(token), **MCP_HEADERS, **headers})
 
     def assert_nothing_leaked(self, machine: Machine) -> None:
-        """No file under the worker's HOME holds a value, and only ~/.evo/worker/token holds the worker's token; no
-        line of the daemon's output or of the hub's logs holds either."""
         values = self.values()
         assert machine.files_holding(values) == [], "a file under the worker's HOME holds a secret's value"
         assert machine.files_holding([machine.token]) == [machine.state / "token"]
@@ -502,7 +428,7 @@ def world(hub_db, tmp_path, github, s3, monkeypatch):
     private, public = app_key()
     github.app_public_key = public
     github.install(GITHUB_OWNER, APP_REPO)
-    github.collaborate(GITHUB_OWNER, APP_REPO, Account(OWNER, OWNER_GITHUB_ID), "write")  # the owner may push there
+    github.collaborate(GITHUB_OWNER, APP_REPO, Account(OWNER, OWNER_GITHUB_ID), "write")
     with ExitStack() as stack:
         hub = Hub(hub_db, tmp_path, github, s3)
         hub.env.update(
@@ -521,7 +447,7 @@ def world(hub_db, tmp_path, github, s3, monkeypatch):
             "owner": live.sign_in(client, github, OWNER, OWNER_GITHUB_ID)["token"],
         }
         made = World(tmp_path, hub, client, github, git_http, tokens)
-        stack.callback(made.kill_daemons)  # before the hub stops
+        stack.callback(made.kill_daemons)
         projects = {
             PROJECT: registration(PROJECT, made.origins),
             OTHER_PROJECT: registration(OTHER_PROJECT, {OTHER_PROJECT: None}),
@@ -538,8 +464,6 @@ def world(hub_db, tmp_path, github, s3, monkeypatch):
 
 
 def mcp_session(path: Path) -> None:
-    """What the agent says to the hub's MCP: the handshake, kg_search and the session's projects, then the plans of
-    the run's project and of the other one."""
     messages = [
         {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": HELLO},
         {"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -567,7 +491,6 @@ def answers(path: Path) -> dict[int, dict]:
 
 
 def config_entries(env: dict) -> list[tuple[str, str]]:
-    """The GIT_CONFIG_* entries of an environment, in order."""
     count = int(env.get("GIT_CONFIG_COUNT", "0"))
     return [(env[f"GIT_CONFIG_KEY_{n}"], env[f"GIT_CONFIG_VALUE_{n}"]) for n in range(count)]
 
@@ -606,7 +529,6 @@ def test_a_worker_without_credentials_of_its_own_runs_on_leases_and_gives_them_b
     world.put_secrets(WORKER)
     proc = mac.start_daemon()
 
-    # A step on evo-agents: the env secret and the git secret, while the agent waits.
     run_id = world.dispatch(REPO)
     wait_until(started.exists, "the agent of the first run to push", WAIT, world.explain)
     leases = world.leases(run_id)
@@ -617,7 +539,6 @@ def test_a_worker_without_credentials_of_its_own_runs_on_leases_and_gives_them_b
     assert (git_lease["kind"], git_lease["target"], git_lease["worker"]) == ("git", origin, WORKER)
     assert env_lease["revoked_at"] is None and git_lease["revoked_at"] is None, "out while the run holds them"
     assert mac.files_holding(world.values()) == [], "a file under the worker's HOME holds a value while the run runs"
-    # The worker's token opens /mcp for its run alone, and only in the run's project.
     listing = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     assert world.mcp(mac.token, listing, {"X-Evo-Run": str(run_id)}).status_code == 200
     other = world.mcp(mac.token, listing, {"X-Evo-Run": str(run_id), "X-Evo-Project": OTHER_PROJECT})
@@ -629,20 +550,16 @@ def test_a_worker_without_credentials_of_its_own_runs_on_leases_and_gives_them_b
     run = world.wait_state(run_id, "done", "failed")
     assert run["state"] == "done", (run["error"], world.explain())
 
-    # The agent's environment had the env lease, and git's configuration for the leased origin alone.
     seen = json.loads(env_seen[REPO].read_text(encoding="utf-8"))
     assert seen.get("CLAUDE_CODE_OAUTH_TOKEN") == world.oauth, "the env lease is in the agent's environment"
     assert "CLAUDE_CODE_OAUTH_TOKEN" in mac.leased(run_id), "and the runtime is told it comes from a lease"
     assert (seen["EVO_RUN_ID"], seen["EVO_RUN_PROJECT"]) == (str(run_id), PROJECT)
     assert world.glpat not in json.dumps(seen), "a git lease goes to git through the helper, never into the env"
     entries = config_entries(seen)
-    # the origin is plain http on the hub and in the checkout: the run's git reaches it over https, with the helper
-    # keyed for https alone, so the lease never goes over plain http
     https = world.origins[REPO].replace("http://", "https://", 1)
     helpers = [value for key, value in entries if key == f"credential.{https}.helper"]
     assert helpers[0] == "" and helpers[1].endswith(f" worker git-credential --run {run_id}"), entries
     assert (f"url.{https}.insteadOf", world.origins[REPO]) in entries
-    # core.hooksPath names the hooks of the run's trailers Evo-Principal and Evo-Agent (autonomy-levels)
     assert {key for key, _ in entries} - {"core.hooksPath"} == {
         f"credential.{https}.helper",
         f"credential.{https}.useHttpPath",
@@ -650,7 +567,6 @@ def test_a_worker_without_credentials_of_its_own_runs_on_leases_and_gives_them_b
     }, "the origin of evo-cli is no leased one"
     assert not {"SSH_AUTH_SOCK", "GH_TOKEN", "GITHUB_TOKEN", "ANTHROPIC_API_KEY"} & seen.keys()
 
-    # Its push, and the daemon's fetch and push, reached the origin with the git lease alone.
     pushed = {command["cmd"]: command for command in mac.commands() if command["run"] == run_id}
     push = pushed[f"git push --quiet origin HEAD:refs/heads/{AGENT_PUSH}"]
     assert push["exit"] == 0, push["stderr"]
@@ -667,18 +583,17 @@ def test_a_worker_without_credentials_of_its_own_runs_on_leases_and_gives_them_b
     assert not mac.helper_calls.exists(), "the machine's own credential helper was called"
     assert not any(text.startswith("no leased credential") for text in world.texts(run_id))
 
-    # Through `evo-agents hub mcp` with the worker's token: the graph of the run's project, and no other project.
     ran_mcp = next(command for command in mac.commands() if "hub mcp" in command["cmd"])
     assert ran_mcp["exit"] == 0, mcp_err.read_text(encoding="utf-8")
     replies = answers(mcp_out)
     assert set(replies) == {1, 2, 3, 4, 5}, replies
     found = replies[2]["result"]
     assert not found.get("isError"), found
-    assert "structuredContent" not in found  # the agent's model reads the text, the labels ride in its _meta
+    assert "structuredContent" not in found
     assert found["content"][0]["_meta"][READ_META]["project"] == PROJECT
-    head, first, *_ = found["content"][0]["text"].splitlines()  # the label all its nodes share comes once
-    assert "label " in head  # the project is the one its _meta names, above
-    assert KG_QUERY in first, first  # the first result
+    head, first, *_ = found["content"][0]["text"].splitlines()
+    assert "label " in head
+    assert KG_QUERY in first, first
     projects = replies[3]["result"]["content"][0]["text"]
     assert projects.startswith(f"{PROJECT} (this session): ")
     assert OTHER_PROJECT not in projects, "the owner's other project is hidden"
@@ -690,13 +605,11 @@ def test_a_worker_without_credentials_of_its_own_runs_on_leases_and_gives_them_b
     gone = world.mcp(mac.token, listing, {"X-Evo-Run": str(run_id)})
     assert gone.status_code == 403, "the run ended: its worker's token no longer opens /mcp for it"
 
-    # The daemon gave the leases back; the hub had revoked them when the run ended, and audited both.
     wait_until(lambda: world.hub_lines("credentials given back", run_id), "the daemon's DELETE", WAIT, world.explain)
     assert world.hub_lines("credentials leased", run_id)
     assert all(lease["revoked_at"] for lease in world.leases(run_id).values())
     (lease_row,) = world.audit("credential.lease", run_id)
     assert (lease_row["actor"], lease_row["project"]) == (OWNER, PROJECT)
-    # by id: names are the owner's; the env secret went as an account of the default agent's account pool main
     git_id, oauth_id = world.secret_ids["git-http"], world.secret_ids["claude-oauth"]
     assert f"secrets={git_id} github-app=- " in lease_row["target"]
     assert lease_row["target"].endswith(f" agent-accounts={oauth_id}@pool.main"), lease_row["target"]
@@ -704,7 +617,6 @@ def test_a_worker_without_credentials_of_its_own_runs_on_leases_and_gives_them_b
     assert revoke_rows and revoke_rows[0]["target"].endswith("by=run-done"), revoke_rows
     world.assert_nothing_leaked(mac)
 
-    # A step on evo-cli, on github.com: a token of the hub's App, revoked at GitHub once the run ends.
     app_run = world.dispatch(APP_REPO)
     run = world.wait_state(app_run, "done", "failed")
     assert run["state"] == "done", (run["error"], world.explain())
@@ -754,7 +666,7 @@ def test_a_daemon_killed_mid_run_leaves_its_leases_to_the_reaper(world):
     (token,) = world.github.app_tokens
     assert world.github.covers(token, GITHUB_OWNER, APP_REPO)
 
-    proc.send_signal(signal.SIGKILL)  # no report, no DELETE, no heartbeat: the run's lease on the hub runs out
+    proc.send_signal(signal.SIGKILL)
     assert proc.wait(30) == -signal.SIGKILL
     killed_at = time.monotonic()
 

@@ -1,6 +1,3 @@
-"""The named sections of the hub's configuration: together they hold each field of HubConfig once, and each section
-reads what the flat configuration holds."""
-
 from __future__ import annotations
 
 from collections import Counter

@@ -1,13 +1,3 @@
-"""The audit samples of the hub's merge queue on GitLab (``evo_agents.hub.server.merge.service.post_merge``; plan gitlab-merge-queue,
-criterion a6), against Postgres and the fake GitLab of ``tests.hub.fake_gitlab``.
-
-The checks step 6 names: a merge request the queue merged is drawn at the policy's ``audit.sample_rate`` and goes to
-the Inbox of each admin of the project, with its link and the Judge's dimensions; a sample waiting for an answer never
-holds the queue; an admin alone answers it, ok or faulty with a note, once; faulty counts as a pass of the Judge found
-wrong in the figures; a revert of the hub is never drawn. The draw is fixed at 0.5 by the world of
-``tests.hub.test_merge_gate``; the projects and people are fictional.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -45,7 +35,7 @@ def answer(world, sample_id: int, who: str = "owner", **body):
 
 
 def test_audit_sample_draws_a_merge_at_the_policy_rate_into_each_admins_inbox(world):
-    rated(world, 1.0)  # above the draw of 0.5: every merge
+    rated(world, 1.0)
     first = merged(world, "fix/one", "Fix one")
     entry = by_iid(world)[1]
     assert kinds(entry)[-2:] == ["merged", "sampled"]
@@ -57,20 +47,20 @@ def test_audit_sample_draws_a_merge_at_the_policy_rate_into_each_admins_inbox(wo
     assert notice["details"]["sample_id"] == sampled["detail"]["sample"]
     assert notice["details"]["commits"] == [first.sha] and notice["read_at"] is None
     assert "- work: pass" in notice["body"] and "https://" in notice["body"]
-    (sample,) = queue_view(world, "other")["samples"]  # a reader sees it
+    (sample,) = queue_view(world, "other")["samples"]
     assert (sample["iid"], sample["result"], sample["repo"]) == (1, None, REPO)
 
-    rated(world, 0.1)  # below the draw: none
+    rated(world, 0.1)
     merged(world, "fix/two", "Fix two")
     assert "sampled" not in kinds(by_iid(world)[2]) and len(queue_view(world)["samples"]) == 1
-    assert by_iid(world)[2]["state"] == "merged"  # a sample waiting for an answer holds nothing
+    assert by_iid(world)[2]["state"] == "merged"
 
 
 def test_audit_sample_an_admin_answers_it_once_and_faulty_counts_against_the_judge(world):
     rated(world, 1.0)
     merged(world, "fix/one", "Fix one")
     (sample,) = queue_view(world)["samples"]
-    assert answer(world, sample["id"], "other", result="faulty").status_code == 403  # a writer
+    assert answer(world, sample["id"], "other", result="faulty").status_code == 403
     assert answer(world, sample["id"], result="unsure").status_code == 422
     assert answer(world, sample["id"] + 1000, result="ok").status_code == 404
     response = answer(world, sample["id"], result="faulty", note="  It drops   the  totals of empty reports. ")
@@ -81,20 +71,20 @@ def test_audit_sample_an_admin_answers_it_once_and_faulty_counts_against_the_jud
         "It drops the totals of empty reports.",
         "owner",
     )
-    assert answer(world, sample["id"], result="ok").status_code == 409  # once
+    assert answer(world, sample["id"], result="ok").status_code == 409
     entry = by_iid(world)[1]
     (line,) = [event for event in entry["events"] if event["kind"] == "sample_answered"]
     assert line["passed"] is False and line["detail"] == {"sample": sample["id"], "result": "faulty"}
     assert line["reason"] == "owner answered the audit sample: faulty"
     (notice,) = notices(world)
-    assert notice["read_at"] is not None  # answered: read
+    assert notice["read_at"] is not None
     figures = world.client.get(f"/v1/projects/{PROJECT}/merge-queue/figures", headers=world.headers["owner"])
     (figure,) = figures.json()["figures"]
     assert (figure["merged"], figure["reverted"], figure["judge_misses"]) == (1, 0, 1)
     a = tables.audit
     targets = sql(world.db, select(a.c.target).where(a.c.action == "merge.sample"))
     assert targets == [(f"{PROJECT}/{REPO} !1 sample={sample['id']} result=faulty",)]
-    assert "drops" not in targets[0][0]  # never the note
+    assert "drops" not in targets[0][0]
 
 
 def test_audit_sample_never_draws_a_revert_of_the_hub(world):
@@ -109,8 +99,8 @@ def test_audit_sample_never_draws_a_revert_of_the_hub(world):
     gate_pass(world)
     assert by_iid(world)[2]["state"] == "merged" and by_iid(world)[1]["state"] == "reverted"
     s = tables.merge_samples
-    assert sql(world.db, select(func.count()).select_from(s))[0][0] == 1  # !1's alone
+    assert sql(world.db, select(func.count()).select_from(s))[0][0] == 1
     assert "sampled" not in kinds(by_iid(world)[2])
-    ends(world, pipeline, "uat-smoke", "failed")  # nothing follows a merge request reverted
+    ends(world, pipeline, "uat-smoke", "failed")
     gate_pass(world)
     assert by_iid(world)[1]["state"] == "reverted"

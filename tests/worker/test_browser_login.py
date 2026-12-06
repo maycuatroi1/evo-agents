@@ -1,7 +1,3 @@
-"""The login session on the worker (plan agent-browser, criterion a7), with a stand-in for Chromium: the kind is one the
-daemon names in its heartbeat (so an old worker never claims it), a session waits for Save, and only Save sends the
-profile; cancel and the timeout send nothing."""
-
 from __future__ import annotations
 
 import asyncio
@@ -31,7 +27,6 @@ class Reports:
 
 
 def stand_in(*, sent: list[int]):
-    """A Run with a browser whose profile save sends ``sent`` and which a test stops or finishes."""
     saved: list[str] = []
     profiles = types.SimpleNamespace(login_url=None, sent=[])
 

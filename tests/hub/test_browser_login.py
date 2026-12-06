@@ -1,9 +1,3 @@
-"""Login sessions of browser identities on the hub (plan agent-browser, criterion a7): a run of kind browser with no
-agent and no repo, queued on the worker that holds the identity (or, for a Move, on another one), claimed only by a
-daemon that says it runs the kind, holding the identity from its claim. Save (the finish of the run) is what seals the
-profile and raises the version; the profile of a Move goes to the new worker; cancelling saves nothing. An identity
-that turns needs_login sends its owner a notice with a link to log it in, and disable and enable switch it off and on."""
-
 import pytest
 
 from tests.hub import pg
@@ -33,7 +27,6 @@ KINDS = ("step", "browser")
 
 
 def login_worker(client, headers, name: str, *, kinds=KINDS) -> dict:
-    """A worker with the feature browser whose daemon says it runs the kinds ``kinds``."""
     worker = add_browser_worker(client, headers, name)
     assert browser_beat(client, worker, REPORT, run_kinds=kinds).status_code == 200
     return worker
@@ -76,7 +69,7 @@ def test_browser_login_session_is_claimed_by_the_identity_worker_and_save_seals_
     assert of_run(db, run["id"], "pinned_worker_id", "timeout_s", "max_attempts", "repos") == [
         (box["id"], browser_login.TIMEOUT_MINUTES * 60, 1, None)
     ]
-    assert login(client, headers["owner"], identity["id"]).status_code == 409  # a session waits already
+    assert login(client, headers["owner"], identity["id"]).status_code == 409
 
     spec = claim(client, box)
     assert spec["id"] == run["id"] and spec["kind"] == "browser" and spec["browser_identities"] == [identity["id"]]
@@ -134,10 +127,10 @@ def test_browser_login_session_move_hands_no_profile_and_the_identity_moves_afte
 
     run = queued(client, headers["owner"], identity["id"], worker="lab")
     assert run["title"] == "Move browser identity northwind-admin on lab"
-    assert claim(client, box) is None  # the session is lab's
+    assert claim(client, box) is None
     assert claim(client, lab)["id"] == run["id"]
     leased = lease(client, lab, run["id"], identity["id"]).json()
-    assert (leased["version"], leased["profile"]) == (1, None)  # a profile does not leave its worker
+    assert (leased["version"], leased["profile"]) == (1, None)
     assert control(client, headers["owner"], run["id"], "finish").status_code == 200
     moved(client, lab, run["id"], "interactive")
     saved = send(client, lab, run["id"], identity["id"], profile_archive(tmp_path, "after"), 1)
@@ -155,7 +148,7 @@ def test_browser_login_session_is_refused_for_what_cannot_take_it(stored):
     refused = login(client, headers["owner"], elder["id"])
     assert refused.status_code == 409 and "does not say it runs browser" in refused.json()["message"]
     assert claim(client, old) is None
-    assert login(client, headers["other"], identity["id"]).status_code == 404  # another member's
+    assert login(client, headers["other"], identity["id"]).status_code == 404
     assert login(client, headers["owner"], 99999).status_code == 404
     set_identity(db, identity["id"], status="disabled")
     disabled = login(client, headers["owner"], identity["id"])
@@ -163,7 +156,7 @@ def test_browser_login_session_is_refused_for_what_cannot_take_it(stored):
     set_identity(db, identity["id"], status="active", held_by_run=None)
     run = queued(client, headers["owner"], identity["id"])
     assert claim(client, box)["id"] == run["id"]
-    assert login(client, headers["owner"], identity["id"]).status_code == 409  # held by the session
+    assert login(client, headers["owner"], identity["id"]).status_code == 409
     assert control(client, headers["owner"], run["id"], "cancel").status_code == 200
 
     assert "browser" in runs.RUN_KINDS
@@ -175,7 +168,7 @@ def test_browser_login_session_finish_is_for_author_and_browser_runs_only(stored
     identity = created(client, headers["owner"], "northwind-admin", worker="forge")
     run = queued(client, headers["owner"], identity["id"])
     early = control(client, headers["owner"], run["id"], "finish")
-    assert early.status_code == 409  # queued: nothing runs yet
+    assert early.status_code == 409
     assert claim(client, box)["id"] == run["id"]
     moved(client, box, run["id"], "interactive")
     asked = control(client, headers["owner"], run["id"], "finish")
@@ -183,7 +176,7 @@ def test_browser_login_session_finish_is_for_author_and_browser_runs_only(stored
     assert control(client, headers["other"], run["id"], "finish").status_code == 403
     assert of_run(stored.db, run["id"], "finish_requested_at")[0][0] is not None
     plan = client.post(f"/v1/projects/{PROJECT}/runs/{run['id']}/finish", headers=headers["owner"])
-    assert plan.status_code == 200  # asked again: nothing changes
+    assert plan.status_code == 200
 
 
 def test_needs_login_sends_the_owner_a_notice_with_a_log_in_link(stored, tmp_path):
@@ -214,7 +207,7 @@ def test_needs_login_identity_is_switched_off_and_on_by_its_manager(stored, tmp_
     assert off.status_code == 200 and off.json()["status"] == "disabled"
     assert client.post(f"{PATH}/{identity['id']}/disable", headers=headers["other"]).status_code == 404
     on = client.post(f"{PATH}/{identity['id']}/enable", headers=headers["owner"])
-    assert on.json()["status"] == "needs_login"  # never saved: it waits for its first login
+    assert on.json()["status"] == "needs_login"
     assert client.post(f"{PATH}/{identity['id']}/enable", headers=headers["owner"]).status_code == 409
     assert save(stored, identity["id"], 0, profile_archive(tmp_path, "northwind")) == 1
     client.post(f"{PATH}/{identity['id']}/disable", headers=headers["owner"])
@@ -246,7 +239,7 @@ def test_login_decision_of_a_plan_run_is_open_once_with_done_and_skip_and_the_li
     first = asked.json()
     assert first["outcome"] == "asked" and first["identity_id"] == identity["id"] and first["decision_id"]
     again = browser_login_ask(stored, box, run_id, str(identity["id"]))
-    assert again.json()["decision_id"] == first["decision_id"]  # one open login decision at a time
+    assert again.json()["decision_id"] == first["decision_id"]
 
     d = tables.decisions
     row = sql(db, select(d.c.category, d.c.state, d.c.options, d.c.context).where(d.c.run_id == run_id))

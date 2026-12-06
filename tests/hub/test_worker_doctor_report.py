@@ -1,13 +1,3 @@
-"""The doctor reports of workers (``evo_agents.hub.server.workers.service.doctor``), as criterion a6 of plan credential-sharing
-names them: schema 0108 and going back; POST /v1/worker/doctor keeps the newest report of the worker whose token sent
-it, redacted, and the list of workers shows it; narrowing a worker to a unit answers 409 with the reason without a
-report, with one older than 48 hours or with a high finding; a report with a high finding stops a narrowed worker
-taking the runs of its units' members, never its owner's, and tells the owner once with the notice worker_doctor. The
-workers here are of no pool and their runs of no agent (ones from before agents): a node of an agent's pool with a high
-finding its pool does not accept takes no run at all (``tests.hub.test_pool_scheduling``).
-
-Everything here needs the hub and skips without EVO_HUB_TEST_DSN."""
-
 import pytest
 
 from evo_agents.hub.runs import core as runs
@@ -102,7 +92,7 @@ def test_doctor_report_is_kept_redacted_listed_and_replaced_by_the_next(client, 
     ((kept,),) = sql(hub_db, select(w.c.doctor_findings).where(w.c.id == lab["id"]))
     assert [finding["code"] for finding in kept] == ["gh-token-file", "machine-token-on-worker", "path-not-owned"]
     assert set(kept[0]) == {"code", "severity", "detail"}
-    assert SECRET not in kept[0]["detail"] and "***" in kept[0]["detail"]  # a credential never reaches the hub's row
+    assert SECRET not in kept[0]["detail"] and "***" in kept[0]["detail"]
     later = doctor(client, lab)
     row = org_row(client, hub["owner"], lab)
     assert (row["doctor_high"], row["doctor_medium"]) == (0, 0) and row["doctor_at"] >= answer["doctor_at"]
@@ -113,7 +103,7 @@ def test_doctor_report_is_kept_redacted_listed_and_replaced_by_the_next(client, 
 def test_doctor_report_takes_only_a_live_workers_token_and_well_formed_findings(client, hub):
     lab = add_worker(client, hub["owner"], "lab")
     sent = client.post("/v1/worker/doctor", json={"findings": []}, headers={**hub["owner"], **PROTOCOL})
-    assert sent.status_code == 403, sent.text  # a member's token is no worker's
+    assert sent.status_code == 403, sent.text
     for bad in ({**HIGH, "severity": "urgent"}, {**HIGH, "code": "Not A Code"}, {**HIGH, "detail": "x" * 2001}):
         refused = client.post("/v1/worker/doctor", json={"findings": [bad]}, headers=lab["headers"])
         assert refused.status_code == 422, refused.text
@@ -126,11 +116,11 @@ def test_doctor_report_missing_stale_or_high_refuses_sharing_with_a_unit(client,
     unit(client, hub, "lab")
     lab = add_worker(client, hub["owner"], "lab", pool=None)
     refused = put_unit(client, hub["owner"], lab, "lab")
-    assert refused.status_code == 409 and "sent no doctor report" in refused.text  # an older daemon sends none
+    assert refused.status_code == 409 and "sent no doctor report" in refused.text
     doctor(client, lab, HIGH, MEDIUM)
     refused = put_unit(client, hub["owner"], lab, "lab")
     assert refused.status_code == 409 and "1 high finding" in refused.text
-    doctor(client, lab, MEDIUM)  # medium alone does not stop sharing
+    doctor(client, lab, MEDIUM)
     w = tables.workers
     sql(hub_db, update(w).where(w.c.id == lab["id"]).values(doctor_at=func.now() - func.make_interval(0, 0, 0, 0, 49)))
     refused = put_unit(client, hub["admin"], lab, "lab")
@@ -155,18 +145,18 @@ def test_doctor_report_with_high_stops_unit_runs_keeps_the_owners_and_notifies_t
     doctor(client, lab, HIGH)
     (theirs,) = dispatched(client, hub["other"], [5])
     agentless(hub_db, theirs["id"])
-    assert claim(client, lab) is None  # the member's run waits
+    assert claim(client, lab) is None
     (mine,) = dispatched(client, hub["owner"], [2])
     agentless(hub_db, mine["id"])
-    assert claim(client, lab)["id"] == mine["id"]  # its owner's runs go on
+    assert claim(client, lab)["id"] == mine["id"]
     moved(client, lab, mine["id"], "running", "failed", error="it stopped")
-    doctor(client, lab, HIGH, LEAKY)  # still high: no second notice
+    doctor(client, lab, HIGH, LEAKY)
     ((login, title, details, link),) = notices(hub_db)
     assert (login, link) == (OWNER, f"/workers/{lab['id']}")
     assert details == {"worker_id": lab["id"], "worker": "lab", "codes": ["other-admin"]}
     assert "stopped taking shared runs" in title
     assert claim(client, lab) is None
-    doctor(client, lab, MEDIUM)  # fixed: the member's runs come back
+    doctor(client, lab, MEDIUM)
     assert claim(client, lab)["id"] == theirs["id"]
     assert len(notices(hub_db)) == 1
 
@@ -179,6 +169,6 @@ def test_doctor_report_with_high_on_a_worker_not_narrowed_changes_nothing_and_no
     doctor(client, lab, HIGH)
     (theirs,) = dispatched(client, hub["other"], [4])
     agentless(hub_db, theirs["id"])
-    assert claim(client, lab)["id"] == theirs["id"]  # shared with every writer: the doctor does not narrow it
+    assert claim(client, lab)["id"] == theirs["id"]
     assert notices(hub_db) == []
     assert OTHER != OWNER

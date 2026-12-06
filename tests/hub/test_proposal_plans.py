@@ -1,14 +1,3 @@
-"""An accepted proposal of tier 2 becomes the Curator's plan as one of tier 1 does, and POST
-/v1/projects/{p}/curator/proposals/{id}/plan makes the Curator's plan of an accepted proposal that has no change yet
-(``evo_agents.hub.server.proposal_plans``): criteria a4 and a5 of the plan accepted-proposals-move-on.
-
-The night shift builds a tier 2 change, the Judge judges it and its pull request stays open for its owner: the hub
-merges tier 0 alone unless the charter's auto_merge names more. Accepting a tier 3 proposal records the answer alone,
-unless the charter's planned_tiers names tier 3 (criterion a2 of the plan proposals-answer-themselves): then it becomes
-the Curator's plan, is built and judged, and merges when auto_merge names tier 3. A tier 2 change that signs of score
-hacking, or the files its diff really touches, put at tier 3 stops as tier 1 does. The world, GitHub and its helpers
-are ``tests.hub.test_curator_changes``'s."""
-
 from __future__ import annotations
 
 import json
@@ -59,16 +48,15 @@ from tests.hub.test_run_stream import serving
 from tests.hub.test_runs import moved
 
 WAIT_TEST = [{"repo": "evo-agents", "path": "tests/test_wait.py"}]
-FEATURE = {"kind": "feature", "paths": WAIT_TEST}  # tier 2, from its kind alone
-CI_CHANGE = {"kind": "ci_change", "paths": [{"repo": "evo-agents", "path": ".github/workflows/ci.yml"}]}  # tier 3
+FEATURE = {"kind": "feature", "paths": WAIT_TEST}
+CI_CHANGE = {"kind": "ci_change", "paths": [{"repo": "evo-agents", "path": ".github/workflows/ci.yml"}]}
 TWO_REPOS = {"kind": "feature", "paths": [*WAIT_TEST, {"repo": "lumen-kb-docs", "path": "docs/x.md"}]}
-RULES_CHANGE = {"kind": "curator_rules", "paths": WAIT_TEST}  # tier 3 from its kind, on a path no rule protects
+RULES_CHANGE = {"kind": "curator_rules", "paths": WAIT_TEST}
 ALL_TIERS = [0, 1, 2, 3]
 
 
 @contextmanager
 def planning(world, tiers: list[int]):  # noqa: F811
-    """The charter planning ``tiers`` alone while the block runs, then the world's charter again."""
     written(world.client, world.headers["owner"], curator_charter(planned_tiers=tiers))
     yield
     written(world.client, world.headers["owner"], curator_charter())
@@ -80,8 +68,6 @@ def audited_plans(world) -> list[str]:  # noqa: F811
 
 
 def answered_all(world, *proposals: tuple[dict, str]) -> list[dict]:  # noqa: F811
-    """One review run's proposals, each ``(body, action)``, recorded, the run ended, and each answered by owner; the
-    proposals as answered."""
     run_id = review_run(world)
     evidence = [{"kind": "run", "run_id": run_id, "seq": 1}]
     made = [
@@ -97,9 +83,6 @@ def answered_all(world, *proposals: tuple[dict, str]) -> list[dict]:  # noqa: F8
 
 def plan_of(world, proposal_id: int, headers=None):  # noqa: F811
     return world.client.post(path("proposals", str(proposal_id), "plan"), headers=headers or world.headers["owner"])
-
-
-# a4: accepting a tier 2 proposal makes its plan, as tier 1
 
 
 def test_curator_plan_an_accepted_tier_2_proposal_becomes_a_plan_as_tier_1_does(world):  # noqa: F811
@@ -134,13 +117,13 @@ def test_curator_plan_a_tier_2_change_is_built_judged_and_left_open_for_its_owne
     assert moved_on(world) == {"opened": 1}
     change = judged(world)
     assert (change["passed"], change["tier"]) == (True, 2)
-    world.github.ci(HEAD, runs=GREEN, statuses=SUCCESS)  # every condition of a merge but its tier holds
+    world.github.ci(HEAD, runs=GREEN, statuses=SUCCESS)
     found = moved_on(world)
     assert found.get("open") == 1 and "merged" not in found, found
     change = one_change(world)
     assert (change["state"], change["reason"]) == ("open", "tier 2 waits for its owner to merge it")
     assert world.github.merges == [] and calls(world.github, "PUT", "/merge") == []
-    (check,) = calls(world.github, "POST", "/check-runs")  # the Judge's check run is there for its owner
+    (check,) = calls(world.github, "POST", "/check-runs")
     assert json.loads(check.body)["conclusion"] == "success"
 
 
@@ -184,13 +167,13 @@ STOPS = [
 @pytest.mark.parametrize("raised_by, why", STOPS)
 def test_curator_plan_a_tier_2_change_raised_to_tier_3_stops_as_tier_1_does(world, raised_by, why):  # noqa: F811
     proposal = accepted(world, **FEATURE)
-    if raised_by == "signs":  # its pull request touches a protected path of the charter: the hub fails it at once
+    if raised_by == "signs":
         builder(world, SIGNED)
         assert moved_on(world) == {"signs": 1}
         world.github.ci(HEAD, runs=GREEN, statuses=SUCCESS)
         assert moved_on(world) == {"checked": 1, "open": 1}
         assert "signs of score hacking" in proposal_of(world, proposal["id"])["tier_reasons"][-1]
-    else:  # the diff the Judge read touches the configuration of tests: tier 3, though the Judge passed it
+    else:
         builder(world)
         assert moved_on(world) == {"opened": 1}
         change = judged(world, paths=["tests/test_wait.py", "pytest.ini"])
@@ -204,18 +187,15 @@ def test_curator_plan_a_tier_2_change_raised_to_tier_3_stops_as_tier_1_does(worl
     assert (change["state"], change["tier"]) == ("open", 3) and why in change["reason"], change
     assert proposal_of(world, proposal["id"])["tier"] == 3
     assert world.github.merges == [] and calls(world.github, "PUT", "/merge") == []
-    assert fire(world.client, NIGHT).get("builder") is None  # nothing of it is built again
-
-
-# a5: POST .../proposals/{id}/plan for a proposal accepted without a change
+    assert fire(world.client, NIGHT).get("builder") is None
 
 
 def test_curator_plan_route_makes_an_accepted_proposal_without_a_change_the_curators_plan(world):  # noqa: F811
-    with planning(world, [0, 1]):  # accepted while the charter did not plan tier 2
+    with planning(world, [0, 1]):
         (old,) = answered_all(world, (FEATURE, "accept"))
     assert changes(world) == []
 
-    assert plan_of(world, old["id"], world.headers["other"]).status_code == 403  # a writer, not an admin
+    assert plan_of(world, old["id"], world.headers["other"]).status_code == 403
     worker_token = {"Authorization": world.worker["headers"]["Authorization"]}
     assert plan_of(world, old["id"], worker_token).status_code == 403
     assert plan_of(world, 999).status_code == 404
@@ -242,7 +222,7 @@ def test_curator_plan_route_makes_an_accepted_proposal_without_a_change_the_cura
     assert len(changes(world)) == 1 and len(audited_plans(world)) == 1
 
     assert protect(world).json()["protected"] is True
-    assert fire(world.client, NIGHT)["builder"] == 1  # the night shift builds it as any planned change
+    assert fire(world.client, NIGHT)["builder"] == 1
 
 
 def test_curator_plan_route_refuses_a_proposal_not_accepted_or_of_tier_3(world):  # noqa: F811
@@ -259,7 +239,7 @@ def test_curator_plan_route_refuses_a_proposal_not_accepted_or_of_tier_3(world):
     )
     assert changes(world) == [] and audited_plans(world) == []
 
-    left = plan_of(world, wide["id"])  # a draft that cannot become a plan: its change is left open, with why
+    left = plan_of(world, wide["id"])
     assert left.status_code == 201, left.text
     change = left.json()
     assert (change["state"], change["plan_id"], change["branch"]) == ("open", None, None)
@@ -267,11 +247,11 @@ def test_curator_plan_route_refuses_a_proposal_not_accepted_or_of_tier_3(world):
     assert acts(ledger_of(world, wide["id"]))[-1] == ("left_open", "curator")
     assert audited_plans(world) == [f"{PROJECT}/no plan proposal:{wide['id']} change:{change['id']} branch=-"]
     assert answer(world.client, world.headers["owner"], deferred["id"], "accept").status_code == 200
-    assert {item["proposal_id"] for item in changes(world)} == {wide["id"], deferred["id"]}  # accepting it plans it
+    assert {item["proposal_id"] for item in changes(world)} == {wide["id"], deferred["id"]}
 
 
 def test_curator_plan_route_makes_a_tier_3_proposal_the_curators_plan_once_the_charter_plans_tier_3(world):  # noqa: F811
-    with planning(world, []):  # a charter that plans no tier: accepting records the answer alone
+    with planning(world, []):
         top, feature = answered_all(world, (RULES_CHANGE, "accept"), (FEATURE, "accept"))
         assert (top["tier"], feature["tier"], top["change"], feature["change"], changes(world)) == (
             3,
@@ -282,7 +262,7 @@ def test_curator_plan_route_makes_a_tier_3_proposal_the_curators_plan_once_the_c
         )
         refused = plan_of(world, feature["id"])
         assert refused.status_code == 409 and "the night shift builds no tier alone" in refused.text
-    refused = plan_of(world, top["id"])  # the world's charter plans tiers 0 to 2
+    refused = plan_of(world, top["id"])
     assert refused.status_code == 409 and "the night shift builds tiers 0 to 2 alone" in refused.text
     written(world.client, world.headers["owner"], curator_charter(planned_tiers=[0, 3]))
     made = plan_of(world, top["id"])
@@ -300,7 +280,7 @@ def test_curator_plan_the_brief_lists_a_change_with_no_plan_to_build_not_to_merg
     assert (change["state"], change["plan_id"], change["branch"]) == ("open", None, None)
     assert briefed(world.client, BRIEF) == {"brief": 1}
     body = body_of(world.db)
-    assert body["awaiting_merge"] == {"total": 0, "listed": []}  # no branch: nothing to merge
+    assert body["awaiting_merge"] == {"total": 0, "listed": []}
     (planned,) = body["planned_changes"]["listed"]
     assert (planned["id"], planned["plan_id"], planned["repo"]) == (change["id"], None, None)
     (note,) = briefs_of(world.client, world.headers["owner"])
@@ -329,27 +309,24 @@ def test_curator_plan_route_on_the_command_line(world, tmp_path, monkeypatch, ca
         assert refused.code == 1 and "has change #1 already, planned" in refused.err
 
 
-# a3: a proposal carries the change accepting it made, which its page shows
-
-
 def test_curator_plan_a_proposal_carries_the_change_accepting_it_made(world):  # noqa: F811
     deferred, top, wide, made = answered_all(
         world, (FEATURE, "defer"), (CI_CHANGE, "accept"), (TWO_REPOS, "accept"), (FEATURE, "accept")
     )
     listed = {item["proposal_id"]: item for item in changes(world)}
-    assert made["change"] == listed[made["id"]]  # the answer carries it at once
+    assert made["change"] == listed[made["id"]]
     assert (made["change"]["state"], made["change"]["tier"]) == ("planned", 2)
     assert made["change"]["plan_id"].startswith(f"curator-{made['id']}-")
-    for who in ("owner", "other"):  # an admin and a writer read it alike
+    for who in ("owner", "other"):
         shown = world.client.get(path("proposals", str(made["id"])), headers=world.headers[who])
         assert shown.status_code == 200 and shown.json()["change"] == listed[made["id"]], shown.text
     left = proposal_of(world, wide["id"])["change"]
     assert (left["state"], left["plan_id"], left["branch"]) == ("open", None, None)
     assert "works in one repo, and the proposal names evo-agents, lumen-kb-docs" in left["reason"]
-    assert proposal_of(world, deferred["id"])["change"] is None  # not accepted
-    assert top["change"] is None and proposal_of(world, top["id"])["change"] is None  # tier 3 builds nothing
+    assert proposal_of(world, deferred["id"])["change"] is None
+    assert top["change"] is None and proposal_of(world, top["id"])["change"] is None
 
-    fire(world.client, NIGHT)  # the night shift passes over it: the repo's ruleset is not checked yet
+    fire(world.client, NIGHT)
     waiting = proposal_of(world, made["id"])["change"]
     assert waiting["state"] == "planned"
     assert waiting["reason"].startswith("the hub has not checked the ruleset of repo evo-agents yet"), waiting

@@ -1,6 +1,3 @@
-"""The kg/1 items of the feature docs' source (``evo_agents.hub.server.docs.kg``), as the hub checks a source's
-answer (``evo_agents.hub.kg.sources.plugins.checked``): no database, made-up documents of a project northwind."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime

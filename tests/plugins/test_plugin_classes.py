@@ -1,8 +1,3 @@
-"""The plugins and the core plugins as classes (plan oop-redesign, criterion a10): a manifest is checked by a validator
-of each extension point, held in one registry; each kind of proposal of @builder is a subclass of one Template Method
-base; the runtimes and the environments of plugins share one class of plugin name and of declaration, whose JSON is
-the one the hub has always sent; the host backs off under a ``RetryPolicy``."""
-
 from __future__ import annotations
 
 import pytest
@@ -35,7 +30,7 @@ def test_plugin_classes_each_extension_point_has_one_validator_in_the_registry()
 
 
 def test_plugin_classes_each_kind_of_builder_proposal_is_a_proposal_kind():
-    pytest.importorskip("fastapi")  # proposals holds routes: macOS and Windows install no hub-server extra
+    pytest.importorskip("fastapi")
     from evo_agents.core_plugins.builder import proposals
     from evo_agents.core_plugins.builder.kinds import ProposalKind
 

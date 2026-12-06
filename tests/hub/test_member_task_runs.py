@@ -1,12 +1,3 @@
-"""Member task runs (plan evo-creative-workspace, step 2, criterion a2; ``evo_agents.hub.server.member_tasks``): a
-writer of a project hands an agent a task with a JSON input and external asset URIs, with no Git, and reads its state
-and output.
-
-The checks the step names: POST /v1/projects/{p}/task-runs queues a run of kind task with no agent type and no repo,
-under the caller's own principal (a token, and an app session ``eva_``); a reader is refused; the worker that claims it
-gets a prompt with the input and the assets; GET .../task-runs/{task} gives its state, then its output once done, and
-follows a lost run's next attempt; its end stores task.result for the project's webhooks."""
-
 from __future__ import annotations
 
 import pytest
@@ -70,12 +61,10 @@ def test_a_writer_hands_a_task_with_no_git_under_their_own_principal(client, hub
     users = tables.users
     ((owner_id,),) = sql(hub_db, select(users.c.id).where(users.c.login == OWNER))
     ((principal,),) = of_run(hub_db, run_id, "principal_id")
-    assert principal == owner_id  # the caller's own principal, so their autonomy ceiling and accounts
+    assert principal == owner_id
     dispatches = [row for row in audit_rows(hub_db, "run") if row[0] == "run.dispatch_task"]
     assert dispatches == [("run.dispatch_task", f"{PROJECT}/task run:{run_id} assets=2", OWNER, PROJECT)]
-    # the audit row names no task, input or URI
     assert "lumenops" not in str(audit_rows(hub_db, "run"))
-    # a reader reads it, as any run of the project
     shown = task_view(client, hub["reader"], run_id)
     assert shown.status_code == 200 and shown.json()["state"] == "queued"
 

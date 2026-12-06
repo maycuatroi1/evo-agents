@@ -1,28 +1,4 @@
-"""A stand-in for ``uv tool install`` in the tests of the daemon's self-update, run as the ``uv`` the daemon finds.
-
-It writes what uv writes of a tool install of evo-ak (``uv-receipt.toml``, the dist-info with its
-``direct_url.json``, ``bin/python`` and the ``evo-agents`` command) into ``$UV_TOOL_DIR/evo-ak`` and
-``$UV_TOOL_BIN_DIR``, where ``bin/python`` and the command are shell scripts that succeed, or fail for a version that
-"does not start". What each call does comes from the JSON file ``$FAKE_UV_SCENARIO``:
-
-```
-{"nightly": "<sha>",    the commit @nightly resolves to
- "version": "0.23.0",   the version a git install gets
- "recreates": false,    true: every call deletes the environment and the command first, as uv 0.12.24 does
- "steps": ["fail", "broken", "wipe", "ok"]}   one per call, in order; "ok" once they run out
-```
-
-``fail`` exits 1 and touches nothing (a build that fails, with uv 0.6.13 over an environment of the same interpreter);
-``broken`` installs a version whose python and command exit 1; ``wipe`` deletes the environment and exits 1 (uv 0.6.13
-asked for another interpreter, then a failed build). With ``recreates`` each call deletes the environment and the
-command before its step, so ``fail`` leaves nothing either, and ``ok`` builds a new environment, without whatever else
-lay in the old one. Each call is appended to ``$FAKE_UV_LOG`` as one JSON line: its arguments, UV_TOOL_DIR,
-UV_TOOL_BIN_DIR and UV_CACHE_DIR.
-
-In ``$UV_CACHE_DIR`` an install from git leaves what uv leaves there: the checkout of the commit
-(``git-v0/checkouts``), the wheel built of it (``sdists-v9/git``) and a dependency (``archive-v0/dependency``).
-``cache clean evo-ak`` removes the wheel built and, as uv does, not the checkout.
-"""
+"""A stand-in for ``uv tool install`` in the tests of the daemon's self-update, run as the ``uv`` the daemon finds."""
 
 from __future__ import annotations
 
@@ -56,9 +32,6 @@ def write_install(
     starts: bool = True,
     link: bool = True,
 ) -> Path:
-    """The environment of a tool install of evo-ak as uv leaves it: from git at ``revision`` when ``commit`` is set,
-    else from PyPI. The command on the PATH is a symlink to the environment's, as uv makes it on Unix, or with
-    ``link=False`` a copy of it. Returns the environment's path."""
     prefix = Path(tool_dir) / "evo-ak"
     prefix.mkdir(parents=True, exist_ok=True)
     site = prefix / "lib" / "python3.12" / "site-packages"
@@ -96,7 +69,6 @@ def write_install(
 
 
 def install_script(path: Path) -> Path:
-    """An executable ``uv`` at ``path`` that runs this module with the Python running the tests."""
     _script(path, f'exec "{sys.executable}" "{Path(__file__).resolve()}" "$@"')
     return path
 

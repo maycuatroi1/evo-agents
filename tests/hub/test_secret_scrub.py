@@ -1,11 +1,3 @@
-"""The scrub of a leaked value from a project: POST and GET /v1/projects/{project}/secret-scrubs
-(``evo_agents.hub.server.credentials.service.scrubs``) and its job hub.secret_scrub_scan.
-
-Step 5 of plan secrets-stay-out-of-transcripts: an admin of the project alone scrubs; the value, its URL forms and
-each line of a value of several lines become ``***`` in the project's run events, runs, chat messages, inbox, notices,
-decisions and answers, and nowhere else; the scan finds the sessions whose transcripts hold it; the audit holds the
-counts and 8 hex digits of the value's SHA-256; no table and no log record holds the value once the scan ended."""
-
 import hashlib
 import logging
 import secrets
@@ -39,13 +31,11 @@ CLEAN_SESSION = "0199b1c2-7d3e-7a10-9c41-5e2f3a4b5c6e"
 
 
 def leaked() -> str:
-    """A fake value drawn for this test, so that finding it anywhere cannot be a coincidence."""
     return "lumen-fake-" + secrets.token_hex(12)
 
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github, s3):
-    """test_runs' members of project evo-agents, the hub admin as an admin of it, a sealing key and a blob store."""
     config = live.hub_config(hub_db, tmp_path, github, secrets_key=secrets.token_bytes(KEY_BYTES), **s3.config())
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         headers = members(client, github)
@@ -63,7 +53,6 @@ def ids_of(db, project: str) -> dict:
 
 
 def seed(db, project: str, text: str) -> dict:
-    """One row of every kind a scrub masks in ``project``, each holding ``text``; their ids by kind."""
     ids = ids_of(db, project)
     t = tables
     with live.engine(db).begin() as conn:

@@ -1,8 +1,3 @@
-"""How a hub build, whose container has no ``claude``, gets entities from a run of the project's agent pool
-(``evo_agents.hub.kg.build.entity_relay``): the build defers its items as requests, ``evo-agents hub kg entities`` answers
-them on the run's login and posts them, and the next build reads those answers as the step's inbox. The hub's routes
-are stood in for by a fake hub over the same functions, the blob store by a dict; the database is not needed."""
-
 import hashlib
 import json
 
@@ -27,8 +22,6 @@ def kg_env(tmp_path, monkeypatch):
 
 
 class Store:
-    """The blob store's fetch over a dict of hash to bytes."""
-
     def __init__(self):
         self.objects: dict[str, bytes] = {}
 
@@ -47,8 +40,6 @@ class Store:
 
 
 class Hub:
-    """GET requests and POST answers as the routes of ``evo_agents.hub.server.kg.routes.entities`` answer them."""
-
     def __init__(self, store: Store, requests: bytes):
         self.store, self.requests, self.answers, self.posts = store, requests, [], 0
 
@@ -66,7 +57,6 @@ class Hub:
 
 
 def hub_build(project, store: Store, answers: list[str], monkeypatch, tmp_path):
-    """A build as ``HubBuild.in_cache`` runs it in the container: no claude, the answers blobs as the inbox."""
     monkeypatch.setenv(claude_code.BINARY_ENV, str(tmp_path / "no-claude-in-the-container"))
     outbox: list[dict] = []
     rows, report = kg_build.build_graph(project, entity_inbox=relay.read_answers(store, answers), entity_outbox=outbox)
@@ -89,7 +79,7 @@ def test_a_hub_build_defers_to_a_pool_run_whose_answers_the_next_build_states(
     assert kept["deferred"] == 3 and kept["model"] == "claude-haiku-5-5" and kept["sink"] == "llm"
     assert "Intro" not in json.dumps(kept), "the coverage the hub keeps names no text"
 
-    monkeypatch.setenv(claude_code.BINARY_ENV, script)  # the pool run, which has claude and the lease of the login
+    monkeypatch.setenv(claude_code.BINARY_ENV, script)
     hub = Hub(store, store.objects.setdefault(sha, path.read_bytes()))
     done = kg_entities_cli.answer_all(hub, "alpha")
     assert done == {"project": "alpha", "requests": 3, "answered": 3, "kept": 3, "failed": 0, "stopped": None}

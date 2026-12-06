@@ -1,6 +1,3 @@
-"""``kg links calibrate`` (evo_agents.kg.entities.calibrate): true pairs from the merges, decoys, the table, the
-proposed threshold, determinism with the seed, the CLI help."""
-
 from types import SimpleNamespace
 
 import pytest
@@ -29,7 +26,6 @@ def view_with_merges(undone: tuple[str, ...] = ()) -> SimpleNamespace:
 
 
 def embed(texts):
-    """A name and its alias share a direction; two names that are not a pair are orthogonal."""
     out = []
     for t in texts:
         base = t.removesuffix(" alias")

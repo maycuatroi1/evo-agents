@@ -1,8 +1,3 @@
-"""Triage reaches the agent of another project (criterion a6 of the plan run-failure-triage): when the error of a failed
-run names another project, the candidates list its agents and the owner's role there, the triage agent invites one into
-the thread (``evo-agents worker triage invite``) and hands it work by a mention; with no writer grant, or a label of the
-chat someone in it does not clear, the hub says so in the thread and invites no one."""
-
 from __future__ import annotations
 
 import pytest
@@ -31,7 +26,6 @@ BOTH = {**CHECKOUTS, f"{OTHER_PROJECT}/{OTHER_PROJECT}": {"path": "/src/fabrikam
 
 
 def other_project(client, hub, hub_db, role: str | None = "writer", level: str = "internal") -> None:
-    """Project fabrikam-lms with the agent lms-bot; the owner holds ``role`` there (no grant for None)."""
     assert client.put(f"/v1/projects/{OTHER_PROJECT}", json=registration(), headers=hub["admin"]).status_code == 200
     admin = {"role": "admin", "max_level": "internal"}
     assert client.put(f"/v1/admin/projects/{OTHER_PROJECT}/grants/owner", json=admin, headers=hub["admin"]).status_code
@@ -77,7 +71,7 @@ def test_triage_project_named_in_the_error_is_listed_with_its_agents_and_the_own
     assert {a["handle"] for a in found["agents"] if a["project"] == OTHER_PROJECT} == {OTHER_AGENT, OTHER_PROJECT}
     root = said(client, hub, hub_db, run_id)[0]
     assert f"The error names another project:\n- {OTHER_PROJECT}" in root and OTHER_AGENT in root
-    assert "@" + OTHER_AGENT not in root  # naming it in the first message must not hand it work
+    assert "@" + OTHER_AGENT not in root
 
 
 def test_triage_project_not_named_in_the_error_is_no_one_to_invite(client, hub, hub_db):
@@ -103,7 +97,7 @@ def test_triage_invites_the_agent_of_the_other_project_and_hands_it_work_by_a_me
     assert f"run:{run_id}" in target and f"invited:@{OTHER_AGENT}" in target
     again = invite(client, worker, agent_run)
     assert again.status_code == 201 and again.json()["added"] is False
-    give_account_pool(hub_db, OTHER_PROJECT, OTHER_AGENT, "owner")  # a run of lms-bot has an account to use
+    give_account_pool(hub_db, OTHER_PROJECT, OTHER_AGENT, "owner")
     handed = client.post(
         f"/v1/worker/runs/{agent_run}/chat/mentions",
         json={"handle": OTHER_AGENT, "body": "the lms worker refused the checkout: look at it"},
@@ -145,7 +139,6 @@ def test_triage_label_of_the_chat_someone_does_not_clear_is_said_in_the_thread_a
     other_project(client, hub, hub_db)
     worker, run_id, agent_run = failing(client, hub, hub_db)
     chat_id = sql(hub_db, select(tables.run_triage.c.chat_id).where(tables.run_triage.c.run_id == run_id))[0][0]
-    # someone-else joins the chat with a grant on evo-agents only: the label of fabrikam-lms is past them
     assert client.put(f"/v1/chats/{chat_id}/people/someone-else", headers=hub["owner"]).status_code == 200
     refused = invite(client, worker, agent_run)
     assert refused.status_code == 409 and "someone-else" in refused.json()["message"], refused.text

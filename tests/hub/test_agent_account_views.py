@@ -1,12 +1,3 @@
-"""What every member reads of the accounts of an agent (``evo_agents.hub.server.agent_accounts.service.views``), criterion a5 of
-the plan agent-accounts.
-
-Any member of the agent's project, a reader too, reads each account of the agent with its provider, category, state,
-workers, weight, priority, end, last usage, runs and their cost over 24 hours and 7 days (null for a service account),
-the runs holding it and when a run last took it, computed as a member's own account's are; per agent and in one list
-over the projects the reader holds a grant on; with ``hub agent account list|show``. Someone without a grant gets the
-404 or 403 of reading the profile; GET /v1/accounts stays the caller's own; no value comes back."""
-
 import json
 
 import httpx
@@ -46,7 +37,6 @@ def _grant(client, headers, login: str, grant: dict) -> None:
 
 
 def _members(client, github) -> dict:
-    """The members of ``test_credentials_api``, the owner an admin, a reader, a stranger, and the agent @auditor."""
     headers = credentials_api.members(client, github)
     headers["reader"] = bearer(live.sign_in(client, github, READER, READER_ID)["token"])
     headers["stranger"] = bearer(live.sign_in(client, github, STRANGER, STRANGER_ID)["token"])
@@ -79,7 +69,6 @@ def test_agent_account_figures_are_read_by_every_member_as_a_members_own_are(cli
     added(client, hub["owner"], "gitlab-a", body(gitlab, workers=["box"], env_var=SERVICE_VAR))
     pooled(client, hub["owner"], "claude-a", "gitlab-a")
     done = run_under(client, hub["owner"], worker)
-    # an agent's account reaches its runs through its account pool, which leases model accounts alone
     assert {lease["name"] for lease in leased(client, worker, done)["leases"]} == {lease_name("claude-a")}
     finish(client, worker, done)
     cost(hub_db, done, 0.75)
@@ -96,12 +85,11 @@ def test_agent_account_figures_are_read_by_every_member_as_a_members_own_are(cli
     assert (a["runs_24h"], a["runs_7d"], a["cost_24h_usd"], a["cost_7d_usd"]) == (2, 2, 0.75, 0.75)
     assert a["held_by"] == [{"run_id": held, "project": PROJECT, "state": "leased"}]
     assert a["last_leased_at"] is not None and a["last_usage"] is None
-    assert (g["provider"], g["category"], g["runs_7d"]) == ("gitlab", "service", 0)  # leased to no run
+    assert (g["provider"], g["category"], g["runs_7d"]) == ("gitlab", "service", 0)
     assert (g["cost_24h_usd"], g["cost_7d_usd"]) == (None, None)
     one = client.get(path("claude-a"), headers=hub["other"])
     assert one.status_code == 200 and one.json() == a, one.text
 
-    # the list over every project the reader holds a grant on: the same accounts, with their project and agent
     listed = client.get("/v1/agent-accounts", headers=hub["reader"])
     assert listed.status_code == 200 and listed.headers["cache-control"] == "no-store", listed.text
     rows = by_name(listed.json())
@@ -116,7 +104,6 @@ def test_agent_account_figures_are_read_by_every_member_as_a_members_own_are(cli
     narrowed = client.get("/v1/agent-accounts", params={"project": PROJECT, "handle": "nobody"}, headers=hub["reader"])
     assert narrowed.status_code == 200 and narrowed.json() == []
 
-    # GET /v1/accounts stays the caller's own: no account of the agent there
     assert client.get("/v1/accounts", headers=hub["owner"]).json() == []
     for text in (claude, gitlab):
         assert text not in response.text and text not in listed.text and text not in one.text
@@ -133,7 +120,6 @@ def test_agent_account_is_hidden_from_who_cannot_read_the_agent(client, hub, hub
     assert client.get(path(handle="nobody"), headers=hub["reader"]).status_code == 404
     missing = client.get(path("claude-z"), headers=hub["reader"])
     assert missing.status_code == 404 and "no account named claude-z" in missing.text
-    # the default agent and a deleted one have no account
     assert client.get(path(handle=PROJECT), headers=hub["reader"]).json() == []
     assert client.delete(f"/v1/projects/{PROJECT}/agents/auditor", headers=hub["owner"]).status_code == 200
     assert client.get(path(), headers=hub["reader"]).json() == []
@@ -142,7 +128,6 @@ def test_agent_account_is_hidden_from_who_cannot_read_the_agent(client, hub, hub
 
 @pytest.fixture
 def cli_hub(hub_db, tmp_path, github, app_key):
-    """``test_secrets_cli.hub`` with this module's members and a home signed in for the reader."""
     app = create_app(credentials_api.hub_config(hub_db, tmp_path, github, app_key))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as client:
         headers = _members(client, github)

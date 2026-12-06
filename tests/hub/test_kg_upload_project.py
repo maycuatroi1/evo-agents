@@ -1,11 +1,3 @@
-"""A project made from an upload (plan kg-upload-archive, step 3): ``hub kg upload FILE --new-project P [--label L]``
-creates P with no harness (the default ladder, a hub sink that clears L, a Claude Code sink that clears only
-``internal``, a minimal knowledge config, its creator as admin) and uploads into it; it takes what registering a
-project takes, spends a register right as registering does, refuses a name the hub holds, and the first build that
-follows queues a kg_init run with ``first_build``.
-
-The api and the worker run in this process and the blob store is moto's, as in ``tests.hub.test_kg``."""
-
 from __future__ import annotations
 
 import argparse
@@ -84,7 +76,6 @@ def grant_of(hub, project_id: int, login: str):
 
 
 def register_right(hub, login: str) -> tuple[dict, int]:
-    """The Authorization header of ``login``, who accepted a register invite link; the invite's id."""
     headers = live.bearer(live.insert_token(hub.db, login))
     users, invites = tables.users, tables.invites
     ((user_id,),) = query(hub.db, select(users.c.id).where(users.c.login == login))
@@ -154,7 +145,6 @@ def test_a_member_needs_a_register_right_and_spends_it(hub, tmp_path):
     with pytest.raises(HubError) as again:
         send(hub, founder, notes(tmp_path), project="lumen-other")
     assert again.value.status == 403 and project_row(hub, "lumen-other") is None
-    # the founder keeps uploading into their project with --project, as its admin
     more = zip_of({"more.md": b"# More\n"}, tmp_path / "more.zip")
     kept, _, _ = kg_routes.send(Uploads(InProcessHub(hub.client, founder), NEW), more, label="public")
     assert kept["state"] == "extracting"

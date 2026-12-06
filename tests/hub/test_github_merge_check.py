@@ -1,15 +1,3 @@
-"""The merge check of a run's pull request on github.com (``evo_agents.hub.server.merge.service.check``; plan
-super-board-parity-2, step 1), against Postgres and the fake GitHub of ``tests.hub.fake_github``: the real GitHub is
-never called.
-
-The checks the step names: in a repo whose policy has merge_check on, the agent of a plan run asks for the check and
-waits on a wait of the run, holding no slot; the job queues the merge queue's judge run, whose claim says to merge the
-base into the head and run the checks there; its verdict ends the check and answers the wait, and the verdict holds
-for the head it judged alone: a new head starts the check again, and the old judge run's verdict no longer counts. A
-conflict fails it with needs a rebase. A repo that leaves merge_check off, a pull request of another branch and one
-from a fork are refused. The projects and people are fictional.
-"""
-
 from __future__ import annotations
 
 from functools import partial
@@ -50,7 +38,6 @@ PLAN_ID = "pull-check"
 BRANCH = "plan/pull-check"
 VERIFY = "python -m pytest -q"
 HEAD, NEWER = "a1" * 20, "b2" * 20
-# The verify of the step that merges and deploys: it reads what the merge does, so the merge check never runs it
 DEPLOYED = "curl -fsS https://hub.example/v1/health"
 READ = {"pull_requests": "read", "contents": "read", "metadata": "read"}
 
@@ -88,10 +75,6 @@ def beat(world, free_slots: int = 2) -> None:
 
 @pytest.fixture
 def world(hub_db, tmp_path, github, app_key):  # noqa: F811
-    """test_credentials_api's project, its hub holding the workers' App, installed on evo-agents with pull_requests
-    read; owner an admin with the worker mac-mini, which judges merge requests, a node of the pool of the project's
-    default agent (which has an account pool); the policy has merge_check on for evo-agents; a plan run of its step on
-    mac-mini running, and its pull request #7 open at HEAD."""
     config = credentials_config(hub_db, tmp_path, github, app_key)
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         headers = members(client, github)
@@ -135,7 +118,6 @@ def checks_pass(world) -> dict:
 
 
 def judge_run(world) -> tuple[dict, dict]:
-    """The judge run the check queued, claimed by mac-mini and running; (its claim, its key's headers)."""
     spec = claim(world.client, world.worker)
     assert spec is not None and spec["kind"] == "judge" and not spec["plan_id"], spec
     moved(world.client, world.worker, spec["id"], "running")
@@ -171,7 +153,7 @@ def test_github_merge_check_judges_the_head_merged_with_the_base_and_its_verdict
     assert asked.status_code == 200, asked.text
     found = asked.json()
     assert (found["number"], found["head_sha"], found["state"]) == (7, HEAD, "judging")
-    assert decision(world, found["decision_id"]).category == "wait"  # the agent ends its turn: the run parks
+    assert decision(world, found["decision_id"]).category == "wait"
     again = ask(world).json()
     assert again["decision_id"] == found["decision_id"], "asking again keeps the one wait"
 
@@ -192,7 +174,7 @@ def test_github_merge_check_judges_the_head_merged_with_the_base_and_its_verdict
     assert (inputs.json()["iid"], inputs.json()["verify"]) == (7, [VERIFY]), "step 2 is not done: its verify waits"
     passed = verdict(world, spec, headers, HEAD)
     assert passed.status_code == 200, passed.text
-    assert passed.json()["passed"] and passed.json()["state"] == "judging"  # the risk is weighed next
+    assert passed.json()["passed"] and passed.json()["state"] == "judging"
     moved(world.client, world.worker, spec["id"], "verifying", "done")
 
     assert checks_pass(world) == {"checks_passed": 1}
@@ -207,7 +189,7 @@ def test_github_merge_check_a_new_head_voids_the_verdict_and_the_old_judge_run(w
     first = ask(world).json()
     checks_pass(world)
     spec, headers = judge_run(world)
-    opened(world, NEWER)  # the run pushed again while its Judge read the old head
+    opened(world, NEWER)
     renewed = ask(world).json()
     assert (renewed["head_sha"], renewed["state"]) == (NEWER, "judging")
     old = verdict(world, spec, headers, HEAD)
@@ -231,8 +213,6 @@ def test_github_merge_check_a_conflict_with_the_base_fails_it_with_needs_a_rebas
 
 
 def test_github_merge_check_passes_signs_its_judge_weighed_and_fails_on_a_hidden_check(world):
-    """Run #1673 failed pull request #462 unjudged on the golden contract additions its plan asked for: in a merge
-    check the Judge weighs the signs, and its pass holds; a failed hidden check still fails it, saying how it ended."""
     ask(world)
     checks_pass(world)
     spec, headers = judge_run(world)
@@ -263,10 +243,7 @@ def comments_pass(world) -> dict:
 
 
 def test_github_merge_check_comments_its_verdict_on_the_pull_request_once_a_head(world):
-    """The owner asked to read the Judges' verdict on the pull request itself: once a check settles, the hub comments
-    on it once for that head, with the checks by number and time, the signs weighed and its judge run on the hub, and
-    keeps the reasons of the safety and security dimensions on the hub."""
-    for found in world.github.installations.values():  # the workers' App opens pull requests: it writes them too
+    for found in world.github.installations.values():
         found.permissions["pull_requests"] = "write"
     ask(world)
     checks_pass(world)
@@ -321,15 +298,11 @@ def test_github_merge_check_a_check_turned_off_while_judging_fails_and_wakes_the
     assert decision(world, found["decision_id"]).state == "answered"
 
 
-# The gate of the agent's merge command (K5) and the ancestry of its merge
-
-
 MERGED_AT = "2026-10-30T12:00:00Z"
 MERGE = "c3" * 20
 
 
 def passed_check(world) -> int:
-    """Ask for the check of pull request #7 at HEAD and have the Judge pass it; the wait's decision."""
     found = ask(world).json()
     checks_pass(world)
     spec, headers = judge_run(world)
@@ -388,7 +361,7 @@ def settle_merges(world) -> dict:
 
     state = world.client.app.state
     found = world.client.portal.call(partial(merge_ancestry.settle, state.engine, state.github_app))
-    return {key: value for key, value in found.items() if not key.startswith("comment")}  # the comments' own test
+    return {key: value for key, value in found.items() if not key.startswith("comment")}
 
 
 def merge_record(world) -> dict:

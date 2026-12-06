@@ -1,16 +1,3 @@
-"""The gate before merge of the hub's merge queue on GitLab (``evo_agents.hub.server.merge.service.gate`` and
-``.merge_judge``; plan gitlab-merge-queue, criterion a4), against Postgres and the fake GitLab of
-``tests.hub.fake_gitlab``: the real GitLab is never called.
-
-The checks step 4 names: a merge request in scope (one the hub opens for a plan once its steps in the repo are done,
-a person's labeled by a Developer, the Curator's its Judge passed) passes, in order, its pipeline on the exact head, the
-repo and branch of its plan step, the scan for score hacking, the checks and the Judge (Claude, fresh context, each
-dimension apart, the description against the diff among them), the risk, and for a high risk a second Judge; each
-gate is a line of the ledger with its reason, and a merge request held shows why, on the route and once on GitLab.
-No gate caps a diff. Out of scope, or in a project without a policy, nothing changes. The projects and people are
-fictional.
-"""
-
 from __future__ import annotations
 
 import secrets
@@ -109,7 +96,6 @@ def plan_body(steps_done: bool = False) -> dict:
 
 
 def taking(client, worker: dict, features=tuple(runs.WORKER_FEATURES)) -> dict:
-    """``worker`` after a heartbeat that says it runs every kind of run and does ``features``."""
     body = {
         "runtimes": worker["runtimes"],
         "checkouts": worker["checkouts"],
@@ -135,11 +121,6 @@ def auto(**judge_keys) -> dict:
 
 @pytest.fixture
 def world(hub_db, tmp_path, github, monkeypatch):
-    """test_credentials_api's project (lumen-kb-docs on GitLab among its repos), its hub holding the secrets key; owner
-    an admin with a forge secret over the GitLab group and the worker mac-mini, which judges merge requests, a node of
-    the pool of the project's default agent (which has an account pool), where the judge runs go; the policy has
-    lumen-kb-docs in mode auto with target branch dev; the fake GitLab holds its project, set up as the queue needs it.
-    The audit sample's draw is 0.5: a merge is a sample only at a rate above it."""
     monkeypatch.setattr(after_merge, "draw", lambda: 0.5)
     config = live.hub_config(
         hub_db, tmp_path, github, secrets_key=secrets.token_bytes(KEY_BYTES), **live.web_changes(github)
@@ -164,7 +145,6 @@ def world(hub_db, tmp_path, github, monkeypatch):
 
 
 def gate_pass(world) -> dict:
-    """One pass of the job hub.merge_queue, GitLab being the fake."""
     state = world.client.app.state
     return world.client.portal.call(
         partial(queue.advance, state.engine, state.sealer, transport=world.fake.transport())
@@ -172,7 +152,6 @@ def gate_pass(world) -> dict:
 
 
 def plan_done(world) -> int:
-    """The plan pushed, and a run of its step on mac-mini ended done; the run's id."""
     owner = world.headers["owner"]
     pushed = world.client.put(f"/v1/projects/{PROJECT}/plans/{PLAN_ID}", json={"body": plan_body()}, headers=owner)
     assert pushed.status_code == 200, pushed.text
@@ -189,7 +168,6 @@ def plan_done(world) -> int:
 
 
 def green(world, merge_request, files=None, *, status: str = "success", message: str = "Add the lumen report"):
-    """``merge_request`` with its diff, its head commit and a head pipeline of ``status`` on its head."""
     merge_request.files = list(CLEAN if files is None else files)
     merge_request.commits = [
         {"id": merge_request.sha, "title": message.splitlines()[0], "message": message, "parent_ids": []}
@@ -213,7 +191,6 @@ def one(world) -> dict:
 
 
 def gates(entry: dict) -> list[tuple]:
-    """(gate, passed) of each gate line of the ledger, the oldest first."""
     return [(event["gate"], event["passed"]) for event in reversed(entry["events"]) if event["kind"] == "gate"]
 
 
@@ -240,8 +217,6 @@ def dimensions(names=merge_gate.DIMENSIONS, **failed) -> dict:
 def judged(
     world, *, head: str, names=merge_gate.DIMENSIONS, verdict: str = "pass", extra: dict | None = None, **failed
 ) -> tuple[dict, dict]:
-    """The judge run the queue queued, claimed by mac-mini, its inputs read and its verdict posted (with ``extra``,
-    its findings and marks), then ended done; (its claim, the verdict's answer)."""
     spec = claim(world.client, world.worker)
     assert spec["kind"] == "judge" and not spec["plan_id"], spec
     headers = judge_headers(world, spec)
@@ -265,9 +240,6 @@ def judged(
     return spec, answer.json()
 
 
-# A plan's merge request, through every gate
-
-
 def test_merge_gate_opens_a_plans_merge_request_and_takes_it_through_every_gate(world):
     run_id = plan_done(world)
     assert gate_pass(world) == {"opened": 1}
@@ -278,7 +250,7 @@ def test_merge_gate_opens_a_plans_merge_request_and_takes_it_through_every_gate(
     entry = one(world)
     assert (entry["source"], entry["plan_id"], entry["steps"], entry["run_id"]) == ("plan", PLAN_ID, ["1"], run_id)
     assert entry["state"] == "gating" and entry["reason"] == "gate 1 (pipeline): no pipeline ran on its head yet"
-    assert world.project.notes == []  # a wait for the pipeline is no reason to comment
+    assert world.project.notes == []
 
     green(world, merge_request)
     assert gate_pass(world) == {"judging": 1}
@@ -290,8 +262,8 @@ def test_merge_gate_opens_a_plans_merge_request_and_takes_it_through_every_gate(
     (run,) = sql(
         world.db, select(r.c.kind, r.c.plan_id, r.c.runtime, r.c.model, r.c.selector).where(r.c.kind == "judge")
     )
-    placed = [f"pool=agent-{PROJECT}"]  # a node of the pool of the project's default agent takes it
-    assert tuple(run) == ("judge", None, "claude-code", "sonnet", placed)  # never the Builder's model
+    placed = [f"pool=agent-{PROJECT}"]
+    assert tuple(run) == ("judge", None, "claude-code", "sonnet", placed)
     spec = claim(world.client, world.worker)
     curator = spec["curator"]
     assert (curator["role"], curator["change_id"], curator["forge"]) == ("judge", None, "gitlab")
@@ -302,7 +274,7 @@ def test_merge_gate_opens_a_plans_merge_request_and_takes_it_through_every_gate(
     assert "Builder's transcript" not in spec["prompt"] and "evidence" not in spec["prompt"].lower()
 
     no_key = world.client.get(f"/v1/worker/runs/{spec['id']}/merge-judge", headers=world.worker["headers"])
-    assert no_key.status_code == 403  # the worker token alone reads no hidden check
+    assert no_key.status_code == 403
     inputs = world.client.get(f"/v1/worker/runs/{spec['id']}/merge-judge", headers=judge_headers(world, spec))
     assert inputs.status_code == 200 and inputs.headers["cache-control"] == "no-store"
     assert (inputs.json()["verify"], inputs.json()["hidden_checks"], inputs.json()["second"]) == ([VERIFY], [], False)
@@ -323,7 +295,7 @@ def test_merge_gate_opens_a_plans_merge_request_and_takes_it_through_every_gate(
 
     entry = one(world)
     assert entry["state"] == "ready" and entry["queued_at"] is not None and entry["judge_run_id"] is None
-    assert gates(entry) == [(1, False), *((gate, True) for gate in range(8))]  # it waited for its pipeline first
+    assert gates(entry) == [(1, False), *((gate, True) for gate in range(8))]
     kinds = [event["kind"] for event in reversed(entry["events"])]
     assert kinds[0] == "opened" and "judged" in kinds and kinds[-1] == "queued"
     verdict = next(event for event in entry["events"] if event["kind"] == "judged")
@@ -335,7 +307,7 @@ def test_merge_gate_opens_a_plans_merge_request_and_takes_it_through_every_gate(
     actions = [row[0] for row in sql(world.db, select(audit.c.action).where(audit.c.action.like("merge.%")))]
     assert sorted(actions) == ["merge.judge", "merge.open"]
     assert world.token not in str(entry) and world.token not in str(spec)
-    assert gate_pass(world) == {"merged": 1}  # ready, it takes its turn: tests/hub/test_merge_queue.py
+    assert gate_pass(world) == {"merged": 1}
 
 
 def test_merge_gate_a_reader_sees_the_queue_and_a_stranger_does_not(world, github):
@@ -353,9 +325,6 @@ def test_merge_gate_a_reader_sees_the_queue_and_a_stranger_does_not(world, githu
     assert listed(world, reader, repo="notes") == []
 
 
-# What holds a merge request
-
-
 def test_merge_gate_a_red_pipeline_blocks_it_with_why_once_and_a_new_push_gates_it_again(world):
     plan_done(world)
     gate_pass(world)
@@ -365,7 +334,7 @@ def test_merge_gate_a_red_pipeline_blocks_it_with_why_once_and_a_new_push_gates_
     gate_pass(world)
     entry = one(world)
     assert entry["state"] == "blocked" and entry["reason"] == "gate 1 (pipeline): its head pipeline ended failed"
-    assert len(world.project.notes) == 1  # once, however many passes read it
+    assert len(world.project.notes) == 1
     assert "is blocked at gate 1 (pipeline)" in world.project.notes[0][1]
     assert sql(world.db, select(tables.runs.c.id).where(tables.runs.c.kind == "judge")) == []
 
@@ -506,9 +475,6 @@ def test_merge_gate_judge_runs_that_end_without_a_verdict_block_it_after_three(w
     )
 
 
-# The risk and the second Judge
-
-
 def test_merge_gate_a_high_risk_needs_a_second_judge_on_opus(world):
     plan_done(world)
     gate_pass(world)
@@ -566,12 +532,12 @@ def test_merge_gate_a_head_with_the_same_patch_keeps_the_verdict(world):
     gate_pass(world)
     judged(world, head=merge_request.sha)
     assert one(world)["state"] == "ready"
-    merge_request.sha = sha_of("rebased")  # the same patch on a newer dev
+    merge_request.sha = sha_of("rebased")
     moved_files = [
         {**item, "diff": item["diff"].replace("@@ -0,0 +1,2 @@", "@@ -0,0 +1,2 @@ class Kb:")} for item in CLEAN
     ]
     green(world, merge_request, moved_files)
-    assert gate_pass(world) == {"ready": 1, "merged": 1}  # ready again, it takes its turn at once
+    assert gate_pass(world) == {"ready": 1, "merged": 1}
     entry = one(world)
     assert entry["state"] == "merged" and entry["head_sha"] == merge_request.sha
     assert len(sql(world.db, select(tables.runs.c.id).where(tables.runs.c.kind == "judge"))) == 1
@@ -579,11 +545,7 @@ def test_merge_gate_a_head_with_the_same_patch_keeps_the_verdict(world):
     assert kept and "its verdict holds" in kept[0]["reason"]
 
 
-# Finding memory (plan super-board-parity-1, step 3)
-
-
 def pushed(world, merge_request, name: str, line: str) -> None:
-    """A new head of ``merge_request`` whose patch differs: the report returns ``line``."""
     merge_request.sha = sha_of(name)
     files = [{**CLEAN[0], "diff": f"@@ -0,0 +1,2 @@\n+def total():\n+    {line}\n"}, CLEAN[1]]
     green(world, merge_request, files)
@@ -612,7 +574,6 @@ def test_merge_gate_finding_memory_a_later_round_marks_the_findings_of_the_one_b
     assert "- F1 (tests, kb/report.py:2): no test covers an empty report" in note
     assert one(world)["verdict"]["findings"][0]["posted"] is True
 
-    # A new patch: the verdict goes, its finding stays, and the next Judge must mark it; passing alone is not enough.
     pushed(world, merge_request, "second", "return 4")
     assert gate_pass(world) == {"judging": 1}
     entry = one(world)
@@ -623,7 +584,7 @@ def test_merge_gate_finding_memory_a_later_round_marks_the_findings_of_the_one_b
     assert one(world)["reason"] == "gate 5 (Judge): the hub failed tests: the Judge did not say whether F1 is fixed"
     gate_pass(world)
     assert len(world.project.notes) == 2
-    assert "no test covers" not in world.project.notes[1][1]  # an id posted before is named, not posted again
+    assert "no test covers" not in world.project.notes[1][1]
     assert "Still open from an earlier comment: F1." in world.project.notes[1][1]
 
     pushed(world, merge_request, "third", "return 5")
@@ -653,29 +614,26 @@ def test_merge_gate_finding_memory_a_verdict_kept_before_findings_still_reads(wo
     gate_pass(world)
     old = {"fingerprint": "f" * 64, "hidden_count": 0, "first": {"passed": False, "dimensions": dimensions()}}
     sql(world.db, update(tables.merge_queue).values(verdict=old))
-    _, answer = judged(world, head=merge_request.sha)  # an older worker: no findings and no marks
+    _, answer = judged(world, head=merge_request.sha)
     assert answer["state"] == "ready"
     assert one(world)["verdict"]["findings"] == []
-
-
-# Who comes in
 
 
 def test_merge_gate_takes_a_persons_merge_request_labeled_by_a_developer_alone(world):
     world.project.members.update({41: 30, 42: 20})
     labeled = world.fake.add_merge_request(world.project, "fix/kb-typo", target_branch="dev", title="Fix a typo")
-    world.fake.label(labeled, "evo-merge", 42)  # a Reporter
+    world.fake.label(labeled, "evo-merge", 42)
     assert gate_pass(world) == {}
     assert listed(world) == []
-    world.fake.label(labeled, "evo-merge", 41)  # a Developer
+    world.fake.label(labeled, "evo-merge", 41)
     assert gate_pass(world) == {"taken": 1}
     green(world, labeled)
     gate_pass(world)
     entry = one(world)
     assert (entry["source"], entry["state"]) == ("label", "judging")
-    assert (2, True) in gates(entry)  # a person's merge request has no plan step: gate 2 passes
+    assert (2, True) in gates(entry)
     spec = claim(world.client, world.worker)
-    assert spec["model"] is None  # a person's: the runtime's default model
+    assert spec["model"] is None
     assert "judge it by what its description says" in spec["prompt"]
     world.fake.label(labeled, "evo-merge", 41, "remove")
     gate_pass(world)
@@ -707,13 +665,13 @@ def test_merge_gate_without_a_policy_or_a_forge_secret_nothing_changes(world):
 
 def test_merge_gate_a_merge_request_gitlab_will_not_open_blocks_its_row_and_is_asked_for_again_later(world):
     plan_done(world)
-    del world.project.branches[BRANCH]  # merged by a person, and GitLab deleted the branch
+    del world.project.branches[BRANCH]
     assert gate_pass(world) == {"not_opened": 1}
     entry = one(world)
     assert (entry["state"], entry["iid"]) == ("blocked", None)
     assert entry["reason"].startswith(f"GitLab did not open the merge request of {BRANCH}: ")
     assert [event["kind"] for event in entry["events"]] == ["queued"]
-    assert gate_pass(world) == {}  # not before OPEN_RETRY
+    assert gate_pass(world) == {}
 
     world.project.branches[BRANCH] = sha_of("work")
     q = tables.merge_queue
@@ -738,7 +696,7 @@ def test_merge_gate_turning_the_repo_off_hands_its_merge_requests_back_to_people
     assert gate_pass(world) == {"closed": 1}
     entry = one(world)
     assert entry["state"] == "closed" and f"the policy has {REPO} in mode off" in entry["reason"]
-    assert world.project.merge_requests[1].state == "opened"  # the merge request itself stays as it is
+    assert world.project.merge_requests[1].state == "opened"
 
 
 def test_merge_gate_a_worker_whose_daemon_does_not_judge_merge_requests_gets_no_judge_run(world):
@@ -749,9 +707,9 @@ def test_merge_gate_a_worker_whose_daemon_does_not_judge_merge_requests_gets_no_
     green(world, merge_request)
     gate_pass(world)
     entry = one(world)
-    assert entry["state"] == "judging"  # the judge run waits in the queue of the default agent's pool
+    assert entry["state"] == "judging"
     assert claim(world.client, world.worker) is None
-    taking(world.client, world.worker)  # its daemon says it judges merge requests now
+    taking(world.client, world.worker)
     assert claim(world.client, world.worker)["kind"] == "judge"
 
 
@@ -771,7 +729,7 @@ def test_merge_gate_a_policy_naming_a_judge_worker_is_refused_and_the_judge_runs
     green(world, merge_request)
     assert gate_pass(world) == {"judging": 1}
     assert one(world)["reason"] is None
-    assert claim(world.client, outside) is None  # a worker of no pool takes no run of an agent
+    assert claim(world.client, outside) is None
     assert claim(world.client, world.worker)["kind"] == "judge"
 
 
@@ -823,9 +781,6 @@ def test_merge_gate_a_task_runs_branch_gets_its_merge_request(world):
     entry = one(world)
     assert (entry["source"], entry["run_id"], entry["source_branch"]) == ("task", task_id, f"task/{task_id}")
     assert world.project.merge_requests[1].title == "Index the kb"
-
-
-# The security pass of the merge queue's Judges (plan super-board-parity-1, step 4)
 
 
 def test_merge_gate_security_pass_a_finding_blocks_the_judge_and_enters_the_ledger(world):

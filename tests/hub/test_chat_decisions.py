@@ -1,7 +1,3 @@
-"""A chat run asks its owner decisions (category ``triage``) and waits: it goes ``waiting`` on its slot, is parked after
-ten minutes, and the answer, or a reply in the thread, resumes it in the same session, worktree and branch, as a new
-run that goes on from the parked one (criteria a4 and a8 of the plan run-failure-triage)."""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -137,7 +133,7 @@ def test_the_answer_to_a_parked_chat_run_resumes_its_session_on_its_worker_and_b
         spec["id"],
         2,
         session,
-    )  # the answer that made it go on titles it, as criterion a5 of chat-runs-start-fast says
+    )
     assert claim(client, worker)["id"] == new_id
     assert [(row[0], row[1]) for row in chat_runs_of(hub_db)][0] == (spec["id"], "done")
     inbox = client.post(f"/v1/worker/runs/{new_id}/inbox", json={}, headers=worker["headers"]).json()["messages"]
@@ -181,8 +177,6 @@ def test_a_chat_run_decision_is_in_the_overview_and_the_notifications_of_its_own
 
 
 def test_a_message_from_the_run_page_resumes_a_parked_chat_run_titled_by_it(client, hub, hub_db):
-    """Criterion a5 of chat-runs-start-fast: the owner's message to a parked chat run from its page makes the run that
-    goes on in its session, titled by that message."""
     worker = chat_worker(client, hub["owner"], "studio")
     _, _, spec, _ = waiting_chat(client, hub, worker)
     wait_for(hub_db, spec["id"], minutes=11)

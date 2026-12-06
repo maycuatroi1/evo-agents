@@ -1,14 +1,3 @@
-"""The event ``plan.step`` (``evo_agents.hub.server.plans.service.step_status``): a step's status of a plan set or changed on the hub,
-whatever wrote it, recorded into hub_events beside the deliveries to plugins.
-
-The checks: steps are matched by how plans name them (id, else order, else position), and only a status the write
-set or changed emits, a step dropped emits nothing; on the hub, a PUT that creates a plan emits each step that has a
-status, a PUT of the same body nothing, an edit of the body each step whose status it changed or added, a PATCH of a
-step's status one event and a PATCH of another key none, the hub's write of a run's step (``evo-agents worker step``)
-one, and a complete that marks the steps left done one for each; each event carries the plan, the step as text, the
-statuses and the revision. The plans, northwind-launch among them, are made up.
-"""
-
 import pytest
 
 from tests.hub import pg
@@ -47,12 +36,12 @@ def test_changes_name_each_step_as_plans_do_and_keep_only_a_status_set_or_change
     }
     after = {
         "steps": [
-            {"id": 1, "status": "done"},  # unchanged
+            {"id": 1, "status": "done"},
             {"id": "b", "status": "in_progress"},
             {"order": 3.5, "status": "done"},
-            {"what": "no id or order", "status": "blocked"},  # its position, 3
-            {"id": 10, "status": "pending"},  # new; step 9 was dropped
-            {"id": 11},  # new, with no status
+            {"what": "no id or order", "status": "blocked"},
+            {"id": 10, "status": "pending"},
+            {"id": 11},
             "a bare string",
         ]
     }
@@ -77,7 +66,6 @@ def test_changes_name_each_step_as_plans_do_and_keep_only_a_status_set_or_change
 
 
 def recorded(db, after: int = 0) -> list[tuple]:
-    """(id, plan, step, from, to, revision) of each plan.step event in hub_events past ``after``, oldest first."""
     e = tables.hub_events
     query = select(e.c.id, e.c.payload).where(e.c.kind == "plan.step", e.c.id > after).order_by(e.c.id)
     found = []
@@ -97,7 +85,6 @@ def changed(db, after: int) -> list[tuple]:
 
 
 def test_every_write_that_sets_or_changes_a_step_status_records_plan_step(client, hub, hub_db):
-    # the fixture pushed fleet: a create emits each of its five steps, from no status
     assert [row for row in changed(hub_db, 0) if row[0] == PLAN] == [
         (PLAN, "1", None, "done", 1),
         (PLAN, "2", None, "pending", 1),
@@ -112,10 +99,9 @@ def test_every_write_that_sets_or_changes_a_step_status_records_plan_step(client
     assert len(changed(hub_db, cursor)) == 5
 
     cursor = last_id(hub_db)
-    push(client, hub["owner"], body)  # the same body: nothing written, nothing emitted
+    push(client, hub["owner"], body)
     assert changed(hub_db, cursor) == []
 
-    # an import or edit of the body: the step it moved and the step it added, not the title it changed
     edited = {**body, "title": "Launch northwind", "steps": [dict(step) for step in body["steps"]]}
     edited["steps"][1]["status"] = "in_progress"
     edited["steps"].append({"id": 6, "title": "Notes", "repo": "evo-agents", "what": "the notes", "status": "pending"})
@@ -130,7 +116,6 @@ def test_every_write_that_sets_or_changes_a_step_status_records_plan_step(client
         ("northwind-launch", "6", None, "pending", 2),
     ]
 
-    # `evo-agents hub plan step` and the MCP tool plan_step: a status emits, another key does not
     cursor = last_id(hub_db)
     marked(client, hub["owner"], "northwind-launch", 2, "done")
     revision = held_plan(client, hub["owner"], "northwind-launch")["revision"]
@@ -142,14 +127,12 @@ def test_every_write_that_sets_or_changes_a_step_status_records_plan_step(client
     assert response.status_code == 200, response.text
     assert changed(hub_db, cursor) == [("northwind-launch", "2", "in_progress", "done", 3)]
 
-    # `evo-agents worker step`: the hub writes the run's step as its dispatcher
     cursor = last_id(hub_db)
     worker, run = started(client, hub)
     reported(client, worker, run["id"], 2, "in_progress")
     revision = held_plan(client, hub["owner"])["revision"]
     assert changed(hub_db, cursor) == [(PLAN, "2", "pending", "in_progress", revision)]
 
-    # complete marking the steps left done: one event for each step it marked
     cursor = last_id(hub_db)
     response = client.post(
         f"/v1/projects/{PROJECT}/plans/northwind-launch/complete",

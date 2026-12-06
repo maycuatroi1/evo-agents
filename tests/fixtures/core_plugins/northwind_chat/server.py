@@ -1,26 +1,4 @@
-"""The channel, the routes and the event of northwind-chat, through the API of core plugins alone.
-
-- ``NorthwindChannel`` sends a member's notifications to their chat: a decision with a button per option, a proposal
-  with accept, reject and defer, a notice; a project kept from the channel's clearance gets what waits and the link.
-- A chat user asks for a link with ``/link``; the member opens it on the hub (GET, ``WebSession``) and confirms it
-  (POST, with the hub's CSRF header and Origin), which links the chat to their web session. Or the member makes a
-  one-time code on the hub (POST .../code) and sends ``/start <code>`` from the chat. DELETE unlinks it, and so does
-  ``/stop`` in the chat; a hub admin unlinks a member's chat (``HubAdmin``).
-- Northwind Chat calls the webhook ``/v1/hooks/northwind-chat/webhook/<secret>``: a button answers a decision or a
-  proposal, a reply to a decision's message answers it in words, ``@handle text`` talks to an agent in the member's
-  direct chat with it, ``/agents`` lists the agents to talk to.
-- An agent's message in that direct chat comes back as the event ``chat.message``; the plugin reads it as the member
-  and sends it to the chat, once.
-- A group of Northwind Chat bridges to a group chat of the hub (API 1.5): a chat admin makes a code on the hub and
-  sends ``/bridge <code>`` in the group; ``/unbridge`` there takes it off, and so does a hub admin. A linked member's
-  message in the group goes to the hub's chat as theirs (``hub.bridge_send``), a reply in the thread of the message it
-  answers, a file with it; the hub's chat's new messages come back as the event ``chat.bridge`` and go to the group,
-  as far as the project's sink of kind channel ``northwind`` lets them (``hub.bridge_message``), with the files their
-  author attached (``hub.bridge_file``); a run's progress and a reaction, with who put it, as a line.
-- Any chat user, linked or not, asks the agent type helpdesk of a project ``/ask <project> <question>``
-  (``hub.ask_agent_type``); the answer comes back as the event ``agent.answer`` and goes to the chat that asked, whose
-  ids its ref holds.
-"""
+"""The channel, the routes and the event of northwind-chat, through the API of core plugins alone."""
 
 from __future__ import annotations
 
@@ -38,24 +16,24 @@ from pydantic import BaseModel, Field
 from evo_agents.hub.server import core_plugin_api as hub
 from northwind_chat import KIND
 
-TRANSPORT: httpx.AsyncBaseTransport | None = None  # the tests put the fake Northwind Chat here
+TRANSPORT: httpx.AsyncBaseTransport | None = None
 LINK_PATH = "/v1/northwind-chat/link"
 CODE_PATH = "/v1/northwind-chat/code"
 ADMIN_PATH = "/v1/northwind-chat/admin/users/{user_id}"
 BRIDGE_ADMIN_PATH = "/v1/northwind-chat/admin/bridges/{bridge_id}"
 MAX_UPDATE_BYTES = 64 * 1024
-KEEP_SENT = 50  # ids of agents' messages the channel remembers it sent
+KEEP_SENT = 50
 NOT_LINKED = "This chat is not linked to the hub: send /link and confirm it on the hub."
 HELP = (
     "Tap a button to answer, reply to a decision with words, /link, /stop, /agents, @agent and your message, or "
     "/ask <project> <question>."
 )
 HELPDESK = "helpdesk"
-EVERYONE = "*"  # the user_id of a message to the whole group
+EVERYONE = "*"
 NOT_BRIDGED = "This group is not bridged to a chat of the hub."
 ANSWERS = ("accept", "reject", "defer")
 
-router = APIRouter(include_in_schema=False)  # the hub's OpenAPI document stays the same with or without the plugin
+router = APIRouter(include_in_schema=False)
 
 
 def plugin() -> hub.Plugin:
@@ -68,14 +46,11 @@ def cleared(values) -> hub.Clearance:
 
 
 def signature(values, group_id: str, user_id: str) -> str:
-    """What a link of chat user ``user_id`` in ``group_id`` carries, so only the chat that asked can be linked."""
     key = str(values.get("webhook_secret") or "").encode()
     return hmac.new(key, f"{group_id}:{user_id}".encode(), hashlib.sha256).hexdigest()
 
 
 class Service:
-    """Northwind Chat's API, with the bot's token."""
-
     def __init__(self, values):
         self.url = str(values.get("api_url", "")).rstrip("/")
         self.token = values.get("token")
@@ -108,11 +83,7 @@ class Service:
         return str(answer.json()["id"])
 
 
-# The channel
-
-
 def message(notification: hub.Outgoing, url: str | None) -> tuple[str, list]:
-    """The text and the buttons of ``notification`` as ``hub.prepare`` left it."""
     extra = notification.extra or {}
     where = url or notification.link or "the hub"
     if extra.get("restricted", True):
@@ -135,8 +106,6 @@ def message(notification: hub.Outgoing, url: str | None) -> tuple[str, list]:
 
 
 class NorthwindChannel(hub.Channel):
-    """Sends a member's notifications to their chat while the web session that linked it lives."""
-
     needs_session = True
 
     async def prepare(self, conn, notification: hub.Outgoing) -> hub.Outgoing:
@@ -147,9 +116,6 @@ class NorthwindChannel(hub.Channel):
     async def send(self, notification: hub.Outgoing, config: dict) -> str | None:
         text, buttons = message(notification, hub.web_url(self.config, notification.link))
         return await Service(self.values).send(config["group_id"], config["user_id"], text, buttons)
-
-
-# Linking, on the hub
 
 
 class LinkIn(BaseModel):
@@ -167,7 +133,6 @@ async def _checked(request: Request, conn, body: LinkIn):
 
 @router.get(LINK_PATH)
 async def show_link(request: Request, session: hub.WebSession, group_id: str, user_id: str, sig: str) -> dict:
-    """What confirming the link would link, for the member to read before they confirm it."""
     body = LinkIn(group_id=group_id, user_id=user_id, sig=sig)
     async with hub.begin(request) as conn:
         await _checked(request, conn, body)
@@ -176,7 +141,6 @@ async def show_link(request: Request, session: hub.WebSession, group_id: str, us
 
 @router.post(LINK_PATH, status_code=201)
 async def link(request: Request, body: LinkIn, session: hub.WebSession) -> dict:
-    """Link the chat to the caller's web session."""
     async with hub.begin(request) as conn:
         settings = await _checked(request, conn, body)
         config = {"group_id": body.group_id, "user_id": body.user_id}
@@ -187,7 +151,6 @@ async def link(request: Request, body: LinkIn, session: hub.WebSession) -> dict:
 
 @router.delete(LINK_PATH)
 async def unlink(request: Request, session: hub.WebSession) -> dict:
-    """Unlink the caller's chat."""
     async with hub.begin(request) as conn:
         gone = await hub.unlink_channel(conn, plugin(), KIND, session.user_id, by="web")
     return {"unlinked": gone}
@@ -195,7 +158,6 @@ async def unlink(request: Request, session: hub.WebSession) -> dict:
 
 @router.post(CODE_PATH, status_code=201)
 async def code(request: Request, session: hub.WebSession) -> dict:
-    """A one-time code the member sends from the chat as ``/start <code>``, within ten minutes."""
     async with hub.begin(request) as conn:
         made = await hub.link_code(conn, plugin(), session, KIND)
     return {"code": made.code, "expires_at": made.expires_at.isoformat()}
@@ -203,7 +165,6 @@ async def code(request: Request, session: hub.WebSession) -> dict:
 
 @router.delete(ADMIN_PATH)
 async def unlink_member(request: Request, user_id: int, admin: hub.HubAdmin) -> dict:
-    """A hub admin unlinks a member's chat, whatever its session."""
     async with hub.begin(request) as conn:
         gone = await hub.unlink_channel(conn, plugin(), KIND, user_id, by="admin", actor=admin)
     return {"unlinked": gone}
@@ -211,19 +172,13 @@ async def unlink_member(request: Request, user_id: int, admin: hub.HubAdmin) -> 
 
 @router.delete(BRIDGE_ADMIN_PATH)
 async def unbridge_group(request: Request, bridge_id: int, admin: hub.HubAdmin) -> dict:
-    """A hub admin takes a group's bridge off, in any chat."""
     async with hub.begin(request) as conn:
         gone = await hub.bridge_unlink(conn, plugin(), bridge_id, by="admin", actor=admin)
     return {"unbridged": gone}
 
 
-# The webhook
-
-
 @router.post("/v1/hooks/northwind-chat/webhook/{secret}")
 async def webhook(request: Request, secret: str) -> dict:
-    """Northwind Chat's updates, with the plugin's webhook secret in the path: 404 for any other, before the body is
-    read."""
     config = hub.hub_config(request)
     async with hub.begin(request) as conn:
         settings = await hub.plugin_config(conn, plugin(), config)
@@ -247,8 +202,6 @@ async def webhook(request: Request, secret: str) -> dict:
 
 
 class Updates:
-    """What the webhook does with one update of one chat."""
-
     def __init__(self, request: Request, values, chat: tuple[str, str]):
         self.request, self.values, self.chat = request, values, chat
         self.match = {"group_id": chat[0], "user_id": chat[1]}
@@ -293,7 +246,6 @@ class Updates:
         return "help", HELP
 
     async def ask(self, project: str, question: str, message_id: str) -> tuple[str, str | None]:
-        """A chat user's question to the help desk of ``project``, for whoever they are: no member is needed."""
         ref = ":".join(("northwind", *self.chat, message_id))
         try:
             async with hub.begin(self.request) as conn:
@@ -312,7 +264,6 @@ class Updates:
         return "asked", f"Asked the help desk of {asked.project} (question {asked.question_id})."
 
     async def bridge(self, code: str) -> tuple[str, str | None]:
-        """Bridge this group to the hub's chat a chat admin made ``code`` for."""
         try:
             async with hub.begin(self.request) as conn:
                 found = await hub.bridge_link(conn, plugin(), KIND, code, self.chat[0], config={"by": self.chat[1]})
@@ -331,8 +282,6 @@ class Updates:
         return "unbridged", "This group is no longer bridged to the hub."
 
     async def bridged(self, bridge: hub.Bridge, update: dict, text: str) -> tuple[str, str | None]:
-        """A message of the bridged group, from the member its sender linked (their own chat with the bot): it goes
-        to the hub's chat as theirs; a sender who linked nothing is told how, and nothing goes in."""
         message_id = str(update.get("message_id") or "")
         if not message_id:
             return "ignored", None
@@ -376,8 +325,6 @@ class Updates:
         return "linked", f"Linked to the hub as {member.login}."
 
     async def acting(self, act) -> tuple[str, str | None]:
-        """``act(conn, member)`` for the member the chat is linked to, in one transaction; the hub's refusal is told
-        to the chat, and nothing of it is kept."""
         try:
             async with hub.begin(self.request) as conn:
                 member = await hub.find_member(conn, plugin(), KIND, self.match)
@@ -417,12 +364,7 @@ class Updates:
         return "agents", "\n".join(f"@{agent.handle} ({agent.project})" for agent in found) or "No agent to talk to."
 
 
-# The event
-
-
 async def on_chat_message(params: dict, context: hub.Context) -> dict:
-    """An agent's message in a direct chat of a member whose chat is linked: sent to the chat once, as the member
-    reads it, or as a link when the chat's projects are kept from the channel."""
     payload = params["payload"]
     if payload.get("by") != "agent":
         return {}
@@ -447,7 +389,6 @@ async def on_chat_message(params: dict, context: hub.Context) -> dict:
 
 
 async def on_agent_answer(params: dict, context: hub.Context) -> dict:
-    """The end of a question to the help desk: its answer, read again from the hub, sent to the chat that asked."""
     payload = params["payload"]
     prefix, group_id, user_id, _ = (str(payload.get("ref")).split(":") + ["", "", "", ""])[:4]
     if prefix != "northwind" or not group_id or not user_id:
@@ -464,8 +405,6 @@ async def on_agent_answer(params: dict, context: hub.Context) -> dict:
 
 
 async def _bridge_line(conn, bridge: hub.Bridge, payload: dict) -> tuple[str | None, str | None, tuple]:
-    """The line event ``payload`` sends the group of ``bridge``, the group's message it replies to and the files of the
-    hub's message that go with it; None when nothing goes."""
     what = payload.get("what")
     if what == "message":
         read = await hub.bridge_message(conn, plugin(), bridge.id, payload["message_id"])
@@ -483,9 +422,6 @@ async def _bridge_line(conn, bridge: hub.Bridge, payload: dict) -> tuple[str | N
 
 
 async def on_chat_bridge(params: dict, context: hub.Context) -> dict:
-    """What a bridged chat of the hub carries out to its group: a new message (once, as far as the hub lets it out)
-    with the files its author attached, a run's progress and a reaction to a message the bridge carried (and who put
-    it), each a line."""
     payload = params["payload"]
     async with hub.transaction(context) as conn:
         bridge = await hub.bridge_read(conn, plugin(), payload["bridge_id"])

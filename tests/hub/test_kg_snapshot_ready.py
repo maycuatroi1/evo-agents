@@ -1,15 +1,10 @@
-"""A tool call never waits the minutes a large graph's first load takes (``SnapshotCoordinator.ready``): past
-FIRST_WAIT it is told the graph is loading and for how long, while the load goes on. And the api loads the snapshots of
-the projects searched most once it opens (``SnapshotCoordinator.warm``), so the first call after a deploy finds them
-held: on 2026-11-19 a kg_status right after a deploy took 226 s and the Curator's review gave up at 120 s."""
-
 from __future__ import annotations
 
 import asyncio
 
 import pytest
 
-pytest.importorskip("sqlalchemy")  # macOS and Windows install no hub-server extra
+pytest.importorskip("sqlalchemy")
 
 from sqlalchemy import insert
 
@@ -54,7 +49,7 @@ def test_a_tool_call_waits_for_a_first_load_no_longer_than_first_wait(monkeypatc
     assert cold is None and 0.15 <= waited < 1 and ran is not None and ran >= 0.15
     assert "loading this project's graph" in told and "call this tool again" in told
     assert warm.build_id == 1 and again < 0.1 and coordinator.loading(7) is None
-    assert 7 in coordinator._took  # what the next load's message counts on
+    assert 7 in coordinator._took
     coordinator._began[7], coordinator._loop = 0.0, asyncio.new_event_loop()
     try:
         assert "the last load took" in coordinator.unready(7)
@@ -90,8 +85,6 @@ def test_the_api_warms_the_projects_searched_most_that_have_a_graph(hub, tmp_pat
 
 @needs_pg
 def test_the_api_warms_one_project_and_none_once_its_memory_is_past_warm_memory(hub, tmp_path, caplog, monkeypatch):
-    """Two large snapshots, one held and one loading, took the api past its 7 GB limit on 2026-11-19 19:17, and it
-    warmed both again after its restart: it warms one project, and none while its memory is past WARM_MEMORY."""
     assert kg_snapshots.WARM_PROJECTS == 1
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", doc("guide", "How the kiwi app works."))
@@ -118,9 +111,6 @@ def test_the_api_warms_one_project_and_none_once_its_memory_is_past_warm_memory(
 
 @needs_pg
 def test_the_api_warms_no_project_once_its_memory_is_past_warm_bytes(hub, tmp_path, caplog, monkeypatch):
-    """A rollout starts the new api beside the old one with EVO_HUB_KG_WARM_BYTES when the host lacks the memory of
-    two (deploy/hub/rollout.sh): past those bytes it warms nothing, with no memory limit of its own; under them it
-    warms as before."""
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", doc("guide", "How the kiwi app works."))
     assert push(hub, laptop).ok
@@ -147,7 +137,6 @@ def test_the_api_warms_no_project_once_its_memory_is_past_warm_bytes(hub, tmp_pa
 
 
 def _claim(monkeypatch, *, held=(), over=False, resident=0, limit=None):
-    """A coordinator whose load is a gate; returns it, the loads started and what its claim hook answered."""
     started, gate = [], asyncio.Event()
 
     async def load(engine, project_id):
@@ -177,7 +166,7 @@ def _claim(monkeypatch, *, held=(), over=False, resident=0, limit=None):
 
 def test_a_claim_of_a_project_with_no_snapshot_starts_its_load_without_waiting(monkeypatch):
     task, started, loading, _ = _claim(monkeypatch)
-    assert task is not None and started == [7] and loading is not None  # the load runs, gated, and the hook returned
+    assert task is not None and started == [7] and loading is not None
 
 
 def test_a_claim_under_memory_pressure_starts_no_load(monkeypatch):

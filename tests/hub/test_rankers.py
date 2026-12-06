@@ -1,9 +1,3 @@
-"""The extension point rankers (``evo_agents.hub.server.rankers``; plan jev-decisions, step 2, criterion a3), with the
-sample plugin northwind-ranker (tests/fixtures/core_plugins/northwind_ranker): history_search (REST and MCP) and the
-hub's kg_search call the ranker of a plugin the project enabled, with the hits its sink may read, in a budget of
-seconds for the whole search; a ranker that fails, is late or answers no order leaves the order as it was; the response
-says whether it was ranked again, and a project that enabled nothing gets what it always got."""
-
 from __future__ import annotations
 
 import asyncio
@@ -52,7 +46,6 @@ def installed(monkeypatch):
 
 
 def enable(lab, level: str | None = "internal") -> None:
-    """The project enabling the plugin, and declaring its sink at ``level`` (no sink when None)."""
     response = lab.client.post(
         f"/v1/projects/{PROJECT}/plugins/{PLUGIN}/enable", json={"permissions": []}, headers=lab.headers["owner"]
     )
@@ -71,18 +64,15 @@ def evidence(found: dict) -> list[str]:
     return [hit["evidence"] for hit in found["hits"]]
 
 
-# history_search
-
-
 def test_ranker_puts_the_hits_of_history_search_in_the_plugins_order_and_says_so(installed, lab):  # noqa: F811
     two_sessions(lab)
     before = search(lab, q="AssertionError")
-    assert before["reranked"] is False and installed.CALLS == []  # nothing enabled: as always
+    assert before["reranked"] is False and installed.CALLS == []
     enable(lab)
     found = search(lab, q="AssertionError")
     assert found["reranked"] is True
     assert evidence(found) == evidence(before)[::-1]
-    assert [hit["rank"] for hit in found["hits"]] == [hit["rank"] for hit in before["hits"]][::-1]  # ts_rank kept
+    assert [hit["rank"] for hit in found["hits"]] == [hit["rank"] for hit in before["hits"]][::-1]
     assert (found["total"], found["limit"], found["offset"]) == (before["total"], before["limit"], before["offset"])
     sent = installed.CALLS[-1]
     assert (sent["query"], sent["source"], sent["sink"], sent["project"]) == (
@@ -99,7 +89,7 @@ def test_ranker_keeps_the_meaning_of_limit_and_offset_of_history_search(installe
     two_sessions(lab)
     enable(lab)
     plain = search(lab, q="AssertionError", limit=1)
-    assert plain["reranked"] is False and len(plain["hits"]) == 1 and plain["total"] == 2  # one hit: nothing to rank
+    assert plain["reranked"] is False and len(plain["hits"]) == 1 and plain["total"] == 2
     second = search(lab, q="AssertionError", limit=1, offset=1)
     assert len(second["hits"]) == 1 and second["total"] == 2 and second["offset"] == 1
     assert installed.CALLS == []
@@ -124,7 +114,7 @@ def test_ranker_that_fails_answers_no_order_or_is_late_leaves_the_order_of_histo
 
 def test_ranker_gets_no_hit_the_sink_may_not_read_and_a_project_without_the_sink_is_not_asked(installed, lab):  # noqa: F811
     two_sessions(lab)
-    enable(lab, level="public")  # the transcripts are internal
+    enable(lab, level="public")
     found = search(lab, q="AssertionError")
     assert found["reranked"] is False and installed.CALLS == []
 
@@ -136,7 +126,6 @@ def test_ranker_is_not_asked_when_the_project_declares_no_sink(installed, lab): 
 
 
 def mcp_search(lab, query: str) -> dict:
-    """The structured result of history_search on /mcp, as the owner's own session reads it."""
     params = {"name": "history_search", "arguments": {"query": query}, "_meta": {"evo-agents/data": True}}
     headers = {**lab.headers["owner"], **MCP_HEADERS, mcp_tools.PROJECT_HEADER: PROJECT}
     response = lab.client.post(
@@ -155,9 +144,6 @@ def test_ranker_of_history_search_on_mcp_carries_the_field_and_the_order(install
     assert found["reranked"] is True
     assert [hit["evidence"] for hit in found["hits"]] == [hit["evidence"] for hit in plain["hits"]][::-1]
     assert installed.CALLS[-1]["source"] == "history"
-
-
-# the order, as rerank() decides it
 
 
 def _hits(*ids: str) -> list[rankers.RankHit]:
@@ -217,7 +203,7 @@ def test_ranker_budget_covers_every_ranker_of_the_search_together(monkeypatch):
     found = asyncio.run(
         rankers.rerank(STATE, [_ranker(slow), _ranker(after)], "q", "kg", _hits("a", "b"), {SINK: [True] * 2})
     )
-    assert found is None and calls == ["slow"]  # the second never got its turn: the search had no time left
+    assert found is None and calls == ["slow"]
 
 
 def test_ranker_sends_a_hit_cut_and_redacted():
@@ -231,7 +217,7 @@ def test_ranker_reorders_the_lines_of_a_kg_search_text_with_their_snippets():
         "3 result(s) for 'q'\nno result holds all\n  three\n    > snippet three\n  one\n    > snippet one\n  two"
     )
     assert rankers._reordered_text("1 result", 3, [0, 1, 2]) is None
-    grouped = "2 results\n[app:a.py::f] lines 1-2\n  [::g] lines 3-4"  # a file's nodes under its first: not in order
+    grouped = "2 results\n[app:a.py::f] lines 1-2\n  [::g] lines 3-4"
     assert rankers._reordered_text(grouped, 2, [1, 0]) is None
 
 
@@ -265,12 +251,8 @@ def test_a_grouped_kg_search_text_is_not_sent_to_a_ranker_whose_order_it_could_n
     assert out["structuredContent"]["reranked"] is False and out["content"] == result["content"] and not asked
 
 
-# kg_search, on the hub: REST tools, /mcp and kg serve --backend hub answer through one function
-
-
 @pytest.fixture(scope="module")
 def graph(pg_server, tmp_path_factory):  # noqa: F811
-    """test_kg_api's hub, built once, with northwind-ranker installed but enabled by no project."""
     from fastapi.testclient import TestClient
 
     from evo_agents.hub.server.app import create_app
@@ -324,7 +306,7 @@ def kg_search(graph, query: str, limit: int = 25) -> dict:
 def test_ranker_puts_the_results_of_kg_search_in_the_plugins_order_in_data_and_text(installed, graph):
     plain = kg_search(graph, "note")
     ids = [node["id"] for node in plain["structuredContent"]["results"]]
-    assert len(ids) > 3 and "reranked" not in plain["structuredContent"]  # no ranker enabled: as always
+    assert len(ids) > 3 and "reranked" not in plain["structuredContent"]
     response = graph.client.post(
         f"/v1/projects/{KG_PROJECT}/plugins/{PLUGIN}/enable", json={"permissions": []}, headers=graph.wendy
     )
@@ -340,7 +322,7 @@ def test_ranker_puts_the_results_of_kg_search_in_the_plugins_order_in_data_and_t
     data = found["structuredContent"]
     cleared = [node["id"] for node in plain["structuredContent"]["results"] if node["label"]["level"] != "customer"]
     sent = [hit["id"] for hit in installed.CALLS[-1]["hits"]]
-    assert sent == cleared and installed.CALLS[-1]["source"] == "kg"  # nothing above the sink's clearance goes out
+    assert sent == cleared and installed.CALLS[-1]["source"] == "kg"
     assert data["reranked"] is True and {n["id"] for n in data["results"]} == set(ids)
     expected = list(ids)
     slots = [i for i, each in enumerate(ids) if each in set(sent)]
@@ -348,8 +330,8 @@ def test_ranker_puts_the_results_of_kg_search_in_the_plugins_order_in_data_and_t
         expected[slot] = each
     assert [node["id"] for node in data["results"]] == expected
     lines = found["content"][0]["text"].split("\n")
-    assert lines[:1] == plain["content"][0]["text"].split("\n")[:1]  # the header is the search's own
-    assert [line.split("]")[0].removeprefix("[") for line in lines[1:]] == expected  # the text shows the data's order
+    assert lines[:1] == plain["content"][0]["text"].split("\n")[:1]
+    assert [line.split("]")[0].removeprefix("[") for line in lines[1:]] == expected
     calls = len(installed.CALLS)
     sql(
         graph.db,

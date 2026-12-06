@@ -1,7 +1,3 @@
-"""What a run spent, from its usage reports (``evo_agents.hub.runs.spend``): each runtime's reports, the run's own share
-of a session it went on in, the cost reported and the cost estimated at list prices. No database: the ledger's rows
-and Run's ``spend`` are tests/hub/test_runs.py's."""
-
 import pytest
 
 from evo_agents.hub.runs import spend as run_spend
@@ -9,8 +5,6 @@ from evo_agents.hub.runs.spend import Price, goes_on, ledger, price_of, reports_
 
 
 def claude(tokens: tuple, cost: float | None, **extra) -> dict:
-    """A usage_update of Claude Code: a turn's input, output, cache read and cache write (an hour's) tokens, and the
-    session's cost so far."""
     given, output, read, written = tokens
     usage = {
         "input_tokens": given,
@@ -26,9 +20,6 @@ def claude(tokens: tuple, cost: float | None, **extra) -> dict:
     return body
 
 
-# Run #1919 of evo-agents, a plan run with a session for each step on claude-opus-5-5: the turns' tokens and the cost
-# each result said the session had cost so far. Each step's session starts from 0, so the total falls back or jumps
-# to a new session's first turn; the last result goes on in the session of the one before.
 RUN_1919 = [
     ((134, 46016, 6897334, 135378), 3.384220375),
     ((122, 74992, 5732037, 202867), 4.446161675),
@@ -53,7 +44,7 @@ def only(spent: list) -> run_spend.Spend:
 def test_the_list_price_of_opus_5_5_comes_to_the_cost_claude_code_reported_for_a_turn():
     tokens, cost = RUN_1919[0]
     priced = price_of("claude-opus-5-5").of(run_spend.claude_tokens(claude(tokens, None)["usage"]))
-    assert priced == pytest.approx(cost, rel=1e-3)  # the rest is the turn's calls of a small model
+    assert priced == pytest.approx(cost, rel=1e-3)
 
 
 @pytest.mark.parametrize(
@@ -83,12 +74,12 @@ def test_a_cache_write_for_an_hour_costs_twice_the_input_and_one_for_five_minute
 @pytest.mark.parametrize(
     ("before", "now", "expected", "on"),
     [
-        (None, 3.0, 1.0, True),  # nothing before: both read the same
-        (3.0, 2.0, None, False),  # it fell: a new process
-        (3.0, 4.0, None, True),  # it grew and nothing tells otherwise
-        (3.38, 4.45, 4.27, False),  # a new session whose first turn cost more than the one before had in all
-        (0.60, 0.70, 0.10, True),  # the next turn of the same session
-        (3.0, None, 1.0, True),  # no total: nothing to tell
+        (None, 3.0, 1.0, True),
+        (3.0, 2.0, None, False),
+        (3.0, 4.0, None, True),
+        (3.38, 4.45, 4.27, False),
+        (0.60, 0.70, 0.10, True),
+        (3.0, None, 1.0, True),
     ],
 )
 def test_a_total_goes_on_when_its_step_is_nearer_to_what_its_turn_spent_than_the_total_itself(

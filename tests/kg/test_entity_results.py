@@ -1,7 +1,3 @@
-"""An entity node never takes the place of a document in kg_search and kg_context (``search.through_entities``): an
-entity the question matches brings the documents that mention it, which name it as their reason, and a graph built
-without the entities step ranks as before."""
-
 import json
 
 from evo_agents.kg import search
@@ -20,13 +16,11 @@ def search_of(project, query, limit=10, sink="agent"):
 
 
 def documents(found) -> list[str]:
-    """The documents of kg_search's results, in order: a section counts as its document, an entity as none."""
     ids = [r["id"] for r in found["structuredContent"]["results"] if not r["id"].startswith("entity:")]
     return list(dict.fromkeys(i.split("#", 1)[0] for i in ids))
 
 
 def plain_project(tmp_path, kg_env):
-    """The notes of ``entity_project`` in a project built without the entities step."""
     project = make_project(tmp_path, kg_env)
     app = tmp_path / "demo-app"
     write(app / "docs/alpha/launch.md", "# Launch\n\nThe Zephyr launcher starts the engine at dawn.\n")
@@ -41,8 +35,8 @@ def test_a_matched_entity_brings_its_documents_and_is_named_as_their_reason(tmp_
     project = entity_project(tmp_path, kg_env)
     found = search_of(project, "quasar")
     results = [r["id"] for r in found["structuredContent"]["results"]]
-    assert set(results[:2]) == {ALPHA, BETA}  # no word of theirs matched the query: the entity brought them
-    assert results.index(QUASAR) > max(results.index(ALPHA), results.index(BETA))  # the entity after its documents
+    assert set(results[:2]) == {ALPHA, BETA}
+    assert results.index(QUASAR) > max(results.index(ALPHA), results.index(BETA))
     assert found["structuredContent"]["entities"][ALPHA] == [QUASAR]
     assert found["structuredContent"]["entities"][BETA] == [QUASAR]
     text = found["content"][0]["text"]
@@ -67,7 +61,7 @@ def test_a_graph_without_entities_ranks_as_before(tmp_path, kg_env):
     assert search.through_entities(None, hits, Visibility.everything()) == (
         hits,
         {},
-    )  # no entity: the graph is not read
+    )
     for query in QUERIES:
         found = search_of(project, query)["structuredContent"]
         assert found["entities"] == {}
@@ -79,7 +73,7 @@ def test_kg_context_seeds_the_documents_of_a_matched_entity(tmp_path, kg_env):
     found = ask(project, "kg_context", {"query": "quasar"})
     assert not found.get("isError"), found
     data = found["structuredContent"]
-    assert set(data["seeds"][:2]) == {ALPHA, BETA}  # the entity seeds after its documents, in a slot left over
+    assert set(data["seeds"][:2]) == {ALPHA, BETA}
     assert data["entities"][ALPHA] == [QUASAR]
     assert f"seed [{ALPHA.replace(':file:', ':')}] for entity {QUASAR}" in found["content"][0]["text"]
 
@@ -92,7 +86,7 @@ def test_an_entity_never_brings_a_document_the_reader_does_not_see(tmp_path, kg_
         assert "tail.md" not in json.dumps(found)
     hide(project, edges={(ALPHA, "mentions", ZEPHYR)})
     found = search_of(project, "zephyr")["structuredContent"]
-    assert ZEPHYR not in found["entities"].get(ALPHA, [])  # the hidden edge is no reason
+    assert ZEPHYR not in found["entities"].get(ALPHA, [])
 
 
 def test_an_entity_many_documents_mention_brings_only_those_the_search_ranked(monkeypatch):
@@ -109,7 +103,7 @@ def test_an_entity_many_documents_mention_brings_only_those_the_search_ranked(mo
     out, why = search.through_entities(Graph(), hits, Visibility.everything())
     assert [n["id"] for n in out] == ["doc:7", "other", "entity:Place:paris"]
     assert why == {"doc:7": ["entity:Place:paris"]}
-    sources[:] = sources[:4]  # a few: the unranked ones come too, by confidence then id, up to ENTITY_DOCS
+    sources[:] = sources[:4]
     out, why = search.through_entities(Graph(), [{"id": "entity:Place:paris"}], Visibility.everything())
     assert [n["id"] for n in out] == ["doc:0", "doc:1", "doc:2", "entity:Place:paris"]
 
@@ -125,12 +119,12 @@ def test_an_entity_brings_a_commit_or_pull_request_only_when_the_search_ranked_i
             return {i: {"id": i, "kind": kinds[i]} for i in ids}
 
     out, why = search.through_entities(Graph(), [{"id": "entity:Place:paris"}], Visibility.everything())
-    assert [n["id"] for n in out] == ["doc:3", "entity:Place:paris"]  # the unranked commit and pull request stay out
+    assert [n["id"] for n in out] == ["doc:3", "entity:Place:paris"]
     assert why == {"doc:3": ["entity:Place:paris"]}
     out, why = search.through_entities(
         Graph(), [{"id": "entity:Place:paris"}, {"id": "commit:1"}], Visibility.everything()
     )
-    assert [n["id"] for n in out] == ["commit:1", "doc:3", "entity:Place:paris"]  # a ranked commit is still a source
+    assert [n["id"] for n in out] == ["commit:1", "doc:3", "entity:Place:paris"]
     assert why == {"commit:1": ["entity:Place:paris"], "doc:3": ["entity:Place:paris"]}
 
 
@@ -150,10 +144,10 @@ def test_entity_words_keeps_an_unranked_source_only_when_it_holds_a_query_word()
 
     hits = [{"id": "entity:Place:paris"}]
     off, _ = search.through_entities(Graph(), hits, Visibility.everything(), False, "quasar", False)
-    assert [n["id"] for n in off] == ["doc:with", "doc:without", "entity:Place:paris"]  # off: as before
+    assert [n["id"] for n in off] == ["doc:with", "doc:without", "entity:Place:paris"]
     on, why = search.through_entities(Graph(), hits, Visibility.everything(), False, "quasar", True)
     assert [n["id"] for n in on] == ["doc:with", "entity:Place:paris"]
     assert why == {"doc:with": ["entity:Place:paris"]}
-    ranked = [{"id": "entity:Place:paris"}, {"id": "doc:without"}]  # a ranked source stays whatever it holds
+    ranked = [{"id": "entity:Place:paris"}, {"id": "doc:without"}]
     on, _ = search.through_entities(Graph(), ranked, Visibility.everything(), False, "quasar", True)
     assert [n["id"] for n in on] == ["doc:without", "doc:with", "entity:Place:paris"]

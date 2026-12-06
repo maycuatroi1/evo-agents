@@ -1,8 +1,3 @@
-"""The question set a project gets from its first graph (``evo_agents.hub.kg.runs.eval_starter``, plan
-kg-data-profile-curator, criterion a2): the questions out of the rows of the graph alone, as the hub has no checkout,
-and the rule that only a project with no set gets one. The statements run against a fake connection; the database is the
-tables of ``kg_eval_sets``, which ``tests.hub.test_kg_health`` covers on Postgres."""
-
 import asyncio
 import json
 from types import SimpleNamespace
@@ -26,8 +21,6 @@ def kg_env(tmp_path, monkeypatch):
 
 
 class Conn:
-    """A connection whose first select finds ``version`` (or nothing) and that keeps the inserts."""
-
     def __init__(self, version=None, project=None):
         self.version, self.project, self.inserted = version, project, []
 
@@ -42,7 +35,6 @@ class Conn:
 
 
 def project_of(tmp_path, kg_env):
-    """A project of one repo whose one commit changed a file of the graph, synced and built in memory."""
     project = make_project(tmp_path, kg_env)
     app = tmp_path / "demo-app"
     write(
@@ -55,7 +47,6 @@ def project_of(tmp_path, kg_env):
 
 
 def graph_of(tmp_path, kg_env):
-    """The rows of the build of ``project_of``, as the hub keeps them."""
     return built.rows_of(project_of(tmp_path, kg_env))
 
 
@@ -64,7 +55,7 @@ def test_the_first_graph_gives_the_questions_from_its_rows_alone(tmp_path, kg_en
     questions = starter.questions_of(graph, None)
     assert [q["files"] for q in questions] == [["app:app/search.py"]]
     assert questions[0]["type"] == "commit"
-    assert starter.questions_of(graph, (-1, -1)) == []  # a label above the set's reads nothing
+    assert starter.questions_of(graph, (-1, -1)) == []
 
 
 def test_the_questions_are_a_set_kg_eval_reads_and_the_digest_holds(tmp_path, kg_env):
@@ -73,7 +64,7 @@ def test_the_questions_are_a_set_kg_eval_reads_and_the_digest_holds(tmp_path, kg
     assert isinstance(parse_set(lines), QuestionSet)
     entries = starter.clean(questions)
     assert starter.set_digest(entries) == starter.set_digest(starter.clean(list(entries)))
-    assert kg_eval_sets.set_digest is starter.set_digest  # the route and the first build digest alike
+    assert kg_eval_sets.set_digest is starter.set_digest
 
 
 def test_a_project_without_a_set_gets_version_one():

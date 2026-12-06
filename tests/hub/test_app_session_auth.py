@@ -1,13 +1,3 @@
-"""App sessions (plan evo-creative-workspace, step 1, criterion a1): a first-party app registered under a secret the hub
-seals trades the enterprise identity of a person for an interactive Bearer session of that one member, who has no
-GitHub account.
-
-The checks the step names: a session is issued; the same app and subject find the same users row, with ``github_id``
-NULL; a bad signature, an unknown app or a stale timestamp is refused; the session passes ``web_only_steering`` and a
-worker's ``dispatch_from`` web; the person's own grants and autonomy apply to it; and the GitHub sign-in and the tokens
-evh_, evs_, evw_ and evr_ keep their behaviour (a9). Around them: the admin routes of the apps, a login another member
-holds, and the revocation of an app ending its sessions."""
-
 import json
 import secrets
 import time
@@ -58,8 +48,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The members of ``tests.hub.test_runs``, the owner's web session, and the app lumen-studio registered by the
-    hub admin: the headers of each, and the app's secret under "secret"."""
     headers = members(client, github)
     session = web_sign_in(client, github, Account(OWNER, GITHUB_IDS[OWNER]))
     headers["owner_web"] = {**cookie(session), "X-Evo-CSRF": csrf_for(client, session)}
@@ -109,7 +97,6 @@ def test_an_app_session_is_issued_for_a_new_member_with_no_github_account(client
     a = tables.audit
     logged = sql(hub_db, select(a.c.action, a.c.target).where(a.c.actor_id == user_id))
     assert logged == [("auth.login", f"app:{APP_NAME}")]
-    # the secret is stored sealed, never as given
     assert hub["secret"] not in live.table_dump(hub_db)
     listed = client.get("/v1/admin/auth-apps", headers=hub["admin"]).json()
     assert [(app["name"], app["created_by"], app["members"]) for app in listed] == [(APP_NAME, ADMIN, 1)]
@@ -121,7 +108,6 @@ def test_the_same_subject_finds_the_same_member_whatever_login_it_asks_for(clien
     again = session(client, hub, login="mai-renamed")
     assert again["login"] == first["login"] == MEMBER and again["token"] != first["token"]
     assert len(user_rows(hub_db, MEMBER)) == 1 and user_rows(hub_db, f"mai-renamed_{APP_NAME}") == []
-    # another subject asking for that login is another person: refused, nothing made
     taken = ask(client, hub["secret"], subject="someone-else")
     assert taken.status_code == 409, taken.text
     assert sql(hub_db, select(func.count()).select_from(tables.app_identities)) == [(1,)]
@@ -138,7 +124,6 @@ def test_a_bad_signature_an_unknown_app_or_a_stale_timestamp_is_refused(client, 
     ):
         assert response.status_code == 401, response.text
         assert response.json()["message"] == app_sessions.REFUSED
-    # a body changed after it was signed does not hold either
     raw, headers = signed(hub["secret"], {"app": APP_NAME, "subject": SUBJECT, "login": "mai"})
     changed = raw.replace(b'"mai"', b'"eve"')
     assert client.post("/v1/auth/app-session", content=changed, headers=headers).status_code == 401
@@ -152,7 +137,6 @@ def test_a_revoked_app_signs_nobody_in_and_its_sessions_end(client, hub, hub_db)
     assert client.get("/v1/auth/whoami", headers=bearer(token)).status_code == 401
     assert ask(client, hub["secret"]).status_code == 401
     assert client.delete(f"/v1/admin/auth-apps/{APP_NAME}", headers=hub["admin"]).status_code == 404
-    # the owner's own web session is no app's
     assert client.get("/v1/auth/whoami", headers=hub["owner_web"]).status_code == 200
 
 
@@ -160,12 +144,10 @@ def test_an_app_session_goes_as_bearer_only_and_a_web_session_as_the_cookie_only
     token = session(client, hub)["token"]
     assert client.get("/v1/auth/whoami", headers=cookie(token)).status_code == 401
     assert client.get("/v1/auth/whoami", headers=bearer(hub["owner_session"])).status_code == 401
-    # it is no cookie: it needs no CSRF header, and gets none
     assert client.get("/v1/auth/web/csrf", headers=bearer(token)).status_code == 400
 
 
 def test_the_members_own_grants_and_autonomy_apply_to_the_app_session(client, hub):
-    # granted before the first sign-in, under the login the app's members get
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{MEMBER}", json=WRITER, headers=hub["admin"])
     assert granted.status_code == 200, granted.text
     member = bearer(session(client, hub)["token"])
@@ -190,7 +172,6 @@ def test_an_app_session_passes_dispatch_from_web_and_web_only_steering(client, h
     machine = bearer(live.insert_token(hub_db, MEMBER))
     guarded = add_worker(client, machine, "lumen-mac")
     dispatch_from(client, {"owner_web": member}, guarded, "web")
-    # the owner's web session sets it as before, and a token of the member is refused
     owned = add_worker(client, hub["owner"], "mac-mini")
     dispatch_from(client, hub, owned, "web")
     by_token = client.post(f"/v1/workers/{guarded['id']}/dispatch-from", json={"value": "any"}, headers=machine)
@@ -214,10 +195,9 @@ def test_the_github_sign_in_and_the_old_kinds_of_token_keep_their_behaviour(clie
     assert client.get("/v1/auth/whoami", headers=hub["owner"]).json()["token"]["kind"] == "machine"
     assert client.get("/v1/auth/whoami", headers=hub["owner_web"]).json()["token"]["kind"] == WEB
     web, _ = live.web_session(hub_db, OWNER)
-    assert client.get("/v1/auth/whoami", headers=bearer(web)).status_code == 401  # evs_ goes as the cookie only
+    assert client.get("/v1/auth/whoami", headers=bearer(web)).status_code == 401
     worker = add_worker(client, hub["owner"], "linux-box")
     assert client.get("/v1/auth/whoami", headers=worker["headers"]).status_code == 403
-    # a GitHub login never claims an app's member, nor an app's sign-in a GitHub member
     session(client, hub)
     assert ask(client, hub["secret"], subject="northwind-03", login=OWNER).json()["login"] == f"{OWNER}_{APP_NAME}"
     assert user_rows(hub_db, OWNER)[0][1] == GITHUB_IDS[OWNER]

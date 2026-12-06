@@ -1,7 +1,3 @@
-"""The state of a source as the hub holds it (plan kg-centralized-on-hub, step 3): the facts of each run the hub reads
-from its log at ingest (migration 0252), the facts the next build fills in for runs pushed before, and
-GET /v1/kg/{project}/sources/{source}/state, which ``kg sync`` reads instead of a corpus.sqlite."""
-
 from __future__ import annotations
 
 import asyncio
@@ -58,7 +54,7 @@ def test_a_pushed_run_gives_the_source_its_cursor_lineage_and_last_run(hub, tmp_
     (facts,) = ingest_facts(hub).values()
     status, lineage, epoch, started, finished, cursor = facts
     assert status == "ok" and lineage and epoch and cursor == {"cursor": {"page": 1}}
-    assert started and finished and started <= finished  # from the run_end of the log, which due_sources reads
+    assert started and finished and started <= finished
 
     held = state(hub)
     assert (held["runs"], held["unread"]) == (1, 0)
@@ -66,7 +62,7 @@ def test_a_pushed_run_gives_the_source_its_cursor_lineage_and_last_run(hub, tmp_
     assert (held["last_ok"]["started_at"], held["last_ok"]["finished_at"]) == (started, finished)
     assert held["cursor"] == {"run_id": first, "cursor": {"page": 1}}
     assert held["lineage"] == {"run_id": first, "lineage": lineage, "epoch": epoch}
-    assert held["items"] == []  # no build yet: the items are those of the latest build
+    assert held["items"] == []
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     assert latest(hub)["status"] == "succeeded"
     assert [(item["id"], item["rev"]) for item in state(hub)["items"]] == [
@@ -74,10 +70,10 @@ def test_a_pushed_run_gives_the_source_its_cursor_lineage_and_last_run(hub, tmp_
         ("docs:doc:setup", "1"),
     ]
     assert [item["id"] for item in state(hub, scope="docs:doc:se")["items"]] == ["docs:doc:setup"]
-    dates = state(hub, items="false")  # what kg sync --due reads: the runs without the items
+    dates = state(hub, items="false")
     assert dates["items"] == [] and not dates["items_cut"] and dates["last_ok"] == state(hub)["last_ok"]
 
-    second = sync(laptop, doc("guide", "How the app works now.", rev="2"))  # no state message: the cursor stays
+    second = sync(laptop, doc("guide", "How the app works now.", rev="2"))
     assert push(hub, laptop).ok
     held = state(hub)
     assert held["runs"] == 2 and held["last_ok"]["run_id"] == second
@@ -92,7 +88,7 @@ def test_runs_pushed_before_0252_are_unread_until_the_next_build_fills_their_fac
     first = sync(laptop, doc("guide", "How the app works."), cursor={"page": 1})
     assert push(hub, laptop).ok
     ingests = tables.kg_ingests
-    query(hub.db, update(ingests).values({name: None for name in FACTS}))  # as 0252 leaves a run held before it
+    query(hub.db, update(ingests).values({name: None for name in FACTS}))
     held = state(hub)
     assert (held["runs"], held["unread"]) == (1, 1)
     assert held["last_run"] == {"run_id": first, "status": None, "started_at": None, "finished_at": None}
@@ -111,7 +107,7 @@ def test_a_run_whose_log_says_no_end_ends_when_received_and_one_whose_log_is_gon
     first = sync(laptop, doc("guide", "How the app works."))
     assert push(hub, laptop).ok
     ingests = tables.kg_ingests
-    query(hub.db, update(ingests).values(run_finished_at=None))  # a run_end without finished_at, as older clients
+    query(hub.db, update(ingests).values(run_finished_at=None))
     (received,) = query(hub.db, select(ingests.c.received_at))[0]
     stamp = received.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
     assert state(hub)["last_ok"] == {"run_id": first, "status": "ok", "started_at": ANY, "finished_at": stamp}
@@ -126,7 +122,7 @@ def test_a_run_whose_log_says_no_end_ends_when_received_and_one_whose_log_is_gon
         finally:
             await engine.dispose()
 
-    assert asyncio.run(fill()) == 1  # its log is not in the cache: read, as failed, so unread reaches 0
+    assert asyncio.run(fill()) == 1
     held = state(hub)
     assert (held["unread"], held["last_run"]["status"], held["last_ok"]) == (0, "failed", None)
     assert asyncio.run(fill()) == 0
@@ -136,11 +132,11 @@ def test_the_removals_a_guard_held_back_and_the_runs_no_build_read_yet_are_in_th
     laptop = Machine(tmp_path, "laptop")
     sync(laptop, doc("guide", "How the app works."), doc("setup", "Install it."))
     assert push(hub, laptop).ok
-    assert (state(hub)["unbuilt"], state(hub)["held"]) == (1, [])  # no build yet: every run is unbuilt
+    assert (state(hub)["unbuilt"], state(hub)["held"]) == (1, [])
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     assert latest(hub)["status"] == "succeeded" and state(hub)["unbuilt"] == 0
 
-    emptied = sync(laptop)  # an empty listing would remove both: the deletion guard holds them back
+    emptied = sync(laptop)
     assert push(hub, laptop).ok
     held = state(hub)
     assert held["unbuilt"] == 1 and held["last_ok"]["run_id"] == emptied
@@ -152,11 +148,11 @@ def test_the_removals_a_guard_held_back_and_the_runs_no_build_read_yet_are_in_th
     (facts,) = query(hub.db, select(ingests.c.held, ingests.c.listed).where(ingests.c.held.is_not(None)))
     assert facts == ([{key: removal[key] for key in ("scope", "reason", "ids")}], ["docs:"])
 
-    sync(laptop, doc("note", "A new one."), listing=False)  # lists nothing completely: the hold stays
+    sync(laptop, doc("note", "A new one."), listing=False)
     assert push(hub, laptop).ok
     assert state(hub)["held"] == [removal]
 
-    sync(laptop, doc("guide", "How the app works."), doc("setup", "Install it."))  # lists docs: and holds none
+    sync(laptop, doc("guide", "How the app works."), doc("setup", "Install it."))
     assert push(hub, laptop).ok
     assert (state(hub)["held"], state(hub)["unbuilt"]) == ([], 3)
 
@@ -166,14 +162,14 @@ def test_the_hold_of_each_scope_is_that_of_the_newest_run_that_listed_it(hub, tm
     kinds = ["doc", "memo"]
     sync(laptop, doc("guide", "How the app works."), doc("minutes", "We met.", kind="memo"), kinds=kinds)
     assert push(hub, laptop).ok
-    emptied = sync(laptop, kinds=kinds)  # both scopes would lose every item: both held back
+    emptied = sync(laptop, kinds=kinds)
     assert push(hub, laptop).ok
     assert [(r["run_id"], r["scope"], r["ids"]) for r in state(hub)["held"]] == [
         (emptied, "docs:doc:", ["docs:doc:guide"]),
         (emptied, "docs:memo:", ["docs:memo:minutes"]),
     ]
 
-    sync(laptop, doc("guide", "How the app works."), kinds=["doc"])  # lists docs:doc: only, which holds none now
+    sync(laptop, doc("guide", "How the app works."), kinds=["doc"])
     assert push(hub, laptop).ok
     assert [(r["run_id"], r["scope"]) for r in state(hub)["held"]] == [(emptied, "docs:memo:")]
 
@@ -187,10 +183,10 @@ def test_a_hold_the_hub_cannot_keep_leaves_the_older_hold_of_its_scope(hub, tmp_
     (removal,) = state(hub)["held"]
     assert removal["run_id"] == emptied
 
-    monkeypatch.setattr(kg_ingest, "MAX_HELD_IDS", 1)  # the next run holds back 2 ids: more than the hub keeps
+    monkeypatch.setattr(kg_ingest, "MAX_HELD_IDS", 1)
     sync(laptop)
     assert push(hub, laptop).ok
     ingests = tables.kg_ingests
     newest = query(hub.db, select(ingests.c.held, ingests.c.listed).order_by(ingests.c.run_id.desc()).limit(1))
-    assert newest == [(None, None)]  # it names no scope it listed, so it clears none
+    assert newest == [(None, None)]
     assert state(hub)["held"] == [removal]

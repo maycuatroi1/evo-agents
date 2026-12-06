@@ -1,34 +1,5 @@
 """A fake GitLab for the hub tests: the API v4 of one host held in memory and served through ``httpx.MockTransport``, so
-the real GitLab is never called (``evo_agents.hub.server.forge.client.gitlab``).
-
-A test adds projects (``add_project``: merge settings, branch heads, protected branches), their merge requests
-(``add_merge_request``: head, labels, files, commits, whether GitLab would merge it, the head a rebase gives it, the
-error a rebase of it ends with, how many reads a rebase of it lasts) and the pipelines of a commit with their jobs
-(``add_pipeline``), and reads back every request (``requests``), the comments (``notes``), the jobs played with their
-variables (``played``), the pipelines retried (``retried``), the merge requests rebased (``rebased``) and the reverts
-made (``reverted``). A merge request remembers the head of its target branch it sits on (``base``): in a project that
-merges fast-forward, one whose target branch moved since needs a rebase, as GitLab's detailed_merge_status says
-(``need_rebase``), and GitLab will not merge it; in a project whose pipelines must succeed, GitLab will not merge one
-whose head pipeline still runs either (``ci_still_running``). ``label`` records who added or removed a label of a merge
-request, and a project's ``members`` the role of each user. Every request needs the PRIVATE-TOKEN header ``token``
-names, or the answer is 401, as GitLab answers. ``queue`` scripts the answers of the next requests, whatever they ask,
-one a request: a status with a body or headers, or an exception the transport raises (a timeout).
-
-It answers what the hub's client calls, as GitLab does: GET /projects/:id and .../protected_branches/:name; GET and POST
-.../merge_requests (by state, target branch, labels and updated_after, in order of update when asked), GET
-.../merge_requests/:iid with .../diffs, .../commits and .../resource_label_events (paged by x-next-page), GET .../members/all/:user_id, PUT .../rebase (202: the head becomes ``rebase_to``, or a commit of its own
-when the target branch moved, the merge request then sitting on the target branch's head; with ``rebase_error`` the head
-stays and merge_error says why; ``rebase_reads`` reads of it answer rebase_in_progress first; a rebase that keeps its
-head still starts a new pipeline on it, as a live GitLab did, which ``stale_reads`` reads of it do not show yet:
-they answer the head pipeline before it, and its merge status), PUT .../merge (409 for a sha that is not the head, 405
-when ``mergeable`` is false or its head pipeline still runs, 406 when it needs a rebase, else merged fast-forward: the
-target branch's head becomes the merge request's), POST .../notes; GET .../pipelines (by sha and ref, the newest first),
-.../pipelines/:id and .../pipelines/:id/jobs; POST .../pipelines/:id/retry (the pipeline runs again); POST
-.../jobs/:id/play (a manual job only, else 400) and .../jobs/:id/retry; GET .../repository/branches/:name (404 for a
-branch that is not there), GET .../repository/merge_base (``refs[]`` twice: a merge request's head stems from its
-``base``; 400 for a commit the fake does not know), POST .../repository/branches (400 for a branch that exists) and POST
-.../repository/commits/:sha/revert (400 with the error_code ``revert_refusals`` names for that sha).
-"""
+the real GitLab is never called (``evo_agents.hub.server.forge.client.gitlab``)."""
 
 from __future__ import annotations
 
@@ -48,7 +19,6 @@ RUNNING = frozenset({"created", "waiting_for_resource", "preparing", "pending", 
 
 
 def sha_of(text: str) -> str:
-    """A commit id made of ``text``, so a test names commits by what they are."""
     return hashlib.sha1(text.encode()).hexdigest()
 
 
@@ -65,27 +35,26 @@ class FakeMergeRequest:
     draft: bool = False
     labels: list[str] = field(default_factory=list)
     author: str = "northwind-dev"
-    files: list[dict] = field(default_factory=list)  # as .../diffs lists them
-    commits: list[dict] = field(default_factory=list)  # as .../commits lists them
-    mergeable: bool = True  # False: PUT .../merge answers 405
-    rebase_to: str | None = None  # the head PUT .../rebase gives it
+    files: list[dict] = field(default_factory=list)
+    commits: list[dict] = field(default_factory=list)
+    mergeable: bool = True
+    rebase_to: str | None = None
     merge_error: str | None = None
     merge_commit_sha: str | None = None
-    pipeline: dict | None = None  # its head pipeline
-    label_events: list[dict] = field(default_factory=list)  # as .../resource_label_events lists them
-    base: str | None = None  # the head of the target branch it sits on
-    rebase_error: str | None = None  # a rebase of it fails with this merge_error
-    rebase_reads: int = 0  # how many reads after a rebase still answer rebase_in_progress
-    rebasing: int = 0  # reads left that answer rebase_in_progress
-    stale_reads: int = 0  # how many reads after a rebase that kept its head still show the head pipeline before it
-    stale: int = 0  # reads left that show it
-    before: dict | None = None  # that head pipeline
-    created_at: str = "2026-01-01T00:00:00Z"  # ISO 8601 with Z, as GitLab writes it
-    updated_at: str | None = None  # when it last changed: when it merged, else when it opened, when None
+    pipeline: dict | None = None
+    label_events: list[dict] = field(default_factory=list)
+    base: str | None = None
+    rebase_error: str | None = None
+    rebase_reads: int = 0
+    rebasing: int = 0
+    stale_reads: int = 0
+    stale: int = 0
+    before: dict | None = None
+    created_at: str = "2026-01-01T00:00:00Z"
+    updated_at: str | None = None
     merged_at: str | None = None
 
     def as_json(self, *, behind: bool = False, checks_ci: bool = False) -> dict:
-        """As GitLab answers it; ``checks_ci``: its project merges only once the pipeline of its head ends."""
         pipeline = self.before if self.stale else self.pipeline
         running = checks_ci and pipeline is not None and pipeline["status"] in RUNNING
         status = "not_approved" if not self.mergeable else "need_rebase" if behind else None
@@ -127,18 +96,18 @@ class FakeProject:
     merge_method: str = "ff"
     only_allow_merge_if_pipeline_succeeds: bool = True
     allow_merge_on_skipped_pipeline: bool = False
-    branches: dict[str, str] = field(default_factory=dict)  # name: head
-    protected: dict[str, dict] = field(default_factory=dict)  # name: {"push": [levels], "merge": [levels]}
+    branches: dict[str, str] = field(default_factory=dict)
+    protected: dict[str, dict] = field(default_factory=dict)
     merge_requests: dict[int, FakeMergeRequest] = field(default_factory=dict)
     pipelines: list[dict] = field(default_factory=list)
-    jobs: dict[int, list[dict]] = field(default_factory=dict)  # pipeline id: its jobs
-    revert_refusals: dict[str, str] = field(default_factory=dict)  # sha: the error_code a revert of it gets
+    jobs: dict[int, list[dict]] = field(default_factory=dict)
+    revert_refusals: dict[str, str] = field(default_factory=dict)
     notes: list[tuple[int, str]] = field(default_factory=list)
-    played: list[tuple[int, dict]] = field(default_factory=list)  # (job id, variables)
-    reverted: list[tuple[str, str]] = field(default_factory=list)  # (sha, branch)
-    retried: list[int] = field(default_factory=list)  # the pipelines retried
-    rebased: list[int] = field(default_factory=list)  # the merge requests rebased, by iid
-    members: dict[int, int] = field(default_factory=dict)  # user id: access level, inherited ones included
+    played: list[tuple[int, dict]] = field(default_factory=list)
+    reverted: list[tuple[str, str]] = field(default_factory=list)
+    retried: list[int] = field(default_factory=list)
+    rebased: list[int] = field(default_factory=list)
+    members: dict[int, int] = field(default_factory=dict)
 
     def as_json(self) -> dict:
         return {
@@ -162,16 +131,12 @@ def _refused(status: int, message: str, **extra) -> httpx.Response:
 
 
 class FakeGitLab:
-    """GitLab's API v4 on ``host``, for one token."""
-
     def __init__(self, token: str, host: str = HOST):
         self.token, self.host = token, host
         self.projects: dict[str, FakeProject] = {}
         self.requests: list[httpx.Request] = []
         self.queued: list[httpx.Response | Exception] = []
         self._ids = itertools.count(101)
-
-    # Setting it up
 
     def add_project(self, path: str, **settings) -> FakeProject:
         project = FakeProject(next(self._ids), path, **settings)
@@ -190,7 +155,6 @@ class FakeGitLab:
         return merge_request
 
     def add_pipeline(self, project: FakeProject, sha: str, ref: str, status: str = "success", jobs=()) -> dict:
-        """A pipeline of ``sha`` on ``ref`` with ``jobs`` (name, status), each in stage test."""
         pipeline = {
             "id": next(self._ids),
             "sha": sha,
@@ -215,17 +179,13 @@ class FakeGitLab:
         }
 
     def queue(self, status: int | Exception, body=None, headers: dict | None = None) -> None:
-        """The answer of the next request, whatever it asks: ``status`` with ``body``, or the exception raised."""
         self.queued.append(status if isinstance(status, Exception) else _answer(status, body, headers))
 
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self.handle)
 
     def paths(self) -> list[str]:
-        """The method and raw path of every request, query left out."""
         return [f"{r.method} {r.url.raw_path.decode().partition('?')[0]}" for r in self.requests]
-
-    # Answering
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -306,8 +266,6 @@ class FakeGitLab:
 
     @staticmethod
     def behind(project: FakeProject, mr: FakeMergeRequest) -> bool:
-        """Whether ``mr`` needs a rebase before GitLab merges it: its project merges fast-forward and its target branch
-        moved since the head it sits on."""
         head = project.branches.get(mr.target_branch)
         return project.merge_method == "ff" and mr.state == "opened" and mr.base is not None and mr.base != head
 
@@ -361,7 +319,7 @@ class FakeGitLab:
             mr.commits = [{**commit, "id": new} if commit.get("id") == mr.sha else commit for commit in mr.commits]
             mr.sha, mr.pipeline = new, None
             project.branches[mr.source_branch] = new
-        elif mr.pipeline is not None:  # its head kept: GitLab still starts a pipeline on it, its reads lagging
+        elif mr.pipeline is not None:
             mr.before, mr.stale = mr.pipeline, mr.stale_reads
             mr.pipeline = self.add_pipeline(project, mr.sha, mr.source_branch, "running")
         return _answer(202, {"rebase_in_progress": True})
@@ -376,7 +334,7 @@ class FakeGitLab:
         if self.behind(project, mr):
             return _refused(406, "Branch cannot be merged")
         mr.state = "merged"
-        project.branches[mr.target_branch] = mr.sha  # fast-forward
+        project.branches[mr.target_branch] = mr.sha
         if body.get("should_remove_source_branch"):
             project.branches.pop(mr.source_branch, None)
         return _answer(200, self._view(project, mr))
@@ -388,7 +346,6 @@ class FakeGitLab:
         return _answer(200, {"id": int(user_id), "username": f"user-{user_id}", "access_level": level})
 
     def label(self, merge_request: FakeMergeRequest, label: str, user_id: int, action: str = "add") -> None:
-        """``user_id`` adds (or removes) ``label`` on ``merge_request``, as a resource label event says."""
         if action == "add" and label not in merge_request.labels:
             merge_request.labels.append(label)
         if action == "remove" and label in merge_request.labels:
@@ -456,8 +413,6 @@ class FakeGitLab:
         )
 
     def _merge_base(self, project, query, body):
-        """The commit two refs stem from, as far as the fake knows commits: a merge request's head stems from the head
-        of its target branch it sits on (``base``)."""
         refs = [project.branches.get(ref, ref) for ref in query.get("refs[]", [])]
         if len(refs) != 2:
             return _refused(400, "Provide at least 2 refs")

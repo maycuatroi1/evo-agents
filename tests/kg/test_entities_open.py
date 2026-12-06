@@ -1,7 +1,3 @@
-"""The lightrag style of the entities step: entities of open types with a description, relations with keywords, a
-description and a strength, each with its item, quote and line; through a command, an endpoint and the relay; the
-closed style and the multi-hop strategies as they were."""
-
 import json
 import subprocess
 import sys
@@ -74,8 +70,6 @@ def setup(tmp_path, kg_env, extra=None):
 
 
 def rows(project, table: str, wanted) -> list[tuple]:
-    """(id, kind, props as JSON) of the nodes, or (src, rel, dst, props as JSON) of the edges, of the project's latest
-    build that ``wanted`` keeps."""
     if table == "nodes":
         return [(n["id"], n["kind"], json.dumps(n["props"])) for n in built.nodes_of(project) if wanted(n)]
     return [(e["src"], e["rel"], e["dst"], json.dumps(e["props"])) for e in built.edges_of(project) if wanted(e)]

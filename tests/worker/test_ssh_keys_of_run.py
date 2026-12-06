@@ -1,11 +1,3 @@
-"""The private keys a run leaves under ``~/.ssh`` (``evo_agents.worker.runner.keys``, docs/workers.md "Keys a run
-leaves"): the run's note of ``~/.ssh`` at its start, the move of the keys that came after into
-``~/.evo/keys-of-runs/run-<id>`` (mode 0700) with the keys that were there untouched, the doctor's ``ssh-key-of-run``
-finding that names the run, and the daemon's doctor report sent again when a run ends or the keys of ``~/.ssh``
-change, so the other workers of the machine are ready again within minutes. Every HOME is a temporary one; no key
-here is a key.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -20,7 +12,6 @@ from evo_agents.worker.doctor import core as doctor
 from evo_agents.worker.doctor.core import MEDIUM, Machine, Report
 from evo_agents.worker.runner import keys as run_keys
 
-# The armour of a private key, split so that no secret scanner takes this file for one; the body is no key.
 ARMOUR = "OPENSSH " + "PRIVATE KEY"
 PRIVATE_KEY = f"-----BEGIN {ARMOUR}-----\nnot a key\n-----END {ARMOUR}-----\n"
 
@@ -50,8 +41,8 @@ def test_a_run_moves_only_the_keys_it_made_and_names_where_each_was(home, tmp_pa
     made = write(ssh / "deploy_lumen", PRIVATE_KEY)
     write(ssh / "deploy_lumen.pub", "ssh-ed25519 AAAA deploy\n")
     nested = write(ssh / "keys" / "probe", PRIVATE_KEY)
-    write(ssh / "config", "Host lumen-01\n")  # a new file, but no key
-    before.write_text(PRIVATE_KEY + "\n", encoding="utf-8")  # changed during the run, yet there before it
+    write(ssh / "config", "Host lumen-01\n")
+    before.write_text(PRIVATE_KEY + "\n", encoding="utf-8")
 
     root = home / run_keys.KEYS_DIR
     moved = run_keys.move_keys(snapshot, ssh, root, 41)
@@ -70,14 +61,14 @@ def test_a_run_moves_only_the_keys_it_made_and_names_where_each_was(home, tmp_pa
     manifest = json.loads((target / run_keys.MANIFEST).read_text(encoding="utf-8"))
     assert manifest["run_id"] == 41
     assert {entry["from"] for entry in manifest["moved"]} == {str(made), str(nested), str(ssh / "deploy_lumen.pub")}
-    assert run_keys.move_keys(snapshot, ssh, root, 41) == []  # nothing new since: nothing more moves
+    assert run_keys.move_keys(snapshot, ssh, root, 41) == []
 
 
 def test_the_note_of_ssh_survives_a_daemon_that_restarts(home, tmp_path):
     ssh = home / ".ssh"
     run_dir = tmp_path / "runs" / "42"
     first = run_keys.Snapshot.taken(run_dir, ssh)
-    write(ssh / "id_rsa", PRIVATE_KEY)  # made by the run, before the daemon restarted
+    write(ssh / "id_rsa", PRIVATE_KEY)
     again = run_keys.Snapshot.taken(run_dir, ssh)
     assert again == first
     assert [path.name for path in again.new_keys(ssh)] == ["id_rsa"]
@@ -103,7 +94,7 @@ def test_the_doctor_names_each_run_whose_keys_were_moved(home, tmp_path):
         snapshot = run_keys.Snapshot.taken(tmp_path / "runs" / str(run_id), ssh)
         write(ssh / f"key_{run_id}", PRIVATE_KEY)
         run_keys.move_keys(snapshot, ssh, root, run_id)
-    (run_keys.run_keys_dir(root, 12) / "key_12").unlink()  # the owner deleted run 12's key: nothing to say
+    (run_keys.run_keys_dir(root, 12) / "key_12").unlink()
     machine = Machine(home=home, user="ann", uid=os.getuid(), platform="linux", env={"PATH": ""}, path="")
     report = Report(user="ann", home=str(home), platform="linux", path="")
 
@@ -166,7 +157,7 @@ def test_the_report_goes_again_once_when_runs_end_close_together():
         loop = asyncio.create_task(doctor_report.report_loop(hub, stopping, a_report, every=3600, due=due, gather=0.2))
         while len(hub.bodies) < 1:
             await asyncio.sleep(0.01)
-        for _ in range(3):  # three runs end within the gather
+        for _ in range(3):
             due.set()
             await asyncio.sleep(0.02)
         await asyncio.sleep(0.5)
@@ -195,8 +186,8 @@ def test_the_report_goes_again_when_the_keys_of_ssh_change(home):
         while len(hub.bodies) < 1:
             await asyncio.sleep(0.01)
         await asyncio.sleep(0.2)
-        assert len(hub.bodies) == 1  # nothing changed: no report
-        key.unlink()  # another worker moved its run's key out of ~/.ssh
+        assert len(hub.bodies) == 1
+        key.unlink()
         while len(hub.bodies) < 2:
             await asyncio.sleep(0.01)
         stopping.set()

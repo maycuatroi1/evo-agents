@@ -1,20 +1,3 @@
-"""Plan runs on the worker, without Postgres: the daemon in this process with the fake runtime of
-``tests.worker.fake_adapter``, the in-memory hub of ``tests.worker.fake_hub``, and two checkouts (alpha and beta)
-whose origins are bare repositories on disk. The fake agent runs the commands of a plan run's agent (``evo-agents
-worker step|ask|notify|plan``) as subprocesses in its directory and environment, as a real agent does.
-
-The checks step 5 of the plan-runs-and-decisions plan names: two repos get two worktrees, each on its branch; `worker
-step done` with a verify command that fails pushes nothing; a default branch is pushed only when the plan names it,
-with a notice (default_branch); a run of one step still refuses the default branch; a decision asked, then answered
-through the inbox, takes the run from waiting back to running; a parked run keeps its worktrees and the run that
-resumes it goes on in them and in its session; the four commands refuse to run without EVO_RUN_ID.
-
-Criterion a6 of the run-reliability plan: on a default branch the plan names that another member pushed meanwhile,
-`worker step` and the push at the run's end rebase the run's own commits on top of the remote's tip (the step's verify
-runs again there) and push a fast-forward; a conflict, or a verify that fails after the rebase, puts the commits on
-evo-run/<run>, sends the owner the notice run_failed naming it, and fails the run with push_conflict, main untouched.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -94,9 +77,6 @@ def run_repos(body: dict) -> list[dict]:
 
 
 class Machine:
-    """A worker's machine: a checkout of each of ``repos`` (alpha and beta), each cloned from a bare origin with one
-    commit on main, the worker's state directory, and the files of the fake runtime."""
-
     def __init__(self, tmp: Path, repos: tuple[str, ...] = REPOS):
         self.tmp = tmp
         self.origins = {name: tmp / f"{name}.git" for name in repos}
@@ -155,19 +135,16 @@ class Machine:
 
 @pytest.fixture
 def machine(tmp_path, monkeypatch) -> Machine:
-    monkeypatch.setattr(checkouts_module, "REGISTRY_PATHS", ())  # the checkouts of config.json alone
+    monkeypatch.setattr(checkouts_module, "REGISTRY_PATHS", ())
     unavailable = adapter_module.Detection(False, None, "not looked for in this test")
     monkeypatch.setattr(adapter_module, "probe_binary", lambda *args, **kwargs: unavailable)
-    for key, value in GIT_IDENTITY.items():  # the daemon commits in this process
+    for key, value in GIT_IDENTITY.items():
         monkeypatch.setenv(key, value)
     fake_adapter.FakeAdapter.starts.clear()
     return Machine(tmp_path)
 
 
 def with_daemon(machine: Machine, body, *, plan: dict | None = None, adapters: dict | None = None, **options):
-    """Run ``await body(hub, daemon)`` with the fake hub holding ``plan`` and the daemon running in this process, then
-    stop the daemon as SIGTERM does. ``adapters`` are the daemon's by runtime (the fake one as claude-code by
-    default); ``options`` go to the Daemon (``keep_awake``, ``wake``)."""
 
     async def go():
         hub = FakeHub(PROJECT)
@@ -184,8 +161,6 @@ def with_daemon(machine: Machine, body, *, plan: dict | None = None, adapters: d
 
 @contextlib.asynccontextmanager
 async def daemon_on(machine: Machine, url: str, *, adapters: dict | None = None, **options):
-    """The daemon of ``machine`` running in this process against the hub at ``url`` once its first heartbeat went
-    through, stopped as SIGTERM does when the block ends; it exits 0."""
     config = WorkerConfig(
         url=url,
         worker_id=1,
@@ -215,7 +190,7 @@ async def daemon_on(machine: Machine, url: str, *, adapters: dict | None = None,
             daemon._signal(signal.SIGTERM)
             done, _ = await asyncio.wait({task}, timeout=10)
             if not done:
-                daemon._signal(signal.SIGTERM)  # the second stops the agents now
+                daemon._signal(signal.SIGTERM)
                 done, _ = await asyncio.wait({task}, timeout=30)
             if not done:
                 task.cancel()
@@ -250,11 +225,8 @@ def ask(step: str = "1") -> dict:
     }
 
 
-# The checks of the step
-
-
 def test_two_repos_get_two_worktrees_and_a_failed_verify_pushes_nothing(machine):
-    git("checkout", "--quiet", "-b", "feat/beta", cwd=machine.checkouts["beta"])  # the owner works on it here
+    git("checkout", "--quiet", "-b", "feat/beta", cwd=machine.checkouts["beta"])
     owner_head = git("rev-parse", "HEAD", cwd=machine.checkouts["beta"])
     alpha_origin = machine.origins["alpha"]
     machine.scenarios(
@@ -304,7 +276,6 @@ def test_two_repos_get_two_worktrees_and_a_failed_verify_pushes_nothing(machine)
     directory = machine.directory(run_id)
     commands = machine.commands()
 
-    # The agent ran in the run's directory, with the run's variables, and each repo in a worktree on its branch.
     looked = commands[0]["stdout"].splitlines()
     assert Path(looked[0]) == directory.resolve()
     assert looked[1] == f"{run_id} plan"
@@ -314,7 +285,6 @@ def test_two_repos_get_two_worktrees_and_a_failed_verify_pushes_nothing(machine)
     assert commands[1]["exit"] == 0 and "title: Alpha file" in commands[1]["stdout"], commands[1]
     assert commands[2]["exit"] == 0, commands[2]
 
-    # A done step whose verify command fails is refused, and nothing is committed, pushed or reported.
     refused = commands[3]
     assert refused["exit"] == 1, refused
     assert "`exit 3` exited 3" in refused["stdout"] and "Nothing was committed or pushed" in refused["stderr"]
@@ -328,7 +298,6 @@ def test_two_repos_get_two_worktrees_and_a_failed_verify_pushes_nothing(machine)
     assert [(item["command"], item["exit_code"]) for item in done["verify"]] == [("test -f a.txt", 0)]
     assert machine.origin("alpha", "log", "--format=%s", "-1", "feat/alpha") == f"run #{run_id} step 1: Alpha file"
 
-    # At the end the daemon committed and pushed what beta had left, and reported done without verify commands.
     assert hub.moves(run_id) == ["leased", "running", "verifying", "done"]
     assert machine.origin("beta", "log", "--format=%s", "-1", "feat/beta") == f"run #{run_id}: Two repos"
     assert "b.txt" in machine.origin("beta", "ls-tree", "-r", "--name-only", "feat/beta").split()
@@ -350,13 +319,12 @@ def test_two_repos_get_two_worktrees_and_a_failed_verify_pushes_nothing(machine)
 
 
 def test_a_context_repo_is_read_at_origins_tip_and_never_pushed_or_asked_to_push(machine, tmp_path, monkeypatch):
-    # a plan run checked out only the repos it worked in, so its agent read a design in a stale clone elsewhere
     machine = Machine(tmp_path / "three", ("alpha", "beta", "docs"))
     seed = tmp_path / "three" / "seed" / "docs"
     (seed / "DESIGN.md").write_text("the design, as reviewed\n", encoding="utf-8")
     git("add", "DESIGN.md", cwd=seed)
     git("commit", "--quiet", "-m", "the design", cwd=seed)
-    git("push", "--quiet", str(machine.origins["docs"]), "main", cwd=seed)  # the checkout here has not fetched it
+    git("push", "--quiet", str(machine.origins["docs"]), "main", cwd=seed)
     tip = git("rev-parse", "HEAD", cwd=seed)
     asked: list[tuple[str, bool]] = []
 
@@ -364,7 +332,7 @@ def test_a_context_repo_is_read_at_origins_tip_and_never_pushed_or_asked_to_push
         asked.append((checkout.name, push))
         return ("push", "Permission denied") if push and checkout.name == "docs" else None
 
-    monkeypatch.setattr(access_module.preflight, "is_local", lambda url: False)  # the preflight asks every origin
+    monkeypatch.setattr(access_module.preflight, "is_local", lambda url: False)
     monkeypatch.setattr(access_module.preflight, "can_reach", can_reach)
     plan = {**plan_body(), "context_repos": ["docs"]}
     repos = [*run_repos(plan), {"repo": "docs", "branch": None, "read_only": True}]
@@ -467,7 +435,7 @@ def test_default_branch_no_longer_named_by_the_plan_is_not_pushed(machine):
     async def run_it(hub: FakeHub, daemon: Daemon):
         run_id = hub.queue_plan_run(PLAN, run_repos(plan_body(alpha="main")))
         await wait_for(gate.exists, "the agent to start")
-        hub.put_plan(plan_body(alpha="feat/alpha"))  # the plan on the hub no longer names main for alpha
+        hub.put_plan(plan_body(alpha="feat/alpha"))
         go.touch()
         assert await hub.wait_state(run_id, "done", "failed") == "failed"
         found.update(run=run_id, hub=hub)
@@ -507,8 +475,6 @@ async def _refused_push(path: Path, **rules) -> str:
 
 
 def test_default_branch_rules_of_gitops_push(machine):
-    """gitops.push itself: a run of one step never pushes a default branch, a plan run only the one its plan names,
-    and nothing reaches the remote when it refuses."""
     path = machine.checkouts["alpha"]
     (path / "c.txt").write_text("c\n", encoding="utf-8")
     git("add", "c.txt", cwd=path)
@@ -533,7 +499,6 @@ def test_default_branch_rules_of_gitops_push(machine):
 
 
 def move_origin(machine: Machine, name: str, file: str) -> str:
-    """A commit another member pushes to main of ``name``'s origin, which no checkout of the machine has fetched."""
     other = machine.tmp / "other" / name
     if not other.exists():
         git("clone", "--quiet", str(machine.origins[name]), str(other))
@@ -546,8 +511,6 @@ def move_origin(machine: Machine, name: str, file: str) -> str:
 
 
 def test_gitops_push_leaves_a_branch_the_remote_moved_past_alone(machine):
-    """A worktree that is only behind its branch on the remote has nothing to push, though this repository has not
-    fetched the remote's tip; a worktree with a commit of its own that the remote lacks is still refused."""
     path = machine.checkouts["alpha"]
     tip = move_origin(machine, "alpha", "theirs.txt")
     lacks = subprocess.run(["git", "-C", str(path), "cat-file", "-e", f"{tip}^{{commit}}"], capture_output=True)
@@ -570,8 +533,6 @@ def test_gitops_push_leaves_a_branch_the_remote_moved_past_alone(machine):
 
 
 def test_a_plan_run_ends_done_when_a_default_branch_it_did_not_touch_moved_on_the_remote(machine):
-    """Run #16 of evo-agents: the plan names main of a repo the agent never committed to, another member pushes main
-    meanwhile, and the push at the end of the run finds nothing to send instead of failing the run."""
     gate, go = machine.tmp / "gate", machine.tmp / "go"
     machine.scenarios(
         {
@@ -602,11 +563,7 @@ def test_a_plan_run_ends_done_when_a_default_branch_it_did_not_touch_moved_on_th
     assert f"main of alpha on origin has {seed} already: nothing to push." in hub.texts(run_id)
 
 
-# A default branch the plan names that the remote moved on while the run committed to it (plan run-reliability, a6)
-
-
 def commit_file(path: Path, file: str, text: str | None = None) -> str:
-    """A commit of ``file`` in the checkout or worktree at ``path``; its sha."""
     (path / file).write_text(text if text is not None else f"{file}\n", encoding="utf-8")
     git("add", file, cwd=path)
     git("commit", "--quiet", "-m", f"add {file}", cwd=path)
@@ -624,8 +581,6 @@ async def _push_main(path: Path, replay: gitops.Replay) -> gitops.Pushed:
 
 
 def test_gitops_push_rebases_the_runs_commits_on_a_default_branch_the_remote_moved_on(machine):
-    """gitops.push with a Replay: HEAD's own commit goes on top of the tip another member pushed, the verify runs
-    again in the worktree at the replayed commit, and main moves as a fast-forward; the replay's worktree is gone."""
     path = machine.checkouts["alpha"]
     mine = commit_file(path, "mine.txt")
     tip = move_origin(machine, "alpha", "theirs.txt")
@@ -654,9 +609,6 @@ def test_gitops_push_rebases_the_runs_commits_on_a_default_branch_the_remote_mov
 
 
 def test_gitops_push_sends_commits_that_do_not_rebase_or_verify_to_the_side_branch(machine):
-    """A conflict, a verify that fails at the replayed commit, and a commit the run pushed that the remote dropped
-    each leave main as the remote has it and put HEAD, as it was, on the side branch; any other branch the remote
-    moved on is refused as before (diverged)."""
     alpha, beta = machine.checkouts["alpha"], machine.checkouts["beta"]
     mine = commit_file(alpha, "app.py", "mine\n")
     tip = move_origin(machine, "alpha", "app.py")
@@ -704,7 +656,6 @@ def test_gitops_push_sends_commits_that_do_not_rebase_or_verify_to_the_side_bran
     assert machine.origin_rev("beta", "refs/heads/main") == tip
     assert machine.origin_rev("beta", "refs/heads/evo-run/7") == mine
 
-    # main of beta has mine.txt, then another member takes it out with a forced push of their own.
     git("reset", "--quiet", "--hard", tip, cwd=beta)
     pushed_before = commit_file(beta, "pushed.txt")
     git("push", "--quiet", "origin", "HEAD:main", cwd=beta)
@@ -727,7 +678,6 @@ def test_gitops_push_sends_commits_that_do_not_rebase_or_verify_to_the_side_bran
     assert machine.origin_rev("beta", "refs/heads/main") == dropped_tip, "what the other member pushed stays"
     assert machine.origin_rev("beta", "refs/heads/evo-run/8") == later
 
-    # Any other branch the remote moved on is pushed as before, and refused: a plan's own branch is not replayed.
     git("push", "--quiet", "origin", f"{later}:refs/heads/feat/x", cwd=beta)
     git("fetch", "--quiet", "origin", cwd=other)
     git("checkout", "--quiet", "-b", "feat/x", "origin/feat/x", cwd=other)
@@ -745,10 +695,6 @@ def test_gitops_push_sends_commits_that_do_not_rebase_or_verify_to_the_side_bran
 
 
 def test_a_verify_that_fails_after_changing_a_file_of_the_remote_leaves_the_worktree_at_the_rebased_commit(machine):
-    """The verify run again at the replayed commit changes a file the remote's commits brought, then fails: ``reset
-    --keep`` will not overwrite that change to take the worktree back. HEAD as it was still goes to the side branch,
-    main is not touched, the verify's change stays for the owner to look at, and the conflict says where the worktree
-    is."""
     path = machine.checkouts["alpha"]
     mine = commit_file(path, "mine.txt")
     tip = move_origin(machine, "alpha", "theirs.txt")
@@ -776,9 +722,6 @@ def test_a_verify_that_fails_after_changing_a_file_of_the_remote_leaves_the_work
 
 
 def default_branch_run(machine: Machine, scenario: list, move, *, plan: dict | None = None) -> dict:
-    """A plan run whose plan names main for alpha, whose agent follows ``scenario``; ``move()`` runs once the agent
-    touched the gate and before it goes on, as another member pushing main of alpha meanwhile. The run's id, the hub
-    and what ``move`` returned."""
     body = plan or plan_body(alpha="main")
     gate, go = machine.tmp / "gate", machine.tmp / "go"
     machine.scenarios({f"plan:{PLAN}": [{"touch": str(gate)}, {"wait_for": str(go)}, *scenario]})
@@ -798,8 +741,6 @@ def default_branch_run(machine: Machine, scenario: list, move, *, plan: dict | N
 
 
 def test_worker_step_rebases_its_commit_when_the_remote_moved_main_on_and_runs_its_verify_again(machine):
-    """`worker step` of a step on main, which another member pushed meanwhile: the step's commit goes on top of their
-    commit, its verify runs again there, main moves as a fast-forward, and the step's report names that commit."""
     found = default_branch_run(
         machine,
         [
@@ -835,9 +776,6 @@ def test_worker_step_rebases_its_commit_when_the_remote_moved_main_on_and_runs_i
 
 
 def test_worker_step_pushes_the_side_branch_and_the_run_fails_when_its_commit_does_not_rebase(machine):
-    """`worker step` whose commit conflicts with what another member pushed to main: the commit goes to
-    evo-run/<run>, the owner gets the notice run_failed naming it, nothing is reported, a second `worker step done`
-    is refused, and the run fails with push_conflict once the turn ends."""
     found = default_branch_run(
         machine,
         [
@@ -929,13 +867,7 @@ def test_the_push_at_the_end_sends_the_side_branch_when_the_rebase_conflicts(mac
     assert any(f"{side} on origin has them" in text for text in hub.texts(run_id))
 
 
-# A default branch the remote moved on in Markdown files alone, or to the run's own content (plan plan-runs-reach-done)
-
-
 def test_markdown_conflict_on_default_branch_keeps_both_sides(machine):
-    """a4: the push at the end of a plan run whose change to README.md conflicts with what another member pushed to
-    main keeps the lines of both sides, pushes as a fast-forward, and names the file in the run's notes and notice; a
-    branch that is not a default branch still gets PushConflict for the same conflict."""
     found = default_branch_run(
         machine,
         [{"write": {"alpha/README.md": "mine\n"}}, {"result": {"summary": "Changed the README."}}],
@@ -971,8 +903,6 @@ def test_markdown_conflict_on_default_branch_keeps_both_sides(machine):
 
 
 def test_code_conflict_on_default_branch_still_fails(machine):
-    """a4: a replay onto main that conflicts in a file other than Markdown, here beside a Markdown one, ends as
-    before: the commits go to evo-run/<run>, main is not touched, and the run fails with push_conflict."""
     found = default_branch_run(
         machine,
         [
@@ -992,8 +922,6 @@ def test_code_conflict_on_default_branch_still_fails(machine):
 
 
 def test_content_already_on_remote_ends_done(machine):
-    """a5: the run's commits, replayed one by one, would conflict with main, but main on the remote holds every file
-    they change with the content they give it already: the run ends done, pushing nothing, with no side branch."""
     commit = "git -C alpha -c user.name=Agent -c user.email=agent@example.org commit --quiet --all -m"
     found = default_branch_run(
         machine,
@@ -1065,7 +993,7 @@ def test_a_decision_asked_then_answered_through_the_inbox_takes_the_run_from_wai
             False,
             ["run:7", "https://example.org/staging"],
         )
-        await asyncio.sleep(1.0)  # a few heartbeats: the run keeps waiting, its agent does not start again
+        await asyncio.sleep(1.0)
         assert hub.runs[run_id]["state"] == "waiting" and len(machine.starts()) == 1
         hub.answer(1, "yes")
         assert await hub.wait_state(run_id, "done", "failed") == "done", (hub.runs[run_id], hub.texts(run_id))
@@ -1131,7 +1059,7 @@ def test_a_wait_for_a_time_or_an_event_takes_the_run_to_waiting_until_the_hub_wa
         assert (wait["on"], wait["contains"]) == ("canvas.baseline", {"canvas": "evo-agents", "number": 2})
         until = datetime.fromisoformat(wait["until"]) - datetime.now(UTC)
         assert timedelta(hours=5, minutes=59) < until <= timedelta(hours=6)
-        await asyncio.sleep(1.0)  # a few heartbeats: the run keeps waiting, its agent does not start again
+        await asyncio.sleep(1.0)
         assert hub.runs[run_id]["state"] == "waiting" and len(machine.starts()) == 1
         hub.answer(1, "now")
         assert await hub.wait_state(run_id, "done", "failed") == "done", (hub.runs[run_id], hub.texts(run_id))
@@ -1149,8 +1077,6 @@ def test_a_wait_for_a_time_or_an_event_takes_the_run_to_waiting_until_the_hub_wa
 
 
 def test_credential_request_answered_takes_the_leases_again_before_the_agents_next_turn(machine):
-    """Plan owner-run-access, step 3: the agent asks for a variable it lacks; once the owner answered, the daemon asks
-    for the run's leases again before the next turn, which has the value in its environment."""
     key = "deploy-key-" + secrets.token_hex(16)
     request = ["ask", "--category", "credential", "--question", "The deploy needs its key.", "--step", "1"]
     machine.scenarios(
@@ -1180,7 +1106,7 @@ def test_credential_request_answered_takes_the_leases_again_before_the_agents_ne
         }
         assert [option["key"] for option in decision["options"]] == ["value", "refuse"]
         asks = hub.credential_calls.count(("ask", run_id))
-        hub.leases[run_id] = {"leases": [lease.to_json()], "missing": []}  # the hub keeps what the owner pasted
+        hub.leases[run_id] = {"leases": [lease.to_json()], "missing": []}
         hub.answer(1, "value")
         assert await hub.wait_state(run_id, "done", "failed") == "done", (hub.runs[run_id], hub.texts(run_id))
         found.update(run=run_id, hub=hub, asks=asks)
@@ -1201,9 +1127,6 @@ def test_credential_request_answered_takes_the_leases_again_before_the_agents_ne
 
 
 def test_what_the_runtime_leaves_out_for_a_leased_oauth_token_is_noted_once_a_run_of_two_turns(machine):
-    """The daemon's side of step 9 of the worker-credentials plan: the agent's context names what the leases set, and
-    the runtime's notes of the agent's environment (``Adapter.environment_notes``; Claude Code's API_KEY_NOTE) reach
-    the run's log once, though the agent starts once a turn."""
     token = "sk-ant-oat01-" + secrets.token_hex(16)
     machine.scenarios(
         {
@@ -1223,7 +1146,7 @@ def test_what_the_runtime_leaves_out_for_a_leased_oauth_token_is_noted_once_a_ru
 
     async def run_it(hub: FakeHub, daemon: Daemon):
         run_id = hub.queue_plan_run(PLAN, run_repos(plan_body()))
-        hub.leases[run_id] = {"leases": [lease.to_json()], "missing": []}  # before the daemon claims it
+        hub.leases[run_id] = {"leases": [lease.to_json()], "missing": []}
         assert await hub.wait_state(run_id, "waiting", "done", "failed") == "waiting", hub.texts(run_id)
         hub.answer(1, "yes")
         assert await hub.wait_state(run_id, "done", "failed") == "done", (hub.runs[run_id], hub.texts(run_id))
@@ -1256,7 +1179,7 @@ def test_a_parked_run_keeps_its_worktrees_and_the_run_that_resumes_it_goes_on_in
     async def run_it(hub: FakeHub, daemon: Daemon):
         parked = hub.queue_plan_run(PLAN, run_repos(plan_body()))
         assert await hub.wait_state(parked, "waiting", "done", "failed") == "waiting", hub.texts(parked)
-        hub.park(parked)  # nobody answered within a day
+        hub.park(parked)
         await wait_for(lambda: parked not in daemon.runs, "the parked run to free its slot")
         record = machine.home.load_run(parked)
         assert record["state"] == "parked" and record["session_id"] and record["parked_at"]
@@ -1264,7 +1187,7 @@ def test_a_parked_run_keeps_its_worktrees_and_the_run_that_resumes_it_goes_on_in
         assert (directory / "alpha" / "a.txt").read_text(encoding="utf-8") == "a\n", "the worktrees stay as they were"
         assert git("symbolic-ref", "--short", "HEAD", cwd=directory / "alpha") == "feat/alpha"
         assert any("The hub parked the run" in text for text in hub.texts(parked))
-        resumed = hub.answer(1, "yes")  # the answer to a parked run queues the run that resumes it
+        resumed = hub.answer(1, "yes")
         assert resumed != parked and hub.runs[resumed]["spec"]["resume_of_run_id"] == parked
         assert await hub.wait_state(resumed, "done", "failed") == "done", (hub.runs[resumed], hub.texts(resumed))
         found.update(parked=parked, resumed=resumed, hub=hub, session=record["session_id"])
@@ -1301,7 +1224,7 @@ def test_a_parked_run_holds_back_no_self_update_and_the_daemon_after_it_resumes_
             ],
         }
     )
-    turns: list[tuple[int, int]] = []  # (held, orphans) of each turn of the self-update
+    turns: list[tuple[int, int]] = []
     turn = SelfUpdate.turn
 
     async def counted(self, *, held: int, orphans: int, worker: str) -> bool:
@@ -1327,8 +1250,6 @@ def test_a_parked_run_holds_back_no_self_update_and_the_daemon_after_it_resumes_
                 count = len(turns)
                 await wait_for(lambda: len(turns) > count, "a turn of the self-update after the park")
                 assert turns[-1] == (0, 0), "a parked run holds back no update of the install"
-            # the daemon exited as it does to restart on an updated install, once no claim of it was open (the update
-            # waits for them, IDLE_WAIT); the next one starts on the same home
             await wait_for(lambda: hub.claims_open == 0, "the last claim of the stopped daemon to end")
             record = machine.home.load_run(parked)
             assert record["state"] == "parked" and record["finished_at"] and record["session_id"], record
@@ -1357,13 +1278,7 @@ def test_a_parked_run_holds_back_no_self_update_and_the_daemon_after_it_resumes_
     assert any(f"Goes on from parked run #{parked}" in text for text in hub.texts(resumed))
 
 
-# The next attempt of a run the hub lost
-
-
 def lost_then_next(machine: Machine, lost_of=None) -> dict:
-    """A plan run whose agent writes alpha/a.txt and is cut off before it reports step 1, which the hub then loses (its
-    lease ran out) and queues again as attempt 2 naming it in ``lost_attempt``, its run id ``lost_of(first)`` when given;
-    the agent of an attempt that starts afresh writes the file again and reports the step once ``go`` exists."""
     reached, go = machine.tmp / "reached", machine.tmp / "go"
     machine.scenarios(
         {
@@ -1388,7 +1303,7 @@ def lost_then_next(machine: Machine, lost_of=None) -> dict:
         await wait_for(reached.exists, "the agent of the first attempt to start writing")
         await wait_for(lambda: hub.runs[first].get("session_id"), "the first attempt to report its session")
         reached.unlink()
-        hub.lose(first)  # its worker stopped extending the lease
+        hub.lose(first)
         await wait_for(lambda: first not in daemon.runs, "the lost attempt to end on the worker")
         lost = {"run_id": lost_of(first) if lost_of else first, "session_id": hub.runs[first]["session_id"]}
         second = hub.queue_plan_run(PLAN, run_repos(plan_body()), attempt=2, parent_run_id=first, lost_attempt=lost)
@@ -1419,11 +1334,10 @@ def test_a_run_the_hub_gives_back_after_a_stall_takes_its_leases_again_and_goes_
     async def run_it(hub: FakeHub, daemon: Daemon):
         run_id = hub.queue_plan_run(PLAN, run_repos(plan_body()))
         await wait_for(reached.exists, "the agent to start")
-        # the worker reports running after its agent starts, so the agent can get here first on a loaded host
         assert await hub.wait_state(run_id, "running", timeout=WAIT) == "running"
         asks = hub.credential_calls.count(("ask", run_id))
-        hub.lose(run_id)  # the host stalled past the lease
-        hub.reattach(run_id)  # and its heartbeat came back soon, its next attempt still queued
+        hub.lose(run_id)
+        hub.reattach(run_id)
         await wait_for(lambda: hub.credential_calls.count(("ask", run_id)) > asks, "the leases to be taken again")
         assert run_id in daemon.runs and not daemon.runs[run_id].ended, "the agent was never stopped"
         go.touch()
@@ -1459,9 +1373,6 @@ def test_the_next_attempt_of_a_lost_run_goes_on_in_its_session_and_worktrees_on_
 
 
 def test_the_next_attempt_of_a_lost_step_run_goes_on_in_its_session_and_worktree_on_the_same_worker(machine):
-    """Step 4 of hub-ideas-from-orca: a run of one step the hub lost mid-turn goes on, as its next attempt on the same
-    worker, in the lost attempt's session and worktree, on the plan's branch again with the agent's edits kept, and
-    pushes the step's work from there."""
     machine.env["EVO_FAKE_SESSIONS"] = str(machine.tmp / "sessions")
     reached, go = machine.tmp / "reached", machine.tmp / "go"
     machine.scenarios(
@@ -1488,7 +1399,7 @@ def test_the_next_attempt_of_a_lost_step_run_goes_on_in_its_session_and_worktree
         await wait_for(lambda: first not in daemon.runs, "the lost attempt to end on the worker")
         lost = {"run_id": first, "session_id": hub.runs[first]["session_id"]}
         second = hub.queue_step_run(PLAN, "1", "alpha", "feat/alpha")
-        hub.runs[second]["spec"].update(attempt=2, parent_run_id=first, lost_attempt=lost)  # before the claim
+        hub.runs[second]["spec"].update(attempt=2, parent_run_id=first, lost_attempt=lost)
         assert await hub.wait_state(second, "done", "failed") == "done", (hub.runs[second], hub.texts(second))
         found.update(first=first, second=second, hub=hub, session=lost["session_id"])
 
@@ -1534,9 +1445,6 @@ def test_the_next_attempt_of_a_lost_run_starts_afresh_without_its_session_or_wor
 
 
 BUDGET = {"max_usd": 0.5, "max_turns": 40, "max_seconds": 1800, "spent_usd": 0.0, "spent_seconds": 0}
-
-
-# The budget of a run the night shift queued
 
 
 def test_a_plan_run_hands_each_agent_what_its_session_spent_and_its_log_names_the_budget_cap(machine):
@@ -1607,9 +1515,6 @@ def test_the_four_commands_refuse_to_run_outside_a_plan_run(argv, tmp_path, monk
     assert "run 41 is a run of one step" in capsys.readouterr().err
 
 
-# A plan run with a session for each step (criterion a3 of the context-economy plan)
-
-
 def step_one_done(evidence: str = "Wrote a.txt.\nDecision: kept it to one line.") -> list[dict]:
     return [
         {"cli": ["step", "1", "in_progress"]},
@@ -1626,7 +1531,6 @@ def step_two_done() -> list[dict]:
     ]
 
 
-# The keys of a run's usage that hold the cache tokens of its first request (runtimes.common.FIRST_REQUEST)
 FIRST_READ, FIRST_CREATION = "first_request_cache_read_input_tokens", "first_request_cache_creation_input_tokens"
 
 
@@ -1745,9 +1649,6 @@ def test_session_per_step_ends_the_run_when_a_session_leaves_its_step_not_done(m
 
 
 def test_session_per_step_sends_the_agent_back_to_its_step_then_fails_with_steps_left(machine):
-    """With the claim's keep_going, the session of step 1 that ends its turn with the step in_progress and nothing to
-    wait for is sent back to the step that many times; then the sessions end there, step 2 gets none, and the run
-    fails with steps_left."""
     keep = runs.KEEP_GOING_TURNS
     nudges = {f"plan:{PLAN}/{turn}": [] for turn in range(2, keep + 2)}
     machine.scenarios(
@@ -1781,8 +1682,6 @@ def test_session_per_step_sends_the_agent_back_to_its_step_then_fails_with_steps
 
 
 def test_a_plan_run_whose_agent_stops_with_steps_left_is_sent_back_and_ends_done(machine):
-    """Run 1575 of the hub: the agent ended its turn with a step to do and no decision open, and the run ended done
-    with its plan unfinished. Now the agent goes back to the plan in its session, and the run ends once it is done."""
     machine.scenarios(
         {
             f"plan:{PLAN}": [*step_one_done(), {"say": "A command was declined, so I stopped. Tell me how to go on."}],
@@ -1808,8 +1707,6 @@ def test_a_plan_run_whose_agent_stops_with_steps_left_is_sent_back_and_ends_done
 
 @pytest.mark.parametrize("leaves_work", [False, True])
 def test_a_plan_run_left_on_another_branch_fails_only_when_that_branch_holds_commits_origin_lacks(machine, leaves_work):
-    """Run 5122 of the hub: the agent merged its own PR from another branch and left the worktree there, with nothing
-    origin lacks, and the run failed with branch_mismatch. Now only a branch with work origin lacks fails the run."""
     switch = [{"sh": "git -C alpha checkout -q -b side"}]
     if leaves_work:
         switch.append({"write": {"alpha/c.txt": "c\n"}})
@@ -1833,7 +1730,6 @@ def test_a_plan_run_left_on_another_branch_fails_only_when_that_branch_holds_com
 
 
 def end_ask() -> dict:
-    """``ask`` with a third option, one that ends the run (``--end-option``)."""
     question = ask()
     question["cli"] += ["--option", "end=End the run:leave the steps for later", "--end-option", "end"]
     return question
@@ -1841,17 +1737,12 @@ def end_ask() -> dict:
 
 @pytest.mark.parametrize("heartbeat", [True, False])
 def test_a_plan_run_whose_owner_answers_with_an_option_that_ends_it_ends_done_with_its_steps_left(machine, heartbeat):
-    """Hub runs #17514 and #17527: the owner answered "End the run", and the worker sent the agent back to
-    the steps still pending until it asked again, so the owner had to cancel the runs. Now the agent's turn that takes
-    the answer is its last, with ENDING_PROMPT, and the run ends done with no keep_going turn, its steps as they are
-    and its summary naming them; whether the heartbeat says finish first or the answer's message alone does
-    (``ends_run``)."""
     keep = runs.KEEP_GOING_TURNS
     machine.scenarios(
         {
             f"plan:{PLAN}": [{"cli": ["step", "1", "in_progress"]}, {"write": {"alpha/half.txt": "half\n"}}, end_ask()],
             f"plan:{PLAN}/2": [{"result": {"summary": "Stopped: step 1 needs a macOS build node."}}],
-            **{f"plan:{PLAN}/{turn}": [] for turn in range(3, keep + 4)},  # keep_going turns, which must not come
+            **{f"plan:{PLAN}/{turn}": [] for turn in range(3, keep + 4)},
         }
     )
     found = {}
@@ -1869,7 +1760,7 @@ def test_a_plan_run_whose_owner_answers_with_an_option_that_ends_it_ends_done_wi
     with_daemon(machine, run_it)
     run_id, hub = found["run"], found["hub"]
     assert hub.moves(run_id) == ["leased", "running", "waiting", "running", "verifying", "done"]
-    first, second = machine.starts()  # the turn that took the answer, and no keep_going turn after it
+    first, second = machine.starts()
     assert second["resume"] == first["session"] and second["prompt"].startswith(ENDING_PROMPT), second["prompt"]
     assert "Chosen option: end." in second["prompt"]
     summary = hub.runs[run_id]["summary"]
@@ -1884,8 +1775,6 @@ def test_a_plan_run_whose_owner_answers_with_an_option_that_ends_it_ends_done_wi
 
 
 def test_a_parked_plan_run_whose_owner_answers_with_an_option_that_ends_it_is_done_and_not_resumed(machine):
-    """Hub run #17554: answering a parked run's "end the run" queued a resume, which had to be cancelled.
-    Now the hub ends the parked run done, and no run claims its session again."""
     machine.scenarios({f"plan:{PLAN}": [{"cli": ["step", "1", "in_progress"]}, end_ask()]})
     found = {}
 
@@ -1895,7 +1784,7 @@ def test_a_parked_plan_run_whose_owner_answers_with_an_option_that_ends_it_is_do
         hub.park(run_id)
         await wait_for(lambda: run_id not in daemon.runs or daemon.runs[run_id].ended, "the worker to let it go")
         assert hub.answer(1, "end") == run_id, "nothing resumes the run"
-        await asyncio.sleep(1.0)  # a few heartbeats and claims: no run is queued, none starts
+        await asyncio.sleep(1.0)
         found.update(run=run_id, hub=hub)
 
     with_daemon(machine, run_it)
@@ -1905,8 +1794,6 @@ def test_a_parked_plan_run_whose_owner_answers_with_an_option_that_ends_it_is_do
 
 
 def test_a_plan_run_whose_agent_keeps_stopping_with_steps_left_pushes_and_fails(machine):
-    """An agent that ends keep_going turns in a row after the first with the same steps to do: the run pushes what it
-    did, so the next run goes on from it, and fails with steps_left for its triage, never done."""
     keep = runs.KEEP_GOING_TURNS
     nudges = {f"plan:{PLAN}/{turn}": [] for turn in range(2, keep + 3)}
     machine.scenarios({f"plan:{PLAN}": [*step_one_done(), {"write": {"beta/half.txt": "half\n"}}], **nudges})
@@ -1997,7 +1884,6 @@ def test_session_per_step_resumes_a_parked_run_in_the_session_of_its_step(machin
 
 
 def test_session_per_step_resumes_a_run_parked_on_a_later_step_in_the_session_of_that_step(machine):
-    """Runs #1664, #1669 and #1675 went on with step 6 in the session of step 1, the one the hub held for the run."""
     machine.scenarios(
         {
             f"plan:{PLAN}": [*step_one_done(), {"result": {"summary": "Alpha."}}],
@@ -2012,7 +1898,7 @@ def test_session_per_step_resumes_a_run_parked_on_a_later_step_in_the_session_of
         assert await hub.wait_state(parked, "waiting", "done", "failed") == "waiting", hub.texts(parked)
         hub.park(parked)
         await wait_for(lambda: parked not in daemon.runs, "the parked run to free its slot")
-        hub.runs[parked]["session_id"] = machine.starts()[0]["session"]  # as the hub holds it: the first one reported
+        hub.runs[parked]["session_id"] = machine.starts()[0]["session"]
         resumed = hub.answer(1, "yes")
         assert await hub.wait_state(resumed, "done", "failed") == "done", (hub.runs[resumed], hub.texts(resumed))
         found.update(resumed=resumed)
@@ -2045,9 +1931,6 @@ def test_a_plan_run_without_session_per_step_keeps_one_session(machine):
 
 
 def test_a_plan_run_resumed_after_a_decision_reports_every_turn_and_the_first_request_of_its_first(machine):
-    """A run whose agent went on after its owner answered reports the usage of both turns: the tokens added up, and
-    Claude Code's total_cost_usd, the session's running total, as the last turn says it (run 489 of the hub reported
-    the second turn's tokens alone)."""
     first_turn = {"input_tokens": 12, "output_tokens": 100, "total_cost_usd": 0.5989, FIRST_READ: 0}
     first_turn[FIRST_CREATION] = 41_000
     second_turn = {"input_tokens": 3, "output_tokens": 40, "total_cost_usd": 0.6448, FIRST_READ: 39_000}
@@ -2080,9 +1963,6 @@ def test_a_plan_run_resumed_after_a_decision_reports_every_turn_and_the_first_re
     assert (usage["input_tokens"], usage["output_tokens"]) == (15, 140), "the tokens of both turns, added up"
     assert usage["total_cost_usd"] == 0.6448, "the session's running total, which holds the first turn's cost"
     assert (usage[FIRST_READ], usage[FIRST_CREATION]) == (0, 41_000), "the session's first request: its first turn's"
-
-
-# A step run pushing to the branch its plan's runs share, which another step run moved on (plan super-board-parity-2, a5)
 
 
 async def _push_step(path: Path, replay: gitops.Replay) -> gitops.Pushed:

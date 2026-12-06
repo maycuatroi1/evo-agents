@@ -1,13 +1,3 @@
-"""Where the runs of an agent in pool mode go, step 2 of the plan agent-dedicated-pools (criteria a2 and a7, a3 in part).
-
-a2: every run of an agent in pool mode gets the selector pool=agent-<handle> and the pool's taints as tolerations; only
-the ready nodes of that pool claim it, whoever dispatched it, and no member's worker nor shared worker outside the pool
-does; a chat run prefers the node that ran the previous turn of its chat; with no ready node the run stays queued and
-the admins of the project hear of it once for each outage; the dispatch, plan-run, author-run and rerun routes answer
-422 with guidance for worker_id, pool, labels or tolerations; a node of an agent's pool takes no run of another agent.
-a7: a local run and the worker protocol v1 behave as before (step 8 removed the legacy mode).
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -62,20 +52,16 @@ HIGH = {"code": "other-admin", "severity": "high", "detail": "carol administers 
 
 @pytest.fixture
 def hub(client, runs_hub) -> dict:
-    """The project and members of ``tests.hub.test_runs.hub``, where owner is an admin of the project too."""
     response = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=runs_hub["admin"])
     assert response.status_code == 200, response.text
     return runs_hub
 
 
 def worker(client, headers, name: str) -> dict:
-    """A worker of a member, whose daemon says it runs every kind of run and applies agent profiles."""
     return chat_worker(client, headers, name, checkouts=RUN_CHECKOUTS, pool=None)
 
 
 def make_agent(client, headers, handle: str, *, db=None, account_pool: bool = True, **body) -> dict:
-    """An agent in pool mode, with an account pool of the headers' member (an agent in pool mode with none is refused
-    a dispatch: ``tests.hub.test_account_pools``)."""
     response = client.post(
         f"/v1/projects/{PROJECT}/agents", json={"handle": handle, "name": handle.title(), **body}, headers=headers
     )
@@ -91,8 +77,6 @@ def pool_id(db, handle: str) -> int:
 
 
 def join(client, db, worker: dict, handle: str, *findings: dict) -> dict:
-    """``worker`` made a node of the pool of agent ``handle``, with a doctor report of ``findings``: ready unless one is
-    a high finding."""
     sql(db, update(tables.workers).where(tables.workers.c.id == worker["id"]).values(pool_id=pool_id(db, handle)))
     doctor(client, worker, *findings)
     return worker
@@ -123,18 +107,15 @@ def grant_admin(client, hub, login: str) -> None:
     assert response.status_code == 200, response.text
 
 
-# The runs of an agent in pool mode
-
-
 def test_a_run_of_an_agent_in_pool_mode_gets_its_pools_selector_and_taints_and_only_its_nodes_claim_it(
     client, hub, hub_db
 ):
     make_agent(client, hub["owner"], "helper", db=hub_db)
     taints = client.patch(f"{POOLS}/agent-helper", json={"taints": ["gpu"]}, headers=hub["owner"])
     assert taints.status_code == 200, taints.text
-    mine = worker(client, hub["owner"], "mine")  # the dispatcher's own worker, outside the pool
-    theirs = worker(client, hub["other"], "theirs")  # a member's worker of the project, outside the pool
-    node = join(client, hub_db, worker(client, hub["other"], "node"), "helper")  # not the dispatcher's
+    mine = worker(client, hub["owner"], "mine")
+    theirs = worker(client, hub["other"], "theirs")
+    node = join(client, hub_db, worker(client, hub["other"], "node"), "helper")
     (run,) = dispatched(client, hub["owner"], [2], profile="helper")
     selector, tolerations, pinned, state = run_row(hub_db, run["id"])
     assert (selector, tolerations, pinned, state) == (["pool=agent-helper"], ["gpu"], None, "queued")
@@ -164,12 +145,11 @@ def test_a_node_of_an_agents_pool_takes_the_runs_of_that_agent_alone(client, hub
 
 
 def test_the_default_agent_runs_in_the_same_way_in_pool_mode(client, hub, hub_db):
-    """A run that names no agent goes to the project's default agent, and so to its pool."""
-    make_agent(client, hub["owner"], "helper", db=hub_db)  # makes the project's default agent too, when it has none
+    make_agent(client, hub["owner"], "helper", db=hub_db)
     default = client.get(f"/v1/projects/{PROJECT}/agents/{PROJECT}", headers=hub["owner"])
     assert default.status_code == 200, default.text
     assert "placement" not in default.json()
-    assert default.json()["account_pool"] is not None  # the default agent needs an account pool too
+    assert default.json()["account_pool"] is not None
     mine = worker(client, hub["owner"], "mine")
     (run,) = dispatched(client, hub["owner"], [2])
     assert run_row(hub_db, run["id"])[:2] == ([f"pool=agent-{PROJECT}"], [])
@@ -181,8 +161,6 @@ def test_the_default_agent_runs_in_the_same_way_in_pool_mode(client, hub, hub_db
 def test_a_node_joined_to_an_agents_pool_is_the_token_creators_worker_though_the_agents_creator_left(
     client, hub, hub_db
 ):
-    """The member who created the agent owns its pool; once they hold no grant on the project, another admin of the
-    project creates a join token and the machine joins as that admin's worker, which takes the agent's runs."""
     from tests.hub.test_workers import HOST, PROTOCOL
 
     make_agent(client, hub["owner"], "helper", db=hub_db)
@@ -199,9 +177,6 @@ def test_a_node_joined_to_an_agents_pool_is_the_token_creators_worker_though_the
     assert sql(hub_db, select(w.c.pool_id).where(w.c.id == node["id"])) == [(pool_id(hub_db, "helper"),)]
     deleted = client.delete(f"{POOLS}/agent-helper", headers=hub["other"])
     assert deleted.status_code == 409, "the pool of an agent goes with its agent alone"
-
-
-# 422 for a machine nobody picks
 
 
 def test_a_dispatch_that_picks_the_machine_is_refused_with_guidance(client, hub, hub_db):
@@ -254,13 +229,10 @@ def test_a_rerun_of_a_run_of_an_agent_in_pool_mode_stays_in_the_pool_and_refuses
     assert claim(client, mine) is None
 
 
-# No node ready
-
-
 def test_a_run_with_no_ready_node_stays_queued_and_the_admins_hear_of_each_outage_once(client, hub, hub_db):
     grant_admin(client, hub, OTHER)
     make_agent(client, hub["owner"], "helper", db=hub_db)
-    node = join(client, hub_db, worker(client, hub["owner"], "node"), "helper", HIGH)  # not ready
+    node = join(client, hub_db, worker(client, hub["owner"], "node"), "helper", HIGH)
     first = dispatched(client, hub["owner"], [2], profile="helper")[0]
     second = dispatched(client, hub["owner"], [4], profile="helper")[0]
     assert [run_row(hub_db, r["id"])[3] for r in (first, second)] == ["queued", "queued"]
@@ -271,19 +243,16 @@ def test_a_run_with_no_ready_node_stays_queued_and_the_admins_hear_of_each_outag
     assert claim(client, node) is None
 
     assert control(client, hub["owner"], second["id"], "cancel").status_code == 200
-    doctor(client, node)  # the pool has a node again
+    doctor(client, node)
     assert claim(client, node)["id"] == first["id"]
     (third,) = dispatched(client, hub["owner"], [4], profile="helper")
     assert len(notices(hub_db)) == 2
 
-    doctor(client, node, HIGH)  # and runs out of one a second time
+    doctor(client, node, HIGH)
     dispatched(client, hub["owner"], [5], profile="helper")
     again = notices(hub_db)
     assert sorted(user_id for user_id, _ in again) == sorted([*admins, *admins])
     assert third["id"] != second["id"]
-
-
-# Chat
 
 
 @pytest.fixture
@@ -296,7 +265,6 @@ def chat_client(hub_db, tmp_path, github, app_key):  # noqa: F811
 
 @pytest.fixture
 def chat_hub(chat_client, hub_db, github) -> dict:
-    """The project of the chat tests, with the agent @reviewer in pool mode."""
     client = chat_client
     headers = {
         "admin": bearer(live.sign_in(client, github, ADMIN, credentials_api.ADMIN_ID)["token"]),
@@ -328,7 +296,7 @@ def test_a_chat_run_goes_to_a_node_of_the_pool_and_the_next_turn_to_the_node_of_
     chat_client, chat_hub, hub_db
 ):
     client, hub = chat_client, chat_hub
-    outside = chat_worker(client, hub["owner"], "studio", pool=None)  # the sender's own worker, outside the pool
+    outside = chat_worker(client, hub["owner"], "studio", pool=None)
     one = chat_node(client, hub_db, hub["other"], "node-one")
     two = chat_node(client, hub_db, hub["other"], "node-two")
     chat = created(client, hub["owner"], people=[OTHER])
@@ -349,7 +317,6 @@ def test_a_chat_run_goes_to_a_node_of_the_pool_and_the_next_turn_to_the_node_of_
     assert (state, pinned, selector) == ("queued", mine["id"], ["pool=agent-reviewer"])
     assert claim(client, mine)["id"] == next_id
 
-    # the node of the last turn fails its doctor while it runs the turn: the run that goes on goes to another node
     moved(client, mine, next_id, "running")
     doctor(client, mine, HIGH)
     ended(client, mine, next_id)
@@ -357,7 +324,7 @@ def test_a_chat_run_goes_to_a_node_of_the_pool_and_the_next_turn_to_the_node_of_
     assert (state, pinned, selector) == ("queued", None, ["pool=agent-reviewer"])
     assert claim(client, mine) is None, "a node that is not ready takes no run"
     assert claim(client, spare)["id"] == last_id
-    assert runs.RUN_KINDS  # the chat kind is among the kinds a daemon says it runs
+    assert runs.RUN_KINDS
 
 
 def test_a_chat_run_with_no_ready_node_waits_in_the_queue_and_tells_the_admins(chat_client, chat_hub, hub_db):
@@ -373,9 +340,6 @@ def test_a_chat_run_with_no_ready_node_waits_in_the_queue_and_tells_the_admins(c
     assert claim(client, node)["kind"] == "chat"
 
 
-# a7: the runs and the protocol that are not placed by agent
-
-
 def test_a_local_run_does_not_ask_for_a_node_of_a_pool(client, hub, hub_db):
     make_agent(client, hub["owner"], "helper", db=hub_db)
     registered = client.put(
@@ -389,9 +353,6 @@ def test_a_local_run_does_not_ask_for_a_node_of_a_pool(client, hub, hub_db):
     assert (selector, tolerations, pinned, state) == ([], [], None, "running")
     mine = worker(client, hub["owner"], "mine")
     assert claim(client, mine) is None, "a local run is never claimed"
-
-
-# run.queued_long and ops.quiet_workers
 
 
 def test_a_chat_run_pinned_to_a_quiet_worker_writes_no_run_queued_long(chat_client, chat_hub, hub_db):
@@ -422,6 +383,6 @@ def test_a_chat_run_pinned_to_a_quiet_worker_writes_no_run_queued_long(chat_clie
 
     assert run_pass(client)["queued_long"] == 2
     assert told() == [ids[1], ids[2]], "not the run pinned to the quiet worker, nor the one queued 5 minutes"
-    system(hub_db, {"enabled": True, "plan_stall_minutes": 30})  # no longer quiet: that run is told once
+    system(hub_db, {"enabled": True, "plan_stall_minutes": 30})
     assert run_pass(client)["queued_long"] == 1
     assert told() == [ids[0], ids[1], ids[2]]

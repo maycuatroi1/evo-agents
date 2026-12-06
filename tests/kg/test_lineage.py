@@ -1,6 +1,3 @@
-"""A source that starts reading from somewhere else (another git ref, repo or path) supersedes what it read before,
-whatever the commit times say."""
-
 import os
 import random
 import subprocess
@@ -39,7 +36,6 @@ def commit(repo: Path, date: str, files: dict[str, str | None]) -> None:
 
 
 def two_branches(root: Path) -> Path:
-    """A repo whose branch ``deploy`` forked from ``main`` and was last changed a month before ``main``."""
     root.mkdir()
     git(root, "init", "-q", "-b", "main")
     commit(
@@ -95,7 +91,6 @@ def files_at(repo: Path, ref: str) -> dict[str, str]:
 
 
 def alive_texts(corpus: Corpus) -> dict[str, str]:
-    """The text of each file the corpus holds of source app; the items of its commits have none."""
     return {r.record["props"]["path"]: corpus.body_text(r.record) for r in corpus.items("app") if ":file:" in r.item_id}
 
 
@@ -106,7 +101,7 @@ def test_switching_to_a_ref_with_older_commits_takes_its_content_for_every_file(
 
     project = git_project(tmp_path, kg_env, repo, "deploy")
     result = sync_source(project, "app")
-    assert result.ok and result.removals == 2  # docs/main-only.md and the commit that added it are not on deploy
+    assert result.ok and result.removals == 2
     corpus = project.corpus()
     assert alive_texts(corpus) == files_at(repo, "deploy")
     assert corpus.get("app:file:docs/main-only.md").deleted
@@ -118,7 +113,7 @@ def test_switching_to_a_ref_with_older_commits_takes_its_content_for_every_file(
         rng.shuffle(order)
         assert corpus.state_digest(corpus.rebuild_state(order)) == expected
 
-    project = git_project(tmp_path, kg_env, repo, "main")  # and back: the newest switch wins again
+    project = git_project(tmp_path, kg_env, repo, "main")
     assert sync_source(project, "app").ok
     assert alive_texts(project.corpus()) == files_at(repo, "main")
 
@@ -126,7 +121,7 @@ def test_switching_to_a_ref_with_older_commits_takes_its_content_for_every_file(
 def test_runs_of_one_lineage_share_its_epoch_and_a_new_lineage_starts_one(tmp_path, kg_env):
     repo = two_branches(tmp_path / "repo")
     first = sync_source(git_project(tmp_path, kg_env, repo, "main"), "app")
-    commit(repo, "2026-10-02T09:00:00Z", {"docs/guide.md": "# Guide\n\nmain, later\n"})  # else nothing is read again
+    commit(repo, "2026-10-02T09:00:00Z", {"docs/guide.md": "# Guide\n\nmain, later\n"})
     again = sync_source(git_project(tmp_path, kg_env, repo, "main", extra="    refresh: 1h\n"), "app")
     switched = sync_source(git_project(tmp_path, kg_env, repo, "deploy"), "app")
     headers = [next(Corpus.read_log(Path(r.log))) for r in (first, again, switched)]

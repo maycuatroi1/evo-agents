@@ -1,9 +1,3 @@
-"""The commands of the org chart (``evo_agents.hub.cli.org``, ``.cli.autonomy``), as criterion a4 of plan org-chart
-names them: `hub org show [--json]`, `hub org unit create|edit|archive`, `hub org seat add|edit|end` and
-`hub autonomy ceiling set`, over HTTP alone; a refusal of the hub prints its reason and exits non-zero.
-
-The tree and the choice of a seat run without Postgres; the commands against a hub skip without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -25,7 +19,6 @@ TODAY = "2026-10-22"
 
 
 def days_ahead(days: int) -> str:
-    """A date that many days after today (UTC): a seat's ends_on may not come before its starts_on, today."""
     return (datetime.now(UTC).date() + timedelta(days=days)).isoformat()
 
 
@@ -159,8 +152,6 @@ def test_orgchart_cli_commands_are_in_the_contract_with_the_keys_of_the_hub():
     assert level["choices"] == ["A0", "A1", "A2", "A3", "A4", "A5"] and level["required"]
 
 
-# Against a hub
-
 if pg.DSN:
     import httpx
 
@@ -172,7 +163,6 @@ PEOPLE = (("lena", 811), ("ivan", 812), ("mia", 813))
 
 @pytest.fixture
 def org_cli(hub_db, tmp_path, github, monkeypatch, capsys):
-    """A hub under uvicorn with the admin and PEOPLE signed in; ``run(who, *args)`` runs `evo-agents hub ARGS`."""
     app = create_app(live.hub_config(hub_db, tmp_path, github))
     with serving(app) as url:
         homes = {}
@@ -203,7 +193,6 @@ def test_orgchart_cli_builds_shows_and_takes_apart_a_unit_over_http(org_cli):
     assert (lead["login"], lead["role"], lead["primary"]) == ("lena", "lead", True)
     said = ok(org_cli(admin, "autonomy", "ceiling", "set", "--unit", "lab", "--level", "A3", "--note", "new team"))
     assert said.out.strip() == "Ceiling of unit:lab is A3 (was none), revision 1."
-    # the lead works below the unit, through the same commands
     ends = days_ahead(90)
     cohort = ("org", "unit", "create", "intern-2026", "--parent", "lab", "--kind", "cohort", "--ends-on", ends)
     assert "Created cohort intern-2026 below lab" in ok(org_cli("lena", *cohort)).out
@@ -216,7 +205,6 @@ def test_orgchart_cli_builds_shows_and_takes_apart_a_unit_over_http(org_cli):
     )
     assert_json_keys("hub autonomy ceiling set", written)
     assert (written["scope"], written["level"], written["previous"]) == ("seat", "A0", None)
-    # the chart, as JSON and as a tree
     shown = as_json(org_cli("mia", "org", "show", "--json"))
     assert_json_keys("hub org show", shown)
     root = next(u for u in shown["units"] if u["parent"] is None)
@@ -228,7 +216,6 @@ def test_orgchart_cli_builds_shows_and_takes_apart_a_unit_over_http(org_cli):
     assert any(line.startswith("  lab (team, ceiling A3, effective A3 from unit:lab)") for line in tree)
     assert any(line.startswith("      - seat ") and "ivan, intern, primary, reports to lena" in line for line in tree)
     assert tree[-1] == "You are mia: effective A5 from unit:root."
-    # refusals print the hub's reason and exit 1
     assert "needs a hub admin" in refused(
         org_cli("mia", "org", "unit", "create", "x", "--parent", "lab", "--kind", "team")
     )
@@ -244,10 +231,8 @@ def test_orgchart_cli_builds_shows_and_takes_apart_a_unit_over_http(org_cli):
     )
     stale = org_cli(admin, "org", "unit", "edit", "lab", "--name", "Lab", "--if-revision", "1")
     assert "revision" in refused(stale)
-    # a usage error never reaches the hub
     wrong = org_cli(admin, "org", "unit", "create", "c", "--parent", "lab", "--kind", "cohort", "--ends-on", "soon")
     assert wrong.code == 2 and "YYYY-MM-DD" in wrong.err
-    # edit, end and archive
     renamed = as_json(org_cli(admin, "org", "unit", "edit", "intern-2026", "--name", "Interns 2026", "--json"))
     assert renamed["name"] == "Interns 2026"
     last_day = days_ahead(30)

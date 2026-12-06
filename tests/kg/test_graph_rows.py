@@ -1,6 +1,3 @@
-"""The rows of a build made in memory (``evo_agents.kg.graph.rows``): the same rows for the same corpus, the asked
-index's nodes and the texts semantic search embeds."""
-
 from evo_agents.kg.build import build_rows, unchanged_rows
 from evo_agents.kg.graph.rows import RowsVectors, asked_nodes, with_asked
 from evo_agents.kg.sync import sync_project
@@ -55,4 +52,4 @@ def test_the_content_hash_covers_the_schema(fake_project, monkeypatch):
     monkeypatch.setattr(content, "SCHEMA_VERSION", "99")
     _, other = build_rows(project)
     assert rows is not None and other is not None
-    assert other.content_hash != rows.content_hash  # the hub never serves a build of one schema as another
+    assert other.content_hash != rows.content_hash

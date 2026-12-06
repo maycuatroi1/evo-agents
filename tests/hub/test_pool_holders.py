@@ -1,7 +1,3 @@
-"""Who holds the hub's pooled connections (``evo_agents.hub.db.TimedPool``): a connection held long is logged with the
-request path and the call site that took it, and a PoolTimeout is logged with the connections out at that moment, each
-with its holder, so the log of a burst of timeouts names what emptied the pool."""
-
 import asyncio
 import logging
 
@@ -40,7 +36,7 @@ def test_a_timeout_names_the_paths_that_hold_the_pool_and_a_long_hold_is_logged(
                 await pool.getconn()
             release.set()
             await holding
-            async with pool.connection():  # given back: the pool serves again, and a quick hold is not logged
+            async with pool.connection():
                 pass
         finally:
             await pool.close()

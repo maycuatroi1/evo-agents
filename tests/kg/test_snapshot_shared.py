@@ -1,14 +1,10 @@
-"""A snapshot keeps one object for each value its nodes and edges repeat (``evo_agents.kg.snapshot.core.Shared``): each
-row read is objects of its own, and a large graph's hundreds of thousands of edges held as many copies of a few ids,
-relations and labels, gigabytes of the api's memory. Sharing changes no value, and no type: 1 == 1.0 == True."""
-
 from __future__ import annotations
 
 from evo_agents.kg.snapshot.core import Shared
 
 
 def fresh(text: str) -> str:
-    return "".join(list(text))  # an equal string, another object, as each row read is
+    return "".join(list(text))
 
 
 def test_an_edge_names_the_node_ids_and_repeats_the_relations_and_labels_as_one_object_each():

@@ -1,15 +1,3 @@
-"""``evo-agents hub account oauth-login``: a Claude account from Claude's OAuth sign-in, added or renewed in one command,
-and the hub keeping its tokens sealed.
-
-The checks the claude-oauth-login plan names for its first step: the command builds the authorization URL of a PKCE
-flow, takes the code the member pastes (a terminal and a browser answer on localhost instead), trades it at the token
-endpoint (here a fake one) for an access token, a refresh token and a lifetime, and writes them with PUT
-/v1/secrets/{name}; the account shows as OAuth, apart from an account of a pasted token. Running it again for a name
-that exists replaces the tokens alone: same secret id, so weight, priority and runs stay. The hub keeps the set sealed,
-for its account alone, and no response, listing, row dump or output shows a token.
-
-What needs no hub runs without Postgres; everything that needs one skips without EVO_HUB_TEST_DSN."""
-
 import base64
 import hashlib
 import io
@@ -37,9 +25,6 @@ LIFETIME = 28800
 
 def sample(prefix: str) -> str:
     return prefix + secrets.token_hex(24)
-
-
-# Without a hub
 
 
 def test_the_authorization_url_is_a_pkce_request_for_the_claude_code_client():
@@ -158,8 +143,6 @@ def test_the_command_is_in_the_contract_with_the_keys_of_an_account():
     assert "auth" in command["json"]["keys"] and command["json"]["schema"] == "Account"
 
 
-# Against a hub
-
 if pg.DSN:
     import httpx
     from sqlalchemy import select
@@ -178,8 +161,6 @@ if pg.DSN:
 
 
 class FakeAnthropic(ThreadingMixIn, HTTPServer):
-    """The token endpoint: it gives the tokens set in ``next`` for each code and keeps what it was asked."""
-
     daemon_threads = True
 
     def __init__(self):
@@ -232,7 +213,6 @@ def anthropic(monkeypatch):
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github, app_key):  # noqa: F811
-    """The hub of test_secrets_cli, with the sealer it holds."""
     config = leases_api.hub_config(hub_db, tmp_path, github, app_key)
     with serving(create_app(config)) as url, httpx.Client(base_url=url, timeout=10) as client:
         headers = leases_api.members(client, github)
@@ -249,7 +229,6 @@ def hub(hub_db, tmp_path, github, app_key):  # noqa: F811
 
 
 def oauth_login(hub, monkeypatch, capsys, code: str, *args: str):
-    """``hub account oauth-login`` as the owner, the member pasting ``code`` (a pipe, not a terminal)."""
     return run_cli(
         monkeypatch,
         capsys,
@@ -294,7 +273,6 @@ def test_oauth_login_adds_an_account_that_shows_as_oauth_and_renews_it_keeping_t
     assert added.code == 0, added.err
     nowhere(added, access1, refresh1, "code-one")
     assert "Created account claude-o (OAuth)" in added.out and "Signed in with OAuth" in added.out
-    # the authorization URL asked for was printed, and the code was traded with the verifier of its challenge
     url = next(line for line in added.err.splitlines() if line.startswith("https://claude.ai/oauth/authorize"))
     query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
     (asked,) = anthropic.asked
@@ -309,7 +287,7 @@ def test_oauth_login_adds_an_account_that_shows_as_oauth_and_renews_it_keeping_t
     assert before + timedelta(seconds=LIFETIME - 5) <= ends <= datetime.now(UTC) + timedelta(seconds=LIFETIME)
     listed = run_cli(monkeypatch, capsys, hub.homes["owner"], "hub", "account", "list")
     assert "AUTH" in listed.out and "oauth" in listed.out
-    assert "renew" not in listed.out  # the end of an access token is not a reminder
+    assert "renew" not in listed.out
     nowhere(listed, access1, refresh1)
 
     secret_id, row = account_row(hub, "claude-o")
@@ -319,11 +297,10 @@ def test_oauth_login_adds_an_account_that_shows_as_oauth_and_renews_it_keeping_t
     assert (first["account_uuid"], first["organization_uuid"]) == ("acc-code-one", "org-code-one")
     assert datetime.fromisoformat(first["expires_at"]) == ends
 
-    # the member tunes the account, then renews it: the tokens change, the account stays
     tuned = run_cli(monkeypatch, capsys, hub.homes["owner"], "hub", "account", "set", "claude-o", "--weight", "7")
     assert tuned.code == 0, tuned.err
     renewed = oauth_login(hub, monkeypatch, capsys, "code-two#" + query["state"][0], "claude-o")
-    assert renewed.code == 2 and "not this sign-in's" in renewed.err  # an answer of another sign-in's state
+    assert renewed.code == 2 and "not this sign-in's" in renewed.err
     assert account_row(hub, "claude-o")[0] == secret_id
     renewed = oauth_login(hub, monkeypatch, capsys, "code-two", "claude-o")
     assert renewed.code == 0, renewed.err
@@ -333,7 +310,6 @@ def test_oauth_login_adds_an_account_that_shows_as_oauth_and_renews_it_keeping_t
     assert same_id == secret_id and row[0][0] == 7
     second = sealed_set(hub, secret_id)
     assert (second["access_token"], second["refresh_token"]) == (access2, refresh2)
-    # the projects it had stayed, with no flag to say them again
     kept = as_json(run_cli(monkeypatch, capsys, hub.homes["owner"], "hub", "account", "show", "claude-o", "--json"))
     assert kept["projects"] == [PROJECT] and kept["weight"] == 7 and kept["auth"] == "oauth"
 
@@ -358,7 +334,6 @@ def test_the_sealed_set_is_in_no_response_and_no_row_of_the_database_in_the_clea
         body = hub.client.get(path, headers=owner).text
         assert access not in body and refresh not in body and "refresh_token" not in body and "oauth_sealed" not in body
 
-    # no row of the tables that hold it carries a token in the clear, nor in hex or base64
     secret_id, _ = account_row(hub, "claude-o")
     rows, raw = "", b""
     for table in (tables.accounts, tables.secrets, tables.audit):
@@ -369,9 +344,8 @@ def test_the_sealed_set_is_in_no_response_and_no_row_of_the_database_in_the_clea
         assert value not in rows and value.encode() not in raw
         assert value.encode().hex() not in rows
         assert base64.b64encode(value.encode()).decode() not in rows
-    assert raw  # the sealed set is there
+    assert raw
 
-    # it opens as this account's and nowhere else
     a = tables.accounts
     ((ciphertext, nonce, key_id),) = sql(
         hub.db, select(a.c.oauth_sealed, a.c.oauth_nonce, a.c.oauth_key_id).where(a.c.secret_id == secret_id)
@@ -380,7 +354,6 @@ def test_the_sealed_set_is_in_no_response_and_no_row_of_the_database_in_the_clea
     assert json.loads(hub.sealer.open(sealed, oauth_aad(secret_id)))["refresh_token"] == refresh
     with pytest.raises(Unsealable):
         hub.sealer.open(sealed, oauth_aad(secret_id + 1))
-    # the member's other hub members see none of it
     assert hub.client.get("/v1/accounts", headers=hub.headers["other"]).json() == []
 
 

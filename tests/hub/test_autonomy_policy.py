@@ -1,13 +1,3 @@
-"""The autonomy policy of a project (``evo_agents.hub.autonomy.core``, ``evo_agents.hub.server.autonomy.service.policies`` and
-``evo_agents.hub.cli.policy``), as criterion a2 of plan gitlab-merge-queue names it: an admin of the project writes
-the policy whole as its next revision, with the keys and defaults the member approved on 2026-10-21 (no key caps a
-diff or the merges of a day); every revision is kept, audited, read back and compared; a key a revision leaves out
-reads as its default; a project with no policy has every repo off. Its proposals by @builder are in
-``tests.hub.test_builder``.
-
-The model and the command line's parsing run without Postgres; everything that needs the hub skips without
-EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -60,9 +50,6 @@ def modes(effective: dict) -> dict:
     return {name: repo["mode"] for name, repo in effective["repos"].items()}
 
 
-# The model
-
-
 def test_autonomy_policy_has_the_keys_and_defaults_the_member_approved():
     defaults = {key.name: key.default for key in autonomy.KEYS}
     assert defaults == {
@@ -78,7 +65,6 @@ def test_autonomy_policy_has_the_keys_and_defaults_the_member_approved():
         "breaker.baseline_min_merges": 10,
         "breaker.judge_misses_7d": 2,
         "audit.sample_rate": 0.10,
-        # plan loop-engine: the Loop off, and no estimate and no budget (answer 1 of its checkpoint)
         "loop.enabled": False,
         "loop.timezone": None,
         "loop.business.max_running": 2,
@@ -94,15 +80,10 @@ def test_autonomy_policy_has_the_keys_and_defaults_the_member_approved():
         "loop.caps.author.turns": 200,
         "loop.caps.plan.minutes": 240,
         "loop.caps.plan.turns": 600,
-        # plan delivered-means-verified: a run's agent signs the acceptance criteria off unless a person must
         "loop.delivery.qa": "agent",
-        # plan problem-oriented-hub: a solution goes through use cases when the project keeps SRS documents
         "loop.use_cases": "auto",
-        # plan active-context-answers: the prompt of a run carries the confirmed answers that match it
         "context.answers": False,
-        # plan corrections-reach-every-run: the prompt of a run carries the active rules of its scope
         "context.rules": True,
-        # plan super-board-parity-2: no model routing; when on, the ladder of Claude Code's models by difficulty
         "routing.enabled": False,
         "routing.strategy": "surplus-first",
         "routing.hard_reserve_pct": 10,
@@ -114,7 +95,6 @@ def test_autonomy_policy_has_the_keys_and_defaults_the_member_approved():
         "routing.overflow.easy": None,
         "routing.overflow.medium": None,
         "routing.overflow.hard": None,
-        # plan decisions-without-owner-waits: the autopilot off; a reminder after a day, with no backup answerer
         "decisions.autopilot.after_minutes": None,
         "decisions.autopilot.categories": ["architecture", "scope", "triage", "loop", "release"],
         "decisions.escalate_after_hours": 24,
@@ -131,12 +111,10 @@ def test_autonomy_policy_has_the_keys_and_defaults_the_member_approved():
         "jobs.prod_deploy": None,
         "jobs.prod_check": None,
         "jobs.rollback": None,
-        "merge_check": "off",  # plan super-board-parity-2: a repo on github.com keeps its behaviour until it is on
+        "merge_check": "off",
     }
-    # no cap of a diff, and none of the merges of a day (answers 4 and 8)
     names = [key.name for key in (*autonomy.KEYS, *autonomy.REPO_KEYS)]
     assert not [name for name in names if "diff" in name or "per_day" in name or "max_merges" in name]
-    # no policy: every repo of the project off, its target branch the repo's default one
     nothing = autonomy.effective(None, FACTS)
     assert modes(nothing) == {DOCS: "off", SHOP: "off", SITE: "off"}
     assert (nothing["repos"][DOCS]["target_branch"], nothing["merge"]["hold_until"]) == ("trunk", "merged")
@@ -159,16 +137,13 @@ def test_autonomy_policy_reads_a_key_a_revision_leaves_out_or_no_longer_takes_as
         ["services/billing/**"],
         {"model": "claude-sonnet-4-6"},
     )
-    # an old revision: a value this release refuses, and a key it does not know, read as the defaults
     old = {"merge": {"hold_until": "soon", "max_diff_lines": 500}, "repos": {"retired-repo": {"mode": "auto"}}}
     read = autonomy.effective(old, FACTS)
     assert read["merge"]["hold_until"] == "merged" and "max_diff_lines" not in read["merge"]
-    assert read["repos"]["retired-repo"]["mode"] == "auto"  # a repo the project left stays named, as written
-    # a revision written before plan loop-engine reads with the Loop off and every loop key at its default
+    assert read["repos"]["retired-repo"]["mode"] == "auto"
     assert made["loop"]["enabled"] is False and made["loop"]["caps"]["plan"] == {"minutes": 240, "turns": 600}
     on = autonomy.effective({**POLICY, "loop": {"enabled": True, "brainstorm": {"time": "07:30"}}}, FACTS)["loop"]
     assert (on["enabled"], on["brainstorm"], on["stable_hours"]) == (True, {"weekday": "monday", "time": "07:30"}, 0)
-    # a key a later release adds reads its default in a revision written before it
     added = Key("later.max_tasks_per_day", 3, lambda value: None, "a key a later plan adds")
     monkeypatch.setattr(autonomy, "KEYS", (*autonomy.KEYS, added))
     assert autonomy.effective(POLICY, FACTS)["later"] == {"max_tasks_per_day": 3}
@@ -240,9 +215,6 @@ def test_autonomy_policy_dotted_keys_name_a_repo_with_a_dot_and_a_change_drops_w
     assert autonomy.flat({"repos": {DOCS: {"jobs": {"rollback": "r"}}}}) == {f"repos.{DOCS}.jobs.rollback": "r"}
 
 
-# The command line, without the hub
-
-
 def test_autonomy_policy_commands_are_in_the_contract():
     printed = commands()
     for verb, schema in (
@@ -261,7 +233,7 @@ def test_autonomy_policy_file_reads_off_as_a_word_and_refuses_what_is_no_policy(
     path = tmp_path / "policy.yaml"
     path.write_text(POLICY_YAML + "judge: {model: 2026-10-21}\naudit: {sample_rate: 0.2}\n", encoding="utf-8")
     body = read_policy(str(path))
-    assert body["repos"]["northwind-site"]["mode"] == "off"  # YAML 1.1 reads a bare off as false
+    assert body["repos"]["northwind-site"]["mode"] == "off"
     assert (body["judge"]["model"], body["audit"]["sample_rate"]) == ("2026-10-21", 0.2)
     path.write_text("checks: true\nmode: no\n", encoding="utf-8")
     assert read_policy(str(path)) == {"checks": True, "mode": "no"}
@@ -280,8 +252,6 @@ def test_autonomy_policy_set_names_a_file_that_does_not_read_before_asking_the_h
     assert result.code == 2 and result.err.startswith("error: ") and "missing.yaml" in result.err
 
 
-# On the hub
-
 if pg.DSN:
     from fastapi.testclient import TestClient
     from sqlalchemy import func, select
@@ -297,8 +267,6 @@ GRANTS = (("owner", 701, "admin"), ("alice", 702, "writer"), ("reader", 703, "re
 
 
 def _registered(client, github) -> dict:
-    """The project with the three repos of ORIGINS, owner its admin, alice a writer and reader a reader; the headers of
-    each and of the hub admin."""
     admin = live.bearer(live.sign_in(client, github, live.ADMIN, 302)["token"])
     body = registration(OPEN_SINKS)
     body["repos"] = [
@@ -337,12 +305,10 @@ def test_autonomy_policy_is_written_by_an_admin_as_revisions_kept_audited_and_co
     none = _get(hub, "reader")
     assert (none["revision"], none["policy"], none["created_by"]) == (0, {}, None)
     assert modes(none["effective"]) == {DOCS: "off", SHOP: "off", SITE: "off"}
-    # a writer, a reader and the hub admin without a grant write nothing
     assert "needs the admin role on it; alice holds writer" in _put(hub, "alice", POLICY).json()["message"]
     assert _put(hub, "reader", POLICY).status_code == 403
     refused = hub.client.get(f"/v1/projects/{PROJECT}/policy", headers=hub.headers["admin"])
     assert refused.status_code == 403 and "needs a grant on it" in refused.json()["message"]
-    # a wrong policy names each problem and writes nothing
     wrong = _put(hub, "owner", {"repos": {SITE: {"mode": "auto"}}, "merge": {"max_merges_per_day": 20}})
     assert wrong.status_code == 422, wrong.text
     assert wrong.json()["message"] == (
@@ -351,7 +317,6 @@ def test_autonomy_policy_is_written_by_an_admin_as_revisions_kept_audited_and_co
         "hold_until, pipeline_minutes; nothing changed"
     )
     assert _get(hub, "reader")["revision"] == 0
-    # the first revision; the same policy again writes nothing
     first = _put(hub, "owner", POLICY, note="  Shop and docs merge   on their own ")
     assert first.status_code == 200, first.text
     written = first.json()
@@ -360,14 +325,12 @@ def test_autonomy_policy_is_written_by_an_admin_as_revisions_kept_audited_and_co
     assert modes(written["effective"]) == {DOCS: "auto", SHOP: "auto", SITE: "off"}
     again = _put(hub, "owner", POLICY).json()
     assert (again["revision"], again["changed"]) == (1, False)
-    # the second one, while the policy is at revision 1 alone
     second_body = {"repos": {SHOP: {"mode": "auto"}}, "merge": {"hold_until": "uat_check"}}
     stale = _put(hub, "owner", second_body, if_revision=0)
     assert stale.status_code == 409
     assert stale.json()["message"] == f"the policy of project {PROJECT} is at revision 1, not 0; nothing changed"
     second = _put(hub, "owner", second_body, if_revision=1).json()
     assert (second["revision"], second["effective"]["repos"][SHOP]["target_branch"]) == (2, "main")
-    # every revision kept, read back and compared
     listed = _get(hub, "reader", "/revisions")
     assert [item["revision"] for item in listed] == [2, 1]
     assert listed[0]["changed"] == [
@@ -398,7 +361,6 @@ def test_autonomy_policy_is_written_by_an_admin_as_revisions_kept_audited_and_co
         {"key": f"repos.{SHOP}.mode", "before": "off", "after": "auto"},
         {"key": "merge.hold_until", "before": "merged", "after": "uat_check"},
     ]
-    # each revision audited, by its keys and never a value
     assert audit_rows(hub_db, "policy") == [
         ("policy.set", f"{PROJECT}/policy revision=1 keys={','.join(listed[1]['changed'])}", "owner", PROJECT),
         ("policy.set", f"{PROJECT}/policy revision=2 keys={','.join(listed[0]['changed'])}", "owner", PROJECT),
@@ -467,8 +429,6 @@ def test_autonomy_policy_from_the_command_line(hub_db, tmp_path, github, monkeyp
 
 
 def test_autonomy_policy_github_merge_check_is_off_by_default_and_on_only_for_a_repo_on_github():
-    """Plan super-board-parity-2, step 1: repos.<repo>.merge_check is off unless a revision turns it on, and on only
-    for a repo on github.com, where the hub judges a run's pull request before the run merges it."""
     assert autonomy.effective(None, FACTS)["repos"][SITE]["merge_check"] == "off"
     on = {"repos": {SITE: {"merge_check": "on"}}}
     assert autonomy.problems(on, FACTS) == []

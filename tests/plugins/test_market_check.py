@@ -1,7 +1,3 @@
-"""The index of a plugin market, market.json, against plugin-market-v1 (evo_agents/plugins/market.py), and the
-releases it points at: ``evo-agents plugin market-check FILE [--releases]`` refuses a wrong index with every problem
-and a release whose bundle or signature does not match what the index says."""
-
 from __future__ import annotations
 
 import argparse
@@ -115,12 +111,10 @@ def test_market_release_is_checked_against_the_entry(tmp_path):
     sigstore = FakeSigstore()
     checked = fetch_release(FakeReleases({LUMEN_REPO: [lumen_release(tmp_path)]}), item, sigstore=sigstore)
     assert checked.manifest.id == "lumen-notes" and checked.signed.publisher == "lumen" and sigstore.calls == 1
-    # signed by another workflow than the index names
     other = lumen_release(tmp_path / "other", identity="https://github.com/lumen-labs/fork/.github/workflows/ci.yml@x")
     with pytest.raises(SignatureError) as raised:
         fetch_release(FakeReleases({LUMEN_REPO: [other]}), item, sigstore=sigstore)
     assert raised.value.reason == "untrusted"
-    # the bundle names another publisher
     wrong = lumen_release(tmp_path / "wrong", publisher="northwind")
     with pytest.raises(ReleaseError, match="names publisher northwind; the market says lumen"):
         fetch_release(FakeReleases({LUMEN_REPO: [wrong]}), item, sigstore=sigstore)

@@ -1,10 +1,3 @@
-"""The hub's side of a run's browser identities (plan agent-browser, criterion a4): a dispatch names them, which gives
-the run a browser and pins it to their worker; the claim hands it only to that worker while no other run holds one of
-them, and the run holds them from its claim until it leaves the held states, the reaper's moves included. The worker
-holding the run gets each profile (``browser_leases``), sends it back as the next version while the run holds the
-identity, and says when its Chromium cannot open one; every answer is in the dispatcher's name in the audit log, and a
-corrupt, too large or stale save keeps the version the identity had. A run without identities claims as before."""
-
 import base64
 import secrets
 from pathlib import Path
@@ -56,12 +49,11 @@ from tests.hub.test_runs import (
     steady,
 )
 
-cli_hub = test_run_cli.hub  # the hub under uvicorn, with homes signed in to it
+cli_hub = test_run_cli.hub
 WORKER_CHROMIUM = "153.0.8010.12"
 
 
 def profile_archive(tmp_path: Path, value: str) -> bytes:
-    """The archive of a profile whose cookie file holds ``value``."""
     profile = tmp_path / secrets.token_hex(4)
     (profile / "Default").mkdir(parents=True)
     (profile / "Default" / "Cookies").write_text(value, encoding="utf-8")
@@ -92,7 +84,6 @@ def send(client, worker: dict, run_id: int, identity_id: int, archive: bytes, ba
 
 
 def claimed_with(hub, worker: dict, identity: dict, steps=(4,)) -> int:
-    """A run of ``steps`` dispatched with ``identity`` and claimed by ``worker``; its id."""
     (run,) = dispatched(hub.client, hub.headers["owner"], list(steps), identities=[identity["name"]])
     assert claim(hub.client, worker)["id"] == run["id"]
     return run["id"]
@@ -114,7 +105,7 @@ def test_browser_profile_dispatch_names_identities_which_give_a_browser_and_pin_
     before = sql(db, select(tables.runs.c.id))
     refusals = (
         ({"identities": ["nowhere"]}, "no browser identity nowhere"),
-        ({"identities": ["lumen-ops"]}, "no browser identity lumen-ops"),  # another member's
+        ({"identities": ["lumen-ops"]}, "no browser identity lumen-ops"),
         ({"identities": ["northwind-admin", "lumen-lab"]}, "on several"),
     )
     for extra, said in refusals:
@@ -125,7 +116,7 @@ def test_browser_profile_dispatch_names_identities_which_give_a_browser_and_pin_
     assert refused.status_code == 422 and "disabled" in refused.json()["message"]
     assert sql(db, select(tables.runs.c.id)) == before
 
-    assert control(client, headers["owner"], run["id"], "cancel").status_code == 200  # a plan run waits for it
+    assert control(client, headers["owner"], run["id"], "cancel").status_code == 200
     plan_run = client.post(
         f"/v1/projects/{PROJECT}/plan-runs",
         json={"plan_id": PLAN, "identities": ["lumen-lab"]},
@@ -144,13 +135,13 @@ def test_browser_profile_claim_goes_to_the_identity_worker_once_no_other_run_hol
     first, second = dispatched(client, headers["owner"], [4, 5], identities=["northwind-admin"])
     (plain,) = dispatched(client, headers["owner"], [2], browser=True)
     plain_spec = claim(client, lab)
-    assert plain_spec["id"] == plain["id"] and "browser_identities" not in plain_spec  # a run without, as before
-    assert claim(client, lab) is None  # never one of the identity's runs
+    assert plain_spec["id"] == plain["id"] and "browser_identities" not in plain_spec
+    assert claim(client, lab) is None
 
     spec = claim(client, twin)
     assert spec["id"] == first["id"] and spec["browser_identities"] == [identity["id"]]
     assert held_by(db, identity["id"]) == first["id"]
-    assert claim(client, twin) is None  # a slot and a browser free, but the first run holds the identity
+    assert claim(client, twin) is None
     moved(client, twin, first["id"], "running", "failed", error="the agent stopped")
     assert held_by(db, identity["id"]) is None
     assert claim(client, twin)["id"] == second["id"]
@@ -198,12 +189,12 @@ def test_browser_profile_lease_hands_the_profile_only_to_the_worker_holding_the_
     assert audit_rows(db)[-1] == ("browser_identity.lease", target, OWNER, PROJECT)
 
     lab = add_browser_worker(client, headers["owner"], "lab")
-    assert lease(client, lab, run_id, identity["id"]).status_code == 404  # not the worker holding the run
-    assert lease(client, box, run_id, other["id"]).status_code == 404  # not one of the run's
+    assert lease(client, lab, run_id, identity["id"]).status_code == 404
+    assert lease(client, box, run_id, other["id"]).status_code == 404
     set_identity(db, identity["id"], held_by_run=None)
     assert lease(client, box, run_id, identity["id"]).status_code == 409
     set_identity(db, identity["id"], held_by_run=run_id, owner_id=user_id(db, OTHER))
-    assert lease(client, box, run_id, identity["id"]).status_code == 403  # another member's
+    assert lease(client, box, run_id, identity["id"]).status_code == 403
     set_identity(db, identity["id"], owner_id=user_id(db, OWNER), status="disabled")
     assert lease(client, box, run_id, identity["id"]).status_code == 403
     set_identity(db, identity["id"], status="active")
@@ -251,7 +242,7 @@ def test_browser_profile_save_makes_the_next_version_while_the_run_holds_the_ide
 
     moved(client, box, run_id, "running", "failed", error="the agent stopped")
     ended = send(client, box, run_id, identity["id"], archive, 1)
-    assert ended.status_code == 404  # the run ended: it holds the identity no more
+    assert ended.status_code == 404
     assert versions(db, identity["id"])[0] == 1
 
 
@@ -272,7 +263,7 @@ def test_browser_profile_needs_login_from_the_worker_and_from_a_profile_the_hub_
     )
     assert client.post(path, json={"cause": "lost"}, headers=box["headers"]).status_code == 422
 
-    set_identity(db, identity["id"], status="active", key_nonce=secrets.token_bytes(12))  # the data key opens no more
+    set_identity(db, identity["id"], status="active", key_nonce=secrets.token_bytes(12))
     answer = lease(client, box, run_id, identity["id"]).json()
     assert (answer["profile"], answer["status"], answer["version"]) == (None, "needs_login", 1)
     assert audit_rows(db)[-1][0] == "browser_identity.needs_login"
@@ -303,7 +294,7 @@ def test_browser_profile_rerun_keeps_the_identities_while_they_are_usable(stored
 
 def test_browser_profile_cli_identity_dispatches_with_identities_and_a_browser(cli_hub, monkeypatch, capsys):
     client, headers = cli_hub.client, cli_hub.headers
-    claimable(client)  # the project's default agent, whose runs these are, needs an account pool
+    claimable(client)
     add_browser_worker(client, headers["owner"], "mac-mini")
     made = client.post(
         PATH,
@@ -329,4 +320,4 @@ def test_browser_profile_route_of_another_kind_of_caller_is_refused(stored):
     identity = created(client, headers["owner"], "northwind-admin")
     run_id = claimed_with(stored, box, identity)
     member = lease(client, {"headers": {**headers["owner"], **PROTOCOL}}, run_id, identity["id"])
-    assert member.status_code == 403  # a member's token is no worker's
+    assert member.status_code == 403

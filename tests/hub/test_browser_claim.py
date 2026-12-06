@@ -1,9 +1,3 @@
-"""The hub's side of a run dispatched with browser (plan agent-browser, criterion a3): only a worker whose heartbeat
-lists the feature browser claims one, never more at once than the max its heartbeat reports; a run without browser
-claims as before on any worker, an old one included, and its claim leaves the field out (criterion a10); the heartbeat
-keeps the worker's report; a rerun keeps the browser of the run it reruns; and the CLI's --browser sends it. A dispatch
-names no worker any more (plan agent-dedicated-pools, ``test_runs``)."""
-
 import pytest
 
 from tests.hub import pg
@@ -33,12 +27,11 @@ from tests.hub.test_runs import (
     of_run,
 )
 
-cli_hub = test_run_cli.hub  # the hub under uvicorn, with homes signed in to it
+cli_hub = test_run_cli.hub
 REPORT = {"chromium": "153.0.8010.12", "display": "headless", "max": 2, "sandbox": True}
 
 
 def browser_beat(client, worker: dict, report=REPORT, features=runs.WORKER_FEATURES, **extra) -> dict:
-    """A heartbeat of ``worker`` that lists ``features`` and reports its Chromium (``report``; None for none)."""
     body = {
         "runtimes": worker["runtimes"],
         "checkouts": worker["checkouts"],
@@ -52,8 +45,6 @@ def browser_beat(client, worker: dict, report=REPORT, features=runs.WORKER_FEATU
 
 
 def add_browser_worker(client, headers, name: str, *, report=REPORT, **extra) -> dict:
-    """A worker of the member ``headers`` names whose daemon ran `evo-agents worker browser install`: its heartbeat
-    lists the feature browser and reports ``report``."""
     worker = add_worker(client, headers, name, **extra)
     answered = browser_beat(client, worker, report)
     assert answered.status_code == 200, answered.text
@@ -69,24 +60,24 @@ def test_browser_claim_goes_only_to_a_worker_of_the_feature_and_never_past_its_m
     lab = add_browser_worker(client, hub["owner"], "lab", slots=3)
     queued = dispatched(client, hub["owner"], [2, 4, 5], browser=True)
     assert all(run["browser"] is True for run in queued)
-    assert claim(client, plain) is None  # no feature browser: none of them, slots or not
+    assert claim(client, plain) is None
 
     first, second = claim(client, lab), claim(client, lab)
     assert first["browser"] is second["browser"] is True
-    assert claim(client, lab) is None  # two browsers held, its max: the third waits
+    assert claim(client, lab) is None
     assert claim(client, plain) is None
     assert control(client, hub["owner"], first["id"], "cancel").status_code == 200
-    moved(client, lab, first["id"], "cancelled")  # the browser of the first went with it
+    moved(client, lab, first["id"], "cancelled")
     third = claim(client, lab)
     assert third["browser"] is True and {first["id"], second["id"], third["id"]} == {run["id"] for run in queued}
 
 
 def test_browser_claim_of_a_run_without_browser_goes_to_any_worker_as_before(client, hub, hub_db):
-    old = add_worker(client, hub["owner"], "old")  # a daemon before the feature: its heartbeat names none
+    old = add_worker(client, hub["owner"], "old")
     (run,) = dispatched(client, hub["owner"], [4])
     assert run["browser"] is False
     claimed = claim(client, old)
-    assert claimed["id"] == run["id"] and "browser" not in claimed  # the claim of an old daemon is as it was
+    assert claimed["id"] == run["id"] and "browser" not in claimed
     assert of_run(hub_db, run["id"], "browser") == [(False,)]
 
     lab = add_browser_worker(client, hub["owner"], "lab", report={**REPORT, "max": 1})
@@ -94,7 +85,7 @@ def test_browser_claim_of_a_run_without_browser_goes_to_any_worker_as_before(cli
     held = claim(client, lab)
     assert held["id"] == other["id"] and "browser" not in held
     (browser_run,) = dispatched(client, hub["owner"], [2], browser=True)
-    assert claim(client, lab) is None  # its one slot is the run without browser's
+    assert claim(client, lab) is None
     assert control(client, hub["owner"], other["id"], "cancel").status_code == 200
     moved(client, lab, other["id"], "cancelled")
     assert claim(client, lab)["id"] == browser_run["id"]
@@ -121,13 +112,13 @@ def test_browser_claim_heartbeat_keeps_the_report_with_the_feature_and_clears_it
     assert listed["lab"]["browser"] == REPORT and "browser" in listed["lab"]["features"]
 
     without = [name for name in runs.WORKER_FEATURES if name != runs.BROWSER]
-    assert browser_beat(client, lab, REPORT, features=without).status_code == 200  # a report without the feature
+    assert browser_beat(client, lab, REPORT, features=without).status_code == 200
     assert browser_of(hub_db, lab) is None
     assert browser_beat(client, lab, {**REPORT, "display": "screen", "sandbox": False}).status_code == 200
     assert browser_of(hub_db, lab)["display"] == "screen"
-    assert browser_beat(client, lab, None).status_code == 200  # the daemon lost its Chromium
+    assert browser_beat(client, lab, None).status_code == 200
     assert browser_of(hub_db, lab) is None
-    beat(client, lab)  # and a daemon before the feature says nothing of it
+    beat(client, lab)
     assert browser_of(hub_db, lab) is None
 
     for wrong in ({**REPORT, "max": 0}, {**REPORT, "max": runs.MAX_BROWSERS + 1}, {**REPORT, "chromium": "x; y"}):
@@ -156,7 +147,7 @@ def test_browser_claim_a_rerun_keeps_the_browser_of_the_run_unless_it_asks(clien
 
 
 def test_browser_claim_cli_sends_browser_with_the_flag_alone(cli_hub, monkeypatch, capsys):
-    claimable(cli_hub.client)  # the project's default agent, whose runs these are, needs an account pool
+    claimable(cli_hub.client)
     add_browser_worker(cli_hub.client, cli_hub.headers["owner"], "mac-mini")
     asked = as_json(runs_of(cli_hub, monkeypatch, capsys, "owner", "dispatch", PLAN, "4", "--browser", "--json"))
     plain = as_json(runs_of(cli_hub, monkeypatch, capsys, "owner", "dispatch", PLAN, "5", "--json"))

@@ -1,13 +1,3 @@
-"""The weekly budget of a model account, plan token-and-quota-economy, criterion a1 (``evo_agents.hub.quota``,
-``evo_agents.hub.server.accounts.service.budgets``).
-
-An owner gives an account ``weekly_budget_usd`` and, if they like, ``weekly_reset_at``, the UTC instant its weeks start
-from (Monday 00:00 UTC without one). The cost of the runs that took the account since its week began, over the budget,
-is its ``seven_day`` window, reset when the week ends: on /v1/accounts, on ``hub account list|show`` and on the
-account pools that hold it. A run that took the account before the week began counts in no window; null drops the
-budget; a budget of 0 or past MAX_BUDGET_USD is refused.
-"""
-
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -19,16 +9,13 @@ from tests.hub import pg
 MONDAY = datetime(2026, 11, 16, tzinfo=UTC)
 
 
-# The window
-
-
 def test_weeks_start_on_monday_or_every_seven_days_from_the_reset_given():
-    now = datetime(2026, 11, 19, 15, 30, tzinfo=UTC)  # a Thursday
+    now = datetime(2026, 11, 19, 15, 30, tzinfo=UTC)
     assert week_bounds(None, now) == (MONDAY, MONDAY + timedelta(days=7))
-    anchor = datetime(2026, 1, 3, 6, 0, tzinfo=UTC)  # a Saturday, 06:00
+    anchor = datetime(2026, 1, 3, 6, 0, tzinfo=UTC)
     start, end = week_bounds(anchor, now)
     assert start == datetime(2026, 11, 14, 6, 0, tzinfo=UTC) and end - start == timedelta(days=7)
-    later = anchor + timedelta(weeks=60)  # an anchor to come counts its weeks back
+    later = anchor + timedelta(weeks=60)
     assert week_bounds(later, now)[0] == datetime(2026, 11, 14, 6, 0, tzinfo=UTC)
 
 
@@ -45,10 +32,8 @@ def test_the_cost_over_the_budget_is_the_seven_day_window():
     spent = with_budget(None, budget_window(10, 10, end))
     assert (spent["status"], spent["rate_limit_type"], spent["resets_at"]) == ("rejected", "seven_day", end.isoformat())
     limited = {"status": "rejected", "rate_limit_type": "five_hour", "resets_at": end.isoformat()}
-    assert with_budget(limited, budget_window(1, 10, end))["status"] == "rejected"  # the CLI's limit stays
+    assert with_budget(limited, budget_window(1, 10, end))["status"] == "rejected"
 
-
-# Through the hub
 
 needs_db = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 if pg.DSN:
@@ -95,18 +80,15 @@ def test_the_cost_since_the_week_began_over_the_budget_is_the_accounts_seven_day
     assert a["last_usage"]["status"] == "allowed" and a["last_usage_at"] is None
     shown = client.get("/v1/accounts/claude-a", headers=hub["owner"]).json()
     assert shown["last_usage"]["windows"]["seven_day"]["utilization"] == pytest.approx(0.4)
-    # a run that took the account before its week began counts in no window
     cost(hub_db, taken[0], 3.0, days_ago=2)
     window = by_name(accounts(client, hub["owner"]))["claude-a"]["last_usage"]["windows"]["seven_day"]
     assert window["utilization"] == pytest.approx(0.1)
-    # spent: rejected until the week ends; b has no budget and shows none
     assert change(client, hub["owner"], "claude-b", weekly_budget_usd=5).status_code == 200
     b = by_name(accounts(client, hub["owner"]))["claude-b"]
     assert (b["last_usage"]["status"], b["last_usage"]["rate_limit_type"]) == ("rejected", "seven_day")
     monday = at(b["last_usage"]["windows"]["seven_day"]["resets_at"])
     assert (monday.weekday(), monday.hour, monday.minute) == (0, 0, 0) and b["weekly_reset_at"] is None
     assert by_name(accounts(client, hub["owner"]))["claude-c"]["last_usage"] is None
-    # null drops it
     dropped = change(client, hub["owner"], "claude-b", weekly_budget_usd=None)
     assert dropped.status_code == 200 and dropped.json()["weekly_budget_usd"] is None
     assert by_name(accounts(client, hub["owner"]))["claude-b"]["last_usage"] is None

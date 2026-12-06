@@ -1,12 +1,3 @@
-"""Wake-ups between the hub's processes (``evo_agents.hub.wake``, ``evo_agents.hub.server.listen``): without
-EVO_HUB_BROKER_URL a wake-up is Postgres's NOTIFY, as before; with it, it goes out on the exchange ``hub.wake`` once
-the transaction committed, and every api process's listener takes it, so a run queued in one wakes the claim waiting
-in another.
-
-The tests marked by the ``rabbit`` fixture run against a real RabbitMQ named by EVO_HUB_TEST_BROKER_URL and skip
-without it; each uses an exchange of its own, deleted after.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -41,7 +32,6 @@ def _engine(db):
 
 
 async def _write(engine, *wakes: tuple[str, str], fail: bool = False) -> None:
-    """One transaction that wakes ``wakes`` and commits, or raises and rolls back when ``fail``."""
     try:
         async with engine.begin() as conn:
             await conn.execute(select(literal(1)))
@@ -71,12 +61,11 @@ def test_without_the_broker_a_wake_up_is_a_notify_that_arrives_once_the_transact
             await listening.close()
             await engine.dispose()
 
-    assert asyncio.run(main()) == ["8"]  # the rolled back one never came, the equal two came as one
+    assert asyncio.run(main()) == ["8"]
 
 
 @pytest.fixture
 def rabbit(monkeypatch):
-    """The bus on, with a wake exchange no other test uses, deleted after."""
     if not BROKER:
         pytest.skip("EVO_HUB_TEST_BROKER_URL is not set: these tests need RabbitMQ")
     monkeypatch.setenv(bus.BROKER_VARIABLE, BROKER)
@@ -106,7 +95,7 @@ def test_with_the_broker_every_listener_gets_a_wake_up_after_the_commit_and_none
         engine = _engine(hub_db)
         got: dict[str, list] = {"one": [], "two": []}
         listeners = []
-        for name in got:  # two api processes, each with its own queue on the exchange
+        for name in got:
             listener = listen.Listener(hub_db.dsn, rabbit)
             listener.on(CHANNEL, got[name].append)
             listener.on("evo_test_other", lambda payload: None)
@@ -129,7 +118,7 @@ def test_with_the_broker_every_listener_gets_a_wake_up_after_the_commit_and_none
             await _write(engine, ("evo_test_other", "9"))
             await _write(engine, (CHANNEL, "7"))
             await _until(lambda: all("7" in each for each in got.values()), 2, "the next wake-up")
-            assert got == {"one": ["5", "7"], "two": ["5", "7"]}  # folded, and nothing of the rollback
+            assert got == {"one": ["5", "7"], "two": ["5", "7"]}
         finally:
             for listener in listeners:
                 await listener.close()
@@ -142,7 +131,7 @@ def test_with_the_broker_every_listener_gets_a_wake_up_after_the_commit_and_none
 def test_with_the_broker_a_run_queued_on_one_api_process_is_claimed_on_another_long_before_its_poll(
     start, hub_db, tmp_path, github, rabbit, monkeypatch
 ):
-    monkeypatch.setattr(run_claims, "CLAIM_POLL_SECONDS", 60.0)  # only the wake-up can wake the claim in time
+    monkeypatch.setattr(run_claims, "CLAIM_POLL_SECONDS", 60.0)
     one = start(broker_url=rabbit)
     other = create_app(live.hub_config(hub_db, tmp_path, github, broker_url=rabbit))
     with serving(other) as url, httpx.Client(base_url=url, timeout=30) as http:
@@ -156,11 +145,9 @@ def test_with_the_broker_a_run_queued_on_one_api_process_is_claimed_on_another_l
 
         thread = threading.Thread(target=wait)
         thread.start()
-        time.sleep(2.0)  # the claim looks, and again once the listener of the other process is on the broker
+        time.sleep(2.0)
         run = dispatched(one.client, one.headers["owner"], [2])[0]
-        queued = time.monotonic()  # the run is committed by the time the dispatch answers
+        queued = time.monotonic()
         thread.join(25)
         assert answer["run"]["id"] == run["id"]
-        # within five seconds of the dispatch's answer, the poll being 60: the bound of two from before the dispatch
-        # failed on a loaded runner at 2.6 s (release CI of v0.63.7)
         assert answer["at"] - queued < 5, "the run is claimed within five seconds of being queued"

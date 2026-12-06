@@ -1,8 +1,3 @@
-"""A protected file a change reaches in the knowledge graph makes it tier 3 only when the diff breaks what that file
-uses; an evolvable harness file that is protected merges at tier 0 once the Judge passed it and its replays won. The
-model first, then the hub reading a pull request for it (``evo_agents.hub.server.changes.service.tiers``), whose world,
-GitHub and helpers are ``tests.hub.test_curator_changes``' and ``tests.hub.test_replay_merge``'."""
-
 import pytest
 
 from evo_agents.hub import module_api as api_surface
@@ -95,10 +90,8 @@ def test_an_evolvable_harness_file_merges_at_tier_0_when_the_judge_passed_and_th
     assert mixed.tier == 3 and not mixed.evolvable
 
 
-# The hub reads the pull request for the rule
-
 REPLAY_PY = "evo_agents/hub/curator/replay.py"
-CONFTEST = ("evo-agents", "tests/conftest.py")  # one of HARD_PATHS, and Python
+CONFTEST = ("evo-agents", "tests/conftest.py")
 CODE_FILES = [{"filename": REPLAY_PY, "status": "modified", "patch": "@@ -4,1 +4,1 @@\n-    return True\n+    pass\n"}]
 
 
@@ -119,9 +112,9 @@ def reaching(monkeypatch, reached) -> None:
             3,
             "and the diff removes or changes the signature of evo_agents.hub.curator.replay.harness_path",
         ),
-        (AFTER_BODY, USER, 1, None),  # a body changed alone breaks nothing: no raise
-        (AFTER_API, "from evo_agents.hub.curator.replay import SPLITS\n", 1, None),  # a name the diff keeps
-        (AFTER_API, None, 3, "and the hub could not read it or the diff's Python files"),  # gone at the head
+        (AFTER_BODY, USER, 1, None),
+        (AFTER_API, "from evo_agents.hub.curator.replay import SPLITS\n", 1, None),
+        (AFTER_API, None, 3, "and the hub could not read it or the diff's Python files"),
     ],
     ids=["breaks", "body", "unused", "unread"],
 )
@@ -146,7 +139,7 @@ def test_a_pull_request_reaching_a_protected_python_file_is_tier_3_only_when_its
         (item.path.rpartition("/contents/")[2], item.query["ref"]) for item in calls(world.github, "GET", ".py")
     )
     expected = [(CONFTEST[1], HEAD)]
-    if user is not None:  # the diff's files whose module the protected one imports, at both ends
+    if user is not None:
         expected += [(REPLAY_PY, MERGE_BASE), (REPLAY_PY, HEAD)]
     assert read == sorted(expected)
 
@@ -162,7 +155,6 @@ def test_a_pull_request_reaching_a_protected_file_of_no_python_or_editing_none_r
 
 
 def evolving(world, listed: bool) -> None:
-    """The charter plans tier 3 too and protects skills/demo, which its ``evolve.evolvable_paths`` lists or not."""
     written(
         world.client,
         world.headers["owner"],
@@ -181,7 +173,7 @@ def evolving(world, listed: bool) -> None:
 def test_a_protected_harness_file_the_charter_lists_evolvable_merges_at_tier_0_once_judged_with_replays_won(
     world, monkeypatch, listed
 ):
-    if not listed:  # the sign of a protected path is a gate of its own; an evolvable harness file raises none
+    if not listed:
         monkeypatch.setattr(changes, "signs_of", lambda *args: [])
     tasks = suite(world)
     evolving(world, listed)
@@ -189,10 +181,10 @@ def test_a_protected_harness_file_the_charter_lists_evolvable_merges_at_tier_0_o
     assert proposal["tier"] == 3
     builder(world, SKILL_FILES)
     assert moved_on(world) == {"opened": 1}
-    assert one_change(world)["tier"] == 3  # not judged yet
+    assert one_change(world)["tier"] == 3
     replayed(world, tasks[:6], won())
     change = judged(world, paths=[SKILL])
-    assert change["passed"] is True and change["tier"] == 3  # lowered at the merge, once its pass is kept
+    assert change["passed"] is True and change["tier"] == 3
     world.github.ci(HEAD, runs=GREEN, statuses=SUCCESS)
     found = moved_on(world)
     change = one_change(world)
@@ -201,4 +193,4 @@ def test_a_protected_harness_file_the_charter_lists_evolvable_merges_at_tier_0_o
     else:
         assert change["state"] == "open" and change["tier"] == 3
         assert "tier 3 waits for its owner to merge it" in change["reason"]
-    assert proposal_of(world, proposal["id"])["tier"] == 3  # the proposal keeps the tier its rules gave
+    assert proposal_of(world, proposal["id"])["tier"] == 3

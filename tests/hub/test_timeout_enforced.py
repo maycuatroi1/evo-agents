@@ -1,11 +1,3 @@
-"""A run past its timeout ends at the reaper's next pass whatever its worker's heartbeats say, and /v1/health says when
-the reaper last passed.
-
-The replay is of a run whose agent cut the worker's network and whose worker hung after the agent's turn: its
-heartbeats went on, its lease was extended every 15 seconds, and it ran some 30 hours on a timeout of 480 minutes.
-The hub's part of that is here; the worker's own deadline is tests/worker/test_local_deadline.py.
-"""
-
 from datetime import timedelta
 
 import pytest
@@ -39,7 +31,6 @@ from tests.hub.test_runs import (  # noqa: F401 (the fixtures client and hub)
     state_of,
 )
 
-# procrastinate's tables, as the hub's worker writes them: the columns a job of the reaper fills in
 EVENT_TYPE = ENUM(
     "deferred",
     "started",
@@ -71,11 +62,10 @@ PERIODIC_DEFERS = table(
     column("periodic_id"),
 )
 TIMEOUT_MIN = 240
-AGENT_MINUTES = 1813  # the agent time the replayed run reached
+AGENT_MINUTES = 1813
 
 
 def long_run(client, hub, hub_db) -> int:
-    """A run of step 2 with the longest timeout a step run takes (the replayed plan run had 480 minutes)."""
     return dispatched(client, hub["owner"], [2], timeout_min=TIMEOUT_MIN)[0]["id"]
 
 
@@ -88,7 +78,6 @@ def test_a_run_past_its_timeout_ends_at_the_next_pass_while_its_worker_heartbeat
     answer = beat(client, worker, runs_held=[run_id])["runs"][0]
     assert (answer["held"], answer["cancel"]) == (True, False)
     assert recover(client)["failed"] == 0, "within its timeout the run goes on"
-    # the agent time of the replayed run, counted up to the last heartbeat, which extended the lease again
     set_run(hub_db, run_id, counted_at=func.now() - timedelta(minutes=AGENT_MINUTES))
     answer = beat(client, worker, runs_held=[run_id])["runs"][0]
     assert answer["held"] is True, "a heartbeat extends the lease of a run past its timeout until the reaper passes"
@@ -96,7 +85,6 @@ def test_a_run_past_its_timeout_ends_at_the_next_pass_while_its_worker_heartbeat
     reason = f"it ran past its timeout of {TIMEOUT_MIN} minutes"
     assert of_run(hub_db, run_id, "state", "error") == [("failed", reason)]
     assert moves(hub_db, run_id)[-1][1:] == (held[-1], "failed", "reaper")
-    # the next heartbeat tells the worker to let go of it: its agent and its verify stop (daemon.heartbeat)
     answer = beat(client, worker, runs_held=[run_id])["runs"][0]
     assert (answer["held"], answer["cancel"]) == (False, True)
     assert state_of(hub_db, run_id) == "failed", "a heartbeat after the end moves it nowhere"
@@ -137,12 +125,7 @@ def test_a_run_whose_end_raises_keeps_no_other_run_past_its_timeout_from_ending(
     assert state_of(hub_db, first) == "failed"
 
 
-# /v1/health and the reaper's last pass
-
-
 def reaper_job(db, status: str, ended_minutes_ago: float | None) -> None:
-    """A job hub.recover_runs in procrastinate's tables in ``status``, its last event that many minutes ago, and the
-    periodic defer of the hub's worker that queued it."""
     j, e = JOBS, EVENTS
     job = insert(j).values(queue_name=jobs.LEASE, task_name=jobs.RECOVER_RUNS, args={}, status=status)
     job_id = sql(db, job.returning(j.c.id))[0][0]
@@ -165,11 +148,9 @@ def test_health_says_when_the_reaper_last_passed_and_fails_once_that_is_over_fiv
     status, body = health(client)
     assert (status, body["status"]) == (200, "ok")
     assert body["reaper_last_pass_at"] is not None and "reaper" not in body["failed"]
-    # newer passes that failed, or one that still runs, are no pass: the newest that succeeded is a minute old still
     reaper_job(hub_db, "failed", 0)
     reaper_job(hub_db, "doing", None)
     assert health(client)[0] == 200
-    # ten minutes later, with no pass since: the reaper stopped
     sql(hub_db, update(EVENTS).values(at=EVENTS.c.at - timedelta(minutes=10)))
     status, body = health(client)
     assert (status, body["status"]) == (503, "unavailable")

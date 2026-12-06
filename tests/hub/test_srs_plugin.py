@@ -1,17 +1,3 @@
-"""The core plugin srs on the hub (``evo_agents.hub.server.srs``), as criterion a2 of plan srs-tasks-plugins names
-it: a project that enabled it keeps BA documents. A writer imports the sample SRS (tests/hub/fixtures/srs, no client's
-content) after a preview; every save is a version in one straight line; codes are unique in the project, aliases
-included, stay when an item is renamed, and are never given again; a version goes from draft to review to approved,
-approved by a writer who wrote none of the versions since the one approved last, as the config's policy asks, or by
-its author too once an admin turns the config's self_approval on (never by the agent of a run); its
-author or an admin withdraws a version in review for good (criterion a2 of plan srs-document-lifecycle); two versions
-compare item by item; a version exports as the Markdown it came from. Readers read, writers write, admins
-drop coded items, by their codes too, after a dry run if they like, as the next draft (criterion a3 of that plan); a
-document carries the project's label and reads follow it. An admin archives a document, which
-leaves the list, is still read by its slug, takes no write and keeps its codes and slug, and unarchives it (criterion
-a1 of plan srs-document-lifecycle). A project that did not enable the plugin answers 404.
-"""
-
 from __future__ import annotations
 
 from importlib.metadata import EntryPoint
@@ -52,7 +38,7 @@ SRS = EntryPoint("srs", "evo_agents.hub.server.srs:MANIFEST", ENTRY_POINT_GROUP)
 SAMPLE = Path(__file__).parent / "fixtures" / "srs" / "demo-shop-srs.md"
 BASE = f"/v1/x/srs/{PROJECT}"
 DOC = f"{BASE}/documents/demo-shop"
-MEMBERS = {  # login -> (github id, role, max level)
+MEMBERS = {
     "owner": (601, "admin", "internal"),
     "alice": (602, "writer", "internal"),
     "bao": (603, "writer", "internal"),
@@ -68,7 +54,6 @@ def sample() -> str:
 
 @pytest.fixture
 def srs_core(monkeypatch):
-    """The entry points of the core plugins with srs's, as the package installed declares it."""
     points = [point for point in core.entry_points(group=ENTRY_POINT_GROUP) if point.name != "srs"] + [SRS]
     monkeypatch.setattr(core, "entry_points", lambda *, group: list(points) if group == ENTRY_POINT_GROUP else [])
     plugin_calls.core_registry.cache_clear()
@@ -84,7 +69,6 @@ def client(hub_db, tmp_path, github, srs_core):
 
 @pytest.fixture
 def members(client, github) -> dict:
-    """The project with its members of MEMBERS and the hub admin; the headers of each."""
     headers = {"admin": bearer(live.sign_in(client, github, ADMIN, 302)["token"])}
     registered = client.put(f"/v1/projects/{PROJECT}", json=registration(OPEN_SINKS), headers=headers["admin"])
     assert registered.status_code == 200, registered.text
@@ -103,7 +87,6 @@ def enable(client, headers) -> None:
 
 @pytest.fixture
 def hub(client, members) -> dict:
-    """``members`` with plugin srs enabled in the project."""
     enable(client, members["owner"])
     return members
 
@@ -164,9 +147,6 @@ def slugs(client, headers, **params) -> list[str]:
     return [doc["slug"] for doc in listed.json()]
 
 
-# Enabling
-
-
 def test_srs_routes_answer_404_where_the_project_has_not_enabled_the_plugin(client, members):
     assert client.get(f"{BASE}/documents", headers=members["alice"]).status_code == 404
     enable(client, members["owner"])
@@ -175,9 +155,6 @@ def test_srs_routes_answer_404_where_the_project_has_not_enabled_the_plugin(clie
     assert disabled.status_code == 200, disabled.text
     answer = client.post(f"{BASE}/import", json={"markdown": sample()}, headers=members["alice"])
     assert answer.status_code == 404 and "not enabled" in answer.json()["message"]
-
-
-# Importing and exporting
 
 
 def test_srs_import_shows_a_preview_then_keeps_the_document_as_its_first_draft(client, hub):
@@ -240,9 +217,6 @@ def test_srs_a_new_version_imported_keeps_every_key_and_says_what_it_adds_change
     assert "CBR 2" not in after
 
 
-# Codes
-
-
 def test_srs_codes_are_unique_in_the_project_stay_on_rename_and_are_never_given_again(client, hub, hub_db):
     imported(client, hub["alice"], slug="demo-shop")
     other = "# 1. Payments\n\n### UC ORD-1: Refund\n\n| Item | Content |\n|---|---|\n| Actor | Clerk |\n"
@@ -267,9 +241,6 @@ def test_srs_codes_are_unique_in_the_project_stay_on_rename_and_are_never_given_
     i = tables.srs.items
     retired = sql(hub_db, select(i.c.code, i.c.retired_in).where(i.c.code.in_(["UC RET-1", "BR RET1-1"])))
     assert sorted(retired) == [("BR RET1-1", 3), ("UC RET-1", 3)]
-
-
-# Saving
 
 
 def test_srs_saves_merge_edits_of_different_items_and_refuse_a_conflict(client, hub):
@@ -317,16 +288,13 @@ def test_srs_saving_adds_items_links_screens_and_drops_coded_items_only_for_an_a
     assert "BR ORD1-3" not in {entry["code"] for entry in gone["items"]}
 
 
-# Reviews
-
-
 def test_srs_a_version_is_approved_by_a_writer_who_wrote_none_since_the_last_approved(client, hub):
     imported(client, hub["alice"], slug="demo-shop")
-    assert review(client, hub["bao"], 1).status_code == 409  # a draft is not reviewed
+    assert review(client, hub["bao"], 1).status_code == 409
     assert submitted(client, hub["alice"], 1)["state"] == "in_review"
     author = review(client, hub["alice"], 1)
     assert author.status_code == 403 and "another member reviews it" in author.json()["message"]
-    assert review(client, hub["eve"], 1).status_code == 403  # a reader
+    assert review(client, hub["eve"], 1).status_code == 403
     returned = review(client, hub["bao"], 1, "request_changes", body="Name the gateway")
     assert returned.status_code == 200 and returned.json()["state"] == "draft"
     assert submitted(client, hub["alice"], 1)["round"] == 2
@@ -339,12 +307,12 @@ def test_srs_a_version_is_approved_by_a_writer_who_wrote_none_since_the_last_app
     stock = item(client, hub["alice"], "BR ORD1-2")
     saved(client, hub["owner"], 2, edit(stock["key"], body="- Stock is held for 20 minutes."))
     submitted(client, hub["owner"], 3)
-    for writer in ("bao", "owner"):  # each wrote a version since version 1
+    for writer in ("bao", "owner"):
         assert review(client, hub[writer], 3).status_code == 403, writer
     assert review(client, hub["alice"], 3).json()["state"] == "approved"
     states = {v["number"]: v["state"] for v in client.get(f"{DOC}/versions", headers=hub["eve"]).json()}
     assert states == {1: "superseded", 2: "superseded", 3: "approved"}
-    assert review(client, hub["chi"], 3).status_code == 409  # approved already
+    assert review(client, hub["chi"], 3).status_code == 409
 
 
 def test_srs_the_approval_policy_asks_each_required_role(client, hub):
@@ -356,8 +324,8 @@ def test_srs_the_approval_policy_asks_each_required_role(client, hub):
     submitted(client, hub["alice"], 1)
     not_held = review(client, hub["bao"], 1, role="qa")
     assert not_held.status_code == 403 and "does not hold the role qa" in not_held.json()["message"]
-    assert review(client, hub["owner"], 1).json()["state"] == "in_review"  # dev is optional
-    assert review(client, hub["bao"], 1).json()["state"] == "in_review"  # ba, still no qa
+    assert review(client, hub["owner"], 1).json()["state"] == "in_review"
+    assert review(client, hub["bao"], 1).json()["state"] == "in_review"
     done = review(client, hub["chi"], 1).json()
     assert done["state"] == "approved"
     assert [(r["reviewer"], r["role"]) for r in done["reviews"]] == [("owner", "dev"), ("bao", "ba"), ("chi", "qa")]
@@ -382,12 +350,12 @@ def test_srs_self_approval_is_off_by_default_and_only_an_admin_turns_it_on(clien
     submitted(client, hub["alice"], 1)
     author = review(client, hub["alice"], 1)
     assert author.status_code == 403 and "another member reviews it" in author.json()["message"]
-    configured(client, hub["alice"], {"self_approval": True}, 403)  # a writer changes no config
+    configured(client, hub["alice"], {"self_approval": True}, 403)
     assert "self_approval" in configured(client, hub["owner"], {"self_approval": "yes"}, 422)["message"]
     configured(client, hub["owner"], {"self_approval": True})
     assert effective_value(client, hub["eve"], "self_approval") == (True, "project")
     configured(client, hub["owner"], {"self_approval": False})
-    assert review(client, hub["alice"], 1).status_code == 403  # off again, the author rule is back
+    assert review(client, hub["alice"], 1).status_code == 403
 
 
 def test_srs_with_self_approval_on_the_author_reviews_and_every_other_rule_stays(client, hub):
@@ -395,12 +363,12 @@ def test_srs_with_self_approval_on_the_author_reviews_and_every_other_rule_stays
     configured(client, hub["owner"], {"self_approval": True, "roles": roles})
     imported(client, hub["alice"], slug="demo-shop")
     submitted(client, hub["alice"], 1)
-    assert review(client, hub["eve"], 1).status_code == 403  # a reader still reviews nothing
+    assert review(client, hub["eve"], 1).status_code == 403
     returned = review(client, hub["alice"], 1, "request_changes", body="Name the gateway")
     assert returned.status_code == 200 and returned.json()["state"] == "draft", returned.text
     submitted(client, hub["alice"], 1)
     own = review(client, hub["alice"], 1)
-    assert own.status_code == 200 and own.json()["state"] == "approved", own.text  # no policy: one approval
+    assert own.status_code == 200 and own.json()["state"] == "approved", own.text
     assert [(r["reviewer"], r["role"], r["round"]) for r in own.json()["reviews"]] == [
         ("alice", "ba", 1),
         ("alice", "ba", 2),
@@ -411,16 +379,15 @@ def test_srs_with_self_approval_on_the_author_reviews_and_every_other_rule_stays
     cart = item(client, hub["alice"], "BR ORD1-1")
     saved(client, hub["owner"], 1, edit(cart["key"], body="- A cart holds at most 40 lines."))
     submitted(client, hub["owner"], 2)
-    no_role = review(client, hub["owner"], 2)  # the admin wrote it and may review it, as a role it holds
+    no_role = review(client, hub["owner"], 2)
     assert no_role.status_code == 200 and no_role.json()["state"] == "in_review", no_role.text
-    assert review(client, hub["alice"], 2).json()["state"] == "in_review"  # ba, still no qa
+    assert review(client, hub["alice"], 2).json()["state"] == "in_review"
     again = review(client, hub["alice"], 2, role="ba")
     assert again.status_code == 409 and "in this round already" in again.json()["message"]
     assert review(client, hub["bao"], 2).json()["state"] == "approved"
 
 
 def test_srs_the_agent_of_a_run_never_reviews_a_version_even_with_self_approval_on():
-    """Whatever the config says, the run's scope refuses a review before anything else is read."""
     scope = RunScope(run_id=7, project=PROJECT, role="writer", max_level="internal")
     agent = Principal(602, "alice", False, 9, "worker", "a" * 64, scope=scope)
     settings = Settings(template_of("srs-basic", None), self_approval=True)
@@ -434,7 +401,7 @@ def test_srs_the_author_withdraws_a_version_in_review_for_good_with_the_reason_a
     early = withdraw(client, hub["alice"], 1)
     assert early.status_code == 409 and "only a version in review is withdrawn" in early.json()["message"]
     submitted(client, hub["alice"], 1)
-    for other in ("bao", "eve"):  # another writer, a reader
+    for other in ("bao", "eve"):
         refused = withdraw(client, hub[other], 1)
         assert refused.status_code == 403, other
     assert "its author or an admin" in withdraw(client, hub["bao"], 1).json()["message"]
@@ -445,7 +412,6 @@ def test_srs_the_author_withdraws_a_version_in_review_for_good_with_the_reason_a
     listed = client.get(f"{DOC}/comments", headers=hub["eve"]).json()
     assert [(c["version"], c["author"], c["body"]) for c in listed] == [(1, "alice", "The gateway is not chosen yet")]
     assert client.get(f"{BASE}/documents", headers=hub["eve"]).json()[0]["latest_state"] == "withdrawn"
-    # a last state: never withdrawn, submitted, reviewed or approved again
     assert withdraw(client, hub["owner"], 1).status_code == 409
     resubmitted = client.post(f"{DOC}/versions/1/submit", headers=hub["alice"])
     assert resubmitted.status_code == 409 and "is withdrawn: only a draft is submitted" in resubmitted.json()["message"]
@@ -462,27 +428,22 @@ def test_srs_an_admin_withdraws_a_writers_version_and_approving_a_later_one_leav
     cart = item(client, hub["alice"], "BR ORD1-1")
     saved(client, hub["alice"], 1, edit(cart["key"], body="- A cart holds at most 40 lines."))
     submitted(client, hub["alice"], 2)
-    by_admin = withdraw(client, hub["owner"], 2)  # owner wrote no version of it
+    by_admin = withdraw(client, hub["owner"], 2)
     assert by_admin.status_code == 200 and by_admin.json()["state"] == "withdrawn", by_admin.text
-    assert client.get(f"{DOC}/comments", headers=hub["eve"]).json() == []  # no reason, no comment
+    assert client.get(f"{DOC}/comments", headers=hub["eve"]).json() == []
     saved(client, hub["alice"], 2, edit(cart["key"], body="- A cart holds at most 30 lines."))
     submitted(client, hub["alice"], 3)
     assert review(client, hub["bao"], 3).json()["state"] == "approved"
     assert states(client, hub["eve"]) == {1: "superseded", 2: "withdrawn", 3: "approved"}
-    assert withdraw(client, hub["owner"], 3).status_code == 409  # an approved version stays approved
+    assert withdraw(client, hub["owner"], 3).status_code == 409
 
 
 def test_srs_the_agent_of_a_run_never_withdraws_a_version():
-    """The routes reach the agent of a run only through /mcp, which has no tool that withdraws; were one to call
-    ``withdraw``, the run's scope refuses it before anything is read."""
     scope = RunScope(run_id=7, project=PROJECT, role="writer", max_level="internal")
     agent = Principal(602, "alice", False, 9, "worker", "a" * 64, scope=scope)
     with pytest.raises(SrsError) as refused:
         asyncio.run(reviews.withdraw(None, None, agent, None, 1))
     assert refused.value.status == 403 and "the agent of a run never withdraws" in refused.value.message
-
-
-# Retiring by code
 
 
 def dropped(answer) -> list[tuple[str, str, str | None]]:
@@ -500,7 +461,6 @@ ORDER_1 = [
 def test_srs_an_admin_retires_items_by_code_with_their_subtrees_as_the_next_draft_after_a_dry_run(client, hub, hub_db):
     imported(client, hub["alice"], slug="demo-shop")
     keys = {entry["code"]: entry["key"] for entry in client.get(DOC, headers=hub["eve"]).json()["shown"]["items"]}
-    # compared as srs_codes compares; a rule under the use case and a second code of it add nothing
     preview = retire(client, hub["owner"], "uc  ord-1", "BR ORD1-2", "UC-ORD-001", dry_run=True)
     assert dropped(preview) == ORDER_1
     assert (preview.json()["document"], preview.json()["version"], preview.json()["dry_run"]) == (
@@ -509,7 +469,7 @@ def test_srs_an_admin_retires_items_by_code_with_their_subtrees_as_the_next_draf
         True,
     )
     assert [entry["key"] for entry in preview.json()["dropped"]] == [keys[code] for _, code, _ in ORDER_1]
-    assert states(client, hub["eve"]) == {1: "draft"}  # a dry run writes nothing
+    assert states(client, hub["eve"]) == {1: "draft"}
 
     done = retire(client, hub["owner"], "uc  ord-1", "BR ORD1-2")
     assert dropped(done) == ORDER_1
@@ -530,7 +490,6 @@ def test_srs_an_admin_retires_items_by_code_with_their_subtrees_as_the_next_draf
         ("business_rule", "BR ORD2-1", "Payment retries"),
     ]
     assert client.get(DOC, headers=hub["eve"]).json()["versions"][0]["summary"] == "Payments move to their own document"
-    # the version goes through submit and review as any other, and a code retired is never given again
     assert submitted(client, hub["owner"], 3)["state"] == "in_review"
     assert review(client, hub["bao"], 3).json()["state"] == "approved"
     assert states(client, hub["eve"]) == {1: "superseded", 2: "superseded", 3: "approved"}
@@ -563,11 +522,11 @@ def test_srs_retiring_lists_every_code_no_item_of_the_latest_version_holds_and_w
             ),
         ]
     assert states(client, hub["eve"]) == {1: "draft", 2: "draft"}
-    for who in ("alice", "eve"):  # a writer, a reader
+    for who in ("alice", "eve"):
         denied = retire(client, hub[who], "UC RET-1")
         assert denied.status_code == 403, who
         assert f"only an admin of project {PROJECT} retires items by their codes" in denied.json()["message"]
-    assert retire(client, hub["owner"]).status_code == 422  # no code
+    assert retire(client, hub["owner"]).status_code == 422
     assert (
         client.post(f"{BASE}/documents/nothing/retire", json={"codes": ["UC RET-1"]}, headers=hub["owner"]).status_code
         == 404
@@ -575,7 +534,6 @@ def test_srs_retiring_lists_every_code_no_item_of_the_latest_version_holds_and_w
 
 
 def test_srs_the_agent_of_a_run_never_retires_items():
-    """As for withdrawing: the run's scope refuses before anything is read."""
     scope = RunScope(run_id=7, project=PROJECT, role="admin", max_level="internal")
     agent = Principal(601, "owner", False, 9, "worker", "a" * 64, scope=scope)
     with pytest.raises(SrsError) as refused:
@@ -586,16 +544,13 @@ def test_srs_the_agent_of_a_run_never_retires_items():
     )
 
 
-# Archiving
-
-
 def test_srs_an_admin_archives_a_document_out_of_the_list_still_read_by_its_slug_and_unarchives_it(client, hub):
     imported(client, hub["alice"], slug="demo-shop")
     imported(client, hub["alice"], "# 1. Notes\n\nnothing\n", slug="notes")
-    for other in ("alice", "eve"):  # a writer, a reader
+    for other in ("alice", "eve"):
         refused = archive(client, hub[other])
         assert refused.status_code == 403 and "only an admin of project" in refused.json()["message"], other
-    assert archive(client, hub["owner"], "unarchive").status_code == 409  # not archived
+    assert archive(client, hub["owner"], "unarchive").status_code == 409
     done = archive(client, hub["owner"])
     assert done.status_code == 200, done.text
     summary = done.json()
@@ -607,7 +562,6 @@ def test_srs_an_admin_archives_a_document_out_of_the_list_still_read_by_its_slug
     assert slugs(client, hub["eve"], all="true") == ["demo-shop", "notes"]
     every = client.get(f"{BASE}/documents", params={"all": "true"}, headers=hub["eve"]).json()
     assert [doc["archived_at"] for doc in every] == [summary["archived_at"], None]
-    # read by its slug: the document, its versions, a version, an item, a diff, the Markdown, the comments
     shown = client.get(DOC, headers=hub["eve"]).json()
     assert shown["archived_at"] == summary["archived_at"] and shown["shown"]["number"] == 1
     for path in ("/versions", "/versions/1", "/items/UC ORD-1", "/export", "/comments"):
@@ -617,7 +571,7 @@ def test_srs_an_admin_archives_a_document_out_of_the_list_still_read_by_its_slug
     assert opened.status_code == 200 and opened.json()["archived_at"] is None, opened.text
     assert slugs(client, hub["eve"]) == ["demo-shop", "notes"]
     assert archive(client, hub["owner"], "unarchive").status_code == 409
-    assert submitted(client, hub["alice"], 1)["state"] == "in_review"  # it takes changes again
+    assert submitted(client, hub["alice"], 1)["state"] == "in_review"
 
 
 def test_srs_an_archived_document_takes_no_write_and_keeps_its_codes_and_its_slug(client, hub):
@@ -640,14 +594,13 @@ def test_srs_an_archived_document_takes_no_write_and_keeps_its_codes_and_its_slu
         "comment": (f"{DOC}/comments", {"body": "Still?", "version": 2}),
         "resolve": (f"{DOC}/comments/{thread['id']}/resolve", None),
     }.items():
-        refused = client.post(path, json=body, headers=hub["owner"])  # who would write each but for the archive
+        refused = client.post(path, json=body, headers=hub["owner"])
         assert refused.status_code == 409, (name, refused.text)
         message = refused.json()["message"]
         assert "is archived and takes no change" in message, (name, message)
         assert f"`evo-agents hub srs unarchive demo-shop --project {PROJECT}`" in message, (name, message)
     assert states(client, hub["eve"]) == {1: "draft", 2: "in_review"}
     assert len(client.get(f"{DOC}/comments", headers=hub["eve"]).json()) == 1
-    # its codes stay held in the project and its slug taken
     other = "# 1. Payments\n\n### UC ORD-1: Refund\n\n| Item | Content |\n|---|---|\n| Actor | Clerk |\n"
     taken = client.post(f"{BASE}/import", json={"markdown": other, "slug": "refunds"}, headers=hub["bao"])
     assert taken.status_code == 422, taken.text
@@ -659,7 +612,6 @@ def test_srs_an_archived_document_takes_no_write_and_keeps_its_codes_and_its_slu
 
 
 def test_srs_the_agent_of_a_run_never_archives_a_document():
-    """As for withdrawing: the run's scope refuses ``archive`` before anything is read."""
     scope = RunScope(run_id=7, project=PROJECT, role="admin", max_level="internal")
     agent = Principal(601, "owner", False, 9, "worker", "a" * 64, scope=scope)
     for archived in (True, False):
@@ -694,9 +646,6 @@ def test_srs_the_config_names_the_fields_a_use_case_fills_before_it_is_submitted
     text = re.sub(r"\| Objective \| ([^\n]*)\|", r"| Intent | \1|\n| Expectation | Done |", sample())
     imported(client, hub["alice"], text, document="demo-shop")
     assert submitted(client, hub["alice"], 2)["state"] == "in_review"
-
-
-# Comparing, commenting, reading
 
 
 def test_srs_two_versions_compare_item_by_item(client, hub):
@@ -744,9 +693,6 @@ def test_srs_readers_read_and_write_nothing_and_a_label_above_their_grant_hides_
     body = {"markdown": "# 1. Notes\n\nnothing\n", "slug": "notes", "label": label}
     assert client.post(f"{BASE}/import", json=body, headers=hub["alice"]).status_code == 403
     assert client.post(f"{BASE}/import", json=body, headers=hub["owner"]).status_code == 200
-
-
-# The schema
 
 
 @pytest.mark.parametrize(

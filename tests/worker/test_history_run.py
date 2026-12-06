@@ -1,12 +1,3 @@
-"""A history run on the worker (``evo_agents.worker.runner.history``), without Postgres: the daemon in this process with
-the fake runtime and the in-memory hub of ``tests.worker.test_plan_runs``.
-
-The checks step 4 of the history-driven-curator plan names on the worker: each batch the hub hands read by the agent
-in a session of its own in the run's own empty directory, on the run's cheap model, with what is left of the run's
-caps; each facet its last message gives, and why an item got none, posted with the run's own key; the new groups of
-facets named once the facets are written; the run stopping at its caps rather than failing on them, a batch a cap
-stopped left for the next night; nothing pushed."""
-
 from __future__ import annotations
 
 import json
@@ -177,7 +168,7 @@ def test_history_run_asks_again_while_the_hub_does_not_answer_its_next(machine, 
     found = {}
 
     async def body(hub, daemon):
-        hub.history_next_failures = 2  # runs #9869, #10219, #10583 of evo-lms failed whole on the first one
+        hub.history_next_failures = 2
         run_id = hub.queue_history_run(budget=BUDGET)
         assert await hub.wait_state(run_id, "done", "failed", timeout=60) == "done", hub.texts(run_id)
         found.update(run=run_id, hub=hub)

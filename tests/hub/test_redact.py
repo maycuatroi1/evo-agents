@@ -1,11 +1,3 @@
-"""Secrets out of a session digest before it leaves the machine (``evo_agents.hub.redact``).
-
-Each kind of secret the curator-agent plan names, step 2, is in the fixture: GitHub tokens, Anthropic keys, OpenAI
-keys, AWS keys, PEM private keys, hub tokens (evh_), worker tokens (evw_) and the value of a lease as a session shows
-it. Each fixture value is built from parts, so no file of the repository holds one whole. Every value is gone after
-``redact``, and so is every value the caller names; the text around them stays readable, and ordinary text that only
-looks a little like a secret (token counts, words with hyphens) is left alone."""
-
 import json
 import time
 from collections import Counter
@@ -20,8 +12,6 @@ from evo_agents.hub.redact import redact, redact_data, secret_spans
 
 @pytest.fixture(autouse=True)
 def no_registered_secrets(monkeypatch):
-    """``redact`` scrubs the secrets registered in the process too: another test on the same xdist worker may leave one
-    (a gateway secret "short") that would mask the ordinary words these tests keep."""
     monkeypatch.setattr(log, "_secrets", Counter())
 
 
@@ -30,21 +20,21 @@ def _joined(*parts: str) -> str:
 
 
 GITHUB_CLASSIC = _joined("gh", "p_", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8")
-GITHUB_APP = _joined("gh", "s_", "Z9y8X7w6V5u4T3s2R1q0P9o8N7m6L5k4J3i2")  # an installation token, as a git lease holds
+GITHUB_APP = _joined("gh", "s_", "Z9y8X7w6V5u4T3s2R1q0P9o8N7m6L5k4J3i2")
 GITHUB_FINE = _joined("github", "_pat_", "11ABCDEFG0", "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOP")
 ANTHROPIC_KEY = _joined("sk-", "ant-", "api03-", "k" * 40)
-ANTHROPIC_OAUTH = _joined("sk-", "ant-", "oat01-", "t" * 40)  # CLAUDE_CODE_OAUTH_TOKEN, as an env lease holds
+ANTHROPIC_OAUTH = _joined("sk-", "ant-", "oat01-", "t" * 40)
 OPENAI_KEY = _joined("sk-", "proj-", "Ab3" * 16)
 OPENAI_PLAIN = _joined("sk-", "Q" * 48)
 AWS_KEY_ID = _joined("AK", "IA", "IOSFODNN7EXAMPLE")
 AWS_SECRET = _joined("wJalrXUtnFEMI", "/K7MDENG/", "bPxRfiCYEXAMPLEKEY")
 PEM_BODY = _joined("MIIEowIBAAKCAQEA", "x" * 64)
 PEM = _joined("-----BEGIN ", "RSA PRIVATE KEY-----\n", PEM_BODY, "\n-----END RSA ", "PRIVATE KEY-----")
-PEM_CUT = _joined("-----BEGIN ", "OPENSSH PRIVATE KEY-----\n", PEM_BODY)  # a key cut before its END line
+PEM_CUT = _joined("-----BEGIN ", "OPENSSH PRIVATE KEY-----\n", PEM_BODY)
 HUB_TOKEN = _joined("ev", "h_", "H" * 43)
 WORKER_TOKEN = _joined("ev", "w_", "W" * 43)
-LEASE_ENV = _joined("lease-", "env-value-", "4f9c2e71")  # what `evo-agents worker env` prints for a lease of kind env
-LEASE_GIT = _joined("lease-", "git-password-", "8d1a")  # what git's credential helper prints for a git lease
+LEASE_ENV = _joined("lease-", "env-value-", "4f9c2e71")
+LEASE_GIT = _joined("lease-", "git-password-", "8d1a")
 
 CASES = {
     "GitHub classic token": (f"git push https://x-access-token:{GITHUB_CLASSIC}@github.com/o/r.git", GITHUB_CLASSIC),
@@ -126,8 +116,6 @@ def test_redact_patterns_are_compiled_once_and_cover_every_kind():
 
 
 def test_redact_shares_its_key_patterns_with_the_knowledge_graph():
-    """The hub and the git connector of the knowledge graph read the same key formats from a module outside
-    evo_agents.hub (evo_agents.secret_patterns), which a core install of the graph imports."""
     from evo_agents import secret_patterns
     from evo_agents.hub import log
 
@@ -169,7 +157,6 @@ KEY_VALUE = (
 
 
 def test_redact_masks_each_line_of_a_multiline_secret_registered_for_the_log():
-    """An agent that filters the environment by line prints a few lines of a key: none matches the whole value."""
     log.register_secret(KEY_VALUE)
     try:
         for line in KEY_LINES:
@@ -305,8 +292,6 @@ def test_redact_leaves_a_long_run_of_scheme_characters_without_a_uri_password(te
 
 @pytest.mark.wall_clock
 def test_redact_reads_a_long_run_of_scheme_characters_once():
-    """The scheme of URI_PASSWORD starts where a run of scheme characters starts: 200,000 characters of x.x.x took
-    seconds when every letter could start one, and take milliseconds now."""
     text = "x." * 100000 + " " + "a-" * 100000
     started = time.perf_counter()
     assert scrub(redact(text)) == text

@@ -1,16 +1,3 @@
-"""The Python environment of a worktree (``evo_agents.worker.venvs``, ``evo_agents.worker.runner.venv``), without
-Postgres: the daemon of ``tests.worker.test_plan_runs`` with alpha's pyproject.toml asking for an environment and beta
-asking for none, and a stand-in ``uv`` on the run's PATH that makes ``.venv`` as uv does (its ``.gitignore`` of ``*``)
-with a ``bin/python`` that runs this interpreter and says, in EVO_FAKE_VENV, which environment it belongs to.
-
-A plan run makes alpha's environment once its worktree is made and puts its bin directory first on the agent's PATH,
-without the daemon's VIRTUAL_ENV; ``evo-agents worker step`` makes it again before a done step's verify, so an entry
-point the step added to pyproject.toml is in it, and runs the verify with it; beta, which asks for none, is left as it
-was, and nothing of .venv is committed. A run of one step makes it before its agent and again before its verify. uv
-missing from the run's PATH fails the run with missing_tool, and a sync that fails fails it with environment, both
-before the agent starts.
-"""
-
 from __future__ import annotations
 
 import json
@@ -105,7 +92,6 @@ def uv_calls(machine: Machine) -> list[dict]:
     return [json.loads(line) for line in machine.uv_log.read_text(encoding="utf-8").splitlines()]
 
 
-# The arguments of the uv calls that make alpha's environment, each in its worktree.
 MADE = [
     ["sync", "--frozen", "--extra", "test"],
     ["pip", "install", "--python", ".venv/bin/python", "--no-deps", "-r", "plugins.txt"],
@@ -113,7 +99,6 @@ MADE = [
 
 
 ADDS_PM = ASKS.replace('core = "alpha.core:MANIFEST"\n', 'core = "alpha.core:MANIFEST"\npm = "alpha.pm:MANIFEST"\n')
-# The python of the environment in the worktree the command runs in.
 IN_THE_VENV = (
     "python -c \"import os, sys; sys.exit(os.environ.get('EVO_FAKE_VENV') != os.path.join(os.getcwd(), '.venv'))\""
 )
@@ -155,14 +140,11 @@ def test_a_plan_run_puts_the_venv_of_the_repo_that_asks_first_on_path_and_makes_
     alpha = machine.directory(run_id) / "alpha"
     commands = machine.commands()
 
-    # The agent's python is alpha's, without the daemon's VIRTUAL_ENV, and beta has no .venv.
     looked = commands[0]["stdout"].splitlines()
     assert Path(looked[0]).resolve() == (alpha / ".venv" / "bin" / "python").resolve(), looked
     assert looked[1] == "VIRTUAL_ENV=unset"
     assert ".venv" not in looked[2:]
 
-    # uv made alpha's environment before the agent, without VIRTUAL_ENV, and worker step made it again, so its verify
-    # ran with alpha's python and saw the entry point the step added.
     calls = uv_calls(machine)
     assert [call["args"] for call in calls] == MADE * 2, calls
     assert {Path(call["cwd"]).resolve() for call in calls} == {alpha.resolve()}
@@ -181,7 +163,6 @@ def test_a_plan_run_puts_the_venv_of_the_repo_that_asks_first_on_path_and_makes_
         for text in texts
     )
 
-    # Nothing of .venv was committed, and the run's record names the environment.
     tree = machine.origin("alpha", "ls-tree", "-r", "--name-only", "feat/alpha").split()
     assert "a.txt" in tree and not any(path.startswith(".venv") for path in tree), tree
     assert machine.home.load_run(run_id)["venvs"] == {"alpha": str(alpha / ".venv" / "bin")}
@@ -231,9 +212,6 @@ def test_a_venv_that_is_not_made_fails_the_run_before_the_agent_starts(machine, 
     assert run["failure_cause"] == cause, run
     assert said in run["error"], run["error"]
     assert not started.exists(), "the agent did not start"
-
-
-# What a repo asks (venvs.wanted) and the commands that make it
 
 
 def write(tmp_path: Path, text: str) -> Path:

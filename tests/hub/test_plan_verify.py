@@ -1,14 +1,3 @@
-"""A step's verify is one shell command line: the hub refuses a plan write whose new verify cannot be one.
-
-Prose in a verify ("Thủ công, với chat C, ...") used to pass the hub and fail the worker's preflight with
-``missing_tool``, every word of it taken for a program. The check reads the shape alone, since the hub cannot see a
-worker's PATH: the line must parse as shell, and each program it runs must have a command name
-(``verify_words.shell_problem``). Only verify values new in a write are checked, on steps not done
-(``plans.unrunnable_verify``), so a plan stored before the check keeps taking writes that leave its verify alone.
-
-The pure checks run without Postgres; the routes skip without EVO_HUB_TEST_DSN.
-"""
-
 import copy
 import json
 from pathlib import Path
@@ -42,7 +31,7 @@ COMMANDS = [
     "pytest -q  # don't skip\nruff check . &&\n  ruff format --check .",
     "python3 - <<'EOF'\nimport sys\nif not sys.argv[0].startswith('---'): sys.exit(0)\nEOF",
     'case "$x" in a) exit 0;; *) exit 1;; esac',
-    "which jq && yes | head -1 && more README.md && look abc && at -l",  # real programs named like English words
+    "which jq && yes | head -1 && more README.md && look abc && at -l",
 ]
 
 PROSE = [
@@ -57,7 +46,7 @@ PROSE = [
     ("- chạy pytest", "`-`"),
     ("pytest -q\nsự thật nằm trong report", "`sự`"),
     ("Check the run's output by hand", "does not parse as shell"),
-    (  # curator-64's step 1 (runs #2659, #2664): the clause after ``;`` is prose, ``and`` passed for a program
+    (
         "uv run pytest tests/hub/test_contract.py -q -k measure; and a unit test with a fake hub that checks cmd_measure"
         " calls POST /v1/kg/{project}/measure with timeout=MEASURE_TIMEOUT",
         "`and`",
@@ -95,7 +84,6 @@ def test_an_english_word_of_prose_is_no_command_name(word):
 
 
 def plan(*verify: str, done: tuple[int, ...] = ()) -> dict:
-    """A plan whose step n (from 1) has the n-th verify, done when n is in ``done``."""
     body = draft("rollout", len(verify))
     for step, text in zip(body["steps"], verify, strict=True):
         step["verify"] = text
@@ -107,12 +95,12 @@ def plan(*verify: str, done: tuple[int, ...] = ()) -> dict:
 def test_only_new_verify_on_steps_not_done_is_checked():
     prose = "Thủ công: mở trang và xem"
     old = plan("pytest -q", prose, prose, done=(3,))
-    assert [(index, key) for index, key, _ in unrunnable_verify(None, old)] == [(1, "2")]  # step 3 is done
+    assert [(index, key) for index, key, _ in unrunnable_verify(None, old)] == [(1, "2")]
 
     marked = copy.deepcopy(old)
     marked["steps"][0].update(status="done", evidence="northwind@abc1234")
     marked["steps"][1]["note"] = "still to do"
-    assert unrunnable_verify(old, marked) == []  # the prose of step 2 was there already
+    assert unrunnable_verify(old, marked) == []
 
     changed = copy.deepcopy(old)
     changed["steps"][1]["verify"] = "Thủ công: mở trang khác"
@@ -126,7 +114,7 @@ def test_only_new_verify_on_steps_not_done_is_checked():
 
     reopened = copy.deepcopy(old)
     reopened["steps"][2].update(status="pending")
-    assert unrunnable_verify(old, reopened) == []  # step 3 kept its verify; reopening it is no new verify
+    assert unrunnable_verify(old, reopened) == []
 
 
 def test_the_refusal_names_each_step_and_word_and_says_what_to_do():
@@ -140,9 +128,6 @@ def test_the_refusal_names_each_step_and_word_and_says_what_to_do():
         assert words in message
 
 
-# The routes
-
-
 @needs_pg
 def test_a_new_plan_with_prose_in_a_verify_is_refused_and_nothing_is_written(client, github, hub_db):  # noqa: F811
     hubs = setup_project(client, github)
@@ -154,7 +139,7 @@ def test_a_new_plan_with_prose_in_a_verify_is_refused_and_nothing_is_written(cli
     assert counts(hub_db) == before
 
     done = put(hubs["alice"], plan("pytest -q", "Thủ công: mở trang", done=(2,)))
-    assert done.status_code == 200, done.text  # a done step's verify runs no more
+    assert done.status_code == 200, done.text
 
 
 @needs_pg
@@ -204,8 +189,6 @@ def test_command_with_vietnamese_argument_passes(command):
 
 
 def test_verifies_of_done_steps_still_pass():
-    """Each verify of a done step in the project's plans on the hub that the check before this one let through (a copy
-    of ``hub plan export``, without hosts and names of other projects) still passes."""
     verifies = json.loads((Path(__file__).parent / "fixtures" / "done_verifies.json").read_text(encoding="utf-8"))
     assert verifies
     refused = [verify for verify in verifies if shell_problem(verify) is not None]

@@ -1,8 +1,3 @@
-"""Threads of comments anchored to a passage of an item (``evo_agents.hub.server.srs.service.threads``, migration 0227): a
-passage found again in a later version or said to have changed, answers joining their thread, the notice srs_comment to
-the people of a thread and the author of the item's revision, resolve and reopen by a member only, and @ba asked in a
-comment answering in the thread. The sample is ``tests/hub/fixtures/srs/demo-shop-srs.md``: chi writes it."""
-
 from __future__ import annotations
 
 import pytest
@@ -77,11 +72,9 @@ def test_srs_a_thread_on_a_passage_follows_it_into_later_versions_and_answers_jo
     answer = said(client, hub["chi"], body="The warehouse limit", parent_id=root["id"])
     again = said(client, hub["other"], body="Thanks", parent_id=answer["id"])
     assert answer["parent_id"] == again["parent_id"] == root["id"], "an answer to an answer joins the root's thread"
-    # the use case's threads hold those of the business rules under it
     shown = listed(client, hub["reader"], item="UC ORD-1")
     assert [c["id"] for c in shown] == [root["id"], answer["id"], again["id"]]
     assert listed(client, hub["reader"], item="UC ORD-2") == []
-    # version 2 changes the passage: the latest says it changed, version 1 still holds it
     saved(client, hub["chi"], 1, {"key": cart["key"], "body": "- A cart holds at most 40 lines."})
     assert listed(client, hub["reader"], item="BR ORD1-1")[0]["anchor"] == "changed"
     assert listed(client, hub["reader"], item="BR ORD1-1", version=1)[0]["anchor"] == "found"
@@ -92,7 +85,7 @@ def test_srs_a_thread_on_a_passage_follows_it_into_later_versions_and_answers_jo
 def test_srs_a_comment_tells_the_people_of_its_thread_and_the_author_of_the_revision(client, hub):
     imported(client, hub["chi"])
     root = said(client, hub["other"], body="Why 50?", item="BR ORD1-1", quote=PASSAGE)
-    (notice,) = kind_of(client, hub["chi"], threads.NOTICE)  # chi wrote the revision of UC ORD-1
+    (notice,) = kind_of(client, hub["chi"], threads.NOTICE)
     key = item(client, hub["chi"], "BR ORD1-1")["key"]
     assert notice["link"] == f"/p/{PROJECT}/x/srs/documents/demo-shop?s={key}&c={root['id']}"
     assert notice["title"] == f"{OTHER} commented on BR ORD1-1 in {PROJECT}"
@@ -144,7 +137,6 @@ def test_srs_ba_asked_in_a_comment_reads_the_thread_and_answers_in_it(client, hu
     ]
     told = [n for n in kind_of(client, hub["other"], threads.NOTICE) if n["details"]["comment"] == thread[1]["id"]]
     assert told and told[0]["title"].startswith("@ba commented on BR ORD1-1"), told
-    # no agent resolves a thread
     text, error = tool(
         client, agent, "srs__comment", PROJECT, document="demo-shop", parent_id=root["id"], body="@ba again"
     )

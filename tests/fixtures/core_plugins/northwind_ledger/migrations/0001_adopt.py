@@ -1,8 +1,4 @@
-"""Adopt the entries table an older chain of the hub made, as it is, or create it.
-
-Revision ID: northwind_ledger_0001
-Revises:
-"""
+"""Adopt the entries table an older chain of the hub made, as it is, or create it."""
 
 from alembic import op
 

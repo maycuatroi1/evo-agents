@@ -1,12 +1,3 @@
-"""Data loss prevention of a project (plan evo-creative-workspace, step 2, criterion a3; ``evo_agents.hub.dlp`` and
-``evo_agents.hub.server.hub_admin.routes.dlp_policy``).
-
-The checks the step names: the rules find a CIF code, a national ID (CCCD), an account number, a confidential
-financial figure and a confidential-contract keyword, and leave years, ports and phone numbers alone; a project's admin
-alone sets its policy, which a reader reads and tries; the gateway route and the hub runtime apply it before a call
-leaves for a provider, redacted or blocked with 422; dlp_counts counts each kind, and no matched value is stored or
-logged."""
-
 from __future__ import annotations
 
 import json
@@ -25,9 +16,6 @@ SAMPLE = (
     "hợp đồng mật of northwind."
 )
 VALUES = (SECRET_CIF, SECRET_ID, "1903 4567 8901 23", "12.500.000.000")
-
-
-# The rules
 
 
 @pytest.mark.parametrize(
@@ -80,7 +68,7 @@ def test_redact_replaces_each_match_and_block_keeps_the_text():
         "contract_keyword": 1,
     }
     assert not redacted.blocked and not any(value in redacted.text for value in VALUES)
-    assert redacted.text.startswith("Customer [REDACTED:cif], [REDACTED:national_id], pays from")  # CCCD with it
+    assert redacted.text.startswith("Customer [REDACTED:cif], [REDACTED:national_id], pays from")
     blocked = dlp.apply(dlp.Policy("block"), SAMPLE)
     assert blocked.blocked and blocked.text == SAMPLE and blocked.counts == redacted.counts
     assert dlp.apply(dlp.Policy("off"), SAMPLE).counts == {}
@@ -99,8 +87,6 @@ def test_a_json_body_keeps_its_routing_and_a_body_with_nothing_found_is_sent_as_
     sent, scan = dlp.apply_bytes(dlp.Policy("redact"), json.dumps(body).encode())
     assert SECRET_CIF not in json.loads(sent)["messages"][0]["content"] and scan.counts["cif"] == 1
 
-
-# The policy, on the hub
 
 from tests.hub import pg  # noqa: E402
 
@@ -164,7 +150,7 @@ def test_the_admin_sets_the_policy_and_a_reader_reads_and_tries_it(client, hub, 
     assert tried.json()["findings"] == [{"kind": "cif", "count": 1}, {"kind": "contract_keyword", "count": 1}]
     assert tried.json()["mode"] == "redact" and not tried.json()["blocked"] and SECRET_CIF not in tried.json()["text"]
     assert client.post(f"/v1/projects/{PROJECT}/dlp/inspect", json={"text": SAMPLE}, headers=hub["stranger"])
-    assert counts(hub_db) == []  # a quick check counts nothing
+    assert counts(hub_db) == []
     assert SECRET_CIF not in live.table_dump(hub_db)
 
 
@@ -179,7 +165,7 @@ def test_the_gateway_route_sends_a_call_redacted_or_blocks_it_with_422(client, h
     run_id = gateway_run(client, hub_db, hub["owner"], worker)
     token = gateway_lease(leased(client, worker, run_id))["value"]
     assert relay_text(client, token, SAMPLE).status_code == 200
-    assert SECRET_CIF in gateway.relayed[-1].content.decode()  # no policy: the call goes as it is
+    assert SECRET_CIF in gateway.relayed[-1].content.decode()
 
     policy(client, hub["owner"], "redact")
     caplog.set_level(logging.DEBUG)
@@ -195,7 +181,7 @@ def test_the_gateway_route_sends_a_call_redacted_or_blocks_it_with_422(client, h
     refused = relay_text(client, token, f"see {SECRET_CIF} and {SECRET_FIGURE}")
     assert refused.status_code == 422, refused.text
     assert refused.json()["message"] == "the project's DLP policy blocked this call: it holds 1 cif, 1 financial_figure"
-    assert len(gateway.relayed) == before  # it never left
+    assert len(gateway.relayed) == before
     assert counts(hub_db) == [
         ("account_number", "gateway_proxy", "redacted", 1),
         ("cif", "gateway_proxy", "blocked", 1),
@@ -230,7 +216,6 @@ def test_the_hub_runtime_sends_a_turn_redacted_or_fails_it_when_blocked(client, 
     assert len(gateway.asked) == before
     assert run_row(hub_db, second)[0] == "failed"
     ((error,),) = sql(hub_db, select(tables.runs.c.error).where(tables.runs.c.id == second))
-    # the chat its prompt shows holds the first question too, as its member wrote it: that counted in its own turn
     assert error == "the hub runtime failed: the project's DLP policy blocked this call: it holds 1 cif"
     assert counts(hub_db) == [
         ("account_number", "hub_runtime", "redacted", 1),
@@ -238,7 +223,6 @@ def test_the_hub_runtime_sends_a_turn_redacted_or_fails_it_when_blocked(client, 
         ("cif", "hub_runtime", "redacted", 1),
     ]
 
-    # a clean message after it goes, the earlier ones in its prompt redacted, and counts nothing
     sent(client, hub["owner"], chat["id"], "@helper which service signs the export links?")
     (*_, third) = chat_runs_of(hub_db)
     assert turn(client, gateway, third)["state"] == "done"

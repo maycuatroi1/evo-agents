@@ -1,14 +1,3 @@
-"""The parts of ``evo_agents.worker.power``: the daemon keeps the machine awake while it holds runs, and notices a
-sleep all the same.
-
-The checks step 1 of the run-reliability plan names: on macOS the daemon holds a power assertion while it holds at
-least one run and lets it go when it holds none and when it stops; on Linux, and when the assertion cannot be made, it
-logs once and goes on; a turn of a loop later on the wall clock than on the monotonic one by more than 30 seconds logs
-"wake detected" with the gap, and the daemon claims no new run for 120 seconds while the heartbeats of the run it holds
-go on (``tests.worker.test_power_daemon``, the daemon itself). The clocks and IOKit are fakes here, so nothing sleeps;
-one test makes a real assertion on a Mac, and powerd's release of a dead process's assertions was checked by hand
-(docs/workers.md). Standard library only: these run without the worker extra and without Postgres."""
-
 from __future__ import annotations
 
 import logging
@@ -35,8 +24,6 @@ NO_ASSERTION = "no power assertion: the machine may sleep while the worker holds
 
 
 class FakePower:
-    """Power assertions that record what is asked; ``fail`` makes ``hold`` refuse with that reason."""
-
     def __init__(self, fail: str | None = None):
         self.fail = fail
         self.calls: list[tuple] = []
@@ -58,9 +45,6 @@ class FakePower:
 
 
 class Clocks:
-    """A wall clock and a monotonic clock that go with real time, each moved by hand on top of it: a sleep moves the
-    wall clock alone, as the machine's own clocks do."""
-
     def __init__(self):
         self.wall_offset = 0.0
         self.monotonic_offset = 0.0
@@ -81,9 +65,6 @@ class Clocks:
 
 def records(caplog, message: str) -> list[logging.LogRecord]:
     return [record for record in caplog.records if record.getMessage() == message]
-
-
-# The power assertion
 
 
 def test_the_power_assertion_is_held_while_a_run_is_held_and_released_when_none_is(caplog):
@@ -137,8 +118,6 @@ def test_a_power_assertion_macos_refuses_is_logged_once_and_tried_again_with_the
 
 
 class FakeLibrary:
-    """IOKit and CoreFoundation as ctypes loads them, for MacPower: each function records its calls."""
-
     def __init__(self, statuses: list[int] | None = None):
         self.calls: list[tuple] = []
         self.statuses = list(statuses or [])
@@ -225,9 +204,6 @@ def test_a_real_power_assertion_on_this_mac_is_listed_under_the_process_and_rele
     assert listed() == []
 
 
-# Noticing a sleep
-
-
 def test_a_turn_later_on_the_wall_clock_than_expected_by_over_30_seconds_is_a_wake(caplog):
     clocks = Clocks()
     wake = WakeWatch(wall=clocks.wall, monotonic=clocks.monotonic)
@@ -238,7 +214,7 @@ def test_a_turn_later_on_the_wall_clock_than_expected_by_over_30_seconds_is_a_wa
     clocks.awake(15)
     assert wake.turn("heartbeat") is None, "29 seconds more than expected is no sleep"
     clocks.awake(5)
-    clocks.sleep(600)  # the lid was closed: the monotonic clock stopped
+    clocks.sleep(600)
     clocks.awake(10)
     slept = wake.turn("heartbeat")
     assert slept == pytest.approx(600, abs=1)
@@ -248,7 +224,6 @@ def test_a_turn_later_on_the_wall_clock_than_expected_by_over_30_seconds_is_a_wa
     assert said.gap_s == pytest.approx(615, abs=1) and said.slept_s == pytest.approx(600, abs=1)
     assert said.no_claims_for_s == 120
 
-    # The claims wait 120 seconds from the wake, which another loop's first turn does not push back.
     assert wake.turn("claim") is None
     clocks.awake(30)
     assert wake.turn("claim") is None
@@ -270,7 +245,6 @@ def test_a_sleep_while_a_loop_waits_is_seen_by_each_loop_and_logged_once(caplog)
     assert wake.turn("claim") == pytest.approx(3600, abs=1)
     assert wake.turn("heartbeat") == pytest.approx(3600, abs=1)
     assert wake.wakes == 1 and len(records(caplog, "wake detected")) == 1
-    # A later sleep is another one.
     clocks.awake(200)
     wake.turn("heartbeat")
     clocks.sleep(45)

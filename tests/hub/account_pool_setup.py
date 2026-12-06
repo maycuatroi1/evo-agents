@@ -14,8 +14,6 @@ TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"
 def give_account_pool(
     db, project: str, handle: str, login: str, *, pool: str = "main", env_var: str = TOKEN_VAR
 ) -> int:
-    """Member ``login`` keeps an env secret of ``env_var``, which goes in account pool ``pool`` of ``project`` (made
-    here), attached to agent ``handle``. The id of the secret."""
     u, p, ap = tables.users, tables.projects, tables.agent_profiles
     user_id = sql(db, select(u.c.id).where(u.c.login == login))[0][0]
     project_id = sql(db, select(p.c.id).where(p.c.name == project))[0][0]

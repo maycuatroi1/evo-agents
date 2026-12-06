@@ -9,7 +9,6 @@ from tests.kg.projects import GUIDE, commit, git, make_project, write
 
 
 def edge_keys(project) -> set[tuple]:
-    """(src, rel, dst) of every edge of the project's latest build."""
     return {(e["src"], e["rel"], e["dst"]) for e in edges_of(project)}
 
 
@@ -18,8 +17,6 @@ def node_of(project, node_id: str) -> dict | None:
 
 
 def predict_retraction(rows, removed_units: set[str]) -> set[str]:
-    """The provenance circuit of the build's derivations evaluated with ``removed_units`` false: the elements that
-    would die."""
     derivs: dict[str, list[tuple[list, list]]] = {}
     for elem, units, needs in rows.derivations:
         derivs.setdefault(elem, []).append((json.loads(units), json.loads(needs)))
@@ -60,23 +57,23 @@ def test_three_syncs_keep_incremental_equal_to_full_rebuild(tmp_path, kg_env):
     report = sync_build(project, verify=True)
     assert report.verify["match"]
 
-    write(app / "docs/guide.md", GUIDE.replace("Intro to the app.", "Intro, edited."))  # edit
+    write(app / "docs/guide.md", GUIDE.replace("Intro to the app.", "Intro, edited."))
     commit(app)
     report = sync_build(project, verify=True, cold=True)
     assert report.verify["match"], report.verify
 
-    write(app / "docs/new.md", "# New\n\nMentions app/search.py and KB-03.\n")  # add
+    write(app / "docs/new.md", "# New\n\nMentions app/search.py and KB-03.\n")
     commit(app)
     report = sync_build(project, verify=True)
     assert report.verify["match"], report.verify
 
-    (app / "docs/old.md").unlink()  # delete
+    (app / "docs/old.md").unlink()
     commit(app)
     report = sync_build(project, verify=True, cold=True)
     assert report.verify["match"], report.verify
     assert node_of(project, "app:file:docs/old.md") is None
     assert node_of(project, "usecase:KB-03") is not None
-    assert report.memo["map"]["hits"] > 0  # unchanged items were not recomputed
+    assert report.memo["map"]["hits"] > 0
 
 
 def test_section_removal_retracts_exactly_what_provenance_predicts(tmp_path, kg_env):
@@ -88,7 +85,6 @@ def test_section_removal_retracts_exactly_what_provenance_predicts(tmp_path, kg_
     before_edges = {e["id"]: f"{e['src']} {e['rel']} {e['dst']}" for e in edges_of(project)}
     before_nodes = {n["id"] for n in nodes_of(project)}
 
-    # Remove the Setup section's own lines only; its child Details stays and is re-parented.
     without_setup = GUIDE.split("## Setup")[0] + "### Details" + GUIDE.split("### Details")[1]
     write(app / "docs/guide.md", without_setup)
     commit(app)
@@ -123,10 +119,10 @@ def test_labels_join_over_inputs(tmp_path, kg_env):
     project = make_project(tmp_path, kg_env, level="internal", app_level="customer")
     sync_build(project)
     plan = node_of(project, "plan:demo")
-    assert plan["label"][0] == 1  # internal: comes only from the harness
+    assert plan["label"][0] == 1
     key = ("plan:demo/step:2", "mentions", "app:file:app/server.py")
     e = next(e for e in edges_of(project) if (e["src"], e["rel"], e["dst"]) == key)
-    assert e["label"][0] == 2  # the edge reveals a customer-level file: it is customer-level too
+    assert e["label"][0] == 2
 
 
 def audit_builds(project) -> int:
@@ -144,7 +140,7 @@ def test_a_build_of_an_unchanged_corpus_is_skipped_until_something_it_reads_chan
     assert (again.build_id, again.content_hash) == (first.build_id, first.content_hash)
     assert (again.nodes, again.edges, again.units) == (first.nodes, first.edges, first.units)
     assert again.coverage["sources"] == first.coverage["sources"]
-    assert "is current" in again.summary_line() and audit_builds(project) == 1  # nothing was built
+    assert "is current" in again.summary_line() and audit_builds(project) == 1
 
     forced = build(project, force=True)
     assert not forced.skipped and forced.build_id == first.build_id + 1
@@ -156,7 +152,7 @@ def test_a_build_of_an_unchanged_corpus_is_skipped_until_something_it_reads_chan
     )
     project = load_project_at(project.harness.root, kg_env)
     config = build(project)
-    assert not config.skipped and config.build_id == forced.build_id + 1  # the config is an input
+    assert not config.skipped and config.build_id == forced.build_id + 1
 
     write(tmp_path / "demo-app/docs/guide.md", GUIDE.replace("Intro to the app.", "Intro, edited."))
     commit(tmp_path / "demo-app")
@@ -172,7 +168,6 @@ def test_link_runs_again_only_for_the_items_whose_reads_changed(tmp_path, kg_env
     first = sync_build(project)
     assert not any(e[2].endswith("::fresh_helper") for e in edge_keys(project))
 
-    # A body changes, no name does: only that file links again, besides the item of the new commit.
     search = (app / "app/search.py").read_text()
     write(app / "app/search.py", search.replace("return sorted(items)", "return sorted(items, reverse=True)"))
     commit(app)
@@ -180,12 +175,11 @@ def test_link_runs_again_only_for_the_items_whose_reads_changed(tmp_path, kg_env
     assert body.verify["match"], body.verify
     assert body.memo["link"]["misses"] == 2 and body.memo["link"]["hits"] == first.memo["link"]["misses"] - 1
 
-    # A new name: the document that looked it up in vain links again, and now to it.
     write(app / "app/search.py", search + "\n\ndef fresh_helper():\n    return 1\n")
     commit(app)
     named = sync_build(project, verify=True, cold=True)
     assert named.verify["match"], named.verify
-    assert named.memo["link"]["misses"] == 3  # app/search.py, docs/later.md and the new commit
+    assert named.memo["link"]["misses"] == 3
     later = ("app:file:docs/later.md#later", "mentions", "symbol:app:app/search.py::fresh_helper")
     assert later in edge_keys(project)
 
@@ -195,9 +189,9 @@ def test_serve_compares_labels_only_when_some_are_above_the_sink(tmp_path, kg_en
     sync_build(project)
     wide, narrow = hub_session(project, "wide"), hub_session(project, "agent")
     wide.store()
-    assert wide.visibility.sees_all  # a customer clearance covers the highest label of the build
+    assert wide.visibility.sees_all
     narrow.store()
-    assert not narrow.visibility.sees_all  # an internal one does not: customer-level files stay hidden
+    assert not narrow.visibility.sees_all
 
     calls = [
         ("kg_search", {"query": "search"}),
@@ -213,7 +207,7 @@ def test_serve_compares_labels_only_when_some_are_above_the_sink(tmp_path, kg_en
         }
 
     skipping = answers()
-    monkeypatch.setattr(SnapshotView, "top_label", lambda self, b=0: None)  # every label compared, as before
+    monkeypatch.setattr(SnapshotView, "top_label", lambda self, b=0: None)
     assert answers() == skipping
     assert skipping["wide"][2]["structuredContent"]["node"]["id"] == "app:file:app/search.py"
     assert skipping["agent"][2].get("isError")
@@ -225,7 +219,7 @@ def test_a_done_step_reaches_the_files_its_evidence_commit_changed(tmp_path, kg_
 
     project = make_project(tmp_path, kg_env)
     app = tmp_path / "demo-app"
-    write(app / "app/suggest.py", "def suggest(query):\n    return query\n")  # a file nothing else names
+    write(app / "app/suggest.py", "def suggest(query):\n    return query\n")
     commit(app, "search: suggest")
     sha = git(app, "rev-parse", "HEAD").strip()
     plan = project.harness.root / "plans/active/demo.yaml"
@@ -252,10 +246,10 @@ def test_a_done_step_reaches_the_files_its_evidence_commit_changed(tmp_path, kg_
     assert report.verify["match"], report.verify
     edges = edge_keys(project)
     step, found, pr = "plan:demo/step:1", f"app:commit:{sha}", "app:pr:12"
-    assert (step, "mentions", found) in edges  # the bare SHA of the evidence, among the commits of the step's repo
+    assert (step, "mentions", found) in edges
     assert (found, "changes", "app:file:app/suggest.py") in edges
     assert (step, "mentions", pr) in edges and (pr, "merged_as", found) in edges
-    assert (step, "mentions", "commit:app@1a2b3c4d") in edges  # a SHA no source read keeps a node of its own
+    assert (step, "mentions", "commit:app@1a2b3c4d") in edges
     assert node_of(project, found)["kind"] == "Commit"
 
     path = hub_session(project, "wide").call("kg_path", {"from": step, "to": "app:file:app/suggest.py"})

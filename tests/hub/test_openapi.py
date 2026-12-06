@@ -1,7 +1,3 @@
-"""``evo-agents hub openapi`` prints the API contract the web client is generated from: the same document the app
-serves at /v1/openapi.json, without Postgres, S3, GitHub or any EVO_HUB_* variable, byte for byte the same on every
-run."""
-
 import json
 
 import pytest
@@ -72,7 +68,6 @@ def test_a_secrets_value_is_written_and_never_read_in_the_contract():
     assert (value["type"], value["format"], value["writeOnly"]) == ("string", "password", True)
     for name in ("Secret", "SecretWritten"):
         assert "value" not in schemas[name]["properties"]
-    # PATCH moves its binding alone: no value goes in or out
     assert set(schemas["SecretRebind"]["properties"]) == {"workers", "pools"}
     assert schemas["SecretRebind"]["additionalProperties"] is False
     patch = paths["/v1/secrets/{name}"]["patch"]

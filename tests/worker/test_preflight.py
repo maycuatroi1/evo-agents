@@ -1,29 +1,3 @@
-"""The preflight of a run on the worker (``evo_agents.worker.preflight``), without Postgres: what it reads in a verify
-command, and runs of each kind that it stops before anything is fetched or the agent starts, with the daemon in this
-process, the fake runtime and the in-memory hub of ``tests.worker.test_plan_runs``.
-
-The checks step 2 of the run-reliability plan names on the worker: a repo the project lists no origin for, a repo git
-cannot read or push to with what the run holds, and a program a verify command calls that is not on the run's PATH each
-fail the run with that cause (``failure_cause``) and a message naming the repo or the program; the agent never starts,
-no worktree is made, and the run is reported failed, which the hub does not try again.
-
-Criterion a1 of the chat-runs-start-fast plan: the preflight asks the origins of a run's repos several at a time, and a
-run of several repos (chat, task, plan, review, author) fetches them and makes their worktrees several at a time, at
-most ``parallel.GIT_AT_ONCE`` at once (``parallel.each``). With a git that takes a second for each ls-remote and fetch,
-ten repos pass the preflight in under 3 seconds and have their worktrees in under 3 seconds; the record keeps the
-run's order of its repos, and each repo's notes keep their order in the log.
-
-Criterion a2 of the same plan: a chat run that goes on in the session of the one before, in the worktrees it adopted,
-takes leases of its own and asks no origin (no ls-remote, no push --dry-run); it fetches each repo once, several at a
-time, and a fetch git refuses fails it with cause credentials before its agent starts.
-
-A plan run whose branch for a repo on github.com is not its default branch lands it through a pull request its agent
-opens, so its preflight asks GitHub (faked here, no network) whether a token the agent has can open one: gh's (GH_TOKEN,
-GITHUB_TOKEN, its own login) read only, the App token the hub leased with an empty POST GitHub refuses with 403 or 422.
-It fails with cause credentials when each token was refused (401, a token without pull_requests: write, a user who may
-not push, a scope missing) or there is none, naming the repo, each token and what it lacks; GitHub not answering fails
-nothing, and an origin off GitHub, or a plan that names the default branch, asks GitHub nothing."""
-
 from __future__ import annotations
 
 import asyncio
@@ -62,14 +36,9 @@ from tests.worker.test_plan_runs import (
     with_daemon,
 )
 
-MISSING = "no-such-tool-7f3a"  # a program no PATH has
-# The verify behind runs 42-45 of 2026-10-15: a check, then the plan author's notes in Vietnamese, which the shell
-# would read as the programs kiểm and hai.
+MISSING = "no-such-tool-7f3a"
 PROSE = "test -f a.txt && (kiểm tra thủ công) && (hai run)"
 RUN_9 = "fatal: could not read Username for 'https://github.com': terminal prompts disabled"
-
-
-# What the preflight reads
 
 
 @pytest.mark.parametrize(
@@ -101,7 +70,6 @@ RUN_9 = "fatal: could not read Username for 'https://github.com': terminal promp
         ("diff <(sort a) <(sort b) && test $((1 + 2)) -eq 3", ["diff", "sort"]),
         ("python3 - <<'EOF'\nimport sys\nif sys.argv[0].startswith('---'): pass\nEOF\nrg -q x f", ["python3", "rg"]),
         ("pytest -q # it's fine\nruff check . \\\n  --fix", ["pytest", "ruff"]),
-        # The patterns of a case name no program: run #15621 of 2026-12-02 failed on "calls 302".
         ('c=$(curl -s x); case "$c" in 200|302|303|307) ;; *) echo "$c"; exit 1;; esac && pnpm lint', ["pnpm", "curl"]),
         ("case $1 in\n  (a|b) make a ;;\n  c) jq . f;&\n  *) rg x;;\nesac; ruff check", ["make", "jq", "rg", "ruff"]),
     ],
@@ -160,8 +128,6 @@ def test_preflight_says_a_prose_verify_is_not_a_command_instead_of_blaming_the_p
     (quote,) = preflight.verify_problems([("2", "check that it's done")], os.defpath)
     assert quote.message.startswith("step 2: verify command `check that it's done` is not runnable as a shell command")
     assert "a quote is left open" in quote.message
-    # curator-64's step 1 (runs #2659, #2664) said "calls and, which is not on this worker's PATH": a move to another
-    # worker followed (``triage_rules.lacks_program``) and the night shift's circuit breaker tripped
     curator = "true; and a unit test with a fake hub that checks cmd_measure calls POST /v1/kg/x/measure"
     (english,) = preflight.verify_problems([("1", curator)], os.defpath)
     assert "is not runnable as a shell command: it runs `and` as a program" in english.message
@@ -170,7 +136,7 @@ def test_preflight_says_a_prose_verify_is_not_a_command_instead_of_blaming_the_p
 
 def test_preflight_still_blames_the_path_for_a_plausible_program_that_is_absent(tmp_path):
     tool = tmp_path / "lint-imports"
-    tool.write_text("#!/bin/sh\n", encoding="utf-8")  # there, but not executable
+    tool.write_text("#!/bin/sh\n", encoding="utf-8")
     problems = preflight.verify_problems(
         [("1", f"{MISSING} && ruff check ."), ("3", f"{tool} --strict")], f"{tmp_path}{os.pathsep}/no/bin"
     )
@@ -212,9 +178,6 @@ def test_preflight_asks_no_credential_for_an_origin_on_this_machine():
     assert not preflight.is_local("git@github.com:me/alpha.git") and not preflight.is_local("http://h/alpha.git")
 
 
-# Runs it stops
-
-
 def step_plan(verify: str) -> dict:
     body = plan_body()
     body["steps"][0]["verify"] = verify
@@ -222,7 +185,6 @@ def step_plan(verify: str) -> dict:
 
 
 def stopped(hub, run_id: int, machine) -> dict:  # noqa: F811
-    """What a run the preflight stopped left: its record on the hub, after the checks every such run passes."""
     run = hub.runs[run_id]
     assert hub.moves(run_id) == ["leased", "failed"], hub.texts(run_id)
     starts = machine.starts() if machine.starts_path.exists() else []
@@ -333,8 +295,6 @@ def test_preflight_an_author_run_whose_harness_has_no_origin_fails_with_that_cau
 
 
 def test_preflight_a_task_run_goes_on_without_a_repo_the_project_lists_no_origin_for(machine):  # noqa: F811
-    """A task run's repos are best effort: one the project lists no origin for is left out of the run, as one with no
-    checkout here is, rather than failing its preflight; a plan run's repo still fails it (above)."""
     machine.scenarios({"task": [{"sh": "ls"}, {"say": "Looked."}]})
     found = {}
 
@@ -375,7 +335,6 @@ def test_preflight_an_author_run_goes_on_without_a_repo_other_than_its_harness_w
 
 @pytest.fixture
 def hermetic(machine):  # noqa: F811
-    """The machine with no credential of its own: git reads no global or system configuration."""
     empty = machine.tmp / "empty.gitconfig"
     empty.write_text("", encoding="utf-8")
     machine.env.update({"GIT_CONFIG_GLOBAL": str(empty), "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"})
@@ -453,12 +412,7 @@ def test_preflight_passes_a_run_whose_repos_and_programs_are_all_there(machine):
     assert done.stdout.strip(), "the run went on and pushed"
 
 
-# Several repos at a time
-
-
 class _Run:
-    """What ``parallel.each`` asks of a run: its check, which raises once a stop was asked."""
-
     def __init__(self):
         self.stop_reason: str | None = None
 
@@ -475,7 +429,7 @@ def test_each_works_on_at_most_its_bound_at_once_in_order_and_gives_the_results_
         started.append(index)
         running += 1
         most = max(most, running)
-        await asyncio.sleep(0.01 * (10 - index))  # the later items end first
+        await asyncio.sleep(0.01 * (10 - index))
         running -= 1
         return index * index
 
@@ -495,7 +449,7 @@ def test_each_raises_the_error_of_the_first_item_in_order_and_starts_none_after_
             raise RunFailed("one", cause="checkout")
         if index == 2:
             await asyncio.sleep(0.02)
-            raise RunFailed("two", cause="credentials")  # the first to raise
+            raise RunFailed("two", cause="credentials")
         await asyncio.sleep(0.1)
         finished.append(index)
 
@@ -523,14 +477,11 @@ def test_each_stops_before_the_next_item_once_the_run_was_asked_to_stop():
 
 
 TEN = tuple(f"repo{index}" for index in range(10))
-SLOW = 1  # seconds the fake git takes for each ls-remote and fetch
+SLOW = 1
 
 
 @pytest.fixture
 def ten(machine, tmp_path, monkeypatch):  # noqa: F811
-    """A machine with ten checkouts whose origins read as https, so the preflight asks each (git's insteadOf takes
-    each to its bare repository on disk), and a git first on PATH that takes SLOW seconds for each ls-remote and
-    fetch, which it writes to slow.log, and to overlap.log as it starts (+) and ends (-) its wait (``most_at_once``)."""
     many = Machine(tmp_path / "ten", TEN)
     for name in TEN:
         url = f"https://git.test/{name}.git"
@@ -553,14 +504,12 @@ def ten(machine, tmp_path, monkeypatch):  # noqa: F811
     )
     fake.chmod(0o755)
     path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
-    many.env["PATH"] = path  # the run's git with its leases: ls-remote, fetch, push
-    monkeypatch.setenv("PATH", path)  # the daemon's own git
+    many.env["PATH"] = path
+    monkeypatch.setenv("PATH", path)
     return many
 
 
 def most_at_once(machine, command: str, since: int = 0) -> int:
-    """The most ``command`` processes (ls-remote or fetch) the slow git had waiting at the same time, from line
-    ``since`` of overlap.log on."""
     running = most = 0
     for line in machine.overlap_log.read_text(encoding="utf-8").split()[since:]:
         if line == f"+{command}":
@@ -581,7 +530,7 @@ def ten_plan() -> dict:
     }
 
 
-PREPARES = {  # where each kind makes its worktrees
+PREPARES = {
     "chat": (BranchWork, "prepare"),
     "task": (BranchWork, "prepare"),
     "plan": (PlanRun, "prepare"),
@@ -591,7 +540,6 @@ PREPARES = {  # where each kind makes its worktrees
 
 
 def timed(monkeypatch, owner, attribute: str, spans: list[float]) -> None:
-    """Note in ``spans`` how long each call of ``owner.attribute`` takes."""
     original = getattr(owner, attribute)
 
     async def measured(*args, **kwargs):
@@ -605,7 +553,6 @@ def timed(monkeypatch, owner, attribute: str, spans: list[float]) -> None:
 
 
 async def run_of(kind: str, hub, machine) -> int:  # noqa: F811
-    """A run of ``kind`` over the ten repos, queued, and the state it ended in."""
     if kind == "chat":
         run_id = hub.queue_chat_run(list(TEN))
     elif kind == "task":
@@ -639,8 +586,6 @@ def test_ten_repos_pass_the_preflight_and_get_their_worktrees_eight_at_a_time(ki
     hub, run_id = found["hub"], found["run"]
     asked = ten.slow_log.read_text(encoding="utf-8").split()
     assert asked[:20] == ["ls-remote"] * 10 + ["fetch"] * 10, "each origin asked, then each repo fetched"
-    # parallel.GIT_AT_ONCE (8) at once, never more: two rounds of a second for ten repos. Counted, not timed: on a
-    # loaded runner the other git commands of the worktrees took a plan run's prepare to 9.9 s (release CI of v0.63.8)
     assert most_at_once(ten, "ls-remote") == most_at_once(ten, "fetch") == parallel.GIT_AT_ONCE
     assert len(checked) == 1 and 2 * SLOW <= checked[0], checked
     assert len(prepared) == 1 and 2 * SLOW <= prepared[0], prepared
@@ -651,7 +596,7 @@ def test_ten_repos_pass_the_preflight_and_get_their_worktrees_eight_at_a_time(ki
     record = ten.home.load_run(run_id)
     assert [item["repo"] for item in record["repos"]] == list(TEN), "the record keeps the run's order of its repos"
     notes = [event["body"] for event in hub.runs[run_id]["events"] if event["kind"] == "system"]
-    for name in TEN:  # each repo's notes in their order, whatever order the repos were worked on in
+    for name in TEN:
         said = [
             note["text"] for note in notes if note.get("repo") == name and note["text"].startswith(("Fetch", "Work"))
         ]
@@ -681,9 +626,6 @@ def test_a_run_cancelled_while_its_preflight_asks_the_origins_starts_no_more_and
     assert [item for item in starts if item["run"] == run_id] == [], "the agent never started"
 
 
-# The next run of a chat session (criterion a2 of chat-runs-start-fast)
-
-
 def test_the_next_chat_run_of_a_session_asks_no_origin_and_fetches_the_worktrees_it_goes_on_in(ten, monkeypatch):
     ten.scenarios({"chat": [{"say": "Plugins add commands."}], "chat/resume": [{"say": "And skills."}]})
     checked: list[float] = []
@@ -711,7 +653,6 @@ def test_the_next_chat_run_of_a_session_asks_no_origin_and_fetches_the_worktrees
     assert asked[: found["before"]] == ["ls-remote"] * 10 + ["fetch"] * 10, "the first turn ran the preflight"
     assert asked[found["before"] :] == ["fetch"] * 10, "the next turn asks no origin: it fetches each repo once"
     assert len(checked) == 2 and checked[1] < SLOW, checked
-    # the fetch of the ten adopted worktrees, parallel.GIT_AT_ONCE (8) at once, never more: two rounds of a second
     assert most_at_once(ten, "fetch", since=found["overlap"]) == parallel.GIT_AT_ONCE
     assert len(prepared) == 2 and 2 * SLOW <= prepared[1], prepared
     assert ("ask", later) in hub.credential_calls, "the run takes leases of its own"
@@ -766,13 +707,10 @@ def test_the_next_chat_run_of_a_session_whose_fetch_git_refuses_fails_with_cause
     assert (machine.directory(first) / "alpha").is_dir(), "the worktree stays for the next run of the session"
 
 
-# Pull requests on GitHub: a credential the agent has opens one where its plan run lands a branch through one
-
-
 OWNER_GITHUB = "https://github.com/northwind/alpha.git"
-USER_TOKEN = "gho_" + "u" * 36  # a user's token of gh's login, as GitHub writes one
-GH_ENV_TOKEN = "ghp_" + "e" * 36  # a personal access token in GH_TOKEN
-APP_TOKEN = "ghs_" + "a" * 36  # an installation token of the hub's GitHub App
+USER_TOKEN = "gho_" + "u" * 36
+GH_ENV_TOKEN = "ghp_" + "e" * 36
+APP_TOKEN = "ghs_" + "a" * 36
 APP_LEASE = {
     "id": 31,
     "kind": "git",
@@ -795,9 +733,6 @@ VALIDATION = (422, {}, {"message": 'Invalid request.\n\n"base", "head" weren\'t 
 
 
 class FakeGitHub:
-    """GitHub's API as ``preflight.github_call`` reaches it: each answer by (method, path, token), a call with no answer
-    is GitHub not answering (``preflight.Unclear``); every call noted, so a test sees what was asked and with what."""
-
     def __init__(self, answers: dict):
         self.answers = answers
         self.calls: list[tuple[str, str, str, dict | None]] = []
@@ -811,8 +746,6 @@ class FakeGitHub:
 
 
 def fake_gh(tmp_path, *, token: str | None) -> str:
-    """A directory whose ``gh`` answers ``gh auth token`` with ``token``, or as gh does without a login; the PATH of
-    an agent whose gh that is."""
     bin_dir = tmp_path / "gh-bin"
     bin_dir.mkdir(exist_ok=True)
     script = bin_dir / "gh"
@@ -823,9 +756,6 @@ def fake_gh(tmp_path, *, token: str | None) -> str:
 
 
 class PullRun:
-    """What ``access.opens_pull`` reads of a run: its claim, its runtime, its leases (``RunCredentials``, held for run
-    7), the origin of its checkout of alpha, its agent's environment and its notes."""
-
     def __init__(self, tmp_path, origin: str = OWNER_GITHUB, *, env: dict, leases=(), missing=(), agent_vars=None):
         from evo_agents.worker.credentials.core import RunCredentials
         from evo_agents.worker.home import WorkerHome
@@ -852,7 +782,6 @@ class PullRun:
 
 @pytest.fixture
 def github(monkeypatch):
-    """GitHub faked, with no answer until a test gives some; the leases of run 7 forgotten after the test."""
     from evo_agents.worker.credentials import core as credentials
 
     fake = FakeGitHub({})
@@ -877,8 +806,6 @@ def test_preflight_passes_a_pull_request_the_leased_app_token_opens(tmp_path, gi
 
 
 def test_preflight_fails_a_run_whose_gh_gets_401_and_whose_app_token_lacks_pull_requests_write(tmp_path, github):
-    """Runs #819 and #855 of 2026-10-26: gh's login answered 401 and the App token the hub leased could not open a pull
-    request, and each run parked for hours once its code was written. The preflight says so before the agent starts."""
     github.answers[("GET", REPO_PATH, USER_TOKEN)] = BAD_CREDENTIALS
     github.answers[("POST", PULLS_PATH, APP_TOKEN)] = REFUSED_APP
     run = PullRun(tmp_path, env={"PATH": fake_gh(tmp_path, token=USER_TOKEN)}, leases=[APP_LEASE])
@@ -985,13 +912,8 @@ def test_preflight_reads_github_from_an_ssh_origin_and_gh_s_token_from_its_varia
     assert value is None and "its config dir is its own" in why, "an agent with a config dir of its own"
 
 
-# Plan runs whose repo is on GitHub
-
-
 @pytest.fixture
 def on_github_alpha(machine, monkeypatch):  # noqa: F811
-    """The machine whose checkout of alpha has its origin on github.com (git's insteadOf takes it to its bare
-    repository on disk), whose agent's gh takes a token of GH_TOKEN, and GitHub faked."""
     git("remote", "set-url", "origin", OWNER_GITHUB, cwd=machine.checkouts["alpha"])
     git("config", f"url.{machine.origins['alpha']}.insteadOf", OWNER_GITHUB, cwd=machine.checkouts["alpha"])
     machine.env.pop("GITHUB_TOKEN", None)

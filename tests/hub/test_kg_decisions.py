@@ -1,18 +1,3 @@
-"""The decisions on a project's knowledge graph (``evo_agents.hub.server.kg_decisions``), the MCP tool ``kg_propose``
-and ``evo-agents hub kg decisions``.
-
-Checked here: an outsider gets 404, a reader reads but may not decide (403); every write names the decision revision
-it read and a stale one gets 409 with nothing changed; a writer's decision is active at once, writes the audit log,
-queues a build that applies it (the node carries its deprecation, kg_search leaves it out unless asked); an agent's
-proposal changes nothing until a writer accepts it, and a rejected one stays rejected; a link needs a relation the
-ontology knows and nodes the writer sees; an active decision whose node a later build no longer holds is an orphan,
-which never breaks the build and a writer undoes; a member never sees a decision about a node above their level; the
-command line prints the decisions as a JSON array, each with its state, and takes one.
-
-One hub serves every test of the module; xdist may give a worker any of the tests, so each one reads the revision as
-it finds it and decides about subjects of its own.
-"""
-
 from __future__ import annotations
 
 import json
@@ -44,9 +29,9 @@ from tests.hub.test_mcp import call as mcp_call
 from tests.hub.test_mcp import rpc
 
 PROJECT = "kgdecide"
-EMPTY = "kgdecide-empty"  # registered, never pushed: no graph
+EMPTY = "kgdecide-empty"
 MEMBERS = {
-    "wendy": ("writer", "customer"),  # pushed the fixture
+    "wendy": ("writer", "customer"),
     "ivan": ("reader", "internal"),
 }
 ARCHITECTURE = "docs:doc:architecture"
@@ -59,7 +44,7 @@ def hub(hub_template, tmp_path_factory):
     db = pg.clone_database(hub_template)
     try:
         with fake_s3() as s3:
-            app = create_app(replace(make_config(db, base / "api", s3), public_url=HUB_URL))  # /mcp answers that host
+            app = create_app(replace(make_config(db, base / "api", s3), public_url=HUB_URL))
             with TestClient(app, base_url=HUB_URL) as client:
                 admin = live.bearer(live.insert_token(db, live.ADMIN))
                 for name in (PROJECT, EMPTY):
@@ -75,14 +60,13 @@ def hub(hub_template, tmp_path_factory):
                         )
                         assert response.status_code in (200, 201), response.text
                     members[login] = live.bearer(live.insert_token(db, login))
-                members["olga"] = live.bearer(live.insert_token(db, "olga"))  # no grant on either project
+                members["olga"] = live.bearer(live.insert_token(db, "olga"))
                 harness = Harness(base / "machine", PROJECT)
                 harness.sync()
                 harness.push(InProcessHub(client, members["wendy"]))
                 run_jobs(db, s3, base / "worker")
 
                 def build(extra: str | None = None, *, sync: bool = False) -> dict:
-                    """Run the queued builds, after a new sync of the harness when ``sync``; the newest build."""
                     if sync:
                         harness.sync(extra)
                         harness.push(InProcessHub(client, members["wendy"]))
@@ -157,7 +141,7 @@ def test_kg_decisions_answer_404_to_an_outsider_and_403_to_a_reader_who_decides(
         json={"kind": "deprecate", "src": RUNBOOK, "reason": "x", "base_rev": 0},
         headers=hub.wendy,
     )
-    assert response.status_code == 404  # no graph to decide on yet
+    assert response.status_code == 404
 
 
 def test_a_kg_decision_needs_a_reason_a_shape_a_known_relation_and_nodes_the_writer_sees(hub):
@@ -183,7 +167,7 @@ def test_a_stale_revision_gets_409_for_a_kg_decision_and_nothing_changes(hub):
     assert step(hub, "wendy", number, "undo", base_rev=now).status_code == 409
     assert mine(listed(hub, "wendy"), number)["state"] == "active"
     twice = take(hub, "wendy", {"kind": "deprecate", "src": "requirement:KB-02"})
-    assert twice.status_code == 409  # an active decision already says that
+    assert twice.status_code == 409
 
 
 def test_a_writers_kg_decision_is_active_audited_and_the_next_build_deprecates_the_node(hub):
@@ -194,7 +178,7 @@ def test_a_writers_kg_decision_is_active_audited_and_the_next_build_deprecates_t
     [event] = decision["history"]
     assert event["action"] == "decide" and event["by"] == "wendy" and event["reason"] == "merged into the runbook"
     assert event["build_id"] and event["rev"] >= 1
-    assert event["origin"] is None and event["run_id"] is None  # taken by hand, by no loop
+    assert event["origin"] is None and event["run_id"] is None
     a = tables.audit
     target = f"{PROJECT} decision={decision['number']} action=decide"
     assert live.sql(hub.db, select(a.c.target).where(a.c.action == audit.KG_DECISION, a.c.target == target))
@@ -224,7 +208,7 @@ def test_an_agents_kg_decision_proposal_waits_for_a_writer_who_accepts_or_reject
     proposed = mine(listed(hub, "ivan"), number)
     assert proposed["state"] == "proposed" and proposed["history"][0]["action"] == "propose"
     assert step(hub, "ivan", number, "accept").status_code == 403
-    assert step(hub, "wendy", number, "undo").status_code == 409  # only an active one is undone
+    assert step(hub, "wendy", number, "undo").status_code == 409
     accepted = step(hub, "wendy", number, "accept", "a fair link")
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["state"] == "active" and [e["action"] for e in accepted.json()["history"]] == [
@@ -252,7 +236,7 @@ def test_a_kg_decision_whose_node_a_later_build_drops_is_an_orphan_a_writer_undo
     made = take(hub, "wendy", {"kind": "deprecate", "src": note, "reason": "a stray note"})
     assert made.status_code == 201, made.text
     number = made.json()["number"]
-    again = hub.build("another-note", sync=True)  # the stray note is gone from the sources
+    again = hub.build("another-note", sync=True)
     assert again["status"] == "succeeded", again
     assert mine(listed(hub, "wendy"), number)["state"] == "orphan"
     assert number in [d["number"] for d in listed(hub, "wendy", state="orphan")["decisions"]]

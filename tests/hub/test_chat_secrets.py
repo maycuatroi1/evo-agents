@@ -1,7 +1,3 @@
-"""A secret-shaped value of a chat message, kept as a secret and named ``[secret:NAME]`` (``evo_agents.hub.chat_secrets``),
-as step 3 of the plan secrets-stay-out-of-transcripts names it: the text the hub stores, the run's title and inbox,
-the prompt, and the item of the knowledge graph hold the reference, never the value. Every value here is made up."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -17,8 +13,8 @@ from evo_agents.hub.log import scrub
 from evo_agents.hub.redact import redact, secret_spans
 from evo_agents.hub.server.chats.service.graph import message_item
 
-PASSWORD = "Zq8xT27vPq"  # made up
-TOKEN = "gh" + "p_" + "Ab3dE5gH7jK9mN1pQ3sT5vX7zB9cD1fG3hJ5"  # made up, built here so no scanner reads a token
+PASSWORD = "Zq8xT27vPq"
+TOKEN = "gh" + "p_" + "Ab3dE5gH7jK9mN1pQ3sT5vX7zB9cD1fG3hJ5"
 PEM = "-----BEGIN OPENSSH " + "PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH " + "PRIVATE KEY-----"
 
 
@@ -27,7 +23,7 @@ def test_chat_secret_values_are_the_whole_values_redaction_finds():
     assert chat_secrets.values(text, 16384) == [PASSWORD, TOKEN, PEM]
     assert [text[start:end] for start, end in secret_spans(text)] == [PASSWORD, TOKEN, PEM, PASSWORD]
     assert chat_secrets.values("the password is changeme123, nothing else", 16384) == []
-    assert chat_secrets.values(f"the password is {PASSWORD}", len(PASSWORD) - 1) == []  # past the limit of a secret
+    assert chat_secrets.values(f"the password is {PASSWORD}", len(PASSWORD) - 1) == []
 
 
 def test_chat_secret_kept_text_names_each_value_everywhere_and_masks_the_rest():

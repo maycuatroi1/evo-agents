@@ -1,8 +1,3 @@
-"""The credential model of evo_agents.hub.credentials.core, without Postgres or a server.
-
-The checks step 2 of the worker-credentials plan names: normalize_origin on the four real origins of the hub's
-projects, DENIED_ENV refuses PATH and EVO_HUB_URL, and repr(Lease) does not carry the value."""
-
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -96,7 +91,6 @@ def test_lease_repr_leaves_out_the_value():
 
 
 def test_a_lease_from_the_hub_is_read_with_a_trailing_z():
-    """The hub's JSON writes a UTC time as ``...Z``, with or without a fraction of a second."""
     sent = {"id": 2, "kind": "git", "provider": "github-app", "expires_at": "2026-10-07T00:41:08Z"}
     assert Lease.from_json(sent).expires_at == datetime(2026, 10, 7, 0, 41, 8, tzinfo=UTC)
     sent["expires_at"] = "2026-10-07T00:41:08.123Z"
@@ -116,7 +110,7 @@ def test_github_lease_needs_refresh_near_its_end():
 
 def test_constants():
     assert credentials.SECRET_KINDS == ("env", "git", "forge")
-    assert credentials.LEASED_KINDS == ("env", "git")  # a forge secret is the hub's own, never a run's
+    assert credentials.LEASED_KINDS == ("env", "git")
     assert credentials.PROVIDERS == ("secret", "github-app")
     assert credentials.GITHUB_PERMISSIONS == {"contents": "write", "metadata": "read"}
     assert credentials.MAX_SECRET_BYTES == 16384
@@ -125,8 +119,6 @@ def test_constants():
 
 def test_who_may_dispatch_to_a_worker_and_the_credential_a_dispatch_is_recorded_with():
     assert credentials.DISPATCH_FROM == ("any", "web")
-    # schedule: the night shift (schema 0012); release: the release schedule (schema 0067)
     assert credentials.DISPATCHED_VIA == ("machine", "web", "schedule", "release")
-    # a web session, a machine token and the worker token of a run's agent on /mcp
     kinds = ("web", "machine", "worker")
     assert [credentials.dispatch_credential(kind) for kind in kinds] == ["web", "machine", "machine"]

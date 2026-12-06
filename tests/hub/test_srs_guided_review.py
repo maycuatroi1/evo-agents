@@ -1,7 +1,3 @@
-"""The review of a use case as a first-time reviewer meets it: the choices a finding of level decide offers, settling it
-by picking one (POST .../findings/{id}/settle), what the queue says of each use case, and where a notice leads. The
-sample is ``tests/hub/fixtures/srs/demo-shop-srs.md``: chi writes it, someone-else and owner review it."""
-
 from __future__ import annotations
 
 import pytest
@@ -54,7 +50,7 @@ def test_srs_guided_review_ba_offers_choices_and_a_reviewer_settles_by_picking_o
             level="decide", item="BR ORD2-1", summary="Retries differ", options=wrong,
             sources=[{"kind": "code", "ref": "BR BIL2-1", "note": "5 retries in 30 minutes"}],
         )  # fmt: skip
-        assert error and ("options" in text or "choices" in text), text  # the schema, then the hub
+        assert error and ("options" in text or "choices" in text), text
     decide = recorded(client, agent, options=CHOICES)
     advice = recorded(client, agent, level="advisory", item="UC ORD-1", summary="Holds differ")
     moved(client, studio, run_id, "verifying", "done", summary="Two findings.")

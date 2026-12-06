@@ -1,8 +1,3 @@
-"""The budget of a run the night shift queued, in the adapters: Claude Code gets ``max_budget_usd`` and ``max_turns``
-and stops at them, and every adapter stops its agent at the time cap, the cap that stops a Codex run, since Codex
-reports no cost. Without Postgres, over the fakes of ``tests.worker.test_runtimes``. How the daemon hands each agent of
-a plan run what its session spent, and names the cap in the run's log, is in ``tests.worker.test_plan_runs``."""
-
 from __future__ import annotations
 
 import asyncio
@@ -43,9 +38,6 @@ def flag(command: list[str], name: str) -> str | None:
     return command[command.index(name) + 1] if name in command else None
 
 
-# The model of a budget
-
-
 def test_a_budget_is_read_from_the_run_and_what_is_left_never_falls_below_a_cent():
     assert curator.budget_of({"budget": None}) is None and curator.budget_of({}) is None
     assert curator.budget_of({"budget": {"spent_usd": 1}}) is None, "a budget names a cap"
@@ -55,9 +47,6 @@ def test_a_budget_is_read_from_the_run_and_what_is_left_never_falls_below_a_cent
     assert curator.usd_left(BUDGET, 0.7) == curator.MIN_RUN_USD
     assert curator.usd_left({"max_usd": None}, 0.0) is None
     assert curator.seconds_left(BUDGET, 1700.5) == 99.5 and curator.seconds_left(BUDGET, 4000) == 0.0
-
-
-# Claude Code
 
 
 def test_claude_code_gets_the_runs_budget_less_what_its_session_spent_and_its_turns(tmp_path):
@@ -70,7 +59,7 @@ def test_claude_code_gets_the_runs_budget_less_what_its_session_spent_and_its_tu
     spent = claude(tmp_path, _samples, budget=BUDGET, spent_usd=0.9)
     assert spent.build_options("/opt/bin/claude").max_budget_usd == curator.MIN_RUN_USD
 
-    plain = claude(tmp_path, _samples)  # a run dispatched by hand has no budget
+    plain = claude(tmp_path, _samples)
     plain.options = plain.build_options("/opt/bin/claude")
     assert (plain.options.max_budget_usd, plain.options.max_turns) == (None, None)
     assert "--max-budget-usd" not in command_of(plain) and "--max-turns" not in command_of(plain)
@@ -107,11 +96,8 @@ def test_claude_code_stopping_at_its_turns_names_the_turn_cap(tmp_path):
     assert outcome.error == "claude-code stopped at the run's cap of 40 turns (Reached maximum number of turns (40))"
 
 
-# The time cap, which stops Codex
-
-
 async def _never_ends(codex, turn) -> None:
-    turn.send(*codex_turn_samples(turn.id)[1])  # a command starts, and the turn goes on until interrupted
+    turn.send(*codex_turn_samples(turn.id)[1])
 
 
 def test_codex_stops_at_the_runs_time_cap(tmp_path):
@@ -127,7 +113,7 @@ def test_the_time_cap_counts_the_agent_time_the_run_spent_before(tmp_path):
     needs("openai_codex")
     budget = {**BUDGET, "max_usd": None, "max_seconds": 600}
     adapter = _codex(tmp_path, _never_ends, budget=budget)
-    adapter.context = dataclasses.replace(adapter.context, spent_seconds=599.8)  # 0.2 s of it left
+    adapter.context = dataclasses.replace(adapter.context, spent_seconds=599.8)
     _, outcome = asyncio.run(asyncio.wait_for(_collect(adapter), 10))
     assert outcome.cap == "time" and "time cap of 10 minutes" in outcome.error
 

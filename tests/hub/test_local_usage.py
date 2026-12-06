@@ -1,7 +1,3 @@
-"""What a local session spent, read from Claude Code's transcript (``evo_agents.hub.local.usage``): each message's
-tokens once, by model, the subagents' too, and Claude Code's cost-state lines as its own count; and what the hub's
-ledger makes of them (``evo_agents.hub.runs.spend``)."""
-
 import json
 
 import pytest
@@ -33,7 +29,7 @@ def write(path, *lines: dict) -> None:
 def test_each_message_counts_once_across_hooks_and_a_cost_state_comes_as_claude_codes_count(tmp_path):
     transcript = tmp_path / f"{SESSION}.jsonl"
     opus, haiku = "claude-opus-5-5", "claude-haiku-5-5"
-    write(transcript, assistant("m1", opus, 100, 1000, 50), assistant("m1", opus, 100, 1000, 50))  # two blocks
+    write(transcript, assistant("m1", opus, 100, 1000, 50), assistant("m1", opus, 100, 1000, 50))
     write(transcript, {"type": "user", "message": {"content": "go"}}, assistant("s", "<synthetic>", 9))
     rec: dict = {}
     (first,) = local_usage.usage_events(rec, transcript, SESSION)
@@ -55,7 +51,7 @@ def test_each_message_counts_once_across_hooks_and_a_cost_state_comes_as_claude_
             },
         },
     )
-    write(transcript, assistant("m1", opus, 100, 1000, 50))  # the message's last block, read by the next hook
+    write(transcript, assistant("m1", opus, 100, 1000, 50))
     assert local_usage.usage_events(rec, transcript, SESSION) == []
     subagents = tmp_path / SESSION / "subagents"
     subagents.mkdir(parents=True)

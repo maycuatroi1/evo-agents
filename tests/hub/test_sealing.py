@@ -1,12 +1,3 @@
-"""Schema 0011 and sealing: the secrets, bindings and leases of ``docs/credentials.md`` in Postgres, and the AES-256-GCM
-of ``evo_agents.hub.server.credentials.models.sealing`` that keeps their values.
-
-The checks step 3 of the worker-credentials plan names: a database with workers and runs goes up from 0010 to 0011,
-down to 0010 with the schema 0010 had, and up again; a value sealed under another key, or opened as the value of
-another owner, name, kind or lease, does not open; and a dump of the database holds none of the values sealed into
-it. Around them: a value read back from its row opens there and nowhere else, and the constraints refuse rows the
-design rules out."""
-
 import base64
 import hashlib
 import secrets
@@ -38,15 +29,11 @@ from tests.hub.test_run_tables import DAY, add_plan, add_run, seed_runs
 
 KEY = sealing.new_key()
 SEALER = Sealer.from_config(load_config({"EVO_HUB_DSN": "postgresql://hub@db/hub", "EVO_HUB_SECRETS_KEY": KEY}))
-# Values drawn for this run of the tests, so that a dump holding one cannot be a coincidence.
 ENV_VALUE = "oauth-sample-" + secrets.token_hex(16)
 GIT_VALUE = "glpat-sample-" + secrets.token_hex(10)
 TOKEN_VALUE = "ghs_" + secrets.token_hex(18)
 GITLAB = "https://gitlab.example.org/ops"
 GITHUB = "https://github.com/maycuatroi1/evo-agents"
-
-
-# Sealing
 
 
 def test_a_sealed_value_opens_only_under_its_key_as_the_value_it_was_sealed_as():
@@ -57,7 +44,6 @@ def test_a_sealed_value_opens_only_under_its_key_as_the_value_it_was_sealed_as()
     assert len(sealed.nonce) == sealing.NONCE_BYTES and len(sealed.ciphertext) == len(GIT_VALUE) + sealing.TAG_BYTES
     assert sealed.key_id == SEALER.key_id == hashlib.sha256(base64.urlsafe_b64decode(KEY + "=")).hexdigest()[:8]
 
-    # another owner, name or kind, or a lease: the associated data differs and the value does not open
     for other in (
         secret_aad(8, "gitlab-ops", "git"),
         secret_aad(7, "gitlab-ops-2", "git"),
@@ -68,14 +54,12 @@ def test_a_sealed_value_opens_only_under_its_key_as_the_value_it_was_sealed_as()
         with pytest.raises(Unsealable, match="does not open here"):
             SEALER.open(sealed, other)
 
-    # another key: refused by its key_id, and refused by AES-GCM when the key_id is made to match
     other_key = Sealer(base64.urlsafe_b64decode(sealing.new_key() + "="))
     with pytest.raises(Unsealable, match=f"sealed under key {SEALER.key_id}, and the hub's key is {other_key.key_id}"):
         other_key.open(sealed, aad)
     with pytest.raises(Unsealable, match="does not open here"):
         other_key.open(Sealed(sealed.ciphertext, sealed.nonce, other_key.key_id), aad)
 
-    # one bit changed in the ciphertext or the nonce, or a nonce of another length
     flipped = bytes([sealed.ciphertext[0] ^ 1]) + sealed.ciphertext[1:]
     for altered in (
         Sealed(flipped, sealed.nonce, sealed.key_id),
@@ -113,11 +97,10 @@ def test_bytes_seal_like_text_and_a_browser_identitys_data_key_opens_only_as_its
         with pytest.raises(Unsealable, match="does not open here"):
             SEALER.open_bytes(sealed, other)
 
-    # the text format is the bytes format of the value's UTF-8: either opens what the other sealed
     aad = secret_aad(7, "gitlab-ops", "git")
     assert SEALER.open_bytes(SEALER.seal(GIT_VALUE, aad), aad) == GIT_VALUE.encode()
     assert SEALER.open(SEALER.seal_bytes("välue".encode(), aad), aad) == "välue"
-    with pytest.raises(Unsealable, match="does not open here"):  # bytes that are no text never open as text
+    with pytest.raises(Unsealable, match="does not open here"):
         SEALER.open(SEALER.seal_bytes(b"\xff\xfe", aad), aad)
 
 
@@ -143,21 +126,16 @@ def test_without_the_key_the_hub_has_no_sealer(tmp_path):
     assert keyed.credentials_missing() == [] and Sealer.from_config(keyed).key_id == SEALER.key_id
 
 
-# Schema 0011
-
 SECRETS, BINDINGS, LEASES = tables.secrets, tables.secret_bindings, tables.credential_leases
 WORKERS, RUNS = tables.workers, tables.runs
 SEALED_COLUMNS = ("sealed", "nonce", "key_id")
 
 
 def add_row(conn, table, row: dict) -> int:
-    """Insert ``row`` into ``table``; its id."""
     return one(conn, insert(table).values(**row).returning(table.c.id))
 
 
 def add_secret(conn, owner: int, name: str, kind: str, value: str, **columns) -> int:
-    """The secret ``name`` of ``owner``, sealed as the hub seals it: kind env sets CLAUDE_CODE_OAUTH_TOKEN, kind git
-    answers for the origins under ``GITLAB`` with the username oauth2."""
     sealed = SEALER.seal(value, secret_aad(owner, name, kind))
     row = {"owner_id": owner, "name": name, "kind": kind}
     row |= {"env_var": "CLAUDE_CODE_OAUTH_TOKEN"} if kind == "env" else {"url_prefix": GITLAB, "username": "oauth2"}
@@ -166,8 +144,6 @@ def add_secret(conn, owner: int, name: str, kind: str, value: str, **columns) ->
 
 
 def add_lease(conn, ids, run: int, secret: int | None = None, token: str | None = None, **columns) -> int:
-    """A lease of ``secret`` to ``run`` on the worker of ``ids``, or without one a GitHub App token that lives an hour,
-    sealed as the hub seals it: the row first, then the value bound to the row's id."""
     row = {"run_id": run, "worker_id": ids["worker"], "secret_id": secret, "target": GITLAB}
     if secret is None:
         expires = datetime.now(UTC) + timedelta(hours=1)
@@ -186,9 +162,6 @@ def add_lease(conn, ids, run: int, secret: int | None = None, token: str | None 
 
 
 def seed_credentials(conn, ids, run: int) -> dict:
-    """Two secrets of the user of ``ids`` bound to its project, claude-oauth (env) for any of the user's workers and
-    gitlab-ops (git) for the worker ``ids["worker"]`` only, and ``run`` holding a lease of gitlab-ops and a GitHub
-    App token."""
     creds = {
         "env_secret": add_secret(conn, ids["user"], "claude-oauth", "env", ENV_VALUE),
         "git_secret": add_secret(conn, ids["user"], "gitlab-ops", "git", GIT_VALUE),
@@ -203,14 +176,11 @@ def seed_credentials(conn, ids, run: int) -> dict:
 
 
 def stored(conn, table, column: str, row: int) -> Sealed:
-    """The sealed value of ``row`` of ``table`` as the database holds it, ``column`` its ciphertext."""
     found = select(table.c[column].label("ciphertext"), table.c.nonce, table.c.key_id).where(table.c.id == row)
     return Sealed(**conn.execute(found).one()._mapping)
 
 
 def copied(source, row: int, **columns) -> dict:
-    """Values for an UPDATE: each of ``columns`` (target=source column) read from ``row`` of ``source``, through an
-    alias, so the UPDATE may write another row of the same table."""
     copy = source.alias("source")
     return {target: select(copy.c[name]).where(copy.c.id == row).scalar_subquery() for target, name in columns.items()}
 
@@ -221,8 +191,6 @@ def count(table, *where):
 
 @pytest.fixture
 def db(hub_db):
-    """A migrated database with ``seed_runs`` in it, a running run of step 4 and ``seed_credentials`` for that run,
-    and a connection to it as its owner, in autocommit."""
     migrate(hub_db.dsn)
     with live.connect(hub_db) as conn:
         ids = seed_runs(conn)
@@ -244,7 +212,6 @@ def test_0011_goes_up_with_workers_and_runs_down_to_the_schema_of_0010_and_up_ag
 
     move_to(hub_db, "0011")
     assert table_names(hub_db) >= pg.CREDENTIAL_TABLES
-    # the workers of 0010 take runs from any dispatch, and how their runs were dispatched is not known
     listed = select(WORKERS.c.id, WORKERS.c.name, WORKERS.c.dispatch_from).order_by(WORKERS.c.id)
     assert query(hub_db, listed) == [w + ("any",) for w in workers]
     listed = select(RUNS.c.id, RUNS.c.state, RUNS.c.dispatched_via).order_by(RUNS.c.id)
@@ -257,8 +224,6 @@ def test_0011_goes_up_with_workers_and_runs_down_to_the_schema_of_0010_and_up_ag
         token = stored(conn, LEASES, "sealed_value", creds["token_lease"])
         assert SEALER.open(token, lease_aad(creds["token_lease"])) == TOKEN_VALUE
 
-    # Back at 0010: the schema is the one 0010 had, which release 0.4.1 runs on. The secrets and leases went; the
-    # workers and runs stayed as they were.
     move_to(hub_db, "0010", down=True)
     assert query(hub_db, SNAPSHOT) == at_0010
     assert not table_names(hub_db) & pg.CREDENTIAL_TABLES
@@ -268,7 +233,7 @@ def test_0011_goes_up_with_workers_and_runs_down_to_the_schema_of_0010_and_up_ag
     move_to(hub_db, "0011")
     assert query(hub_db, SNAPSHOT) == at_0011
     assert query(hub_db, count(SECRETS)) == [(0,)]
-    with live.connect(hub_db) as conn:  # every worker takes any dispatch again, and the owner sets the secrets
+    with live.connect(hub_db) as conn:
         assert one(conn, count(WORKERS, WORKERS.c.dispatch_from == "any")) == 2
         seed_credentials(conn, ids, held)
 
@@ -280,7 +245,6 @@ def test_a_dump_of_the_database_holds_none_of_the_sealed_values(hub_db, db):
         pytest.skip("pg_dump is not installed")
     dump = subprocess.run([pg_dump, "--no-owner", "--dbname", hub_db.dsn], capture_output=True, text=True, timeout=120)
     assert dump.returncode == 0, dump.stderr
-    # the rows are in the dump, sealed
     for table, column, row in (
         (SECRETS, "sealed", ids["env_secret"]),
         (SECRETS, "sealed", ids["git_secret"]),
@@ -302,16 +266,13 @@ def test_a_value_read_back_opens_in_its_own_row_and_nowhere_else(db):
     token = stored(conn, LEASES, "sealed_value", ids["token_lease"])
     assert SEALER.open(token, lease_aad(ids["token_lease"])) == TOKEN_VALUE
 
-    # gitlab-ops' value copied into the row of claude-oauth does not open as claude-oauth's
     git_value = copied(SECRETS, ids["git_secret"], **{column: column for column in SEALED_COLUMNS})
     conn.execute(update(SECRETS).values(**git_value).where(SECRETS.c.id == ids["env_secret"]))
     with pytest.raises(Unsealable):
         SEALER.open(stored(conn, SECRETS, "sealed", ids["env_secret"]), env_aad)
-    # renamed, a secret does not open under its new name: the api seals the value again
     conn.execute(update(SECRETS).values(name="gitlab-ops-2").where(SECRETS.c.id == ids["git_secret"]))
     with pytest.raises(Unsealable):
         SEALER.open(stored(conn, SECRETS, "sealed", ids["git_secret"]), secret_aad(ids["user"], "gitlab-ops-2", "git"))
-    # a token copied into another lease does not open as that lease's
     other = add_lease(conn, ids, ids["held"])
     token_value = copied(LEASES, ids["token_lease"], sealed_value="sealed_value", nonce="nonce", key_id="key_id")
     conn.execute(update(LEASES).values(**token_value).where(LEASES.c.id == other))
@@ -321,8 +282,6 @@ def test_a_value_read_back_opens_in_its_own_row_and_nowhere_else(db):
 
 @dataclass(frozen=True)
 class Change:
-    """A statement on the seeded rows, built once their ids are known; ``label`` names it in the test's id."""
-
     label: str
     build: Callable[[dict], Executable]
 
@@ -335,7 +294,6 @@ def _shown(value) -> str:
 
 
 def changed(table, key: str, **values) -> Change:
-    """UPDATE ``table`` SET ``values`` on the row ``ids[key]``; a value that is a function takes the ids."""
 
     def build(ids: dict):
         given = {name: value(ids) if isinstance(value, FunctionType) else value for name, value in values.items()}
@@ -346,7 +304,6 @@ def changed(table, key: str, **values) -> Change:
 
 
 def bound(**row) -> Change:
-    """INSERT INTO secret_bindings the row whose values name keys of the ids, or are numbers as they are."""
 
     def build(ids: dict):
         return insert(BINDINGS).values(**{name: ids.get(value, value) for name, value in row.items()})
@@ -371,18 +328,16 @@ EARLIER = timedelta(seconds=1)
 @pytest.mark.parametrize(
     "change, error",
     [
-        # secrets: a name, a kind and its target
         (changed(SECRETS, "git_secret", name="GitLab Ops"), errors.CheckViolation),
         (changed(SECRETS, "git_secret", name=""), errors.CheckViolation),
         (changed(SECRETS, "git_secret", name=func.repeat("a", 65)), errors.CheckViolation),
         (changed(SECRETS, "git_secret", kind="file"), errors.CheckViolation),
-        (changed(SECRETS, "env_secret", kind="git"), errors.CheckViolation),  # no url_prefix
+        (changed(SECRETS, "env_secret", kind="git"), errors.CheckViolation),
         (changed(SECRETS, "env_secret", env_var=None), errors.CheckViolation),
         (changed(SECRETS, "env_secret", url_prefix="https://gitlab.example.org"), errors.CheckViolation),
         (changed(SECRETS, "env_secret", username="oauth2"), errors.CheckViolation),
         (changed(SECRETS, "git_secret", username=None), errors.CheckViolation),
         (changed(SECRETS, "git_secret", username="oauth2\n"), errors.CheckViolation),
-        # variables that steer the shell, git, the interpreter or the worker
         (changed(SECRETS, "env_secret", env_var="PATH"), errors.CheckViolation),
         (changed(SECRETS, "env_secret", env_var="HOME"), errors.CheckViolation),
         (changed(SECRETS, "env_secret", env_var="SSH_AUTH_SOCK"), errors.CheckViolation),
@@ -393,14 +348,12 @@ EARLIER = timedelta(seconds=1)
         (changed(SECRETS, "env_secret", env_var="PYTHONPATH"), errors.CheckViolation),
         (changed(SECRETS, "env_secret", env_var="gitlab_token"), errors.CheckViolation),
         (changed(SECRETS, "env_secret", env_var="1TOKEN"), errors.CheckViolation),
-        # url_prefix in the form of normalize_origin
         (changed(SECRETS, "git_secret", url_prefix="http://gitlab.example.org/ops"), errors.CheckViolation),
         (changed(SECRETS, "git_secret", url_prefix="https://gitlab.example.org/ops/"), errors.CheckViolation),
         (changed(SECRETS, "git_secret", url_prefix="git@gitlab.example.org:ops"), errors.CheckViolation),
         (changed(SECRETS, "git_secret", url_prefix="https://GitLab.example.org/ops"), errors.CheckViolation),
         (changed(SECRETS, "git_secret", url_prefix="https://me@gitlab.example.org/ops"), errors.CheckViolation),
         (changed(SECRETS, "git_secret", url_prefix="https://gitlab.example.org/o ps"), errors.CheckViolation),
-        # the sealed value: all three columns while the secret lives, none once it is deleted
         (changed(SECRETS, "git_secret", sealed=None, nonce=None, key_id=None), errors.CheckViolation),
         (changed(SECRETS, "git_secret", deleted_at=func.now()), errors.CheckViolation),
         (changed(SECRETS, "git_secret", nonce=None), errors.CheckViolation),
@@ -413,13 +366,11 @@ EARLIER = timedelta(seconds=1)
         (changed(SECRETS, "git_secret", updated_at=SECRETS.c.created_at - EARLIER), errors.CheckViolation),
         (
             Change("secrets: a copy of env_secret", _copy_of_env_secret),
-            errors.UniqueViolation,  # a name once among the owner's live secrets
+            errors.UniqueViolation,
         ),
-        # bindings: once each, to rows that exist
         (bound(secret_id="env_secret", project_id="project"), errors.UniqueViolation),
         (bound(secret_id="git_secret", project_id="project", worker_id="worker"), errors.UniqueViolation),
         (bound(secret_id="git_secret", project_id="project", worker_id=999999), errors.ForeignKeyViolation),
-        # leases: a secret's lease names it and holds no value; a token has an end, and its value while sealed
         (changed(LEASES, "lease", provider="gitlab"), errors.CheckViolation),
         (changed(LEASES, "lease", secret_id=None), errors.CheckViolation),
         (changed(LEASES, "token_lease", secret_id=lambda ids: ids["git_secret"]), errors.CheckViolation),
@@ -438,9 +389,8 @@ EARLIER = timedelta(seconds=1)
         (changed(LEASES, "lease", worker_id=999999), errors.ForeignKeyViolation),
         (
             Change("secrets: git_secret deleted", lambda ids: delete(SECRETS).where(SECRETS.c.id == ids["git_secret"])),
-            errors.ForeignKeyViolation,  # leased: deleted softly only
+            errors.ForeignKeyViolation,
         ),
-        # who may dispatch to a worker, and how a run was dispatched
         (changed(WORKERS, "worker", dispatch_from="machine"), errors.CheckViolation),
         (changed(WORKERS, "worker", dispatch_from=None), errors.NotNullViolation),
         (changed(RUNS, "run", dispatched_via="cli"), errors.CheckViolation),
@@ -456,28 +406,23 @@ def test_constraints_of_0011_refuse_bad_rows(db, change, error):
 def test_constraints_of_0011_accept_good_rows(db):
     conn, ids = db
     for statement in (
-        # the owner deletes gitlab-ops: the row stays for its lease, without its value
         update(SECRETS)
         .values(deleted_at=func.now(), updated_at=func.now(), sealed=None, nonce=None, key_id=None)
         .where(SECRETS.c.id == ids["git_secret"]),
         update(LEASES).values(revoked_at=func.now()).where(LEASES.c.id == ids["lease"]),
-        # claude-oauth for one worker as well as for every worker, under other variables
         insert(BINDINGS).values(secret_id=ids["env_secret"], project_id=ids["project"], worker_id=ids["worker"]),
         update(SECRETS)
-        .values(env_var="ANTHROPIC_API_KEY", expires_at=func.now() + func.make_interval(1))  # a year
+        .values(env_var="ANTHROPIC_API_KEY", expires_at=func.now() + func.make_interval(1))
         .where(SECRETS.c.id == ids["env_secret"]),
         update(SECRETS).values(env_var="GITLAB_TOKEN").where(SECRETS.c.id == ids["env_secret"]),
-        # the GitHub token ends, and the pruning drops its value
         update(LEASES)
         .values(revoked_at=func.now(), sealed_value=None, nonce=None, key_id=None)
         .where(LEASES.c.id == ids["token_lease"]),
-        # the owner keeps the worker to dispatches from the web, and dispatches from the web and from a machine
         update(WORKERS).values(dispatch_from="web").where(WORKERS.c.id == ids["worker"]),
         update(RUNS).values(dispatched_via="web").where(RUNS.c.id == ids["held"]),
         update(RUNS).values(dispatched_via="machine").where(RUNS.c.id == ids["run"]),
     ):
         conn.execute(statement)
-    # a deleted secret's name is free again, for a git secret on a whole host or a port of its own
     again = add_secret(conn, ids["user"], "gitlab-ops", "git", GIT_VALUE, url_prefix="https://gitlab.example.org")
     add_secret(conn, ids["user"], "self-hosted", "git", GIT_VALUE, url_prefix="https://git.example.org:8443/a/b.c")
     conn.execute(
@@ -491,6 +436,5 @@ def test_constraints_of_0011_accept_good_rows(db):
     add_lease(conn, ids, ids["held"], secret=again, expires_at=datetime.now(UTC) + timedelta(days=90))
     assert one(conn, count(SECRETS, SECRETS.c.name == "gitlab-ops")) == 2
     assert one(conn, count(BINDINGS, BINDINGS.c.secret_id == again)) == 2
-    # the leases go with their run
     conn.execute(delete(RUNS).where(RUNS.c.id == ids["held"]))
     assert one(conn, count(LEASES)) == 0

@@ -1,13 +1,3 @@
-"""The job hub.analyze_facets (``evo_agents.hub.sessions.facets.job``), the night's figures it feeds
-(``evo_agents.hub.server.collect``, ``evo_agents.hub.server.facet_figures``) and schema 0054.
-
-Step 3 of plan history-driven-curator, criterion a3 (its deterministic part): each new transcript and each run that
-ended is analyzed once, and again when its content or the facet's version changes; the facet lives in Postgres and
-outlives the transcript's content; the job holds no lock on the tables the hub writes to, waits for a blob store that
-does not answer and tries again later; curator.collect counts the sessions from the facets with the keys it had, adds
-a weekly series over the whole history, counts a local run only when its member owns the charter, and counts the same
-figures again from the same data. Criterion a13: only additions to the contract."""
-
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
@@ -54,7 +44,7 @@ from tests.hub.test_review_runs import (
 from tests.hub.test_runs import PROJECT, web_client  # noqa: F401 (a fixture)
 from tests.hub.test_session_transcripts import hub, parts_of, send, statuses, transcript  # noqa: F401 (hub: a fixture)
 
-SESSION = "0199b1c2-7d3e-7a10-9c41-5e2f3a4b5c6d"  # tests.hub.test_digest.SESSION, which parts_of sends
+SESSION = "0199b1c2-7d3e-7a10-9c41-5e2f3a4b5c6d"
 LOCAL = "0199a3c1-0000-7000-8000-0000000000b7"
 OTHER_LOCAL = "0199a3c1-0000-7000-8000-0000000000b8"
 
@@ -90,7 +80,6 @@ def grown_lines() -> list[dict]:
 
 
 def grown(hub, path) -> list:
-    """The part of a transcript that grew from ``path``: its lines after ``path``'s."""
     longer = transcript(hub.tmp_path, grown_lines(), name="longer.jsonl")
     return parts_of(hub, longer, start=path.stat().st_size, line=len(session_lines()) + 1)
 
@@ -102,9 +91,6 @@ def seq_of(db, run_id: int, kind: str) -> int:
 
 def evidence(*texts: str) -> list[dict]:
     return [review_model.parse_evidence(text) for text in texts]
-
-
-# The job
 
 
 def test_the_job_analyzes_a_transcript_once_and_again_when_it_grows_or_the_version_changes(hub, monkeypatch):
@@ -186,7 +172,7 @@ def test_the_job_holds_no_lock_on_the_tables_it_reads_while_it_reads_the_blobs(h
     t, f = tables.session_transcripts, tables.session_facets
 
     def fetch(key, sink, limit):
-        with live.engine(hub.db).begin() as conn:  # another connection: NOWAIT fails at once on a row lock
+        with live.engine(hub.db).begin() as conn:
             conn.execute(select(t.c.id).where(t.c.session_id == SESSION).with_for_update(nowait=True)).all()
             conn.execute(update(t).values(cwd="/work/app").where(t.c.session_id == SESSION))
             conn.execute(select(f.c.id).where(f.c.session_id == SESSION).with_for_update(nowait=True)).all()
@@ -305,16 +291,13 @@ def test_the_facet_job_runs_every_five_minutes_one_pass_at_a_time():
     assert [item.cron for item in periodic] == ["*/5 * * * *"]
 
 
-# The night's figures
-
-
 def test_the_night_figures_count_the_sessions_from_their_facets_with_the_keys_they_had(review):
     client, db = review.client, review.db
-    assert collected(client, NIGHT)["review"] == 1  # the digest has no facet yet: it counts as its facet would
+    assert collected(client, NIGHT)["review"] == 1
     cf = tables.curator_figures
     ((before,),) = sql(db, select(cf.c.figures))
     assert analyzed(client, later(db)) == {"digest": 1}
-    sql(db, delete(cf))  # the night counted again, now from the facet
+    sql(db, delete(cf))
     sql(db, update(tables.runs).values(state="cancelled", finished_at=func.now()))
     assert collected(client, NIGHT + timedelta(minutes=5))["review"] == 1
     ((after,),) = sql(db, select(cf.c.figures))
@@ -354,7 +337,7 @@ def test_a_local_run_counts_only_when_its_member_owns_the_charter_and_no_digest_
     client, db, headers = review.client, review.db, review.headers
     mine = ended_local_run(client, headers["owner"], LOCAL)
     ended_local_run(client, headers["other"], OTHER_LOCAL, "429 Too Many Requests")
-    ended_local_run(client, headers["owner"], DIGESTED, "curl: could not resolve host")  # its digest counts it
+    ended_local_run(client, headers["owner"], DIGESTED, "curl: could not resolve host")
     assert analyzed(client, later(db)) == {"digest": 1, "events": 3}
     since, until = later(db, -60), later(db, 60)
     owner = user_of(db, OWNER)
@@ -408,9 +391,6 @@ def test_skills_evidence_resolves_in_the_digest_even_when_the_session_has_a_face
     assert past.status_code == 422 and f"the digest's skills has {len(body['skills'])} entries" in past.text
 
 
-# Schema 0054
-
-
 def test_the_rows_of_0054_hold_together_and_it_goes_down_to_0053_and_up_again(hub):
     push(hub, SESSION, digest_body())
     assert analyzed(hub.client, later(hub.db)) == {"digest": 1}
@@ -428,11 +408,11 @@ def test_the_rows_of_0054_hold_together_and_it_goes_down_to_0053_and_up_again(hu
         with pytest.raises(errors.CheckViolation):
             sql(hub.db, update(f).values(**values))
     project_id = sql(hub.db, select(f.c.project_id))[0][0]
-    with pytest.raises(errors.UniqueViolation):  # one facet a session
+    with pytest.raises(errors.UniqueViolation):
         sql(hub.db, f.insert().values(project_id=project_id, kind="session", session_id=SESSION))
     move_to(hub.db, "0053", down=True)
     assert sql(hub.db, select(func.to_regclass("public.session_facets"))) == [(None,)]
     move_to(hub.db, "0054")
     assert sql(hub.db, select(func.count()).select_from(f)) == [(0,)]
-    move_to(hub.db, "head")  # not 0054: the job writes the kg_query_labels of 0178 with the facet
+    move_to(hub.db, "head")
     assert analyzed(hub.client, later(hub.db)) == {"digest": 1}, "the job makes them again"

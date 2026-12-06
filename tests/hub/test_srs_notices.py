@@ -1,7 +1,3 @@
-"""What the plugin srs tells members (``evo_agents.hub.server.srs.service.notices``) and the queue of versions in review
-(GET /v1/x/srs/<project>/reviews). The sample is ``tests/hub/fixtures/srs/demo-shop-srs.md``: chi writes version 1,
-whose three use cases are all to review; owner (admin) and someone-else are the other writers, reader only reads."""
-
 from __future__ import annotations
 
 import pytest
@@ -47,11 +43,10 @@ from tests.hub.test_srs_use_case_reviews import CASES, one
 
 WAITS = f"v1 of demo-shop in {PROJECT} waits for your review"
 LINK = f"/p/{PROJECT}/x/srs/documents/demo-shop/versions/1"
-QUEUE = f"/p/{PROJECT}/x/srs/reviews"  # where a notice of three use cases to read leads
+QUEUE = f"/p/{PROJECT}/x/srs/reviews"
 
 
 def kind_of(client, headers, notice_kind: str) -> list[dict]:
-    """The member's notices of ``notice_kind``, the newest first."""
     found = client.get("/v1/me/notifications", params={"kind": "notice"}, headers=headers)
     assert found.status_code == 200, found.text
     return [row for row in found.json()["notifications"] if row["notice_kind"] == notice_kind]
@@ -71,7 +66,6 @@ def queue(client, headers) -> list[dict]:
 
 
 def tell_again(client, number: int) -> list[int]:
-    """``notices.tell_reviewers`` once more for version ``number`` of demo-shop, as a second delivery would call it."""
 
     async def call():
         d, p = tables.srs.documents, tables.projects
@@ -127,11 +121,11 @@ def test_srs_notices_go_to_the_reviewers_the_config_names_or_every_writer_who_ma
     submitted(client, hub["chi"], 1)
     assert told(client, hub["owner"]) == [(WAITS, 1, 1, QUEUE)]
     assert told(client, hub["other"]) == []
-    for code in ("UC ORD-2", "UC RET-1"):  # approved, so only UC ORD-1 is left to review in version 2
+    for code in ("UC ORD-2", "UC RET-1"):
         assert one(client, hub["other"], 1, code).status_code == 200
     stock = item(client, hub["chi"], "BR ORD1-2")
     saved(client, hub["owner"], 1, {"key": stock["key"], "body": "- Placing the order holds its stock for 20 minutes."})
-    submitted(client, hub["owner"], 2)  # owner wrote a revision of UC ORD-1, so owner may not review it
+    submitted(client, hub["owner"], 2)
     assert [row[:3] for row in told(client, hub["other"])] == [
         (f"v2 of demo-shop in {PROJECT} waits for your review", 2, 1)
     ]

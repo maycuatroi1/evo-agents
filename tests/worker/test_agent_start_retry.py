@@ -1,7 +1,3 @@
-"""An agent that does not start is started once more before its run fails (``Agent.started``): a loaded machine fails a
-start now and then (``Control request timeout: initialize``), and seven chat runs of one worker failed so on
-2026-11-15 and 16 with no try again. A refused profile fails at once; the last failure says the cause ``runtime``."""
-
 from __future__ import annotations
 
 import asyncio
@@ -29,7 +25,6 @@ def run() -> SimpleNamespace:
 
 
 def adapter(failures: list[BaseException]):
-    """An adapter class whose start raises each of ``failures`` in turn, then starts."""
     made = []
 
     class Fake:

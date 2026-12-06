@@ -1,10 +1,3 @@
-"""The worker and its queue: ``evo-agents hub migrate`` creates procrastinate's schema from the vendored SQL of the
-pinned release and a second run changes nothing; ``evo-agents hub worker`` runs jobs the api deferred, lets a running
-job finish on SIGTERM before it exits, and refuses to start without the blob store or Postgres; kg jobs of a project
-take its lock and queue at most one.
-
-The worker runs as a process of its own, as in production; the fake S3 runs in this process (``tests.hub.s3``)."""
-
 import asyncio
 import logging
 import re
@@ -47,13 +40,11 @@ from evo_agents.hub.worker import queue
 
 ROOT = Path(__file__).parents[2]
 SCRIPTS = ScriptDirectory.from_config(alembic_config())
-REVISION = SCRIPTS.get_revision("0298").module  # the revision that brings procrastinate's schema to the pinned release
+REVISION = SCRIPTS.get_revision("0298").module
 PROCRASTINATE_MIGRATIONS = Path(procrastinate.__file__).parent / "sql" / "migrations"
 
 
 class Catalog(UserDefinedType):
-    """A reg* type of Postgres's catalogs, to cast an oid to the name it stands for."""
-
     cache_ok = True
 
     def __init__(self, name: str):
@@ -63,7 +54,6 @@ class Catalog(UserDefinedType):
         return self.name
 
 
-# The catalogs and procrastinate's tables the tests read, described where they are read.
 pg_tables = table("pg_tables", column("schemaname"), column("tablename"))
 schema_columns = table(
     "columns",
@@ -94,7 +84,6 @@ procrastinate_workers = table("procrastinate_workers", column("id"), column("las
 
 
 def _snapshot():
-    """Every table, column, index, trigger, function, type and the revision of the public schema, as sorted rows."""
     public = cast("public", Catalog("regnamespace"))
     trigger = cast(cast(pg_trigger.c.tgrelid, REGCLASS), Text) + " " + pg_trigger.c.tgname
     function = cast(cast(pg_proc.c.oid, Catalog("regprocedure")), Text) + " " + func.md5(pg_proc.c.prosrc)
@@ -121,7 +110,6 @@ SNAPSHOT = _snapshot()
 
 
 def _procrastinate_schema():
-    """procrastinate's tables, columns, indexes, triggers, functions (with their body) and types, as sorted rows."""
     public = cast("public", Catalog("regnamespace"))
     named = "procrastinate%"
     trigger = cast(cast(pg_trigger.c.tgrelid, REGCLASS), Text) + " " + pg_trigger.c.tgname
@@ -196,7 +184,6 @@ class LiveWorker:
 
 @contextmanager
 def running_worker(db, tmp_path: Path, s3, *args: str):
-    """``hub worker ARGS`` with the test database and bucket; ready once it says so. Killed if still running."""
     log_path = tmp_path / "hub-worker.log"
     env = pg.clean_env(EVO_HUB_DSN=db.dsn, EVO_HUB_DATA_DIR=str(tmp_path / "worker-cache"), **s3.env())
     with open(log_path, "w", encoding="utf-8") as log_file:
@@ -218,15 +205,11 @@ def running_worker(db, tmp_path: Path, s3, *args: str):
 
 
 async def with_queue(db, func):
-    """``func(JobQueue, pool)`` over a pool of its own, as the api defers."""
     pool = await open_pool(HubConfig(dsn=db.dsn, data_dir=Path("."), pool_min_size=1, pool_max_size=2))
     try:
         return await func(await JobQueue.open(pool), pool)
     finally:
         await pool.close()
-
-
-# The schema
 
 
 @pytest.mark.empty_db
@@ -240,7 +223,7 @@ def test_hub_migrate_creates_the_procrastinate_tables_and_a_second_run_changes_n
     assert pg.QUEUE_TABLES | pg.BLOB_TABLES <= tables
     types = {row[0] for row in query(hub_db, select(pg_type.c.typname).where(pg_type.c.typname.like("procrastinate%")))}
     assert {"procrastinate_job_status", "procrastinate_job_event_type", "procrastinate_job_to_defer_v2"} <= types
-    assert "procrastinate_job_to_defer_v1" not in types  # 3.12.0's post-migration dropped it
+    assert "procrastinate_job_to_defer_v1" not in types
     functions = query(hub_db, select(func.count()).where(pg_proc.c.proname.like("procrastinate%")))[0][0]
     assert functions >= 15
     before = query(hub_db, SNAPSHOT)
@@ -251,16 +234,15 @@ def test_hub_migrate_creates_the_procrastinate_tables_and_a_second_run_changes_n
     assert "schema already at head" in messages and not any(m.startswith("Running upgrade") for m in messages)
     assert query(hub_db, SNAPSHOT) == before
 
-    async def schema_found(job_queue, pool):  # procrastinate's own check of its schema
+    async def schema_found(job_queue, pool):
         return await JobManager(job_queue._manager.connector).check_connection_async()
 
     assert asyncio.run(with_queue(hub_db, schema_found)) is True
 
-    # 0004 installed 3.10.0 and 0298 ran the migrations to 3.12.0: the same schema as 3.12.0's schema.sql alone
     fresh = pg.create_database()
     try:
         with psycopg.connect(fresh.dsn, autocommit=True) as conn:
-            conn.execute(REVISION.PROCRASTINATE_SQL.read_text(encoding="utf-8"))  # several statements: no parameters
+            conn.execute(REVISION.PROCRASTINATE_SQL.read_text(encoding="utf-8"))
         migrated = query(hub_db, PROCRASTINATE_SCHEMA)
         assert migrated == query(fresh, PROCRASTINATE_SCHEMA)
     finally:
@@ -276,7 +258,6 @@ def test_the_vendored_schema_is_the_one_of_the_pinned_procrastinate_release():
     assert pin and pin.group(1) == REVISION.PROCRASTINATE_VERSION
     assert REVISION.PROCRASTINATE_SQL.read_text(encoding="utf-8") == SchemaManager.get_schema()
     assert (REVISION.PROCRASTINATE_SQL.parent / "procrastinate-LICENSE.txt").is_file()
-    # the migrations the revision runs are the release's own, every one after 0004's release
     names = (*REVISION.PRE, REVISION.NEW_INDEX, REVISION.POST, REVISION.OLD_INDEX)
     for name in names:
         vendored = REVISION.migration_file(name).read_text(encoding="utf-8")
@@ -290,9 +271,6 @@ def test_the_vendored_schema_is_the_one_of_the_pinned_procrastinate_release():
     assert later == sorted(names)
 
 
-# Running jobs
-
-
 def test_jobs_the_api_deferred_are_run_to_completion_by_the_worker(hub_db, tmp_path, s3):
     app = create_app(make_config(hub_db, tmp_path, s3))
     with TestClient(app) as client:
@@ -300,7 +278,6 @@ def test_jobs_the_api_deferred_are_run_to_completion_by_the_worker(hub_db, tmp_p
         ping = client.portal.call(partial(defer, jobs.PING, note="from the api"))
         cleanup = client.portal.call(partial(defer, jobs.CLEANUP_UPLOADS))
         prune = client.portal.call(partial(defer, jobs.PRUNE_JOBS))
-        # two jobs under one lock: the worker runs them one after the other although it may run three at once
         locked = [client.portal.call(partial(defer, jobs.PING, lock="kg:alpha", seconds=1)) for _ in range(2)]
     ids = [ping, cleanup, prune, *locked]
     assert all(isinstance(job_id, int) for job_id in ids)
@@ -321,7 +298,7 @@ def test_jobs_the_api_deferred_are_run_to_completion_by_the_worker(hub_db, tmp_p
     done_first = next(at for job_id, kind, at in events if job_id == first and kind == "succeeded")
     started_first = next(at for job_id, kind, at in events if job_id == first and kind == "started")
     done_second = next(at for job_id, kind, at in events if job_id == second and kind == "succeeded")
-    assert started_second >= done_first or started_first >= done_second  # never both running
+    assert started_second >= done_first or started_first >= done_second
 
     log = worker.log()
     for secret in (hub_db.password, s3.secret_access_key, s3.access_key_id):
@@ -354,7 +331,7 @@ def test_a_worker_of_the_queue_kg_takes_the_kg_jobs_and_leaves_the_others(hub_db
     with running_worker(hub_db, tmp_path, s3, "--queue", "kg") as worker:
         wait_for(lambda: job(hub_db, kg)["status"] == "succeeded", what="the kg job")
         assert job(hub_db, plain)["status"] == "todo"
-        assert job(hub_db, lease)["status"] == "todo"  # the lease worker runs beside the default queue only
+        assert job(hub_db, lease)["status"] == "todo"
         assert worker.stop() == 0, worker.log()
     (starting,) = [line for line in pg.log_lines(worker.log()) if line["msg"] == "worker starting"]
     assert starting["queues"] == [jobs.KG_QUEUE]
@@ -367,20 +344,17 @@ def test_sigterm_lets_the_running_job_finish_before_the_worker_exits(hub_db, tmp
         wait_for(lambda: job(hub_db, job_id)["status"] == "doing", what="the job starting")
         stopped_at = time.monotonic()
         assert worker.stop() == 0, worker.log()
-        assert time.monotonic() - stopped_at > 1  # it waited for the job instead of dropping it
+        assert time.monotonic() - stopped_at > 1
     assert job(hub_db, job_id)["status"] == "succeeded"
     messages = worker.messages()
     assert messages.index("ping") < messages.index("worker stopped, connection pool closed")
-    assert query(hub_db, select(func.count()).select_from(procrastinate_workers)) == [(0,)]  # it unregistered itself
+    assert query(hub_db, select(func.count()).select_from(procrastinate_workers)) == [(0,)]
 
 
 def test_job_running_at_graceful_shutdown_is_retried_once(hub_db, tmp_path):
-    """A deploy stops the worker while a job runs: after the grace the job is cancelled and queued again, to run at
-    once on the next worker, rather than left doing or aborted; the worker keeps its heartbeat while it waits; a job
-    a second stop cancels again ends aborted."""
     migrate(hub_db.dsn)
     j = procrastinate_jobs.c
-    stops_here = "shutdown-test"  # a queue of its own: ``workers`` runs one worker on it, no lease or hub worker
+    stops_here = "shutdown-test"
     job_id = asyncio.run(
         with_queue(hub_db, lambda job_queue, pool: job_queue.defer(jobs.PING, queue=stops_here, seconds=30))
     )
@@ -404,28 +378,28 @@ def test_job_running_at_graceful_shutdown_is_retried_once(hub_db, tmp_path):
                         update_heartbeat_interval=0.2,
                         fetch_job_polling_interval=0.2,
                         listen_notify=False,
-                        additional_context={"hub": None},  # a ping reaches nothing of the hub
+                        additional_context={"hub": None},
                     )
                 )
                 while (await asyncio.to_thread(state))[0] != "doing":
                     assert not running.done(), running
                     await asyncio.sleep(0.2)
-                running.cancel()  # what ``work`` does on SIGTERM
+                running.cancel()
                 await asyncio.sleep(0.5)
                 (before,) = await asyncio.to_thread(heartbeats)
                 await asyncio.sleep(1)
                 (during,) = await asyncio.to_thread(heartbeats)
-                assert during[0] > before[0]  # the heartbeat goes on through the grace
+                assert during[0] > before[0]
                 with pytest.raises(asyncio.CancelledError):
                     await running
             finally:
                 await queue.close_async()
 
     asyncio.run(run_until_stopped())
-    assert state() == ("todo", 1)  # queued again, not left doing
+    assert state() == ("todo", 1)
     assert query(hub_db, select(func.count()).select_from(procrastinate_workers)) == [(0,)]
     asyncio.run(run_until_stopped())
-    assert state() == ("aborted", 2)  # two runs: retried once, not at every stop
+    assert state() == ("aborted", 2)
 
 
 def test_lease_recovery_not_starved_by_a_long_job_holding_every_slot(hub_db, tmp_path, s3):
@@ -438,14 +412,13 @@ def test_lease_recovery_not_starved_by_a_long_job_holding_every_slot(hub_db, tmp
             await job_queue.defer(task, queueing_lock=task, timestamp=int(time.time()))
         return long_job
 
-    with running_worker(hub_db, tmp_path, s3) as worker:  # concurrency 1: the ping takes the one slot
+    with running_worker(hub_db, tmp_path, s3) as worker:
         long_job = asyncio.run(with_queue(hub_db, defer_all))
         wait_for(lambda: job(hub_db, long_job)["status"] == "doing", what="the long job starting")
-        # the watch of a release cycle's CI waited behind a curator.collect that ran for half an hour
         for task in (jobs.RECOVER_RUNS, jobs.DELIVER_NOTIFICATIONS, jobs.RELEASE_SCHEDULES):
             done = select(cast(j.status, Text)).where(j.task_name == task)
             wait_for(lambda done=done: ("succeeded",) in query(hub_db, done), timeout=20, what=f"{task} running")
-        assert job(hub_db, long_job)["status"] == "doing"  # they ran beside it, not after it
+        assert job(hub_db, long_job)["status"] == "doing"
         worker.proc.kill()
     queues = select(j.task_name, column("queue_name")).select_from(procrastinate_jobs).distinct()
     assert {
@@ -457,30 +430,25 @@ def test_lease_recovery_not_starved_by_a_long_job_holding_every_slot(hub_db, tmp
 
 
 def test_hub_turns_run_beside_a_long_job_and_beside_each_other(hub_db, tmp_path, s3):
-    """The turns of the hub runtime took the default queue's one slot, one after the other behind every other job:
-    in the demo system of plan multi-agent-systems (step 11) each hop of a trace waited for the turn before it."""
     migrate(hub_db.dsn)
 
     async def defer_all(job_queue, pool):
         long_job = await job_queue.defer(jobs.PING, seconds=25)
-        turns = [await job_queue.defer(jobs.HUB_TURN, run_id=999_000 + n) for n in range(2)]  # no such run: no turn
+        turns = [await job_queue.defer(jobs.HUB_TURN, run_id=999_000 + n) for n in range(2)]
         return long_job, turns
 
-    with running_worker(hub_db, tmp_path, s3) as worker:  # concurrency 1: the ping takes the default queue's slot
+    with running_worker(hub_db, tmp_path, s3) as worker:
         long_job, turns = asyncio.run(with_queue(hub_db, defer_all))
         wait_for(lambda: job(hub_db, long_job)["status"] == "doing", what="the long job starting")
         for turn in turns:
             wait_for(lambda turn=turn: job(hub_db, turn)["status"] == "succeeded", timeout=20, what="a hub turn")
-        assert job(hub_db, long_job)["status"] == "doing"  # they ran beside it, not after it
+        assert job(hub_db, long_job)["status"] == "doing"
         worker.proc.kill()
     queues = select(column("queue_name")).select_from(procrastinate_jobs).where(column("task_name") == jobs.HUB_TURN)
     assert set(query(hub_db, queues)) == {(jobs.HUB_QUEUE,)}
 
 
 def test_a_job_left_running_by_a_dead_worker_is_failed_and_frees_its_lock(hub_db):
-    """A worker killed out of memory left its jobs doing, held by no worker, for ever: a hub.release_schedules among
-    them would hold its lock, and so every later pass of the release cycles. hub.recover_kg_builds fails them, kg
-    builds aside, which their own recovery fails and builds again, and the jobs of a worker still alive."""
     from types import SimpleNamespace
 
     from evo_agents.hub.worker.kg import RecoverKgBuilds
@@ -523,7 +491,7 @@ def test_a_job_left_running_by_a_dead_worker_is_failed_and_frees_its_lock(hub_db
 
 def test_lease_recovery_not_starved_its_jobs_alone_go_to_the_lease_queue():
     assert {name for name, task in queue.tasks.items() if task.queue == jobs.LEASE} == jobs.LEASE_JOBS
-    hub_tasks = {name: task for name, task in queue.tasks.items() if task.queue != "builtin"}  # procrastinate's own
+    hub_tasks = {name: task for name, task in queue.tasks.items() if task.queue != "builtin"}
     assert {task.queue for name, task in hub_tasks.items() if name not in jobs.LEASE_JOBS} == {
         "default",
         jobs.KG_QUEUE,
@@ -558,7 +526,7 @@ def test_kg_jobs_of_one_project_take_its_lock_and_queue_at_most_one(hub_db):
         first = await job_queue.defer_kg(jobs.PING, "alpha", note="first")
         again = await job_queue.defer_kg(jobs.PING, "alpha", note="again")
         other = await job_queue.defer_kg(jobs.PING, "beta")
-        async with make_engine(pool).connect() as conn:  # a job deferred in a transaction that rolls back never exists
+        async with make_engine(pool).connect() as conn:
             await job_queue.defer_kg(jobs.PING, "gamma", connection=conn)
             await conn.rollback()
         return first, again, other
@@ -582,15 +550,13 @@ def test_kg_jobs_of_one_project_take_its_lock_and_queue_at_most_one(hub_db):
 
 def test_the_cleanup_and_the_pruning_are_periodic_and_queue_at_most_one():
     periodic = {p.task.name: p for p in queue.periodic_registry.periodic_tasks.values()}
-    assert periodic[jobs.CLEANUP_UPLOADS].cron == "17 * * * *"  # hourly
-    assert periodic[jobs.PRUNE_JOBS].cron == "43 3 * * *"  # daily
-    assert periodic[jobs.PRUNE_KG_ARTIFACTS].cron == "31 * * * *"  # hourly
+    assert periodic[jobs.CLEANUP_UPLOADS].cron == "17 * * * *"
+    assert periodic[jobs.PRUNE_JOBS].cron == "43 3 * * *"
+    assert periodic[jobs.PRUNE_KG_ARTIFACTS].cron == "31 * * * *"
     for name in (jobs.CLEANUP_UPLOADS, jobs.PRUNE_JOBS, jobs.PRUNE_KG_ARTIFACTS):
         assert queue.tasks[name].queueing_lock == name
     assert {jobs.PING, jobs.CLEANUP_UPLOADS, jobs.PRUNE_JOBS, jobs.PRUNE_KG_ARTIFACTS} <= set(queue.tasks)
 
-
-# Reading where the tag nightly points
 
 PEELED = "a" * 40
 
@@ -677,9 +643,6 @@ def test_a_nightly_read_keeps_the_commit_and_one_that_fails_keeps_the_last_read_
     assert (failed["read"], failed["commit"], failed["read_at"]) == (False, PEELED, second["read_at"])
     warnings = [r for r in caplog.records if r.message == "nightly not read, the last read kept"]
     assert len(warnings) == 2 and warnings[-1].error == "HTTPStatusError: 503"
-
-
-# Refusing to start
 
 
 def test_the_worker_refuses_to_start_without_the_blob_store_or_postgres(tmp_path, s3):

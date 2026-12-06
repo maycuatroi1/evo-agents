@@ -1,5 +1,3 @@
-"""evo_agents.infra.process: a process group signalled and stopped whole."""
-
 import asyncio
 import os
 import signal
@@ -39,7 +37,7 @@ def test_a_group_that_ignores_sigterm_is_killed_after_the_grace():
         "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print(flush=True); time.sleep(60)"
     )
     group = ProcessGroup(process.pid)
-    asyncio.run(asyncio.sleep(0.3))  # the handler is in place
+    asyncio.run(asyncio.sleep(0.3))
     assert group.stop(0.3, lambda seconds: reaped(process, seconds)) is False
     assert reaped(process, 10.0) and process.returncode == -signal.SIGKILL
 

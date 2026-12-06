@@ -1,14 +1,3 @@
-"""Skills on the hub: deterministic bundles and the checks every bundle passes, publishing through the blob store (a
-bundle over 10 MiB refused before any URL, a version only for a bundle committed with its SHA-256), who publishes and
-who reads, and ``hub skills sync`` into the skills directories of the runtimes and harnesses: links, synced/, learned/
-and directories the hub did not write stay as they are, --adopt saves a directory before replacing it, --check writes
-and downloads nothing, and a bundle that does not hash to what the hub recorded stops the sync before any write.
-Every transfer to and from the blob store names evo-agents as its User-Agent.
-
-No test touches the real ~/.claude, ~/.agents, ~/.codex, ~/.cursor, ~/.gemini or ~/.evo: every test runs with a home
-directory of its own, without CLAUDE_CONFIG_DIR or CODEX_HOME. The bundle checks run without Postgres; everything that
-needs the hub skips without EVO_HUB_TEST_DSN and gets a database and a moto bucket of its own (``tests.hub.s3``)."""
-
 import gzip
 import hashlib
 import http.server
@@ -72,7 +61,6 @@ needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 
 @pytest.fixture(autouse=True)
 def own_home(tmp_path, monkeypatch) -> Path:
-    """A home directory of this test's own, and no runtime variables: nothing can reach the real runtimes."""
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
@@ -86,7 +74,6 @@ def sha(data: bytes) -> str:
 
 
 def write_skill(base: Path, name: str, body: str = "", files: dict | None = None) -> Path:
-    """A skill directory ``base``/``name`` with a SKILL.md naming it and ``files`` (path to text)."""
     directory = base / name
     directory.mkdir(parents=True, exist_ok=True)
     text = f"---\nname: {name}\ndescription: Use when testing {name}: it says so\n---\n{body or name}\n"
@@ -98,8 +85,6 @@ def write_skill(base: Path, name: str, body: str = "", files: dict | None = None
 
 
 def tree_hash(root: Path, *, times: bool = True) -> str:
-    """Every entry under ``root`` and ``root`` itself: path, type, mode, mtime (with ``times``), the bytes of a file and
-    the target of a link."""
     digest = hashlib.sha256()
     paths = [root]
     for directory, dirnames, filenames in os.walk(root):
@@ -127,9 +112,6 @@ def case_sensitive(directory: Path) -> bool:
         probe.unlink()
 
 
-# Packing
-
-
 def test_packing_the_same_directory_twice_gives_the_same_sha256(tmp_path):
     files = {"scripts/run.sh": "#!/bin/sh\necho hi\n", "ref/ghi chú.md": "tiếng Việt\n", "z.txt": "z\n"}
     source = write_skill(tmp_path / "a", "demo-skill", files=files)
@@ -139,8 +121,6 @@ def test_packing_the_same_directory_twice_gives_the_same_sha256(tmp_path):
     assert first.size == len(first.data) and first.name == "demo-skill"
     assert first.contents.description == "Use when testing demo-skill: it says so"
 
-    # The same files elsewhere, written in another order, at other times, with other permission bits, and next to
-    # everything packing leaves out: the same bundle.
     copy = tmp_path / "b" / "demo-skill"
     for path in sorted([*files, "SKILL.md"], reverse=True):
         (copy / path).parent.mkdir(parents=True, exist_ok=True)
@@ -163,11 +143,11 @@ def test_packing_the_same_directory_twice_gives_the_same_sha256(tmp_path):
     for m in members:
         assert m.isreg() and m.mtime == 0 and m.uid == m.gid == 0 and m.uname == m.gname == ""
         assert m.mode == (0o755 if m.name == "scripts/run.sh" else 0o644)
-    assert first.data[:2] == b"\x1f\x8b" and first.data[4:8] == b"\0\0\0\0"  # gzip, mtime 0
+    assert first.data[:2] == b"\x1f\x8b" and first.data[4:8] == b"\0\0\0\0"
     assert read_bundle(first.data, "demo-skill").tree == first.contents.tree == tree_digest(source)
 
     if EXEC_BITS:
-        os.chmod(copy / "z.txt", 0o755)  # the execute bit is part of the bundle
+        os.chmod(copy / "z.txt", 0o755)
         assert pack(copy).sha256 != first.sha256
         os.chmod(copy / "z.txt", 0o644)
     (copy / "z.txt").write_text("y\n")
@@ -205,7 +185,7 @@ def test_packing_refuses_links_odd_names_and_what_is_too_large(tmp_path):
             pack(cased)
 
     big = write_skill(tmp_path, "big")
-    (big / "noise.bin").write_bytes(os.urandom(MAX_BUNDLE + 1))  # random bytes do not compress
+    (big / "noise.bin").write_bytes(os.urandom(MAX_BUNDLE + 1))
     with pytest.raises(BundleError, match="over the 10 MiB a skill bundle may have; nothing was sent"):
         pack(big)
 
@@ -225,9 +205,6 @@ def test_frontmatter_is_read_as_the_runtimes_read_it():
     assert skill_frontmatter("no frontmatter") == {}
 
 
-# Reading bundles
-
-
 def entry(name: str, data: bytes | None = b"x", kind=tarfile.REGTYPE, linkname: str = "", **pax) -> tuple:
     info = tarfile.TarInfo(name)
     info.type, info.linkname, info.pax_headers = kind, linkname, pax
@@ -238,7 +215,6 @@ def entry(name: str, data: bytes | None = b"x", kind=tarfile.REGTYPE, linkname: 
 
 
 def tarball(*entries: tuple, skill: str | None = "evil", gzipped: bool = True) -> bytes:
-    """A tar.gz holding a SKILL.md that names ``skill`` (none when None), then ``entries``."""
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.PAX_FORMAT) as tar:
         if skill:
@@ -294,10 +270,10 @@ def test_reading_is_bounded_in_entries_and_in_bytes(monkeypatch):
         read_bundle(tarball(entry("a"), entry("b")), "evil")
     monkeypatch.setattr(hub_skills, "MAX_FILES", 10_000)
     monkeypatch.setattr(hub_skills, "MAX_UNPACKED", MiB)
-    with pytest.raises(BundleError, match="over 1 MiB together"):  # declared sizes, before reading them
+    with pytest.raises(BundleError, match="over 1 MiB together"):
         read_bundle(tarball(entry("zeros.bin", bytes(2 * MiB))), "evil")
     monkeypatch.setattr(hub_skills, "TAR_OVERHEAD", 0)
-    with pytest.raises(BundleError, match="decompresses to over 1 MiB"):  # a header too large to hold
+    with pytest.raises(BundleError, match="decompresses to over 1 MiB"):
         read_bundle(tarball(entry("x.md", comment="x" * (2 * MiB))), "evil")
     good = read_bundle(tarball(entry("dir", kind=tarfile.DIRTYPE), entry("dir/run.sh", b"#!/bin/sh\n")), "evil")
     assert [e.path for e in good.files] == ["SKILL.md", "dir/run.sh"] and good.name == "evil"
@@ -324,7 +300,7 @@ def test_writing_never_follows_a_link_and_never_overwrites(tmp_path):
     write_tree(contents, fresh)
     assert tree_digest(fresh) == contents.tree
     if EXEC_BITS:
-        assert stat.S_IMODE(os.stat(fresh / "scripts" / "run.sh").st_mode) == 0o644  # the bundle said 0644
+        assert stat.S_IMODE(os.stat(fresh / "scripts" / "run.sh").st_mode) == 0o644
 
 
 def test_scopes_and_the_managed_gitignore_block():
@@ -344,12 +320,7 @@ def test_scopes_and_the_managed_gitignore_block():
     assert gitignore_text(own + "\n" + block, []) == own + "\n"
 
 
-# Transfers
-
-
 class RecordingStore(http.server.BaseHTTPRequestHandler):
-    """A blob store on a local port that answers every PUT and GET and records each request's User-Agent."""
-
     seen: list = []
     body = b"bundle"
 
@@ -367,13 +338,11 @@ class RecordingStore(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(self.body)
 
-    def log_message(self, *args):  # the presigned query string stays out of the test output
+    def log_message(self, *args):
         pass
 
 
 def test_every_transfer_to_the_blob_store_names_evo_agents_as_its_user_agent(tmp_path, monkeypatch):
-    """Cloudflare's Browser Integrity Check in front of a store answers 403 (error 1010) to urllib's own User-Agent,
-    Python-urllib: a bundle's PUT and GET, and the presigned PUT of a file, each say evo-agents/<version>."""
     monkeypatch.setattr(RecordingStore, "seen", [])
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), RecordingStore)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -391,12 +360,7 @@ def test_every_transfer_to_the_blob_store_names_evo_agents_as_its_user_agent(tmp
     assert RecordingStore.seen == [("PUT", agent), ("GET", agent), ("PUT", agent)]
 
 
-# The hub
-
-
 class InProcessHub:
-    """``Hub.call`` through the in-process app, as one member; records the requests."""
-
     url = "https://hub.test"
 
     def __init__(self, client, headers):
@@ -415,8 +379,6 @@ class InProcessHub:
 
 @pytest.fixture
 def hub(hub_db, tmp_path, s3):
-    """The hub on its own database and bucket, with project demo (a hub sink up to internal) and plain (no hub sink);
-    alice writes in both, carol reads demo, the stranger has no grant, the admin is a hub admin without one."""
     from fastapi.testclient import TestClient
 
     from evo_agents.hub.config.core import HubConfig
@@ -457,7 +419,6 @@ def ask(hub, login: str, size: int, sha256: str = "a" * 64, project: str | None 
 
 
 def committed(hub, login: str, data: bytes, project: str | None = None) -> None:
-    """Ask, PUT and commit ``data`` as a skill bundle of ``project`` (the hub's own without one)."""
     from tests.hub.s3 import put_presigned
 
     asked = ask(hub, login, len(data), sha(data), project)
@@ -478,7 +439,6 @@ def rows(db, table: str) -> int:
 
 
 def published(db) -> list[tuple]:
-    """The action and target of the audit rows of skill publishing."""
     from sqlalchemy import select
 
     from evo_agents.hub.tables import core as tables
@@ -503,14 +463,12 @@ def test_a_bundle_of_10_mib_and_one_byte_is_refused_before_any_url_is_issued(hub
         assert "uploads" not in body and "url" not in refused.text
     assert rows(hub.db, "blob_uploads") == 0 and hub.s3.keys() == []
 
-    # Outside a project the hub holds skill bundles only, for hub admins only.
     assert ask(hub, "alice", 10).status_code == 403
     assert ask(hub, live.ADMIN, 10, kind="kg-blob").status_code == 422
     assert rows(hub.db, "blob_uploads") == 0
-    at_limit = ask(hub, live.ADMIN, MAX_BUNDLE)  # the bound is exact
+    at_limit = ask(hub, live.ADMIN, MAX_BUNDLE)
     assert at_limit.status_code == 200 and len(at_limit.json()["uploads"]) == 1
 
-    # The client refuses before it asks the hub anything.
     big = write_skill(tmp_path, "big")
     (big / "noise.bin").write_bytes(os.urandom(MAX_BUNDLE + 1))
     admin = hub.as_(live.ADMIN)
@@ -534,26 +492,23 @@ def test_a_version_needs_its_bundle_committed_with_that_sha256(hub, tmp_path):
         assert message in response.json()["message"]
         assert rows(hub.db, "skill_versions") == rows(hub.db, "skills") == 0
 
-    refused(body, "is not committed for (global)")  # never uploaded
+    refused(body, "is not committed for (global)")
 
     asked = ask(hub, live.ADMIN, bundle.size, bundle.sha256)
     (ticket,) = asked.json()["uploads"]
     assert put_presigned(ticket["url"], bundle.data) == 200
-    refused(body, "is not committed")  # uploaded, not committed
+    refused(body, "is not committed")
 
-    # Other bytes of the same size: the commit is refused, and the version too.
     (forged,) = ask(hub, live.ADMIN, bundle.size, bundle.sha256).json()["uploads"]
     assert put_presigned(forged["url"], bytes(reversed(bundle.data))) == 200
     commit = hub.client.post("/v1/blobs/commit", json={"upload_ids": [forged["upload_id"]]}, headers=admin)
     assert commit.status_code == 422 and "do not have the declared SHA-256" in commit.text
     refused(body, "is not committed")
 
-    # Committed, but the version names another SHA-256 or size.
     committed(hub, live.ADMIN, bundle.data)
     refused({**body, "sha256": sha(b"another bundle")}, "is not committed")
     refused({**body, "size": bundle.size + 1}, f"has {bundle.size} bytes, not the {bundle.size + 1} declared")
 
-    # A bundle a project committed is not one the hub holds for a global skill.
     other = pack(write_skill(tmp_path / "p", "proj-skill"))
     committed(hub, "alice", other.data, "demo")
     response = hub.client.post(
@@ -561,7 +516,6 @@ def test_a_version_needs_its_bundle_committed_with_that_sha256(hub, tmp_path):
     )
     assert response.status_code == 422 and rows(hub.db, "skill_versions") == 0
 
-    # Committed bytes that are no bundle of this skill: the hub reads them back and refuses.
     evil = tarball(entry("../escape.sh"), skill="stop-slop")
     committed(hub, live.ADMIN, evil)
     refused({"sha256": sha(evil), "size": len(evil)}, "is not a bundle of skill stop-slop")
@@ -606,7 +560,7 @@ def test_a_version_needs_its_bundle_committed_with_that_sha256(hub, tmp_path):
     assert rows(hub.db, "skill_versions") == 1
     assert published(hub.db) == audit
     dump = live.table_dump(hub.db)
-    assert "- delve" not in dump and "references/phrases.md" not in dump  # metadata only, never the bundle
+    assert "- delve" not in dump and "references/phrases.md" not in dump
 
 
 @needs_pg
@@ -615,7 +569,7 @@ def test_who_publishes_and_who_may_download_a_project_skill(hub, tmp_path):
 
     alice, carol, stranger, admin = (hub.as_(login) for login in ("alice", "carol", "stranger", live.ADMIN))
     notes = write_skill(tmp_path, "team-notes", files={"steps.md": "1. read\n"})
-    with pytest.raises(HubError, match="needs a hub admin"):  # refused before anything is sent
+    with pytest.raises(HubError, match="needs a hub admin"):
         publish(alice, notes)
     assert alice.calls == [("GET", "/v1/auth/whoami")]
     bundle = pack(notes)
@@ -628,7 +582,7 @@ def test_who_publishes_and_who_may_download_a_project_skill(hub, tmp_path):
         publish(carol, notes, "demo")
     with pytest.raises(HubError, match="no sink of kind hub"):
         publish(alice, notes, "plain")
-    committed(hub, "alice", bundle.data, "plain")  # the blob route takes it; the version does not
+    committed(hub, "alice", bundle.data, "plain")
     response = hub.client.post("/v1/skills/projects/plain/team-notes/versions", json=version, headers=hub.who["alice"])
     assert response.status_code == 422 and "no sink of kind hub" in response.json()["message"]
     unknown = hub.client.post("/v1/skills/projects/nope/team-notes/versions", json=version, headers=hub.who["alice"])
@@ -640,7 +594,7 @@ def test_who_publishes_and_who_may_download_a_project_skill(hub, tmp_path):
     publish(admin, write_skill(tmp_path, "house-style"))
 
     path = "/v1/skills/projects/demo/team-notes/bundle"
-    for login in ("stranger", live.ADMIN):  # no grant on demo, hub admin or not
+    for login in ("stranger", live.ADMIN):
         refused = hub.client.get(path, headers=hub.who[login])
         assert refused.status_code == 403, refused.text
         assert refused.json()["error"] == "forbidden" and "url" not in refused.json()
@@ -668,14 +622,12 @@ def test_who_publishes_and_who_may_download_a_project_skill(hub, tmp_path):
     assert [v["version"] for v in history["versions"]] == [1]
     assert history["versions"][0]["source_repo"] == "agent-skills"
 
-    # Names are unique ignoring case, and synced or learned name no skill.
     with pytest.raises(HubError, match="differing only in case"):
         publish(alice, write_skill(tmp_path / "cased", "Team-Notes"), "demo")
     reserved = hub.client.post("/v1/skills/global/learned/versions", json=version, headers=hub.who[live.ADMIN])
     assert reserved.status_code == 422 and "never a skill" in reserved.json()["message"]
     assert rows(hub.db, "skill_versions") == 2
 
-    # Each row of the trail is filed under the project it happened in (schema 0007); global skills have none.
     from sqlalchemy import select
 
     from evo_agents.hub.tables import core as tables
@@ -694,7 +646,7 @@ def test_who_publishes_and_who_may_download_a_project_skill(hub, tmp_path):
         ("skill.publish", "skill:project/demo/team-notes", "demo"),
         ("blob.commit", "(global)", None),
         ("skill.publish", "skill:global/house-style", None),
-        ("blob.commit", "demo", "demo"),  # Team-Notes: the bundle went up, the version was refused
+        ("blob.commit", "demo", "demo"),
     ]
 
 
@@ -732,9 +684,6 @@ def test_the_list_orders_by_scope_then_project_then_name_ignoring_case_with_the_
     ]
 
 
-# Sync
-
-
 def marker(path: Path) -> dict:
     return json.loads((path / MARKER).read_text(encoding="utf-8"))
 
@@ -761,17 +710,17 @@ def test_sync_leaves_links_synced_learned_and_directories_it_did_not_write_as_th
     claude = runtime_skills(home, "claude")
     claude.mkdir(parents=True)
     (home / ".agents").mkdir()
-    (home / ".codex").mkdir()  # the runtime is here; its skills directory is not yet
+    (home / ".codex").mkdir()
     elsewhere = tmp_path / "elsewhere"
     write_skill(elsewhere, "alpha", body="the linked alpha")
     write_skill(elsewhere, "linked")
-    (claude / "alpha").symlink_to(elsewhere / "alpha")  # a link where a hub skill goes
+    (claude / "alpha").symlink_to(elsewhere / "alpha")
     (claude / "linked").symlink_to(elsewhere / "linked")
     write_skill(claude / "synced", "from-another-machine")
     write_skill(claude / "learned", "a-learned-skill")
     (claude / ".learned").mkdir()
     (claude / ".learned" / "usage.json").write_text("{}")
-    write_skill(claude, "beta", body="my own beta, not the hub's")  # no marker: not the hub's to change
+    write_skill(claude, "beta", body="my own beta, not the hub's")
     write_skill(claude, "mine")
     (runtime_skills(home, "codex") / ".system").mkdir(parents=True)
     write_skill(runtime_skills(home, "codex") / ".system", "codex-own")
@@ -784,7 +733,7 @@ def test_sync_leaves_links_synced_learned_and_directories_it_did_not_write_as_th
     assert actions(report, claude) == {"alpha": "kept", "beta": "unmanaged", "gamma": "install"}
     for runtime in ("agents", "codex"):
         assert actions(report, runtime_skills(home, runtime)) == dict.fromkeys(("alpha", "beta", "gamma"), "install")
-    assert not (home / ".cursor").exists() and not (home / ".gemini").exists()  # runtimes not on this machine
+    assert not (home / ".cursor").exists() and not (home / ".gemini").exists()
     assert {path: tree_hash(path) for path in protected} == before
     assert os.readlink(claude / "alpha") == str(elsewhere / "alpha")
     assert os.readlink(claude / "linked") == str(elsewhere / "linked")
@@ -805,14 +754,12 @@ def test_sync_leaves_links_synced_learned_and_directories_it_did_not_write_as_th
         assert os.access(directory / "scripts" / "run.sh", os.X_OK)
     assert not list(claude.glob(".evo-hub-*"))
 
-    # A second sync finds everything as it left it and writes nothing.
     snapshot = tree_hash(tmp_path)
     again = sync(carol, home=home)
     assert again.counts() == {"kept": 1, "unmanaged": 1, "current": 7} and again.errors == []
-    assert again.differences == 1  # beta, which waits for --adopt
+    assert again.differences == 1
     assert tree_hash(tmp_path) == snapshot
 
-    # A new version is installed everywhere it was synced; a link and an unmarked directory still are not touched.
     write_skill(source, "alpha", body="alpha, second version")
     publish(admin, source / "alpha")
     updated = sync(carol, home=home, adopt=False)
@@ -834,15 +781,14 @@ def test_adopt_saves_a_directory_before_it_replaces_it(hub, tmp_path, own_home, 
     content = tree_hash(old, times=False)
     carol = hub.as_("carol")
 
-    plain = sync(carol, home=home)  # without --adopt it is reported and left alone
+    plain = sync(carol, home=home)
     assert actions(plain, claude) == {"beta": "unmanaged"} and plain.backup is None
     assert tree_hash(old) == original and not (home / ".evo" / "hub" / "backups").exists()
 
-    # The swap fails after the copy is saved: the copy is in the backups and the directory is as it was.
     def no_space(self, final, staging):
         raise OSError(28, "No space left on device")
 
-    with monkeypatch.context() as patch:  # only this; HOME stays the test's own
+    with monkeypatch.context() as patch:
         patch.setattr(SkillSync, "_swap", no_space)
         failed = sync(carol, home=home, adopt=True)
     assert failed.errors == [f"{old}: not adopted (No space left on device)"]
@@ -857,9 +803,8 @@ def test_adopt_saves_a_directory_before_it_replaces_it(hub, tmp_path, own_home, 
     assert adopted.backup != failed.backup and tree_hash(saved, times=False) == content
     assert "the hub's beta" in (claude / "beta" / "SKILL.md").read_text()
     assert not (claude / "beta" / "notes").exists() and marker(claude / "beta")["version"] == 1
-    assert sync(carol, home=home, adopt=True).differences == 0  # adopted once: it is the hub's now
+    assert sync(carol, home=home, adopt=True).differences == 0
 
-    # A change made here to a skill the hub wrote is saved, then the hub's version comes back.
     (claude / "beta" / "SKILL.md").write_text("edited here\n")
     restored = sync(carol, home=home)
     assert actions(restored, claude) == {"beta": "restore"}
@@ -868,7 +813,6 @@ def test_adopt_saves_a_directory_before_it_replaces_it(hub, tmp_path, own_home, 
 
 
 def harness(home: Path) -> Path:
-    """The harness of project demo on this machine, where its registration places it (~/ws/demo-harness)."""
     root = home / "ws" / "demo-harness"
     root.mkdir(parents=True)
     (root / "harness.yaml").write_text("name: demo\n")
@@ -889,8 +833,6 @@ def test_check_changes_no_hash_of_the_tree_and_downloads_nothing(hub, tmp_path, 
     (root / ".claude" / "skills" / ".gitignore").write_text("*.log\n")
     assert sync(carol, home=home).errors == []
 
-    # Every kind of difference: a newer version, a change made here, a new skill, a directory the hub did not write, a
-    # skill the hub no longer lists, a project skill with its .gitignore line.
     write_skill(source, "alpha", body="alpha 2")
     publish(admin, source / "alpha")
     (claude / "beta" / "SKILL.md").write_text("changed here\n")
@@ -901,7 +843,7 @@ def test_check_changes_no_hash_of_the_tree_and_downloads_nothing(hub, tmp_path, 
     (retired / MARKER).write_text(json.dumps({**marker(claude / "alpha"), "name": "retired"}))
     publish(hub.as_("alice"), write_skill(source / "p", "team-notes"), "demo")
 
-    hub.s3.stop()  # a check never reaches the blob store
+    hub.s3.stop()
     before = tree_hash(tmp_path)
     report = sync(carol, home=home, check=True, adopt=True)
     assert tree_hash(tmp_path) == before
@@ -923,7 +865,7 @@ def test_check_changes_no_hash_of_the_tree_and_downloads_nothing(hub, tmp_path, 
     without_adopt = sync(carol, home=home, check=True)
     assert actions(without_adopt, claude)["delta"] == "unmanaged" and tree_hash(tmp_path) == before
 
-    hub.s3.start()  # same port, same objects
+    hub.s3.start()
     done = sync(carol, home=home)
     assert done.errors == [] and actions(done, claude)["delta"] == "unmanaged"
     assert (root / ".claude" / "skills" / ".gitignore").read_text() == (
@@ -933,7 +875,7 @@ def test_check_changes_no_hash_of_the_tree_and_downloads_nothing(hub, tmp_path, 
     assert marker(root / ".agents" / "skills" / "team-notes")["project"] == "demo"
     assert not (claude / "team-notes").exists() and not (claude / "retired").exists()
     assert (Path(done.backup) / "global" / "claude" / "retired" / "SKILL.md").is_file()
-    assert sync(carol, home=home, check=True).differences == 1  # delta waits for --adopt
+    assert sync(carol, home=home, check=True).differences == 1
 
 
 @needs_pg
@@ -952,14 +894,12 @@ def test_a_downloaded_bundle_with_another_sha256_stops_the_sync_before_any_write
     before = tree_hash(tmp_path)
 
     for altered in (alpha.data[:-1] + bytes([alpha.data[-1] ^ 1]), alpha.data + b"\0", b""):
-        hub.s3.put(key, altered)  # what R2 serves is not what the hub verified
+        hub.s3.put(key, altered)
         with pytest.raises(HubError, match="the sync stopped and nothing was written"):
             sync(carol, home=home, adopt=True)
         assert tree_hash(tmp_path) == before
-        assert not (home / ".evo").exists()  # no lock, no backups, no state
+        assert not (home / ".evo").exists()
 
-    # A bundle with the recorded SHA-256 that is no bundle this client writes (the version row put there by hand,
-    # past the hub's own check) stops it the same way.
     hub.s3.put(key, alpha.data)
     evil = tarball(entry("../../escape.sh", b"#!/bin/sh\n"), skill="evil")
     committed(hub, live.ADMIN, evil)
@@ -1002,7 +942,6 @@ def test_project_skills_go_into_the_harness_and_only_for_members(hub, tmp_path, 
     assert marker(synced)["scope"] == "project" and marker(synced)["project"] == "demo"
     assert not (home / ".claude" / "skills" / "team-notes").exists()
 
-    # A skill the hub no longer lists for the project is saved, then removed; the .gitignore follows.
     gone = write_skill(root / ".claude" / "skills", "retired")
     (gone / MARKER).write_text(json.dumps({**marker(synced), "name": "retired"}))
     removed = sync(hub.as_("carol"), home=home, runtimes=("claude",))
@@ -1019,15 +958,12 @@ def test_two_runtimes_linked_to_one_directory_get_each_skill_once(hub, tmp_path,
     claude = runtime_skills(home, "claude")
     claude.mkdir(parents=True)
     (home / ".agents").mkdir()
-    (home / ".agents" / "skills").symlink_to(claude)  # some machines share one directory between runtimes
+    (home / ".agents" / "skills").symlink_to(claude)
     report = sync(hub.as_("carol"), home=home)
     assert report.errors == [] and [t["runtime"] for t in report.targets] == ["claude"]
     assert report.notes == [f"{home / '.agents' / 'skills'} is {claude}, synced once"]
     assert marker(claude / "house-style")["version"] == 1
     assert (home / ".agents" / "skills").is_symlink()
-
-
-# The CLI against `hub serve`
 
 
 def sign_in(home: Path, url: str, login: str, token: str) -> None:
@@ -1038,7 +974,6 @@ def sign_in(home: Path, url: str, login: str, token: str) -> None:
 
 
 def skills_cli(args: list[str], home: Path) -> subprocess.CompletedProcess:
-    """``evo-agents hub skills ARGS`` as the person whose home is ``home``."""
     env = pg.clean_env(HOME=str(home))
     for variable in ("CLAUDE_CONFIG_DIR", "CODEX_HOME"):
         env.pop(variable, None)
@@ -1106,9 +1041,6 @@ def test_the_cli_publishes_lists_and_syncs_against_hub_serve(hub_db, tmp_path, s
     assert "skill published" in messages and "skill bundle handed out" in messages
 
 
-# Schema
-
-
 @needs_pg
 def test_the_schema_holds_bundles_of_global_skills_and_names_unique_ignoring_case(hub_db):
     from psycopg import errors
@@ -1130,12 +1062,12 @@ def test_the_schema_holds_bundles_of_global_skills_and_names_unique_ignoring_cas
             return insert(tables.skills).values(scope=scope, project_id=project_id, name=name, created_by=user)
 
         conn.execute(insert_blob(None, "a" * 64, "skill-bundle"))
-        conn.execute(insert_blob(project, "a" * 64, "kg-log"))  # a project may hold the same bytes
+        conn.execute(insert_blob(project, "a" * 64, "kg-log"))
         conn.execute(insert_skill("global", None, "stop-slop"))
-        conn.execute(insert_skill("project", project, "Stop-Slop"))  # another scope
+        conn.execute(insert_skill("project", project, "Stop-Slop"))
         upload = {"upload_id": uuid.uuid4(), "project_id": None, "sha256": "c" * 64, "size": 1, "kind": "kg-blob"}
         for statement, error in (
-            (insert_blob(None, "a" * 64, "skill-bundle"), errors.UniqueViolation),  # NULLS NOT DISTINCT
+            (insert_blob(None, "a" * 64, "skill-bundle"), errors.UniqueViolation),
             (insert_blob(None, "b" * 64, "kg-log"), errors.CheckViolation),
             (insert(tables.blob_uploads).values(**upload, created_by=user), errors.CheckViolation),
             (insert_skill("global", None, "Stop-Slop"), errors.UniqueViolation),

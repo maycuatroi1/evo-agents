@@ -1,13 +1,3 @@
-"""The feature docs of the hub (``evo_agents.hub.server.docs``): a project the feature is on in keeps documents,
-Markdown with images or HTML pages. A writer uploads the images to the hub's own blob store (PNG, JPEG, WebP or GIF, checked by
-their first bytes, at most 10 MiB, kept once per project) and saves a document, each save the next version and a save
-that changes nothing none; a stale base version is a 409. Readers read a document at any version with the images it
-shows, which the hub serves from its own origin to them alone; a document carries the project's label, or one an
-admin gives it, and reads follow it. An HTML version is a page the hub serves from its own origin under a sandboxing
-CSP, to the same readers, and shows no image of the project. The tool docs__read reads them on /mcp. A project the
-feature is off in answers 404.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -38,7 +28,7 @@ from tests.hub.test_runs import PROJECT
 
 BASE = f"/v1/x/docs/{PROJECT}"
 GUIDE = f"{BASE}/documents/guide"
-MEMBERS = {  # login -> (github id, role, max level)
+MEMBERS = {
     "owner": (701, "admin", "internal"),
     "alice": (702, "writer", "internal"),
     "bao": (703, "writer", "internal"),
@@ -66,7 +56,6 @@ def client(hub_db, tmp_path, github, s3):
 
 @pytest.fixture
 def members(client, github) -> dict:
-    """The project with its members of MEMBERS and the hub admin; the headers of each."""
     headers = {"admin": bearer(live.sign_in(client, github, ADMIN, 302)["token"])}
     registered = client.put(f"/v1/projects/{PROJECT}", json=registration(OPEN_SINKS), headers=headers["admin"])
     assert registered.status_code == 200, registered.text
@@ -85,7 +74,6 @@ def enable(client, headers) -> None:
 
 @pytest.fixture
 def hub(client, members) -> dict:
-    """``members`` with the feature docs on in the project."""
     enable(client, members["owner"])
     return members
 
@@ -120,9 +108,6 @@ def board(data: bytes = PNG) -> list[dict]:
     return [{"name": "shots/board.png", "sha256": sha(data)}]
 
 
-# The feature
-
-
 def test_docs_answer_404_where_the_feature_is_off_and_enabling_it_turns_them_on(client, members):
     for path in (f"{BASE}/documents", GUIDE):
         assert client.get(path, headers=members["alice"]).status_code == 404
@@ -133,25 +118,21 @@ def test_docs_answer_404_where_the_feature_is_off_and_enabling_it_turns_them_on(
     assert "docs__read" in tool_names(client, members["alice"])
 
 
-# Images
-
-
 def test_a_writer_uploads_images_kept_once_by_their_hash_and_only_images(client, hub, hub_db, s3):
     first = uploaded(client, hub["alice"], PNG)
     assert first == {"sha256": sha(PNG), "media_type": "image/png", "size": len(PNG), "held": False}
-    assert uploaded(client, hub["chi"], PNG)["held"] is True  # the project holds it: one row, one object
+    assert uploaded(client, hub["chi"], PNG)["held"] is True
     assert uploaded(client, hub["alice"], GIF)["media_type"] == "image/gif"
     assert uploaded(client, hub["alice"], JPEG)["media_type"] == "image/jpeg"
     assert s3.get(f"blobs/sha256/{sha(PNG)}") == PNG
     i = tables.docs.images
     rows = sql(hub_db, select(i.c.sha256, i.c.media_type).order_by(i.c.media_type))
     assert rows == [(sha(GIF), "image/gif"), (sha(JPEG), "image/jpeg"), (sha(PNG), "image/png")]
-    for data in (SVG, b"", b"plain text, not an image"):  # an SVG can carry a script: never an image here
+    for data in (SVG, b"", b"plain text, not an image"):
         refused = upload(client, hub["alice"], data)
         assert refused.status_code == 422 and "PNG, JPEG, WebP or GIF" in refused.json()["message"], refused.text
     refused = upload(client, hub["eve"], PNG)
     assert refused.status_code == 403 and "writer role" in refused.json()["message"]
-    # an image of a document is referred to, so the collection of unreferenced blobs keeps it
     with live.connect(hub_db) as conn:
         assert sha(PNG) in conn.execute(blob_gc._referenced([sha(PNG)])).scalars().all()
 
@@ -163,21 +144,18 @@ def test_an_image_over_the_limit_is_refused_before_anything_is_kept(client, hub,
     assert sql(hub_db, select(tables.docs.images.c.sha256)) == []
 
 
-# Saving and reading
-
-
 def test_a_save_is_the_next_version_and_one_that_changes_nothing_writes_nothing(client, hub):
     uploaded(client, hub["alice"], PNG)
     first = saved(client, hub["alice"], images=board(), summary="first draft")
     assert (first["created"], first["changed"], first["version"]) == (True, True, 1)
     assert first["document"]["slug"] == "guide" and first["document"]["created_by"] == "alice"
-    assert first["document"]["label"]["level"] == "internal"  # the project's default
+    assert first["document"]["label"]["level"] == "internal"
     again = saved(client, hub["alice"], images=board(), summary="nothing new")
     assert (again["created"], again["changed"], again["version"]) == (False, False, 1)
     second = saved(client, hub["bao"], title="Guide for the board", body=BODY + "\nThen the chat.\n", images=board())
     assert (second["changed"], second["version"], second["document"]["updated_by"]) == (True, 2, "bao")
 
-    doc = shown(client, hub["eve"])  # a reader reads it
+    doc = shown(client, hub["eve"])
     assert (doc["title"], doc["latest_version"], doc["created_by"], doc["updated_by"]) == (
         "Guide for the board",
         2,
@@ -209,7 +187,7 @@ def test_a_save_on_a_stale_version_is_refused_and_images_must_be_the_projects(cl
     stale = save(client, hub["alice"], body="Alice's text", base_version=1)
     assert stale.status_code == 409 and "is at version 2, not 1" in stale.json()["message"], stale.text
     assert shown(client, hub["alice"])["shown"]["body"] == "Bao's text"
-    unknown = save(client, hub["alice"], images=board(GIF))  # never uploaded
+    unknown = save(client, hub["alice"], images=board(GIF))
     assert unknown.status_code == 422 and "no image of project" in unknown.json()["message"], unknown.text
     twice = save(client, hub["alice"], images=board() + board())
     assert twice.status_code == 422, twice.text
@@ -218,7 +196,7 @@ def test_a_save_on_a_stale_version_is_refused_and_images_must_be_the_projects(cl
         assert bad.status_code == 422, (name, bad.text)
     new = save(client, hub["alice"], f"{BASE}/documents/notes", base_version=1)
     assert new.status_code == 409 and "does not exist" in new.json()["message"]
-    taken = save(client, hub["alice"], base_version=0)  # a new document, and guide exists
+    taken = save(client, hub["alice"], base_version=0)
     assert taken.status_code == 409 and "exists already" in taken.json()["message"], taken.text
     assert saved(client, hub["alice"], f"{BASE}/documents/notes", base_version=0)["created"] is True
     reader = save(client, hub["eve"], f"{BASE}/documents/notes")
@@ -239,10 +217,8 @@ def test_the_hub_serves_an_image_a_version_shows_to_the_documents_readers_alone(
     assert served.headers["content-security-policy"] == "default-src 'none'; sandbox"
     kept = client.get(url, headers={**hub["eve"], "If-None-Match": f'"{sha(PNG)}"'})
     assert kept.status_code == 304 and kept.content == b""
-    # an image of the project that no version of this document shows is not served through it
     other = client.get(f"{GUIDE}/images/{sha(GIF)}", headers=hub["eve"])
     assert other.status_code == 404 and "no version of document guide shows" in other.json()["message"]
-    # the document is internal: a reader up to public sees neither it nor its images
     for path in (GUIDE, url, f"{GUIDE}/versions"):
         hidden = client.get(path, headers=hub["outsider"])
         assert hidden.status_code == 404 and "no document guide" in hidden.json()["message"], path
@@ -260,11 +236,8 @@ def test_an_admin_gives_a_new_document_its_label_and_a_writer_cannot_make_one_th
     assert (edited["version"], edited["document"]["label"]["level"]) == (2, "public")
     relabel = save(client, hub["owner"], f"{BASE}/documents/open", body="x", label={"level": "internal"})
     assert relabel.status_code == 422 and "label was given when it was created" in relabel.json()["message"]
-    blind = save(client, hub["chi"], f"{BASE}/documents/internal-note")  # the project's label is above her grant
+    blind = save(client, hub["chi"], f"{BASE}/documents/internal-note")
     assert blind.status_code == 422 and "your grant does not read" in blind.json()["message"], blind.text
-
-
-# The tool
 
 
 def test_docs_read_lists_the_documents_and_reads_a_version_as_markdown(client, hub):
@@ -283,8 +256,6 @@ def test_docs_read_lists_the_documents_and_reads_a_version_as_markdown(client, h
     assert hidden["isError"] and "no document guide" in hidden["content"][0]["text"]
 
 
-# HTML pages
-
 PAGE = "<!doctype html><title>Board page</title><h1>Board</h1><script>document.body.append('ran')</script>\n"
 
 
@@ -298,14 +269,14 @@ def test_an_html_version_is_a_page_the_hub_serves_in_a_sandbox_to_the_documents_
     assert page.status_code == 200 and page.text == PAGE
     policy = page.headers["content-security-policy"]
     assert page.headers["content-type"] == "text/html; charset=utf-8"
-    assert policy == outputs.INTERACTIVE_POLICY  # its hub sink is cleared at internal, under customer: the CDNs
+    assert policy == outputs.INTERACTIVE_POLICY
     assert "sandbox allow-scripts" in policy and "allow-same-origin" not in policy and "connect-src 'none'" in policy
     assert page.headers["x-content-type-options"] == "nosniff"
     assert (page.headers["cache-control"], page.headers["referrer-policy"]) == ("private, no-cache", "no-referrer")
     assert client.get(doc["shown"]["page_url"], headers=hub["outsider"]).status_code == 404
 
     assert saved(client, hub["alice"], body=PAGE, format="html", title="Board page")["changed"] is False
-    markdown = saved(client, hub["alice"], body=PAGE, title="Board page")  # the same text as Markdown is a new version
+    markdown = saved(client, hub["alice"], body=PAGE, title="Board page")
     assert (markdown["changed"], markdown["version"], markdown["document"]["format"]) == (True, 2, "markdown")
     latest = shown(client, hub["eve"])["shown"]
     assert latest["format"] == "markdown" and latest["page_url"] is None
@@ -320,7 +291,7 @@ def test_an_html_version_shows_no_image_of_the_project_and_the_formats_are_two(c
     uploaded(client, hub["alice"], PNG)
     refused = save(client, hub["alice"], body=PAGE, format="html", images=board())
     assert refused.status_code == 422 and "shows no image of project" in refused.json()["message"], refused.text
-    assert client.get(GUIDE, headers=hub["eve"]).status_code == 404  # nothing was saved
+    assert client.get(GUIDE, headers=hub["eve"]).status_code == 404
     assert save(client, hub["alice"], body=PAGE, format="pdf").status_code == 422
 
 

@@ -1,8 +1,3 @@
-"""The versioned write and the tool table of the hub server's base (``evo_agents.hub.server.base.versions``,
-``evo_agents.hub.server.base.tools``): a write made on the version now writes the next one, one made on another is
-refused with what the store says of it, values equal to the record's write nothing; the table gives the manifest's
-``mcp_tools`` in order, each pointing at its handler."""
-
 from __future__ import annotations
 
 import asyncio

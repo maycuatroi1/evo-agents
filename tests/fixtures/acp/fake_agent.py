@@ -1,26 +1,6 @@
 #!/usr/bin/env python3
 """A fake agent of the Agent Client Protocol (protocol version 1) for the worker's tests: JSON-RPC 2.0 on stdin and
-stdout, one message a line, standard library only.
-
-It answers ``initialize``, ``session/new``, ``session/load`` (when FAKE_ACP_LOAD is 1, replaying a user message and an
-agent message of the session's history first), ``session/set_config_option`` (a config option of category model
-whose values are FAKE_ACP_MODELS, separated by commas) and ``session/prompt``, whose turn plays the next entry of the
-scenario in FAKE_ACP_SCENARIO (a JSON file: {"turns": [[action, ...], ...]}, the last one again once they run out).
-Each action is one of:
-
-- ``{"update": {...}}``: a session/update notification with that update;
-- ``{"write": {"path": "text"}}``: write the files, relative to the session's cwd;
-- ``{"permission": "edit"}``: ask session/request_permission for a tool call of that kind, then say in an agent message
-  chunk which option it got ("permission: allow-once") or that it was cancelled;
-- ``{"env": "NAME"}``: say in an agent message chunk whether NAME is set ("env NAME: set" or "env NAME: unset");
-- ``{"stderr": "text"}``: write a line on stderr;
-- ``{"wait_cancel": true}``: wait for session/cancel, then end the turn ``cancelled``;
-- ``{"wait_file": "/path"}``: wait until that file exists;
-- ``{"exit": 3}``: exit at once with that status, answering nothing;
-- ``{"stop": "max_tokens"}``: end the turn with that stop reason (``end_turn`` when the turn names none).
-
-Every message it reads and writes goes to FAKE_ACP_LOG as a JSON line {"dir": "in" | "out", "message": ...}, when set.
-"""
+stdout, one message a line, standard library only."""
 
 import json
 import os
@@ -94,7 +74,6 @@ class Agent:
         self.asked = 1000
 
     def wait_for(self, number):
-        """Read until the answer to request ``number``; a cancel on the way is remembered."""
         cancelled = False
         while True:
             message = read()
