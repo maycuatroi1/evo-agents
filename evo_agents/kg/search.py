@@ -1,66 +1,4 @@
-"""What the graph's full-text index holds for a node, and how ``SnapshotView.search`` reads a query against it.
-
-SQLite's ``unicode61`` tokenizer (``remove_diacritics 2``) cuts text at anything that is not a letter or a digit, so
-snake_case names and paths already come apart into words, and it folds accents: "kiểm toán" matches "kiem toan". Two
-things it does not do are done here, the same way on the indexed text and on the query:
-
-- a camelCase or PascalCase word is also indexed as its parts ("HubSession" holds "hubsession", "hub" and
-  "session"; "HTTPServer" holds "http" and "server"), so a query names it either way;
-- ``đ`` reads as ``d``: unicode61 keeps it as a letter of its own, so "đồ thị" would not match "do thi".
-
-A node's text is its name, its path, and a body: the text of a section or a document, the description of a plan, a
-step or a seam (not their verify commands nor their evidence), the docstring of a symbol or a module or the comment
-above a definition (``kg.build.search_texts``). A body longer than ``MAX_TEXT_CHARS`` is cut there, and the build
-counts the cut texts in its coverage (``search.cut``), so nothing is lost without a trace. URIs are not indexed: every
-one of them shares its host and repo words.
-
-A section, or the text of a file read whole, longer than PASSAGE_FROM characters is also indexed as passages of about
-PASSAGE_CHARS (``kg.text.split_passages``: cut between paragraphs and code blocks), each a row of its own under the
-node's id, named like the node, with the document's name and the headings above it before its text (contextual BM25
-without a model): a question about one paragraph of a long page finds it without the rest of the page weighing on its
-score. Its score is weighed by PASSAGE_WEIGHT, and a node scores its best row. A passage is no node: a hit on it is a
-hit on its node, and ``SnapshotView.matched`` gives the lines of the passage that matched best, which ``kg_search``
-prints. The row is keyed ``passage_key`` in ``node_fts_rows``; a reader of before, which knows no passage, reads its hit
-as one on the node.
-
-A query is read three ways, each read while the ones before found fewer nodes than asked: every word as a whole word
-(AND), every word as a prefix (AND), then any word (OR). A node scores BM25 times a light prior by kind (PRIOR) times
-the weight of the way (STAGE_WEIGHTS), at its best way, and the nodes of all ways are ranked together: a node holding
-every word comes first at a like score, not whatever its score, since a long page or reply that holds every word once
-is often not what a question asks about. Words that only ask
-(``where``, ``does``, ``the``, ``của``...) are left out of a query that has other words. The any-word query also
-leaves out a word the index cannot tell from one of them once it folds accents: "án" of "Phương án" would match every
-English "an". The score is then weighed by what the node is (``weight``): up when a word of the query names it
-(``named_words``), down when it is background, a test, a migration, a fixture, generated JSON or the history of closed
-work, that the query does not ask for (``background``, ``asked``). ``kg_search`` then follows each step, section or document it found to what it mentions
-(``with_mentions``).
-
-The text of code and markup files is not in ``node_fts``: a symbol is found by its name and docstring, and a file's
-code would bury the documents and steps a question in prose asks about. It sits in an index of its own, ``code_fts``,
-whose tokenizer keeps ``_``, ``-`` and ``$`` inside a word, so ``MOBILE_AI_CHAT_V2_ENABLED``, ``app-course-card`` and
-``$route`` are one word each. ``kg_search`` looks up there the words of a query that reads like a search of code
-(``code_words``: every word of a query of at most CODE_WORDS words, else only the words written like identifiers),
-and puts the files that hold the most of them after its first CODE_LEAD results, each with the first CODE_LINES lines
-that hold them: where a name is used, which grep would have found and the graph's resolved edges often do not (a
-setting read through ``settings.X``, a selector in a template, a class in a stylesheet). A word more than CODE_POOL
-files hold is left out: a brand or a framework every file of a kind names points at none of them. On 412 searches
-agents ran with grep in the sessions of a harness of 16 repos, the file the agent opened next was in the first five
-24.5% of the time, 32.5% with the searched repo given, against 19.9% before (grep 30.3%), at 1,053 tokens of result
-per file found against grep's 8,418; that harness's 511 plan-step questions stayed at 71.0% (75.2% with the repo),
-and the 600 tune questions of evo-agents went from 27.7% to 27.8%.
-
-A word of a query can also sit inside a word of a name or a path: "api" in ``northwind-api.md`` is a word of its
-own, but "ops" in ``lumenops-dashboard.md`` is not, and no way above reads it there. ``node_tri`` holds the name and
-the path of each node's own row of ``node_fts`` (no passage, no row with an audience) cut in trigrams, and the nodes
-whose name or path holds every word of at least TRIGRAM_MIN letters of the query as a substring (``trigram_query``)
-are ranked by BM25 times the prior and ``weight``, then fused with the ranking by words by reciprocal rank fusion at
-TRIGRAM_WEIGHT. Background the query does not ask for is left out of that ranking: an image whose path holds every
-word would come first in it, and a fused rank does not keep the weight that holds it back among words. On the
-evo-agents questions hit@5 went from 0.7317 to 0.7350 on tune (600) and from 0.6783 to 0.6826 on holdout (230), MRR
-from 0.4603 to 0.4612 and from 0.4403 to 0.4419; the bodies indexed too, or any word of the query (OR), lowered hit@5
-on tune. A graph built before ``node_tri`` came, or by an SQLite without the trigram tokenizer, searches by words
-alone.
-"""
+"""What the graph's full-text index holds for a node, and how ``SnapshotView.search`` reads a query against it."""
 
 from __future__ import annotations
 
@@ -72,15 +10,9 @@ from pathlib import PurePosixPath
 
 from evo_agents.kg.visibility import Visibility
 
-MAX_TEXT_CHARS = 100_000  # a node's body past this is cut and counted in the build's coverage
-# Words of a query read; the rest are dropped. A question often names its subject late ("does the weekly review
-# suggest, as the newsletter does, that the northwind founder ..."): cut at 12, 300 news questions of some 30 words
-# lost a fifth of their recall@10 against reading every word.
+MAX_TEXT_CHARS = 100_000
 MAX_TERMS = 64
-WEIGHTS = (0.0, 0.0, 6.0, 2.0, 1.0)  # bm25 weights of node_fts's columns: node_id, kind, name, path, body
-# A light prior on the BM25 score by kind: at the same text score, a node that is code or a document comes before one
-# that describes work on it (a plan, a step, a commit, a pull request) or only groups it (a directory). The best
-# RERANK_POOL matches by BM25 alone are scored again with it.
+WEIGHTS = (0.0, 0.0, 6.0, 2.0, 1.0)
 PRIOR = {
     "Plan": 0.5,
     "PlanStep": 0.5,
@@ -89,43 +21,28 @@ PRIOR = {
     "Directory": 0.5,
     "Section": 0.7,
     "Requirement": 0.7,
-    "Chat": 0.5,  # a group chat of the hub, named by its title
-    # A message is often the only record of what was decided there, and only a reader in its chat finds it: at half,
-    # any symbol or section sharing a word or two with a question about it came first.
+    "Chat": 0.5,
     "ChatMessage": 1.0,
-    "ChatThread": 0.9,  # named by its chat's title, which every thread of the chat shares: after a message as good
+    "ChatThread": 0.9,
 }
 RERANK_POOL = 300
-PASSAGE_FROM = 4_000  # a body longer than this is also indexed as passages
-PASSAGE_CHARS = 1_500  # the most characters of a passage, but for a single line longer than that
-# A passage's score is weighed down against its node's own row: at a like BM25, a short passage beats a long page
-# that holds the words as often, which on the tune part pushed answers out of the first five at 0.9 and not at 0.75.
+PASSAGE_FROM = 4_000
+PASSAGE_CHARS = 1_500
 PASSAGE_WEIGHT = 0.75
-PASSAGE_MARK = "\x1f"  # between a node's id and its passage's lines in the key of the passage's row
-STAGE_WEIGHTS = (2.0, 1.5, 1.0)  # a match of all words whole, of all words as prefixes, of any word
-# The weight of the words agents asked before they read a node (``evo_agents.kg.asked``, the ``node_asked`` index of a
-# hub build): how well they match the query (``asked.match``, 0 to 1), times this and the best text score, is added to
-# the node's text score, and a node only those words find enters at that score. 0 reads the index for the prior alone.
-# On the harness's tune split (600 questions, the 21 labels of this machine's sessions, every eval question left out)
-# 0, 0.5, 1 and 2 ranked alike (R@5 0.148, MRR 0.159): too few labels to choose, so 1, an asked match worth at most
-# the best text match; tune it again once the hub holds labels enough.
+PASSAGE_MARK = "\x1f"
+STAGE_WEIGHTS = (2.0, 1.5, 1.0)
 ASKED_WEIGHT = 1.0
-# A document is named by its path, which seldom says what it holds: kg_search shows the passage of its body where the
-# query's words gather, about SNIPPET_TOKENS words, so the reader can tell whether to open it. A section is named by
-# its heading; its passage too cost a third more tokens a call on the harness's question set and found nothing more.
 SNIPPET_KINDS = frozenset({"Document"})
 SNIPPET_TOKENS = 16
-CODE_WORDS = 4  # a query of at most this many words is read as a search of code: each of its words is looked up there
-CODE_TERMS = 6  # words of a query looked up in code, at most
-CODE_POOL = 50  # files read from code_fts per word; a word more files hold is too common to look up
-CODE_LEAD = 2  # results of the ranking kept before the files whose code holds the query's words
-CODE_LINES = 3  # lines a code hit shows
+CODE_WORDS = 4
+CODE_TERMS = 6
+CODE_POOL = 50
+CODE_LEAD = 2
+CODE_LINES = 3
 _CODE_WORD = re.compile(r"[\w$.-]+")
-# Written like an identifier: a _, - or $ between characters, or a camelCase hump. A word in capitals alone (SCORM,
-# YAML) is more often an acronym every file of a kind names: on plan-step questions it pushed the answers out.
 _IDENTIFIER = re.compile(r".[_$-].|[a-z][A-Z]")
-TRIGRAM_MIN = 3  # letters a word needs to be looked up as a substring: the trigram tokenizer matches no shorter one
-TRIGRAM_WEIGHT = 0.5  # the weight of the ranking by substrings in the fusion with the one by words
+TRIGRAM_MIN = 3
+TRIGRAM_WEIGHT = 0.5
 
 _FOLD = str.maketrans({"đ": "d", "Đ": "D"})
 _WORD = re.compile(r"[^\W_]+")
@@ -141,7 +58,7 @@ STOP_WORDS = frozenset(f"{_STOP_EN} {_STOP_VI}".translate(_FOLD).split())
 
 
 def fold(text: str) -> str:
-    return text.replace("đ", "d").replace("Đ", "D")  # _FOLD: a translate reads a text of another script char by char
+    return text.replace("đ", "d").replace("Đ", "D")
 
 
 def bare(word: str) -> str:
@@ -149,8 +66,6 @@ def bare(word: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
-# The stop words as the index holds them, accents folded: a query word that reads as one there ("án" is "an",
-# "cua" is "của") matches every one of them, so the any-word query leaves it out; the all-words ones keep it.
 BARE_STOP_WORDS = frozenset(bare(word) for word in STOP_WORDS)
 
 
@@ -200,9 +115,6 @@ def query_words(query: str) -> list[str]:
     return (meaning or words)[:MAX_TERMS]
 
 
-# Plain BM25 (``SnapshotView.plain_search``, ``kg bench run --search plain``): the baseline the public benches print, to
-# set the ranking against. Every word of the query, ORed, over the repo's content at its commit, the columns name, path
-# and body weighed alike, with no prior, boost or cut.
 PLAIN_KINDS = ("File", "Symbol", "Document", "Section")
 PLAIN_WEIGHTS = (0.0, 0.0, 1.0, 1.0, 1.0)
 PLAIN_TERMS = 512
@@ -226,7 +138,7 @@ def lines_holding(text: str, words: list[str], most: int = CODE_LINES) -> list[i
     wanted = [w for w in (bare(w) for w in words) if w]
     if not wanted:
         return []
-    if any(c in w for w in wanted for c in _BREAKS):  # a word across lines: no line holds it, as a line reads it
+    if any(c in w for w in wanted for c in _BREAKS):
         return _lines_holding_by_line(text, wanted, most)
     return _first_lines(text, text.lower() if text.isascii() else _bare_text(text), wanted, most)
 
@@ -251,7 +163,7 @@ def _bare_text(text: str) -> str:
 
 _RARE_BREAKS = "\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"  # where ``str.splitlines`` cuts, besides \n, \r and \r\n
 _BREAKS = "\n\r" + _RARE_BREAKS
-_WORD_CHAR = re.compile(r"[\w$-]")  # what may not touch a word on either side (``code_fts`` cuts at no other)
+_WORD_CHAR = re.compile(r"[\w$-]")
 
 
 def _first_lines(text: str, read: str, wanted: list[str], most: int) -> list[int]:
@@ -264,13 +176,13 @@ def _first_lines(text: str, read: str, wanted: list[str], most: int) -> list[int
             end = at + len(word)
             if (at == 0 or not _WORD_CHAR.match(read, at - 1)) and not _WORD_CHAR.match(read, end):
                 places.append(at)
-                line_start = max((read.rfind(c, 0, at) for c in breaks), default=-1)  # told apart, not counted
+                line_start = max((read.rfind(c, 0, at) for c in breaks), default=-1)
                 if line_start != last:
                     lines, last = lines + 1, line_start
             at = read.find(word, at + 1)
     found: list[int] = []
     number, at = 1, 0
-    for end in sorted(places):  # a word's first character: no \r\n is cut at either end
+    for end in sorted(places):
         number += read.count("\n", at, end) + read.count("\r", at, end) - read.count("\r\n", at, end)
         number += sum(read.count(c, at, end) for c in rare)
         at = end
@@ -329,20 +241,9 @@ def phrases(fts_query: str) -> list[str]:
     return list(dict.fromkeys(_PHRASE.findall(fts_query)))
 
 
-# A node named by one word of the query as the query writes it (``snapshot.py``, ``SnapshotView.search``,
-# ``HUB_DEGREE``) is what the question is about far more often than a node that only holds the words: its score is
-# weighed up by NAMED_WEIGHT, and the search looks each such word up by name too, so a symbol found by name and by no
-# text query still ranks. Only a word that reads as a name counts: one with ``_ . / :``, a digit, or camelCase, or a
-# word in upper case; a plain word ("hub", "plan") names a directory or a heading of every other page.
 NAMED_WEIGHT = 1.5
-NAMED_LOOKUPS = 8  # the words of a query looked up by name, at most
+NAMED_LOOKUPS = 8
 _EDGE_PUNCT = "\"'`()[]{}<>,;!?*"
-# What a question seldom asks about but a search for its words finds all the same, weighed down by BACKGROUND_WEIGHT
-# unless the query names it (BACKGROUND_WORDS): a test, a migration, a fixture, a JSON file a tool writes (a golden
-# file, a bundle budget, a catalog, a baseline), and history: a closed plan (all its steps done) with its steps and its
-# file under plans/completed/, the report a plan leaves when it closes (reports/), and docs/history.md. It is still
-# returned, after what the question is about. Each kind is lifted only by words that ask for it: "đóng plan" (close
-# the plan) asks for no closed plan, and a step's title says so whenever its step is the last.
 BACKGROUND_WEIGHT = 0.6
 BACKGROUND_WORDS = {
     "test": frozenset({"test", "tests", "pytest", "spec", "specs", "e2e", "testing", "kiểm thử"}),
@@ -370,10 +271,6 @@ BACKGROUND_WORDS = {
         }
     ),
 }
-# A file known by its path alone (an image, a diagram, a video: ``asset_item``) has no text but its path, so a slug
-# match in the path scores high and BACKGROUND_WEIGHT does not move it; it never answers a question about code or a
-# plan, so it weighs ASSET_WEIGHT unless the query asks for an image. Its words are whole phrases where a single
-# Vietnamese word is ambiguous: "hình" also reads "mô hình" (model), "ảnh" also "ảnh hưởng" (effect).
 ASSET_WEIGHT = 0.25
 _TEST_PATH = re.compile(r"(?:^|/)(?:tests?|__tests__|e2e)/|(?:^|/)test_[^/]*$|_test\.[a-z]+$|\.(?:test|spec)\.[a-z]+$")
 _MIGRATION_PATH = re.compile(r"(?:^|/)(?:migrations|alembic/versions)/")
@@ -455,12 +352,7 @@ def weight(node_id: str, kind: str, name: str, path: str, named: list[str], want
     return w
 
 
-# A commit or a pull request records work on the tree, not the tree a question asks about: the walk reaches one from
-# every entity and file it names, and its id alone, a whole sha, costs some 20 tokens. On the hub's 240 tune questions
-# of evo-agents they took 254 of the 2,400 places and answered none; listed after every other hit unless the query asks
-# of them, tokens per answer file went from 382 to 361 in a replay of those answers, hit@5 from 0.800 to 0.808.
 HISTORY_KINDS = frozenset({"Commit", "PullRequest"})
-# A query asks of history when it names a commit, a pull request or a merge, or holds a word like a sha.
 _ASKS_HISTORY = re.compile(
     r"\b(?:commits?|pr|prs|pull|merged?|merges|sha|(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40})\b", re.IGNORECASE
 )
@@ -476,9 +368,9 @@ def history_last(hits: list[dict], query: str) -> list[dict]:
     return [n for n in hits if n["kind"] not in HISTORY_KINDS] + [n for n in hits if n["kind"] in HISTORY_KINDS]
 
 
-MENTIONING = ("PlanStep", "Section", "Document")  # text nodes whose mentions name code and documents
-MENTIONED = ("File", "Symbol", "Document", "Section")  # what a reader opens next
-MENTIONS_PER_HIT = 4  # a step named by its title fills the first five with it and four files it names
+MENTIONING = ("PlanStep", "Section", "Document")
+MENTIONED = ("File", "Symbol", "Document", "Section")
+MENTIONS_PER_HIT = 4
 
 
 def with_mentions(
@@ -522,11 +414,11 @@ def _mentioned(store, hit: dict, listed: set[str], visibility, kinds) -> list[tu
     return found
 
 
-ENTITY_DOCS = 3  # source documents one matched entity brings, at most
-ENTITY_SPREAD = 20  # an entity more nodes mention than this brings only the sources the search ranked itself
-ENTITY_CODE = 3  # code nodes one matched entity brings after its documents, at most, under entity_code
-ENTITY_CODE_RELS = ("implemented_by", "refers_to")  # an entity to its code (kg.entities.map, kg.entities.links)
-ENTITY_RANKED_ONLY = ("Commit", "PullRequest")  # kinds an entity brings as a source only when the search ranked them
+ENTITY_DOCS = 3
+ENTITY_SPREAD = 20
+ENTITY_CODE = 3
+ENTITY_CODE_RELS = ("implemented_by", "refers_to")
+ENTITY_RANKED_ONLY = ("Commit", "PullRequest")
 
 
 def through_entities(
@@ -582,7 +474,7 @@ def _sources(store, entity: dict, rank: dict[str, int], visibility, query: str |
         ranked += sorted((i for i in conf if i not in rank), key=lambda i: (-conf[i], i))
     nodes = store.nodes(ranked)
     held = None
-    if query is not None:  # entity_words: an unranked node is a source only when it holds a word of the query
+    if query is not None:
         held = store.matched([i for i in ranked if i not in rank], query)
     return [
         nodes[i]

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 
-MAX_SLUG = 200  # characters of a heading slug; a longer one keeps its start and a hash of the whole (``bounded``)
+MAX_SLUG = 200
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 _FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 
@@ -32,7 +32,7 @@ def split_markdown(text: str) -> list[dict]:
     lines = text.splitlines(keepends=True)
     sections: list[dict] = []
     current = {"anchor": "_preamble", "title": "", "level": 0, "start": 1, "lines": []}
-    stack: list[tuple[int, str]] = []  # (level, anchor)
+    stack: list[tuple[int, str]] = []
     used: dict[str, int] = {}
     fence: str | None = None
 

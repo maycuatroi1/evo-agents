@@ -1,28 +1,5 @@
-"""What agents asked before they read a node: the words of the kg_search queries whose results led to it, learned from
-the hub's labels (``evo_agents.hub.kg.store.labels``) and written into the graph as the ``node_asked`` index
-(``graph_rows.with_asked``), which the search (``evo_agents.kg.snapshot.text``) reads as one more column of the text a
-node matches.
-
-A label is one kg_search and what the agent did next: the files of its results it read or edited (clicks, each with
-the rank it had), and the files it opened after a grep that followed the search, which no result named (the search
-missed them). Each such file is a node the query's words lead to, weighed:
-
-- a click by the inverse of the propensity of its rank (``propensities``), the chance an agent looks that far down:
-  a click at rank 1 says little about the node beyond its rank, one at rank 5 more. The propensity is the cascade
-  model's, read from the labels themselves: the share of the searches showing rank k whose first click was not above
-  k (an agent reads down until it clicks); with exploration labels enough (``explore``: a never-clicked candidate put
-  at rank 4 or 5 at random), the ratio of rank 5 to rank 4 is that of the clicks on those candidates, which the cascade
-  estimate cannot tell from relevance. Floored at PROPENSITY_FLOOR, so one click weighs at most 1 / PROPENSITY_FLOOR;
-- a file opened after a grep by GREP_WEIGHT, more than any click: the search missed what the agent needed;
-- each by its age, halved every HALF_LIFE_DAYS days.
-
-A node keeps its MAX_WORDS heaviest words, each repeated by its weight up to MAX_REPEAT (``match`` reads the repeats as
-term frequency), and a prior the search multiplies its score by, 1 to PRIOR_MAX by the node's whole weight, which
-decays the same way. A row holds the labels of one sensitivity label (level, location, audience) only, and carries it:
-a search reads only the rows its clearance and audience allow, so the words of a search reach only a sink its label
-allows. A label whose query repeats a holdout question of the project's eval set (``holdout``) is left out, so the
-eval does not learn its own answers.
-"""
+"""The node_asked index: the words of past kg_search queries that led agents to a node, learned from the hub's labels
+and weighed by rank propensity and age."""
 
 from __future__ import annotations
 
@@ -37,17 +14,17 @@ from evo_agents.kg import refs
 from evo_agents.kg import search as text_search
 
 HALF_LIFE_DAYS = 30.0
-PROPENSITY_FLOOR = 0.2  # a click weighs at most 1 / PROPENSITY_FLOOR = 5
-GREP_WEIGHT = 6.0  # a file opened after a grep that followed the search: more than any click
-MAX_WORDS = 24  # the words a node keeps, heaviest first
-MAX_REPEAT = 8  # the most times a word is written in a node's row
-PRIOR_MAX = 1.2  # the most a node's score is multiplied by for being clicked
-PRIOR_SCALE = 3.0  # the weight at which the prior has gone 63% of the way to PRIOR_MAX
-MIN_PROPENSITY_LABELS = 30  # labels with results the cascade estimate needs; below, 1 / rank
-MIN_EXPLORED = 50  # explored results at each of ranks 4 and 5 the exploration ratio needs
+PROPENSITY_FLOOR = 0.2
+GREP_WEIGHT = 6.0
+MAX_WORDS = 24
+MAX_REPEAT = 8
+PRIOR_MAX = 1.2
+PRIOR_SCALE = 3.0
+MIN_PROPENSITY_LABELS = 30
+MIN_EXPLORED = 50
 EXPLORE_RANKS = (4, 5)
 MAX_RANK = 25
-HOLDOUT_OVERLAP = 0.8  # a query holding this share of a holdout question's words repeats it
+HOLDOUT_OVERLAP = 0.8
 
 
 def terms(text: str) -> list[str]:
@@ -117,7 +94,7 @@ def _first_click(label: Label) -> int | None:
 
 def _explored(label: Label) -> tuple[int, str] | None:
     for result in label.results:
-        rank = _rank({"rank": result.get("explored")})  # the rank printed, which mentions can make the label's differ
+        rank = _rank({"rank": result.get("explored")})
         if rank in EXPLORE_RANKS and isinstance(result.get("p"), (int, float)) and isinstance(result.get("id"), str):
             return rank, result["id"]
     return None

@@ -1,20 +1,17 @@
-"""Budgets in tokens, estimated as UTF-8 bytes divided by BYTES_PER_TOKEN (``Budget``): the text of kg_context, the
-hub's handoff of a plan step (``evo_agents.hub.handoff``), its facets (``evo_agents.hub.sessions.facets.core``) and the answers the
-evaluation compares (``evo_agents.kg.eval.core``). kg_context's whole text, nodes and edges, stays within
-``budget_tokens``; ``Room`` counts the bytes of the lines it takes and what it reached that did not fit.
-"""
+"""Token budgets, estimated as UTF-8 bytes divided by BYTES_PER_TOKEN, for kg_context and the hub's handoffs and
+facets."""
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
 
-BYTES_PER_TOKEN = 3  # three bytes a token: about a token of English, under one of Vietnamese
+BYTES_PER_TOKEN = 3
 
-CONTEXT_QUERY_SHOWN = 100  # characters of the query kg_context's first line repeats
-CONTEXT_NOTE_BYTES = 200  # kept for the line that says what kg_context left out
-CONTEXT_LABEL_BYTES = 120  # kept for the line that prints the label most nodes share
-CONTEXT_MIN_LINE = 40  # below this much room no edge line fits: kg_context stops reading
+CONTEXT_QUERY_SHOWN = 100
+CONTEXT_NOTE_BYTES = 200
+CONTEXT_LABEL_BYTES = 120
+CONTEXT_MIN_LINE = 40
 
 
 @dataclass(frozen=True)

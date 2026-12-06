@@ -1,32 +1,5 @@
-"""Clusters of a build: the graph's communities in two levels, named by their words (the optional extra ``clusters``).
-
-A build with ``graspologic-native`` installed (``pip install 'evo-ak[clusters]'``) groups its nodes into clusters and
-keeps them with the graph (``graph_model.cluster_tables``: ``clusters``, ``cluster_members``, ``cluster_links``).
-Without it the build is the same graph with no clusters, and its coverage says why (``coverage["clusters"]``).
-
-The projection clusters work on:
-
-- a Symbol counts as the File that defines it, a Section as its Document;
-- Source, Repo, Directory and Commit nodes, and the structural relations (STRUCTURAL), are left out;
-- so are the noise of a corpus: image files, and plan steps whose name recurs across plans ("Merge and release");
-- only nodes every reader of the project may read take part (``shared``): no audience, and a level and location
-  within the clearance of the project's hub sink (or, without one, the lowest clearance its sinks have). A node of a
-  narrower audience is neither a member nor a word of a label, so a cluster's name never shows what a reader may
-  not read;
-- the weight of a pair is how many edges join it; each weight is divided by the square root of the product of the two
-  degrees, and the most connected nodes (HUB_SHARE of them) are left out of the clustering and joined afterwards to
-  the cluster their edges reach most, so a few documents every plan names do not glue unrelated clusters together.
-
-Two levels come from ``hierarchical_leiden``: level 1, the clusters of the whole graph; level 2, the parts of a level-1
-cluster larger than MAX_CLUSTER_SIZE. A cluster's label is its first LABEL_WORDS words by c-TF-IDF over the names and
-paths of its members, against the other clusters of its level.
-
-Stable across builds: the seed is fixed, the clustering starts from the clusters of the previous build (``warm``), and
-a new cluster takes the id of the previous cluster of its level it matches with a Jaccard index of at least JACCARD
-(each id once, the best matches first). Any other cluster's id is a digest of its members. The same graph, the same
-previous clusters and the same parameters give the same clusters, so ``inputs`` (the algorithm's version, its
-parameters and the engine's version) is an input of the build (``evo_agents.kg.build.build_inputs``).
-"""
+"""Clusters of a build: the graph's communities in two levels, named by their words (the optional extra
+``clusters``)."""
 
 from __future__ import annotations
 
@@ -50,7 +23,7 @@ MAX_CLUSTER_SIZE = 150
 RANDOMNESS = 0.001
 ITERATIONS = 1
 USE_MODULARITY = True
-HUB_SHARE = 0.005  # the share of the most connected projected nodes left out of the clustering
+HUB_SHARE = 0.005
 LABEL_WORDS = 5
 JACCARD = 0.5
 PARAMS = {
@@ -330,7 +303,7 @@ def _name(groups: list[set[str]], previous: dict[str, set[str]], level: int) -> 
         if key not in out:
             seed = "\x1f".join([str(level), *sorted(group)])
             cid = "c:" + sha256(seed)[7:19]
-            while cid in used:  # a previous id the digest happens to repeat
+            while cid in used:
                 seed += "\x1f"
                 cid = "c:" + sha256(seed)[7:19]
             out[key] = cid

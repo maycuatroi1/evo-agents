@@ -1,21 +1,4 @@
-"""An immutable in-RAM snapshot of one build of a project's knowledge graph: what the hub serves a build from, read
-from the rows it keeps.
-
-A snapshot holds every live node and edge of the build, whatever its label, and answers a reader through a view
-(``Snapshot.view``) that filters by the reader's audience and ceiling at read time: a node or edge whose audience is
-not within the reader's is never read, and ``edges_of`` keeps only the edges at most the view's ceiling (level,
-location). The view gives the reads the graph's callers use (``nodes``, ``node``, ``edges_of``, ``edges_into``,
-``count_into``, ``walk_links``), so ``search.with_mentions``, ``search.through_entities`` and the walk of
-``evo_agents.kg.rank.ppr`` run on it.
-
-Nodes are numbered in the order of their ids. Edges are numbered in the order (rel, src, dst, edge id) and partitioned
-by (relation, status); each partition holds two CSR indexes over the node numbers, one by source and one by
-target (``Partition``), so the edges of a node with given relations and statuses are a slice of an array, in the order
-``edges_of`` reads them. Each array is an ``array('I')`` of the standard library: no numpy.
-
-``from_graph`` builds a snapshot from an assembled ``Graph`` with the content hash of the build of it
-(``evo_agents.kg.content``); ``from_stored`` reads one from the rows of a build (``StoreRows``: ``graph_rows`` or the
-hub's tables). The text index (``evo_agents.kg.snapshot.text``) is built with it."""
+"""An immutable in-RAM snapshot of one build of a project's knowledge graph, read through per-reader views."""
 
 from __future__ import annotations
 
@@ -111,7 +94,7 @@ class Shared:
         return self._texts.setdefault(value, value) if type(value) is str else value
 
     def label(self, label):
-        if len(label) == 4:  # a label as rows hold it, its parts and their types one flat key
+        if len(label) == 4:
             a, b, c, d = label
             return self._labels.setdefault((a, b, c, d, type(a), type(b), type(c), type(d)), label)
         return self._labels.setdefault((label, tuple(map(type, label))), label)
@@ -236,35 +219,33 @@ class Snapshot:
     src: array
     dst: array
     partitions: MappingProxyType
-    names: MappingProxyType  # a node's name, id or alias: the ids of the nodes it names, ascending
+    names: MappingProxyType
     text: snapshot_text.TextIndex
     vectors: snapshot_text.Vectors | None = None
     build: int = 0
-    top_label: tuple[int, int] = (0, 0)  # the highest level and location of its labels
-    top_audience: frozenset[str] = frozenset()  # the join of its audiences
-    # what the reads of provenance and status give (``StoreRows``); empty for a snapshot of an assembled graph
-    units: MappingProxyType = _empty()  # unit id: its row (UNIT_KEYS, then label_aud, label_lvl, label_loc)
-    where: MappingProxyType = _empty()  # element id: its (unit, span) rows
-    derivations: MappingProxyType = _empty()  # element id: its (units, needs) rows
-    bodies: MappingProxyType = _empty()  # node id: the body of its own full-text row and that row's aud
-    summary: MappingProxyType = _empty()  # ``SnapshotView.summary`` of the build
-    aliases: MappingProxyType = _empty()  # an alias: the node that holds it (``node_alias``)
-    asked: tuple[tuple, ...] = ()  # the rows of the build's asked index (``StoreRows.asked``)
-    asked_weight: float | None = None  # the weight of an asked match the build recorded
-    found: Clusters | None = None  # the build's clusters
-    review: tuple[dict, ...] = ()  # the build's review items
-    node_counts: tuple[tuple, ...] = ()  # (kind, policy, count) for kind_counts and seen
-    edge_counts: tuple[tuple, ...] = ()  # (policy, count) for seen
-    shape: tuple[tuple, ...] = ()  # (src_kind, rel, dst_kind, e_label, s_label, d_label, count) for shape_counts
-    unit_counts: tuple[tuple, ...] = ()  # (audience, count) for seen
-    item_counts: tuple[tuple, ...] = ()  # (source, audience, count) of single-audience items for seen
-    mixed_items: tuple[tuple, ...] = ()  # (source, audiences) of multi-audience items for seen
-    audience_sources: frozenset[str] = frozenset()  # sources with at least one unit carrying an audience
-    # the arrays of the walk (``snapshot_walk``), made with it and carried through a delta; None without numpy
+    top_label: tuple[int, int] = (0, 0)
+    top_audience: frozenset[str] = frozenset()
+    units: MappingProxyType = _empty()
+    where: MappingProxyType = _empty()
+    derivations: MappingProxyType = _empty()
+    bodies: MappingProxyType = _empty()
+    summary: MappingProxyType = _empty()
+    aliases: MappingProxyType = _empty()
+    asked: tuple[tuple, ...] = ()
+    asked_weight: float | None = None
+    found: Clusters | None = None
+    review: tuple[dict, ...] = ()
+    node_counts: tuple[tuple, ...] = ()
+    edge_counts: tuple[tuple, ...] = ()
+    shape: tuple[tuple, ...] = ()
+    unit_counts: tuple[tuple, ...] = ()
+    item_counts: tuple[tuple, ...] = ()
+    mixed_items: tuple[tuple, ...] = ()
+    audience_sources: frozenset[str] = frozenset()
     walk: snapshot_walk.WalkGraph | None = field(default=None, compare=False, repr=False)
 
     def __del__(self) -> None:
-        let_go(self)  # in the api, freed a part at a time in a thread of its own (``pacing.free_aside``)
+        let_go(self)
 
     @classmethod
     def from_rows(
@@ -313,7 +294,7 @@ class Snapshot:
                 if isinstance(name, str):
                     names[name].add(i)
             for alias in n["aliases"]:
-                aliased.setdefault(alias, i)  # an alias names the first node by id that has it
+                aliased.setdefault(alias, i)
         for alias, i in aliased.items():
             names[alias].add(i)
         if top is None:
@@ -345,7 +326,7 @@ class Snapshot:
             shape=shape,
             walk=snapshot_walk.build(read, held, src, dst, partitions),
         )
-        snapshot_masks.of(snap)  # its policies compiled with it, not at its first read
+        snapshot_masks.of(snap)
         return snap
 
     @classmethod
@@ -418,8 +399,8 @@ class SnapshotView:
         self.snap, self.reader, self.ceiling, self.tuning = snap, reader, ceiling, tuning
         self._edge_ids: dict[str, dict] | None = None
         self._seen: tuple[frozenset[str], dict] | None = None
-        self.asked_clearance: tuple[int, int] | None = None  # search reads the asked rows within it
-        self.asked_weight: float | None = None  # the weight of an asked match in place of the build's (an eval)
+        self.asked_clearance: tuple[int, int] | None = None
+        self.asked_weight: float | None = None
         self._sight: snapshot_masks.Sight | None = None
 
     @property
@@ -843,7 +824,7 @@ class SnapshotView:
         i = snap.index.get(node_id)
         if i is None:
             return _NO_LINKS
-        by_node = snap.__dict__.setdefault("_walk_links", {}).setdefault(key, {})  # a cache of a frozen snapshot
+        by_node = snap.__dict__.setdefault("_walk_links", {}).setdefault(key, {})
         found = by_node.get(i)
         if found is None:
             ranked = []

@@ -1,11 +1,4 @@
-"""What a build changed of a snapshot's rows (``Delta``), and the snapshot it makes of one (``apply``,
-``Snapshot.apply_changes``): the snapshot ``Snapshot.from_stored`` would make of every row then, made from the old
-one's parts. The nodes and edges not touched keep their dicts, the text index cuts only the new rows into tokens
-(``TextIndex.updated``), and the numbering of the nodes, the CSR partitions, names, counts and policies are made
-again, as one node added renumbers those after it.
-
-A delta names every key it touched, of each kind of row, and gives the rows those keys hold now: a key touched
-without a row is gone. ``evo_agents.hub.kg.store.delta`` reads one from the hub's tables."""
+"""What a build changed of a snapshot's rows (``Delta``), and the snapshot it makes from the old one's parts."""
 
 from __future__ import annotations
 
@@ -26,11 +19,11 @@ from evo_agents.kg.snapshot.text import MATRIX_MADE, Vectors
 
 try:
     import numpy as _np
-except ImportError:  # the ends of the edges are then read one edge at a time
+except ImportError:
     _np = None
 
 _ID = operator.itemgetter("id")
-_ORDER = operator.itemgetter("rel", "src", "dst", "id")  # ``edge_order``, read in C
+_ORDER = operator.itemgetter("rel", "src", "dst", "id")
 
 
 class DeltaError(ValueError):
@@ -39,29 +32,27 @@ class DeltaError(ValueError):
 
 @dataclass(frozen=True)
 class Delta:
-    base: str  # the content hash of the snapshot it applies to
-    content_hash: str  # the content hash of the build that made it
+    base: str
+    content_hash: str
     top: tuple[tuple[int, int], frozenset[str]]
     summary: dict
     build: int = 0
-    node_ids: tuple[str, ...] = ()  # the nodes touched; ``nodes`` holds the NODE_COLUMNS rows of those still live
+    node_ids: tuple[str, ...] = ()
     nodes: tuple[tuple, ...] = ()
-    edge_ids: tuple[str, ...] = ()  # the edges touched; ``edges`` holds their live rows, and those of the edges of
-    edges: tuple[tuple, ...] = ()  # a node touched, which an old snapshot left out while one end was missing
-    text_keys: tuple[str, ...] = ()  # the full-text rows touched, by key; ``keyed`` holds their rows now
+    edge_ids: tuple[str, ...] = ()
+    edges: tuple[tuple, ...] = ()
+    text_keys: tuple[str, ...] = ()
     keyed: tuple[tuple[str, tuple], ...] = ()
-    code_ids: tuple[str, ...] = ()  # the code files touched; ``code`` holds the folded text of those still live
+    code_ids: tuple[str, ...] = ()
     code: dict[str, str] = field(default_factory=dict)
-    # per element (or unit) touched: its unit rows, where-provenance (element, unit, span) and derivations (element,
-    # units, needs) now
     provenance: dict[str, tuple[tuple, tuple, tuple]] = field(default_factory=dict)
-    asked: tuple[tuple, ...] | None = None  # the asked rows whole when they changed, else None
+    asked: tuple[tuple, ...] | None = None
     asked_weight: float | None = None
-    clusters: tuple[tuple, ...] | None = None  # the cluster rows whole when they changed, else None
-    review: tuple[dict, ...] | None = None  # the review items whole when they changed, else None
-    vector_keys: tuple[str, ...] = ()  # the vector rows touched, by key; ``vectors`` holds those still live
-    vectors: tuple[tuple, ...] = ()  # (key, node id, kind, audience, vector bytes), as ``StoreRows.vectors``
-    vector_info: dict | None = None  # ``semantic.Info`` of the vectors after the build, as a dict
+    clusters: tuple[tuple, ...] | None = None
+    review: tuple[dict, ...] | None = None
+    vector_keys: tuple[str, ...] = ()
+    vectors: tuple[tuple, ...] = ()
+    vector_info: dict | None = None
 
 
 def apply(snap: Snapshot, delta: Delta) -> Snapshot:
@@ -77,7 +68,7 @@ def apply(snap: Snapshot, delta: Delta) -> Snapshot:
     if made is None:
         made = Snapshot.made(delta.content_hash, read, held, **parts)
     gone = frozenset(delta.text_keys)
-    bodies = snap.bodies.copy()  # a copy made in C, the few keys a delta touched then dropped
+    bodies = snap.bodies.copy()
     for k in gone:
         bodies.pop(k, None)
     bodies.update((key, (row[4], row[5] if len(row) > 5 else None)) for key, row in delta.keyed)
@@ -119,7 +110,7 @@ def _graph(snap: Snapshot, delta: Delta) -> tuple[list[dict], list[dict], array,
     one = Shared(tuple(n["id"] for n in fresh))
     for n in fresh:
         n["kind"], n["status"], n["label"] = one.text(n["kind"]), one.text(n["status"]), one.label(n["label"])
-    rows = {row[0]: row for row in delta.edges}  # an edge of a node touched may be named too
+    rows = {row[0]: row for row in delta.edges}
     changed = frozenset(delta.edge_ids) | rows.keys()
     if _np is not None:
         return _spliced_graph(snap, touched, fresh, one, rows, changed)
@@ -148,14 +139,13 @@ def _spliced_graph(snap: Snapshot, touched: frozenset[str], fresh: list[dict], o
         wanted = np.fromiter(map(hash, ids), dtype=np.int64, count=len(ids))
         wanted.sort()
         hashes = _edge_hashes(snap)
-        # a table of the hashes' low bits first: the few edges it lets through are searched among those wanted
         mask = (1 << max(16, (32 * len(wanted)).bit_length())) - 1
         table = np.zeros(mask + 1, dtype=bool)
         table[wanted & mask] = True
         maybe = np.flatnonzero(table[hashes & mask])
         at = np.minimum(np.searchsorted(wanted, hashes[maybe]), len(wanted) - 1)
         for i in maybe[wanted[at] == hashes[maybe]].tolist():
-            drop[i] = snap.edges[i]["id"] in changed  # a hash shared by another id is not that edge
+            drop[i] = snap.edges[i]["id"] in changed
     gone = [index[nid] for nid in touched - born if nid in index]
     if gone and len(snap.src):
         ends = np.zeros(len(snap.nodes), dtype=bool)
@@ -179,7 +169,7 @@ def _edge_places(snap: Snapshot, new: list[dict]) -> list[int]:
     for (rel, _), part in snap.partitions.items():
         if len(part.out_edges):
             code[np.frombuffer(part.out_edges, dtype=np.uint32)] = 2 * bisect.bisect_left(rels, rel) + 1
-    width = 2 * len(snap.nodes) + 2  # an old node 2i + 1, an id between old ones 2i
+    width = 2 * len(snap.nodes) + 2
     src, dst = (np.frombuffer(a, dtype=np.uint32).astype(np.int64) for a in (snap.src, snap.dst))
     held = (code * width + 2 * src + 1) * width + 2 * dst + 1
     ranks = {rel: i for i, rel in enumerate(rels)}
@@ -309,7 +299,7 @@ def _provenance(snap: Snapshot, changed: dict[str, tuple[tuple, tuple, tuple]]):
     for unit_rows, where_rows, derived_rows in changed.values():
         units.update((r[0], tuple(r)) for r in unit_rows)
         for e, unit, span in sorted(where_rows, key=lambda w: (w[0], w[1], w[2] is not None, w[2] or "")):
-            wheres.setdefault(e, []).append((unit, span))  # in the order ``kg_graph_rows.assembled_rows`` reads them
+            wheres.setdefault(e, []).append((unit, span))
         for e, unit_list, needs in derived_rows:
             derived.setdefault(e, []).append((unit_list, needs))
     where.update((k, tuple(v)) for k, v in wheres.items())
@@ -345,7 +335,7 @@ def _vectors(held: Vectors | None, delta: Delta) -> Vectors | None:
     else:
         rows = ()
     out = Vectors(info, column(1, held.node_ids), column(2, held.kinds), column(3, held.auds), rows, tuple(merged))
-    if matrix is not None:  # rows were dropped for the matrix: make the new one of the old one's rows
+    if matrix is not None:
         np = semantic._numpy()
         made = np.empty((len(merged), info.dim), dtype=np.float32)
         numbers = np.frombuffer(old, dtype=np.int32) if len(old) else np.empty(0, dtype=np.int32)

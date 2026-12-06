@@ -1,25 +1,4 @@
-"""``evo-agents kg hook post-search``: after a Grep, or an rg or grep command in Bash, add what the project graph
-links to the lines it matched: who calls the function or method a matched line falls in, the tests that call it or
-import its file, and the plan steps that name it or its file.
-
-The search runs first and its output reaches the model as it is; the hook only adds lines, through
-``additionalContext``, and never sets ``updatedToolOutput``. So when the PostToolUse hook of evo-hub cuts a long result
-down to its head and tail (``evo_agents.hub.spool``), what this hook adds stays whole, and it reads the result as Claude
-Code hands it to every hook, before that cut. The note reaches the model with the authority of a system reminder, so it
-carries only node ids that the parser derived from paths and code names, never a name, heading or other text of a
-source (integrity U), and only nodes and edges whose label the sink may see.
-
-This module is the hook's side on this machine: it reads the PostToolUse event, parses the grep output and maps its
-paths to (repo, path) with the directories of the bound project's harness and repos (``evo_agents.kg.hook_scope``,
-kept between runs so the hook imports neither the harness loader nor PyYAML). The hub holds the graph: the matched
-lines go to POST /v1/kg/{project}/grep-links (``evo_agents.hub.kg.client.grep_hook``), which reads them against the
-project's latest graph with the sink's clearance and the member's grant (``evo_agents.kg.grep.links``), and its lines
-follow NOTE. The hook runs as ``evo-agents kg hook post-search``, which skips the parsers of every other command
-(``evo_agents.cli.main``).
-
-Nothing to add, an unbound directory, no sign-in, no hub, an answer past BUDGET, any error, or a command whose output
-holds no matches print nothing. The hook reads no source file and no git.
-"""
+"""``evo-agents kg hook post-search``: after a grep, adds what the project graph links to the lines it matched."""
 
 from __future__ import annotations
 
@@ -35,27 +14,23 @@ from evo_agents.kg.grep import command as grep_command
 from evo_agents.kg.hook_scope import scope_for
 
 SINK = "claude-code@anthropic"
-# Seconds for the whole hook: reading the output and one round trip to the hub, past which it says nothing. A fresh
-# process that imports the hub client, reads the sign-in and makes one TLS request to the hub took 225 ms at the
-# median and 255 ms at most (15 runs on a loaded Linux machine, 2026-11-16); 1 s leaves room for a slower link and a
-# busy hub while a grep still feels immediate.
 BUDGET = 1.0
-MAX_OUTPUT_LINES = 5000  # lines of a result read
-MAX_FILES = 100  # files of a result sent (``grep_links.MAX_FILES``)
-MAX_TEXT = 400  # characters of a matched line sent (``grep_links.MAX_TEXT``)
+MAX_OUTPUT_LINES = 5000
+MAX_FILES = 100
+MAX_TEXT = 400
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
-PREFIXED = re.compile(r"(.+?):(\d+):")  # path:line:text
-FIRST_COLON = re.compile(r"([^:]+):")  # path:text, path:count
-DRIVE = re.compile(r"[A-Za-z]:[\\/]")  # C:\ or C:/, which starts an absolute path on Windows
+PREFIXED = re.compile(r"(.+?):(\d+):")
+FIRST_COLON = re.compile(r"([^:]+):")
+DRIVE = re.compile(r"[A-Za-z]:[\\/]")
 WINDOWS = os.name == "nt"
-BARE = re.compile(r"(\d+)(?::|$)")  # line:text of a single file or under a heading; a count alone
+BARE = re.compile(r"(\d+)(?::|$)")
 OFF = ("0", "false", "off", "no")
 NOTE = (
     "evo-kg: what the project graph links to the code this search matched (callers, tests, plan steps); "
     "kg_context or kg_impact with an id gives more:"
 )
 
-Ask = Callable[[str, dict, float], list[str]]  # (hub project, request body, deadline) to the note's lines
+Ask = Callable[[str, dict, float], list[str]]
 
 
 class Timeout(Exception):
@@ -116,7 +91,7 @@ class Line:
 def parse_line(text: str, numbered: bool | None, count: bool) -> Line | None:
     line = Line(text)
     bare = BARE.match(text)
-    if bare:  # a number first is a line number (or a count), never a file name
+    if bare:
         if count and int(bare[1]) == 0:
             return None
         if numbered is not False or count:
@@ -126,12 +101,12 @@ def parse_line(text: str, numbered: bool | None, count: bool) -> Line | None:
     if found:
         line.path, line.number, line.text = found[1], int(found[2]), text[found.end() :]
         return line
-    start = 3 if WINDOWS and DRIVE.match(text) else 0  # the colon of a drive ends no path
+    start = 3 if WINDOWS and DRIVE.match(text) else 0
     found = FIRST_COLON.match(text, start)
     if found:
         line.path, line.text = text[: found.end(1)], text[found.end() :]
         if count and line.text.strip() == "0":
-            return None  # grep -c names files without a match too
+            return None
     return line
 
 
@@ -177,7 +152,7 @@ def matched_lines(output: Output, parsed: list[Line], paths: Paths, files) -> li
     hits = []
     for line in parsed:
         named = paths(line.path)
-        whole = None if line.path or line.bare is not None else paths(line.whole)  # a number first names no file
+        whole = None if line.path or line.bare is not None else paths(line.whole)
         if named in files:
             hits.append((named, line.number, line.text))
         elif whole in files:

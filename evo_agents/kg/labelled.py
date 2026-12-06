@@ -13,12 +13,12 @@ from evo_agents.kg.visibility import Visibility
 @dataclass(frozen=True)
 class Labelled:
     node_id: str
-    props: dict  # as the view's reader reads them (``SnapshotView.read``)
+    props: dict
     level: int
     location: int
-    seen: bool  # whether the view's reader (its audience) sees the node
-    policy: tuple = ()  # its label, or the labels of its guards (``Visibility.policy``), one of which a reader must pass
-    reader: frozenset[str] = frozenset()  # the view's reader
+    seen: bool
+    policy: tuple = ()
+    reader: frozenset[str] = frozenset()
 
     def within(self, ceiling: tuple[int, int] | None) -> bool:
         return Visibility.reads(self.policy, self.reader, ceiling)

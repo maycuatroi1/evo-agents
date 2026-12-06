@@ -22,7 +22,7 @@ from evo_agents.kg.snapshot.core import SnapshotView
 
 HUB_DEGREE = 150
 CHAIN_RELS = ("implements", "schedules", "verifies", "has_step", "touches")
-PATH_SKIP = ("in_source",)  # every item hangs off its source: a path through one says nothing
+PATH_SKIP = ("in_source",)
 
 
 class KgContext(ContextPack):
@@ -46,8 +46,6 @@ class KgContext(ContextPack):
                 f"context for {what}: {nodes} nodes, {edges} edges (build {store.build}, connected through the seeds)"
             )
 
-        # The header with the widest counts, the label line, "edges:" and the note on what was left out come out of
-        # the budget first; a node line is costed with its label, which the text drops when the label line has it.
         reserved = line_size(header(99_999, 99_999)) + CONTEXT_LABEL_BYTES + line_size("edges:") + CONTEXT_NOTE_BYTES
         room = Room(size - reserved)
         for sid in seeds:
@@ -91,7 +89,7 @@ class KgContext(ContextPack):
             seeds = {n["id"]: n for n in found if n is not None}
         elif query:
             walk = ppr.of(store.tuning.walk, store.tuning.entity_code)
-            if walk is not None:  # the first five of the walk's order (evo_agents.kg.rank.ppr), as kg_search lists them
+            if walk is not None:
                 scored = store.search_scored(query, limit=max(walk.seeds, 30), deprecated=self.visibility.deprecated)
                 with phase("rank"):
                     hits = ppr.order(store, scored, walk, self.visibility)[:40]

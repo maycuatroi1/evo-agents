@@ -1,23 +1,5 @@
-"""The walk of ``evo_agents.kg.rank.ppr`` over numpy arrays a snapshot keeps (docs/kg-rank-design.md, the array walk): the
-same seeds, subgraph, walk and order as ``ppr.order`` and ``ppr.run``, without a Python loop per edge read.
-
-A snapshot keeps one ``WalkGraph``, made with it (``Snapshot.made``) and carried through a delta
-(``snapshot_carry.made``): per node, the edges either way the walk may follow, as CSR (``start``, ``other``,
-``edge``, ``w``), each node's heaviest first, then by the other end's number, then by edge number, which is the order
-``SnapshotView.walk_links`` keeps, since node numbers follow id order. An edge weighs as ``ppr.weight`` weighs it with
-``implemented_by`` at ``ENTITY_CODE_WEIGHT`` and no floor; a walk's ``conf_floor`` and ``entity_code`` only take
-entries out (``WalkGraph.live``), which leaves the order of the others as it is. The graph also keeps per edge its
-confidence and whether it is an ``implemented_by``, and per node and per edge whether a decision deprecated it.
-
-A call reads it through one reader's masks (``masks``): a bool per node and per edge, whether the reader sees it as
-``Visibility.seen`` decides, gathered from ``Sight.within`` by policy number and kept on the sight. They are the
-walk's only test of visibility, applied where ``ppr.Reader`` applies ``shows`` and ``seen``: to every seed, to every
-entry before its other end joins the subgraph and to every edge before it carries mass, so nothing hidden enters the
-arrays the walk reads. A reader the masks cannot stand for (a named graph, or a view not set to read as the call's
-reader) walks with ``ppr``'s loop (``order`` and ``run`` answer None).
-
-The walk sums the mass of its steps in another order than ``ppr._walk_np``, so two scores within ``ppr.TOL`` of each
-other may order the other way; everything else is what ``ppr.order`` gives."""
+"""The walk of ``evo_agents.kg.rank.ppr`` over numpy arrays a snapshot keeps (docs/kg-rank-design.md, the array
+walk)."""
 
 from __future__ import annotations
 
@@ -28,10 +10,10 @@ from evo_agents.kg.rank import ppr
 
 try:
     import numpy as _np
-except ImportError:  # the walk then runs as ppr's loop
+except ImportError:
     _np = None
 
-SLACK = 8  # entries of a row read past 2 x fanout in a first pass; a row short of fanout after it is read whole
+SLACK = 8
 
 
 def deprecated(x: dict) -> bool:
@@ -52,7 +34,6 @@ def _rel_weight(rel: str) -> float:
 def _edge_of(e: dict) -> tuple[float, float, bool]:
     status, rel = e.get("status") or "", e["rel"]
     base = _rel_weight(rel) * ppr.STATUS_WEIGHTS.get(status, 0.0)
-    # as ``build``: an edge of no weight is never walked, and holds confidence 0 unless its status is sure
     conf = 1.0 if status in ppr.SURE else float(e.get("conf") or 0.0) if base > 0 else 0.0
     return base * conf, conf, rel == ppr.ENTITY_CODE_REL
 
@@ -130,7 +111,7 @@ def build(nodes, edges, src, dst, partitions) -> WalkGraph | None:
         coded[numbers] = rel == ppr.ENTITY_CODE_REL
         if status in ppr.SURE:
             conf[numbers] = 1.0
-        elif base > 0:  # a stated edge weighs by its confidence; one of no weight is never walked, whatever it is
+        elif base > 0:
             conf[numbers] = np.fromiter(
                 (float(edges[k].get("conf") or 0.0) for k in numbers.tolist()), float, len(numbers)
             )
@@ -154,7 +135,7 @@ def _weigh_written(held: list[dict], fresh, arrays: tuple) -> None:
     assert np is not None
     w, conf, coded, edge_dep = arrays
     written = list(map(held.__getitem__, fresh.tolist()))
-    keys = list(map(_WEIGHED, written))  # an edge's weight is that of its relation, status and confidence
+    keys = list(map(_WEIGHED, written))
     weighed = dict(zip(keys, written, strict=True))
     numbered = {k: i for i, k in enumerate(weighed)}
     got = np.array([_edge_of(e) for e in weighed.values()], dtype=np.float64).reshape(-1, 3)[
@@ -170,10 +151,10 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
         return None
     snap = carry.snap
     n, count = len(read), len(held)
-    nodes = carry.remap.copy()  # old node -> new; a node the delta wrote keeps its id
+    nodes = carry.remap.copy()
     for i in np.flatnonzero(nodes < 0).tolist():
         nodes[i] = index.get(snap.ids[i], -1)
-    nodes = nodes.astype(np.int32)  # the entries' gathers below at half the bytes of int64
+    nodes = nodes.astype(np.int32)
     kept_edges = carry.edge_old >= 0
     edges = np.full(len(snap.edges), -1, dtype=np.int32)
     edges[carry.edge_old[kept_edges]] = np.flatnonzero(kept_edges)
@@ -191,11 +172,11 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
     born = np.flatnonzero(~kept_nodes)
     if len(born):
         node_dep[born] = [deprecated(read[i]) for i in born.tolist()]
-    owner = nodes[np.repeat(np.arange(old.n, dtype=np.int32), np.diff(old.start))]  # -1: a node dropped
+    owner = nodes[np.repeat(np.arange(old.n, dtype=np.int32), np.diff(old.start))]
     f_owner, f_other, f_edge, f_w = _entries(src, dst, w, fresh)
     touched = np.zeros(n, dtype=bool)
     touched[f_owner] = True
-    stays = edges[old.edge] >= 0  # an edge kept has both ends kept
+    stays = edges[old.edge] >= 0
     hit = touched[owner]
     moved, rest = stays & hit, stays & ~hit
     again = tuple(
@@ -213,7 +194,6 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
     np.cumsum(np.bincount(np.concatenate([owner[rest], a_owner]), minlength=n), out=start[1:])
     size = int(start[-1])
     other, edge, weight = np.empty(size, np.int32), np.empty(size, np.int32), np.empty(size)
-    # the rows sorted again placed by owner; the others, a row in neither, fill the places left in their order
     heads = np.zeros(n + 1, dtype=np.int64)
     np.cumsum(np.bincount(a_owner, minlength=n), out=heads[1:])
     at = start[a_owner] + np.arange(len(a_owner)) - heads[a_owner]
@@ -279,12 +259,12 @@ class _Call:
         pos, owner = self._found(begin, cut)
         count = np.bincount(owner, minlength=len(rows))
         short = np.flatnonzero((count < fanout) & (cut < end))
-        if len(short):  # a long row with hidden or repeated entries: read whole
+        if len(short):
             more, mine = self._found(begin[short], end[short])
             keep = ~np.isin(owner, short)
             pos = np.concatenate([pos[keep], more])
             owner = np.concatenate([owner[keep], short[mine]])
-            order = np.argsort(pos, kind="stable")  # rows ascend, so CSR order is the order of positions
+            order = np.argsort(pos, kind="stable")
             pos, owner = pos[order], owner[order]
         if len(owner):
             head = np.flatnonzero(np.r_[True, owner[1:] != owner[:-1]])
@@ -332,7 +312,7 @@ class _Call:
             nlinks = np.bincount(owner, minlength=len(frontier))[owner]
             here, there, w = frontier[owner], g.other[pos].astype(np.int64), g.w[pos]
             new = there[~held[there]]
-            if len(new):  # admitted in the order first met, up to max_nodes
+            if len(new):
                 uniq, first = np.unique(new, return_index=True)
                 admitted = uniq[np.argsort(first, kind="stable")][: max(walk.max_nodes - count, 0)]
                 held[admitted] = True
@@ -454,7 +434,7 @@ def order(store, scored: list, walk: ppr.Walk, visibility) -> list[str] | None:
     is_match = np.isin(hit, matched)
     if walk.top_matches and len(hit):
         score = np.where(is_match, score, score / np.log2(2 + degree))
-    by = np.lexsort((hit, -score))  # by score, then by id
+    by = np.lexsort((hit, -score))
     hit, is_match = hit[by], is_match[by]
     keep = is_match.copy()
     keep[np.flatnonzero(~is_match)[: walk.keep]] = True

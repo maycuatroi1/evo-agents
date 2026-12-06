@@ -183,6 +183,20 @@ source sync and every build appends one line to `audit.jsonl` there: ids, times,
 never item content. A sync's line also counts the secrets the git connector redacted, by item id and kind,
 never their values. A build that finds nothing changed builds nothing and adds no line (see below).
 
+The corpus is an append-only log (`log/<run_id>.jsonl.gz`, item text replaced by refs to content-addressed blobs
+under `blobs/sha256/`) and a merged state (`state.json`) that the log rebuilds. The merge keeps, for every item id,
+the record with the largest `(epoch, rev_time, rev, run_id, tie)`: a maximum under a total order, so replaying the
+log in any order, or twice, gives the same state. Deletions enter the log only as tombstones, sent by a connector or
+derived from a scoped listing that ended `complete: true`. A revision time only orders records read from one place,
+so each run names its source's lineage (a digest of where it reads from) and takes an epoch: the base epoch for the
+first lineage, the previous run's epoch while the lineage stays, and its own run id when it changes, so a source read
+from somewhere new supersedes what earlier lineages left.
+
+Build tasks are memoized under a key that length-prefixes the stage, the code version and every (input name, input
+version) pair, so two compensating changes cannot collide; a task without a code version is refused. A task that
+reads entries of a table its whole stage shares (the identifier index of the link stage) is keyed by the entries it
+read last time and counts only while each still holds what it held, as build systems with recorded dependencies do.
+
 Runs synced before the git connector redacted keep the old copies, in the source blobs the hub holds and the graph
 files older builds uploaded. `evo-agents kg scrub` has the hub scrub the project of the current directory (`--project`
 names one, `--all` takes every project; a hub admin, as `evo-agents hub kg scrub`): it lists each object holding a

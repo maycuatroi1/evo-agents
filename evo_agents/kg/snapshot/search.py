@@ -1,11 +1,4 @@
-"""kg_search on an in-RAM snapshot (``evo_agents.kg.snapshot.core``): the ranking of ``evo_agents.kg.snapshot.text``, the
-walk of ``evo_agents.kg.rank.ppr`` when the project sets one, the reader's filter, the documents a matched entity stands
-for (``search.through_entities``), what a hit mentions (``search.with_mentions``) and the files whose code holds the
-query's words after the first CODE_LEAD results, as ``kg serve`` gives them (``evo_agents.kg.serve.search``).
-
-The reader is a clearance (level, location) and an audience: a node or an edge shows when its label is at most the
-clearance and its audience within the reader's (``evo_agents.kg.visibility.Visibility``), and a node a decision
-deprecated shows only when asked for. Without a walk the ranking keeps the order the text and meaning gave."""
+"""kg_search on an in-RAM snapshot, as ``kg serve`` gives it."""
 
 from __future__ import annotations
 
@@ -16,8 +9,8 @@ from evo_agents.kg.snapshot.core import Snapshot, SnapshotView
 from evo_agents.kg.snapshot.text import Ranker
 from evo_agents.kg.visibility import Visibility
 
-SEARCH_REACH = 2000  # candidates read at most to fill a page the clearance thinned (serve_search.SEARCH_REACH)
-REPO_POOL = 12  # with a repo, candidates ranked per result asked (serve_search.REPO_POOL)
+SEARCH_REACH = 2000
+REPO_POOL = 12
 
 
 def in_repo(node: dict, repo: str | None) -> bool:
@@ -66,7 +59,7 @@ class SnapshotSearch:
                 view, hits, self.visibility, view.tuning.entity_code, query, view.tuning.entity_words
             )
             hits = [n for n in hits if in_repo(n, repo)]
-            hits = history_last(hits, query)  # commits and PRs after the other hits, as kg serve lists them
+            hits = history_last(hits, query)
         results, via = with_mentions(
             view, [n for n in hits if not kinds or n["kind"] in kinds], limit, self.visibility, kinds
         )

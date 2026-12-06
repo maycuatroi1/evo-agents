@@ -1,16 +1,4 @@
-"""``evo-agents kg build``: the corpus state in, a graph snapshot out.
-
-Stages run as memoized tasks: map and structure per item, then one identifier index, then link and
-binding per item. Assembly merges facts, applies entity resolution (only declared ``same_as``),
-evaluates the provenance circuit, computes labels and checks node keys; ``build_rows`` gives the graph as the rows
-of one build (``evo_agents.kg.graph.rows``), which the hub keeps. Its coverage names, per source, what the build
-holds; for a git source that includes the commit read (``evo_agents.kg.freshness``).
-
-A build does only what changed. A link task is done again only for an item whose own text or structure changed or
-that read an entry of the identifier index that now holds something else (``Memo.run_traced``). A build whose corpus
-state and inputs (the code, the config, the cursors: ``build_inputs``) are those of the rows of the latest build is
-not done at all (``unchanged_rows``).
-"""
+"""``evo-agents kg build``: the corpus state in, a graph snapshot out, redoing only what changed."""
 
 from __future__ import annotations
 
@@ -57,12 +45,10 @@ from evo_agents.plugins.connectors import REGISTRY as CONNECTORS
 from evo_agents.schema.ontology import known_kinds, known_relations
 from evo_agents.schema.policy import Label, Policy
 
-# config: the aliases of tsconfig.json; commit and pr: the files a commit changed, the commit a pull request merged as
 STRUCTURED_KINDS = {"manifest", "contracts", "plan", "code", "markdown", "config", "commit", "pr"}
 DEFINITION_SAMPLES = 15
-# Their text reaches node_fts through symbols, docstrings, plans and steps; code and markup reach code_fts whole.
 UNSEARCHED_ITEMS = ("code", "plan", "markup")
-CODE_TEXT_ITEMS = ("code", "markup")  # the items whose text kg_search looks up words in (``kg.search``, code_fts)
+CODE_TEXT_ITEMS = ("code", "markup")
 
 
 @dataclass
@@ -77,12 +63,12 @@ class BuildReport:
     dangling_edges: int = 0
     errors: list[str] = field(default_factory=list)
     issues: list[str] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)  # coverage gaps a build survives, e.g. a missing extra
+    warnings: list[str] = field(default_factory=list)
     coverage: dict = field(default_factory=dict)
     memo: dict = field(default_factory=dict)
     seconds: float = 0.0
     verify: dict | None = None
-    skipped: bool = False  # nothing changed since build ``build_id``, which stays the latest (``unchanged_rows``)
+    skipped: bool = False
 
     def summary_line(self) -> str:
         if not self.ok:
@@ -117,7 +103,6 @@ def run_pipeline(
         ontology = project.ontology
     except ProjectError as exc:
         return Graph(), {}, [str(exc)], []
-    # Without an ontology key every kind passes, as before ontologies were checked.
     kinds = known_kinds(ontology) if ontology is not None else None
     sources = {s["id"]: s for s in project.sources()}
     backends = {sid: (s.get("code") or {}).get("backend", "auto") for sid, s in sources.items()}
@@ -272,7 +257,7 @@ def map_items(
             if r["kind"] == "code":
                 code_items[rec.source].append((r, extractor))
             inputs = {"item": rec.item_id, "hash": r["hash"], "extractor": extractor}
-            if r["kind"] in ("markdown", "code"):  # a frontmatter id, a comment, is a code only if a pattern says so
+            if r["kind"] in ("markdown", "code"):
                 inputs["identifiers"] = identifiers_digest
             structured, shash = STRUCTURE.run(
                 memo,
@@ -353,7 +338,7 @@ def search_texts(
     graph: Graph, records, corpus: Corpus, body, notes: dict[str, list[str]], tuning: Tuning = DEFAULT_TUNING
 ) -> list[str]:
     parts: dict[str, list[str]] = defaultdict(list)
-    long: list[tuple[str, int, str, list[str]]] = []  # (node id, first line, text, context) of a body to cut
+    long: list[tuple[str, int, str, list[str]]] = []
     for rec in records:
         r = rec.record
         node = graph.nodes.get(r["id"])
@@ -364,13 +349,13 @@ def search_texts(
         elif r["kind"] not in UNSEARCHED_ITEMS:
             text = body(rec) or ""
             parts[r["id"]].append(text)
-            if node["kind"] in ("File", "Document") and len(text) > tuning.passage_from:  # lines of a file
+            if node["kind"] in ("File", "Document") and len(text) > tuning.passage_from:
                 long.append((r["id"], 1, text, [node["name"] or r["id"]]))
         if r["kind"] in CODE_TEXT_ITEMS and node["kind"] == "File" and not node["label"].audience:
             text = body(rec)
             if text:
                 graph.code[r["id"]] = text
-    for nid, first, text, context in long:  # past MAX_TEXT_CHARS, a passage would index what the body cut
+    for nid, first, text, context in long:
         prefix = " > ".join(dict.fromkeys(c for c in context if c))
         found = split_passages(text[: text_search.MAX_TEXT_CHARS], first, tuning.passage_chars)
         graph.passages.setdefault(nid, []).extend({**p, "text": f"{prefix}\n{p['text']}"} for p in found)
@@ -473,16 +458,16 @@ def build_inputs(project: Project, corpus: Corpus) -> str | None:
     }
     tuning = tuning_of(project).overrides()
     chosen = {k: v for k, v in tuning.items() if k in ("passage_from", "passage_chars", "strategy", "entities")}
-    if chosen:  # only a project that set them: every other project keeps the digest it had
+    if chosen:
         parts["tuning"] = chosen
-    if "entities" in chosen:  # whether the graph has vectors decides the synonym edges of its entities
+    if "entities" in chosen:
         found = _semantic_of(tuning_of(project))
         parts["entity_synonyms"] = [found.model] if found is not None and found.indexes else None
     maps = entity_map.digest(project.root)
     if maps and "entity_map" in strategy.steps_of(
         tuning.get("strategy"), getattr(getattr(project, "harness", None), "root", None)
     ):
-        parts["entity_maps"] = maps  # the maps an agent posted (kg.entities.map): a new one is a new build
+        parts["entity_maps"] = maps
     return sha256(json.dumps(parts, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str))
 
 
@@ -574,10 +559,10 @@ def unchanged_rows(project: Project, rows: StoreRows | None) -> BuildReport | No
         corpus.close()
     if inputs is None or stats.get("state_digest") != state or stats.get("inputs") != inputs:
         return None
-    if entities.unfinished(coverage):  # items left for a later build: this build goes on with them
+    if entities.unfinished(coverage):
         return None
     size = stats.get("size") or rows.summary
-    hashed = rows.summary.get("content_hash") or rows.content_hash  # the graph's: a keeper's may fold in more
+    hashed = rows.summary.get("content_hash") or rows.content_hash
     report = BuildReport(project.name, ok=True, content_hash=hashed, skipped=True)
     report.nodes, report.edges, report.units = size["nodes"], size["edges"], size["units"]
     report.coverage, report.warnings = coverage, coverage.get("warnings", [])
@@ -622,7 +607,7 @@ def verify_rows(project: Project, expected: str, *, cold: bool = False, warm: Cl
 
 
 def _rebuilt(project: Project, expected: str, cold: bool, warm: Clusters | None, hashed) -> dict:
-    opened: list = []  # closed whatever happens: an open memo holds its lock, an open corpus its file
+    opened: list = []
     try:
         memo = Memo(None) if cold else Memo(memo_path(project))
         opened.append(memo)

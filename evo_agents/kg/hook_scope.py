@@ -1,14 +1,5 @@
-"""What a hook that runs on every grep needs of the bound project, kept between runs: the project's name, which
-the hub knows it by, and the directories of its harness and repos. The graph itself is the hub's
-(``evo_agents.kg.post_search``).
-
-Resolving the project reads harness.yaml and knowledge.yaml with PyYAML, and importing the harness loader and PyYAML
-took about 0.1 s of the hook's start-up on a loaded laptop (2026-10-18), more than its lookup. So the hook resolves a
-directory once, writes what it found to CACHE under the kg home, and reads it back while no file the resolution read
-has changed: the bindings, the project index, both harness registries, the harness.yaml found above the directory,
-and the project's harness.yaml and knowledge.yaml (their size and mtime). A directory that belongs to no project is
-kept too, so an unbound checkout costs no YAML either. A cache that cannot be read or written is resolved again.
-"""
+"""What a hook that runs on every grep needs of the bound project, cached under the kg home so the hook skips loading
+YAML."""
 
 from __future__ import annotations
 
@@ -20,7 +11,7 @@ from pathlib import Path
 from evo_agents.infra.files import JsonFile
 
 CACHE = "hook-scope.json"
-MAX_ENTRIES = 64  # directories kept; the oldest go first
+MAX_ENTRIES = 64
 MANIFEST = "harness.yaml"
 REGISTRIES = ("~/.evo/harness/registry.json", "~/.claude/harness/registry.json")
 
@@ -104,7 +95,7 @@ def scope_for(env=None) -> Scope | None:
             found = entry.get("scope")
             if not found:
                 return None
-            if isinstance(found, dict) and isinstance(found.get("project"), str):  # else an older hook's: read again
+            if isinstance(found, dict) and isinstance(found.get("project"), str):
                 return Scope(found["project"], [tuple(r) for r in found["roots"]])
     before = watched(home, start)
     scope, files = resolve(start, home)

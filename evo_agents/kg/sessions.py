@@ -1,34 +1,4 @@
-"""Session labels: the join of the labels of everything one Claude Code session read through the evo-kg tools.
-
-``evo-agents kg hook post-tool`` runs after every evo-kg tool call and joins the labels in the result into
-``<kg home>/sessions/<session_id>.json``, a file of mode 0600 in a 0700 directory::
-
-    v, session_id, level, location, integrity, projects, audience, results_read, last_updated
-
-``audience`` is there once a result revealed one: the principals ``chat:<id>`` and ``grant:<project>:<level>`` of the
-elements read (``evo_agents.schema.policy``), so the record names the ids of the chats whose items the session read.
-The record only rises: a join never lowers the level or the location, never turns integrity U back into T,
-and never drops a project or a principal; a record that exists but cannot be read is left as it is, and the join fails
-rather than start the record again from one result. Besides those chat ids it names levels and projects, never ids or
-text from the results. kg_status and the SessionStart note print it.
-
-In a session without the evo-kg plugin the same kg_* tools come from the hub, through ``evo-agents hub mcp``, which
-joins each result into the same record with ``record_read`` itself (``evo_agents.hub.mcp.proxy.note_read``), so a
-read of the graph counts whichever server answered it; so do the chat messages the hub's chat_message and chat_thread
-read. TOOL_PREFIXES therefore stays evo-kg's alone: a hook wired by hand to the hub's tools as well would count those
-reads twice.
-
-What the session writes carries the record's audience (``session_audience``): the memories ``evo-agents hub mcp``
-writes with memory_write, and those ``hub memory push`` sends at Stop, so a memory derived from a chat keeps the chat's
-audience on the hub.
-
-The labels come from the result itself. The server sends an MCP client the text alone, with READ_META in
-the ``_meta`` of its text block: the project, the join of every label the result reveals (nodes, edges,
-evidence items) and how many elements with an id carry one. Claude Code 2.1.296 hands PostToolUse the
-content blocks with their ``_meta`` (tests/kg/fixtures/hooks/post_tool_kg_context_text.json); a result
-that kept its structuredContent comes as that JSON as a string (post_tool_kg_search.json), whose labels
-are read as they are.
-"""
+"""Session labels: the join of the labels of everything one Claude Code session read through the kg tools."""
 
 from __future__ import annotations
 
@@ -48,9 +18,8 @@ from evo_agents.kg.project import resolve_project
 from evo_agents.schema.policy import EVERY, Label, Policy, audience_of
 
 SESSION_VERSION = 1
-# Tool names of the evo-kg server: from the plugin, or declared by hand under the name evo-kg.
 TOOL_PREFIXES = ("mcp__plugin_evo-kg_evo-kg__", "mcp__evo-kg__")
-READ_META = "evo-agents/read"  # the _meta key of a result's text block: {project, label, results_read}
+READ_META = "evo-agents/read"
 _UNSAFE = re.compile(r"[^A-Za-z0-9_-]")
 
 
@@ -158,7 +127,7 @@ def labels_in(data) -> tuple[list[dict], int]:
 def _policy(project: str | None) -> Policy:
     try:
         return resolve_project(project).policy
-    except Exception:  # a project that does not load still gets its reads recorded
+    except Exception:
         return Policy(project or "", {})
 
 
@@ -181,7 +150,7 @@ def _locked(path: Path):
         file_lock.lock(fd)
         yield
     finally:
-        os.close(fd)  # closing releases the lock
+        os.close(fd)
 
 
 def _stored(path: Path) -> dict:

@@ -1,12 +1,4 @@
-"""Who reads each element of a snapshot (``evo_agents.kg.snapshot.core``), compiled once per build and evaluated once
-per reader, not once per node or edge read.
-
-An element's policy is its label, or for an element with guards (a ``PolicyDNF`` of the labels of the items it
-derives from, ``graph_model.read_as``) the labels of its guards, any of which lets a reader in. A build holds few
-distinct policies against many elements: ``Policies`` numbers them, each node and edge by its policy's number.
-``Sight`` is one reader's view of them: ``sees`` holds, per policy, whether the reader's audience is within one of
-its labels', and ``within(ceiling)`` whether, besides, one such label is at most ``ceiling`` (level, location), each
-by the rule of ``evo_agents.kg.visibility.Visibility``. A view's reads then look a byte up per element."""
+"""Who reads each element of a snapshot, compiled once per build and evaluated once per reader."""
 
 from __future__ import annotations
 
@@ -16,12 +8,12 @@ from array import array
 from evo_agents.kg.pacing import paced
 from evo_agents.kg.visibility import Visibility
 
-_MADE = threading.Lock()  # one thread compiles a snapshot's policies
-WITHIN_HELD = 64  # ceilings a sight keeps the mask of
-SIGHTS_HELD = 64  # readers a snapshot keeps the sight of (``sight``)
+_MADE = threading.Lock()
+WITHIN_HELD = 64
+SIGHTS_HELD = 64
 
 
-policy = Visibility.policy  # what decides who reads an element: its label, or the labels of its guards
+policy = Visibility.policy
 
 
 def label_read(key: tuple, reader: frozenset[str], ceiling: tuple[int, int] | None) -> tuple | None:
@@ -34,7 +26,7 @@ def label_read(key: tuple, reader: frozenset[str], ceiling: tuple[int, int] | No
 class Policies:
     def __init__(self, nodes, edges):
         numbers: dict[tuple, int] = {}
-        by_label: dict[int, int] = {}  # a snapshot's labels are interned (``Shared``): most are found by identity
+        by_label: dict[int, int] = {}
 
         def number(x: dict) -> int:
             if "guards" not in x:

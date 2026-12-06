@@ -1,33 +1,4 @@
-"""The entity graph of a project as a reader of the hub's web pages sees it: the entities the entities step stated
-(``evo_agents.kg.entities.core``, ids ``entity:KIND:slug``), the relations between two of them, and the documents that
-mention each, in the shape of LightRAG's graph view.
-
-- ``top``: the LIMIT entities the most documents mention (TOP_NODES by default, at most MAX_ENTITY_NODES), then the
-  most relations, by name, with the relations between two of them.
-- ``around``: the entities within DEPTH relations of one (1 to MAX_DEPTH), at most LIMIT of them, breadth first, the
-  heaviest relation first at each step, saying how many it left out.
-- ``entity``: one entity with the documents that mention it, each with the model's quote, line and description and
-  a link to the document at the commit its source read, and its relations.
-- ``relation``: one relation with its two entities and the documents it was read from; the quote and line are those
-  of the statement whose props the relation's label reads (``evo_agents.kg.assembly._write_labelled``).
-- ``code_links``: the Directories, Files and Symbols an entity points to, by ``implemented_by`` (an agent's entity map,
-  ``evo_agents.kg.entities.map``, with its reason) and ``refers_to`` (its name names the code,
-  ``evo_agents.kg.entities.links``), one entry per code node, each with its package, its link at the commit its source
-  read and its confidence; ``code_of`` the code nodes of the entities a graph shows, for the canvas to draw.
-
-An entity shows its type (``props.type``, the kind when the model gave none), its description (the model's summary,
-else the one description its props hold), how many visible documents mention it, its degree (visible relations to
-another visible entity), status and model; a relation its keywords, description, weight (``props.weight``, the sum of
-the strengths read, else the one strength, else 1.0), confidence, status and model. An entity also counts its code
-(``code``: the visible code nodes it points to).
-
-Visibility: every node, edge and document goes through ``Session.seen`` of the reader's session (the label within
-the grant's ceiling and audience, not deprecated by a decision), the filter of every other web read. A mention counts
-only when its edge and its document are seen; a relation only when it and both its entities are; a citation of a
-relation only when its document is; a code link only when its edge and its code node are, and a code node's link
-only when the file it is in, or for a Directory the item its source read, is. Nothing above the reader's ceiling is
-counted, named or quoted. The view of a build is computed once per artifact and reader (``kg.views.map.ViewCache``).
-"""
+"""The entity graph of a project as a reader of the hub's web pages sees it, in the shape of LightRAG's graph view."""
 
 from __future__ import annotations
 
@@ -44,27 +15,27 @@ from evo_agents.kg.visibility import Visibility
 
 ENTITY_PREFIX = "entity:"
 MENTIONS = "mentions"
-TOP_NODES = 150  # entities the overview shows by default
-MAX_ENTITY_NODES = 1000  # most entities one answer holds
+TOP_NODES = 150
+MAX_ENTITY_NODES = 1000
 MAX_DEPTH = 3
-CITATIONS = 50  # documents a detail quotes at most; the count says how many there are
-IMPLEMENTED_BY = "implemented_by"  # evo_agents.kg.entities.map
-REFERS_TO = "refers_to"  # evo_agents.kg.entities.links
+CITATIONS = 50
+IMPLEMENTED_BY = "implemented_by"
+REFERS_TO = "refers_to"
 CODE_RELS = (IMPLEMENTED_BY, REFERS_TO)
 CODE_KINDS = ("Directory", "File", "Symbol")
-CODE_LINKS = 100  # code nodes a detail lists at most; the count says how many there are
-MAX_CODE_NODES = 500  # code nodes one graph answer draws at most
+CODE_LINKS = 100
+MAX_CODE_NODES = 500
 
 
 @dataclass
 class EntityView:
     nodes: dict[str, dict] = field(default_factory=dict)
-    docs: dict[str, list[dict]] = field(default_factory=dict)  # entity id -> the mentions edges seen, by document
-    relations: dict[str, dict] = field(default_factory=dict)  # edge id -> edge, both ends seen
-    adjacent: dict[str, list[str]] = field(default_factory=dict)  # entity id -> its relations' edge ids
-    code: dict[str, dict[str, list[dict]]] = field(default_factory=dict)  # entity id -> code id -> its edges, seen
-    targets: dict[str, dict] = field(default_factory=dict)  # code id -> the Directory, File or Symbol, seen
-    pointers: dict[str, int] = field(default_factory=dict)  # code id -> the seen entities that point to it
+    docs: dict[str, list[dict]] = field(default_factory=dict)
+    relations: dict[str, dict] = field(default_factory=dict)
+    adjacent: dict[str, list[str]] = field(default_factory=dict)
+    code: dict[str, dict[str, list[dict]]] = field(default_factory=dict)
+    targets: dict[str, dict] = field(default_factory=dict)
+    pointers: dict[str, int] = field(default_factory=dict)
 
 
 VIEWS: ViewCache[EntityView] = ViewCache()
@@ -293,7 +264,7 @@ def entity_citations(store: SnapshotView, found: EntityView, nid: str) -> tuple[
 
 
 def relation_citations(store: SnapshotView, edge: dict, visibility: Visibility) -> tuple[list[dict], int]:
-    items: dict[str, str] = {}  # document id -> the source of the unit it was read from
+    items: dict[str, str] = {}
     for d in store.derivations(edge["id"]):
         for u in d["units"]:
             unit = store.unit(u)
@@ -327,7 +298,7 @@ def relation_citations(store: SnapshotView, edge: dict, visibility: Visibility) 
 def _repo(props: dict) -> str | None:
     if isinstance(props.get("repo"), str):
         return props["repo"]
-    key = props.get("key")  # a Symbol's (repo, path, qualname), evo_agents.kg.pipeline.stages.symbol_key
+    key = props.get("key")
     return key[0] if isinstance(key, list) and key and isinstance(key[0], str) else None
 
 

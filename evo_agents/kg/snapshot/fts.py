@@ -1,15 +1,4 @@
-"""An in-RAM inverted index that scores as SQLite's FTS5 ``bm25`` does: what ``evo_agents.kg.snapshot.text`` reads
-the full-text rows of a snapshot with, in place of ``node_fts``, ``node_fts_aud``, ``node_tri`` and ``code_fts``.
-
-- Tokens are cut as FTS5's tokenizers cut them: ``unicode61 remove_diacritics 2`` keeps runs of letters and
-  digits, lower-cased, accents removed (``words``); with ``tokenchars '_-$'`` (``code_fts``) those three join a word
-  too (``code_words``); the trigram tokenizer (``node_tri``) reads every three characters of a text.
-- A query is the subset of FTS5's syntax ``evo_agents.kg.search`` writes: quoted phrases, a phrase's last word as a
-  prefix (``"word"*``), AND, OR and parentheses, AND binding tighter than OR (``parse``).
-- A row's score is FTS5's: over the phrases of the query, IDF times f * (k1 + 1) / (f + k1 * (1 - b + b * D /
-  avgdl)), k1 1.2 and b 0.75, f the phrase's hits in each column times the column's weight, D the row's tokens, IDF
-  ln((N - n + 0.5) / (n + 0.5)) over the N rows of the table, n of which hold the phrase, or 1e-6 when that is not
-  above 0. The score is negated, lower is better, as ``bm25()`` returns it."""
+"""An in-RAM inverted index that tokenizes and scores as SQLite's FTS5 ``bm25`` does."""
 
 from __future__ import annotations
 
@@ -29,7 +18,7 @@ K1 = 1.2
 B = 0.75
 _WORD = re.compile(r"[^\W_]+")
 _CODE_WORD = re.compile(r"[\w$-]+")
-APART = "\x00"  # between the rows of a column read as one text
+APART = "\x00"
 _PAST = "\U0010ffff"  # sorts after every character a token holds: a prefix and it bound the tokens it starts
 
 
@@ -61,7 +50,7 @@ _TOKEN = re.compile(r'\s*(?:(?P<phrase>"(?:[^"]|"")*")(?P<star>\*)?|(?P<op>AND|O
 
 @dataclass(frozen=True)
 class Phrase:
-    text: str  # as quoted, without the quotes
+    text: str
     prefix: bool
 
 
@@ -197,9 +186,8 @@ class Table:
         self.fast = _np is not None
         if self.fast:
             self._vectorise()
-        # a trigram table's texts, joined (``_substrings``): made now, not by the first search that needs them
         self.joined: list[tuple] | None = [self._joined(c) for c in range(columns)] if tokenize is trigrams else None
-        self.phrases: dict[tuple[str, bool], tuple] = {}  # the last PHRASES_HELD costly ``_phrase_arrays``
+        self.phrases: dict[tuple[str, bool], tuple] = {}
 
     def _vectorise(self) -> None:
         np = _np
@@ -418,15 +406,15 @@ def wand_top_k(table: Table, query: str, weights: Sequence[float], k: int, keep=
 
 try:
     import numpy as _np
-except ImportError:  # the search reads the postings in pure Python
+except ImportError:
     _np = None
 
-KEPT_RUN = 256  # rows a reader's callable ``keep`` is asked of at a time, best first (``_kept_best``)
+KEPT_RUN = 256
 
 
-PREFIX_SORT = 16  # a prefix whose postings are more than a 16th of the rows sums them by row instead of sorting
-PHRASES_HELD = 64  # phrases a table keeps the rows of: the stages of one query, and its audience, read them again
-PHRASE_BYTES = 32 << 20  # bytes of those rows a table keeps at most; a phrase of over a quarter of it is not kept
+PREFIX_SORT = 16
+PHRASES_HELD = 64
+PHRASE_BYTES = 32 << 20
 
 
 def _phrase_arrays(table: Table, phrase: Phrase):
@@ -476,7 +464,6 @@ def _costly_arrays(table: Table, phrase: Phrase, tokens: list[str]):
     start, end = (table.offsets[first], table.offsets[last]) if last > first else (0, 0)
     docs, counts = table.docs[start:end].astype(np.int64), table.counts[start:end]
     if last - first > 1 and len(docs) * PREFIX_SORT > len(table.rows):
-        # postings dense enough that counting them by row beats sorting them: the same rows and sums
         held = np.flatnonzero(np.bincount(docs, minlength=len(table.rows)))
         summed = np.empty((len(held), table.columns), dtype=np.uint32)
         for c in range(table.columns):
@@ -527,7 +514,7 @@ def _substring_rows(table: Table, sought: bytes):
     return rows, counts
 
 
-SUBSTRING_CANDIDATES = 4000  # rows holding every trigram of a text, at most, read one by one rather than scanned
+SUBSTRING_CANDIDATES = 4000
 
 
 def _held_substring(table: Table, sought: bytes):
@@ -564,7 +551,6 @@ def _substring_among(table: Table, sought: bytes, found):
     pattern = np.frombuffer(sought, dtype=np.uint8)
     counts = np.zeros((len(found), table.columns), dtype=np.uint32)
     for c, (whole, starts) in enumerate(table.joined):
-        # the candidates' texts, each with the APART after it, gathered as one: no match crosses an APART
         first = starts[found]
         ends = starts[np.minimum(found + 1, len(starts) - 1)]
         ends[found + 1 >= len(starts)] = len(whole)
@@ -656,7 +642,7 @@ def _exhaustive(table: Table, phrases, tree, weights, keep, k: int | None) -> li
     return _top(rows, _scores(table, rows, found, idfs, weights), k)
 
 
-COUNTS_HELD = 1 << 16  # phrases a table keeps the count of (``_count``), at most: a few dozen bytes each
+COUNTS_HELD = 1 << 16
 
 
 def _count(table: Table, phrase: Phrase) -> int:
@@ -676,7 +662,7 @@ def _count(table: Table, phrase: Phrase) -> int:
     counted = table.__dict__.setdefault("counted", {})
     n = counted.get(key)
     if n is None:
-        if len(tokens) == 1:  # a prefix: the rows its tokens' postings name, each once
+        if len(tokens) == 1:
             first, last = table._prefixed(tokens[0])
             start, end = (table.offsets[first], table.offsets[last]) if last > first else (0, 0)
             mark = np.zeros(len(table.rows), dtype=bool)
@@ -858,13 +844,13 @@ def _kept_best(rows, scores, k: int, keep) -> list[tuple[int, float]]:
     return _top(rows[chosen], scores[chosen], k)
 
 
-RUNS = 4096  # new records up to which ``copy_kept`` copies the old ones run by run, past it through a mask
+RUNS = 4096
 
 
 def copy_kept(out, counts, held, placed) -> None:
     np = _np
     assert np is not None
-    if counts.ndim > 1:  # a record as one item of its bytes: a mask over rows of 2 or 3 columns took 10 times as long
+    if counts.ndim > 1:
         whole = np.dtype((np.void, counts.dtype.itemsize * counts.shape[1]))
         out, counts = out.view(whole).reshape(-1), np.ascontiguousarray(counts).view(whole).reshape(-1)
     kept = counts if bool(held.all()) else counts[held]

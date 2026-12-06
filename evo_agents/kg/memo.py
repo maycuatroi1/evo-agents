@@ -1,26 +1,4 @@
-"""Memoized tasks (definition D9).
-
-A memo key encodes the stage, the code version and every (input name, input version) pair, each part
-length-prefixed. Concatenating values without names or lengths lets two compensating changes collide:
-Dagster hit exactly that (issue #34184). A task without a code version is refused, never keyed by run.
-
-A traced task (``run_traced``) also reads entries of a table shared by every task of its stage, such as the
-identifier index of the link stage. Keying it by a digest of the whole table would recompute every task whenever
-one entry changes. It is keyed instead by the entries it read last time, as build systems with recorded
-dependencies do: the memo keeps, under the task's inputs, the keys it read, and its output under its inputs plus
-a digest of what those keys held. The next run looks the keys up again; the output counts only while every one of
-them holds what it held. A task is a function of its inputs and of what it reads, so the same values make it read
-the same keys and return the same output.
-
-A memo is a directory, one gzipped file an entry: ``<stage>/<first two hex digits of the key>/<the rest>``, the
-output and its hash. An entry is written to a temporary file and moved into place, so another build sharing the memo
-reads a whole entry or none, and a build that crashes keeps every entry it wrote. Two builds that write one key write
-the same output, a task being a function of its key. ``Memo(None)`` keeps its entries in memory.
-
-A memo opened where a ``memo.sqlite`` of an earlier version sits beside it (``<path>.sqlite``) first takes its rows
-into entry files, once (``IMPORTED`` marks it done): those rows hold answers a model was paid for, by a key the hub
-holds, that no blob gives again (``evo_agents.sqlite_legacy``).
-"""
+"""Memoized build tasks, kept as one gzipped file per entry and keyed by stage, code version and inputs."""
 
 from __future__ import annotations
 
@@ -35,7 +13,7 @@ from pathlib import Path
 
 from evo_agents.kg.protocol import canonical_json, sha256
 
-IMPORTED = ".imported-sqlite"  # the marker of a memo that took the rows of the memo.sqlite beside it
+IMPORTED = ".imported-sqlite"
 
 
 def _enc(part) -> bytes:
@@ -91,7 +69,7 @@ class Memo:
         if path is not None:
             path.mkdir(parents=True, exist_ok=True)
             _import_sqlite(path)
-        self.held: dict[tuple[str, str], tuple[object, str]] = {}  # the entries of a memo kept in memory
+        self.held: dict[tuple[str, str], tuple[object, str]] = {}
         self.hits: Counter[str] = Counter()
         self.misses: Counter[str] = Counter()
 
@@ -183,10 +161,10 @@ def _import_sqlite(root: Path) -> None:
                 continue
             try:
                 entry = {"output": json.loads(gzip.decompress(output)), "output_hash": output_hash}
-            except (OSError, EOFError, ValueError):  # a row a crash cut: computed again when a build needs it
+            except (OSError, EOFError, ValueError):
                 continue
             _write_entry(path, json.dumps(entry, ensure_ascii=False, sort_keys=True).encode("utf-8"))
-    except errors():  # not read whole: no marker, so the next open tries again; the rows taken stay
+    except errors():
         return
     marker.write_text(f"{legacy.name}\n", encoding="utf-8")
 

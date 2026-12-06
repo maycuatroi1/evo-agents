@@ -1,31 +1,13 @@
-"""What the text of the kg tools calls a node, and the argument names the tools take besides their own.
-
-The stored id of a file, a section of one and a symbol repeats a word the reader does not need:
-``evo-agents:file:evo_agents/kg/snapshot/core.py``, ``harness:file:docs/x.md#setup``,
-``symbol:evo-agents:evo_agents/kg/snapshot/core.py::SnapshotView.search``. The text shows them as
-``evo-agents:evo_agents/kg/snapshot/core.py``, ``harness:docs/x.md#setup`` and
-``evo-agents:evo_agents/kg/snapshot/core.py::SnapshotView.search``: source, path, then the symbol or
-the section, the form ``bindings/*.yaml`` already uses. Every other id (``plan:x/step:2``, ``repo:x``, ``seam:x``,
-``dir:x:path``) reads well and stays. Each tool takes the readable form and the stored one alike (``stored``); the
-structured result keeps the stored ids.
-
-Agents guess argument names: Codex sent kg_impact ``files``, ``targets``, ``target``, ``changed`` and ``name``, and
-kg_context ``budget`` and ``max_tokens`` (2026-09-20 to 2026-10-17). ``arguments`` takes the names of ALIASES as the
-tool's own, and refuses any other unknown name with a message that lists the right ones.
-"""
+"""The readable ids the kg tools print for nodes, and the argument names the tools take besides their own."""
 
 from __future__ import annotations
 
-# The prefixes of the ids of other kinds: a source with one of these names keeps its stored ids, so a readable id
-# never reads like the id of a plan, a repo or a symbol.
 RESERVED = frozenset({"commit", "dir", "plan", "repo", "requirement", "seam", "source", "symbol", "usecase"})
 _FILE = ":file:"
 _SYMBOL = "symbol:"
 
-# What the header of a kg_search says before the words of the query no shown result holds (the facets read it).
 UNCOVERED_MARK = "no shown result holds:"
 
-# Per tool: an argument name agents use for one of the tool's own.
 ALIASES = {
     "kg_search": {
         "q": "query",
@@ -56,7 +38,6 @@ ALIASES = {
         "node_ids": "ids",
         "symbol": "ids",
         "symbols": "ids",
-        # A path or an id: kg_impact reads a path that names no file as an id, and an id that names no node as a path.
         "files": "paths",
         "file": "paths",
         "path": "paths",

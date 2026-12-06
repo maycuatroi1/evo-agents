@@ -1,38 +1,4 @@
-"""Where one kg_* call spends its time in the hub's api, phase by phase (plan kg-hub-serve-latency, criterion a1).
-
-The route of POST /v1/kg/{project}/tools/{tool} and the hub's /mcp open a ``CallTiming`` with ``timing()`` around
-``evo_agents.hub.server.kg.service.tools.tool_result``; the code on the call's way records its phases with ``phase``,
-on the event loop and on the kg pool's threads alike, as a thread of ``kg_pool.run`` runs in a copy of the caller's
-context and so holds the same ``CallTiming``. Outside ``timing()`` (``kg serve``, the bench, the hub's other reads)
-``phase`` records nothing.
-
-The phases, in the order a call meets them (each in milliseconds; a phase the call skipped is absent):
-
-- ``pre``: from the request's arrival (``RequestContext``) to the route: the middlewares, the credential's check
-  (``Authenticate``), the body's parsing.
-- ``db``: the transaction that reads the caller's access, the project's builds, the reader's audience and the project's
-  search settings, its connection taken from the pool included; within it ``db_access``, ``db_graphs``,
-  ``db_audience`` and ``db_settings`` (the settings, the named graph and a run's default graph).
-- ``branch``: the snapshot of a draft branch the call names.
-- ``policy``: the reader's ceiling (``ProjectRules.ceiling``).
-- ``snapshot``: the snapshot held for the project (``SnapshotCoordinator.ready``), a wait for a newer build's load
-  included, and the reader's view of it.
-- ``queue``: from the call's submission to the kg pool to the start of its thread; ``thread``: the call's time on the
-  thread; ``resume``: from the thread's end to the loop taking the answer back, the loop's lag.
-- On the thread: ``search`` (the hits, or a context's or an impact's seeds), ``walk`` (a context's walk, an impact's
-  walk back), ``pack`` (``tool`` less ``search`` and ``walk``: the text and the data written), ``tool`` (the tool's
-  whole run) and ``envelope`` (the MCP result: the label of what it read, the cut for kg_more). Within ``search``:
-  ``embed`` (the embedding model's run on the query, ``semantic.query_vector``), ``vectors`` (the nearest vectors)
-  ``rank`` (the project's walk, or locate's reading, over the scored hits), ``entities`` (an entity's place given
-  to the documents that mention it), ``mentions`` (what the hits mention) and ``terms`` (the code a Vietnamese
-  query's English terms find, ``evo_agents.kg.glossary``); the rest of ``search`` is the full-text
-  retrieval.
-- ``trace``: a run's call recorded in its system's traces; ``rerank``: the project's plugins' rankers;
-  ``note``: what a run's call revealed, noted.
-- ``total``: from the request's arrival (or the start of ``timing()`` without one) to the result, before it is
-  written as JSON. The route's Server-Timing header adds ``serialise``, which the body cannot hold, and its
-  ``total`` counts it.
-"""
+"""Where one kg_* call spends its time in the hub's api, phase by phase, recorded inside ``timing()`` only."""
 
 from __future__ import annotations
 
@@ -41,7 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-KEY = "timing_ms"  # the key of the phases in a result's structuredContent
+KEY = "timing_ms"
 
 
 class CallTiming:

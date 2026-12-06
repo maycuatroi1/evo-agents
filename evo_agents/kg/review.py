@@ -1,59 +1,5 @@
-"""The review queue of a build: what in a project's knowledge graph a person should look at, computed by seven rules
-over a build that has clusters (``evo_agents.kg.clusters``), with no model.
-
-- ``dangling_mention``: an item (a document, a plan) mentions code the graph does not hold, the dangling mentions its
-  source's coverage counts (``evo_agents.kg.pipeline.link``). A dated item (a commit, a pull request, a chat message,
-  a plan or document under ``completed/`` or an archive directory) wrote of the tree as it was and nobody edits it, so
-  its dangling or ambiguous mentions open an item only when a fix links them (DATED_KINDS);
-- ``unmentioned_document``: a Document no other node mentions or links to, its own sections aside;
-- ``cluster_without_knowledge``: a level-1 cluster with code (File, Symbol) and no Document, Plan, Problem or Claim;
-- ``possible_duplicate``: nodes of one kind whose normalised names are the same and whose ids differ, unless they are
-  each repo's own file at one path (``AGENTS.md`` of two repos);
-- ``ambiguous_match``: an item with mentions whose name matched several nodes, or a path edge resolved to one of
-  several files with that path;
-- ``bulk_noise``: images, generated files and plan steps whose name repeats across plans, BULK or more of a kind in
-  one place;
-- ``conflicting_claim``: two ``extracted`` edges (``evo_agents.kg.entities.core``) with one subject and one relation and
-  two objects, stated by two different documents, each with conf CLAIM_CONF or more. The item is about the pair: its
-  evidence is the subject, both objects and one source document of each edge, all required, and ``detail.claims``
-  holds both edges. The relations the entity step adds itself (CLAIM_SKIP: ``mentions``, ``refers_to``,
-  ``synonym_of``) and ``relates_to``, the one relation of the lightrag style, state no claim. A subject and relation
-  with many objects open at most CLAIM_PAIRS items.
-
-An item holds its rule, the ids of the nodes it is about (``evidence``), the level-1 cluster its first node counts in,
-with the level-1 cluster of each of its nodes, the action it suggests and what it found (``detail``: a count, samples).
-Its fingerprint hashes the rule with what the item is about (a node id, an edge id, a cluster id, a kind
-and name, a directory) and nothing that changes from build to build, so a dismissal kept by fingerprint holds across
-builds. A reader sees an item only through its nodes: the first ``required`` nodes of its evidence must all be
-visible, the rest are shown when visible, and the item needs ``least`` visible nodes (``visible_item``).
-
-The queue respects the decisions writers took (``evo_agents.kg.pipeline.curation``), which the build applied before
-the review: a deprecated node or edge, two node ids merged into one, a node a decision linked.
-
-- An item whose required node is deprecated is not open; the deprecated nodes of an item about several drop out of
-  it, and an item left with too few (a duplicate alone, noise below BULK, a cluster without code) is not open.
-- Merged ids are one node (the other is an alias), so a duplicate pair a merge joined is no item.
-- An item about the mentions of a node is not open once decision links leave that node, as many as its mentions, or
-  once every link of its fix (below) is in the graph and the fix covers each of its mentions. A document a decision
-  links to is mentioned. A path edge to one of several files is not open once a decision declares it, deprecates
-  it, or links its source to one of the files with the same relation.
-
-Each open item may carry its fix in ``detail.fix``: the decisions that would close it, each ``{kind, src, rel, dst,
-reason}`` as the hub takes one (``evo_agents.hub.kg.sources.decisions``), proposed only when one target is plausible.
-
-- ``dangling_mention``, ``ambiguous_match`` of mentions: link the item (``mentions``) to the one file whose base name
-  and directory name are a sample's (a moved file), the one symbol of the item's repo with a sample's name, or for
-  ``path::name`` the one symbol of that name in the one file of that path;
-- ``ambiguous_match`` of a path edge: when one of the files lives in the source's repo, declare the edge to it, and
-  deprecate the edge the resolver chose when that was another;
-- ``unmentioned_document``: deprecate a document under an archive directory (ARCHIVE), else link the nearest
-  directory document of its repo (README, index, INSTRUCTIONS, SKILL or AGENTS) at most DOC_LEVELS directories up
-  to it;
-- ``possible_duplicate``: merge the nodes of one label, unless two are files at different paths;
-- ``bulk_noise``: deprecate each node of it;
-- ``cluster_without_knowledge``: no decision; ``detail.report`` says the item is for a person to read, in a report;
-- ``conflicting_claim``: no decision; which claim holds is for a person to say.
-"""
+"""The review queue of a build: what in a project's knowledge graph a person should look at, computed by rules with
+no model."""
 
 from __future__ import annotations
 
@@ -68,7 +14,6 @@ from evo_agents.kg.graph.model import Clusters, Graph
 from evo_agents.kg.pipeline.link import DATED_DIR
 from evo_agents.kg.protocol import sha256
 
-# the rules an ontology states (``evo_agents.kg.ontology_rules``); a graph whose ontology states none has no item of them
 ONTOLOGY_RULES = ("wrong_endpoint", "cardinality", "cycle", "duplicate_key", "missing_prop")
 RULES = (
     "dangling_mention",
@@ -96,13 +41,12 @@ ACTIONS = {
 }
 KNOWLEDGE_KINDS = frozenset({"Document", "Plan", "Problem", "Claim"})
 CODE_KINDS = frozenset({"File", "Symbol"})
-# Kinds whose names repeat by design: a symbol or a section is named within its file, a file by its base name.
 UNIQUE_SKIP = frozenset(
     {"Symbol", "Section", "File", "Directory", "Source", "Repo", "Commit", "ChatMessage", "PlanStep", "PullRequest"}
 )
-DATED_KINDS = frozenset({"Commit", "PullRequest", "ChatMessage"})  # items that wrote of the tree as it was
-BULK = 3  # nodes of one kind of noise in one place that make an item
-EVIDENCE = 50  # node ids an item keeps; ``detail.count`` says how many there were
+DATED_KINDS = frozenset({"Commit", "PullRequest", "ChatMessage"})
+BULK = 3
+EVIDENCE = 50
 SAMPLES = 5
 GENERATED = re.compile(
     r"(^|/)(node_modules|dist|build|vendor|__generated__|generated|\.next|coverage)/"
@@ -111,15 +55,13 @@ GENERATED = re.compile(
     re.IGNORECASE,
 )
 ARCHIVE = re.compile(r"(^|/)(archive|archived|attic|deprecated|legacy|old|obsolete)/", re.IGNORECASE)
-PARENT_DOCS = ("readme", "index", "instructions", "skill", "agents")  # a directory's document names, as stems
-DOC_LEVELS = 2  # an unmentioned document looks this many directories up for its parent document
-FIX_REL = "mentions"  # what a fix links an item to its target by
-CLAIM_STATUS = "extracted"  # the status of what a model stated (``evo_agents.kg.entities.core.STATUS``)
-CLAIM_CONF = 0.6  # the least conf of an edge of a conflicting claim: the conf the entity step gives a relation
-# relations of the entity step that state no claim; relates_to, a lightrag relation, has no predicate, so two objects
-# of one subject are two links, not two answers
+PARENT_DOCS = ("readme", "index", "instructions", "skill", "agents")
+DOC_LEVELS = 2
+FIX_REL = "mentions"
+CLAIM_STATUS = "extracted"
+CLAIM_CONF = 0.6
 CLAIM_SKIP = frozenset({"mentions", "refers_to", "synonym_of", "merged_from", "relates_to"})
-CLAIM_PAIRS = 20  # items one subject and relation open at most
+CLAIM_PAIRS = 20
 
 Visible = Callable[[tuple], bool]
 
@@ -173,9 +115,9 @@ def _clean(text: str) -> str:
 class _Fixer:
     def __init__(self, graph: Graph, deprecated: set[str]):
         self.nodes = graph.nodes
-        self.by_base: dict[str, list[str]] = defaultdict(list)  # a file's base name -> files and documents
-        self.by_name: dict[str, list[str]] = defaultdict(list)  # a symbol's name, and its last part -> symbols
-        self.docs: dict[tuple, list[str]] = defaultdict(list)  # (repo, directory) -> documents
+        self.by_base: dict[str, list[str]] = defaultdict(list)
+        self.by_name: dict[str, list[str]] = defaultdict(list)
+        self.docs: dict[tuple, list[str]] = defaultdict(list)
         for nid, n in sorted(graph.nodes.items()):
             if nid in deprecated:
                 continue
@@ -256,7 +198,7 @@ class _Fixer:
         repo = self.repo(nid)
         stem = posixpath.splitext(posixpath.basename(path))[0].lower()
         directory = posixpath.dirname(path)
-        if stem in PARENT_DOCS:  # a directory's own document is mentioned from above
+        if stem in PARENT_DOCS:
             directory = posixpath.dirname(directory) if directory else None
         for _level in range(DOC_LEVELS):
             if directory is None:
@@ -308,7 +250,7 @@ class _Review:
         self.deprecated = {nid for nid, n in self.nodes.items() if _deprecated(n)}
         self.degree: Counter = Counter()
         self.mentioned: set[str] = set()
-        self.linked: dict[str, set[tuple[str, str]]] = defaultdict(set)  # src -> (rel, dst) of edges decisions link
+        self.linked: dict[str, set[tuple[str, str]]] = defaultdict(set)
         for e in graph.edges.values():
             if e["rel"] in STRUCTURAL or _deprecated(e):
                 continue
@@ -388,10 +330,10 @@ class _Review:
                 fix, whole = self.fixer.mentions(item_id, every, what)
                 fixed = whole and len(every) >= count and all((d["rel"], d["dst"]) in links for d in fix)
                 if len(links) >= count or fixed:
-                    continue  # decisions linked it
+                    continue
                 fix = [d for d in fix if (d["rel"], d["dst"]) not in links]
                 if not fix and _dated(self.nodes[item_id]):
-                    continue  # history nobody edits, and no link to take
+                    continue
                 self.add(rule, item_id, [item_id], {"mentions": count, "samples": every[:SAMPLES]}, fix=fix)
 
     def path_edges(self) -> None:
@@ -409,7 +351,7 @@ class _Review:
                 continue
             others = [c for c in sorted(by_path[_path(dst)]) if c != e["dst"]]
             if any((e["rel"], f) in self.linked.get(e["src"], ()) for f in [e["dst"], *others]):
-                continue  # a decision linked its source to one of the files
+                continue
             self.add(
                 "ambiguous_match",
                 eid,
@@ -452,7 +394,7 @@ class _Review:
         for (kind, key), ids in sorted(named.items()):
             paths = [_path(self.nodes[i]) for i in ids]
             if all(paths) and len(set(paths)) == 1:
-                continue  # each repo's own file at one path (AGENTS.md, CLAUDE.md), not one thing twice
+                continue
             if len(ids) >= 2:
                 order = self.ranked(ids)
                 self.add(

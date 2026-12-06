@@ -18,13 +18,13 @@ COVERAGE_NAMES = {"calls_across_files": "calls across files", "inheritance": "in
 class Impact:
     build: int
     depth: int
-    limit: int = 20  # dependents the text lists per hop (documents: doc_limit); the rest are counted
+    limit: int = 20
     seeds: dict[str, dict] = field(default_factory=dict)
-    reached: dict[str, dict] = field(default_factory=dict)  # {"hop", "node", "edge", "rels", "hub"} by node id
-    mentions: dict[str, list[dict]] = field(default_factory=dict)  # mentions edges by the node that mentions
+    reached: dict[str, dict] = field(default_factory=dict)
+    mentions: dict[str, list[dict]] = field(default_factory=dict)
     docs: dict[str, dict] = field(default_factory=dict)
     coverage: list[dict] = field(default_factory=list)
-    cut: list[dict] = field(default_factory=list)  # {"seed", "read", "total"}: seeds with more edges than read
+    cut: list[dict] = field(default_factory=list)
     ambiguous: list[dict] = field(default_factory=list)
     unmatched: list[str] = field(default_factory=list)
     missing: int = 0
@@ -73,11 +73,10 @@ def diff_lines(diff: str) -> dict[str, set[int]]:
             elif tag == "+":
                 current.update((new, max(old - 1, 1)))
                 new, new_left = new + 1, new_left - 1
-            elif tag != "\\":  # a context line, maybe with its leading space stripped
+            elif tag != "\\":
                 old, new, old_left, new_left = old + 1, new + 1, old_left - 1, new_left - 1
             continue
         if raw.startswith("diff --git "):
-            # Seen even when no hunk follows (a binary or mode-only change).
             rest = raw[len("diff --git ") :]
             current, old_path = None, None
             if " b/" in rest:
