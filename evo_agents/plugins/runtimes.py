@@ -1,16 +1,5 @@
-"""The runtimes plugins contribute: agents that speak the Agent Client Protocol (ACP, https://agentclientprotocol.com).
-
-A plugin declares a runtime in its manifest (``contributes.runtimes``, ``evo_agents.plugins.manifest``) with ``acp``,
-the command of an ACP agent, the models it offers (``models``) and the environment variables its agent needs
-(``secrets``). The hub registers it as ``<plugin>/<name>`` (``runtime_name``, a ``PluginName`` of
-``evo_agents.plugins.names``) in each project that enabled the plugin, next to the runtimes of the core (claude-code,
-opencode, codex), and a run asks for it by that name. A worker whose owner accepted the plugin gets the declaration
-from the hub, as an ``AcpRuntime`` (``to_json``, ``from_json`` of a ``PluginDeclaration``), in the answer to its
-heartbeat, finds the command on its PATH, and runs a run of the runtime through the core adapter of ACP
-(``evo_agents.worker.runtimes.acp``) with the declaration the claim carries.
-
-Standard library only: the hub, the worker and the command line share this module.
-"""
+"""The runtimes plugins contribute: agents that speak the Agent Client Protocol (https://agentclientprotocol.com),
+registered as ``<plugin>/<name>`` (docs/plugins.md, Runtimes)."""
 
 from __future__ import annotations
 
@@ -58,11 +47,11 @@ class AcpRuntime(PluginDeclaration):
     WHAT = "a runtime's"
     POINT = "runtimes"
 
-    runtime: str  # <plugin>/<name>, as runs name it
+    runtime: str
     plugin: str
-    version: str  # the plugin's installed version
+    version: str
     title: str
-    command: tuple[str, ...]  # the program, then its arguments
+    command: tuple[str, ...]
     models: tuple[str, ...] = ()
     secrets: tuple[str, ...] = ()
 

@@ -1,52 +1,5 @@
-"""Where the backend of an isolated plugin lives on the plugin host's machine, and how it starts (docs/plugins.md).
-
-Under the host's data directory ``root``, for plugin ``name`` at ``version``:
-
-- ``code/<name>/<version>/``: the bundle's files, written once by the host and read-only to the backend;
-- ``envs/<name>/<version>/``: its own virtual environment, ``python -m venv --without-pip`` from the host's Python,
-  then the wheels its requirements file names, installed from the bundle alone (``evo_agents.plugins.requirements``);
-- ``data/<name>/``: the one directory the backend writes, its HOME and, under ``tmp``, its TMPDIR, kept across
-  versions and restarts.
-
-When the host runs as root (the plugins service of the hub's compose file, with only the capabilities SETUID,
-SETGID, CHOWN and KILL), each backend runs under a user and group of its own, ``UID_BASE`` plus the plugin's id on
-the hub, without supplementary groups (``identity``). Its code and environment are root's, read-only to it, in a
-top directory of mode 0750 whose group is its own, so no other backend can even list them; its data directory is its
-own with mode 0700. The host has neither CAP_FOWNER nor CAP_DAC_OVERRIDE, so it changes the mode of a directory
-only while it owns it, and takes a directory back (chown to root) before it touches what is inside. pip runs under
-the backend's user too, never as root, in an empty directory of root's: the environment is the backend's while pip
-fills it and root's again after (``build_env``), and the requirements are a file the host wrote from the plugin's,
-refused unless every line names a hashed wheel of the bundle. Taking the environment back removes every link and
-set-id file of the backend's user in it and resets every mode (``_take_back``), and the marker of a directory written
-whole is created, never opened through a link (``_write_ready``): pip writes neither, so one there was planted by
-another process of that user, a link aimed at a file root may write.
-
-Isolation ``process`` is what a host that is not root can give: every backend under the host's own user. Their
-environments and arguments stay apart, but not their files, their /proc entries in the moment after exec, nor the
-host's: a backend can read the host's environment and any process of that user. The host refuses to start a backend
-that way unless it is told to (``Host(allow_shared_user=True)``, ``evo-agents hub plugin-host --allow-shared-user``),
-for a developer's machine; ``evo-agents plugin test`` runs the author's own plugin that way.
-
-The backend starts through a trampoline and a launcher. The trampoline is the host's own Python, isolated
-(``-I -S``: no site, no current directory). Started by the host, it first closes every file descriptor but 0, 1 and
-2, still as root (a loop may ignore ``close_fds``: uvloop does; with neither /proc/self/fd nor /dev/fd to list, it
-closes up to the limit of open files), then takes the backend's user and group, dropping every supplementary group,
-and exits NO_USER_EXIT unless it holds exactly them as its real, effective and saved IDs, with no capability left; it
-does so itself, so the start needs no argument of the event loop's subprocess_exec that some loops lack
-(``backend_command``). A backend that keeps the host's user (isolation ``process``) never runs with root as its real,
-effective or saved user, nor with a capability, unless ``evo-agents plugin test`` says so for the author's own plugin
-(``KEEP_ROOT``). Then it
-changes into the backend's data directory, which root may not enter, and sets the resource limits
-(``backend_limits``: no core file, open files, address space, and in isolation ``uid`` the processes of the user), so
-they hold before any code of the plugin runs, then execs the environment's Python, isolated too (``-I``), with the
-launcher. The launcher marks the process not dumpable on Linux (``prctl(PR_SET_DUMPABLE, 0)``) and exits 70 when that
-fails, then runs the entry as ``__main__``. The environment of the backend is built from nothing (``backend_env``):
-PATH, HOME, TMPDIR, LANG, VIRTUAL_ENV and the plugin's name, version and protocol. Its secrets never travel in an
-environment variable or an argument: they come on its stdin, in ``initialize``. The host marks itself not dumpable
-too (``set_not_dumpable``).
-
-Standard library only.
-"""
+"""Where the backend of an isolated plugin lives on the plugin host's machine, under which user, and the
+trampoline and launcher it starts through (docs/plugins.md, Where a backend runs)."""
 
 from __future__ import annotations
 
@@ -65,22 +18,22 @@ from evo_agents.plugins.bundle import read_bundle
 from evo_agents.plugins.protocol import PROTOCOL
 from evo_agents.plugins.requirements import WHEELS, RequirementsError, normalized, parse_requirements
 
-UID_BASE = 200_000  # the user and group of the backend of plugin id N are UID_BASE + N, when the host runs as root
+UID_BASE = 200_000
 PR_SET_DUMPABLE = 4
-NOT_DUMPABLE_EXIT = 70  # the launcher's exit code when it cannot mark the process not dumpable
-READY = ".evo-ready"  # the marker of a directory written whole: the bundle's SHA-256, or the requirements'
-REQUIREMENTS_COPY = ".evo-requirements.txt"  # the file pip reads, written by the host from the plugin's
-INSTALL_TIMEOUT = 600  # seconds for one venv and its requirements
+NOT_DUMPABLE_EXIT = 70
+READY = ".evo-ready"
+REQUIREMENTS_COPY = ".evo-requirements.txt"
+INSTALL_TIMEOUT = 600
 SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin"
-LIMITS = {"core": 0, "nofile": 1024, "as": 4 * 1024**3}  # per process: no core file (it would hold the secrets)
-NPROC = 128  # processes and threads of a backend's user, in isolation uid (RLIMIT_NPROC counts by real user)
-SAME_USER = "-"  # the trampoline's user argument when the backend keeps the host's user, which must not be root
-KEEP_ROOT = "root"  # the same, root included: `evo-agents plugin test` only, which runs the author's own plugin
-NO_USER_EXIT = 71  # the exit code of the trampoline or the killer when it cannot take the user it is given
-KILLER_UID_BASE = 100_000  # the real user of the process that kills plugin id N's processes is KILLER_UID_BASE + N
-MAX_PLUGIN_ID = UID_BASE - KILLER_UID_BASE  # ids from here on would meet the users of the backends: never run
-MAX_FDS = 1 << 20  # where the trampoline stops closing descriptors when it can neither list them nor ask the limit
-CLOSE_FDS = (  # every descriptor but 0, 1 and 2: uvloop's subprocess_exec ignores close_fds
+LIMITS = {"core": 0, "nofile": 1024, "as": 4 * 1024**3}  # no core file: it would hold the plugin's secrets
+NPROC = 128  # RLIMIT_NPROC counts by real user
+SAME_USER = "-"
+KEEP_ROOT = "root"
+NO_USER_EXIT = 71
+KILLER_UID_BASE = 100_000
+MAX_PLUGIN_ID = UID_BASE - KILLER_UID_BASE
+MAX_FDS = 1 << 20
+CLOSE_FDS = (  # uvloop's subprocess_exec ignores close_fds
     "def close_fds():\n"
     "    try:\n"
     "        fds = [int(n) for n in os.listdir('/proc/self/fd' if os.path.isdir('/proc/self/fd') else '/dev/fd')]\n"
@@ -98,11 +51,11 @@ CLOSE_FDS = (  # every descriptor but 0, 1 and 2: uvloop's subprocess_exec ignor
     "            except OSError:\n"
     "                pass\n"
 )
-TAKE_USER = (  # take a user and group, no other group and no capability, or exit NO_USER_EXIT; never user 0
+TAKE_USER = (
     "def refuse(why):\n"
     "    sys.stderr.write('evo-agents plugin: ' + why + '\\n')\n"
     f"    sys.exit({NO_USER_EXIT})\n"
-    "def held_caps():\n"  # CapPrm, CapEff and CapAmb on Linux, none elsewhere
+    "def held_caps():\n"
     "    if not sys.platform.startswith('linux'):\n"
     "        return []\n"
     "    with open('/proc/self/status') as status:\n"
@@ -124,7 +77,7 @@ TAKE_USER = (  # take a user and group, no other group and no capability, or exi
     "        refuse('cannot take user %d: %s' % (euid, exc))\n"
     "    if held != ((ruid, euid, suid), (gid, gid, gid), []) or any(caps):\n"
     "        refuse('does not hold exactly user %d and group %d with no capability' % (euid, gid))\n"
-    "def keep_user():\n"  # the host's own user: never root by any of its IDs, and no capability
+    "def keep_user():\n"
     "    try:\n"
     "        ids = os.getresuid() if hasattr(os, 'getresuid') else (os.getuid(), os.geteuid())\n"
     "        caps = held_caps()\n"

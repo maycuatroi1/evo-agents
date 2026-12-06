@@ -1,9 +1,4 @@
-"""What a command shows a person, kept apart from what it found (Strategy, and Composite for views made of views).
-
-A command's ``run`` returns a :class:`Result`: the data, which ``--json`` prints as it is, and a :class:`View`, which
-writes the same data for a person. Commands never print themselves, so the JSON and the text cannot drift apart and a
-test reads either without capturing streams.
-"""
+"""What a command shows a person, kept apart from the data ``--json`` prints (docs/structure.md, Command classes)."""
 
 from __future__ import annotations
 
@@ -80,7 +75,7 @@ class Views(View):
 
     def write(self, out: TextIO) -> None:
         for part in self.parts:
-            part.write(out)  # each part its own way: a Stderr part to stderr, a Verbatim one as it is
+            part.write(out)
 
 
 @dataclass(frozen=True)

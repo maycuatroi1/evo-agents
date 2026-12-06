@@ -1,26 +1,5 @@
-"""The proposals of @builder of an action (plan plugin-market, criterion a8): a plugin a member asked @builder to make
-for an industry, installing its release on the hub, and listing it on a market. ``KIND`` is the ``ActionKind`` of the
-three kinds, which ``proposals`` maps them to, as it maps an opportunity to ``opportunity_changes.KIND``.
-
-Their target is empty and their fields are in ``set``; none unsets a field, and none is versioned: proposing keeps
-version 0, and approving does the action once, as applied version 1, which never rolls back.
-
-- ``plugin`` (an admin of the project decides it): ``name`` (the plugin's id), ``industry``, ``need``, ``owner`` (of
-  the GitHub repo), ``visibility`` (public, private) and ``price`` (``free``, or USD per hub per month); ``repo`` (the
-  repo's name, the plugin's id when left out) and ``categories`` optional. Approving hands @builder the task in the
-  proposal's thread, for the member who approved it: create the repo from the template, write and test the plugin,
-  push it so its CI signs and releases it, add the repo to the project, then propose its install and its listing.
-- ``plugin_install`` (a hub admin decides it): ``repo`` (OWNER/REPO), ``tag`` and ``signer`` optional. Approving
-  downloads the release, trusts its signer for its publisher when the hub does not yet, and installs it as
-  ``evo-agents hub plugin install --github`` does (``market_install.install_github``).
-- ``plugin_listing`` (an admin of the project decides it): ``repo``, ``tag``, ``price``, ``industries``, and
-  ``categories``, ``seller`` (paid) and ``index`` (OWNER/REPO of the market, the default one when left out) optional.
-  Approving hands @builder the task in the thread: for a free plugin, a pull request that adds its entry to the index;
-  for a paid one, the listing and the bundle on the seller's hub with the member's account.
-
-@builder itself never publishes, installs or sets a secret: the CI of the repo publishes, the hub installs once a hub
-admin approves, and the member sets the secrets of the CI the run names.
-"""
+"""The proposals of @builder of an action: ``plugin``, ``plugin_install`` and ``plugin_listing``, each done once when
+approved and never rolled back (docs/plugins.md, Builder)."""
 
 from __future__ import annotations
 
@@ -58,13 +37,13 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.market import DEFAULT_SOURCE
 
 ACTIONS = (PLUGIN, PLUGIN_INSTALL, PLUGIN_LISTING)
-RUNS = (PLUGIN, PLUGIN_LISTING)  # approving one hands @builder a task in its thread
-DONE = 1  # the applied version of an action
-TEMPLATE = "maycuatroi1/evo-plugin-template"  # the GitHub template a new plugin's repo is made from
+RUNS = (PLUGIN, PLUGIN_LISTING)
+DONE = 1
+TEMPLATE = "maycuatroi1/evo-plugin-template"
 FIRST_TAG = "v0.1.0"
-PLUGIN_ID = re.compile(r"[a-z][a-z0-9-]{0,62}")  # a manifest's id
-SLUG = re.compile(r"[a-z][a-z0-9-]{0,31}")  # an industry or a category of plugin-market-v1
-OWNER = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # a GitHub user or organisation
+PLUGIN_ID = re.compile(r"[a-z][a-z0-9-]{0,62}")
+SLUG = re.compile(r"[a-z][a-z0-9-]{0,31}")
+OWNER = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 REPO_NAME = re.compile(r"[A-Za-z0-9_.-]{1,100}")
 REPO = re.compile(r"[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}")
 TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
@@ -72,11 +51,11 @@ SIGNER = re.compile(r"(sigstore|ed25519):\S{1,600}")
 SELLER = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 VISIBILITIES = ("public", "private")
 FREE = "free"
-MAX_USD = 100_000  # plugin-market-v1, price.usd_per_hub_month
+MAX_USD = 100_000
 MAX_NEED_CHARS = 2000
 MAX_SLUGS = 10
-MAX_OUTCOME_CHARS = 2000  # builder_proposals.outcome
-FIELDS = {  # kind -> (the fields it needs, those it may set)
+MAX_OUTCOME_CHARS = 2000
+FIELDS = {
     PLUGIN: (("name", "industry", "need", "owner", "visibility", "price"), ("repo", "categories")),
     PLUGIN_INSTALL: (("repo",), ("tag", "signer")),
     PLUGIN_LISTING: (("repo", "tag", "price", "industries"), ("categories", "seller", "index")),

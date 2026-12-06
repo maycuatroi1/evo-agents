@@ -1,11 +1,4 @@
-"""Files replaced whole, and JSON files read and written through them (docs/structure.md, section Shared
-infrastructure).
-
-``write_atomic`` writes a temporary file beside the target, flushed to disk, and renames it over the target with
-``os.replace``, so a reader or a crash finds the old file or the new one, never half of one. ``JsonFile`` reads a JSON
-document as a value that is never an exception (a file missing, broken or of another shape reads as the default)
-and writes it with ``write_atomic`` in the format its owner chose.
-"""
+"""Files replaced whole, and JSON files read and written through them (docs/structure.md, Shared infrastructure)."""
 
 from __future__ import annotations
 
@@ -19,7 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-PRIVATE = 0o600  # a file only its owner reads: credentials, sessions, a worker's state
+PRIVATE = 0o600
 PRIVATE_DIR = 0o700
 REPLACE_TRIES = 40  # of os.replace while Windows refuses it because another process has the file open a moment
 REPLACE_POLL = 0.05
@@ -48,7 +41,7 @@ def replace(source: Path | str, target: Path | str, *, tries: int = REPLACE_TRIE
 def write_atomic(
     path: Path, data: bytes, mode: int | None = None, *, durable: bool = True, tries: int = REPLACE_TRIES
 ) -> None:
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")  # created 0600
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
         if mode is not None:
             os.chmod(tmp, mode)

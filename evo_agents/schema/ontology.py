@@ -1,9 +1,4 @@
-"""Hub schema (definition D4) and per-project ontology extensions.
-
-A project's ``ontology.yaml`` may only add: new node kinds, new relations, new properties. It may not
-redefine a hub kind or relation, or declare two existing things equal; that keeps every extension
-conservative, so queries written against the hub schema mean the same thing in every project.
-"""
+"""Hub schema (definition D4) and per-project ontology extensions (docs/kg.md, Ontology rules)."""
 
 from __future__ import annotations
 
@@ -56,25 +51,24 @@ HUB_RELATIONS = {
     "member_of": ("Symbol", "Symbol"),
     "imports": ("File", "File"),
     "calls": ("Symbol", "Symbol"),
-    "inherits": ("Symbol", "Symbol"),  # a class to a class or interface it extends, implements or mixes in
-    "overrides": ("Symbol", "Symbol"),  # a method to the method of the same name up its class's chain
+    "inherits": ("Symbol", "Symbol"),
+    "overrides": ("Symbol", "Symbol"),
     "mentions": ("*", "*"),
     "implements": ("*", "*"),
     "verifies": ("*", "*"),
     "schedules": ("*", "*"),
-    "changes": ("Commit", "*"),  # a commit to a file or document it changed (a merge: against its first parent)
-    "merged_as": ("PullRequest", "Commit"),  # a merged pull request to the commit that merged it
-    "measured_by": ("Claim", "SignalKey"),  # a claim of a Lean Canvas to a signal key that measures it
-    "addresses": ("*", "Problem"),  # a plan, a claim or a goal to a problem of the hub it answers
-    "evidences": ("*", "Problem"),  # a line of evidence of the hub to the problem it shows hurts
-    "answers": ("Opportunity", "Problem"),  # an opportunity of the hub to a problem of its own project it answers
-    "refers_to": ("*", "*"),  # an entity a model stated to the one Symbol or File its name names (kg.entities.links)
-    "implemented_by": ("*", "*"),  # an entity an agent mapped to the Directory, File or Symbol implementing it
-    "synonym_of": ("*", "*"),  # two entities of one kind whose names are near in meaning (kg.entities.links)
-    "merged_from": ("*", "*"),  # an entity to the document whose entity a model merged into it (kg.entities.merge)
-    "has_column": ("Table", "Column"),  # a table or a view to each of its columns (the sql connector)
-    "references": ("Column", "Column"),  # a column to the column its declared foreign key names (the sql connector)
-    # a table to the code that defines it: the File, and the Symbol of the class when a class does; a range of two kinds
+    "changes": ("Commit", "*"),
+    "merged_as": ("PullRequest", "Commit"),
+    "measured_by": ("Claim", "SignalKey"),
+    "addresses": ("*", "Problem"),
+    "evidences": ("*", "Problem"),
+    "answers": ("Opportunity", "Problem"),
+    "refers_to": ("*", "*"),
+    "implemented_by": ("*", "*"),
+    "synonym_of": ("*", "*"),
+    "merged_from": ("*", "*"),
+    "has_column": ("Table", "Column"),
+    "references": ("Column", "Column"),
     "defined_by": ("Table", "File|Symbol"),
 }
 
@@ -113,8 +107,6 @@ def entry_name(entry) -> str | None:
 
 
 CARDINALITIES = ("one_to_one", "many_to_one", "one_to_many", "many_to_many")
-# the rule keys an entry may carry (``evo_agents.kg.ontology_rules`` checks a graph against them); a hub kind or
-# relation may be named in a mapping that carries only its own refinements, never a new domain or range
 RELATION_RULES = ("cardinality", "acyclic")
 KIND_RULES = ("keys", "required_props")
 

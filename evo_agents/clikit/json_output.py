@@ -1,9 +1,4 @@
-"""What a command prints with ``--json``: the declaration ``evo-agents hub contract`` reads from the parser.
-
-It lives here, under every package of evo_agents, so the command base of ``evo_agents.clikit`` and the commands of
-the hub, the worker and the knowledge graph declare it alike; ``evo_agents.hub.contract`` imports it back for the
-modules that take it from there.
-"""
+"""What a command prints with ``--json``: the declaration ``evo-agents hub contract`` reads from the parser."""
 
 from __future__ import annotations
 

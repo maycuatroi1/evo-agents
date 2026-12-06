@@ -126,7 +126,7 @@ def xlsx(rng: random.Random) -> bytes | None:
         crews.append([f"crew-{n + 1}", rng.choice(["dawn", "dusk", "night"])])
     workbook.properties.created = workbook.properties.modified = FIXED_TIME.replace(tzinfo=None)
     out = io.BytesIO()
-    # ExcelWriter, not workbook.save: save_workbook sets properties.modified to now, so each second gave other bytes
+    # not workbook.save: save_workbook sets properties.modified to now, so the bytes change every second
     ExcelWriter(workbook, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED)).save()
     return _fixed_zip(out.getvalue())
 

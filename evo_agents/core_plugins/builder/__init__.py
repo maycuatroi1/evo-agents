@@ -1,39 +1,5 @@
 """The core plugin builder: the agent type @builder, which changes the hub's settings and a client's plugins through
-group chat, never without an admin's approval (criterion a12 of plan hub-agent-plugins; ``docs/plugins.md``,
-Builder).
-
-An admin of a project that enabled the plugin enables its agent type, which creates the profile @builder there with
-the pack ``builder/builder``: its instructions and two skills, one for writing evo-agents plugins (the manifest,
-plugin/1, the iframe bridge of a page, signing, the CI that publishes a version to the hub) and one for changing the
-branding, the features, the config of a plugin and an agent profile. The type takes work from the project's admins
-alone (``mentioned_by: admin``): a writer who mentions @builder gets the hub's refusal in the thread.
-
-Three routes for a change:
-
-- A declarative one (the branding of the hub, a layer of features, a layer of a plugin's config in the project, an
-  agent profile, the autonomy policy, a problem, a goal or an agent system of the project) is a proposal: the agent calls the tool
-  ``builder__propose`` of the hub's /mcp, which checks the change, keeps it pending in builder_proposals, shows it in
-  the thread and tells the members who may approve it (a writer of the project for a problem, an admin otherwise).
-  They approve or reject it in the thread (``approve 12``, ``reject 12``), from the Inbox, or with the routes under
-  /v1/x/builder/<project>/proposals; approved, the hub applies it as the setting's next version, which
-  ``rollback 12`` makes a copy of the one before (``proposals``). The Curator's review run on a
-  night of the lens product proposes a change of the autonomy policy through the same tool, with no thread: an admin
-  decides it from the Inbox or the routes (plan loop-engine, criterion a9).
-- A change of code is the chat run itself: the agent works on the client's plugin repo the chat run checks out, pushes
-  its branch and the hub opens the draft pull request; the repo's CI (the skill's ``ci.yml``) tests, packs, signs and
-  publishes the version to the hub, where it waits as available until a hub admin upgrades to it.
-- A new plugin for an industry (plan plugin-market, criterion a8) is a proposal of an action, done once when approved
-  and never rolled back: kind ``plugin`` names the plugin, the industry, the need, the GitHub owner, public or private
-  and free or its price; approving it hands @builder the task in the thread, for the member who approved it: create the
-  repo from the template maycuatroi1/evo-plugin-template, write the plugin, pass ``evo-agents plugin test``, push and
-  tag it so the repo's CI signs and releases it (or uploads it to the seller), and add the repo to the project. The
-  agent then proposes ``plugin_install``, which a hub admin approves and the hub installs from the release, and
-  ``plugin_listing``, whose approval hands it the pull request into the market's index (free) or the listing on the
-  seller's hub (paid). @builder never publishes, installs or sets a secret itself (``plugin_changes``).
-
-The hub imports this package for the manifest only; ``server`` holds the tool, the event and the routes, and
-``proposals`` what they share; ``kinds`` what a proposal changes, and a module ``*_changes`` what each kind does.
-"""
+group chat once an admin approves (docs/plugins.md, Builder). The hub imports this package for the manifest only."""
 
 SERVER = "evo_agents.core_plugins.builder.server"
 KINDS = (
@@ -49,9 +15,8 @@ KINDS = (
     "plugin_install",
     "plugin_listing",
     "system",
-)  # tables.areas.settings.PROPOSAL_KINDS
-# The vocabulary of a line of evidence, copies of evo_agents.hub.problems (this package is read for its manifest alone;
-# tests.hub.test_builder keeps them equal).
+)
+# Copies of evo_agents.hub.problems: this package is imported for its manifest alone (tests.hub.test_builder).
 EVIDENCE_SOURCE_KINDS = ["hub_chat", "messenger", "chat_fpt", "email", "file", "harness", "other"]
 EVIDENCE_SIGNALS = [
     "complaint",
@@ -69,10 +34,10 @@ EVIDENCE_SIGNALS = [
     "pull",
     "intro",
     "idle_capacity",
-]  # the last seven: an opportunity's lines only
+]
 EVIDENCE_LABELS = ["public", "internal"]
 MAX_SUMMARY_CHARS = 500
-MAX_FIELDS = 50  # fields one proposal sets or unsets
+MAX_FIELDS = 50
 
 INSTRUCTIONS = (
     "You are @builder, the agent that changes this hub and the client's plugins for the project's admins. You change "

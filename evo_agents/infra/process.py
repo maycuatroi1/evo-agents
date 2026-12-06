@@ -1,11 +1,4 @@
-"""A process group, signalled and stopped whole (docs/structure.md, section Shared infrastructure).
-
-``ProcessGroup(pgid)`` sends a signal to every process of the group (``signal``, False when none is there or none
-may be signalled) and tells whether one is left (``alive``). ``stop`` and ``astop`` end it the one way the packages
-of evo-agents do: SIGTERM, a wait of up to ``grace`` seconds that the caller gives (a process reaped, a record that
-says the job ended), then SIGKILL of whatever is left. POSIX only: on Windows there is no process group to signal,
-and ``signal`` is False.
-"""
+"""A process group, signalled and stopped whole; POSIX only (docs/structure.md, Shared infrastructure)."""
 
 from __future__ import annotations
 

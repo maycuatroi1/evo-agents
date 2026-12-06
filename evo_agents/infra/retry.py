@@ -1,10 +1,4 @@
-"""When to try a failing call again, and how long to wait first (docs/structure.md, section Shared infrastructure).
-
-A ``RetryPolicy`` holds three strategies: how many tries (``tries``, None for no end), the delay before each new try
-(a ``Delays``: ``Exponential`` doubles to a ceiling with jitter, ``Steps`` walks a fixed list), and which errors are
-worth another try (``retry_on``: exception types, or a predicate). ``call`` and ``acall`` run a callable under it;
-``Backoff`` counts the failures of a loop that runs itself and hands out the next delay.
-"""
+"""When to try a failing call again, and how long to wait first (docs/structure.md, Shared infrastructure)."""
 
 from __future__ import annotations
 
@@ -61,7 +55,6 @@ class RetryPolicy:
     delays: Delays = field(default_factory=lambda: Fixed(0.0))
     tries: int | None = 3
     retry_on: tuple[type[BaseException], ...] | Callable[[BaseException], bool] = (Exception,)
-    # the seconds an error asks to wait itself (an HTTP Retry-After), or None to wait what ``delays`` says
     asked: Callable[[BaseException], float | None] | None = None
 
     def delay(self, failures: int, error: BaseException | None = None) -> float:

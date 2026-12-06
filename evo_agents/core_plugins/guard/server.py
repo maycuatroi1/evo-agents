@@ -1,13 +1,5 @@
-"""The routes of the core plugin guard (``evo_agents.core_plugins.guard``, ``docs/guard.md``).
-
-- ``router``, under /v1/x/guard/<project>/ for a member with a grant on a project that enables the plugin: the
-  project's private names (``terms``) and the patterns of the repos it publishes (``targets``), which its members read
-  and an admin of the project (or of the hub) adds and removes, each change one audit row that names the row's id, never
-  the term; a target may declare the language of its text (``en``), which the guard enforces too; and ``check``, which tells a member whether a text would pass the hub's guard.
-- ``policy_router``, GET /v1/guard/policy for a member or the agent of a run, and GET /v1/worker/guard/policy for a
-  worker (whose token works under /v1/worker/ alone): the policy of the whole hub, the terms hashed (``evo_agents.hub.guard.core``), with an ETag. The evo-hub plugin's hooks keep
-  it on a member's machine and a worker takes it when the digest its heartbeat carries changes.
-"""
+"""The routes of the core plugin guard: a project's terms and targets, the text check, and the hub's policy
+(docs/guard.md)."""
 
 from __future__ import annotations
 

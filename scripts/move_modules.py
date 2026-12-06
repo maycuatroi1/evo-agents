@@ -124,7 +124,7 @@ def main() -> None:
     for path in tracked_text_files():
         before = path.read_text(encoding="utf-8")
         after = rewrite(before, moves)
-        if path.suffix == ".py":  # after rewrite, which would take the NEW parent x of x.py moved to x/core.py for x
+        if path.suffix == ".py":
             after = rewrite_imports(after, leaves, noted, str(path.relative_to(ROOT)))
         if after != before:
             path.write_text(after, encoding="utf-8")

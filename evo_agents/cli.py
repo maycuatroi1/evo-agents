@@ -1,9 +1,4 @@
-"""Command line entry point: ``evo-agents``. :func:`tree` is the whole command line as one ``Group`` of
-``evo_agents.clikit``: the ``harness`` commands, written here, then the tree of each package's ``cli``.
-
-``main`` answers ``evo-agents kg hook ...`` before building any of it: Claude Code runs ``kg hook post-search`` after
-every grep, so that hook loads no parser at all, and the other hooks only their own.
-"""
+"""Command line entry point: ``evo-agents``, built as one ``evo_agents.clikit`` ``Group`` by :func:`tree`."""
 
 from __future__ import annotations
 
@@ -212,16 +207,14 @@ def elsewhere_in(root: argparse.ArgumentParser):
     def hint(path: tuple[str, ...], bad: str, rest: tuple[str, ...]) -> list[str]:
         if not index:
             index.extend(p for p, _ in command_tree(root))
-        typed = (*path, bad, *rest)  # `worker curator show`: the commands that end like it and hold its other words
-        # what the commands under the word that was typed say of themselves: a tie goes to the candidate whose own
-        # words (`proposal`) that text uses
+        typed = (*path, bad, *rest)
         about = " ".join(text for words, text in _node_help(root).items() if words[: len(path)] == path).lower()
         found = []
         for candidate in index:
             if candidate[-1] != typed[-1] or not safe(typed[-1], candidate[-1]):
                 continue
             above = iter(candidate[:-1])
-            shared = sum(1 for word in typed[1:-1] if word in above)  # inner words, in order
+            shared = sum(1 for word in typed[1:-1] if word in above)
             if shared and candidate != typed:
                 named = sum(1 for word in candidate[:-1] if word not in typed and word in about)
                 found.append((-shared, -named, len(candidate), candidate))
@@ -279,13 +272,13 @@ def main(argv: list[str] | None = None) -> int:
     _utf8_streams()
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:3] == ["kg", "hook", "post-search"]:
-        # Claude Code runs this one after every grep: it loads neither the parsers of other commands nor the harness.
-        from evo_agents.hub.kg.client.grep_hook import main as post_search  # asks the hub (evo_agents.kg.post_search)
+        # Claude Code runs this after every grep, so it loads no parser.
+        from evo_agents.hub.kg.client.grep_hook import main as post_search
 
         def run() -> int:
             return post_search(argv[3:])
     elif argv[:2] == ["kg", "hook"]:
-        from evo_agents.kg.cli.hook import run_hook  # the parsers of the other hooks only
+        from evo_agents.kg.cli.hook import run_hook
 
         def run() -> int:
             return run_hook(argv[2:])
@@ -294,7 +287,7 @@ def main(argv: list[str] | None = None) -> int:
         if argv[:1] == ["hub"]:
             from evo_agents.hub.cli.extensions import refreshed
 
-            if refreshed(argv):  # a command a plugin added since the list was kept: read the hub's list again
+            if refreshed(argv):
                 parser = build_parser()
         args = parser.parse_args(argv)
         from evo_agents.kg import claude_code

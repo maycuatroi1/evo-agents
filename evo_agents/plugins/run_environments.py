@@ -1,16 +1,5 @@
-"""The run environments plugins contribute: container images a worker runs the agent of a run in.
-
-A plugin declares an environment in its manifest (``contributes.environments``, ``evo_agents.plugins.manifest``): an
-image pinned by its digest, the network the container reaches (``none`` or ``outbound``) and its mounts, tmpfs or
-named volumes (``Mount``). The hub registers it as ``<plugin>/<name>`` (``environment_name``) in each project that
-enabled the plugin. The eighth axis of an agent profile, ``environment`` (``evo_agents.hub.profiles``), names
-environments: ``host``, the worker's own machine as runs always had it (``HOST``), and those of plugins. A claim picks
-the first environment of the profile's allowlist the claiming worker takes and hands its declaration, as a
-``ContainerEnvironment`` (``to_json``, ``from_json``), to the worker, whose container provider runs the agent there
-(``evo_agents.worker.environments``). A profile whose axis allows all runs on the host.
-
-Standard library only: the hub, the worker and the command line share this module.
-"""
+"""The run environments plugins contribute: container images pinned by digest that a worker runs the agent of a
+run in, registered as ``<plugin>/<name>`` beside ``host`` (docs/plugins.md, Environments)."""
 
 from __future__ import annotations
 
@@ -21,13 +10,12 @@ from dataclasses import dataclass
 from evo_agents.plugins.manifest import FORBIDDEN_TARGETS, MAX_ENVIRONMENT_MOUNTS, Manifest
 from evo_agents.plugins.names import PluginDeclaration, PluginName
 
-HOST = "host"  # the worker's own machine: no container, as every run ran before environments
-PROVIDERS = ("host", "container")  # the providers of the core; an environment of a plugin is a container
+HOST = "host"
+PROVIDERS = ("host", "container")
 NETWORKS = ("none", "outbound")
 MOUNT_TYPES = ("tmpfs", "volume")
 MAX_IMAGE_CHARS = 512
 MAX_SIZE_MB = 65536
-# [registry[:port]/]repository[:tag]@sha256:<64 hex>, as plugin.schema.json has it
 IMAGE = re.compile(
     r"[a-z0-9]+(?:[._-][a-z0-9]+)*(?::[0-9]{1,5})?(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*"
     r"(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?@sha256:[0-9a-f]{64}"
@@ -115,12 +103,12 @@ class ContainerEnvironment(PluginDeclaration):
     WHAT = "an environment's"
     POINT = "environments"
 
-    environment: str  # <plugin>/<name>, as the environment axis of a profile names it
+    environment: str
     plugin: str
-    version: str  # the plugin's installed version
+    version: str
     title: str
-    image: str  # pinned by its digest
-    network: str  # one of NETWORKS
+    image: str
+    network: str
     mounts: tuple[Mount, ...] = ()
 
     provider = "container"

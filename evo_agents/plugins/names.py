@@ -1,15 +1,5 @@
-"""The names of what a plugin contributes and the hub registers as its own, ``<plugin>/<name>``, and the declarations
-of those a worker runs a run with.
-
-A runtime (``evo_agents.plugins.runtimes``), an environment (``evo_agents.plugins.run_environments``) and an agent pack
-(``evo_agents.plugins.agent_packs``) of a plugin are registered under a ``PluginName``: the plugin's id, ``/``, then the
-contribution's name, so no two plugins share one and none is taken for one of the core (``claude-code``, ``host``). A
-runtime and an environment reach a worker as a ``PluginDeclaration``, with the plugin's id, its installed version and
-a title, and each subclass adds what it declares: ``to_json`` and ``from_json`` carry it, and ``declared`` reads the
-contributions of a manifest.
-
-Standard library only: the hub, the worker and the command line share this module.
-"""
+"""The ``<plugin>/<name>`` names the hub registers plugins' runtimes, environments and agent packs under, and the
+declarations of those a worker runs a run with."""
 
 from __future__ import annotations
 
@@ -20,10 +10,10 @@ from typing import Any, ClassVar, Self
 
 from evo_agents.plugins.manifest import PLUGIN_ID, Manifest
 
-SEPARATOR = "/"  # between a plugin's id and the name of its contribution: sandbox/fake
-CONTRIBUTION = r"[a-z][a-z0-9_-]{0,62}"  # a contribution's name, as plugin.schema.json has it
+SEPARATOR = "/"
+CONTRIBUTION = r"[a-z][a-z0-9_-]{0,62}"
 PLUGIN_NAME = re.compile(PLUGIN_ID[1:-1] + SEPARATOR + CONTRIBUTION)
-LINE = re.compile(r"[^\x00-\x1f\x7f]+")  # one line of text
+LINE = re.compile(r"[^\x00-\x1f\x7f]+")
 MAX_TITLE_CHARS = 200
 
 
@@ -70,12 +60,12 @@ class PluginDeclaration:
     ``head_problem``, ``own_from_json``), of a contribution of a manifest (``own_of``), and which contributions it
     reads (``declares``)."""
 
-    KEY: ClassVar[str]  # runtime: the key of its name in its JSON, and the field that holds it
-    WHAT: ClassVar[str]  # a runtime's: how its messages name it
-    POINT: ClassVar[str]  # runtimes: the extension point of the manifest it is contributed to
+    KEY: ClassVar[str]
+    WHAT: ClassVar[str]
+    POINT: ClassVar[str]
 
     plugin: str
-    version: str  # the plugin's installed version
+    version: str
     title: str
 
     @property

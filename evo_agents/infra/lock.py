@@ -1,11 +1,4 @@
-"""An exclusive lock on a file, between the processes of one machine (docs/structure.md, section Shared
-infrastructure).
-
-``flock`` where there is ``fcntl``, a one-byte ``msvcrt`` lock on Windows. ``try_lock`` takes it without waiting,
-``lock`` waits for it, ``unlock`` lets it go; ``wait_lock`` tries every ``poll`` seconds for at most ``wait`` seconds.
-``FileLock(path).held(wait)`` opens the lock file (making its directory), holds the lock for a block and closes it,
-yielding whether it got the lock.
-"""
+"""An exclusive lock on a file, between the processes of one machine (docs/structure.md, Shared infrastructure)."""
 
 from __future__ import annotations
 

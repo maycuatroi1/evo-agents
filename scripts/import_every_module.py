@@ -1,13 +1,6 @@
 """Import every module of evo_agents and exit 1 naming the ones that fail.
 
-The ci job `py311` runs it on Python 3.11, the oldest version requires-python names, with every extra installed: a
-name of the standard library added after 3.11 or a syntax only a later Python reads fails here at import time.
-
-It also checks the imports written inside functions, which run only when the code path does: every
-``from evo_agents... import n`` and ``import evo_agents...``, at any depth of a module of evo_agents, must name a module
-that imports and a name that module has (an attribute, or a submodule), so a move cannot leave behind a lazy import
-that breaks only when the hub reaches it.
-"""
+Also checks every ``evo_agents`` import written inside a function, so a move cannot leave a lazy import broken."""
 
 from __future__ import annotations
 
@@ -20,8 +13,8 @@ from pathlib import Path
 
 import evo_agents
 
-SKIP = (".migrations.versions.", ".plugin_migrations.")  # alembic revisions load through alembic, not an import
-MAIN = "__main__"  # runs the command line when imported
+SKIP = (".migrations.versions.", ".plugin_migrations.")  # alembic loads its revisions itself, not by import
+MAIN = "__main__"
 
 
 def lazy_import_problems(module: pkgutil.ModuleInfo) -> list[str]:

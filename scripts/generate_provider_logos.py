@@ -37,7 +37,7 @@ LOBE_VERSION = "1.100.0"
 LOBE = f"https://registry.npmjs.org/@lobehub/icons-static-svg/-/icons-static-svg-{LOBE_VERSION}.tgz"
 OMNIROUTE = "https://raw.githubusercontent.com/cheaper-inference/OmniRoute/{commit}/public/providers/{name}.svg"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128 Safari/537.36"
-SIZE = 64  # px of a raster logo, twice the largest tile it is drawn in
+SIZE_PX = 64
 MAX_SVG = 64 * 1024
 
 
@@ -45,7 +45,6 @@ def google(domain: str) -> str:
     return f"https://www.google.com/s2/favicons?domain={domain}&sz=128"
 
 
-# provider id -> source; None: the provider publishes no icon (its site is down or has none), so it keeps its tile
 LOGOS: dict[str, str | None] = {
     "claude": "lobe:claude",
     "custom-openai": None,
@@ -255,7 +254,7 @@ LOGOS: dict[str, str | None] = {
 
 
 def fetch(url: str) -> bytes:
-    # curl rather than urllib: some of these sites send an incomplete certificate chain that curl completes
+    # curl, not urllib: some of these sites send an incomplete certificate chain that curl completes
     done = subprocess.run(["curl", "-fsSL", "--max-time", "30", "-A", UA, url], capture_output=True)
     if done.returncode:
         raise SystemExit(f"{url}: curl failed ({done.stderr.decode(errors='replace').strip()})")
@@ -293,7 +292,7 @@ def check_svg(source: str, data: bytes) -> bytes:
     if root is None:
         raise SystemExit(f"{source}: no <svg> element")
     if "viewBox=" not in root.group(0):
-        # an SVG with a width and a height but no viewBox would not scale: give it the box of its own size
+        # an SVG with a width and a height but no viewBox would not scale
         size = [re.search(rf'\b{side}=["\']([0-9.]+)(?:px)?["\']', root.group(0)) for side in ("width", "height")]
         if not all(size):
             raise SystemExit(f"{source}: the SVG has neither a viewBox nor a width and a height")
@@ -303,7 +302,7 @@ def check_svg(source: str, data: bytes) -> bytes:
 
 
 def to_png(source: str, data: bytes) -> bytes:
-    from PIL import Image  # the one dependency, outside the project's: uv run --with pillow
+    from PIL import Image
 
     try:
         image = Image.open(io.BytesIO(data))
@@ -316,12 +315,12 @@ def to_png(source: str, data: bytes) -> bytes:
     if box is None:
         raise SystemExit(f"{source}: the image is empty")
     image = trim_white(image.crop(box))
-    scale = SIZE / max(image.size)  # up as well as down: a 32 px favicon fills the square like a large icon
+    scale = SIZE_PX / max(image.size)
     image = image.resize(
         (max(1, round(image.width * scale)), max(1, round(image.height * scale))), Image.Resampling.LANCZOS
     )
-    square = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    square.paste(image, ((SIZE - image.width) // 2, (SIZE - image.height) // 2))
+    square = Image.new("RGBA", (SIZE_PX, SIZE_PX), (0, 0, 0, 0))
+    square.paste(image, ((SIZE_PX - image.width) // 2, (SIZE_PX - image.height) // 2))
     out = io.BytesIO()
     square.save(out, format="PNG", optimize=True)
     return out.getvalue()
@@ -380,7 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     for old in args.output.iterdir():
         if old.suffix in {".svg", ".png"}:
             old.unlink()
-    written: dict[str, tuple[str, str]] = {}  # source -> (file name, where from)
+    written: dict[str, tuple[str, str]] = {}
     manifest: dict[str, str] = {}
     failed: list[str] = []
     for id, (source, stem) in planned.items():

@@ -1,34 +1,5 @@
-"""Signatures of plugin bundles, and the publishers a hub trusts.
-
-A bundle is signed by its publisher; the signature travels beside it as a JSON object, the envelope:
-
-- ``{"kind": "sigstore", "sha256": "<hex>", "bundle": {...}}``: the Sigstore bundle that the CI workflow of the
-  plugin's repo made with its own OIDC identity, keyless (``sigstore sign`` in GitHub Actions). ``read_signature``
-  wraps a Sigstore bundle file as it is, taking ``sha256`` from its message digest.
-- ``{"kind": "ed25519", "sha256": "<hex>", "signature": "<base64>"}``: an Ed25519 signature of the bundle's bytes by
-  one of the publisher's keys (``sign_ed25519``), for hubs that cannot reach Sigstore.
-
-The operator lists the publishers it trusts in EVO_HUB_PLUGIN_PUBLISHERS, comma-separated entries
-``ID=sigstore:OWNER/REPO/.github/workflows/FILE.yml`` (the workflow whose runs may sign, with ``@BRANCH`` after it
-when the repo's default branch is not main) or ``ID=ed25519:KEY`` (the public key, 32 bytes in base64); one id may have several entries, several workflows or keys being rotated
-(``parse_publishers``). A manifest names its publisher by id.
-
-``verify`` checks the envelope against the bundle's bytes and the trusted publishers, in this order, and raises
-SignatureError with a ``reason`` and a sentence an admin can act on: ``unsigned`` (no envelope), ``malformed`` (not
-an envelope of a known kind), ``altered`` (the bytes are not the ones signed, their SHA-256 differs), ``untrusted``
-(the publisher is not listed, or has no identity of the envelope's kind), ``invalid`` (the signature does not verify)
-and ``untrusted`` again when a Sigstore signature verifies but its workflow is not one the publisher's entry names.
-SignatureUnavailable means the check could not run (the trust root or a package is missing) and says nothing about
-the bundle.
-
-Sigstore bundles are checked by ``SigstoreVerifier`` with sigstore-python against Sigstore's public-good trust
-root, fetched over TUF and cached; the certificate's issuer must be GitHub Actions' and one of its identities (the
-workflow ref, ``https://github.com/OWNER/REPO/.github/workflows/FILE.yml@refs/...``) must be a run of one of the
-publisher's workflows, the repository ignoring case, the workflow's path exactly, at a tag (``refs/tags/``) or on the
-repo's default branch: a run on any other branch or on a pull request is refused, naming its ref. Ed25519 needs
-``cryptography``.
-Both are imported only when a signature is checked, so the module loads on a core install.
-"""
+"""Signatures of plugin bundles (Sigstore keyless from a publisher's CI, or Ed25519) and the publishers a hub
+trusts (docs/hub.md, Plugins)."""
 
 from __future__ import annotations
 
@@ -44,9 +15,9 @@ from dataclasses import dataclass, replace
 SIGNATURE_KINDS = ("sigstore", "ed25519")
 REASONS = ("unsigned", "malformed", "altered", "untrusted", "invalid")
 GITHUB_ISSUER = "https://token.actions.githubusercontent.com"
-GITHUB = "https://github.com"  # where the identity of a workflow run starts
-SIGSTORE_MEDIA_TYPE = "application/vnd.dev.sigstore.bundle"  # the prefix of every version's mediaType
-MAX_SIGNATURE = 64 * 1024  # bytes of an envelope as JSON
+GITHUB = "https://github.com"
+SIGSTORE_MEDIA_TYPE = "application/vnd.dev.sigstore.bundle"
+MAX_SIGNATURE = 64 * 1024
 PUBLISHERS_VARIABLE = "EVO_HUB_PLUGIN_PUBLISHERS"
 PUBLISHER_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -54,7 +25,7 @@ _ENTRY = re.compile(r"([a-z0-9][a-z0-9-]{0,62})=(sigstore|ed25519):(\S+)")
 _WORKFLOW = re.compile(
     r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml)(?:@([A-Za-z0-9_][A-Za-z0-9_./-]*))?"
 )
-DEFAULT_BRANCH = "main"  # the default branch of a publisher's repo, unless its entry names another with @BRANCH
+DEFAULT_BRANCH = "main"
 _ISSUER_OIDS = (("1.3.6.1.4.1.57264.1.8", True), ("1.3.6.1.4.1.57264.1.1", False))  # Fulcio's, DER-encoded or raw
 ED25519_KEY_BYTES = 32
 ED25519_SIGNATURE_BYTES = 64
@@ -395,7 +366,7 @@ class SigstoreVerifier:
                         self._verifier = Verifier.production(offline=self.offline)
                     else:
                         self._verifier = self._factory()
-                except Exception as exc:  # TUF, the network or the cache: the check cannot run
+                except Exception as exc:
                     raise SignatureUnavailable(
                         f"cannot load Sigstore's trust root ({type(exc).__name__}: {exc}); try again shortly"
                     ) from None
