@@ -1,20 +1,4 @@
-"""The usage of a run the reaper ends: what its ``usage_update`` events add up to.
-
-A worker reports a run's usage with the report that ends it, so a run the reaper ends (``runs.service.state``: lost or failed
-when its lease ran out, failed past its timeout, cancelled once parked too long) kept none, and the figures and the
-cost of its plan counted it as free (finding #95 of the Curator: runs #626, #707, #818 and #820 of evo-agents spent
-over $341 that way). ``move_run`` gives such a run, while its usage is null, the usage its events tell
-(``keep_usage``), in the shape its worker would have reported (``usage_of_events``), so ``curator.run_cost`` reads its
-cost. A usage the worker reported is kept. A move to ``done`` gives none: the reaper ends a run done only when a new
-run resumes it in its session, whose total holds the parked run's spend.
-
-The next attempt of a lost plan, chat, author or step run that goes on in its session (``lost_attempt`` of its claim)
-reports the session's running total, which holds the lost run's spend too, and the lost run has that spend already
-from its events. So the report that ends such an attempt, in the lost run's session, keeps the cost of its own turns
-alone (``count_lost_once``, ``less_lost``): the session's total less the lost run's, and the figures that add runs up
-count the lost turn once. opencode's cost, each step's added up, and Codex's, which it does not report, hold no
-earlier spend.
-"""
+"""The usage of a run the reaper ends, added up from its ``usage_update`` events."""
 
 from __future__ import annotations
 
@@ -27,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.tables import core as tables
 
-ENDS = ("failed", "lost", "cancelled")  # the moves of the reaper that give a run the usage of its events
+ENDS = ("failed", "lost", "cancelled")
 CODEX, OPENCODE, CLAUDE_CODE = "codex", "opencode", "claude-code"
 _CAMEL = re.compile(r"(?<!^)(?=[A-Z])")  # Codex's app-server names its tokens in camelCase
 
@@ -70,7 +54,7 @@ def usage_of_events(runtime: str | None, bodies: Iterable) -> dict | None:
 async def keep_usage(conn: AsyncConnection, run_id: int) -> bool:
     r, e = tables.runs, tables.run_events
     runtime = (await conn.execute(select(r.c.runtime).where(r.c.id == run_id, r.c.usage.is_(None)))).scalar()
-    if runtime is None:  # a usage of its worker's, or no such run
+    if runtime is None:
         return False
     told = select(e.c.body).where(e.c.run_id == run_id, e.c.kind == "usage_update").order_by(e.c.seq)
     usage = usage_of_events(runtime, (await conn.execute(told)).scalars())

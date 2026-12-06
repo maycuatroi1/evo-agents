@@ -1,34 +1,4 @@
-"""The outcome of the Curator's merged changes, the revert the hub proposes, and the circuit breaker of the night shift.
-``evo_agents.hub.curator.ledger`` holds the model, ``evo_agents.hub.server.curator.routes.ledger`` the ledger's one writer.
-
-``measure_outcomes`` is the job ``curator.outcomes``, every ten minutes: for each change of the Curator merged at least
-the charter's ``outcome_days`` (7 by default) ago and not measured yet, in a transaction of its own under the change's
-row lock, it counts the figures of the project again with ``curator.collect``'s own count (``collect.compute_figures``),
-as the owner of the project's night shift reads it, over the ``outcome_days`` after the merge, and compares them with
-those that set the proposal off (its first line in the ledger) per unit of activity (``ledger.outcome_of``). It adds the
-line ``outcome`` (keep, revert or unclear) to the ledger, one per change, audited as curator.outcome. A ``revert`` makes
-it propose the revert of the merge commit (``propose_revert``): a proposal of kind ``revert``, tier 1 at least, of the
-same project, lens and label, whose draft plan reverts that commit alone and whose evidence is what the figures after
-the merge hold for the metrics that got worse, ``revert_of`` naming the proposal it undoes; a global skill the hub
-published from that merge gets its version before again at once (``skill_release.republish``). The owner finds the
-revert in the Inbox (a notification of kind proposal, whatever room the day's ``max_decisions_per_day`` leaves) and on
-Telegram, and accepts it as any proposal of tier 1: it becomes the Curator's plan, which the night shift builds on a
-branch of its own and whose pull request waits for its owner. The outcome of a change with replays keeps, besides the
-figures of its lens, their verdict at the head it merged (``replay``, ``change_tiers.replay_verdict``).
-
-``check_circuit`` is the circuit breaker, which the night shift's gate (``curator.service.shift.gate_of``) runs under
-the schedule's row lock each minute, before anything else and whether the window is open or not: once the charter's
-``circuit_breaker.max_failed_in_a_row`` jobs of the night in a row went wrong (``curator.failed_in_a_row``), counting
-since the schedule last changed (a resume, a new worker), it pauses every schedule of the project with the reason
-(``schedules.pause_reason``, no member in ``paused_by``), cancels the runs they queued that are still queued, tells the
-owner of each schedule (the notice ``curator_paused``), writes the hub event ``curator.paused`` (``ops_events``) and
-audits curator.circuit. A job of the night is a run of the
-schedule for that night, which went wrong when it ended failed of a cause of the agent's (an empty or unknown cause
-included) and right when it ended done (a cancelled run, a lost one the hub tries again, and one that failed of an infra
-cause, ``curator.INFRA_CAUSES``, count neither way: ``infra_breaker`` holds off the kinds of run of its dependency;
-nor does one whose agent never started, ``curator.UNSTARTED_CAUSES``), or an outcome ``revert`` the hub recorded for the
-project in the night's span, which went wrong. ``evo-agents hub curator resume`` lets the night shift run again.
-"""
+"""The outcome of the Curator's merged changes, the reverts it proposes, and the night shift's circuit breaker."""
 
 from __future__ import annotations
 
@@ -52,11 +22,11 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-OUTCOME = "curator.outcome"  # the figures of a merged change counted again: "<project> proposal:<id> change:<id> ..."
-CIRCUIT = "curator.circuit"  # the circuit breaker paused the night shift: "<project> night=<date> failed=<n> ..."
+OUTCOME = "curator.outcome"
+CIRCUIT = "curator.circuit"
 NIGHT_SHIFT = "night_shift"
-MAX_CHANGES = 50  # merged changes one pass of the job measures
-CIRCUIT_DEFAULT = 2  # the charter's circuit_breaker.max_failed_in_a_row by default
+MAX_CHANGES = 50
+CIRCUIT_DEFAULT = 2
 
 
 def _days(charter: dict | None) -> int:
@@ -111,7 +81,7 @@ async def _trigger(conn: AsyncConnection, proposal) -> dict:
 
 
 async def _measure(conn: AsyncConnection, change_id: int, moment: datetime) -> str:
-    from evo_agents.hub.server.collect import compute_figures  # it queues runs through modules that import this one
+    from evo_agents.hub.server.collect import compute_figures
     from evo_agents.hub.server.curator.service.shift import owner_access
 
     c, lg, p = tables.curator_changes, tables.curator_ledger, tables.proposals
@@ -139,7 +109,7 @@ async def _measure(conn: AsyncConnection, change_id: int, moment: datetime) -> s
     after = await compute_figures(conn, access, change.merged_at, until, owner.owner_id)
     found = ledger.outcome_of(trigger, after, since=change.merged_at.isoformat(), until=until.isoformat())
     replayed = await change_tiers.replay_verdict(conn, change.id, change.head_sha)
-    if replayed["replays"]:  # the replays it merged on, kept with the figures of the lens
+    if replayed["replays"]:
         found = {**found, "replay": replayed}
     revert_id = None
     if found["result"] == "revert":
@@ -160,7 +130,7 @@ async def _measure(conn: AsyncConnection, change_id: int, moment: datetime) -> s
         what=what,
         details={"revert_proposal_id": revert_id, "outcome_days": days} if revert_id else {"outcome_days": days},
     )
-    if revert_id is not None:  # its line after the outcome's
+    if revert_id is not None:
         await skill_release.republish(conn, change, owner.owner_id)
     await audit.record(
         conn,
@@ -201,7 +171,7 @@ async def propose_revert(conn: AsyncConnection, change, proposal, found: dict, a
     evidence = _evidence(after, found)
     finding_ids: list[int] = []
     count = len(evidence)
-    if not evidence:  # no entry of the figures to point at: the evidence of the proposal it undoes
+    if not evidence:
         evidence = [item for item in proposal.evidence or [] if isinstance(item, dict)]
         finding_ids = list(proposal.finding_ids or [])
         count = max(int(proposal.evidence_count or 0), 1)
@@ -219,7 +189,7 @@ async def propose_revert(conn: AsyncConnection, change, proposal, found: dict, a
     )
     values = {
         "project_id": change.project_id,
-        "run_id": proposal.run_id,  # the review run whose figures set off the proposal it undoes
+        "run_id": proposal.run_id,
         "lens": proposal.lens,
         "kind": "revert",
         "title": title,
@@ -284,7 +254,7 @@ async def measure_outcomes(engine: AsyncEngine, *, now: datetime | None = None) 
         try:
             async with engine.begin() as conn:
                 outcomes[await _measure(conn, row.id, moment)] += 1
-        except Exception:  # one change failing leaves the others their turn
+        except Exception:
             log.exception("an outcome failed", extra={"change_id": row.id, "project": row.project})
             outcomes["failed"] += 1
     return dict(sorted(outcomes.items()))
@@ -292,7 +262,7 @@ async def measure_outcomes(engine: AsyncEngine, *, now: datetime | None = None) 
 
 async def _night_jobs(conn: AsyncConnection, due, night: date, since: datetime) -> list[tuple]:
     r, lg = tables.runs, tables.curator_ledger
-    first, last = curator.night_bounds(due.body, night)  # the window's start to the next one, or the period
+    first, last = curator.night_bounds(due.body, night)
     ran = await conn.execute(
         select(r.c.id, r.c.state, r.c.finished_at, r.c.failure_cause).where(
             r.c.schedule_id == due.id,
@@ -304,7 +274,7 @@ async def _night_jobs(conn: AsyncConnection, due, night: date, since: datetime) 
     jobs = [
         (row.finished_at, row.state == "failed", f"run:{row.id}")
         for row in ran
-        if not (row.state == "failed" and curator.breaks_nothing(row.failure_cause))  # a dependency's or a worker's
+        if not (row.state == "failed" and curator.breaks_nothing(row.failure_cause))
     ]
     local = func.timezone(curator.zone_of(due.body), lg.c.created_at)
     reverted = await conn.execute(
@@ -365,7 +335,7 @@ async def trip(conn: AsyncConnection, due, night: date, reason: str, which: list
     cancelled = await cancel_queued(conn, ids, reason) if ids else []
     run_ids = [int(item.split(":")[1]) for item in which if item.startswith("run:")]
     reverts = [int(item.split(":")[1]) for item in which if item.startswith("revert:")]
-    if ids:  # schedules already paused change nothing
+    if ids:
         await ops_events.curator_paused(
             conn, project_id=due.project_id, schedule_ids=ids, run_ids=run_ids, reverts=len(reverts)
         )

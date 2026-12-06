@@ -1,17 +1,4 @@
-"""The night's ``runtime`` and ``harness`` (``evo_agents.hub.runtime_metrics``), which ``evo_agents.hub.server.collect``
-adds to the figures of a span, counted without any model from what the reader may read:
-
-- the sessions the figures count (``facet_figures.sessions_of``), each with the parts of its facet the runtime and the
-  harness read (``facet_figures.RUNTIME_PARTS``), its evidence ``session:ID`` (``run:ID:1`` for a local run);
-- the runs that ended in the span, as the figures count them (of a plan the reader may read or a review run, never a
-  local run, which a member's session is): their own usage (tokens, cost, peak context, the first request's cache) and
-  the parts of their facet when the job hub.analyze_facets made one (the context, the compactions, the time of tools);
-- the pull requests that merged in the span: the repos of the plans the reader may read whose status is ``merged`` and
-  whose ``merged_at`` falls in the span, and the Curator's changes that merged in it, each (plan, repo) once, with the
-  cost of the runs of their plans that ended before the span's end;
-- the names of the project's repos, which the always-loaded files are grouped by;
-- the spool the digests of the span's sessions say (``runtime_metrics.SPOOL_KEYS``), a digest the reader may read.
-"""
+"""The night's ``runtime`` and ``harness`` figures of a span."""
 
 from __future__ import annotations
 
@@ -28,7 +15,7 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.sessions.facets import core as facets
 from evo_agents.hub.tables import core as tables
 
-RUN_PARTS = ("context", "compactions", "compaction", "tools", "hooks")  # of a run's facet
+RUN_PARTS = ("context", "compactions", "compaction", "tools", "hooks")
 MAX_PR_CHARS = 500
 
 

@@ -1,26 +1,4 @@
-"""The sessions of the night's figures, counted from the facets (``evo_agents.hub.sessions.facets.job``): what
-``evo_agents.hub.server.collect`` puts under ``tools`` (the sessions' part), ``programs``, ``environment`` (the
-sessions' part), ``repeated_commands``, ``corrections`` and ``sessions``, and the weekly series ``weekly``.
-
-The sessions of a span are, the latest first, at most MAX_SESSIONS of:
-
-- the facet of each session of the project whose moment (``session_facets.at``: the last line of its transcripts, or
-  when its digest was pushed) falls in the span, when the label of its transcripts or digest lets the reader read it
-  through the project's hub sink;
-- the digest of each session pushed in the span that has no facet yet (the job had no turn since), read as its facet
-  would be (``facets.digest_facet``), with the same rule;
-- the facet of each local run (a session on a member's machine the hub watches) that ended in the span, only when its
-  member is ``owner_id``, the owner of the charter, and only when the hub holds neither a facet nor a digest of the
-  same session, which already count it.
-
-An entry of a session names its evidence ``session:ID:FIELD:INDEX``, the entry INDEX of the list FIELD of the session's
-facet (``evo_agents.hub.server.proposals`` resolves it there, else in its digest); an entry of a local run names
-``run:ID:SEQ``, the event it first came in.
-
-``weekly`` adds up the numbers of every facet the reader may read until the end of the span (``facets.summary``):
-sessions as above, and the runs that ended, of a plan the reader may read or a review run, a local run of the owner as
-above. A week starts on Monday, in UTC; the latest week comes first.
-"""
+"""The sessions of the night's figures, counted from their facets, and the weekly series."""
 
 from __future__ import annotations
 
@@ -36,16 +14,13 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.sessions.facets import core as facets
 from evo_agents.hub.tables import core as tables
 
-MAX_SESSIONS = 1000  # sessions one count reads, the latest first
+MAX_SESSIONS = 1000
 MAX_WEEKS = 520
 TOP = 30
 SAMPLES = 5
 SAMPLE_CHARS = 200
 LISTS = ("tools", "bash", "errors", "repeated_commands", "commands", "command_at", "user_turns", "kg")
-# The fields a digest counts its own way (friction.SkillTally): the facet's ``skills`` are the Skill calls it read.
 DIGEST_FIRST = frozenset({"skills"})
-# The parts of a facet the runtime and the harness of the figures read (evo_agents.hub.runtime_metrics); the harness
-# reads the characters of each skill's text from ``skills``, which the skills of the figures read from digests instead.
 RUNTIME_PARTS = ("usage", "cost_usd", "context", "compactions", "compaction", "hooks", "sources", "loaded", "skills")
 PARTS = (*LISTS, *RUNTIME_PARTS)
 WEEK_SUMS = (
@@ -97,7 +72,7 @@ class Cause:
 
 @dataclass
 class Session:
-    source: str  # transcript, digest or local
+    source: str
     at: datetime
     key: str
     session: str | None
@@ -105,7 +80,7 @@ class Session:
     messages: int
     model: str | None
     lists: dict
-    numbers: dict | None = None  # the numbers of a digest that has no facet yet (facets.summary), for the weekly series
+    numbers: dict | None = None
 
     def evidence(self, name: str, index: int, item=None) -> str:
         if self.run is None:

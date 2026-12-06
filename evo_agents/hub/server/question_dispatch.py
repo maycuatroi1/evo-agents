@@ -1,21 +1,4 @@
-"""The questions core plugins ask their agent types, and the question runs that answer them
-(``evo_agents.hub.question_runs``; ``docs/plugins.md``, Agent types).
-
-``ask`` is ``core_plugin_api.ask_agent_type`` without its handles, in the plugin's transaction: it checks, in this
-order, the question, its asker and ref (422), the project and the plugin enabled there (404), the agent type (404), a
-ref the plugin asked before (that question again, ``made`` false, nothing else checked), the type's profile and
-``run_as`` (409), a worker of ``run_as`` the type may run on that takes question runs (409, each worker's reasons), the
-clearance of the place the answer goes (403, ``core_plugin_api.restricted``) and the cap the type's runs share (429).
-Then it queues a run of kind question dispatched by ``run_as`` with the credential kind machine, under the type's
-profile, in every repo of the project with no branch, with one attempt and what is left of the cap as its cost cap,
-keeps the question in agent_questions and audits ``<plugin>.ask`` in the project, ``run_as`` its actor.
-
-``answer_of`` is ``core_plugin_api.read_agent_answer``: a question of the plugin by its id, its clearance checked again.
-``question_prompt`` is the prompt of a question run at its claim; ``keep_answer`` keeps the answer of the worker's
-report of done (``runs.service.reports``); ``question_run_ended`` stores the outcome and the event agent.answer for the
-type's plugin when the run ends (``runs.service.state.record_move``), the clearance checked again; ``expire_queued`` fails a
-question run no worker claimed in QUEUE_SECONDS (``runs.service.reaper.recover_runs``).
-"""
+"""The questions core plugins ask their agent types, and the question runs that answer them."""
 
 from __future__ import annotations
 
@@ -45,7 +28,7 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-BUSY = "has no free slot"  # a worker that is only busy takes the question once a slot frees
+BUSY = "has no free slot"
 NO_QUESTION = "the plugin asked no question {id}"
 NO_WORKER = (
     "no worker claimed the question run in {seconds} seconds: no worker of {login} the agent type may run on was "
@@ -136,7 +119,7 @@ async def ask(
     enabled = None if project_id is None else await plugin_calls.enabled_in(conn, plugin, project_id)
     if enabled is None:
         raise not_enabled(plugin, project)
-    row = await enabled_type(conn, project_id, enabled.id, name, lock=True)  # one question of a type at once
+    row = await enabled_type(conn, project_id, enabled.id, name, lock=True)
     refusal = await type_refusal(conn, enabled, row, name)
     if refusal is not None and refusal[0] == 404:
         raise HTTPException(*refusal)
@@ -301,7 +284,7 @@ async def question_run_ended(conn: AsyncConnection, run_id: int, new: str) -> in
         return 0
     q = tables.agent_questions
     found = (await conn.execute(_question_select().where(q.c.run_id == run_id))).one_or_none()
-    if found is None:  # a question run of no question: none is made so
+    if found is None:
         log.warning("question run without a question", extra={"run_id": run_id})
         return 0
     outcome = new if _cleared_now(found) else "refused"

@@ -1,14 +1,4 @@
-"""Giving back a run's leases, and revoking the GitHub tokens among them (``docs/credentials.md``, section "Life of a
-lease"); moved out of ``credentials``, whose service (``credentials.service.leases``) and other callers import it
-from here.
-
-``end_leases`` marks revoked, in the caller's transaction, the leases of a run, of a worker or of that worker's run, and
-adds one credential.revoke audit row per run; the token of a run that runs as its owner (``runs.service.access``) is revoked in
-the same statement and its sealed value dropped, so it stops working with its lease; ``end_member_leases`` does it for
-every run a member dispatched in a project. ``revoke_tokens`` then revokes at GitHub, once that transaction commits,
-each token of the leases marked revoked that still holds its sealed value, and ``drop_expired`` drops the sealed values
-of tokens past their end. No log line, audit row or error holds a value.
-"""
+"""Giving back a run's leases and revoking the GitHub tokens among them."""
 
 from __future__ import annotations
 
@@ -29,7 +19,7 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-REVOKE_BATCH = 500  # GitHub tokens one pass of revoke_tokens takes
+REVOKE_BATCH = 500
 
 
 def _ids(values) -> str:
@@ -94,7 +84,7 @@ async def end_leases(
         target = (
             f"{run_target(row.project, row.plan_id, row.step_key, row.run_id)} leases={row.leases} "
             f"secrets={_ids(row.secrets)} github-app={row.tokens}"
-            + (f" run-access={row.run_tokens}" if row.run_tokens else "")  # a row without one reads as it always did
+            + (f" run-access={row.run_tokens}" if row.run_tokens else "")
             + f" by={by}"
         )
         await audit.record(
@@ -128,7 +118,7 @@ async def end_member_leases(
 def _pending_tokens(run_id: int | None, worker_id: int | None, batch: int):
     cl = tables.credential_leases
     statement = select(cl.c.id).where(
-        cl.c.provider == "github-app",  # a gateway key is the gateway's to revoke (``gateway.service.leases.sweep``)
+        cl.c.provider == "github-app",
         cl.c.sealed_value.is_not(None),
         cl.c.revoked_at.is_not(None),
         cl.c.expires_at > func.now(),
@@ -176,7 +166,7 @@ async def revoke_tokens(
     for index, lease_id in enumerate(pending):
         async with engine.begin() as conn:
             row = (await conn.execute(_take_token(lease_id))).one_or_none()
-            if row is None:  # revoked meanwhile by another pass, or being revoked now
+            if row is None:
                 continue
             try:
                 token = sealer.open(Sealed(row.sealed_value, row.nonce, row.key_id), lease_aad(lease_id))

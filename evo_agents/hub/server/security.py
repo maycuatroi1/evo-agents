@@ -1,71 +1,4 @@
-"""Hub credentials and the check every /v1 request goes through.
-
-A machine token is ``evh_``, a web session ``evs_``, the token of one worker ``evw_`` and the token of one run that runs
-as its owner ``evr_`` (``evo_agents.hub.server.runs.service.access``), each followed by 32 random bytes in base64url. Postgres
-keeps only the hex SHA-256 of any of them, in ``tokens`` with its kind; 32 random bytes need no key, while a pairing
-code, which is short, is kept as a ``keyed_digest`` under the session secret. The plaintext exists only in the response
-that issues it and on the holder's side. A token expires after TOKEN_TTL without use: using it pushes the expiry
-TOKEN_TTL past now, but the row is written at most once per TOUCH_EVERY, so a busy token does not write on every
-request. Revoked, expired and unknown credentials all get the same 401, which names
-``evo-agents hub login`` (``evo-agents worker join`` on the worker's routes).
-
-``Authenticate`` guards every path under /v1 except PUBLIC_PATHS and the paths under PUBLIC_PREFIXES, and fails
-closed: a route added later needs a credential unless it is listed there. Each public prefix checks a credential of
-its own. One serves the files of plugins' pages to their sandboxed frames, whose requests carry no cookie: a ticket in
-the path is their credential (``evo_agents.hub.server.plugins.service.pages``). Another is the API of the hub for plugins,
-whose credential is a plugin token, ``Authorization: Bearer evp_...`` (``evo_agents.hub.server.runs.routes.task_dispatch``). The
-third, HOOKS_PREFIX, holds the webhooks of core plugins, each under ``/v1/hooks/<its id>/``
-(``evo_agents.hub.server.plugins.service.extension``): a service outside the hub calls them with a secret of the plugin's, which
-the route compares itself; the request has no principal, so a route there that asks for the caller gets 401. The
-fourth, SELLER_PREFIX, is the API a seller's hub serves the hubs that buy its plugins
-(``evo_agents.hub.server.seller.service.api``): an order's secret or a licence the seller signed is the credential, which the
-route checks itself, as it checks that the feature seller is on. A machine token arrives as ``Authorization: Bearer`` and a web session as
-the SESSION_COOKIE cookie; each is accepted only through its own channel. A write (POST, PUT, PATCH, DELETE) made
-with the cookie must also carry X-Evo-CSRF, an HMAC of the session under the session secret that GET
-/v1/auth/web/csrf hands out; a Bearer request needs none, since a browser never adds that header by itself.
-Every comparison of a secret value is constant-time.
-
-An app session, ``eva_``, is a web session of one member that a first-party app signed in for them
-(``evo_agents.hub.server.identity.routes.app_sessions``): the hub keeps it as a ``tokens`` row of kind web whose host names the app,
-and its principal is of kind WEB, so every rule of a person at their keyboard holds for it as for the cookie
-(``web_only_steering``, a worker's ``dispatch_from`` web, their own grants and autonomy). It arrives only as
-``Authorization: Bearer``, never as the cookie, and needs no X-Evo-CSRF, as any Bearer request; ``Principal.app_session``
-tells it from the cookie.
-
-An ingest key of a project's signals, ``evi_...`` (``evo_agents.hub.signals``), arrives as ``Authorization: Bearer``
-and passes only to the one route it writes through, ``POST /v1/signals/{project}`` (INGEST_ROUTE), which checks the key
-itself; anywhere else it gets 403 before the database is asked, the routes that read signals included. That route also
-takes a member's machine token or web session, checked here as anywhere.
-
-A worker token arrives as ``Authorization: Bearer`` too, and works only under WORKER_PREFIX, the routes of the
-worker daemon, where machine tokens and web sessions get 403: neither side can stand in for the other, and the
-check happens before the database is asked. Every request under WORKER_PREFIX, the public /v1/worker/join included,
-carries ``X-Evo-Worker-Protocol: 1`` (``evo_agents.hub.runs.core``); any other value, or none, gets 426 so an old daemon
-learns it must be upgraded. A worker's principal is never a hub admin, whoever owns the worker. Outside /v1, the
-hub's /mcp takes a worker token too, for the agent of one run its worker holds (``evo_agents.hub.server.mcp.core``): that
-principal carries a ``RunScope``, and ``evo_agents.hub.server.project_registry.service.access.project_access`` holds
-every read and write to it.
-
-A run's token arrives as ``Authorization: Bearer`` and is its owner, with the owner's grants on every project and hub
-admin when the owner is one, while its lease is out (``runs.service.access``): the run is held by the worker it was leased to,
-its owner lets it run as them and still holds writer on its project, and neither the token nor its worker is revoked;
-otherwise it gets the same 401 as any other credential. It never works under WORKER_PREFIX, is refused the paths of
-``runs.service.access_rules`` with 403 and the reason, but those of the groups its owner's run reach opens, which the statement
-that finds the token reads with it (``Principal.run_reach``), and every write made with it, refused or not, adds an
-audit row naming the run. While it is answered, ``runs.service.access_rules.ACTING_RUN`` names the run, so no run starts from
-it unless its owner's run reach holds ``runs``; its principal acts for the run (``Principal.acts_for_run``) as the agent of a run on /mcp does, for the rules of
-the routes open to it; and a stream it opened looks again at each turn whether it is still live (``still_live``). The
-token of a KG run (``kg_run_access``, host ``kg-run:<run id>``) lives the same way without its run running as its
-owner, is never a hub admin, and reaches the routes of ``kg_run_access.ROUTES`` on its run's project alone. The
-gateway route's token of a run (``gateway.service.leases``) shares the prefix and is a credential of those routes alone: here
-it is unknown.
-
-The middleware reads credentials of HTTP requests only. A websocket under /v1 reaches the app only when its path is
-one of SELF_CHECKED_WEBSOCKETS, whose routes check their own credential (the two ends of the web terminal, see
-``evo_agents.hub.server.runs.routes.terminal``, and of the live view of a run's browser, ``evo_agents.hub.server.browser.service.view``);
-any other is closed during its handshake, which the client sees as a 403, so a websocket route added later is
-refused until it checks a credential and is listed there.
-"""
+"""Hub credentials and the check every /v1 request goes through."""
 
 from __future__ import annotations
 
@@ -104,18 +37,18 @@ log = logging.getLogger(__name__)
 MACHINE = "machine"
 WEB = "web"
 WORKER = "worker"
-RUN = "run"  # the token of a run that runs as its owner (``runs.service.access``)
-APP = "app"  # an app session as it arrives, Bearer; kept and seen as a web session (``app_sessions``)
+RUN = "run"
+APP = "app"
 PREFIXES = {MACHINE: "evh_", WEB: "evs_", WORKER: "evw_", RUN: "evr_", APP: "eva_"}
-STORED_KIND = {APP: WEB}  # the tokens.kind of a credential whose kind is not its own there
+STORED_KIND = {APP: WEB}
 TOKEN_BYTES = 32
-TOKEN_TTL = timedelta(days=90)  # without use; every use moves the expiry
-TOUCH_EVERY = timedelta(days=1)  # at most one write of last_used_at and expires_at per token in this time
+TOKEN_TTL = timedelta(days=90)
+TOUCH_EVERY = timedelta(days=1)
 SESSION_COOKIE = "evo_hub_session"
 CSRF_HEADER = "X-Evo-CSRF"
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 PROTECTED_PREFIX = "/v1/"
-WORKER_PREFIX = "/v1/worker/"  # the worker daemon's routes: a worker token works there and nowhere else
+WORKER_PREFIX = "/v1/worker/"
 PUBLIC_PATHS = frozenset(
     {
         "/v1/health",
@@ -126,50 +59,42 @@ PUBLIC_PATHS = frozenset(
         "/v1/auth/github",
         "/v1/auth/web/login",
         "/v1/auth/web/callback",
-        "/v1/auth/app-session",  # the app's signature is the credential (evo_agents.hub.server.identity.routes.app_sessions)
-        "/v1/worker/join",  # a pairing code or a pool's join token is the credential
-        "/v1/invites/preview",  # an invite link's token is the credential; it shows what the link gives, never more
-        # the secret token Telegram sends is the credential: the named exception of the core plugin telegram, whose
-        # webhook kept its path when the other core plugins' went under HOOKS_PREFIX
+        "/v1/auth/app-session",
+        "/v1/worker/join",
+        "/v1/invites/preview",
+        # Telegram's webhook secret is the credential; the one core plugin hook kept outside HOOKS_PREFIX.
         "/v1/telegram/webhook",
-        "/v1/branding",  # the sign-in page shows the hub's branding (evo_agents.hub.server.hub_admin.routes.branding)
+        "/v1/branding",
         "/v1/branding/logo",
         "/v1/branding/favicon",
-        "/v1/push/config",  # the public VAPID key a browser subscribes with, and which push senders are on
-        # the gateway route of runs on a provider account's model: a run's token is the credential (gateway.routes.proxy)
+        "/v1/push/config",
         "/v1/messages",
         "/v1/chat/completions",
         "/v1/responses",
         "/v1/models",
     }
 )
-HOOKS_PREFIX = "/v1/hooks/"  # the webhooks of core plugins, /v1/hooks/<plugin id>/... (plugin_routes)
-SELLER_PREFIX = "/v1/seller-api/"  # what a seller's hub serves buying hubs (seller_api)
-# Paths under these prefixes check their own credential: a ticket in the path (evo_agents.hub.server.plugins.service.pages), a
-# plugin token (evo_agents.hub.server.runs.routes.task_dispatch), a core plugin's own secret (HOOKS_PREFIX), or an order's secret
-# or a licence (SELLER_PREFIX).
+HOOKS_PREFIX = "/v1/hooks/"
+SELLER_PREFIX = "/v1/seller-api/"
+# Paths under these prefixes check their own credential (a ticket, a plugin token, a hook secret, an order's secret).
 PUBLIC_PREFIXES = ("/v1/plugin-ui/", "/v1/plugin-api/", HOOKS_PREFIX, SELLER_PREFIX)
-# Public paths with a random token in them: the token is the credential, and what the path gives is public anyway.
-PUBLIC_ROUTES = (
-    # the public key of a request to copy a secret here, which the hub the secret comes from fetches with no credential
-    # of this hub (evo_agents.hub.server.credentials.routes.transfers)
-    re.compile(r"/v1/secret-transfers/[A-Za-z0-9_-]{32}/key"),
-)
-# Websockets under /v1 whose routes check their own credential; every other one is closed before the app sees it.
+# The random token in these public paths is the credential, and what the path gives is public anyway.
+PUBLIC_ROUTES = (re.compile(r"/v1/secret-transfers/[A-Za-z0-9_-]{32}/key"),)
+# Every other websocket under /v1 is closed before the app sees it.
 SELF_CHECKED_WEBSOCKETS = (
-    re.compile(r"/v1/projects/[^/]+/runs/[^/]+/terminal"),  # the browser's end: the session cookie, Origin, CSRF
-    re.compile(r"/v1/worker/runs/[^/]+/terminal"),  # the worker's end: its evw_ token and the protocol header
-    re.compile(r"/v1/projects/[^/]+/runs/[^/]+/browser"),  # the live view's viewer: as the terminal's browser end
-    re.compile(r"/v1/worker/runs/[^/]+/browser"),  # the worker's end of the live view: as the terminal's
+    re.compile(r"/v1/projects/[^/]+/runs/[^/]+/terminal"),
+    re.compile(r"/v1/worker/runs/[^/]+/terminal"),
+    re.compile(r"/v1/projects/[^/]+/runs/[^/]+/browser"),
+    re.compile(r"/v1/worker/runs/[^/]+/browser"),
 )
-WEBSOCKET_REFUSED = 4403  # the close code of a websocket under /v1 that no route checks a credential of
-INGEST_PREFIX = "evi_"  # an ingest key of a project's signals (evo_agents.hub.signals)
-INGEST_ROUTE = re.compile(r"/v1/signals/[^/]+")  # where an ingest key writes, with POST, and nowhere else
+WEBSOCKET_REFUSED = 4403
+INGEST_PREFIX = "evi_"
+INGEST_ROUTE = re.compile(r"/v1/signals/[^/]+")
 LOGIN_HINT = "run `evo-agents hub login`"
 JOIN_HINT = "join the machine with `evo-agents worker join`"
 WWW_AUTHENTICATE = {"WWW-Authenticate": 'Bearer realm="evo-agents hub"'}
 
-_TOKEN = re.compile(r"ev[hswra]_[A-Za-z0-9_-]{43}")  # a prefix and 32 bytes of base64url without padding
+_TOKEN = re.compile(r"ev[hswra]_[A-Za-z0-9_-]{43}")
 
 
 def holds(role: str | None, needed: str) -> bool:
@@ -363,21 +288,14 @@ def _authenticate_run():
 AUTHENTICATE_RUN = _authenticate_run()
 RUN_TOKEN_LIVE = _live_run_token(tables.tokens.c.id == bindparam("token_id")).with_only_columns(tables.tokens.c.id)
 
-# What ``authenticate`` keeps of a credential it found live, in the api process's memory (``app.state.held_reads``),
-# for HELD_TTL seconds at most: a write of what AUTHENTICATE (AREA_CREDENTIAL) or AUTHENTICATE_RUN (AREA_RUN_CREDENTIAL)
-# reads drops it once the transaction commits, here and in every api process, so a token revoked, a lease given back,
-# a run no longer held or a grant taken back stops the next request. A credential not found is never kept. Watched by
-# the columns the statements read: the touch of users.last_seen_at drops nothing, and a token or lease inserted is a
-# credential nobody holds yet. Run tokens have an area of their own, as each change of a run's state drops it.
+# A write to a column AUTHENTICATE reads drops held credentials on commit, so a revoke stops the next request.
 AREA_CREDENTIAL, AREA_RUN_CREDENTIAL = "credential", "run_credential"
 HELD_TTL = 10.0
-TOKEN_COLUMNS = tuple(
-    tables.tokens.c[name] for name in ("id", "user_id", "kind", "token_hash", "host", "revoked_at")
-)  # not expires_at, which only the statements' own touch moves (later); a token is kept HELD_TTL past its expiry
+TOKEN_COLUMNS = tuple(tables.tokens.c[name] for name in ("id", "user_id", "kind", "token_hash", "host", "revoked_at"))
 USER_COLUMNS = tuple(tables.users.c[name] for name in ("id", "login", "admin_login", "admin_granted_at", "run_reach"))
 for _area in (AREA_CREDENTIAL, AREA_RUN_CREDENTIAL):
     cache.watch(_area, *TOKEN_COLUMNS, inserts=False)
-    cache.watch(_area, *USER_COLUMNS)  # a user added may take a login another answered to as an admin
+    cache.watch(_area, *USER_COLUMNS)
 cache.watch(
     AREA_RUN_CREDENTIAL,
     *(tables.credential_leases.c[name] for name in ("id", "token_id", "run_id", "worker_id", "revoked_at")),
@@ -399,11 +317,9 @@ class _NotLive(Exception):
 class RunScope:
     run_id: int
     project: str
-    role: str  # the owner's role on the project when the request came, at most writer
-    max_level: str  # the owner's grant's, when the request came
-    kind: str = "step"  # the run's kind: a judge run's agent reads the code graph alone (``mcp_tools.JUDGE_TOOLS``)
-    # What the memories of a run need (``memories.service.agents``): the profile and version it runs under, the handle of that
-    # profile when it is not its project's default (whose agent writes into its own namespace), and its chat and hop.
+    role: str
+    max_level: str
+    kind: str = "step"
     profile_id: int | None = None
     profile_version: int | None = None
     agent: str | None = None
@@ -420,23 +336,16 @@ class RunScope:
 class Principal:
     user_id: int
     login: str
-    admin: bool  # it acts as a hub admin: its account is one (``is_hub_admin``)
+    admin: bool
     token_id: int
-    kind: str  # MACHINE, WORKER or RUN (a Bearer token), or WEB (the session cookie, or an app session)
+    kind: str
     token_hash: str
-    scope: RunScope | None = None  # the agent of a run, on /mcp only; None for everyone else
-    run_id: int | None = None  # RUN: the run whose token it is, which acts as its owner; None for everyone else
-    # RUN: the groups of run_access_rules.REACH_GROUPS its owner lets their runs reach (users.run_reach), read with the
-    # token; empty for everyone else
+    scope: RunScope | None = None
+    run_id: int | None = None
     run_reach: frozenset[str] = frozenset()
-    # the EVO_HUB_ADMINS login its account answers to (``admin_login``), whatever ``admin`` says of this credential
     admin_login: str | None = None
-    # RUN of a KG run (``kg_run_access``): the one project it reaches, on the routes of ``kg_run_access.ROUTES`` alone;
-    # None for everyone else
     kg_project: str | None = None
-    # a hub admin made its account a hub admin (``admin_granted``), whatever ``admin`` says of this credential
     admin_granted: bool = False
-    # WEB of an app session (``eva_``, Bearer): a web session without the cookie, so no CSRF; False for everyone else
     app_session: bool = False
 
     def __repr__(self) -> str:
@@ -460,7 +369,7 @@ class Principal:
 
 @dataclass(frozen=True)
 class Issued:
-    token: str  # the plaintext, handed to the caller once and never stored
+    token: str
     token_id: int
     expires_at: datetime
 
@@ -585,14 +494,14 @@ async def authenticate(engine, token: str, kind: str, config, held: cache.Cache 
     token_id, user_id, login, admin_as, *rest = row
     run, rest = (rest[:4], rest[4:]) if kind == RUN else ((), rest)
     granted = bool(rest and rest[0])
-    admin = kind != WORKER and is_hub_admin(config, admin_as, granted)  # a worker acts for its owner on its own routes
+    admin = kind != WORKER and is_hub_admin(config, admin_as, granted)
     who = {"admin_login": admin_as, "admin_granted": granted}
-    if kind == APP:  # a web session of the member, carried by Bearer
+    if kind == APP:
         return Principal(user_id, login, admin, token_id, WEB, digest, **who, app_session=True)
     if not run:
         return Principal(user_id, login, admin, token_id, kind, digest, **who)
     run_id, reach, kg, project = run
-    if kg:  # a KG run's token: its project's KG routes alone, never as a hub admin (``kg_run_access``)
+    if kg:
         return Principal(user_id, login, False, token_id, kind, digest, run_id=run_id, kg_project=project)
     return Principal(user_id, login, admin, token_id, kind, digest, run_id=run_id, run_reach=frozenset(reach), **who)
 
@@ -621,7 +530,7 @@ def unauthorized(request: Request, message: str, *, clear_cookie: bool = False) 
 class _Status:
     def __init__(self, send):
         self.send = send
-        self.status = 500  # an app that raised before it answered is answered 500
+        self.status = 500
 
     async def __call__(self, message) -> None:
         if message["type"] == "http.response.start":
@@ -655,7 +564,7 @@ class Authenticate:
         if principal is None or principal.kind != RUN:
             await answer(scope, receive, send)
             return
-        with run_access_rules.acting(principal.run_id, principal.run_reach):  # no run starts unless its reach says so
+        with run_access_rules.acting(principal.run_id, principal.run_reach):
             if request.method not in UNSAFE_METHODS:
                 await answer(scope, receive, send)
                 return
@@ -725,8 +634,7 @@ class Authenticate:
 
     @staticmethod
     def _ingest_refusal(request: Request, token: str, worker_route: bool) -> Response | None:
-        # An ingest key writes signals and does nothing else: decided by the path and the method alone, before the
-        # database. The route it may reach checks the key, its project and its rate (evo_agents.hub.signals).
+        # An ingest key writes signals only: decided by path and method alone, before the database.
         if worker_route or request.method != "POST" or not INGEST_ROUTE.fullmatch(request.url.path):
             return error_response(
                 request, 403, "an ingest key (evi_...) only writes signals, with POST /v1/signals/{project}"
@@ -748,8 +656,7 @@ class Authenticate:
 
     @staticmethod
     def _channel_refusal(request: Request, kind: str, worker_route: bool) -> Response | None:
-        # Decided by the kind of credential alone, before the database: a worker token outside the worker's routes,
-        # or anything else on them, is refused whether or not it is live.
+        # Decided by the credential kind alone, before the database: a worker token works on the worker's routes only.
         if worker_route and kind != WORKER:
             what = {WEB: "a web session", RUN: "a run's token", APP: "an app session"}.get(kind, "a machine token")
             return error_response(
@@ -785,7 +692,7 @@ def _bearer_kind(token: str) -> str:
 
 def principal(request: Request) -> Principal:
     found = getattr(request.state, "principal", None)
-    if found is None:  # a route outside the guarded prefix asked for a caller
+    if found is None:
         raise HTTPException(401, f"sign-in required: {LOGIN_HINT}", headers=WWW_AUTHENTICATE)
     return found
 

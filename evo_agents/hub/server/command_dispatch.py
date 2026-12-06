@@ -1,14 +1,4 @@
-"""Queueing a command run (``evo_agents.hub.command_runs``): the shell command line of a cron job, which a worker of its
-owner, or one shared with them, runs with the machine's shell and no agent.
-
-``queue_command_run`` inserts the run for the owner through ``dispatch.insert_run``, so it takes the project's default
-profile, its principal and autonomy snapshot as any run of the owner, and an archived project or a stop of autonomy
-refuses it. The run asks for no runtime and no model, has one attempt and no budget, and the claim gives it to a
-daemon that says it runs command runs (``claim_rules``); a worker set to take only runs dispatched from the web takes
-it only when its ``via`` is ``web``. The run is of the project's default agent, so only a node of that agent's pool
-claims it (``agent_placement.claim_gate``). ``command_workers`` counts the workers that could take one now, for the
-caller to refuse a job no worker runs.
-"""
+"""Queueing a command run: a cron job's shell command line, run by a worker with no agent."""
 
 from __future__ import annotations
 
@@ -51,7 +41,7 @@ async def queue_command_run(
     }
     if repo:  # none leaves the column NULL: a Python None would be JSON null, which runs_repos_check refuses
         values["repos"] = [{"repo": repo}]
-    return await dispatch.insert_run(conn, values)  # its principal: the owner, bounded over its repo
+    return await dispatch.insert_run(conn, values)
 
 
 async def command_workers(conn: AsyncConnection, project_id: int, owner_id: int, via: str = "machine") -> list[str]:

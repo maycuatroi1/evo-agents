@@ -1,23 +1,4 @@
-"""The rankers a core plugin contributes to the hub's searches (extension point ``rankers``, version 1).
-
-A core plugin's manifest contributes ``rankers``: each names a Python handler and the egress sink the hits go through
-(``sink``, left out when the plugin declares one). ``history_search`` (REST and MCP) and the hub's ``kg_search``
-(``kg.tool_result``: the REST tools, /mcp and ``kg serve --backend hub``) call the rankers of the plugins the project
-enabled, after they ordered their hits as they always did.
-
-Only the hits the plugin's sink may read go to a ranker: the project declares the sink in its policy and the hit's
-label is one ``Policy.allows`` lets that sink read, the rule of the decision API's reads. A hit the sink may not read
-keeps its place, and the ones it may read take the places of the others in the order the ranker gives.
-
-The handler is ``handler(params, context)``, awaited when it returns an awaitable (a plain function runs in a thread).
-``params`` is ``{project, project_id, query, source, sink, hits}``, ``source`` ``history`` or ``kg`` and each hit
-``{id, text, source}``; ``context`` is the ``CoreContext`` of the plugin in the project. It returns
-``{"order": [id, ...]}``, ids of the hits it was given, each once; an id it leaves out follows the ones it named, in
-the old order. Any other answer, an error or a handler that does not answer in time leaves the order as it was.
-
-The whole search has ``BUDGET`` seconds for every ranker together. A search whose hits a ranker put in a new order
-says so: ``reranked`` in the response, while each hit keeps its own ``rank`` (the ts_rank of history_search).
-"""
+"""The rankers core plugins contribute to the hub's searches (extension point ``rankers``, version 1)."""
 
 from __future__ import annotations
 
@@ -39,9 +20,9 @@ from evo_agents.hub.redact import redact
 log = logging.getLogger(__name__)
 
 POINT = "rankers"
-BUDGET = 2.0  # seconds for every ranker of one search together
-MAX_HITS = 50  # the hits one search puts to a ranker
-MAX_HIT_CHARS = 600  # the text of one hit that leaves the hub
+BUDGET = 2.0
+MAX_HITS = 50
+MAX_HIT_CHARS = 600
 
 
 @dataclass(frozen=True)
@@ -78,7 +59,7 @@ async def project_rankers(
                 continue
             try:
                 handler = plugin_calls.load(item["python"])
-            except Exception:  # a ranker that does not load leaves the order as it was
+            except Exception:
                 log.exception("ranker does not load", extra={"plugin": row.name, "ranker": item.get("name")})
                 continue
             found.append(Ranker(row.name, item["name"], sink, handler, project, project_id))
@@ -154,7 +135,7 @@ async def rerank(
         except TimeoutError:
             log.warning("ranker too late", extra={"plugin": ranker.plugin, "ranker": ranker.name})
             break
-        except Exception:  # a ranker that fails leaves the order as it was
+        except Exception:
             log.exception("ranker failed", extra={"plugin": ranker.plugin, "ranker": ranker.name})
             continue
         order = _order(answer, sent)
@@ -202,14 +183,14 @@ async def rerank_kg(state: Any, access: Any, query: str, result: dict, found: li
         async with state.engine.begin() as conn:
             found = await project_rankers(conn, access.name, access.project_id, access.rules)
     if not found:
-        return result  # a project without a ranker gets the result as it always did
+        return result
     data = {**data, "reranked": False}
     result = {**result, "structuredContent": data}
     if len(items) < 2:
         return result
     text = result["content"][0].get("text") if result.get("content") else None
     if not isinstance(text, str) or _grouped(text):
-        return result  # no order a ranker gives could be shown: the call would only cost its time (50 ms and more)
+        return result
     matched = data.get("matched") if isinstance(data.get("matched"), dict) else {}
     hits = [RankHit(str(node.get("id")), _kg_text(node, matched.get(node.get("id"))), "kg") for node in items]
     cleared = {
@@ -222,7 +203,7 @@ async def rerank_kg(state: Any, access: Any, query: str, result: dict, found: li
     indexes = [where[each] for each in order]
     moved = _reordered_text(text, len(items), indexes)
     if moved is None:
-        return result  # the text and the data would disagree
+        return result
     content = [{**result["content"][0], "text": moved}, *result["content"][1:]]
     return {
         **result,

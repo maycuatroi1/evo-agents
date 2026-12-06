@@ -1,9 +1,4 @@
-"""Every error the API returns is JSON ``{error, message, request_id}``: a 404, a 405, a validation failure
-or an unhandled exception never answers with HTML or a traceback.
-
-Validation errors list where and why a request was rejected, without echoing the rejected input, which can
-hold a credential.
-"""
+"""Every API error is JSON ``{error, message, request_id}``, never HTML or a traceback."""
 
 from __future__ import annotations
 
@@ -27,21 +22,21 @@ CODES = {
     404: "not_found",
     405: "method_not_allowed",
     409: "conflict",
-    410: "gone",  # an invite link accepted, revoked or expired
+    410: "gone",
     413: "too_large",
-    421: "misdirected",  # /mcp for a host the hub does not answer MCP for
+    421: "misdirected",
     422: "invalid_request",
-    426: "upgrade_required",  # a worker that speaks another version of the worker protocol
+    426: "upgrade_required",
     429: "too_many_requests",
     500: "internal_error",
-    502: "bad_gateway",  # GitHub did not answer, or answered with an error of its own
+    502: "bad_gateway",
     503: "unavailable",
 }
 
 
 class ErrorBody(BaseModel):
-    error: str  # a stable code such as not_found, for programs
-    message: str  # for people
+    error: str
+    message: str
     request_id: str | None = None
     detail: list[dict] | None = None
 
