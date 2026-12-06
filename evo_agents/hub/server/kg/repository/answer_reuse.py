@@ -43,7 +43,7 @@ async def add_ingest_key(conn: AsyncConnection, project_id: int, max_level: str 
                 project_id=project_id,
                 name=INGEST_KEY,
                 max_level=max_level,
-                token_hash=signals.hash_token(signals.new_ingest_token()),  # nobody reads it: the hub writes itself
+                token_hash=signals.hash_token(signals.new_ingest_token()),
                 created_by=owner,
             )
             .returning(k.c.id, k.c.max_level)

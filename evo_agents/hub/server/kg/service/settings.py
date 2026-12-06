@@ -144,7 +144,6 @@ async def measuring(engine: AsyncEngine, user, project: str, values: dict) -> Me
         found_set = await latest_set(conn, access.project_id) if graphs else None
         audience = await reader_audience(conn, user) if graphs else frozenset()
     needs = kg_settings.rebuild_keys(current, wanted)
-    # what a graph already built can be asked with: the query keys of the candidate; its build keys stay as they are
     kept = {k: getattr(wanted, k) for k in kg_settings.KEYS if k not in kg_settings.BUILD_KEYS}
     if "semantic_mode" in needs:
         kept["semantic_mode"] = current.semantic_mode

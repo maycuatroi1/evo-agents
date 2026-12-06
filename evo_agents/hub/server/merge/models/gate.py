@@ -8,28 +8,28 @@ from datetime import datetime, timedelta
 
 from evo_agents.hub.autonomy import core as autonomy
 
-OPEN_RETRY = timedelta(hours=1)  # a merge request GitLab would not open is asked for again after this
-MAX_REVISIONS = 500  # of a policy, read for when a repo went to mode auto
+OPEN_RETRY = timedelta(hours=1)
+MAX_REVISIONS = 500
 
 
 @dataclass(frozen=True)
 class Project:
     id: int
     name: str
-    policy: dict  # autonomy.effective
+    policy: dict
     repos: dict[str, autonomy.RepoFacts]
-    revisions: list[tuple[datetime, dict | None]]  # the newest first
-    owner_id: int | None  # who wrote the newest revision: the judge runs and the graph's reads are theirs
+    revisions: list[tuple[datetime, dict | None]]
+    owner_id: int | None
     charter: dict
 
 
 @dataclass
 class Candidate:
-    source: str  # plan or task
+    source: str
     branch: str
     title: str
     description: str
     run_id: int | None
     plan_id: str | None
     steps: list[str]
-    row_id: int | None  # its row, when an earlier pass could not open it
+    row_id: int | None

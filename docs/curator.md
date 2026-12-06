@@ -968,7 +968,10 @@ The hub uses two GitHub Apps, and the difference between them is what keeps the 
 
 Without the Curator's App a run of the Curator gets no GitHub token at all; it never falls back to the workers' App.
 The hub's own calls with the workers' App ask for a token of one repo with the permissions that one call needs, and
-revoke it after the call.
+revoke it after the call (`evo_agents/hub/server/merge/service/pulls.py`). A list GitHub pages through past `MAX_PAGES`
+is refused, never read in part, so a pull request with more files or check runs than the hub reads fails closed.
+Opening a pull request is tried again for a moment while GitHub says its head branch is not there yet, just after the
+push.
 
 To let the night shift build on a GitHub repo:
 

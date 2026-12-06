@@ -1,12 +1,4 @@
-"""Knowledge graphs on the hub, the server side: machines push their connector runs and members read the graph through
-``routes.push``; the other modules of ``routes`` serve the web's graph pages, the settings, the uploads and the runs
-of the graph.
-
-The package has four layers, which lint-imports keeps in this order (contract hub-kg-layers in pyproject.toml): the
-routes pass the request's parts and the app's engine to ``service``, which opens the transaction, checks and
-decides, and reads and writes through ``repository``; ``models`` holds the request and response models and the
-limits. The names other modules import from here (``built_graphs``, ``tool_result``, ``member``, ...) live there.
-"""
+"""Knowledge graphs on the hub, the server side, layered routes, service, repository and models (docs/structure.md)."""
 
 from __future__ import annotations
 
@@ -48,8 +40,7 @@ if TYPE_CHECKING:
     from evo_agents.hub.server.kg.service.tools import unknown_refs as unknown_refs
     from evo_agents.hub.server.kg.service.tools import visible_nodes as visible_nodes
 
-# Where each name lives; imported on first use, so a module of the hub that imports one layer (security imports
-# repository.run_access) does not load the service and its imports, which come back to it.
+# imported on first use: loading the service eagerly would import back into a layer that imports this package
 _HOMES = {
     "BUILDS_LIMIT": "models.graph",
     "CLI_SINK": "models.graph",

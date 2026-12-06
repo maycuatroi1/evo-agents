@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-NOTICE = "merge_paused"  # runs.NOTICE_KINDS
-MAX_FAILURES = 20  # lines of the ledger that tripped it, named in its reason
-BLOCKING = ("gate", "pipeline", "rebased", "merged")  # the lines of a revert's merge request blocked
-MISSED = ("revert_opened", "rollback")  # a merge the Judge passed, then found the culprit or rolled back
+NOTICE = "merge_paused"
+MAX_FAILURES = 20
+BLOCKING = ("gate", "pipeline", "rebased", "merged")
+MISSED = ("revert_opened", "rollback")

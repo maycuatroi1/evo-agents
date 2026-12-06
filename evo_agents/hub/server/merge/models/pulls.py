@@ -23,5 +23,5 @@ class RulesetCheck:
     protected: bool
     default_branch: str | None
     reason: str
-    rulesets: list[dict] = field(default_factory=list)  # each {id, enforcement, can_bypass}
-    required_checks: list[dict] = field(default_factory=list)  # each {context, integration_id}
+    rulesets: list[dict] = field(default_factory=list)
+    required_checks: list[dict] = field(default_factory=list)

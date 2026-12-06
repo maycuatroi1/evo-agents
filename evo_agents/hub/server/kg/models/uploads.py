@@ -11,7 +11,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 SUFFIXES = (".tar.gz", ".tgz", ".zip", ".tar")  # the longer first: a name ending in .tar.gz is not a .gz
-MAX_PART_URLS = 100  # presigned URLs one call hands out
+MAX_PART_URLS = 100
 MAX_LISTED = 200
 SOURCE_CHARS = re.compile(r"[^A-Za-z0-9._-]+")
 

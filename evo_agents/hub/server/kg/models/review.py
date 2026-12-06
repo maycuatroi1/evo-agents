@@ -10,12 +10,12 @@ from pydantic import BaseModel, Field, field_validator
 
 from evo_agents.hub.server.kg.models.web import GraphRef
 
-MAX_REASON_CHARS = 1000  # as migration 0141 checks
-MAX_DECISIONS, MAX_DECISIONS_CAP = 25, 200  # the decisions a call to apply takes, by default and at most
+MAX_REASON_CHARS = 1000
+MAX_DECISIONS, MAX_DECISIONS_CAP = 25, 200
 LOOP = "kg-optimize"
 NO_BUILD = "no build of this project succeeded yet"
 
-Rule = Literal[  # RULES of evo_agents.kg.review, in order
+Rule = Literal[
     "dangling_mention",
     "unmentioned_document",
     "cluster_without_knowledge",

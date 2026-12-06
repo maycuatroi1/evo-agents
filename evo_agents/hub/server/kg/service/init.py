@@ -1,8 +1,4 @@
-"""A project's kg_init runs (``evo_agents.hub.server.kg.routes.init`` says what they do): the phases ``advance`` moves a run
-through, queueing the review run, recording the Curator's decision, and starting and listing the runs. Each phase and
-each request opens its own transactions with UnitOfWork; the queries are ``kg.repository.init``'s and
-``evo_agents.hub.kg.runs.init_db``'s. What reads the graph (the starter measure, the questions run's phase) is handed in by
-the route module."""
+"""The phases and requests of a project's kg_init runs."""
 
 from __future__ import annotations
 
@@ -103,7 +99,7 @@ async def queue_repoless(
         return None
     runtime = (charter.get("reviewer") or {}).get("runtime") or curator.DEFAULT_RUNTIME
     found, problems = await review_place(conn, due, duty, runtime, repoless=True)
-    if problems and duty.shared:  # no node of the shared KG pool fits it: the agent's pool is still empty
+    if problems and duty.shared:
         await pool_empty(conn, project_id)
     if problems:
         notes.append("no review run: " + "; ".join(problems))
@@ -129,7 +125,7 @@ async def queue_repoless(
         "mode": "headless",
         "approval": "auto",
         "timeout_s": caps["max_seconds"] + curator.BUDGET_GRACE_SECONDS,
-        "repos": (found if repos else None) or null(),  # SQL NULL: no repo (schema 0202)
+        "repos": (found if repos else None) or null(),
         "budget": caps,
     }
     try:
@@ -297,7 +293,7 @@ async def advance(
         except InitFailed as exc:
             await _fail(engine, ctx, str(exc))
             word = "failed"
-        except Exception as exc:  # one run failing leaves the others their turn
+        except Exception as exc:
             log.exception("a kg init run failed", extra={"project": ctx.project, "init_run_id": ctx.id})
             await _fail(engine, ctx, f"{type(exc).__name__}: {exc}")
             word = "failed"

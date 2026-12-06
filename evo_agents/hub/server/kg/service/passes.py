@@ -1,10 +1,4 @@
-"""The passes of the job curator.collect over the KG runs in flight: each wires a service's ``advance`` to the reads
-of the graph and the steps it takes, the kg_init runs (``evo_agents.hub.server.kg.service.init``) with their starter
-measure and the phase that waits for the starter questions (``service.questions``), the entity map runs
-(``service.entity_map_run``), the KG optimize runs (``service.optimize``), which apply the fixes of the review queue
-as decisions of the night shift's owner, and the answer jobs (``service.answers``). The routes of the starter
-questions read the graph through ``check_questions`` here.
-"""
+"""The passes of the job curator.collect over the KG runs in flight."""
 
 from __future__ import annotations
 
@@ -74,7 +68,7 @@ def _starter(project: str, access, sink: str, graphs, found_set, audience, loade
         if store.vector_info() is not None:
             try:
                 found["meaning"] = asked(meaning=True)
-            except Exception as exc:  # no model here: the figures by words stand
+            except Exception as exc:
                 found["why_meaning"] = f"{type(exc).__name__}: {exc}"[:200]
         return found
 
@@ -90,7 +84,7 @@ async def measure_starter(engine: AsyncEngine, row, blobs, data_dir: Path | None
         return await asyncio.to_thread(_starter, row.project, access, sink, graphs, found_set, audience, loaded=loaded)
     except GraphUnavailable as exc:
         return {"why": str(exc)}
-    except Exception as exc:  # a run goes on without figures
+    except Exception as exc:
         log.exception("the starter measure of a kg init run failed", extra={"project": row.project})
         return {"why": f"the measure failed: {type(exc).__name__}"}
 

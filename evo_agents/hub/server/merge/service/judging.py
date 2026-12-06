@@ -25,7 +25,7 @@ from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.dispatch import insert_run
 from evo_agents.hub.server.security import MACHINE, Principal, holds
 
-JUDGE_TIMEOUT_S = 3600  # a judge run of the queue, its checks and its agent
+JUDGE_TIMEOUT_S = 3600
 
 
 def digest(key: str) -> str:
@@ -132,14 +132,14 @@ class Judged:
         )
         names = merge_gate.gate_names(second)
         ledger = ledger or []
-        if body.security is not None:  # the pass ran on this head: what it finds now is all it finds
+        if body.security is not None:
             ledger = findings.supersede(ledger, merge_gate.SECURITY, run_id=run_id, head=body.head_sha)
         new = findings.read_new([item.model_dump() for item in body.findings], names) + security_findings(body.security)
         self.marks = findings.read_marks({key: item.model_dump() for key, item in (body.prior or {}).items()})
         self.judge_ok, self.judge_why = merge_gate.judge_round(
             body.verdict, self.dimensions, names, ledger=ledger, marks=self.marks, new=new
         )
-        self.round = (names, ledger, new)  # what ``infra_causes`` judges the round again with
+        self.round = (names, ledger, new)
         self.ledger, self.raised = findings.record_round(
             ledger,
             names=names,

@@ -115,7 +115,7 @@ async def tool_result(
     whole: bool = False,
 ) -> dict:
     with phase("db"):
-        async with held_reads.Reads(state.engine) as reads:  # a transaction only for what the process does not hold
+        async with held_reads.Reads(state.engine) as reads:
             with phase("db_access"):
                 access = await held_reads.access(state, reads, user, project)
                 member(access)
@@ -139,9 +139,9 @@ async def tool_result(
                     and takes_graph(tool)
                 ):
                     default = await system_traces.default_graph(await reads.conn(), run_id, access.project_id)
-                    if default is not None:  # the graphs its agent uses in its system (uses_kg)
+                    if default is not None:
                         arguments, named = {**arguments, "graph": default[0]}, {default[0]: default[1]}
-            found = None  # the rankers of rerank_kg, read in this transaction rather than one of their own
+            found = None
             if graphs and not whole and tool == "kg_search" and isinstance(arguments.get("query"), str):
                 with phase("db_rankers"):
                     enabled = await held_reads.plugins(state, reads, access.project_id)
@@ -152,13 +152,13 @@ async def tool_result(
     if refused is not None:
         return refused
     rules = access.rules
-    assert audience is not None  # read above, as there are graphs
+    assert audience is not None
     with phase("policy"):
         ceiling = rules.ceiling(access.max_level, read_sink(access, sink), audience)
         if narrow is not None:
             ceiling = narrow(ceiling)
     with phase("snapshot"):
-        if isinstance(branch, Held):  # a message was refused above
+        if isinstance(branch, Held):
             snapshot = branch.view(ceiling.audience if ceiling is not None else frozenset()), graphs[0]
         else:
             snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
@@ -195,7 +195,7 @@ def _refusal(project: str, arguments: dict, why: str | None, named: dict | None,
 async def _reranked_and_noted(state, user: Principal, access, arguments: dict, result: dict, found) -> dict:
     if found is not None:
         with phase("rerank"):
-            result = await rankers.rerank_kg(state, access, arguments["query"], result, found)  # plugins' rankers
+            result = await rankers.rerank_kg(state, access, arguments["query"], result, found)
     scope = user.scope
     shown = run_audience.revealed(result) if scope is not None else frozenset()
     if scope is not None and shown:

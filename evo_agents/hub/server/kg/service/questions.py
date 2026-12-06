@@ -1,7 +1,4 @@
-"""The run that writes a project's starter questions before its kg_init run measures them
-(``evo_agents.hub.server.kg.routes.questions`` has the route, the graph reads and the plan): the phase of the kg_init run, and
-keeping the questions sent as the next version of the project's eval set. ``evo_agents.hub.kg.runs.questions`` holds the
-rules without the database."""
+"""The phase of the starter questions run and keeping the questions it sends."""
 
 from __future__ import annotations
 
@@ -29,7 +26,7 @@ from evo_agents.kg.eval.core import HOLDOUT, split_of
 
 log = logging.getLogger(__name__)
 
-OwnerReads = Callable[..., Awaitable[tuple]]  # kg.service.health.owner_reads
+OwnerReads = Callable[..., Awaitable[tuple]]
 
 
 async def owner_view(engine: AsyncEngine, row, graphs_tried: int, owner_reads: OwnerReads) -> tuple:

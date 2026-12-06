@@ -1,4 +1,4 @@
-"""The answer jobs of a project (``evo_agents.hub.server.kg.routes.answers`` has the routes and the plan): who may read, ask,
+"""The answer jobs of a project: who may read, ask,
 reply and stop, the counts of a job, and the pass that moves the running jobs; each route's work in one transaction.
 ``evo_agents.hub.kg.runs.answers`` holds the rules without the database."""
 
@@ -33,8 +33,8 @@ from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)
 
-AskerOf = Callable[[AsyncConnection, Any], Awaitable["tuple[int, str] | None"]]  # kg_init.asker_of
-QueueRepoless = Callable[..., Awaitable["tuple[int, dict] | None"]]  # kg_init.queue_repoless
+AskerOf = Callable[[AsyncConnection, Any], Awaitable["tuple[int, str] | None"]]
+QueueRepoless = Callable[..., Awaitable["tuple[int, dict] | None"]]
 
 
 async def _shown(conn: AsyncConnection, project: str, rows: list) -> list[KgAnswerJob]:
@@ -310,7 +310,7 @@ async def advance(
     for job_id in ids:
         try:
             word = await _move(engine, job_id, now, asker_of, queue_repoless)
-        except Exception:  # one job failing leaves the others their turn
+        except Exception:
             log.exception("moving an answer job failed", extra={"job_id": job_id})
             word = "error"
         if word:

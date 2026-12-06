@@ -118,7 +118,7 @@ async def start(engine: AsyncEngine, store: BlobStore, user, project: str, ask: 
                 done, resumed = await _resume(conn, store, found, label)
                 upload_id, each = found.id, found.part_size
             else:
-                if found is not None:  # the same hash with another size: a client's mistake, not this archive
+                if found is not None:
                     raise HTTPException(409, f"upload {found.id} of this archive declared {found.size} bytes")
                 upload_id = await _begin(conn, store, user, access, ask, source, label)
                 done, resumed = [], False

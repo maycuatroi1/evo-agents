@@ -15,7 +15,7 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.kg import OPTIMIZE_ACTIVE
 from evo_agents.kg.rank import explore
 
-NIGHT_SHIFT = "night_shift"  # schedules.kind of a project's night shift (kg_health.NIGHT_SHIFT)
+NIGHT_SHIFT = "night_shift"
 
 
 async def now(conn: AsyncConnection) -> datetime:

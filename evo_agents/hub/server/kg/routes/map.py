@@ -1,17 +1,4 @@
-"""Read-only routes of a project's knowledge graph map for the hub's web pages and ``evo-agents hub kg clusters``.
-
-- GET /v1/kg/{project}/clusters?nodes=: the level-1 clusters the member can see, each with its visible size, kinds and
-  label, the links between them, and (``nodes``, the default) the visible members with their cluster and the visible
-  edges between them, for the map. Empty with a reason when the build has no clusters or none is visible.
-- GET /v1/kg/{project}/cluster?id=: one cluster of either level with its subclusters, visible members, the edges
-  between them and its neighbouring clusters; 404 when no member of it is visible.
-- GET /v1/kg/{project}/whole?limit=: every visible node, at most ``limit``, with the level-1 cluster it counts in, and
-  every visible edge between two of them, compact, for the map's view of the whole graph.
-
-Access and visibility are those of the graph's other web reads (``evo_agents.hub.server.kg.routes.web``): a grant on the
-project, the grant's ceiling with the member's audience, and every node through the session's ``Visibility``; sizes, links and
-labels are counted again over what the member can see (``evo_agents.kg.views.map``).
-"""
+"""Read-only routes of a project's graph map: clusters, one cluster and the whole graph."""
 
 from __future__ import annotations
 

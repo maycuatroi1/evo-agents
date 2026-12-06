@@ -1,18 +1,4 @@
-"""The per-project settings of the knowledge graph's search and build (``evo_agents.kg.settings``).
-
-- GET /v1/kg/{project}/settings: what the project is tuned with (every key), which keys it overrides, the last changes.
-- PUT /v1/kg/{project}/settings {values, reason, figures}: a writer, or the agent of a run of this project, sets keys on
-  top of what the project has. A key that acts on a query holds at once; a key that acts on a build waits for the next
-  build (``needs_rebuild`` lists them). An unknown key or a value out of range is a 422 and nothing is written.
-- POST /v1/kg/{project}/settings/undo {reason}: puts back what the newest change that is not undone replaced.
-
-- POST /v1/kg/{project}/measure {values, split, max_questions}: the kg_search score of the project's question set (its
-  ``tune`` split by default, or ``holdout``) on the newest graph with the project's own settings and with ``values`` on
-  top of them, nothing stored. Only the keys that act on a query can be tried on a graph already built; the others come
-  back in ``needs_rebuild`` and are left out of the candidate. Read through the caller's own audience.
-
-Every change is a row with its author, its reason and the figures it cites, so it can be reviewed and put back.
-"""
+"""Routes of the per-project settings of the graph's search and build."""
 
 from __future__ import annotations
 

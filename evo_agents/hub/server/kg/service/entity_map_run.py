@@ -1,7 +1,4 @@
-"""The runs that map a project's entities to its code (``evo_agents.hub.server.kg.routes.entity_map_run`` says what they
-do): the phases ``advance`` moves a run through, starting and listing the runs, and the read of the latest graph the
-agent's outline and changed items come from. Each phase and each request opens its own transactions with UnitOfWork;
-the queries are ``kg.repository.entity_map_run``'s and ``evo_agents.hub.kg.runs.entity_map_db``'s."""
+"""The phases, requests and graph reads of the entity map runs."""
 
 from __future__ import annotations
 
@@ -50,7 +47,7 @@ from evo_agents.hub.tables.areas.kg import ENTITY_MAP_ACTIVE
 
 log = logging.getLogger(__name__)
 
-Count = Callable[..., Awaitable[dict]]  # the read of the graph: (engine, row, blobs, data_dir, before) -> dict
+Count = Callable[..., Awaitable[dict]]
 
 
 async def _queue_agent(conn: AsyncConnection, ctx, who: tuple[int, str], body: dict, since_map: bool) -> int | None:
@@ -165,7 +162,7 @@ async def advance(engine: AsyncEngine, *, count: Count, blobs=None, data_dir=Non
         except MapFailed as exc:
             await _fail(engine, ctx, str(exc))
             word = "failed"
-        except Exception as exc:  # one run failing leaves the others their turn
+        except Exception as exc:
             log.exception("a kg entity map run failed", extra={"project": ctx.project, "entity_map_run_id": ctx.id})
             await _fail(engine, ctx, f"{type(exc).__name__}: {exc}")
             word = "failed"

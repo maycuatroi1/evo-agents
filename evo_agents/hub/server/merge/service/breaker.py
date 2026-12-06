@@ -1,22 +1,4 @@
-"""The breaker of each repo of the hub's merge queue on GitLab (plan gitlab-merge-queue, criterion a7; the rules are
-``evo_agents.hub.merge.breaker``'s), on the model of the Curator's circuit breaker (``outcomes.check_circuit``) but
-for one repo, so a repo that fails stops no other.
-
-``tripped`` reads, at the start of a pass of the job hub.merge_queue over a repo (``gate_pass.RepoPass``), whether
-its breaker tripped: the gate then keeps the repo's merge requests waiting at their gates (``merge_gate.scope``), the
-turn takes none but a revert (``service.turn``), and what follows a merge starts no deploy (``service.post_merge``).
-``watch`` runs in that pass once the checks of the merges are settled, before PROD and the turn: it reads the newest
-pipeline of the target branch, the ledger of the repo's merge requests since the breaker's last reset and its merges
-of the last days, and trips the breaker when the rules say so (``trip``): its row in merge_breakers, each merge request
-ready or in its turn ``paused`` with a line ``paused`` of its ledger, a notice merge_paused to each admin of the
-project (the Inbox, and Telegram or any channel they linked), and the audit merge.breaker. While it stays tripped,
-each pass pauses what got ready since.
-
-``resume`` is an admin's reset (POST /v1/projects/{p}/merge-queue/repos/{repo}/resume, ``evo-agents hub merge
-resume``): the breaker is armed again, what trips it counts from then, its paused merge requests are ready again at
-their place, its notices are read, and the audit says merge.resume. ``repository.breaker`` holds the queries, and its
-``breakers`` lists them for the queue's view.
-"""
+"""The breaker of each repo of the merge queue (docs/merge-queue.md, The breaker)."""
 
 from __future__ import annotations
 
@@ -158,7 +140,7 @@ async def trip(found, causes: list[tuple[str, str]]) -> None:
 
 
 async def tell(conn: AsyncConnection, found, cause: str, named: list[str], reason: str, paused: list[int]) -> None:
-    from evo_agents.hub.server.notifications.service.notifier import NOTIFIER  # it reaches the plugins' channels
+    from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
     project, repo = found.project, found.repo
     lines = [

@@ -11,7 +11,7 @@ from evo_agents.hub.server.runs.models import LINE
 
 STATES = JUDGING, PASSED, FAILED = ("judging", "passed", "failed")
 REBASE = "needs a rebase"
-WAIT_HOURS = 24  # a wait whose verdict never came wakes then: asking again reads where the check stands
+WAIT_HOURS = 24
 COMMAND = "evo-agents worker merge-check"
 
 
@@ -54,7 +54,7 @@ class MergeGate(BaseModel):
 
 
 class MergeTriageIn(BaseModel):
-    action: Literal["rejudge", "return"] = Field(  # merge_holds.ACTIONS
+    action: Literal["rejudge", "return"] = Field(
         description="rejudge: judge it again from its first Judge, once the system is fixed; return: hand the failure "
         "back to the plan run, which caused it after all"
     )

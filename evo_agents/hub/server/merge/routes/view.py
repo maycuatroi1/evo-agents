@@ -1,22 +1,4 @@
-"""The routes of the hub's merge queue on GitLab (plan gitlab-merge-queue): GET /v1/projects/{p}/merge-queue lists, to a
-member with a grant on the project, the merge requests of its queue (``repo``'s alone when given), newest first, each
-with where it comes from, its state, why it waits or is blocked (the gate first), the risk and the Judges' verdicts,
-the results of its checks after its merge, and its ledger (merge_events), the newest MAX_EVENTS lines first; the audit
-samples, those waiting for an answer first; and the breaker of each repo (``evo_agents.hub.server.merge.service.breaker``).
-GET .../merge-queue/figures counts, for each repo, agent and model,
-the merges of the last ``days``, the reverts, the rollbacks, the Judge's passes found wrong and the time in the queue
-(``post_merge.figures``).
-
-An admin of the project answers what the hub asks after a merge (``evo_agents.hub.server.merge.service.post_merge``): POST
-.../merge-queue/samples/{id} answers an audit sample ``ok`` or ``faulty`` with a note, POST .../merge-queue/{id}/release
-approves the PROD release of a merge when the policy releases its repo by hand, and POST .../merge-queue/{id}/revert
-asks the hub to revert a merge it followed, one of the suspects it could not tell apart. POST .../merge-queue/repos/
-{repo}/resume resets the breaker of a repo that tripped: its paused merge requests wait for their turn again. POST
-.../merge-queue/{id}/pass passes, with a reason, the hold of a merge request at a gate that holds it for a person
-(gate 3, score hacking; ``evo_agents.hub.server.merge.service.passes``): the queue goes on from that gate at the same head.
-``evo_agents.hub.server.merge.service.gate`` moves the merge requests; no value of a secret is ever in a row. The
-shapes are ``models.view``'s, what the routes read and answer ``service.view``'s.
-"""
+"""Routes of the merge queue's view, figures and an admin's answers (docs/merge-queue.md)."""
 
 from __future__ import annotations
 

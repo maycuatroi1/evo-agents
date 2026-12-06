@@ -1,9 +1,4 @@
-"""The review queue of a project's graph (``evo_agents.hub.server.kg.routes.review``): who may read and change it, the
-dismissals laid over the items the member sees, and the fixes a writer's loop applies as decisions.
-
-The routes pass in ``read``, which reads the latest build's queue for the member (``read_queue``: data and
-GraphRef, None for no build), and ``decide``, which takes fixes as decisions (``kg_decisions.service.apply_fixes``
-bound to the request). Each transaction is a UnitOfWork; the graph is read between them, as a web read is."""
+"""Who may read and change the review queue of a project's graph, and the fixes a loop applies."""
 
 from __future__ import annotations
 
@@ -39,7 +34,7 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
 from evo_agents.kg.review import RULES
 
-Read = Callable[[], Awaitable[tuple[Any, GraphRef | None]]]  # the data is a dict whenever the GraphRef is set
+Read = Callable[[], Awaitable[tuple[Any, GraphRef | None]]]
 Decide = Callable[..., Awaitable[tuple[list[tuple[Fix, KgDecision | None]], list[Fix], int]]]
 
 

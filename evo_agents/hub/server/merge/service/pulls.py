@@ -1,53 +1,4 @@
-"""The hub's own calls to GitHub for the Curator's changes: pull requests, their files, CI on their head, the Judge's
-check run and the merge, with the workers' App (evo-agents-workers); and the check of a repo's ruleset, with the
-Curator's App (evo-agents-curator). ``evo_agents.hub.server.changes`` decides what to call when.
-
-Each call asks the App's installation on the repo for a token of that repo alone, with the permissions the call needs
-and no more (SERVER_PERMISSIONS: open a pull request with pull_requests write and contents read, so the token sees the
-head and base branches of a private repo and compares them first (``compare_files``); read one, its files and its CI with pull_requests, checks and statuses read;
-list the pull requests of a branch, or those of a repo updated since a time (``updated_pulls``), with pull_requests
-read alone (``pulls``, the Loop's ``github_merges``);
-write the Judge's check run with checks write; comment on a pull request with pull_requests write (``comment_pull``,
-the merge check's comment, ``evo_agents.hub.server.merge.service.comments``); merge with contents and pull_requests write; read a branch, a tree and
-a comparison with contents read; read the runs, jobs and logs of a release tag's workflow with actions read, and run
-its failed jobs again with actions write, ``evo_agents.hub.server.releases.service.actions``), uses it, and revokes it.
-The tokens a worker's run gets keep ``GITHUB_PERMISSIONS`` as they were. Calls go through ``GitHubClient`` (a timeout,
-no redirect, one log line without the token): GitHub failing raises ``GitHubUnavailable``, which the job takes as "try
-again next pass"; GitHub refusing raises ``Refused`` (a ``GitHubRefused``) with a message safe to show, which repeats
-GitHub's ``message`` and the field, code and message of each item of its ``errors`` (``Refused.errors``).
-
-For the draft pull requests of run branches (``evo_agents.hub.server.merge.service.draft_pulls``, ``SERVER_PERMISSIONS["settle"]``)
-it compares a branch with its base and lists the paths that changes (``compare_paths``), lists the pull requests that
-hold a commit (``commit_pulls``), and closes a pull request or moves its base (``update_pull``).
-
-``open_pull`` tries again, after HEAD_WAITS, while GitHub's errors say the head branch is not there (field ``head``),
-as it may not be for a moment after the push; any other refusal is final.
-
-The title and body of a pull request the hub opens or changes, and a comment it writes, go with each ``@name`` GitHub
-would read as a mention in a code span (``private_names.quoted``): the hub mentions no GitHub user, and an agent's
-``@handle`` (a session's title, a run's text) is the login of someone else on GitHub.
-
-For the measure of a knowledge graph's health (``evo_agents.hub.server.kg.routes.health``) the workers' App reads, with
-``contents: read``, the commit a default branch points at (``branch_head``), the files of a commit's tree
-(``tree``), and how many commits of the branch a commit lacks (``compare``); for the range of a release
-(``evo_agents.hub.server.releases.service.github``), the commits a commit has that the newest release tag lacks
-(``compare_commits``), and for landing it (``evo_agents.hub.server.releases.service.land``), the tag made on its merge commit
-(``create_ref``, with the merge's token); for the tier of a change of knowledge.yaml
-(``evo_agents.hub.server.changes.service.tiers``), a pull request's merge base (``compare``) and the text of a file at a
-commit (``file_text``); for a global skill the hub publishes from a merge commit
-(``evo_agents.hub.server.releases.service.skill_release``), the files of the skill's directory at that commit, its tree and then each
-file's blob (``directory_files``).
-
-``check_ruleset`` answers whether the Curator's App is kept off a repo's default branch: GET /repos/{o}/{r} names the
-default branch, GET /repos/{o}/{r}/rules/branches/{branch} the rules that apply to it, and for each ruleset with a rule
-of type ``update`` (only its bypass actors may update the branch), GET /repos/{o}/{r}/rulesets/{id} must say it is
-``active`` and, asked with the Curator's own token, ``current_user_can_bypass`` ``never``, and must not list the
-Curator's App among its bypass actors when it shows them. Anything else, a field missing included, is not protected.
-It also names the checks the active rulesets of the branch require (``required_checks``), which a merge needs.
-
-A list GitHub pages through ends at MAX_PAGES: one longer than that is ``Truncated`` (a ``GitHubRefused``), never read
-in part, so a pull request of more files than the hub reads, or of more check runs, fails closed.
-"""
+"""The hub's own calls to GitHub with its two Apps, one scoped token per call (docs/curator.md)."""
 
 from __future__ import annotations
 
@@ -72,14 +23,12 @@ T = TypeVar("T")
 
 SERVER_PERMISSIONS = {
     "open": {"pull_requests": "write", "contents": "read", "metadata": "read"},
-    # a draft of a run's branch settled (``draft_pulls``): compared with its base, its commit's pull requests read,
-    # commented on, moved to another base or closed
     "settle": {"pull_requests": "write", "contents": "read", "metadata": "read"},
     "read": {"pull_requests": "read", "checks": "read", "statuses": "read", "metadata": "read"},
     "pulls": {"pull_requests": "read", "metadata": "read"},
-    "merged": {"pull_requests": "read", "contents": "read", "metadata": "read"},  # a merged pull request and its base
+    "merged": {"pull_requests": "read", "contents": "read", "metadata": "read"},
     "check": {"checks": "write", "metadata": "read"},
-    "comment": {"pull_requests": "write", "metadata": "read"},  # the merge check's comment (merge.service.comments)
+    "comment": {"pull_requests": "write", "metadata": "read"},
     "merge": {"contents": "write", "pull_requests": "write", "metadata": "read"},
     "ruleset": {"metadata": "read"},
     "tree": {"contents": "read", "metadata": "read"},
@@ -88,13 +37,13 @@ SERVER_PERMISSIONS = {
 }
 PAGE = 100
 MAX_PAGES = 30  # GitHub lists at most 3000 files of a pull request
-UPDATED_PAGES = 3  # of a repo's pull requests by update (``updated_pulls``): the Loop reads 300 at most
-COMPARE_FILES = 300  # the files GitHub lists of a comparison at most
-MERGE_METHOD = "merge"  # a merge commit, which `git revert -m 1` undoes
-HEAD_WAITS = (1.0, 3.0)  # seconds before each new try of a pull request whose head GitHub does not see yet
-MAX_ERRORS = 5  # items of GitHub's errors a refusal repeats
-MAX_SHOWN = 200  # characters of each text of GitHub's a refusal repeats
-FILE_MODES = ("100644", "100755")  # a regular file and an executable one, as a git tree names them
+UPDATED_PAGES = 3
+COMPARE_FILES = 300
+MERGE_METHOD = "merge"
+HEAD_WAITS = (1.0, 3.0)
+MAX_ERRORS = 5
+MAX_SHOWN = 200
+FILE_MODES = ("100644", "100755")
 
 
 def _path(*parts: str | int) -> str:
@@ -257,7 +206,7 @@ async def compare_paths(app: GitHubApp, token: str, owner: str, repo: str, base:
     status, ahead, files = data.get("status"), data.get("ahead_by"), data.get("files")
     if not isinstance(status, str):
         return None
-    paths = None  # GitHub lists no files: the hub does not know them
+    paths = None
     if isinstance(files, list):
         paths = [item["filename"] for item in files if isinstance(item, dict) and isinstance(item.get("filename"), str)]
     return {

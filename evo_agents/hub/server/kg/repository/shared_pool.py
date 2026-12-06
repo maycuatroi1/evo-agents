@@ -1,21 +1,4 @@
-"""The shared KG pool (plan kg-zip-to-answers, criterion a1): one pool of a member that a hub admin names
-(``worker_pools.kg_shared``, schema 0205; ``evo_agents.hub.server.kg.routes.shared_pool_api``), whose ready nodes take the KG
-runs of a project fed by uploads alone when the pool of its default agent has none.
-
-A KG run is a run of a kind of ``KINDS`` with no repo: today the review runs with lens kg_questions and kg_init
-(``evo_agents.hub.server.kg.routes.init``). The pool takes one only when the project has no repo and its creator owns the pool;
-the project of any other member never goes there, and every other run keeps the rule of the agent pools
-(``agent_placement``).
-
-- ``for_project`` is the shared pool a project's KG runs may go to, None when they may not.
-- ``serve`` adds the project to the pool and to its live nodes, so a new project needs no person to do it.
-- ``placed`` keeps a KG run on the shared pool when ``agent_placement.stamp`` places a run; the admins hear no
-  ``agent_pool_empty`` for it.
-- ``takes`` is the claim's side: the run being claimed is a KG run that a node of the shared pool may take.
-- ``holding`` is the lease's side: the shared pool when the run a worker asks leases for is a KG run that worker, a
-  node of the pool, may take. Such a run whose charter gives no model login is leased the pool owner's own login bound
-  to the pool (``share_leases.kg_pool_logins``), since a project fed by uploads alone has no charter to list one.
-"""
+"""The shared KG pool whose nodes take the KG runs of projects fed by uploads alone."""
 
 from __future__ import annotations
 
@@ -32,7 +15,7 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-KINDS = ("review",)  # the kinds of a KG run: a review with no repo (lens kg_questions or kg_init)
+KINDS = ("review",)
 
 
 @dataclass(frozen=True)
@@ -126,7 +109,7 @@ async def holding(conn: AsyncConnection, run_id: int, worker_id: int) -> Shared 
     if shared is None:
         return None
     r, w = tables.runs, tables.workers
-    node = exists().where(w.c.id == worker_id, w.c.pool_id == shared.pool_id)  # that pool, not one named since
+    node = exists().where(w.c.id == worker_id, w.c.pool_id == shared.pool_id)
     found = await conn.scalar(select(r.c.id).where(r.c.id == run_id, takes(worker_id), node))
     return shared if found is not None else None
 

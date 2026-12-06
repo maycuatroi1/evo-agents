@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub.server.runs.models import MAX_ID
 
-MAX_ASKED = 200  # run ids in one question
+MAX_ASKED = 200
 
 
 class MergedQuestion(BaseModel):

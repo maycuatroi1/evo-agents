@@ -1,18 +1,4 @@
-"""A person's pass of a hold of the hub's merge queue on GitLab (``merge_gate.PASSABLE_GATES``): gate 3, score
-hacking, holds a merge request for a person, and POST /v1/projects/{p}/merge-queue/{id}/pass (``routes.view``) lets an
-admin of the project pass it with a reason (``pass_hold``). The pass's query is ``repository.passes``'s.
-
-The merge request goes back to ``gating`` at the same head; its ledger has a line of the gate passed that names the
-admin and the reason (the key PERSON of its detail), and the audit says merge.pass. The job's next pass reads its gates
-again at that head (``service.gate``): gate 3 lets the signs through for the pass (``passes``),
-and the risk, the checks and the Judges (unless their verdicts hold for the patch), its turn, the pipeline at its
-rebased head and the merge still apply. The Judge's claim says the pass covers the head it judges (``covers``), so
-the worker's Judge weighs the signs against the plan (``judge.WEIGH_SIGNS``) instead of failing the change unjudged,
-and the hub takes its verdict past gate 3 on the signs of that patch. At the rebased head
-(``service.turn``) gate 3 lets the signs through again while the patch is the one the gates passed.
-A new head (a push of someone else, or a rebase that changed the patch: the ledger's ``head``) takes the pass back,
-and the hold it comes to again needs a new pass.
-"""
+"""An admin's pass of a merge request held at gate 3 for a person (docs/merge-queue.md, The gates)."""
 
 from __future__ import annotations
 
