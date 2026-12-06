@@ -1,9 +1,5 @@
-"""The prompt a run hands its agent: a run of one step's (``build_prompt``), a plan run's (``build_plan_prompt``) and
-the prompt of a step's session in a plan run with a session per step (``build_step_session_prompt``). Each holds the
-rules the agent works by, the plan's goal and context, the step or the steps not done yet, and the evidence of the
-steps a step depends on, each part cut to its own budget and the whole to ``runs.MAX_PROMPT_BYTES``. Pure functions
-over JSON values, so the api and the worker daemon share them; the states of a run and the protocol they move by are
-``evo_agents.hub.runs.core``."""
+"""The prompt a run hands its agent: a step run's, a plan run's and a step session's, each part cut to its budget.
+Pure functions over JSON values, shared by the api and the worker daemon."""
 
 from __future__ import annotations
 
@@ -32,7 +28,6 @@ from evo_agents.hub.runs.core import (
     text_of,
 )
 
-# Said to the agent of a run of one step, a plan run, a step's session, a chat run and a review run.
 OUTPUTS_RULE = (
     "- To show the people who read this run a file you made (a screenshot, a video, a report), send it with "
     f"`{OUTPUT_COMMAND} FILE --caption TEXT` (several files at once if you like), or leave it in {OUTPUTS_DIR}/ "
@@ -46,14 +41,14 @@ CONTEXT_BYTES = 4 * 1024
 WHAT_BYTES = 10 * 1024
 VERIFY_BYTES = 3 * 1024
 NOTE_BYTES = 2 * 1024
-ACCEPTANCE_BYTES = 4 * 1024  # the criteria a step names, with the plan's words, and how to prove each
-EVIDENCE_BYTES = 1536  # the evidence of one step this one depends on
-DEPENDENCIES_BYTES = 5 * 1024  # all of it
-LIST_TITLE_BYTES = 120  # the title of a step in a plan run's list of steps
-LIST_DEPENDS_BYTES = 120  # and its depends_on
-STEP_LIST_BYTES = 12 * 1024  # the whole list; the steps past it are counted, and the plan file has them
-REPOS_BYTES = 3 * 1024  # a plan run's repos with their branches and worktrees
-CONTEXT_REPOS_BYTES = 1024  # and the repos it only reads, with their worktrees
+ACCEPTANCE_BYTES = 4 * 1024
+EVIDENCE_BYTES = 1536
+DEPENDENCIES_BYTES = 5 * 1024
+LIST_TITLE_BYTES = 120
+LIST_DEPENDS_BYTES = 120
+STEP_LIST_BYTES = 12 * 1024
+REPOS_BYTES = 3 * 1024
+CONTEXT_REPOS_BYTES = 1024
 
 
 def _short(value, missing: str) -> str:
@@ -167,8 +162,6 @@ def _push_rule(autonomy) -> str:
     )
 
 
-# A decision the agent of a plan run must not ask: one that only asks the owner to answer another (run #820 asked its
-# owner to answer the hub's release decision #462, which the owner had in the Inbox already).
 RELAY_RULE = (
     "- Never ask the owner to answer another open decision (one the hub asked, such as a stopped release cycle's, or "
     "one of another run): they have it already. Wait for what it brings instead, with `evo-agents worker wait "
@@ -176,7 +169,6 @@ RELAY_RULE = (
 )
 
 
-# How the agent of a plan run waits for a time or an event of the hub (``server.runs.routes.run_waits``) instead of asking.
 WAIT_RULE = (
     "- When the work waits for a time, or for something that happens on the hub (a step of another plan done, a "
     "baseline of a canvas approved, a claim or a task changing, signals posted), wait for it rather than ask the owner "
@@ -206,9 +198,6 @@ WAIT_RULE = (
 )
 
 
-# How the agent of a plan or chat run waits for a network of the project its worker does not reach (a wait of kind
-# ``core.NETWORK_WAIT``), never changing the worker's networks (``evo_agents.worker.guards.networks``). ``{step}`` is
-# the run's ``--step`` option with a space before it, empty in a chat run.
 NETWORK_RULE = (
     "- When a host of a network of the project (`evo-agents hub project network list --project P` names them and "
     "their hosts) is unreachable from this worker, do not bring a VPN, an interface or a route up or down (openvpn, "
@@ -218,8 +207,6 @@ NETWORK_RULE = (
     "NAME is green again, or, after an hour, another node that reaches NAME takes the rest of the work over."
 )
 
-# How the agent of a plan run asks for a credential it lacks (``credential_requests``), rather than asking the owner to
-# sign in on the worker's machine or to run `evo cred` there (plan owner-run-access).
 CREDENTIAL_RULE = (
     "- When a command lacks a credential, a variable such as an API key or a sign-in to the hub (`evo-agents hub` "
     "says not signed in), never ask the owner to sign in on this machine or to put it into `evo cred` here: ask for "
@@ -275,7 +262,7 @@ def _plan_rules(autonomy) -> list[str]:
 
 def _line(value, limit: int, missing: str) -> str:
     text = value.lstrip() if isinstance(value, str) else text_of(value)
-    head = 4 * limit  # characters enough to fill the line, unless the value is mostly blanks
+    head = 4 * limit
     cut = len(text) > head
     text = " ".join("".join(ch if ch.isprintable() else " " for ch in text[:head]).split())
     if not text:
@@ -300,7 +287,7 @@ def _repo_lines(repos: list, worktrees: dict) -> list[str]:
     lines = []
     for entry in repos:
         entry = entry if isinstance(entry, dict) else {"repo": entry}
-        if read_only(entry):  # listed apart, by _context_lines
+        if read_only(entry):
             continue
         name = text_of(entry.get("repo"))
         branch = _line(entry.get("branch"), SHORT_BYTES, "the branch checked out")
@@ -344,7 +331,7 @@ def _step_line(step, index: int) -> str:
     depends_on = step.get("depends_on")
     if isinstance(depends_on, list) and depends_on:
         names, used = [], 0
-        for dep in depends_on:  # as many as the line shows, and one more so that it ends with "..."
+        for dep in depends_on:
             names.append(_line(dep, SHORT_BYTES, "?"))
             used += len(names[-1].encode()) + 2
             if used > LIST_DEPENDS_BYTES:
