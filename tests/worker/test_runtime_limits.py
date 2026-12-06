@@ -24,7 +24,7 @@ from evo_agents.worker.runner.conversation import read_asked
 from evo_agents.worker.runner.limits import Limits
 from evo_agents.worker.runtimes import codex, opencode
 from evo_agents.worker.runtimes.claude_code import OAUTH_TOKEN
-from evo_agents.worker.runtimes.usage_limits import limit_of, limit_of_api_error, span_of
+from evo_agents.worker.runtimes.usage_limits import at_of, limit_of, limit_of_api_error, span_of
 
 NOW = datetime(2031, 4, 30, 9, 0, tzinfo=UTC)
 RESET = 1935316800  # 2031-04-30T12:00:00Z
@@ -72,6 +72,22 @@ def test_an_opencode_api_error_of_a_usage_limit_carries_the_reset_of_its_body_or
     rate = {"name": "APIError", "data": {"message": "Too many requests", "responseHeaders": {"retry-after": "20"}}}
     assert limit_of_api_error(rate, NOW) is None
     assert limit_of_api_error({"name": "MessageAbortedError", "data": {"message": "Aborted"}}, NOW) is None
+
+
+def test_a_spent_quota_of_a_providers_plan_is_a_usage_limit_that_resets_at_the_moment_it_names():
+    # the error an opencode run ended with on 2026-12-05, its moment moved to the test's clock
+    spent = "Weekly/Monthly Limit Exhausted. Your limit will reset at 2031-04-30 12:00:00"
+    assert limit_of(spent, now=NOW) == {"status": "rejected", "resets_at": RESET_ISO}
+    error = {"name": "APIError", "data": {"message": spent, "statusCode": 429}}
+    assert limit_of_api_error(error, NOW) == {"status": "rejected", "resets_at": RESET_ISO}
+    # a moment the text names comes before a reset given apart from it
+    assert limit_of(spent, resets_at="2031-05-02T00:00:00+00:00", now=NOW)["resets_at"] == RESET_ISO
+    assert at_of("resets at 2031-04-30T20:00:00+08:00", NOW) == RESET_ISO
+    assert at_of("resets at 2031-04-30T12:00Z", NOW) == RESET_ISO
+    assert at_of("Limit resets on 2031-04-30 14:00 +0200.", NOW) == RESET_ISO
+    assert at_of("will reset at 2031-07-01 00:00:00", NOW) is None  # past MAX_SPAN
+    assert at_of("will reset at 2031-13-01 00:00:00", NOW) is None
+    assert limit_of("Rate limit exhausted, retrying in 20s", now=NOW) is None
 
 
 def test_codex_reads_a_usage_limit_from_its_code_or_its_message_with_the_fullest_windows_reset():
