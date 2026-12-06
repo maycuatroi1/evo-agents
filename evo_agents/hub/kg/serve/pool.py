@@ -1,8 +1,4 @@
-"""The threads the hub answers kg_* reads on (plan kg-sound-fast-optimal, criterion a3): search, context, impact and
-path are CPU work on a snapshot, and they run here, off the asyncio loop, on a pool of bounded size, so a burst of
-reads waits its turn instead of taking every thread of the loop's default executor (which file and blob work
-shares). Each call runs in a copy of the caller's context, as ``asyncio.to_thread`` runs it, so the pacing of a
-read (``evo_agents.kg.pacing``) reaches the thread."""
+"""The bounded thread pool the hub answers CPU-bound kg_* reads on, off the asyncio loop."""
 
 from __future__ import annotations
 

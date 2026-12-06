@@ -1,7 +1,4 @@
-"""The rows of the entity map runs (``kg_entity_map_runs``) and what asks for one after a build: the database half of
-``evo_agents.hub.kg.runs.entity_map``, kept outside the server package because ``evo_agents.hub.kg.build.build`` calls
-``on_build`` as it records a build. A failure here never fails the build: ``on_build`` runs in a savepoint and logs
-what it could not do."""
+"""The rows of the entity map runs and what asks for one after a build: the database half of ``runs.entity_map``."""
 
 from __future__ import annotations
 

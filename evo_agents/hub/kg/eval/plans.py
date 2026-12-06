@@ -1,16 +1,4 @@
-"""Questions for ``evo-agents kg eval`` built from the plans a hub keeps (``evo-agents kg eval-questions``).
-
-Each step that is done and whose evidence names commits becomes one question: the step's title (or its ``what``)
-asks, and the answers are the files those commits changed in a checkout of the step's repo, as ``repo:path``. A
-merge commit counts what it changed against its first parent, so a pull request's merge names the files of the whole
-pull request. The commit hashes are read as the handoff reads them (``evo_agents.hub.handoff.commits_of``).
-
-A step is left out, with the reason, when it has no repo (its own, or the plan's only one), when no checkout of that
-repo is given, when none of its commits is in the checkout, or when its commits change more than ``max_files`` files:
-such a step names too much to be one question.
-
-Only reads: GET of the hub's plans, and ``git diff`` in the checkouts.
-"""
+"""Questions for ``evo-agents kg eval`` from the done steps of the hub's plans (``evo-agents kg eval-questions``)."""
 
 from __future__ import annotations
 

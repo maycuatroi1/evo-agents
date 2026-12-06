@@ -1,21 +1,4 @@
-"""The run that writes a project's starter questions when its data has no commit history to ask from (plan
-kg-upload-archive, criterion a6), without the database. ``evo_agents.hub.server.kg.routes.questions`` holds the phase of the
-kg_init run that queues it and the route its agent sends the questions to.
-
-The Curator's kg_init run measures the starter questions before it decides (``evo_agents.hub.server.kg.routes.init``). A
-project with git history gets them from its commits on its first build (``evo_agents.hub.kg.runs.eval_starter``); an
-uploaded archive has no commit, so its project would be configured blind. When a kg_init run starts and the project has
-no eval set, or only the commits' set with fewer than MIN_COMMIT_QUESTIONS, the hub queues a review run with lens
-``kg_questions`` on the project's default agent pool, under the same cost cap as the kg_init run. Its prompt holds
-counts and data classes only: the agent reads the items through the kg_* tools, within the clearance of the run's sink,
-and writes at least TARGET questions (one per readable document when there are fewer), each answered by a file or a node
-of the graph, covering every class of data the agent can read. The hub checks every answer against the graph as that
-sink reads it (``check``) before it keeps the questions as a new version of the project's eval set; a question whose
-answer is above the sink's clearance is refused like one whose answer is not in the graph. The kg_init run waits for the
-questions run to end, or WAIT, then measures the tune part of the newest set; the holdout part stays for the hub's
-nightly evaluation. When the sink reads no document of the graph, no questions run is queued and the kg_init run says
-why in its notes.
-"""
+"""The run that writes a project's starter questions when its data has no commit history to ask from."""
 
 from __future__ import annotations
 
@@ -29,18 +12,17 @@ from evo_agents.kg import profile as kg_profile
 from evo_agents.kg.eval.core import file_matches, id_file, split_file
 
 LENS = "kg_questions"
-MIN_COMMIT_QUESTIONS = 30  # a project whose commits give fewer gets a questions run
-TARGET = 100  # questions asked of the agent, or one per readable document when there are fewer
-WAIT = timedelta(hours=2)  # the longest a kg_init run waits for its questions run before it measures
+MIN_COMMIT_QUESTIONS = 30
+TARGET = 100
+WAIT = timedelta(hours=2)
 SET_NAME = "written"
 QUESTION_TYPE = "written"
 ID_PREFIX = "written-"
-DOC_KINDS = ("File", "Document")  # the nodes of items: what a question can be answered by as a file
-LEFT_OUT = frozenset({"binary", "history"})  # classes a question is not written about: assets, commits
+DOC_KINDS = ("File", "Document")
+LEFT_OUT = frozenset({"binary", "history"})
 MAX_QUESTION_CHARS = 1000
 MAX_PROBLEMS = 20
 
-# The states of a project's questions run, as the kg_init run's body["questions"] holds them
 NOT_NEEDED, SKIPPED, QUEUED, RUNNING, DONE, FAILED, TIMED_OUT = (
     "not_needed",
     "skipped",

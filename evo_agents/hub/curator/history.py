@@ -1,27 +1,5 @@
-"""The Curator's reading of a project's history with a model, as the hub models it: the facet a cheap model writes of
-each session and run (the ``llm`` of session_facets, schema 0059), the prompts of the night's history run, what its
-answers may hold, and the clusters the facets fall into. Pure functions over JSON values, standard library only, so the
-api, the hub's worker, the worker daemon and the tests share them. ``evo_agents.hub.sessions.excerpts`` cuts what the model
-reads of a transcript, ``evo_agents.hub.server.history`` queues the run and keeps what it wrote,
-``evo_agents.worker.runner.history`` runs it; ``docs/curator.md``, "The history run", the design.
-
-The history run is a run of kind ``history`` of the night shift, after the night's review run. Its agent runs on the
-reviewer's runtime with the charter's ``history.model``, else the cheapest model the worker on duty reports for that
-runtime (``cheapest_model``: by the words of CHEAP_WORDS in its name, else CHEAP_DEFAULTS), within the charter's
-``history.budget_usd`` (``budget_usd``: by default the smaller of DEFAULT_BUDGET_USD and DEFAULT_SHARE of the night's
-budget, 0 for none). It reads the sessions and runs that have no facet of the model yet in batches of at most
-BATCH_ITEMS items and BATCH_CHARS characters of excerpts, the latest first, and answers each batch with one JSON object
-(``facet_prompt``, ``facets_of``). A facet (``clean_facet``) holds a summary, the kind of task (TASK_TYPES), its
-outcome (OUTCOMES), what got in the way (``friction``), the failure modes of MAST it shows (MAST, the 14 modes of Cemri
-et al. 2025, most important first) and the sentences in which the person corrected the agent (``corrections``). A
-facet of another LLM_VERSION, or of other content, is written again.
-
-The clusters (``cluster_key``) group the facets by their kind of task and their first failure mode, without any
-embedding; the model names each new group and may say that it is the same as another (``naming_prompt``,
-``names_of``), so a group keeps its name from night to night and two groups the model joined count as one
-(``merged``). Only a cluster of MIN_CLUSTER_SESSIONS sessions or more enters the night's figures (``shown``), with its
-sessions, members and a representative session.
-"""
+"""The Curator's history run: the facet a cheap model writes of each session and run, its prompts and answers, and
+the clusters the facets fall into. docs/curator.md, "The history run", has the design."""
 
 from __future__ import annotations
 
@@ -32,23 +10,23 @@ from collections.abc import Iterable, Mapping
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.runs.core import MAX_PROMPT_BYTES, clip
 
-HISTORY_KEY_HEADER = "X-Evo-History-Key"  # a history run's own credential, which its claim hands the daemon alone
-LLM_VERSION = 1  # a facet of the model of another version is written again
+HISTORY_KEY_HEADER = "X-Evo-History-Key"
+LLM_VERSION = 1
 DEFAULT_BUDGET_USD = 1.0
-DEFAULT_SHARE = 0.25  # of night_budget_usd: the history run's default cap is the smaller of the two
-MIN_RUN_USD = 0.01  # evo_agents.hub.curator.core.MIN_RUN_USD
-BATCH_ITEMS = 6  # items one batch of the history run reads
-BATCH_CHARS = 60_000  # characters of excerpts in one batch
-BATCH_TURNS = 4  # turns of the agent on one batch
-NAMING_SHARE = 0.1  # of the run's caps kept for naming the clusters once the facets are written
-MAX_NAMED = 40  # groups one naming batch names
-MAX_GROUP_SAMPLES = 5  # facets a group to name shows
-MIN_CLUSTER_SESSIONS = 3  # a cluster smaller than this stays out of the night's figures
-CLUSTER_EXAMPLES = 3  # sessions a cluster names, the latest first; the first is its representative
-RETRY_HOURS = 20  # an item the model gave no usable facet waits this long, so the next night tries it again
-MAX_ATTEMPTS = 3  # attempts at an item after which it waits a week
-MAX_ERROR_CHARS = 2000  # migration 0059's bound of session_facets.llm_error
-MAX_ANSWER_CHARS = 200_000  # of an agent's last message, read from its end
+DEFAULT_SHARE = 0.25
+MIN_RUN_USD = 0.01
+BATCH_ITEMS = 6
+BATCH_CHARS = 60_000
+BATCH_TURNS = 4
+NAMING_SHARE = 0.1
+MAX_NAMED = 40
+MAX_GROUP_SAMPLES = 5
+MIN_CLUSTER_SESSIONS = 3
+CLUSTER_EXAMPLES = 3
+RETRY_HOURS = 20
+MAX_ATTEMPTS = 3
+MAX_ERROR_CHARS = 2000  # the bound of session_facets.llm_error
+MAX_ANSWER_CHARS = 200_000
 MAX_JSON_TRIES = 50
 ITEM = re.compile(r"^(session):([^\s:]{1,100})$|^(run):([1-9][0-9]{0,18})$")
 KEY = re.compile(r"^[a-z]+/(?:FM-[1-3]\.[1-6]|none)$")
@@ -69,8 +47,6 @@ TASK_TYPES = (
 )
 OUTCOMES = ("achieved", "partial", "failed", "abandoned", "unclear")
 NO_MODE = "none"
-# The failure modes of MAST (Cemri, Pan, Yang et al., "Why Do Multi-Agent LLM Systems Fail?", arXiv 2503.13657):
-# code -> (category, name, what it looks like in a session).
 MAST = {
     "FM-1.1": ("specification", "disobey task specification", "does not do what the task asked, or breaks its limits"),
     "FM-1.2": ("specification", "disobey role specification", "acts beyond its role, such as changing what it may not"),
@@ -87,7 +63,6 @@ MAST = {
     "FM-3.2": ("verification", "no or incomplete verification", "does not check its work, or checks it in part"),
     "FM-3.3": ("verification", "incorrect verification", "checks its work wrongly and believes it passed"),
 }
-# Words in a model's name that mark a cheap one, cheapest first; a runtime that lists none gets CHEAP_DEFAULTS.
 CHEAP_WORDS = ("nano", "lite", "flash", "haiku", "mini", "small")
 CHEAP_DEFAULTS = {"claude-code": "haiku"}
 

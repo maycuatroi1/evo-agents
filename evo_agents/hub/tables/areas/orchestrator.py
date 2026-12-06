@@ -1,15 +1,4 @@
-"""The table of the threads of an agent system's Orchestrator (0221), which ``evo_agents.hub.tables.core`` adds to its
-metadata and exposes as its own attribute (``tables.orchestrator_threads``): queries name it there.
-
-orchestrator_threads holds each thread the hub opened to the Orchestrator of a system in the system's ops chat
-(``agent_systems.ops_chat_id``; ``evo_agents.hub.server.orchestrator``): the system and project, the trace when there is
-one, the agent it is about (``subject``) and its run, the rule that opened it (``triage_rules.ORCHESTRATOR_RULES``) with
-the ids of the spans that show it (``evidence``), the thread (chat and first message), the Orchestrator's run, the wait
-of the run that asked (``wait_id``, of ``asker_run_id``), which the Orchestrator's answer or the agent it gives the work
-to answers, the hop of the work (an escalation adds none, and work given to another agent keeps it), and how it ended
-(``outcome``, ``closed_at``). ``key`` makes a rule open one thread: one for each failed or stale run, each turn out of
-rounds, each idle or over-budget trace, each agent in a loop of a trace; an escalation has none.
-"""
+"""Table of the threads the hub opens to an agent system's Orchestrator."""
 
 from __future__ import annotations
 
@@ -30,8 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-# triage_rules.ORCHESTRATOR_RULES and ORCHESTRATOR_ACTIONS; a test keeps them equal
-RULES = ("failed", "stale", "escalate", "loop", "idle", "rounds", "budget", "ops", "draft")  # ops: 0241, draft: 0242
+RULES = ("failed", "stale", "escalate", "loop", "idle", "rounds", "budget", "ops", "draft")
 OUTCOMES = ("answer", "reassign", "ask_owner")
 
 

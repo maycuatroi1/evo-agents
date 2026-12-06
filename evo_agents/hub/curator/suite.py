@@ -1,18 +1,5 @@
-"""The job curator.replay_suite: each project's suite of replay tasks, made from its own history
-(``evo_agents.hub.curator.replay``).
-
-Every hour it reads the plans of each project that has a charter, and adds a row of replay_tasks for each step that
-gives a task (``replay.task_of``) and has none yet: a step done, with a verify of one line and a repo, whose evidence
-names the commits it made. A step whose evidence names none takes the commits the runs of it reported: a run of that one
-step that ended done, or a step report of a plan run (``step_report`` of its events, while they are kept). A task once
-in the suite is never changed by the job, nor dropped when its plan changes or goes, so the split of the suite holds:
-new tasks are only ever added, each with the split its plan and step give under the hub's session secret
-(``replay.split_of``), and the plan's label then. At most MAX_NEW_TASKS are added to a project in one pass; the next
-pass adds the rest. A hub without EVO_HUB_SESSION_SECRET adds none, since a split without the secret could be
-computed from the code.
-
-It lives outside ``evo_agents.hub.server``, so ``hub worker`` runs it without importing the server.
-"""
+"""The job curator.replay_suite: adds to each project's suite of replay tasks from its own plans, never changing
+one; outside ``evo_agents.hub.server`` so ``hub worker`` runs it without importing the server."""
 
 from __future__ import annotations
 
@@ -30,7 +17,7 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-MAX_NEW_TASKS = 500  # tasks one pass adds to one project
+MAX_NEW_TASKS = 500
 
 
 def _projects():

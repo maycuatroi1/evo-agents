@@ -1,18 +1,4 @@
-"""The tables of the daily release, which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as its own
-attributes (``tables.release_schedules``, ``tables.release_cycles``, ``tables.release_runs``,
-``tables.release_checks``): queries name them there.
-
-release_schedules (0067) holds the release schedule of each project, at most one; release_cycles (0067) each cycle a
-check opened, at most one unfinished per schedule (``release_cycles_unfinished_key``), with why it stopped and the
-decision and triage thread its stop opened; release_runs (0067) the runs of each cycle with their mode, what each pushed
-and how the hub landed it (``evo_agents.hub.releases.runs``); release_tags (0067) each tag a cycle follows and the CI of
-its workflow there (``evo_agents.hub.releases.ci``), one row a tag; release_checks (0067) every check, the scheduled one
-of a local day once (``release_checks_day_key``, a check that failed aside). runs gains ``runs_active_release_key``: a
-project has one release run active at a time. 0176 dropped the cost cap of a schedule (cycle_budget_usd) and of a cycle
-(budget_usd); 0282 added the release check of a schedule (check_command); 0283 the workflow a schedule runs on a
-release branch before the hub tags it (pretag_workflow), that CI on each run's row (ci_*) and the run a fix run
-continues the branch of (fixes_run). ``evo_agents.hub.releases.core`` describes the model.
-"""
+"""Tables of the daily release: schedules, cycles, runs, tags and checks."""
 
 from __future__ import annotations
 
@@ -42,7 +28,7 @@ def _schedules(metadata: MetaData) -> Table:
         id_column(),
         Column("project_id", BigInteger, nullable=False),
         Column("repo", Text, nullable=False),
-        Column("check_at", Text, nullable=False),  # HH:MM, local
+        Column("check_at", Text, nullable=False),
         Column("timezone", Text, nullable=False),
         Column("target_ref", Text, nullable=False),
         Column("tag_pattern", Text, nullable=False),
@@ -54,8 +40,8 @@ def _schedules(metadata: MetaData) -> Table:
         stamp("updated_at"),
         when("paused_at"),
         Column("paused_by", BigInteger),
-        Column("check_command", Text),  # 0282: the release check its cut and fix runs run, null for none
-        Column("pretag_workflow", Text),  # 0283: the workflow run on release/<version> before the tag, null for none
+        Column("check_command", Text),
+        Column("pretag_workflow", Text),
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="RESTRICT", name="release_schedules_owner_id_fkey"),
         ForeignKeyConstraint(["paused_by"], ["users.id"], ondelete="RESTRICT", name="release_schedules_paused_by_fkey"),
         ForeignKeyConstraint(
@@ -77,7 +63,7 @@ def _cycles(metadata: MetaData) -> Table:
         Column("project_id", BigInteger, nullable=False),
         Column("schedule_id", BigInteger, nullable=False),
         Column("state", Text, nullable=False, server_default="open"),
-        Column("start", Text, nullable=False),  # the mode of its first run
+        Column("start", Text, nullable=False),
         Column("owner_id", BigInteger, nullable=False),
         Column("local_day", Date, nullable=False),
         Column("base_tag", Text),
@@ -86,15 +72,15 @@ def _cycles(metadata: MetaData) -> Table:
         Column("target_commit", Text),
         Column("changed_paths", JSONB, nullable=False, server_default="[]"),
         Column("stop_reason", Text),
-        Column("span", JSONB),  # the range its check read: commits, pull requests, new migrations
+        Column("span", JSONB),
         stamp("opened_at"),
         stamp("updated_at"),
         when("ended_at"),
-        Column("stop_cause", Text),  # release_ci.STOP_CAUSES: why it stopped last
-        Column("decision_id", BigInteger),  # what its last stop asked the owner, on its last run
-        Column("triage_chat_id", BigInteger),  # the thread its last stop opened in the project's triage chat
+        Column("stop_cause", Text),
+        Column("decision_id", BigInteger),
+        Column("triage_chat_id", BigInteger),
         Column("triage_root_id", BigInteger),
-        Column("retries", JSONB, nullable=False, server_default="{}"),  # release_ci.RETRY_KINDS: retries made
+        Column("retries", JSONB, nullable=False, server_default="{}"),
         ForeignKeyConstraint(
             ["decision_id"], ["decisions.id"], ondelete="SET NULL", name="release_cycles_decision_id_fkey"
         ),
@@ -130,25 +116,23 @@ def _runs(metadata: MetaData) -> Table:
         Column("run_id", BigInteger, nullable=False),
         Column("cycle_id", BigInteger, nullable=False),
         Column("mode", Text, nullable=False),
-        Column("tag", Text),  # the red tag a fix run fixes forward
+        Column("tag", Text),
         stamp("created_at"),
-        Column("version", Text),  # what the run pushed: the version, release/<version>, the commit, the Decision line
+        Column("version", Text),
         Column("branch", Text),
         Column("head_commit", Text),
         Column("decision", Text),
-        Column("pull_number", BigInteger),  # how the hub landed it: its pull request, merge commit and tag
+        Column("pull_number", BigInteger),
         Column("pull_url", Text),
         Column("merge_commit", Text),
         Column("tagged", Text),
         when("tagged_at"),
-        Column("land_state", Text),  # tagged, refused or failed; null while it waits to land
+        Column("land_state", Text),
         Column("land_reason", Text),
         Column("land_tries", Integer, nullable=False, server_default="0"),
-        # 0283: the run whose red branch this fix run continues, and the CI of the schedule's pretag_workflow on the
-        # branch at head_commit (release_ci.CI_STATES; null before the hub dispatched it)
         Column("fixes_run", BigInteger),
         Column("ci_state", Text),
-        when("ci_since"),  # what the deadlines of that CI count from
+        when("ci_since"),
         Column("ci_run_id", BigInteger),
         Column("ci_url", Text),
         Column("ci_attempt", Integer),
@@ -175,19 +159,19 @@ def _tags(metadata: MetaData) -> Table:
         Column("cycle_id", BigInteger, nullable=False),
         Column("tag", Text, nullable=False),
         Column("commit", Text, nullable=False),
-        Column("run_id", BigInteger),  # the run whose merge commit the hub tagged; null for a tag a person made
+        Column("run_id", BigInteger),
         stamp("created_at"),
-        stamp("watched_since"),  # what the deadlines of its CI count from
+        stamp("watched_since"),
         Column("ci_state", Text, nullable=False, server_default="pending"),
-        Column("workflow_run_id", BigInteger),  # the run of the schedule's workflow for the tag, as GitHub numbers it
+        Column("workflow_run_id", BigInteger),
         Column("workflow_url", Text),
         Column("run_attempt", Integer),
-        Column("reruns", Integer, nullable=False, server_default="0"),  # the hub's runs again of its failed jobs
-        Column("rerun_of_attempt", Integer),  # the attempt the hub's last run again followed
-        when("started_at"),  # when the run of the workflow started, as GitHub says
+        Column("reruns", Integer, nullable=False, server_default="0"),
+        Column("rerun_of_attempt", Integer),
+        when("started_at"),
         when("checked_at"),
-        Column("failures", JSONB),  # release_ci.summary of its failed jobs
-        Column("problem", Text),  # what kept the hub from reading its CI the last time
+        Column("failures", JSONB),
+        Column("problem", Text),
         ForeignKeyConstraint(
             ["cycle_id"], ["release_cycles.id"], ondelete="CASCADE", name="release_tags_cycle_id_fkey"
         ),
@@ -206,7 +190,7 @@ def _checks(metadata: MetaData) -> Table:
         Column("schedule_id", BigInteger, nullable=False),
         Column("trigger", Text, nullable=False),
         Column("local_day", Date, nullable=False),
-        Column("requested_by", BigInteger),  # the admin of a manual check
+        Column("requested_by", BigInteger),
         Column("outcome", Text, nullable=False),
         Column("reason", Text),
         Column("base_tag", Text),

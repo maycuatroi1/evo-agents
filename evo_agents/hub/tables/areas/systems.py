@@ -1,15 +1,4 @@
-"""The tables of agent systems (0217), which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as its own
-attributes (``tables.agent_systems``, ``tables.agent_system_revisions``): queries name them there.
-
-agent_systems holds each agent system of a project as it is now (``evo_agents.hub.system.spec``): its slug (unique in
-the project), name, spec, revision, the profile that is its entry agent (NULL for none; a profile is the entry agent of
-at most one system, which ``agent_systems_entry_profile_key`` holds), who made it and changed it last, and when, and
-its ops chat (``ops_chat_id``, 0221), where the hub opens the threads to its Orchestrator, whether it is the
-project's default system (``is_default``, at most one per project: ``agent_systems_default_key``, 0240) and when its
-ops were paused and why (0240).
-agent_system_revisions holds the spec as each revision had it, written in the transaction that made the revision; a
-system's revisions go with it when it is deleted.
-"""
+"""Tables of agent systems and their revisions."""
 
 from __future__ import annotations
 
@@ -34,7 +23,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from evo_agents.hub.tables.columns import stamp
 
-SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}$"  # system_spec.SLUG_PATTERN; a test keeps the two equal
+SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}$"
 
 
 def system_tables(metadata: MetaData) -> tuple[Table, Table]:
@@ -51,13 +40,13 @@ def system_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("entry_profile_id", BigInteger),
         Column("created_by", BigInteger),
         Column("updated_by", BigInteger),
-        Column("ops_chat_id", BigInteger),  # the chat of the threads to its Orchestrator
+        Column("ops_chat_id", BigInteger),
         stamp("created_at"),
         stamp("updated_at"),
         Column("is_default", Boolean, nullable=False, server_default=false()),
         Column("ops_paused_at", DateTime(timezone=True)),
         Column("ops_paused_reason", Text),
-        Column("ops_failures", Integer, nullable=False, server_default="0"),  # ops runs in a row failed of the agent
+        Column("ops_failures", Integer, nullable=False, server_default="0"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name=f"{name}_project_id_fkey"),
         ForeignKeyConstraint(
             ["entry_profile_id"], ["agent_profiles.id"], ondelete="SET NULL", name=f"{name}_entry_profile_id_fkey"
@@ -70,7 +59,7 @@ def system_tables(metadata: MetaData) -> tuple[Table, Table]:
         CheckConstraint(f"slug ~ '{SLUG_PATTERN}'", name=f"{name}_slug_check"),
         CheckConstraint("jsonb_typeof(spec) = 'object'", name=f"{name}_spec_check"),
     )
-    Index(  # a profile is the entry agent of at most one system
+    Index(
         f"{name}_entry_profile_key",
         systems.c.entry_profile_id,
         unique=True,

@@ -1,25 +1,6 @@
-"""``evo-agents hub storage``: check a blob store, and copy every blob of one store to another.
+"""`evo-agents hub storage`: check a blob store, and copy every blob of one store to another.
 
-A store is described by the EVO_HUB_S3_* variables the hub reads (``evo_agents.hub.config.core``): those of the process
-environment, or those of an environment file, ``NAME=value`` lines as compose and Dokploy write them, so a second
-store's key pair never goes on a command line, which ``ps`` shows.
-
-``check`` does what the hub does with a store, on one object of random bytes: HeadBucket, a presigned PUT from this
-machine, the copy to a sealed key and the read that hashes it, the copy to its blob key, a presigned GET, a ranged
-read, a listing, and the deletes. The object is left nowhere: its bytes are random, so no row of any hub refers to
-it. ``check --create-bucket`` creates the bucket first when it is missing.
-
-``migrate`` copies the objects under ``blobs/sha256/``, the hub's every durable object, from a source store to a
-target store. Each is streamed through SHA-256 into a temporary file and written to the target only when its hash
-is its name, so a damaged object is reported and never copied. A blob the target holds already, with the same size,
-is left as it is (with ``verify``, read back and hashed first, and copied again when its hash is wrong), so the
-command can run again until nothing is left to copy. Uploads in progress (``uploads/``) are not copied: they last
-minutes, and a client whose commit fails uploads again.
-
-Moving a running hub to a new store: migrate while the hub still uses the old one, point the hub's EVO_HUB_S3_*
-variables at the new one and redeploy, then migrate again for the blobs written in between (docs/hub-deployment.md,
-section Moving the blob store).
-"""
+docs/hub-deployment.md, sections The blob store and Moving the blob store, describes both commands."""
 
 from __future__ import annotations
 
@@ -48,8 +29,8 @@ from evo_agents.hub.config.sections import S3_VARIABLES
 DEFAULT_PARALLEL = 8
 MAX_PARALLEL = 64
 CHECK_BYTES = 64 * 1024
-CHECK_TIMEOUT = 30.0  # seconds for the presigned PUT and GET of ``check``
-PROGRESS_EVERY = 10.0  # seconds between two calls of ``migrate``'s progress
+CHECK_TIMEOUT = 30.0
+PROGRESS_EVERY = 10.0
 
 
 def read_env_file(path: Path) -> dict[str, str]:
@@ -178,11 +159,11 @@ class _RoundTrip:
 
 @dataclass
 class Report:
-    listed: int = 0  # blobs in the source
-    copied: int = 0  # written to the target by this run (to be written, on a dry run)
-    present: int = 0  # in the target already, with the same size (and hash, with verify)
+    listed: int = 0
+    copied: int = 0
+    present: int = 0
     copied_bytes: int = 0
-    failed: list[tuple[str, str]] = field(default_factory=list)  # (sha256, what went wrong)
+    failed: list[tuple[str, str]] = field(default_factory=list)
 
     def as_dict(self) -> dict:
         return {
@@ -237,7 +218,7 @@ def migrate(
         for item in items:
             report.listed += 1
             pending.append(pool.submit(one, item))
-            if len(pending) >= parallel * 4:  # a listing of millions never waits in memory
+            if len(pending) >= parallel * 4:
                 pending.pop(0).result()
         for future in pending:
             future.result()
@@ -258,7 +239,7 @@ def _copy(
                 return "present", None
         if dry_run:
             return "copied", None
-        # closed before put_file opens it again by name, which Windows refuses while it is open; removed here
+        # closed before put_file opens it again by name, which Windows refuses while it is open
         sink = tempfile.NamedTemporaryFile(dir=scratch, prefix="blob-", delete=False)
         path = Path(sink.name)
         try:

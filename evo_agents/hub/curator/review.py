@@ -1,52 +1,5 @@
-"""The review run of the Curator, as the hub models it: the lenses a night's review looks through, the evidence a
-finding or a proposal points at, how the night's figures name the causes of failures, and the prompt the hub hands
-the Reviewer. Pure functions over JSON values, standard library only, so the api, the worker daemon and the agent's
-commands (``evo-agents worker finding|propose``) share them. ``evo_agents.hub.server.collect`` computes the figures
-and queues the run, ``evo_agents.hub.server.proposals`` takes what the run writes, and ``evo_agents.hub.tiers`` gives
-each proposal its tier.
-
-A review run (``runs.RUN_KINDS``, kind ``review``) belongs to the night shift of a project's charter: one per night,
-once the job ``curator.collect`` has computed the night's figures without any model (FIGURE_KEYS). It reads; it never
-writes code: its worktrees are detached at the commit origin's default branch had, the worker pushes nothing at its
-end, and its GitHub token reads only. Its agent records what it finds with ``evo-agents worker finding`` and what it
-proposes with ``evo-agents worker propose``, and reads the figures, digests, traces and decisions of its project
-through the hub's MCP tools, its project alone.
-
-Each night the run looks through LENSES_PER_NIGHT of LENSES (the charter's ``review.lenses``), taken in turn from the
-night's date (``lenses_for``), so every lens comes round within a few nights and a night costs what a few lenses cost.
-On a night of the lens ``product`` (PRODUCT, plan loop-engine, criterion a9) the run also proposes: claims through the
-tool ``canvas__propose`` of the plugin canvas and changes of the autonomy policy through ``builder__propose`` of kind
-policy, each where the project enables that plugin and only on such a night (``evo_agents.hub.server.collect.
-looks_through``); members decide them, and the run changes no claim, baseline, goal or policy itself. On a night of
-the lens ``corrections`` (CORRECTIONS, plan corrections-reach-every-run, criterion a4) it proposes the rules the
-corrections of the sessions call for, through ``evo-agents worker rule propose`` like any run: the hub counts one that
-says an active rule again as a recurrence, and shows any other to the project's writers as a proposed rule.
-
-Evidence is one of EVIDENCE_KINDS, written ``session:ID[:FIELD:INDEX]`` (a session of the project, and an entry of
-one of the lists of its facet, else of its digest), ``transcript:ID[:FILE]:LINE`` (a line of a transcript of a session
-of the project the hub holds, of its own file ``main`` unless FILE names a subagent's), ``run:ID:SEQ`` (an event of a
-run of the project), ``code:REPO:PATH[:LINE]`` (a line of a file of a repo of the project), ``memory:ID:REV`` (a
-revision of a memory of the project, an agent's or a shared one) or ``span:ID`` (a span of a trace of an agent system
-of the project) on the command line (``parse_evidence``), and as an object in the API. The hub refuses a finding or a proposal whose evidence it cannot
-find; a file of a repo of the project that the knowledge graph does not hold yet is kept, as ``unmatched``.
-
-The Reviewer reads the history in two tiers: the numbers first (the night's figures, the sessions and runs with the
-numbers of their facets, the clusters), then the words of a transcript or a run's log only where the numbers point
-(``evo_agents.hub.server.history.service.search``). Its prompt also holds what earlier nights found through the night's lenses,
-with what became of it, and the proposals the owner rejected lately (``evo_agents.hub.server.runs.routes.earlier``), and the
-project's playbook of the Curator (``evo_agents.hub.curator.playbook``), which the run changes by deltas alone.
-
-The prompt also holds the memories the project's agents wrote or changed since the last review run that ended done,
-each with where it came from, and the project's shared memories (``memory_lines``,
-``evo_agents.hub.server.memories.service.promotion.for_prompt``): the Reviewer may propose, as a proposal of kind memory, to
-promote what agents learned into a shared memory, new or one it merges them into.
-
-The prompt holds the run's probe assignments too (``assignment_lines``, ``evo_agents.hub.server.probes.service.fixes``): a
-change whose probe recurred on one model two weekly reports in a row, for a fix proposal of its rule (``--fix-of``, at
-least tier 1, the probe results as its evidence, a hook or a check preferred to words) or a finding that says why not;
-a probe not reproduced or stale two weeks in a row, for a probe in its place (``worker probe add --replaces``). Probe
-evidence (kind ``probe``) is the hub's alone: ``evidence_text`` writes it, ``parse_evidence`` does not take it.
-"""
+"""The Curator's review run: its lenses, the evidence a finding or a proposal cites, how the figures name the
+causes of failures, and the Reviewer's prompt."""
 
 from __future__ import annotations
 
@@ -61,7 +14,6 @@ from evo_agents.hub.runs.core import MAX_PROMPT_BYTES, RESULT_DIR, RESULT_FILE, 
 from evo_agents.hub.runs.prompts import OUTPUTS_RULE
 from evo_agents.hub.tiers import CHANGE_KINDS, REJECTED_DAYS, normalize_path
 
-# lens: what the Reviewer looks for through it, in the order the nights take them.
 Lens = Literal[
     "tool_errors",
     "environment",
@@ -82,7 +34,7 @@ Lens = Literal[
     "kg_init",
     "kg_questions",
     "kg_entity_map",
-]  # the keys of LENSES, as a type
+]
 LENSES: dict[str, str] = {
     "tool_errors": "tools and commands that fail often, in sessions and in runs: the failures that repeat, and of "
     "each program the wrong calls (usage_errors) apart from what the environment broke (env_errors)",
@@ -133,19 +85,18 @@ LENSES: dict[str, str] = {
     "each to the directories, files or symbols that implement it, then post the map. Asked for by an entity map run "
     "(evo_agents.hub.server.kg.routes.entity_map_run), never a night's turn",
 }
-WHOLE_RUN_LENSES = ("kg_entity_map",)  # lenses whose run works to its cap, not stopping well before it
-# lenses a run or a project's systems ask for, not in the nights' turns
+WHOLE_RUN_LENSES = ("kg_entity_map",)
 ON_DEMAND_LENSES = ("agent_system", "kg_init", "kg_questions", "kg_entity_map")
-LENSES_PER_NIGHT = 3  # the charter's review.lenses, by default
-REVIEW_DAYS = 7  # the days of sessions and runs the night's figures cover, by default
+LENSES_PER_NIGHT = 3
+REVIEW_DAYS = 7
 Severity = Literal["low", "medium", "high"]
 SEVERITIES: tuple[str, ...] = get_args(Severity)
 ProposalState = Literal["open", "accepted", "rejected", "deferred", "dropped"]
 PROPOSAL_STATES: tuple[str, ...] = get_args(ProposalState)
 Answer = Literal["accept", "reject", "defer"]
-ANSWERS: tuple[str, ...] = get_args(Answer)  # what the owner does with an open or deferred proposal
+ANSWERS: tuple[str, ...] = get_args(Answer)
 ANSWERED = {"accept": "accepted", "reject": "rejected", "defer": "deferred"}
-DEFER_DAYS = (1, 90)  # the fewest and most days a proposal is deferred
+DEFER_DAYS = (1, 90)
 DEFAULT_DEFER_DAYS = 7
 
 EvidenceKind = Literal["session", "transcript", "run", "code", "memory", "span"]
@@ -155,33 +106,30 @@ DigestField = Literal[
 ]
 DIGEST_FIELDS: tuple[str, ...] = get_args(DigestField)
 MAX_TITLE_CHARS = 200
-MAX_BODY_BYTES = 16 * 1024  # the markdown of a finding, or the summary of a proposal
-MAX_EVIDENCE = 50  # evidence items of one finding or proposal
-MAX_FINDINGS = 200  # findings of one review run
-MAX_PROPOSALS = 50  # proposals of one review run
-MAX_FINDING_IDS = 50  # findings one proposal names
-MAX_DRAFT_BYTES = 256 * 1024  # the draft plan of a proposal, as JSON
-MAX_NOTE_CHARS = 2000  # the owner's note with an answer
-SESSION_ID = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"  # as evo_agents.hub.sessions.digest.SESSION_ID
-TRANSCRIPT_FILE = (
-    r"^(main|subagents(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}){1,5})$"  # evo_agents.hub.sessions.transcripts.FILE_KEY
-)
+MAX_BODY_BYTES = 16 * 1024
+MAX_EVIDENCE = 50
+MAX_FINDINGS = 200
+MAX_PROPOSALS = 50
+MAX_FINDING_IDS = 50
+MAX_DRAFT_BYTES = 256 * 1024
+MAX_NOTE_CHARS = 2000
+SESSION_ID = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"
+TRANSCRIPT_FILE = r"^(main|subagents(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}){1,5})$"
 MAIN_FILE = "main"
 REPO_NAME = r"^[^\x00-\x1f\x7f/:][^\x00-\x1f\x7f:]{0,199}$"
 MAX_LINE = 10_000_000
-MAX_REVISION = 2**31 - 1  # as evo_agents.hub.server.memories.models.MAX_REVISION
-MEMORIES_BYTES = 12 * 1024  # the agents' memories in the prompt; memory_get gives each whole
-SHARED_BYTES = 4 * 1024  # the shared memories in the prompt
-FIGURES_BYTES = 12 * 1024  # the figures in the prompt; curator_figures gives them whole
-TIER_LENSES = ("tool_errors", "skills_memory")  # the lenses whose prompt says which tier of the skill figures has data
+MAX_REVISION = 2**31 - 1
+MEMORIES_BYTES = 12 * 1024
+SHARED_BYTES = 4 * 1024
+FIGURES_BYTES = 12 * 1024
+TIER_LENSES = ("tool_errors", "skills_memory")
 GOALS_BYTES = 3 * 1024
 REPOS_BYTES = 3 * 1024
-EARLIER_BYTES = 3 * 1024  # what earlier nights found, in the prompt; curator_findings gives more
+EARLIER_BYTES = 3 * 1024
 REJECTED_BYTES = 1536
-ASSIGNMENTS_BYTES = 8 * 1024  # the probe assignments in the prompt
-PLAYBOOK_BYTES = 3 * 1024  # the playbook's entries in the prompt; curator_playbook gives them whole
+ASSIGNMENTS_BYTES = 8 * 1024
+PLAYBOOK_BYTES = 3 * 1024
 
-# What the night's figures hold (evo_agents.hub.server.collect).
 FIGURE_KEYS = (
     "tools",
     "programs",
@@ -205,12 +153,10 @@ FIGURE_KEYS = (
     "harness",
     "product",
 )
-# A figure of FIGURE_KEYS the prompt shows first on a night of its lens, its lists cut to LENS_FIGURE_ITEMS, and last on
-# any other night, so a long one does not push the others out of FIGURES_BYTES.
+# a figure goes first on its lens's night and last otherwise, so a long one does not push the others out
 LENS_FIGURES = {"runtime": "runtime", "harness": "harness", "product": "product"}
-PRODUCT = "product"  # the lens that proposes claims through the plugin canvas and changes of the autonomy policy
-CORRECTIONS = "corrections"  # the lens that proposes the rules the corrections of the sessions call for
-# The corrections lens, plan corrections-reach-every-run, criterion a4: a correction no agent turned into a rule.
+PRODUCT = "product"
+CORRECTIONS = "corrections"
 CORRECTIONS_LINES = (
     "",
     "# Rules from corrections",
@@ -221,7 +167,6 @@ CORRECTIONS_LINES = (
 )
 LENS_FIGURE_ITEMS = 5
 
-# The causes of the failures the figures count, in the order a text is tried against them: the first that matches.
 ENVIRONMENT_CAUSES: tuple[tuple[str, re.Pattern], ...] = (
     (
         "harness_blocked",
@@ -262,16 +207,14 @@ ENVIRONMENT_CAUSES: tuple[tuple[str, re.Pattern], ...] = (
         re.compile(r"command not found|not installed|ModuleNotFoundError|No module named|executable file not found"),
     ),
 )
-# The causes of runs that failed, for a run its worker named none of (``run_cause``): every run before schema 0024, and
-# those an older daemon or the hub ended. A git that could not ask for a password is credentials, and a push
-# the remote refused because it moved on is push_conflict, both before checkout, which names any branch.
+# credentials and push_conflict come before checkout, whose pattern names any branch
 RUN_FAILURE_CAUSES: tuple[tuple[str, re.Pattern], ...] = (
     # first: the agent's summary the error ends with may hold the words of any cause below
     ("steps_left", re.compile(r"ended its turns with step\(s\) .* of the plan to do", re.I)),
     ("cost_cap", re.compile(r"cost cap", re.I)),
     ("turn_cap", re.compile(r"turns? cap|max(?:imum)? turns", re.I)),
     ("time_cap", re.compile(r"time cap", re.I)),
-    # a remote no worker reached, as remote_failures.marked names it, before timeout, which its kind may read as
+    # before timeout, a word a remote's failure kind may hold
     ("remote_unavailable", re.compile(r"remote \S+ unavailable \((?:tls|dns|route|timeout|refused|other)\)")),
     ("model_refusal", re.compile(r"safeguards flagged|violates? our Usage Polic", re.I)),
     ("timeout", re.compile(r"past its timeout|timed? ?out", re.I)),

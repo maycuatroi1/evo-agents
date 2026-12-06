@@ -1,12 +1,4 @@
-"""The ledger of confirmed answers a run's prompt carried (0175, plan active-context-answers), which
-``evo_agents.hub.tables.core`` adds to its metadata as ``tables.context_answer_loads``: queries name it there.
-
-One row per answer loaded into a run: the run and its project, the source (``decision`` or ``memory``), the source's id,
-the scope key that matched it (``repo:REPO``, ``dir:REPO:DIR`` or ``path:REPO:PATH``, the strongest one) and when. A run
-loads an answer once (``context_answer_loads_key``), so a run claimed again adds nothing. The rows give the share of
-runs that loaded an answer and the answers loaded a day or a week (``evo_agents.hub.server.context_answers``). Only the
-hub writes them.
-"""
+"""Ledger of the confirmed answers each run's prompt carried."""
 
 from __future__ import annotations
 
@@ -27,7 +19,7 @@ from sqlalchemy import (
     func,
 )
 
-SOURCES = ("decision", "memory")  # context_answers.SOURCES
+SOURCES = ("decision", "memory")
 
 
 def loads_table(metadata: MetaData) -> Table:

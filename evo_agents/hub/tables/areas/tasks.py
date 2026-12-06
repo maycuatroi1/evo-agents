@@ -1,26 +1,4 @@
-"""The tables of the core plugin tasks (0047), which ``evo_agents.hub.tables.core`` adds to its metadata as ``tables.tasks``:
-queries name them there (``tables.tasks.items``). The plugin's code is ``evo_agents.hub.server.tasks``; the hub owns
-the tables because its one chain of migrations creates them (``docs/plugins.md``, Core plugins).
-
-- tasks_sprints: a sprint of a project: its name (unique in the project), goal, dates and state (planned, active,
-  closed); a project has at most one active sprint. ``activated_at`` is when it turned active (0085; NULL for a
-  sprint that was active before, or is not yet).
-- tasks_items: a task of a project: its number (1 and up within the project, shown with the config's prefix, ``T-42``),
-  type, title, description, status (a key of the config's statuses), priority, due date, sprint, parent, the label it
-  carries (the project's by default), and where an import took it from (``external_key``, unique in the project, and
-  ``external_ref``, which also keeps the codes and steps the import could not link).
-- tasks_people: who stands in each slot of a task: its assignees and its BA, QA and Dev; each holds a grant on the
-  project when they are set.
-- tasks_links: what a task links to: an item of the plugin srs (by id, so a new code or title keeps the link), a step
-  of a plan (by plan id and step id, its status read from the plan each time), a run, or a pull or merge request (URL).
-- tasks_events: the history of a task: a field changed, by whom (NULL: the hub), from what to what and why; an event
-  the hub wrote for a plugin delivery names it, so a delivery tried twice writes it once.
-- tasks_comments: comments on a task.
-- tasks_blockers: what a task waits on (0085), a flag beside its status: why (``reason``), and who or what it waits
-  for in one of three forms (a member with a grant on the project, another task of the project, or a text for
-  someone outside), since when, who set it, and, once cleared, when and by whom. A task with a blocker that is not
-  cleared is blocked. An open decision of a run that belongs to the task is a blocker too, but it is read, never a row.
-"""
+"""Tables of the core plugin tasks: sprints, items, people, links, events, comments and blockers."""
 
 from __future__ import annotations
 
@@ -45,25 +23,25 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-from evo_agents.hub.runs.core import PRIORITIES as PRIORITIES  # tasks_items.priority, a run's levels too
+from evo_agents.hub.runs.core import PRIORITIES as PRIORITIES
 from evo_agents.hub.tables.columns import fkey
 
-SPRINT_STATES = ("planned", "active", "closed")  # tasks_sprints.state
-PEOPLE_ROLES = ("assignee", "ba", "qa", "dev")  # tasks_people.role
-LINK_KINDS = ("srs_item", "plan_step", "run", "pull")  # tasks_links.kind
-BLOCKER_WAITING = ("waiting_user_id", "waiting_task_id", "waiting_text")  # tasks_blockers: exactly one is set
-MAX_WAITING_CHARS = 300  # of a waiting_text
-MAX_REASON_CHARS = 1_000  # of a blocker
-KEY = r"^[a-z][a-z0-9_]{0,39}$"  # tasks_items.status and type: a key of the plugin's config
-MAX_TITLE_CHARS = 300  # of a task
+SPRINT_STATES = ("planned", "active", "closed")
+PEOPLE_ROLES = ("assignee", "ba", "qa", "dev")
+LINK_KINDS = ("srs_item", "plan_step", "run", "pull")
+BLOCKER_WAITING = ("waiting_user_id", "waiting_task_id", "waiting_text")
+MAX_WAITING_CHARS = 300
+MAX_REASON_CHARS = 1_000
+KEY = r"^[a-z][a-z0-9_]{0,39}$"
+MAX_TITLE_CHARS = 300
 MAX_DESCRIPTION_CHARS = 100_000
 MAX_SPRINT_NAME_CHARS = 100
 MAX_GOAL_CHARS = 2_000
 MAX_URL_CHARS = 2_000
 MAX_EXTERNAL_KEY_CHARS = 300
 MAX_PLAN_ID_CHARS = 200
-MAX_STEP_CHARS = 100  # a plan's step id, as a run names it
-MAX_FIELD_CHARS = 40  # of an event
+MAX_STEP_CHARS = 100
+MAX_FIELD_CHARS = 40
 MAX_VALUE_CHARS = 1_000
 MAX_CAUSE_CHARS = 500
 MAX_COMMENT_CHARS = 20_000

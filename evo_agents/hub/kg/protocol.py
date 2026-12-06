@@ -1,23 +1,4 @@
-"""What a knowledge graph pushed to the hub is made of: the knowledge config it is built with, and the run logs.
-
-The config is the part of a project's knowledge.yaml the build reads: the policy, the identifiers, the ontology
-extension, and for each source its id, connector, label and code backend, and for a git source the names of the repo
-and ref it reads, which the hub measures the graph's lag with. A source's config, command, credential, path, refresh,
-fetch and deletion settings never leave the machine: the hub runs no connector. ``knowledge_config`` cuts it out of
-a loaded project; ``config_problems`` is the hub's check that the config fits the project it registered (the same
-ladder, sources named once, identifiers that compile, an ontology that only extends the hub schema).
-
-A run log is ``log/<run_id>.jsonl.gz`` exactly as ``evo_agents.kg.corpus.LogWriter`` writes it: a ``run`` header
-naming the run, its source and project, then every message of the run with item text replaced by blob references.
-``read_run_log`` reads one completely (a log cut short or not gzip is refused, not read up to the damage), collects
-the blobs it refers to, and labels every item the way the build will: the source's label from the config, raised by
-the item's own. Items whose label the hub sink does not clear make the whole run refused. It also keeps what the run
-says of its source (``RunFacts``): how it ended, the lineage and epoch its header names, when it started and ended, and
-the cursor of its last state message, which kg_ingests keeps for the source state a sync reads
-(``evo_agents.hub.kg.store.source_state``).
-
-Standard library and the kg package only: the client uses the config half, the server both.
-"""
+"""What a knowledge graph pushed to the hub is made of: the knowledge config it is built with, and the run logs."""
 
 from __future__ import annotations
 
@@ -32,9 +13,9 @@ from pathlib import Path
 from evo_agents.kg.protocol import canonical_json, sha256, source_of
 from evo_agents.schema.policy import DEFAULT_LEVELS, DEFAULT_LOCATIONS, Label, Policy
 
-SOURCE_FIELDS = ("id", "connector", "label", "code", "repo", "ref")  # what the build and the health measure read
+SOURCE_FIELDS = ("id", "connector", "label", "code", "repo", "ref")
 NAMED_FIELDS = ("repo", "ref")  # names, not paths; an older hub refuses them and a push resends without
-ONTOLOGY_FILE = "ontology.yaml"  # where the hub writes the ontology, next to the knowledge.yaml it writes
+ONTOLOGY_FILE = "ontology.yaml"
 MAX_CONFIG_BYTES = 1024 * 1024
 MAX_LOG_BYTES = 2 * 1024**3  # uncompressed: a log of at most 256 MiB compressed must not unpack without bound
 MAX_RUN_BLOBS = 500_000
@@ -64,7 +45,7 @@ def knowledge_config(project) -> dict:
     ontology = project.ontology
     if ontology is not None:
         cut["ontology"] = ONTOLOGY_FILE
-    return json.loads(json.dumps({"knowledge": cut, "ontology": ontology}, default=str))  # plain JSON values only
+    return json.loads(json.dumps({"knowledge": cut, "ontology": ontology}, default=str))
 
 
 def without_names(config: dict) -> dict:
@@ -174,10 +155,10 @@ def _ontology_problems(knowledge: dict, ontology) -> list[str]:
 
 
 EPOCH = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-MAX_FACT_CHARS = 200  # a lineage, an epoch or a time longer than this is not one a client writes
+MAX_FACT_CHARS = 200
 MAX_CURSOR_BYTES = 64 * 1024
-MAX_HELD_IDS = 100_000  # item ids a run_end may say the deletion guard held back, in all its scopes
-MAX_LISTED = 10_000  # scopes a run_end may say it listed completely
+MAX_HELD_IDS = 100_000
+MAX_LISTED = 10_000
 MAX_SCOPE_CHARS = 1000
 
 
@@ -203,8 +184,7 @@ class RunFacts:
             self.status = "ok" if record.get("status") == "ok" else "failed"
             self.finished_at = _fact(record.get("finished_at"))
             self.held = _held(record.get("held"))
-            # a hold the hub cannot keep (over MAX_HELD_IDS, or not of its shape) must not read as none: the run then
-            # names no scope it listed, so the holds of earlier runs stay
+            # an unreadable hold must not read as none, or the run would clear the holds of earlier runs
             unread_hold = self.held is None and record.get("held") not in (None, [])
             self.listed = None if unread_hold else _listed(record.get("listed"))
         elif kind == "state":
@@ -271,10 +251,10 @@ class RunLog:
     project: str | None
     records: int = 0
     items: int = 0
-    blobs: set[str] = field(default_factory=set)  # hex SHA-256 of every blob an item or fragment refers to
-    refused: list[tuple[str, Label]] = field(default_factory=list)  # (item id, label), the first few
+    blobs: set[str] = field(default_factory=set)
+    refused: list[tuple[str, Label]] = field(default_factory=list)
     refused_count: int = 0
-    source_refused: bool = False  # the source's own label is not cleared
+    source_refused: bool = False
     facts: RunFacts = field(default_factory=RunFacts)
 
 

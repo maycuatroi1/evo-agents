@@ -1,33 +1,5 @@
-"""``kg sync`` against the hub: run a source's connector and push its run straight to the hub, with no corpus.sqlite
-(plan kg-centralized-on-hub, step 3).
-
-What a sync needs of what the source holds already, it reads from the hub's state of the source (GET
-``{base}/sources/{source}/state``, ``evo_agents.hub.kg.store.source_state``):
-
-- the cursor the run resumes from, and whether the last run was ok, which a git source still at the commit its cursor
-  names reads nothing for (``evo_agents.kg.sync.read_already``);
-- the lineage and epoch, so the run takes the epoch of the source when it reads from the same place and starts a new one
-  when it does not (``evo_agents.kg.corpus.next_epoch``);
-- the live items with their rev and rev_time, which the tombstones of the run name and which a complete listing derives
-  its removals from, through the same deletion guard (``evo_agents.kg.sync._removals``). They are those of the hub's
-  latest build: a run pushed since is not in them yet, so a deletion it made is written again, which changes nothing,
-  and one of an item it added waits for the next sync. When the state says runs pushed before migration 0252 are unread,
-  a member's sync asks for a build and waits on it first, since the cursor and lineage may lie in them; the worker on
-  duty, which the hub does not let build, reads nothing of the source until a build read them (``UnreadRuns``). A scope of more items
-  than the state lists is asked for alone; one still cut fails the run rather than delete what it does not see;
-- the removals the guard held back (``held``), which ``--accept-removals`` applies: a run of connector
-  ``evo:accept-removals`` with a tombstone for each held item still alive, whose ``listed`` names the scopes it applied,
-  so the hub drops their hold;
-- when the last ok run finished, which ``--due`` reads (``items=false``).
-
-The run's log and blobs go to a spool directory under the project's directory, deleted once the run is pushed or not
-(``evo_agents.hub.kg.client.push.Pusher.push_log``); a run the hub did not take fails, and the next sync starts again from the
-cursor the hub holds. A source whose label the project's hub sink does not clear is not read at all, since its run
-could not leave the machine. The project's directory keeps the lock of each source and the audit log, nothing else.
-
-A member syncs through ``member_routes`` and sends the project's knowledge config first; the worker on duty syncs
-through ``worker_routes`` and leaves the config as the members sent it (``evo_agents.worker.kg_sync``).
-"""
+"""``kg sync`` against the hub: run a source's connector and push its run straight to the hub, reading the source's state
+from the hub instead of a local corpus (docs/hub.md, kg sync against the hub)."""
 
 from __future__ import annotations
 
@@ -52,7 +24,7 @@ from evo_agents.kg.protocol import StreamChecker, sha256, source_of
 from evo_agents.kg.sync import HubBuild, ProjectSync, SyncResult, due_sources, read_already, read_run, source_lineage
 
 ACCEPT_CONNECTOR = "evo:accept-removals"
-BUILD_WAIT = 1800.0  # seconds --build waits for the hub's build at most
+BUILD_WAIT = 1800.0
 WAIT_INTERVAL = 2.0
 FINISHED = ("succeeded", "failed")
 
@@ -151,7 +123,7 @@ class HubSync:
         self.progress = progress
         self.sleep = sleep
         self.config_sent = False
-        self.cursors: dict[str, object] = {}  # the cursor each source synced here holds now on the hub
+        self.cursors: dict[str, object] = {}
 
     def state(self, source: str, *, scope: str | None = None, items: bool = True) -> dict:
         query = {key: value for key, value in (("scope", scope), ("items", "false" if not items else None)) if value}
@@ -191,7 +163,7 @@ class HubSync:
             pusher.push_log(spool, path, run_id, PushReport(self.project.name))
         except (HubError, ProjectError) as exc:
             if isinstance(exc, HubError) and exc.status == 401:
-                raise  # the credential: no run can go
+                raise
             return f"the hub did not take the run: {exc}"
         return None
 
@@ -296,7 +268,7 @@ class HubSync:
         return hello.get("connector", source["connector"]), hello.get("version")
 
     def accept_removals(self, source_id: str) -> int:
-        self.project.source(source_id)  # a ProjectError for a source the project does not declare
+        self.project.source(source_id)
         with self._locked(source_id):
             state = self._fresh_state(source_id)
             held = state.get("held") or []

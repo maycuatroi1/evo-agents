@@ -1,8 +1,4 @@
-"""What the runs the hub opens after a build share: their rows (``RunStore``) and when a build asks for one
-(``KgRun``). The kg_init run (``init_db.KgInit``) and the entity map run (``entity_map_db.EntityMap``) each have a table
-of their own with the same frame: one run of a project in flight at a time (a partial unique index on its active
-states), the review run it queued, and the build that asked for it. A failure here never fails the build:
-``evo_agents.hub.kg.build.passes`` runs ``on_build`` in a savepoint and logs what it could not do."""
+"""What the runs the hub opens after a build share: their rows and when a build asks for one."""
 
 from __future__ import annotations
 
@@ -65,7 +61,7 @@ class RunStore:
 
 class KgRun(ABC):
     store: ClassVar[RunStore]
-    queued: ClassVar[str]  # the line logged when a build queued one
+    queued: ClassVar[str]
     log: ClassVar[logging.Logger]
 
     @abstractmethod

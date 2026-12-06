@@ -1,18 +1,4 @@
-"""The answers of a file of questions asked of a project's graph (plan kg-zip-to-answers, criterion a6), without the
-database. ``evo_agents.hub.server.kg.routes.answers`` holds the routes, the job that asks them, and ``evo_agents.hub.
-cli.kg.answer`` the command ``evo-agents hub kg answer``.
-
-A writer sends a file of up to MAX_QUESTIONS questions, one JSON object a line with ``id`` and ``question``. The hub
-keeps them as a job and asks them in batches of ``batch`` (DEFAULT_BATCH), each batch a review run without a repo on
-the project's KG pool, under the charter's review cost cap: a Claude Code agent that reads the hub's graph with the
-kg_* tools within the clearance of the agents' sink and sends an answer, with its evidence, or an error for each
-question back to the hub as it goes (``check_reply``). One batch runs at a time, as one review run of a project is
-active at a time. A question the run ended without answering keeps an error. Sending the same file again (same ids and
-questions in the same order, ``digest``) asks again only the questions without an answer from an agent.
-
-The questions are data the hub never judges: no score, never a question of the project's eval set, never in the
-Curator's prompt or its night's figures.
-"""
+"""The answers of a file of questions asked of a project's graph by an agent run on the hub, without the database."""
 
 from __future__ import annotations
 
@@ -26,17 +12,17 @@ DEFAULT_BATCH = 50
 MAX_BATCH = 200
 MAX_ID_CHARS = 200
 MAX_QUESTION_CHARS = 4000
-BATCH_BYTES = 20 * 1024  # the questions of one run's prompt, as JSON lines: a batch ends before it would pass this
+BATCH_BYTES = 20 * 1024
 MAX_ANSWER_CHARS = 20000
-MAX_EVIDENCE = 50  # items of a reply's evidence
+MAX_EVIDENCE = 50
 MAX_EVIDENCE_CHARS = 500
 MAX_ERROR_CHARS = 1000
 MAX_PROBLEMS = 20
-QUEUE_WAIT = timedelta(hours=24)  # a job whose next batch no pool could take in this long fails
+QUEUE_WAIT = timedelta(hours=24)
 TITLE = "KG answers of {project}"
 AUDIT = "kg.answer"
 
-RUNNING, DONE, FAILED = "running", "done", "failed"  # the states of a job (``tables.areas.kg.ANSWER_STATES``)
+RUNNING, DONE, FAILED = "running", "done", "failed"
 
 
 class Refused(ValueError):

@@ -1,6 +1,6 @@
-"""The column and key shapes the modules of ``evo_agents.hub.tables.areas`` repeat, written once: a timestamp that defaults to now(),
-one that is NULL until it happens, an identity ``id`` and a foreign key named the way Postgres names it
-(``<table>_<column>_fkey``). Each helper returns a new object, as SQLAlchemy needs one per table."""
+"""Column and key shapes the table modules repeat; each helper returns a new object, as SQLAlchemy needs one per
+table.
+"""
 
 from __future__ import annotations
 

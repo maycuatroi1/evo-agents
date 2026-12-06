@@ -1,22 +1,4 @@
-"""The tables of signals (0074): what services outside the hub, and members, measure about a project's product, and of
-the hub's events (0077), which the Loop reads by cursor. They are the hub's, not a plugin's, since the canvas, the Loop
-and the Curator all read them; ``evo_agents.hub.tables.core`` adds them to its metadata as ``tables.signal_keys``,
-``tables.signals``, ``tables.signal_ingest_keys`` and ``tables.hub_events``.
-
-- signal_keys: the registry of a project's keys, each declared by an admin before the hub takes a signal of it: its
-  name (such as ``kb.search.zero_result_rate``), its kind (a number, or a piece of feedback in text), its unit,
-  description and source, the level a signal of it gets when it names none, and when it was archived.
-- signal_ingest_keys: the keys a service writes a project's signals with, ``evi_`` and 32 random bytes, kept as the hex
-  SHA-256 alone: a name, the highest level a signal written with it may carry, when it was last used, the window of the
-  rate limit, and when it was revoked.
-- signals: each signal: its key, its number or its text, its source, when it was measured, the tenant it is about (a
-  free dimension of the data; the hub has no tenants), whether it is synthetic, the id its sender gave it, its label,
-  who pushed it (an ingest key, a member, or the agent of a run for a member), the batch it came in and when.
-- hub_events (0077): each event of a project the hub wrote for the Loop, only ever added to
-  (``evo_agents.hub.hub_events``): its kind (``canvas.claim``, ``canvas.baseline``, ``signal.posted``, and since plan
-  loop-engine ``srs.version.approved`` and ``tasks.status``), its payload of ids and states, and when; its id only
-  grows, in the order the events of one project became visible.
-"""
+"""Tables of signals, their keys and ingest keys, and the hub events the Loop reads."""
 
 from __future__ import annotations
 
@@ -41,16 +23,16 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from evo_agents.hub.tables.columns import fkey, stamp
 
-KEY_NAME = r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,5}$"  # signal_keys.name: two to six dotted parts
-KINDS = ("number", "feedback")  # signal_keys.kind
-VIAS = ("ingest", "member", "run")  # signals.via: an ingest key, a member's credential, the agent of a run
-INGEST_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"  # signal_ingest_keys.name
+KEY_NAME = r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,5}$"
+KINDS = ("number", "feedback")
+VIAS = ("ingest", "member", "run")
+INGEST_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
 MAX_KEY_NAME_CHARS = 200
 MAX_UNIT_CHARS = 50
 MAX_DESCRIPTION_CHARS = 2_000
 MAX_SOURCE_CHARS = 200
-MAX_LEVEL_CHARS = 100  # a level of the project's ladder, as projects.levels names it
-MAX_TEXT_BYTES = 4_096  # of a piece of feedback, in UTF-8
+MAX_LEVEL_CHARS = 100
+MAX_TEXT_BYTES = 4_096
 MAX_TENANT_CHARS = 100
 MAX_EXTERNAL_ID_CHARS = 200
 

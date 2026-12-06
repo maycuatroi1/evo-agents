@@ -1,29 +1,6 @@
-"""Whether a merge check failed for a reason of the hub's own machinery rather than of the pull request it judges
-(``evo_agents.hub.server.merge.service.holds`` then holds the check for the project's triage instead of handing the failure
-to the plan run that asked).
+"""Whether a merge check failed for a reason of the hub's own machinery rather than of the pull request it judges.
 
-The plan run cannot fix such a failure: a judge run runs the code installed on its worker, not the pull request's.
-On 2026-11-05 eight plan runs of one pull request parked on its merge check one after the other for three hours, each
-woken with a failure of the hub: a git without ``merge-tree --write-tree`` on a judge's node, the scanner of the
-diff's signs, a flaky test of the base, the judge watchdog; one asked its owner whether to merge. ``CAUSES`` are what
-the hub reads as its own:
-
-- ``no_verdict``: JUDGE_ATTEMPTS judge runs in a row ended without a verdict;
-- ``judge_setup``: so did they, the last one failing before its agent ran (``SETUP_CAUSES``);
-- ``judge_silent``: the Judge's agent ended without the verdict its last message must hold;
-- ``base_fails``: every check that failed also fails on the base branch alone, where the worker ran it again
-  (``base_exit_code`` of a verify or hidden result), and a verify of them passes on the pull request's head alone or
-  was not run there (a verify that fails on the head too is skipped before: ``unchanged``);
-- ``no_security``: the security pass gave no result.
-
-A failed verdict has these causes only when nothing of the pull request fails it too (``verdict_causes``): the
-verdict would pass with each of them taken away. A conflict with the base, a check that fails on the merge result
-alone, a dimension the Judge failed, a finding left open, another head read, and a sign nobody weighed are the pull
-request's, and the failure goes back to the plan run as before.
-
-A hold lasts HOLD_HOURS at most: the hub then judges the check again by itself. A check is held TRIAGE_ROUNDS times
-at one head at most; after that its failure goes back to the plan run, saying it was the hub's.
-"""
+docs/merge-queue.md, section Failures of the hub's own machinery, describes the causes and the hold."""
 
 from __future__ import annotations
 
@@ -38,9 +15,9 @@ CAUSES = NO_VERDICT, JUDGE_SETUP, JUDGE_SILENT, BASE_FAILS, NO_SECURITY = (
     "base_fails",
     "no_security",
 )
-SETUP_CAUSES = (*runs.PREFLIGHT_CAUSES, "checkout")  # a judge run that failed with one never started its agent
-TRIAGE_ROUNDS = 3  # holds of one check at one head; the next failure of the hub goes back to the plan run
-HOLD_HOURS = 6  # a hold nobody ended by then is judged again by the hub
+SETUP_CAUSES = (*runs.PREFLIGHT_CAUSES, "checkout")
+TRIAGE_ROUNDS = 3
+HOLD_HOURS = 6
 SAID = {
     NO_VERDICT: "its judge runs ended without a verdict",
     JUDGE_SETUP: "its last judge run failed before its agent ran",

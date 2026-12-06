@@ -1,30 +1,6 @@
-"""A run of a project's release cycle (kind ``release``) as the hub and the worker share it: the range it releases,
-the version it picks, the branch it pushes, and why the hub refuses to land it. Pure functions, standard library only,
-so the api, the hub's worker and the daemon share them. ``evo_agents.hub.releases.core`` describes the schedule and the
-cycle; ``evo_agents.hub.server.releases.service.claims`` hands the run its prompt and takes its branch, and
-``evo_agents.hub.server.releases.service.land`` lands it.
+"""A run of a release cycle: the range it releases, the version it picks, the branch it pushes, why a landing fails.
 
-When a check opens a cycle it reads the range of the release once (``span_of``): the commits from the newest release
-tag to the target's commit as GitHub compares them, at most MAX_SPAN_COMMITS, the pull requests their merge commits
-name (``pulls_of``) and the migrations the target's tree adds under MIGRATIONS_DIR (``new_migrations``); the cycle
-keeps it, and the claim of its cut run builds the prompt from it (``cut_prompt``), so a claim reads nothing of GitHub.
-The agent picks the version from the base tag's by the rule of ``bump_of``: the next minor when the range adds a
-migration or merges a pull request from a branch FEATURE_PREFIX..., else the next patch, never a new major; writes
-one line ``Decision: ...``; runs BUMP_SCRIPT; looks in the range for the three faults that fail only on macOS and
-Windows and fixes them; runs the schedule's release check when it has one (``check_lines``) and fixes what it
-reports; commits on the run's branch; and writes the version, the Decision line and its summary in
-``.evo-run/result.json`` (RESULT_VERSION, RESULT_DECISION). It neither pushes nor tags: the daemon pushes HEAD to
-``release/<version>`` (``branch_of``), the one branch a release run pushes (``is_release_branch``,
-``gitops.check_push``), and tells the hub.
-
-Once the run is done the hub lands it with its own GitHub App: it refuses (``land_problem``) a version that is not
-X.Y.Z, changes the major version, is not greater than the version VERSION_FILE names on the default branch or is
-neither its next patch nor its next minor, whose tag exists already, or that VERSION_FILE on the branch does not name;
-else it opens the pull request of the branch into the default branch, its body naming the agent's Decision line with
-nothing GitHub acts on (``inert``: no keyword that closes an issue, no mention), merges it with a merge commit and tags
-that commit ``<prefix><version>``. A refusal, or GitHub failing LAND_TRIES passes in a row, stops the cycle with the
-reason (LAND_STATES).
-"""
+Pure functions, standard library only; docs/releases.md, sections The version rule to Landing, describes it."""
 
 from __future__ import annotations
 
@@ -33,32 +9,30 @@ import shlex
 
 from evo_agents.hub.releases.core import BASE_TAG_VARIABLE, CONTROL, VERSION, clip_reason, short
 
-BRANCH_PREFIX = "release/"  # the branches a release run pushes: release/<version>
-VERSION_FILE = "evo_agents/__init__.py"  # the file whose __version__ the default branch and a release branch name
+BRANCH_PREFIX = "release/"
+VERSION_FILE = "evo_agents/__init__.py"
 VERSION_LINE = re.compile(r'^__version__ = "([^"\n]*)"\s*$', re.MULTILINE)
-BUMP_SCRIPT = "scripts/bump_version.py"  # sets the version in every file that names it
-MIGRATIONS_DIR = "evo_agents/hub/migrations/versions/"  # a file new here makes the release a minor one
-FEATURE_PREFIX = "feat/"  # a pull request merged from such a branch makes the release a minor one
-RESULT_VERSION = "version"  # the keys of .evo-run/result.json a release run's agent writes, besides "summary"
+BUMP_SCRIPT = "scripts/bump_version.py"
+MIGRATIONS_DIR = "evo_agents/hub/migrations/versions/"
+FEATURE_PREFIX = "feat/"
+RESULT_VERSION = "version"
 RESULT_DECISION = "decision"
 DECISION_PREFIX = "Decision:"
-LAND_STATES = ("tagged", "refused", "failed")  # the hub tagged its merge commit; refused to; GitHub kept failing
-LAND_TRIES = 5  # passes in a row GitHub may fail while the hub lands a run before the cycle stops
+LAND_STATES = ("tagged", "refused", "failed")
+LAND_TRIES = 5
 
 MAX_SPAN_COMMITS = 250  # what GitHub's comparison lists of a range at most
 SPAN_PAGE = 100
 MAX_SPAN_PAGES = 3
-SHOWN_COMMITS = 120  # of a range, in the prompt
+SHOWN_COMMITS = 120
 SHOWN_PULLS = 80
 SHOWN_MIGRATIONS = 40
-MAX_LINE_CHARS = 160  # of each commit's or pull request's title the hub keeps
+MAX_LINE_CHARS = 160
 MAX_URL_CHARS = 500
 
 MERGE_PULL = re.compile(r"^Merge pull request #([1-9][0-9]{0,9}) from [^/\s]+/(\S+)$")
 SQUASHED_PULL = re.compile(r"\(#([1-9][0-9]{0,9})\)$")
-# What GitHub acts on in the text of a pull request, and of the merge commit that may take that text: a keyword that
-# closes the issue or pull request a reference right after it names (#N, owner/repo#N, GH-N or a link), and a mention
-# of an account or a team, which notifies them.
+# GitHub closes what a keyword before a reference names, and notifies a mention, in a pull request or merge commit.
 CLOSING = re.compile(
     r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b\s*:?\s*(?=(?:[\w.-]+/[\w.-]+)?#[0-9]|GH-[0-9]|https?://)",
     re.IGNORECASE,

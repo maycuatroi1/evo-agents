@@ -1,21 +1,4 @@
-"""The tables of what the evo-hub plugin sends about the sessions of members' machines, and of what the hub makes of
-them, which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as its own attributes
-(``tables.session_digests``, ``tables.session_transcripts``, ``tables.transcript_parts``, ``tables.session_facets``):
-queries name them there.
-
-session_digests (0013) holds the digest of each session of a project's directory (``evo_agents.hub.server.digests``).
-session_transcripts (0052) holds one row per transcript file of a session in a project, the session's own (``file`` main)
-and each subagent's (``subagents/...``): who uploaded it first, from which machine and runtime, the label it carries,
-how far into the file on the machine the hub holds it (``source_bytes``, ``lines``), its parts and their bytes, the
-chain of their hashes, and ``deleted_at`` once its content was deleted. transcript_parts holds the parts in order,
-each the blob of kind transcript that holds its lines (``evo_agents.hub.server.runs.routes.transcripts``). session_facets (0054)
-holds the deterministic facet of each session and of each run that ended (``evo_agents.hub.sessions.facets.job``), and since 0059
-the facet a cheap model wrote of it (``llm``, ``evo_agents.hub.curator.history``). history_runs (0059) holds one row per
-history run of the night shift, and facet_clusters (0059) the groups of a project's facets
-(``evo_agents.hub.server.history``). history_lines (0060) holds the words of the transcripts and run logs, one row per
-entry of a line, for search, and history_indexed (0060) how far each transcript and run is in it
-(``evo_agents.hub.sessions.index``).
-"""
+"""Tables of session digests, transcripts, facets and the history index."""
 
 from __future__ import annotations
 
@@ -151,7 +134,7 @@ def facet_table(metadata: MetaData) -> Table:
         Column("retry_at", DateTime(timezone=True)),
         stamp("created_at"),
         stamp("updated_at"),
-        Column("llm", JSONB),  # 0059: the facet a cheap model wrote, and how it went
+        Column("llm", JSONB),
         _count("llm_version", Integer),
         Column("llm_fingerprint", Text),
         Column("llm_at", DateTime(timezone=True)),
@@ -247,7 +230,7 @@ def search_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("at", DateTime(timezone=True)),
         Column("role", Text, nullable=False),
         Column("text", Text, nullable=False),
-        Column("search", TSVECTOR, nullable=False),  # to_tsvector('simple', text), written with the row
+        Column("search", TSVECTOR, nullable=False),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name="history_lines_project_id_fkey"),
         ForeignKeyConstraint(
             ["transcript_id"], ["session_transcripts.id"], ondelete="CASCADE", name="history_lines_transcript_id_fkey"

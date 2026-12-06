@@ -1,14 +1,4 @@
-"""The tables of app sessions (0262), which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as its own
-attributes (``tables.auth_apps``, ``tables.app_identities``): queries name them there.
-
-auth_apps holds each first-party app a hub admin registered to sign its own users in (``evo_agents.hub.server.
-app_sessions``): its name, its secret sealed under EVO_HUB_SECRETS_KEY (``sealing.auth_app_aad``), who registered it and
-when, and when it was revoked. A revoked app signs nobody in, and the sessions it opened are revoked with it.
-
-app_identities ties the stable identity an app gives a person (the subject of its enterprise sign-in) to one users row,
-whose ``github_id`` stays NULL: the same subject of the same app finds the same member every time, whatever login or
-name the app sends. One row an app and subject, which goes with the user or the app.
-"""
+"""Tables of first-party apps that sign their own users in, and the identities they map to members."""
 
 from __future__ import annotations
 
@@ -36,7 +26,7 @@ def app_session_tables(metadata: MetaData) -> tuple[Table, Table]:
         metadata,
         Column("id", BigInteger, Identity(always=True), nullable=False),
         Column("name", Text, nullable=False),
-        Column("sealed_secret", JSONB, nullable=False),  # Sealer.seal_stored: {ciphertext, nonce, key_id}
+        Column("sealed_secret", JSONB, nullable=False),
         Column("created_by", BigInteger, nullable=False),
         stamp("created_at"),
         Column("revoked_at", DateTime(timezone=True)),

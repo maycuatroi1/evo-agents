@@ -1,18 +1,4 @@
-"""What the ``hub kg`` commands do over the routes of a project's graph that takes more than one call.
-
-The gateways themselves (:class:`~evo_agents.hub.api.kg.Builds`, ``Sources``, ``GraphHealth``, ``InitRuns``,
-``AnswerJobs``, ``Uploads``) are in ``evo_agents.hub.api.kg``, on :class:`~evo_agents.hub.api.kg.KgCollection`. Here:
-
-- :func:`wait`: a build read again until it has finished.
-- :func:`send`: an archive sent in parts straight to the blob store, each PUT under :data:`PUT_RETRY` of
-  ``evo_agents.hub.kg.client.push``, and joined by the hub.
-- :class:`KgAdmin` holds the routes of a hub admin, which name no project in their path: prune, scrub page by page
-  and purge batch by batch, kg_init of every project, and the shared KG pool.
-- :func:`follow` reads a flow or a job again until it ends.
-
-A call is made with the arguments the command made it with before (no body when it had none), so a fake hub of a test
-sees the same calls. Standard library only, like the rest of the client.
-"""
+"""What the ``hub kg`` commands do over a project's graph routes when it takes more than one call."""
 
 from __future__ import annotations
 
@@ -29,14 +15,14 @@ from evo_agents.hub.client import Hub, HubError, put_presigned_part, transient
 from evo_agents.hub.kg.client.push import PUT_RETRY
 from evo_agents.hub.kg.client.sync import wait_for
 
-PARALLEL = 4  # parts of an archive sent at once
-URLS_AT_ONCE = 2 * PARALLEL  # parts whose URLs one call asks for: each works 15 minutes, so ask as they are needed
+PARALLEL = 4
+URLS_AT_ONCE = 2 * PARALLEL  # a presigned part URL expires after 15 minutes, so ask for them as they are needed
 HASH_CHUNK = 4 * 1024 * 1024
-PART_TIMEOUT = 600.0  # seconds for one part's PUT
-PRUNE_TIMEOUT = 600.0  # seconds a prune may take: it deletes objects in the blob store
-SCRUB_TIMEOUT = 600.0  # seconds one page of a scrub, or one purge, may take: it reads objects in the blob store
+PART_TIMEOUT_SECONDS = 600.0
+PRUNE_TIMEOUT = 600.0
+SCRUB_TIMEOUT_SECONDS = 600.0
 PURGE_BATCH = 500  # hashes in one purge request; the hub takes 1000
-MEASURE_TIMEOUT = 600.0  # seconds a measure may take: the hub opens the graph and asks the questions twice
+MEASURE_TIMEOUT = 600.0
 KG_POOL = route("admin/kg-pool")
 SCRUB = route("admin/kg/scrub")
 
@@ -54,7 +40,7 @@ def file_sha256(path: Path) -> str:
 
 
 def put_part(url: str, path: Path, offset: int, size: int) -> None:
-    PUT_RETRY.call(lambda: put_presigned_part(url, path, offset, size, PART_TIMEOUT))
+    PUT_RETRY.call(lambda: put_presigned_part(url, path, offset, size, PART_TIMEOUT_SECONDS))
 
 
 def send(
@@ -124,7 +110,7 @@ class KgAdmin:
         after = None
         while True:
             body = {"project": project, **({"after": after} if after else {})}
-            page = asked(self.hub, "POST", SCRUB, body, SCRUB_TIMEOUT) or {}
+            page = asked(self.hub, "POST", SCRUB, body, SCRUB_TIMEOUT_SECONDS) or {}
             for key in ("scanned", "scanned_bytes", "missing"):
                 report[key] += page[key]
             report["found"] += page["found"]
@@ -140,7 +126,7 @@ class KgAdmin:
         purged = {"purged": [], "kept": [], "builds": 0, "deleted": 0, "deleted_bytes": 0, "pending": 0}
         for start in range(0, len(old), PURGE_BATCH):
             body = {"project": report["project"], "sha256": old[start : start + PURGE_BATCH]}
-            answer = asked(self.hub, "POST", route("admin/kg/scrub/purge"), body, SCRUB_TIMEOUT)
+            answer = asked(self.hub, "POST", route("admin/kg/scrub/purge"), body, SCRUB_TIMEOUT_SECONDS)
             for key in ("purged", "kept", "builds", "deleted", "deleted_bytes"):
                 purged[key] += answer[key]
             purged["pending"] = answer["pending"]

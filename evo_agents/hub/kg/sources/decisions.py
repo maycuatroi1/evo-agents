@@ -1,21 +1,4 @@
-"""The decisions writers take on a project's knowledge graph (plan kg-map-and-review, criteria a6 and a7): what they
-are, how the next build reads them, and which of them a reader may see.
-
-A decision deprecates a node or an edge, merges two node ids (as ``same_as`` of bindings does: the smallest id stays
-and the other becomes its alias) or links two nodes with a relation the ontology knows (an edge with status
-``declared``). A writer takes one, active at once; an agent only proposes one (the MCP tool ``kg_propose``), which a
-writer accepts or rejects; a writer undoes an active one. Each step names the revision of the project's decisions it
-read, and each records who, when, why and the build the graph was at (``kg_decisions``, ``kg_decision_events``,
-migration 0142; the routes are ``evo_agents.hub.server.kg_decisions``).
-
-The next build reads the active ones as a source of the hub's own, as it reads the problems (``kg_problems``): SOURCE,
-one binding item whose props say ``curation``, with the project's default label, which the binding stage applies
-(``evo_agents.kg.pipeline.curation``). A project without an active decision gets no item.
-
-An active decision whose subject the latest build no longer holds is an ORPHAN: it applies to nothing, breaks no
-build, and shows in the queue for a writer to undo. A reader sees a decision only when every node and edge it names
-that the build holds is visible to them (``subjects``, blocking, called from a WebSession method).
-"""
+"""The decisions writers take on a project's knowledge graph: what they are, how a build reads them, who may see them."""
 
 from __future__ import annotations
 
@@ -32,12 +15,11 @@ from evo_agents.schema.policy import TOP_AUDIENCE
 SOURCE = "plugin.hub_decisions"
 ITEM = f"{SOURCE}:binding:decisions"
 KINDS = ("deprecate", "merge", "link")
-STATES = ("proposed", "active", "rejected", "undone")  # as migration 0142 checks
-ORPHAN = "orphan"  # an active decision whose subject the latest build does not hold; never stored
+STATES = ("proposed", "active", "rejected", "undone")
+ORPHAN = "orphan"
 ACTIONS = ("propose", "decide", "accept", "reject", "undo")
 MAX_REASON_CHARS = 1000
 MAX_REF_CHARS = 1000
-# What a step does to a decision: the state it needs and the state it leaves.
 TRANSITIONS = {"accept": ("proposed", "active"), "reject": ("proposed", "rejected"), "undo": ("active", "undone")}
 
 VISIBLE, HIDDEN, ABSENT = "visible", "hidden", "absent"

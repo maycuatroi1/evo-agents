@@ -1,21 +1,4 @@
-"""The tables of the opportunities of a project (0143, plan opportunity-intake), which ``evo_agents.hub.tables.core`` adds to
-its metadata and exposes as its own attributes (``tables.opportunities``, ``tables.opportunity_revisions``,
-``tables.opportunity_answers``, ``tables.opportunity_evidence``): queries name them there.
-
-opportunities holds one row per opportunity of a project (``evo_agents.hub.opportunities``): its number (the code
-O-<number>, unique in the project and never given again, since an opportunity is closed and never deleted) and its
-newest revision. A project's opportunities go with the project.
-
-opportunity_revisions holds every revision of each opportunity, never changed: the statement, who benefits, the
-leverage, the window (a date and a note, both optional), the metric (an object, or NULL), the rank, the owner, the
-status with the reason of a closed one, the writer's note, who wrote it and when.
-
-opportunity_answers holds, for each revision, the problems it answers in order. A row names the problem itself, not its
-code, so a project that is renamed keeps its references; the problem may belong to another project than the
-opportunity's, which is the only place where two projects' rows meet.
-
-opportunity_evidence holds the lines of evidence of an opportunity, as problem_evidence holds a problem's.
-"""
+"""Tables of a project's opportunities, their revisions, the problems they answer and their evidence."""
 
 from __future__ import annotations
 
@@ -63,7 +46,7 @@ def opportunity_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Column("leverage", Text, nullable=False),
         Column("window_until", Date),
         Column("window_note", Text),
-        Column("metric", JSONB(none_as_null=True)),  # None is SQL NULL: no metric
+        Column("metric", JSONB(none_as_null=True)),
         Column("rank", Integer, nullable=False),
         Column("owner_id", BigInteger, nullable=False),
         Column("status", Text, nullable=False),

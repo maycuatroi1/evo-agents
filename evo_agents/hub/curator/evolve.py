@@ -1,42 +1,5 @@
-"""The Curator's evolution of a harness as the hub models it: a population of candidates kept on the Pareto front of the
-tasks they were measured on, the parents of the next candidate drawn by how often each is on that front, and the merge
-of two candidates through their nearest common ancestor. Pure functions over JSON values, standard library only, so the
-api, the hub's worker, the worker daemon and the tests share them; ``docs/curator.md`` has the design, and the proofs
-of the operators are the Lean 4 notes of the harness (``research_notes/gepa-pareto/GepaPareto.lean``), after GEPA's
-``remove_dominated_programs`` and ``MergeProposer`` (Agrawal et al. 2025).
-
-A candidate is a set of components: what each path of the harness it rewrites holds (a ``SKILL.md`` and the other
-files of its skill, an ``AGENTS.md``, a ``CLAUDE.md``) or, for an agent of an agent system, its ``instructions`` and
-its ``skill`` (AGENT_AXES). A component's value is the whole text, None for a file the candidate deletes. Nothing here
-caps the length of a component: the proposer rewrites a file whole, and the measure, not a budget of characters, says
-whether the rewrite is better.
-
-The operators, each as the Lean notes state and prove it:
-
-- ``ceiling``: the best score any candidate of the pool reached on each task (a score missing counts 0);
-- ``is_redundant``: a candidate is redundant among the survivors when every task on which it reaches the ceiling has
-  another survivor that reaches it too;
-- ``prune_all``: scans the pool, the weakest first (the lowest total score, then the highest cost, then the most turns,
-  then the newest), and drops each candidate redundant among those left. Every task keeps a survivor at its ceiling,
-  and a candidate that alone reaches the ceiling of one task (a unique specialist) is never dropped; between two equal
-  candidates the cheaper one is kept;
-- ``front_freq``: on how many tasks each survivor reaches the ceiling, the weight ``pick_parent`` draws a parent by;
-- ``lca_merge``: the three-way merge of two candidates over their nearest common ancestor (``lca``), component by
-  component: what one side changed and the other kept is taken; what both changed alike is taken once; what both
-  changed apart is a conflict, which an agent merges (``synthesis_request``, then ``apply_synthesis``).
-
-The tasks of an evolution are light ones of the ``select`` split of the project's replay tasks
-(``evo_agents.hub.curator.replay``) and the project's active probes of the paths it evolves (``light_tasks``): a task of the
-``holdout`` split is never read, since the replays of the change the evolution ends with are measured on them. The
-commits of a task recorded before the repo's history was rewritten (``git filter-repo``) are read through the
-commit-map that rewrite wrote (``parse_commit_map``). The baseline arm of a task runs at most once for one baseline:
-``arm_key`` names its result by task kind, task, base commit, digest of the baseline's components, runtime and model.
-
-Each candidate is kept with its actionable side information (ASI, GEPA's diagnostic feedback), one entry per task it
-was measured on: each failed check's exit code and the end of its output, the agent's failed tool calls, error and last
-message, never a verify command. ``asi_of`` bounds each entry (ASI_TEXT characters a text, ASI_ITEMS items a list); the
-candidate itself, its components, is never cut.
-"""
+"""The Curator's evolution of a harness: a Pareto front of candidates, the parent drawn from it and the merge of two
+candidates over their common ancestor. docs/curator.md, "Evolving a harness", has the design."""
 
 from __future__ import annotations
 
@@ -51,25 +14,25 @@ from typing import Any, Literal, get_args
 from evo_agents.hub import tiers
 from evo_agents.hub.curator import replay
 
-Target = Literal["git", "agent_config"]  # the files of a harness in a repo, or an agent of an agent system
+Target = Literal["git", "agent_config"]
 TARGETS: tuple[Target, ...] = get_args(Target)
-AGENT_AXES = ("instructions", "skill")  # the components of an agent_config candidate
-Origin = Literal["seed", "mutate", "merge"]  # how a candidate came to be
+AGENT_AXES = ("instructions", "skill")
+Origin = Literal["seed", "mutate", "merge"]
 ORIGINS: tuple[Origin, ...] = get_args(Origin)
-TaskKind = Literal["replay", "probe"]  # a task of the replay suite's select split, or an active probe
+TaskKind = Literal["replay", "probe"]
 TASK_KINDS: tuple[TaskKind, ...] = get_args(TaskKind)
 SELECT = replay.SPLITS[0]
-DEFAULT_TASKS = 8  # light replay tasks one evolution measures on, by default
-DEFAULT_PROBES = 4  # probes, by default
-DEFAULT_MAX_FILES = 8  # a light task's commits change at most this many files
-DEFAULT_MAX_MS = 20 * 60 * 1000  # and its step ran at most this long, when that is known
-EVOLVE_KEY_HEADER = "X-Evo-Evolve-Key"  # an evolve run's own credential, which its claim hands the daemon alone
-GONE_SHA = re.compile(r"^0+$")  # what a commit-map writes for a commit the rewrite dropped
+DEFAULT_TASKS = 8
+DEFAULT_PROBES = 4
+DEFAULT_MAX_FILES = 8
+DEFAULT_MAX_MS = 20 * 60 * 1000
+EVOLVE_KEY_HEADER = "X-Evo-Evolve-Key"
+GONE_SHA = re.compile(r"^0+$")
 FULL_SHA = replay.SHA
-MIN_PREFIX = 7  # a short sha the commit-map is read by
-ASI_TEXT = 4000  # characters of one text of a task's ASI: its end, where a failure says why
-ASI_ITEMS = 20  # items of one list of a task's ASI
-ASI_DEPTH = 4  # levels of nesting of a task's ASI
+MIN_PREFIX = 7
+ASI_TEXT = 4000
+ASI_ITEMS = 20
+ASI_DEPTH = 4
 
 
 class EvolveProblem(ValueError):

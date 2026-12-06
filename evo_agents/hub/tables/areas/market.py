@@ -1,20 +1,4 @@
-"""The tables of the plugin market (0154), which ``evo_agents.hub.tables.core`` adds to its metadata as
-``tables.market_sources``, ``tables.plugin_publishers`` and ``tables.market_install_requests``.
-
-A market source (``market_sources``) is a GitHub repo holding a market's index (``evo_agents.plugins.market``) at
-``path`` on ``ref``. ``token`` is a GitHub token of a private repo, sealed with the hub's key (``{ciphertext, nonce,
-key_id}``, as a secret field of a plugin's config is); ``builtin`` marks the market the operator names in
-EVO_HUB_MARKET_DEFAULT_SOURCE, which the hub adds on its first refresh. A refresh keeps the last index that read
-(``index``), the commit and ETag it came from, and ``releases``: plugin id -> the latest release of each free isolated
-plugin, ``{tag, version, permissions}`` read from its bundle's manifest, or ``{error}``. A refresh that fails writes
-``last_error`` and keeps the rest.
-
-A trusted publisher (``plugin_publishers``) adds a signer to a publisher besides EVO_HUB_PLUGIN_PUBLISHERS: a hub admin
-trusted it when installing from a market or a GitHub release. Removing it keeps the row with ``removed_at``.
-
-An install request (``market_install_requests``) is a project admin's ask that a hub admin install a plugin of a
-market; one request per project and plugin is open at a time. The CHECK on ``state`` is the migration's alone.
-"""
+"""Tables of the plugin market: sources, trusted publishers and install requests."""
 
 from __future__ import annotations
 
@@ -48,12 +32,12 @@ def market_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         "market_sources",
         metadata,
         Column("id", BigInteger, Identity(always=True), nullable=False),
-        Column("repo", Text, nullable=False),  # OWNER/REPO
+        Column("repo", Text, nullable=False),
         Column("ref", Text, nullable=False, server_default="main"),
         Column("path", Text, nullable=False, server_default="market.json"),
-        Column("token", JSONB),  # sealed
+        Column("token", JSONB),
         Column("builtin", Boolean, nullable=False, server_default=false()),
-        Column("added_by", BigInteger),  # NULL for the builtin source
+        Column("added_by", BigInteger),
         stamp("added_at"),
         when("fetched_at"),
         Column("fetched_sha", Text),
@@ -71,7 +55,7 @@ def market_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         metadata,
         Column("id", BigInteger, Identity(always=True), nullable=False),
         Column("publisher", Text, nullable=False),
-        Column("signer", Text, nullable=False),  # sigstore:OWNER/REPO/.github/workflows/FILE.yml or ed25519:KEY
+        Column("signer", Text, nullable=False),
         Column("added_by", BigInteger, nullable=False),
         stamp("added_at"),
         Column("removed_by", BigInteger),

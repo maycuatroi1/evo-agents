@@ -1,17 +1,4 @@
-"""The tables of a project's queue of operations events (0240, plan hub-steward), which ``evo_agents.hub.tables.core`` adds
-to its metadata and exposes as its own attributes (``tables.ops_cursors``, ``tables.ops_batches``,
-``tables.ops_items``): queries name them there. ``evo_agents.hub.server.ops.repository.batches`` describes the model.
-
-- ops_cursors: one row per project whose queue ever read: the id of the last row of hub_events it read, as loop_states
-  holds the Loop's.
-- ops_batches: the items of one cause key (kind, cause, subject) of a project, gathered until ``closes_at``: ``open``
-  while it gathers (at most one per key, ``ops_batches_open_key``), then ``ready`` when it closed with items left, or
-  ``empty`` when every item left before; ``running`` once the hub opened its ops thread (``thread_id``, 0241) to the
-  Orchestrator of the default system, whose run it keeps, and ``done`` when that run ended; ``recurring`` when its
-  cause key came back often (``server.ops.service.threads``).
-- ops_items: each operations event the queue took into a batch, with the ids it names, ``pending`` until tier 0
-  handled it, ``handled`` then (by what, when); one per event (``ops_items_event_key``).
-"""
+"""Tables of a project's queue of operations events: cursors, batches and items. docs/hub.md describes the model."""
 
 from __future__ import annotations
 
@@ -61,8 +48,8 @@ def _batches(metadata: MetaData) -> Table:
         Column("closes_at", DateTime(timezone=True), nullable=False),
         when("closed_at"),
         Column("run_id", BigInteger),
-        Column("thread_id", BigInteger),  # the ops thread opened for it
-        Column("recurring", Boolean, nullable=False, server_default=false()),  # its cause key came back often
+        Column("thread_id", BigInteger),
+        Column("recurring", Boolean, nullable=False, server_default=false()),
         fkey(name, "project_id", "projects", ondelete="CASCADE"),
         fkey(name, "run_id", "runs", ondelete="SET NULL"),
         fkey(name, "thread_id", "orchestrator_threads", ondelete="SET NULL"),

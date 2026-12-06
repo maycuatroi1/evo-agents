@@ -1,34 +1,5 @@
-"""The Curator's replays as the hub models them: the suite of replay tasks a project's own history gives, which files of
-a change each arm of a replay runs with, the prompt of a replay run's agent, and what the two arms came to. Pure
-functions over JSON values, standard library only, so the api, the hub's worker, the worker daemon and the tests share
-them. ``evo_agents.hub.curator.suite`` builds the suites, ``evo_agents.hub.server.replays`` queues the replay runs and
-keeps what they found, ``evo_agents.worker.runner.replay`` runs one; ``docs/curator.md``, "Replays", the design.
-
-A task (``task_of``) is a step of a plan of the project that is done, whose verify is one shell line, whose repo is
-known (its own, or the plan's only one), and whose evidence names the commits it made (``handoff.commits_of``), or
-else a run of it reported one. Its base commit is the first parent of the oldest of those commits: the code as it was
-before the step. A plan of the Curator gives no task, since its steps change the harness under test. A task's split
-(``split_of``) comes from the HMAC-SHA256 of its plan and step under a secret of the hub (EVO_HUB_SESSION_SECRET): one
-task in HOLDOUT_EVERY is held out. Without the secret nobody can tell from the code which tasks are held out, the
-agents of the runs the replays measure among them. It is the same for every run of the job on a hub; once in the suite
-a task keeps its split, so a new secret splits only the tasks added after it, and the suite only grows.
-
-A replay runs one task for one change, twice, each time in a new directory with a repository of the task's repo that
-holds the history up to the base commit and nothing after it: arm ``a`` with the harness of the default branch of the
-change's repo, arm ``b`` with the harness of the change's branch. The harness is what the change touches among
-``harness_path``: an AGENTS.md or CLAUDE.md file, and the files of a skill (a directory under a directory named
-``skills``), each skill whole (``skill_dir``). The agent does the step's what (``replay_prompt``), with the runtime and
-model of the charter's Builder; then the worker runs the step's verify on what it did as code it does not trust, as a
-judge run does. An arm passes when every verify command exited 0. ``compare`` adds up the arms of the replays of one
-change. The Judge reads none of it, and decides nothing of it.
-
-``verdict`` says whether a change's replays won, from the replays of the holdout split with both arms whose arm b ran
-at the head of the change's pull request: with fewer than MIN_HOLDOUT of them they do not win; with them, arm b wins
-when it passed more tasks than arm a, or as many with a mean cost or a mean number of turns at least MIN_SAVING lower
-(each mean over the replays where both arms name it). ``harness_only`` says whether a diff edits a harness alone: the
-files of one skill, AGENTS.md and CLAUDE.md files, nothing else. A change of such a diff whose replays won is tier 0
-(``evo_agents.hub.tiers.replay_tier``).
-"""
+"""The Curator's replays: the suite of replay tasks a project's history gives, the harness of each arm, the prompt
+of a replay run and its verdict. docs/curator.md, "Replays", has the design."""
 
 from __future__ import annotations
 
@@ -42,28 +13,28 @@ from evo_agents.hub.handoff import commits_of
 from evo_agents.hub.plans.core import step_key
 from evo_agents.hub.runs.core import MAX_PROMPT_BYTES, clip
 
-SPLITS = ("select", "holdout")  # the tasks the Curator may look at, and those it is measured on
-HOLDOUT_EVERY = 3  # one task in three, by the HMAC-SHA256 of its plan and step, is held out
-SPLIT_PURPOSE = b"evo-agents replay split"  # keeps the secret's MAC of a task apart from its other uses
-ARMS = ("a", "b")  # the harness of the default branch, and the harness of the change's branch
-STATES = ("queued", "running", "done", "failed")  # a replay of one task for one change
-SOURCES = ("evidence", "run")  # where a task's commits were read: the step's evidence, else a run of the step
-REPLAY_STATES = ("pr_pending", "judge_pending", "judging", "judged", "open")  # the states of a change replayed
-DEFAULT_TASKS = 3  # tasks each change is replayed on, by default
+SPLITS = ("select", "holdout")
+HOLDOUT_EVERY = 3
+SPLIT_PURPOSE = b"evo-agents replay split"
+ARMS = ("a", "b")
+STATES = ("queued", "running", "done", "failed")
+SOURCES = ("evidence", "run")
+REPLAY_STATES = ("pr_pending", "judge_pending", "judging", "judged", "open")
+DEFAULT_TASKS = 3
 MAX_TASKS = 20
-REPLAY_ATTEMPTS = 2  # replay runs of one task for one change that end without both arms before it fails
-REPLAY_KEY_HEADER = "X-Evo-Replay-Key"  # a replay run's own credential, which its claim hands the daemon alone
+REPLAY_ATTEMPTS = 2
+REPLAY_KEY_HEADER = "X-Evo-Replay-Key"
 HARNESS_FILES = ("AGENTS.md", "CLAUDE.md")
 SKILLS_DIR = "skills"
-MAX_COMMITS = 20  # commits a task keeps, in the order its evidence names them
+MAX_COMMITS = 20
 MAX_WHAT_BYTES = 16 * 1024
 MAX_TITLE_CHARS = 300
-MAX_VERIFY_CHARS = 2000  # a task's verify, one shell line, as a step's report takes it
+MAX_VERIFY_CHARS = 2000
 MAX_REASON_CHARS = 2000
-MAX_PATHS = 200  # harness paths an arm names
-MIN_HOLDOUT = 6  # holdout tasks with both arms at the change's head its replays need before they can win
-MIN_SAVING = 0.10  # with as many tasks passed, arm b's mean cost or turns at least this share lower than arm a's
-CURATOR_PLAN_PREFIX = "curator-"  # evo_agents.hub.curator.judge.CURATOR_PLAN_PREFIX: plans whose steps give no task
+MAX_PATHS = 200
+MIN_HOLDOUT = 6
+MIN_SAVING = 0.10
+CURATOR_PLAN_PREFIX = "curator-"
 SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 SHORT_SHA = re.compile(r"^[0-9a-f]{7,64}$")
 

@@ -1,18 +1,4 @@
-"""The sources of a project's graph that uploaded archives are (``hub kg upload``), which the hub holds as it holds a
-core plugin's source (``evo_agents.hub.kg.sources.plugins``).
-
-An upload's ``source`` names a source of the graph, ``upload.<source>`` in lowercase (``graph_source``); two uploads
-whose names differ only in case are one source. Once the worker read an upload's archive
-(``evo_agents.hub.kg.build.upload_extract``), its items wait in the blob store next to it (``blobs.items_key``), and the
-newest upload of each source read so far is what the source holds:
-
-- a build (``evo_agents.hub.kg.build.build``) adds each such source to the config it builds with, in place of one the
-  config declares under the same id, as it adds a plugin's: so pushing a config, which never names it, neither drops
-  it nor is refused for it. Its items take the upload's label, and its cursor names the upload, its time and its
-  label, which kg_status shows; the build's coverage says the same of it (``annotate``);
-- ``hub kg forget-source --source upload.<source>`` (or the upload's own source name) deletes its uploads, their
-  archives and items, and queues a build without it (``forget``, then ``release``).
-"""
+"""The sources of a project's graph that uploaded archives are, held as the hub holds a core plugin's source."""
 
 from __future__ import annotations
 
@@ -36,7 +22,7 @@ from evo_agents.kg.ids import utc_text
 
 log = logging.getLogger(__name__)
 
-PLUGIN = "upload"  # what PluginSource.plugin names for an upload's source
+PLUGIN = "upload"
 NOT_SOURCE = re.compile(r"[^a-z0-9_.-]+")
 
 
