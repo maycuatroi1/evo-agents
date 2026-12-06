@@ -1,17 +1,4 @@
-"""Bounds on the ids a build makes, so one oversized id costs its element, not the build.
-
-The hub keeps a graph in Postgres tables keyed by node id, edge endpoint and row key (``kg_nodes``, ``kg_edges``,
-``kg_provenance``), and a btree index refuses a key past about 2.7 KB: before these bounds one section whose heading
-held a whole page (a 17 000-character anchor) failed every build of its project with ``index row requires ... bytes``.
-
-Two bounds, both reported in the build's coverage instead of raised:
-
-- ``bound_records``: a fragment anchor longer than ``text.MAX_SLUG`` characters is shortened the way ``text.slugify``
-  now shortens a heading slug (its start and a hash of the whole), its children's ``parent`` with it, so the section,
-  its unit and its edges keep one id; an item whose id is over ``MAX_ITEM_ID_BYTES`` is left out.
-- ``oversized``: the check ``assembly.Facts`` makes of every node and edge fact, whatever made its id (an extracted
-  entity, a symbol); a node over ``MAX_ID_BYTES`` is left out with an issue, and the edges naming it with it.
-"""
+"""Bounds on the ids a build makes, so one oversized id costs its element, not the build."""
 
 from __future__ import annotations
 
@@ -21,8 +8,8 @@ from evo_agents.kg.protocol import sha256
 from evo_agents.kg.text import MAX_SLUG, bounded
 
 MAX_ID_BYTES = 2048  # UTF-8 bytes of a node id or an edge endpoint: a key the hub's btree indexes hold whole
-MAX_ITEM_ID_BYTES = 1024  # an item id leaves room for a fragment anchor of MAX_SLUG characters after it
-SAMPLE = 120  # characters of an oversized id a message quotes
+MAX_ITEM_ID_BYTES = 1024
+SAMPLE = 120
 
 
 def oversized(node_id: str, limit: int = MAX_ID_BYTES) -> int:

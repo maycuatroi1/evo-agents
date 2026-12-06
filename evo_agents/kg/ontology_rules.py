@@ -1,23 +1,4 @@
-"""The rules a project's ontology.yaml states about its graph, and a check of a snapshot (``evo_agents.kg.snapshot.core``)
-against them. A relation entry may give ``domain`` and ``range`` (the kinds of its source and its target),
-``cardinality`` (one_to_one, many_to_one, one_to_many, many_to_many) and ``acyclic: true``; a node kind entry may
-give ``keys`` (properties, or lists of them, whose values no two nodes of the kind share) and ``required_props``. A
-plain list of names states no rule, and a hub kind or relation may be named only to add rules to it
-(``evo_agents.schema.ontology.validate_ontology``).
-
-``check`` finds, over every live edge and node of a snapshot:
-
-- ``wrong_endpoint``: an edge whose source kind is not in its relation's domain or whose target kind not in its range;
-- ``cardinality``: a source with several targets of a many_to_one (or one_to_one) relation, or a target with several
-  sources of a one_to_many (or one_to_one) one;
-- ``cycle``: the nodes of a cycle of an acyclic relation, one violation per strongly connected component;
-- ``duplicate_key``: nodes of one kind with the same values of one of its keys;
-- ``missing_prop``: a node without a property its kind requires.
-
-A violation says its rule, a stable key, the nodes and edges it is about and what it found; ``review_items`` turns
-the violations into items of the review queue (``evo_agents.kg.review``), fingerprinted by rule and key so a
-dismissal holds across builds, and a check of a draft graph reads the same list. The five rules are among
-``evo_agents.kg.review.RULES``, and a build puts their items in its review queue (``evo_agents.kg.build.add_review``)."""
+"""The rules a project's ontology.yaml states about its graph, and a check of a snapshot against them."""
 
 from __future__ import annotations
 
@@ -29,8 +10,8 @@ from evo_agents.kg.review import ACTIONS as REVIEW_ACTIONS
 from evo_agents.kg.review import EVIDENCE, ONTOLOGY_RULES, fingerprint
 from evo_agents.schema.ontology import entry_name
 
-ONE_SOURCE = ("one_to_one", "one_to_many")  # a target has at most one source
-ONE_TARGET = ("one_to_one", "many_to_one")  # a source has at most one target
+ONE_SOURCE = ("one_to_one", "one_to_many")
+ONE_TARGET = ("one_to_one", "many_to_one")
 SAMPLES = 5
 ACTIONS = {rule: REVIEW_ACTIONS[rule] for rule in ONTOLOGY_RULES}
 
@@ -63,7 +44,7 @@ class Rules:
 @dataclass(frozen=True)
 class Violation:
     rule: str
-    key: str  # what it is about, stable across builds
+    key: str
     nodes: tuple[str, ...]
     edges: tuple[str, ...] = ()
     detail: dict = field(default_factory=dict)

@@ -1,28 +1,5 @@
-"""What a ``kg_init`` run is made of, on the hub and on a machine alike: when a project's profile changed enough to ask
-the Curator again, the prompt the Curator reads, and the decision it gives back.
-
-A run looks at the data profile of a project's graph (``evo_agents.kg.profile``), which is counts and shapes and so
-reaches a prompt whatever the label of the items it describes, the coverage of the build, the strategies it may choose,
-and the figures of the starter questions asked by words and, when the graph has vectors, by meaning. The Curator
-decides and applies without waiting for a person. Its decision is one JSON object (``parse_decision``):
-
-- ``strategy``: ``{"use": NAME}`` for a built-in or custom strategy, or ``{"create": {...}}`` for a strategy file of its
-  own (``evo_agents.kg.strategy``: knowledge parts, settings, steps) that is written and applied;
-- ``settings``: KG settings keys on top of the strategy's (``evo_agents.kg.settings``);
-- ``sources``: sources to add to knowledge.yaml (an id, a connector and its keys; never a label looser than the
-  project's);
-- ``code_changes``: changes to the KG code, a dependency or the worker's runtime, each ``{"title", "why"}``, which go
-  through the proposal flow and are never applied here;
-- ``reasons``: one entry per decision, ``{"about", "why", "figures"}``, the figures being the numbers that justify it.
-
-A project whose content lines are mostly prose (``mostly_prose``) starts with the entities step on (plan
-kg-zip-to-answers, a3): its prompt says so, and a decision that leaves it with a strategy whose steps lack ``entities``
-is refused unless a reason about the strategy or the settings cites ENTITY_FIGURES, the figure of the tune questions
-with the step and without it, the one without it the higher.
-
-A decision part without a reason that cites a figure is refused: the point of a run is that every choice says why and
-by how much. Standard library only; the strategy and settings modules validate what they own.
-"""
+"""What a ``kg_init`` run is made of: when to ask the Curator again, the prompt it reads, and the decision it gives
+back."""
 
 from __future__ import annotations
 
@@ -31,10 +8,10 @@ import json
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-SHARE = 0.10  # a language or data type is a major part of the project from this share of its content lines
-PROSE_SHARE = 0.5  # a project is mostly prose from this share of its content lines
-ENTITY_FIGURES = ("entities_on", "entities_off")  # the tune figure with the entities step and without it
-HALF = 0.5  # the content lines changed by this share or more
+SHARE = 0.10
+PROSE_SHARE = 0.5
+ENTITY_FIGURES = ("entities_on", "entities_off")
+HALF = 0.5
 NEW_PROFILE = "no profile of an earlier run"
 PARTS = ("strategy", "settings", "sources", "code_changes")
 KEYS = frozenset(PARTS) | {"reasons"}

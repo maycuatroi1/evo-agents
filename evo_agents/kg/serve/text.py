@@ -11,9 +11,9 @@ from evo_agents.kg.serve.view import ANSWERS_NOTHING, SessionView
 from evo_agents.kg.text import slugify
 from evo_agents.schema.policy import Label
 
-KIND_PROPS = {"ChatMessage": ("chat", "thread")}  # the props a line of that kind names too; never a text
+KIND_PROPS = {"ChatMessage": ("chat", "thread")}
 SPAN = re.compile(r"lines? (\d+)(?:-(\d+))?")
-BRIEF_LINES = re.compile(r"^lines? (?=\d)")  # a brief line writes ``lines 4-9`` as ``L4-9``
+BRIEF_LINES = re.compile(r"^lines? (?=\d)")
 
 
 class NodeText:
@@ -48,7 +48,7 @@ class NodeText:
             ("ChatThread", ":thread:" in ref),
         )
         name = n["name"]
-        if brief and n["kind"] in KIND_PROPS and isinstance(name, str):  # '#41 alice ...' of message 41: its id says 41
+        if brief and n["kind"] in KIND_PROPS and isinstance(name, str):
             name = name.removeprefix(f"#{ref.rpartition(':')[2]} ")
         head = f"[{ref}]" + ("" if spelled else f" {n['kind']}") + ("" if named else f" {name!r}")
         label = self.session.describe(n["label"])
@@ -86,11 +86,9 @@ class NodeText:
         return counts.most_common(1)[0][0], len(counts) > 1
 
     def node_json(self, n: dict) -> dict:
-        self.session.saw(n["label"])  # every node in a structured result is revealed
+        self.session.saw(n["label"])
         assert self.session.policy is not None, ANSWERS_NOTHING
-        label = self.session.policy.describe(
-            Label.of(n["label"])
-        )  # level, location, integrity; audience when it has one
+        label = self.session.policy.describe(Label.of(n["label"]))
         return {
             "id": n["id"],
             "kind": n["kind"],

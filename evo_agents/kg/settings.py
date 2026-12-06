@@ -1,22 +1,5 @@
-"""What a project's knowledge graph is tuned by, in one place: the semantic mode and model, the weight of the ranking by
-meaning in the fusion, the BM25 weights of the name, path and body columns, the length from which a body is also indexed
-as passages and the length of a passage, the characters of a row that are embedded, and the name of the strategy the
-project uses (``evo_agents.kg.strategies``), the entities step's mapping, and the walk that ranks kg_search and
-kg_context by Personalized PageRank (``walk``, ``evo_agents.kg.rank.ppr``; off unless set).
-
-A project that set nothing gets the constants the code has always used, so it ranks as before. ``Tuning`` holds the
-values in effect; a settings file holds only what differs from the default. Two kinds of key:
-
-- query keys (``semantic_weight``, ``bm25_name``, ``bm25_path``, ``bm25_body``, ``walk``, ``entity_code``, ``entity_words``,
-  ``semantic_mode`` between index and on) change how ``kg_search`` reads a graph that exists: they take effect at once and can be measured on the newest build;
-- build keys (``passage_from``, ``passage_chars``, ``embed_chars``, ``semantic_model``, ``strategy``, and
-  ``semantic_mode`` to or from off) change what a build writes: they take effect with the next build, and measuring one
-  needs that build (``rebuild_keys``).
-
-On this machine the file is ``<kg home>/<project>/settings.json``; ``semantic.json`` stays the home of the semantic mode
-and model and is read with it. On the hub the values are the project's row of kg_settings, and its semantic mode and
-model are its row of kg_semantic (``evo_agents.hub.kg.store.settings``). Standard library only.
-"""
+"""What a project's knowledge graph is tuned by, in one place; a settings file holds only what differs from the
+default."""
 
 from __future__ import annotations
 
@@ -44,14 +27,10 @@ class Tuning:
     passage_chars: int = text_search.PASSAGE_CHARS
     embed_chars: int = semantic.EMBED_CHARS
     strategy: str | None = None
-    entities: dict | None = (
-        None  # the entities step's mapping (evo_agents.kg.entities.core); runs only under a strategy that enables it
-    )
-    walk: dict | None = (
-        None  # the Personalized PageRank walk of kg_search and kg_context (evo_agents.kg.rank.ppr); None: off
-    )
-    entity_code: bool = False  # a matched entity also brings the code it points to, and the walk weighs implemented_by
-    entity_words: bool = False  # an unranked source of a matched entity must hold a word of the query
+    entities: dict | None = None
+    walk: dict | None = None
+    entity_code: bool = False
+    entity_words: bool = False
 
     @property
     def bm25(self) -> tuple[float, float, float, float, float]:
@@ -70,7 +49,7 @@ class Tuning:
 
 DEFAULT = Tuning()
 BUILD_KEYS = frozenset({"passage_from", "passage_chars", "embed_chars", "semantic_model", "strategy", "entities"})
-SEMANTIC_KEYS = frozenset({"semantic_mode", "semantic_model"})  # kept where semantic mode and model always were
+SEMANTIC_KEYS = frozenset({"semantic_mode", "semantic_model"})
 KEYS = tuple(f.name for f in fields(Tuning))
 _FLOATS = {"semantic_weight": (0.0, 20.0), "bm25_name": (0.0, 50.0), "bm25_path": (0.0, 50.0), "bm25_body": (0.0, 50.0)}
 _INTS = {"passage_from": (500, 200_000), "passage_chars": (200, 20_000), "embed_chars": (200, 8_000)}

@@ -1,9 +1,5 @@
-"""The parts of a snapshot after a delta (``evo_agents.kg.snapshot.delta.core``) carried from the old snapshot's with
-numpy, instead of read again from every node and edge as ``Snapshot.made`` reads them: the node numbers of the
-edges' ends, the partitions' edges, the policies, the counts, the names and the walk's arrays
-(``snapshot_walk.carried``). What a part holds is what ``Snapshot.made`` gives of the same nodes and edges; the
-counts may list their keys in another order. Without numpy ``made`` answers None and the delta makes the snapshot
-with ``Snapshot.made``."""
+"""The parts of a snapshot after a delta carried from the old snapshot's with numpy; without numpy ``made`` answers
+None."""
 
 from __future__ import annotations
 
@@ -18,7 +14,7 @@ from evo_agents.kg.snapshot.core import Snapshot, partitions_of
 
 try:
     import numpy as _np
-except ImportError:  # the delta then makes the snapshot with ``Snapshot.made``
+except ImportError:
     _np = None
 
 _ID = operator.itemgetter("id")
@@ -84,7 +80,7 @@ def made(
         shape=shape,
         walk=snapshot_walk.carried(snap.walk, carry, read, held, src, dst, index),
     )
-    object.__setattr__(out, "_policies", policies)  # as ``snapshot_masks.of`` keeps them
+    object.__setattr__(out, "_policies", policies)
     object.__setattr__(out, "_alias_holders", holders)
     return out
 
@@ -121,7 +117,7 @@ def _groups(carry: Carry, held: list[dict]) -> dict:
             codes.setdefault((e["rel"], e["status"] or ""), len(codes)) for e in map(held.__getitem__, written.tolist())
         ]
     keys = list(codes)
-    small = group.astype(np.int16) if len(keys) < 2**15 else group  # a stable sort of 16 bits is a radix sort
+    small = group.astype(np.int16) if len(keys) < 2**15 else group
     order = np.argsort(small, kind="stable")
     sizes = np.bincount(group, minlength=len(keys)) if len(group) else _ints(len(keys))
     starts = np.concatenate([[0], np.cumsum(sizes)])
@@ -154,7 +150,7 @@ def _counts(carry: Carry, read, held, src, dst, policies) -> tuple[tuple, tuple,
     edges = np.frombuffer(policies.edge, dtype=np.uint32) if len(held) else _ints(0)
     per = np.bincount(edges, minlength=len(policies.keys)) if len(edges) else _ints(len(policies.keys))
     edge_counts = tuple((policies.keys[i], int(c)) for i, c in enumerate(per.tolist()) if c)
-    gone = np.flatnonzero(carry.remap < 0)  # the old nodes written or dropped
+    gone = np.flatnonzero(carry.remap < 0)
     fresh = np.flatnonzero(carry.node_old < 0)
     nodes = Counter({(kind, key): c for kind, key, c in snap.node_counts})
     nodes.subtract((snap.nodes[i]["kind"], policy(snap.nodes[i])) for i in gone.tolist())
@@ -230,7 +226,7 @@ def _names(carry: Carry, read: list[dict]) -> tuple[dict, dict | None, dict]:
     index, nodes = snap.index, snap.nodes
     for k in keys:
         named = set(out.get(k, ())) - written
-        first = snap.aliases.get(k)  # the one node the key may name by an alias alone
+        first = snap.aliases.get(k)
         if first in named and first != k and nodes[index[first]]["name"] != k:
             named.discard(first)
         named |= born.get(k, set())

@@ -21,23 +21,19 @@ class StoreRows:
     keyed: tuple[tuple[str, tuple], ...]
     code: dict[str, str]
     top: tuple[tuple[int, int], frozenset[str]]
-    units: tuple[tuple, ...] = ()  # live units: UNIT_KEYS, then label_aud, label_lvl, label_loc
-    wheres: tuple[tuple, ...] = ()  # live where-provenance: (element, unit, span), by element, unit, span
-    derivations: tuple[tuple, ...] = ()  # live derivations: (element, units JSON, needs JSON), by element, deriv id
-    summary: dict = field(default_factory=dict)  # ``SnapshotView.summary``
-    vectors: tuple[tuple, ...] = ()  # the rows of node_vec: (key, node id, kind, aud, vector bytes), by key
-    vector_info: dict | None = None  # ``semantic.Info`` of them as a dict; None without vectors
-    # the rows of the asked index (node id, level, location, audience, prior, words), by ``asked_order``, and the
-    # weight of an asked match the build recorded; empty and None without them
+    units: tuple[tuple, ...] = ()
+    wheres: tuple[tuple, ...] = ()
+    derivations: tuple[tuple, ...] = ()
+    summary: dict = field(default_factory=dict)
+    vectors: tuple[tuple, ...] = ()
+    vector_info: dict | None = None
     asked: tuple[tuple, ...] = ()
     asked_weight: float | None = None
-    # the build's clusters as ``cluster_rows`` gives them, and its review items
-    # by fingerprint; empty without them
     clusters: tuple[tuple, ...] = ()
     review: tuple[dict, ...] = ()
 
     def __del__(self) -> None:
-        let_go(self)  # as a snapshot's parts (``Snapshot.__del__``)
+        let_go(self)
 
 
 UNIT_KEYS = ("unit", "item", "anchor", "rev", "hash", "source", "span")
@@ -47,7 +43,7 @@ def asked_order(rows) -> tuple[tuple, ...]:
     return tuple(sorted((tuple(r) for r in rows), key=lambda r: (r[0], json.dumps(r[1:]))))
 
 
-CLUSTER, MEMBER, LINK = "k", "m", "l"  # the kinds of a ``cluster_rows`` row
+CLUSTER, MEMBER, LINK = "k", "m", "l"
 
 
 def cluster_rows(found: Clusters | None) -> tuple[tuple, ...]:

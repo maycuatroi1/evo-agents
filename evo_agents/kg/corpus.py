@@ -1,28 +1,4 @@
-"""Corpus of one project: the append-only log, content-addressed blobs, and the merged state.
-
-Layout under ``$EVO_KG_HOME/<project>/`` (default ``~/.evo/kg``), mode 0700::
-
-    log/<run_id>.jsonl.gz   every message of one connector run, item text replaced by blob refs
-    blobs/sha256/ab/cd...   item bodies and fragments
-    state.json              the merged state sigma_p, rebuildable from the log, with the runs, cursors, lineages and
-                            held removals it records; written whole under locks/.state.lock
-    locks/<source>.lock     one sync per source at a time
-    audit.jsonl             one line per sync and per build, counts and ids only (audit.py), mode 0600
-
-The merge keeps, for every item ID, the record with the largest order key
-``(epoch, rev_time, rev, run_id, tie)``. Taking a maximum under a total order is commutative, associative and
-idempotent, so replaying the log in any order, or twice, gives the same state (property P3).
-Deletions enter the log only as tombstones: sent by a connector, or derived from a scoped listing that
-ended with ``complete: true``.
-
-A revision time only orders records read from one place: the commit times of two git refs say nothing about
-which one the source reads now. Each run's header therefore names its source's lineage, a digest of where the
-source reads from (``evo_agents.kg.sync.source_lineage``), and its epoch: BASE_EPOCH for the first lineage the
-corpus records for a source, the epoch of the source's previous run when the lineage is the same, and the run's
-own ID when it changed. Every record of a run takes the run's epoch, so a run that reads from somewhere new
-supersedes whatever earlier lineages left, and within one lineage the revision order decides as before. Logs
-written before epochs existed have none (``""``) and lose to any run that has one.
-"""
+"""Corpus of one project: the append-only log, content-addressed blobs, and the merged state."""
 
 from __future__ import annotations
 
@@ -41,11 +17,9 @@ from evo_agents.infra.lock import FileLock
 from evo_agents.kg.ids import normalize_time, rev_key, utc_now
 from evo_agents.kg.protocol import canonical_json, sha256, source_of
 
-STATE_FILE = "state.json"  # the merged state and what the corpus records of its runs
-# The lock of the state file, beside that of each source (``<source>.lock``): a dot no source id starts with, as the
-# bench's source is named ``corpus``.
+STATE_FILE = "state.json"
+# A dot no source id starts with: the bench's source is named ``corpus``.
 STATE_LOCK = ".state.lock"
-# The epoch of a source's first lineage: below every run ID, above the empty epoch of logs written before epochs.
 BASE_EPOCH = "00000000-0000-0000-0000-000000000000"
 EPOCH = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
@@ -114,7 +88,6 @@ class MergedState:
             known = self.rows.get(record["id"])
             if known is not None and known[0] >= key:
                 continue
-            # the record as Corpus.merge stores it and reads it back: through JSON
             stored = json.loads(json.dumps(record, ensure_ascii=False, sort_keys=True))
             self.rows[record["id"]] = (key, 1 if kind == "tombstone" else 0, stored)
             changed += 1
@@ -161,9 +134,9 @@ class Corpus:
             os.chmod(self.root, 0o700)
         self.state_path = self.root / STATE_FILE
         self.state = _empty_state()
-        self.loaded: tuple[int, int, int] | None = None  # (inode, mtime_ns, size) of the state file read last
-        self.depth = 0  # transactions open (``transaction``)
-        self.read_digest: str | None = None  # the state digest of the items ``read_state`` read last
+        self.loaded: tuple[int, int, int] | None = None
+        self.depth = 0
+        self.read_digest: str | None = None
         self._load()
 
     def _stat(self) -> tuple[int, int, int] | None:
@@ -205,7 +178,7 @@ class Corpus:
             try:
                 yield
             except BaseException:
-                self.state, self.loaded = _empty_state(), None  # what this transaction changed is dropped
+                self.state, self.loaded = _empty_state(), None
                 raise
             finally:
                 self.depth = 0

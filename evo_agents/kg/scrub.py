@@ -1,14 +1,4 @@
-"""Secrets in text: what the hub's scrub (``evo_agents.hub.server.kg.repository.scrub``) reads source blobs, run logs and the
-rows of a graph with. It never returns, prints or logs a value: a finding counts the secrets of each kind.
-
-``secrets_in`` and ``blob_secrets`` read text with the git connector's own patterns (``evo_agents.kg.redact``), a blob
-as the file the items of the run logs say it is (``run_summary``): its path decides whether a bare value after ``=``
-is an expression or a literal. ``might_hold_secret`` tells text that holds none cheaply. ``row_secrets`` reads a row
-of a graph, a text and a JSON document; ``evo_agents.hub.server.kg.repository.scrub.graph_secrets`` reads a graph file with it.
-
-Old copies of secrets are found and deleted on the hub only (``evo-agents hub kg scrub``, or ``kg scrub`` for the
-project of the current directory): no kg home on a machine holds a corpus, a memo or a graph any more.
-"""
+"""Secrets in text, for the hub's scrub of blobs, run logs and graph rows. It never returns, prints or logs a value."""
 
 from __future__ import annotations
 
@@ -23,18 +13,15 @@ from evo_agents.kg.redact import redact_file
 from evo_agents.secret_patterns import PROVIDER_KEYS, SENTENCE_PASSWORD, TELEGRAM_BOT_TOKEN
 
 BLOB_REF = re.compile(r"sha256:([0-9a-f]{64})")
-MIN_STRING = 8  # a string shorter than this holds no secret the patterns take
-# What any text the patterns of evo_agents.kg.redact take must hold (``might_hold_secret``): in lower case, the end of
-# a secret's name before its assignment or a PEM header; or a URI with a password; or the prefix of a provider's key.
-# Text without any of it is not read further, which makes a scan several times faster. A pattern added there must add
-# its condition here: tests/kg/test_scrub.py checks every case of tests/kg/test_redact.py.
-NAME_END = re.compile(r"(?:word|wd|phrase|secret|[iset_-]key|token)[\"']?[ \t]*[=:]")  # on the lower-cased text
+MIN_STRING = 8
+# Every pattern evo_agents.kg.redact adds needs its condition here: tests/kg/test_scrub.py checks each case.
+NAME_END = re.compile(r"(?:word|wd|phrase|secret|[iset_-]key|token)[\"']?[ \t]*[=:]")
 URI_WITH_PASSWORD = re.compile(r"://[^:/@\s]*:[^@\s/]+@")
 # A part of each provider's prefix (evo_agents.secret_patterns.PROVIDER_KEYS): a fine-grained GitHub token holds _pat_.
 KEY_PREFIXES = ("sk-", "AKIA", "ASIA", "ABIA", "ACCA", "A3T", "xox", "AIza", "_pat_")
 KEY_PREFIXES += tuple(f"gh{kind}_" for kind in "opsur") + tuple(f"ev{kind}_" for kind in "hsw")
 
-SENTENCE_WORDS = ("kh", "pass", "pwd")  # on the lower-cased text: what a password written in a sentence names
+SENTENCE_WORDS = ("kh", "pass", "pwd")
 
 
 def might_hold_secret(text: str) -> bool:
@@ -44,7 +31,7 @@ def might_hold_secret(text: str) -> bool:
     if "://" in text and URI_WITH_PASSWORD.search(text):
         return True
     if any(word in low for word in SENTENCE_WORDS) and SENTENCE_PASSWORD.search(text):
-        return True  # a password written in a sentence
+        return True
     if ":" in text and TELEGRAM_BOT_TOKEN.search(text):
         return True
     if not any(prefix in text for prefix in KEY_PREFIXES):
@@ -117,9 +104,9 @@ def item_path(record: dict) -> str:
 class RunSummary:
     run_id: str | None
     source: str | None
-    refs: set[str]  # the blobs its items refer to
-    full: bool  # a complete listing and an ok end: every item of the source as the run saw it, and no other
-    paths: dict[str, set[str]] = field(default_factory=dict)  # blob -> the paths of the items referring to it
+    refs: set[str]
+    full: bool
+    paths: dict[str, set[str]] = field(default_factory=dict)
 
 
 def run_summary(path: Path) -> RunSummary:

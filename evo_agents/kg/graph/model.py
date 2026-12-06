@@ -13,8 +13,6 @@ from evo_agents.kg.protocol import canonical_json, sha256
 from evo_agents.kg.visibility import Visibility
 from evo_agents.schema.policy import TOP_AUDIENCE, audience_below, audience_join, audience_of
 
-# the version of the tables a build's rows fill, part of every content hash: 4: units, nodes and edges gained
-# label_aud, node_fts_aud came; 3: node_fts kind and path
 SCHEMA_VERSION = "4"
 KEYED_KINDS = ("Symbol",)  # kinds whose props.key is unique; keep in step with the nodes_key index
 NODE_COLUMNS = (
@@ -67,21 +65,16 @@ def edge_id(src: str, rel: str, dst: str) -> str:
 class Graph:
     nodes: dict[str, dict] = field(default_factory=dict)
     edges: dict[str, dict] = field(default_factory=dict)
-    derivations: dict[str, list[dict]] = field(default_factory=dict)  # elem id -> [{units, needs}]
-    where: dict[str, list[list[str]]] = field(default_factory=dict)  # elem id -> [[unit, span]]
+    derivations: dict[str, list[dict]] = field(default_factory=dict)
+    where: dict[str, list[list[str]]] = field(default_factory=dict)
     units: dict[str, dict] = field(default_factory=dict)
-    texts: dict[str, str] = field(default_factory=dict)  # node id -> the body of its searchable text
-    paths: dict[str, str] = field(default_factory=dict)  # node id -> the path it is found by, when it has one
-    # node id -> the passages its long body is also indexed as (``kg.search``): [{"start", "end", "text"}], text with
-    # its context first; never nodes
+    texts: dict[str, str] = field(default_factory=dict)
+    paths: dict[str, str] = field(default_factory=dict)
     passages: dict[str, list[dict]] = field(default_factory=dict)
-    # file node id -> the text of its code or markup, where kg_search looks up the words of a query (``code_fts``)
     code: dict[str, str] = field(default_factory=dict)
-    clusters: Clusters | None = None  # None: not computed (``evo_agents.kg.clusters``)
-    mentions: dict[str, dict] = field(default_factory=dict)  # item id -> its dangling and ambiguous mentions, samples
-    review: list[dict] = field(default_factory=list)  # the review items of a build with clusters (``kg.review``)
-    # The deprecations a curation item declared (``evo_agents.kg.pipeline.curation``): applied to the props of the
-    # nodes and edges they name before the graph is written, never written themselves.
+    clusters: Clusters | None = None
+    mentions: dict[str, dict] = field(default_factory=dict)
+    review: list[dict] = field(default_factory=list)
     deprecations: list[dict] = field(default_factory=list)
 
 

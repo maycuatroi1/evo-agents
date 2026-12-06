@@ -1,24 +1,11 @@
-"""A named graph of a project: a set of its sources, read from the project's one build (``docs/kg.md``, Named graphs).
-
-A project's graph is built once from every source. A named graph narrows what the kg tools return to the nodes and
-edges of some of those sources, at query time: no store, build or artifact of its own. ``GraphScope`` says whether a
-node or an edge of a build is of the named graph's sources:
-
-- a node is when its readable id starts with one of the sources (``docs:doc:runbook``, ``upload.notes:...``), or when
-  one of the units it was read from (``where_prov``) or derived from (``derivations``) belongs to one: a requirement
-  that a document of the source mentions, a source's own node. A node with no unit of the sources is left out, so a
-  named graph only ever narrows;
-- an edge is when both its nodes are.
-
-The label and audience checks of the session still apply first (``evo_agents.kg.serve.view``): the scope is one more
-condition, never a widening. ``default`` names every source of the project, and so no scope at all.
-"""
+"""A named graph of a project: a set of its sources, read from the project's one build (``docs/kg.md``, Named
+graphs)."""
 
 from __future__ import annotations
 
 from evo_agents.kg.refs import readable
 
-DEFAULT_GRAPH = "default"  # the implicit graph of every source of a project
+DEFAULT_GRAPH = "default"
 
 
 class GraphScope:

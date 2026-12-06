@@ -1,7 +1,4 @@
-"""The subgraph of kg_context past its seeds: what ``evo_agents.kg.context_pack`` chooses from the nodes the seeds
-reach. The reach is read best first with a soft penalty on hubs (a node's relevance passes on divided by ``ln(2 +
-degree)``), the seeds are bridged through the cheapest paths, and the budget goes by marginal gain per byte, with the
-nodes an earlier kg_context of the session gave discounted."""
+"""The subgraph of kg_context past its seeds: what ``evo_agents.kg.context_pack`` chooses from the nodes they reach."""
 
 from __future__ import annotations
 
@@ -17,12 +14,12 @@ from evo_agents.kg.serve.tool import Tool
 from evo_agents.kg.snapshot.core import SnapshotView
 
 STATUS_RANK = {"declared": 5, "parsed": 4, "introspected": 3, "resolved": 2, "extracted": 1.5, "proposed": 1}
-SEED_EDGES = 500  # edges read around a seed, which is expanded even when it is a hub
-EDGES = 300  # edges read around any other node
-EXPANDED = 40  # nodes the reach reads the neighbours of
-SOFT_RELS = ("in_source", "part_of")  # edges every item has: they carry little of the question
-BRIDGE_COST = 12.0  # the most a path between two seeds may cost (``context_pack.step_cost`` per node entered)
-GIVEN_KEPT = 2000  # nodes of a session the discount remembers
+SEED_EDGES = 500
+EDGES = 300
+EXPANDED = 40
+SOFT_RELS = ("in_source", "part_of")
+BRIDGE_COST = 12.0
+GIVEN_KEPT = 2000
 
 
 class Reach:
@@ -129,7 +126,7 @@ class ContextPack(Tool):
 
     def _context_pack(self, store: SnapshotView, query, room: Room, hops: int, walk, given: Counter) -> None:
         cache: dict = {}
-        walking = walk is not None and walk.context  # the walk's weights decide what is reached, not the hops
+        walking = walk is not None and walk.context
         reach = self._reach(store, dict(room.nodes), 0 if walking else hops, cache)
         if walking:
             self._walked(store, query, room, walk, reach)

@@ -1,17 +1,5 @@
-"""English words of software that the Vietnamese words of a query stand for, so kg_search can find code by a question
-asked in Vietnamese.
-
-A harness written in Vietnamese asks for code whose names, docstrings and comments are English: "Che secret trong
-nội dung file trước khi file vào corpus" asks for the module that redacts secrets, and BM25 finds it only by the few
-English words the question kept ("secret", "file", "corpus"). ``english_terms`` reads the query's words with their
-accents, longest phrase first ("hàng đợi" before "hàng", "mã hoá" before "mã"), and gives the English words of TERMS
-for each, once, leaving out those the query already holds. kg_search ranks code by the query and these words
-(``serve_search.KgSearch._with_terms``); the ranking of everything else reads the query alone.
-
-TERMS holds general words of software, not names of this or any project. A syllable that reads several ways on its
-own ("thức" in "phương thức", "chính thức", "kiến thức") is listed only inside its phrases, and words that only
-place or order ("trong", "trước", "sau") are left out.
-"""
+"""English software words that the Vietnamese words of a query stand for, so kg_search finds code by a question asked
+in Vietnamese."""
 
 from __future__ import annotations
 

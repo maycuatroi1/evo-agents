@@ -1,7 +1,4 @@
-"""What a session of the kg_* tools may see: its clearance and audience, the visible set V_o of a build, and the graph
-it reads as that audience (``evo_agents.kg.serve.core``). A session reads the graph its subclass gives (``_graph``): the
-hub's snapshot of its tables (``evo_agents.hub.kg.serve.graph.HubSession``), or a snapshot of the rows of a build for
-the tests and benches (``evo_agents.kg.bench.rows_file.RowsSession``); this one reads none."""
+"""What a session of the kg_* tools may see: its clearance and audience, and the graph it reads as that audience."""
 
 from __future__ import annotations
 
@@ -16,7 +13,6 @@ from evo_agents.kg.snapshot.core import SnapshotView
 from evo_agents.kg.visibility import Visibility
 from evo_agents.schema.policy import Label
 
-# Only a session with an ``error`` has no project, policy or clearance, and it answers nothing but that error.
 ANSWERS_NOTHING = "a session with an error reads nothing"
 
 
@@ -29,28 +25,17 @@ class SessionView:
         self.project = project
         self.sink = sink
         self.error = error
-        self.given: Counter = (
-            Counter()
-        )  # node id: times kg_context gave it in this session (evo_agents.kg.context_pack)
-        self.last_context: tuple[tuple, Counter] | None = (
-            None  # the last kg_context: its request, what was given before
-        )
-        self.handles: dict[str, tuple] = {}  # handle: (made, chunks left, audience its result revealed)
+        self.given: Counter = Counter()
+        self.last_context: tuple[tuple, Counter] | None = None
+        self.handles: dict[str, tuple] = {}
         self.policy = project.policy if project else None
-        # what the session may see (evo_agents.kg.visibility): the call's, and the store's once a tool reads one
         self.visibility = Visibility()
-        self.read: Label | None = None  # join of the labels the current call reveals
-        # kg_search ranks by meaning too (evo_agents.kg.rank.semantic): None as the graph's mode says, True or False always
+        self.read: Label | None = None
         self.semantic: bool | None = None
-        self.plain = False  # kg_search ranks by plain BM25 alone, the public benches' baseline (``plain_search``)
-        self.plain_files: tuple | None = None  # (clone, commit): with ``plain``, rank whole files (kg.rank.filebm25)
-        # kg_search orders files by the learned model (evo_agents.kg.rank.core): None as the setting says, True or False always
+        self.plain = False
+        self.plain_files: tuple | None = None
         self.rank: bool | None = None
-        self.explorer: Explorer | None = (
-            None  # kg_search explores (``evo_agents.kg.rank.explore``): agents on the hub only
-        )
-        # the named graphs this session knows, name to sources (``evo_agents.kg.graph.scope``): none on this machine,
-        # those the hub resolved for the call on the hub; ``scope`` is the one the current call reads, None for all
+        self.explorer: Explorer | None = None
         self.named_graphs: dict[str, frozenset[str]] = {}
         if project is not None and error is None:
             policy = project.policy

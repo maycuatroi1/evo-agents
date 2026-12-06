@@ -1,25 +1,5 @@
-"""What a built graph says of its own health, computed on its rows and files, for the hub's measure of a graph's health
-(``evo_agents.hub.server.kg.routes.health``, with what the hub reads of the facets in ``evo_agents.hub.kg.eval.coverage``).
-
-Call reach: the Python functions and methods outside tests, and how many of them no live ``calls`` edge leads into. A
-method that nothing calls in the graph is one ``kg_impact`` finds no caller of, whether none exists or the extractor
-missed the call; the share of them is what the review of 2026-10-17 measured (59% of the methods, against 20% of the
-functions). The count itself is ``evo_agents.kg.graph.rows.call_reach``, over the rows of a build; this module holds
-what it counts by.
-
-A build's coverage (``build_coverage``, what ``kg_builds.coverage`` keeps) holds, for each source of the build, its
-items and mentions and how many of those resolved, stayed ambiguous or dangled, with their shares, and for a git source
-the commit it read (``evo_agents.kg.freshness``: the same field ``kg status`` shows); the same over every source; the
-dangling edges; the call reach; and whether the build was skipped because nothing had changed. When the build ran the
-entities step, the counts of that step (ENTITY_COUNTS, with its model, sink and why it stopped), never an item's text.
-
-A git source's files (``source_files``) are the live items ``<source>:file:<path>`` of the build's corpus with their
-revision, the blob SHA (``evo_agents.kg.connectors.git``), at most MAX_FILES of them. Compared with the tree of the
-default branch (``compare_files``, ``off_paths``), as far as the source reads it (its ``exclude`` and ``allow`` over
-DEFAULT_EXCLUDE, and with ``assets: false`` only what it selects), a file is ``missing`` when the branch has it and the
-graph does not, ``stale`` when the graph holds it at another revision, and ``deleted`` when the graph holds it and the
-branch no longer does.
-"""
+"""What a built graph says of its own health: call reach, per-source coverage, and how its files compare with the
+default branch."""
 
 from __future__ import annotations
 
@@ -44,13 +24,13 @@ def is_test_path(path: str) -> bool:
     )
 
 
-MAX_FILES = 50_000  # files of one git source a build keeps; past that the list is cut and says so
-SAMPLES = 5  # paths, sessions and runs an entry names
-MAX_OFF_PATHS = 2000  # paths missing, stale and deleted a measure keeps of one source, for the tier rules
+MAX_FILES = 50_000
+SAMPLES = 5
+MAX_OFF_PATHS = 2000
 GIT = "git"
 MENTION_KEYS = ("mentions", "resolved", "ambiguous", "dangling")
 READ_KEYS = ("commit", "ref", "base", "behind")
-MAP_COUNTS = (  # what kg_builds.coverage keeps of the entity_map step (``evo_agents.kg.entities.map``)
+MAP_COUNTS = (
     "maps",
     "nodes",
     "merged",
@@ -122,7 +102,7 @@ def build_coverage(coverage: Mapping | None, reach: Mapping | None, *, skipped: 
         "python": dict(reach) if isinstance(reach, Mapping) else None,
         "skipped": bool(skipped),
     }
-    if isinstance(coverage.get("profile"), Mapping):  # the data profile (``evo_agents.kg.profile``): kg_init reads it
+    if isinstance(coverage.get("profile"), Mapping):
         found["profile"] = dict(coverage["profile"])
     entities = coverage.get("entities")
     if isinstance(entities, Mapping) and entities.get("enabled"):
@@ -135,10 +115,10 @@ def build_coverage(coverage: Mapping | None, reach: Mapping | None, *, skipped: 
             "stopped": str(entities["stopped"])[:300] if entities.get("stopped") else None,
         }
     mapped = coverage.get("entity_map")
-    if isinstance(mapped, Mapping) and mapped.get("enabled"):  # the counts alone: no item id, no wording of a map
+    if isinstance(mapped, Mapping) and mapped.get("enabled"):
         code_links = mapped.get("code_links")
         links = code_links if isinstance(code_links, Mapping) else {}
-        found["entity_map"] = {  # enabled: what kg_entity_map_run.wants_run and its route read
+        found["entity_map"] = {
             "enabled": True,
             **{key: positive_int(mapped.get(key)) for key in MAP_COUNTS},
             "code_links": {str(k): positive_int(v) for k, v in links.items()},

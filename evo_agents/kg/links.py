@@ -1,32 +1,4 @@
-"""Edges the graph may lack, guessed by a graph model and only ever proposed (model M3, ``evo-agents kg links``).
-
-The model is a knowledge graph embedding, DistMult (Yang et al., 2015): each node and each relation is a vector, and
-an edge (h, r, t) is likely when the sum of their elementwise product is high. It trains on CPU with numpy alone (the
-``links`` extra) on the ``parsed`` edges of one build, which a source states, never on ``resolved`` ones, which matched
-a name and can be wrong. Negatives are the true edge with its head or its tail swapped for another node of the same
-kind, weighed by how likely the model finds them (self-adversarial sampling). RotatE (Sun et al., 2019), each node a
-vector of complex numbers and each relation a rotation of them, is the other model ``--model`` takes: on the graphs of
-bench/results/m3-links.json it reached the same precision with lower recall and AUC, in about twice the time.
-
-What it scores (``candidates``), each a ``Candidate`` with the reason it came up:
-
-- ``ambiguous``: a name of an item that matched several nodes, or a ``resolved`` edge whose target shares its name
-  with nodes of its kind: every such node is a candidate target of the same relation;
-- ``dangling``: a name of an item that matched nothing: the files with its base name and the symbols with its last
-  part are candidates (``mentions``);
-- ``doc``: a Document and the DOC_TOP code files of its repo the model ranks highest that it has no edge to
-  (``mentions``), only when asked (``--docs``): no name backs them, no hidden edge measures them, and on the
-  evo-agents graph the 427 it proposed included test fakes and migrations a reader would not tie to the document;
-- ``test``: a test file with no edge to the code file of its stem (``verifies``).
-
-A candidate is proposed when its probability (the sigmoid of its score) reaches the threshold an evaluation chose
-for a precision (``evaluate``): one in ten parsed edges is hidden from training, another share chooses the threshold,
-and each hidden edge is paired with one false edge whose target is a node of its kind, of the same name when there is
-one. A name with several candidates proposes its best only, and only when it leads the next by MARGIN.
-
-Nothing here writes to a graph. ``evo-agents kg links propose`` lists the proposals; with ``--hub`` it sends each to
-the hub as a proposal (the MCP tool ``kg_propose``), which changes nothing until a writer or the Curator accepts it.
-"""
+"""Edges the graph may lack, guessed by a knowledge graph embedding (``evo-agents kg links``) and only ever proposed."""
 
 from __future__ import annotations
 
@@ -42,23 +14,23 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from evo_agents.kg.snapshot.core import SnapshotView
 
-MODELS = ("distmult", "rotate")  # the first is the default
-DIM = 64  # complex dimensions of RotatE, real ones of DistMult
-GAMMA = 6.0  # RotatE's margin
+MODELS = ("distmult", "rotate")
+DIM = 64
+GAMMA = 6.0
 EPOCHS = 20
 BATCH = 1024
-NEGATIVES = 16  # negatives per positive in training
+NEGATIVES = 16
 LR = 0.02
-ADV = 1.0  # temperature of self-adversarial sampling
-L2 = 1e-6  # DistMult's weight decay
+ADV = 1.0
+L2 = 1e-6
 SEED = 20261103
-HIDE = 0.10  # parsed edges hidden for the test
-CHOOSE = 0.05  # parsed edges hidden to choose the threshold
-PRECISION = 0.85  # the precision the threshold is chosen for on its share: a margin over the 0.8 the test must reach
-MARGIN = 0.1  # how far a name's best candidate leads its next to be proposed
-MAX_TRAIN = 600_000  # parsed edges a model trains on at most (a sample past it, by the seed)
-MAX_PER_NAME = 25  # candidate targets of one name
-DOC_TOP = 3  # code files a document is scored against, the model's best it has no edge to
+HIDE = 0.10
+CHOOSE = 0.05
+PRECISION = 0.85
+MARGIN = 0.1
+MAX_TRAIN = 600_000
+MAX_PER_NAME = 25
+DOC_TOP = 3
 TEST_NAME = re.compile(r"(^|/)(test_(?P<a>[^/]+)\.py|(?P<b>[^/]+)_test\.(py|go)|(?P<c>[^/]+)\.(test|spec)\.[jt]sx?)$")
 CODE_KINDS = ("File",)
 DOC_KINDS = ("Document",)
@@ -126,7 +98,7 @@ class LinkGraph:
 
 def read(view: SnapshotView) -> LinkGraph:
     g = LinkGraph()
-    for n in view.snap.nodes:  # by id
+    for n in view.snap.nodes:
         if view.sees(n):
             path = view.read(n)["props"].get("path")
             g.add_node(n["id"], n["kind"], n["name"], path if isinstance(path, str) else None)
@@ -157,7 +129,6 @@ class Model:
         self._v = {k: np.zeros_like(v) for k, v in self.params.items()}
         self._step = 0
 
-    # scores and their gradients, for arrays of indices of one shape
     def score(self, h, r, t):
         return self._score(h, r, t)[0]
 
@@ -180,8 +151,8 @@ class Model:
             eh, er, et = cache
             return {"e": [(h, c * er * et), (t, c * eh * er)], "r": [(r, c * eh * et)]}
         cos, sin, hre, him, are, aim, dre, dim_, mod = cache
-        ure, uim = dre / mod, dim_ / mod  # d|d|/d(dre, dim)
-        g_are, g_aim = -c * ure, -c * uim  # d score / d a
+        ure, uim = dre / mod, dim_ / mod
+        g_are, g_aim = -c * ure, -c * uim
         return {
             "re": [(h, g_are * cos + g_aim * sin), (t, c * ure)],
             "im": [(h, -g_are * sin + g_aim * cos), (t, c * uim)],
@@ -198,7 +169,7 @@ class Model:
             uniq, inv = np.unique(idx, return_inverse=True)
             g = np.zeros((len(uniq), rows.shape[1]))
             np.add.at(g, inv, rows)
-            g = -g  # ascend the log-likelihood
+            g = -g
             if self.kind == "distmult":
                 g += L2 * self.params[name][uniq]
             m, v = self._m[name], self._v[name]
@@ -245,7 +216,7 @@ class Model:
                 sig_p, sig_n = _sigmoid(ps), _sigmoid(ns)
                 total += float(-(np.log(sig_p + 1e-12)).sum() - (weight * np.log(1 - sig_n + 1e-12)).sum(1).sum())
                 count += len(part)
-                grads = self._grads(h, r, t, 1 - sig_p, pc)  # d log sig(s) / d s
+                grads = self._grads(h, r, t, 1 - sig_p, pc)
                 for name, rows in self._grads(nh, nr, nt, -weight * sig_n, nc).items():
                     grads[name] = grads[name] + rows
                 self._adam(grads, lr)
@@ -486,7 +457,7 @@ class _Names:
         return found[:MAX_PER_NAME]
 
 
-Pair = tuple[int, str, int, str, str]  # head, relation, tail, why, the name that suggests it
+Pair = tuple[int, str, int, str, str]
 
 
 def _review_pairs(g: LinkGraph, names: _Names, review: list[dict]) -> Iterator[Pair]:
@@ -544,7 +515,7 @@ def candidates(
             return
         r = g.rel_index.get(rel)
         if r is not None and t in g.known.get((h, r), ()):
-            return  # the graph has it
+            return
         seen.add(key)
         out.append(Candidate(g.ids[h], rel, g.ids[t], why, name))
 

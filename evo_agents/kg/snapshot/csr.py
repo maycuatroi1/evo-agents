@@ -8,7 +8,7 @@ from array import array
 
 try:
     import numpy as _np
-except ImportError:  # the snapshot then makes its indexes in pure Python
+except ImportError:
     _np = None
 
 
@@ -27,7 +27,6 @@ def _side(count: int, node, other, edges, ascending: bool = False) -> tuple[arra
         if not len(key) or bool(np.all(key[1:] >= key[:-1])):
             order = slice(None)
         elif count * count * len(key) < 2**62:
-            # ties ordered by position in one unique key: a sort 4 times as fast as a stable one
             order = np.argsort(key * len(key) + np.arange(len(key), dtype=np.int64))
         else:
             order = np.argsort(key, kind="stable")

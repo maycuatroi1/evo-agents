@@ -1,12 +1,4 @@
-"""kg_impact on an in-RAM snapshot (``evo_agents.kg.snapshot.core``): what depends on a set of nodes, walked back along the
-visible edges into them hop by hop, as ``kg serve`` walks a graph (``evo_agents.kg.serve.impact``), reading the
-in-edges of a node from the CSR partitions of the relations and statuses the walk follows.
-
-A seed is a node id, or ``repo:path`` of a visible file or document. Each node is reached once, through its strongest
-edge (status, then relation by name, then target), and ``rels`` lists every relation it has to that edge's target;
-a reached node with more than HUB_DEGREE edges is marked ``hub`` and not expanded; a seed's in-edges are read up to
-IMPACT_SEED_EDGES and a seed with more is reported in ``cut``; the documents that mention a reached node or a seed
-come back in ``docs`` with their ``mentions``. The lines of a diff are not read here."""
+"""kg_impact on an in-RAM snapshot: what depends on a set of nodes, walked back along visible edges hop by hop."""
 
 from __future__ import annotations
 

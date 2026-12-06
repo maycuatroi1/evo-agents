@@ -1,23 +1,4 @@
-"""The operations of a draft branch of a graph (plan kg-centralized-on-hub, criterion a5), applied to the rows of its
-main branch (``evo_agents.kg.snapshot.core.StoreRows``) without changing them.
-
-A branch holds a list of operations, each a JSON object with ``op``:
-
-- ``node.put``: a node (``id``, ``kind``, ``name``, ``props``), new or in place of one; a new node takes ``label``
-  ([level, location]) and ``audience`` when given, else the top label of the graph, with integrity U;
-- ``node.delete``: node ``id`` and every edge that ends at it;
-- ``edge.put``: an edge (``src``, ``rel``, ``dst``, ``props``, ``status``, by default ``declared``) between two nodes
-  the branch holds;
-- ``edge.delete``: the edge ``src``, ``rel``, ``dst``;
-- ``entity_map``: ``entity`` mapped to ``code``, an edge ``implemented_by`` (``rel`` may name another) declared;
-- ``decision``: what a decision of ``evo_agents.hub.kg.sources.decisions`` does to the graph: ``deprecate`` a node (``src``)
-  or an edge (``src``, ``rel``, ``dst``), ``merge`` node ``dst`` into ``src`` (its edges move to ``src``, its id becomes
-  an alias of it) or ``link`` two nodes (an edge declared).
-
-``normalize`` checks an operation and gives it in one form; ``apply`` gives the rows of main with the operations
-applied, in order, and a content hash of their own; ``diff`` the structural difference of two such rows; ``touched``
-the nodes and edges an operation reads, which a merge compares with main (``evo_agents.hub.kg.store.branches``). A node a
-branch adds is searchable by its name: it gets a full-text row as a build gives one."""
+"""The operations of a draft branch of a graph, applied to the rows of its main branch without changing them."""
 
 from __future__ import annotations
 
@@ -34,7 +15,7 @@ OPS = ("node.put", "node.delete", "edge.put", "edge.delete", "entity_map", "deci
 DECISIONS = ("deprecate", "merge", "link")
 DECLARED = "declared"
 ENTITY_REL = "implemented_by"
-MAX_OPS = 1000  # the most operations one call applies
+MAX_OPS = 1000
 MAX_PROPS_CHARS = 20_000
 
 
@@ -135,7 +116,7 @@ class _Graph:
         self.top = (level, location)
         self.top_audience = audience
         self.texts: dict[str, tuple] = {}
-        self.dropped: set[str] = set()  # nodes whose full-text rows go
+        self.dropped: set[str] = set()
 
     def label(self, op: dict, like: dict | None) -> tuple:
         if like is not None and "label" not in op and "audience" not in op:
@@ -150,7 +131,7 @@ class _Graph:
 
     def put_node(self, op: dict) -> None:
         old = self.nodes.get(op["id"])
-        if old is None and op.get("update"):  # it changed a node of main that left the sources since
+        if old is None and op.get("update"):
             raise OpError(f"no node {op['id']} on the branch")
         name = op.get("name") or (old or {}).get("name") or op["id"]
         props = {**((old or {}).get("props") or {}), **op["props"]} if old else dict(op["props"])
@@ -211,7 +192,7 @@ class _Graph:
             if src != dst:
                 self.put_edge({"props": e["props"], "status": e["status"]}, src, e["rel"], dst)
                 moved_to = self.edges[edge_id(src, e["rel"], dst)]
-                moved_to["label"] = _label_join(moved_to["label"], e["label"])  # it keeps the label of what it holds
+                moved_to["label"] = _label_join(moved_to["label"], e["label"])
 
     def decide(self, op: dict) -> None:
         kind = op["kind"]

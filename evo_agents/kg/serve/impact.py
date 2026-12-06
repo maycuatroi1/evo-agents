@@ -24,11 +24,11 @@ IMPACT_RELS = (
     "inherits",
     "overrides",
 )
-IMPACT_MIN_RANK = STATUS_RANK["resolved"]  # impact follows declared, parsed, introspected, resolved: never proposed
+IMPACT_MIN_RANK = STATUS_RANK["resolved"]
 IMPACT_STATUSES = tuple(status for status, rank in STATUS_RANK.items() if rank >= IMPACT_MIN_RANK)
-WALKED_RELS = (*IMPACT_RELS, "mentions")  # what kg_impact reads into a node: mentions name documents to re-check
-IMPACT_SEED_EDGES = 2_000  # edges kg_impact reads into a seed, SEED_EDGES at a time; it reports a seed with more
-IMPACT_MENTIONS_SHOWN = 3  # reached nodes a document's line names; the data has them all
+WALKED_RELS = (*IMPACT_RELS, "mentions")
+IMPACT_SEED_EDGES = 2_000
+IMPACT_MENTIONS_SHOWN = 3
 
 
 class KgImpact(Tool):
@@ -81,14 +81,14 @@ class KgImpact(Tool):
             if n is not None:
                 found.seeds[n["id"]] = n
             elif path_like(nid):
-                paths.append(nid)  # an id that names no node may be a path
+                paths.append(nid)
             else:
                 found.missing += 1
         if paths or changes:
             with phase("search"):
                 self._seeds_by_path(store, found, paths, changes)
         unmatched, found.unmatched = found.unmatched, []
-        for path in unmatched:  # a path that names no file may be an id, such as one the text showed
+        for path in unmatched:
             n = self.session.lookup(store, path)
             if n is not None:
                 found.seeds[n["id"]] = n

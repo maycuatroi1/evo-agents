@@ -20,18 +20,12 @@ from evo_agents.kg.project import Project, ProjectError, read_index, remember
 from evo_agents.kg.protocol import StreamChecker, sha256
 
 DEFAULT_MAX_REMOVAL_RATIO = 0.3
-DEFAULT_MIN_SCOPE = 10  # the ratio guard only applies once a scope holds this many items
+DEFAULT_MIN_SCOPE = 10
 REFRESH_RE = re.compile(r"([0-9]+)([smhd])")
 REFRESH_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
-# A scheduled run starts about one interval after the last one did, but that run finished later than it
-# started. Without this slack an hourly schedule would sync a 1h source only every other hour.
 DUE_SLACK_SECONDS = 300
-# A kind of secret a connector redacted from an item (props.redactions): only these names and positive counts go into
-# the run's result and audit line, whatever else a connector puts there.
+# Only these names and positive counts reach the run's result and audit line, whatever a connector sends.
 REDACTION_KIND = re.compile(r"[a-z][a-z0-9_]{0,39}")
-# Keys of a source that say how or when it runs, what it may delete, how it is labelled, or which of the files it
-# reads become items, not where it reads from. Every other key (a git source's repo, path or ref, an exec source's
-# command, a connector's config) is part of its lineage, so changing one starts a new epoch (evo_agents.kg.corpus).
 NOT_LINEAGE = frozenset(
     {
         "id",
@@ -56,14 +50,14 @@ NOT_LINEAGE = frozenset(
 class SyncResult:
     source: str
     run_id: str
-    status: str  # ok | failed
+    status: str
     items: int = 0
     tombstones: int = 0
     errors: int = 0
     rejected: int = 0
     removals: int = 0
     held: list[dict] = field(default_factory=list)
-    redactions: dict[str, dict[str, int]] = field(default_factory=dict)  # item id -> secrets redacted, by kind
+    redactions: dict[str, dict[str, int]] = field(default_factory=dict)
     issues: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     returncode: int | None = None
@@ -71,7 +65,7 @@ class SyncResult:
     stderr_tail: list[str] = field(default_factory=list)
     seconds: float = 0.0
     log: str | None = None
-    unchanged: bool = False  # a git source at the commit and config its last ok run read: nothing read, no log
+    unchanged: bool = False
 
     @property
     def ok(self) -> bool:
@@ -171,7 +165,7 @@ def read_already(last_ok: bool, ctx: ConnectorContext, result: SyncResult) -> bo
     if same:
         result.status, result.unchanged = "ok", True
     elif ctx.source.get("fetch"):
-        ctx.source = {**ctx.source, "fetch": False}  # fetched just now; fetch is not part of the lineage
+        ctx.source = {**ctx.source, "fetch": False}
     return same
 
 
@@ -279,9 +273,7 @@ def read_run(
             "items": result.items,
             "tombstones": result.tombstones,
             "removals": result.removals,
-            "finished_at": utc_now(),  # the hub keeps it (kg_ingests.run_finished_at), which due_sources reads
-            # the hub keeps them too (kg_ingests.held, .listed), which kg sync --accept-removals reads from it: the
-            # hold of a scope is that of the newest ok run that listed it completely
+            "finished_at": utc_now(),
             **({"listed": listed} if (listed := _listed(checker) if complete else []) else {}),
             **({"held": [{"scope": r[2], "reason": r[3], "ids": r[4]} for r in held_rows]} if held_rows else {}),
         }
@@ -461,7 +453,7 @@ class ProjectSync:
     runs: list[SyncResult] = field(default_factory=list)
     build: HubBuild | None = None
     error: str | None = None
-    skipped: str | None = None  # why the project was not synced: the hub takes no run of it from the caller
+    skipped: str | None = None
 
     @property
     def ok(self) -> bool:

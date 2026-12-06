@@ -1,26 +1,5 @@
-"""Reading an uploaded archive (.zip, .tar, .tar.gz, .tgz) entry by entry, safely and in a fixed order: what the hub's
-extraction of an upload (``evo_agents.hub.kg.build.upload_extract``) turns into the items of its source.
-
-``walk`` yields each regular file as an ``Entry``: its path inside the archive, its size, its modification time and a
-way to read its bytes, one entry at a time. The archive is never unpacked to disk: a zip is read through its central
-directory, a tar as one stream, and only a nested archive is spooled to a temporary file, to be read the same way.
-
-Every entry that is not taken is counted by reason in a ``Counter`` the caller passes:
-
-- ``unsafe_path``: an absolute path, a drive letter, a ``..`` part or a control character; refused per entry, the
-  rest of the archive still read;
-- ``symlink``, ``link`` (a hard link of a tar) and ``device`` (a character or block device, a FIFO, a socket);
-- ``encrypted``: a zip entry with its encryption flag;
-- ``ratio``: a zip entry past MIN_RATIO_BYTES whose size is more than ``max_ratio`` times its compressed size, a zip
-  bomb, never decompressed;
-- ``too_many_entries`` past ``max_entries`` files, ``total_size`` once the files taken would pass ``max_total`` bytes;
-- ``depth``: an archive nested deeper than ``max_depth``; ``corrupt``: an entry or nested archive that cannot be read;
-- ``duplicate``: a second entry with the path of one taken, the first kept.
-
-Names: a zip entry without the UTF-8 flag is read as cp437, as the format says, unless its bytes are UTF-8, as many
-tools write without setting the flag (a Vietnamese name among them); every name is put in Unicode NFC. Paths of a
-nested archive's entries start with the nested archive's own path: ``reports/2026.zip/q1/summary.md``.
-"""
+"""Reads an uploaded archive (.zip, .tar, .tar.gz, .tgz) entry by entry in a fixed order, never unpacking it to disk,
+and counts each entry it refuses by reason."""
 
 from __future__ import annotations
 
@@ -41,12 +20,12 @@ from typing import BinaryIO
 from evo_agents.kg.ids import epoch_to_iso
 
 GiB = 1024**3
-MAX_TOTAL = 100 * GiB  # bytes of the files taken from one upload, nested archives' included
-MAX_ENTRIES = 200_000  # files taken from one upload
-MAX_RATIO = 100.0  # size over compressed size of one zip entry
-MIN_RATIO_BYTES = 1024 * 1024  # an entry smaller than this is read whatever its ratio: it cannot fill a disk
-MAX_DEPTH = 2  # archives inside the upload opened, one inside the other
-MAX_NOTED = 200  # paths of entries not taken that a walk notes
+MAX_TOTAL = 100 * GiB
+MAX_ENTRIES = 200_000
+MAX_RATIO = 100.0
+MIN_RATIO_BYTES = 1024 * 1024
+MAX_DEPTH = 2
+MAX_NOTED = 200
 ARCHIVE_SUFFIXES = (".tar.gz", ".tgz", ".tar", ".zip")
 UTF8_FLAG = 0x800
 ENCRYPTED_FLAG = 0x1
@@ -175,7 +154,7 @@ def _nested(walk: _Walk, entry: Entry, depth: int) -> Iterator[Entry]:
         return
     if not _take(walk, entry.path, 0):
         return
-    walk.entries -= 1  # an archive opened counts by its files, not itself
+    walk.entries -= 1
     # closed before it is read again by name: Windows cannot open a NamedTemporaryFile a second time while it is open
     handle, name = tempfile.mkstemp(dir=walk.spool, suffix=archive_kind(entry.path))
     spooled = Path(name)

@@ -1,8 +1,4 @@
-"""A text index (``evo_agents.kg.snapshot.text.TextIndex``) after a delta (``TextIndex.updated``): what
-``TextIndex.build`` makes of the rows then, made from the old index's parts. The rows kept come in runs between the
-rows dropped and those added, and a run of rows is a run of each table's rows too: each run is copied as one slice,
-and only the rows added are cut into tokens (``Table.updated``). The new index gets the row keys and the starts of the
-runs of each table (``_starts``) made of the old ones, not read again from each row at the next delta."""
+"""A snapshot's text index after a delta, made from the old index's parts, cutting only the added rows into tokens."""
 
 from __future__ import annotations
 
@@ -14,7 +10,7 @@ from evo_agents.kg.snapshot.text import Row, TextIndex, tri_texts
 
 try:
     import numpy as _np
-except ImportError:  # the new index then reads its starts from its rows at the next delta
+except ImportError:
     _np = None
 
 TABLES = ("public", "audience", "tri")
@@ -69,9 +65,9 @@ class _Parts:
         self.rows: list[Row] = []
         self.keys: list[str] = []
         self.texts: dict[str, list] = {t: [] for t in TABLES}
-        self.old: dict[str, list] = {t: [] for t in TABLES}  # (lo, hi) per run of old rows kept, -1 per row added
-        self.listed: dict[str, list[Row]] = {t: [] for t in TABLES}  # public_rows, audience_rows, tri_rows
-        self.spans: list[tuple[int, int] | Row] = []  # the runs kept and the rows added, in order (``starts``)
+        self.old: dict[str, list] = {t: [] for t in TABLES}
+        self.listed: dict[str, list[Row]] = {t: [] for t in TABLES}
+        self.spans: list[tuple[int, int] | Row] = []
 
     def run(self, a: int, b: int) -> None:
         if b <= a:
@@ -120,13 +116,13 @@ class _Parts:
         sizes = np.fromiter((x[1] - x[0] if r else 1 for x, r in zip(self.spans, runs, strict=True)), np.int64)
         firsts = np.fromiter((x[0] if r else 0 for x, r in zip(self.spans, runs, strict=True)), np.int64)
         heads = np.cumsum(sizes) - sizes
-        was = np.repeat(firsts - heads, sizes) + np.arange(int(sizes.sum()), dtype=np.int64)  # per new row, old
+        was = np.repeat(firsts - heads, sizes) + np.arange(int(sizes.sum()), dtype=np.int64)
         added = np.repeat(~np.asarray(runs, dtype=bool), sizes)
         rows = [x for x, r in zip(self.spans, runs, strict=True) if not r]
         out = {}
         for t in TABLES:
             held = np.frombuffer(self.starts[t], dtype=np.uint32).astype(np.int64)
-            steps = np.diff(held)  # per old row, whether table t holds it; then per new row
+            steps = np.diff(held)
             steps = steps[was] if len(steps) else np.zeros(len(was), dtype=np.int64)
             steps[added] = [_holds(t, r) for r in rows]
             made = np.zeros(len(self.rows) + 1, dtype=np.uint32)
@@ -184,7 +180,7 @@ def _named(index: TextIndex, events, gone) -> tuple[dict, dict]:
         return index.own, index.files
     dropped = [index.rows[p] for p, d, _ in events if d]
     own = dict(index.own)
-    files = dict(index.files)  # a word's list copied only when a row changes it: the old index keeps its own
+    files = dict(index.files)
     copied: set[str] = set()
 
     def rows_of(word: str) -> list[Row]:

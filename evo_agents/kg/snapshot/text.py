@@ -1,23 +1,4 @@
-"""The text index of a snapshot (``evo_agents.kg.snapshot.core``) and the ranking of a query on it (``search_scored``),
-over in-RAM tables (``evo_agents.kg.snapshot.fts``) that stand for FTS5 ones.
-
-``TextIndex`` holds the rows of a build's full-text index (``graph_model.search_rows``): those without an
-audience (``node_fts``), those with one (``node_fts_aud``), the trigrams of the name and path of each node's own row
-without one (``node_tri``), and the text of code files (``code_fts``). ``search_scored`` reads a query against them
-in this order of ways:
-
-1. the nodes whose id, alias or name is the query (``exact``);
-2. BM25 of every word whole, of every word as a prefix, then of any word, each stage read while the ones before
-   found fewer than asked, times the prior by kind, a passage's row weighed down, each node at its best row; a row
-   with an audience is read only for a reader within it, scored with the IDF of the rows without one;
-3. the nodes and files a word of the query names (``search.named_words``), at the best text score;
-4. the nearest nodes by meaning given the query's vector (``Vectors``), and the nodes whose name or path holds the
-   query's long words as substrings;
-5. ``search.weight`` and closed plans, then reciprocal rank fusion (``semantic.fuse``).
-
-What agents asked before they read a node (``Snapshot.asked``) counts too (``evo_agents.kg.asked``): for a reader
-whose ``asked_clearance`` is set, an asked match adds to a node's score and its prior multiplies it. A row matches
-when it holds a word of the query, as FTS5 matches any of them."""
+"""The text index of a snapshot and the ranking of a query on it, over in-RAM tables that stand for FTS5 ones."""
 
 from __future__ import annotations
 
@@ -45,10 +26,10 @@ from evo_agents.kg.snapshot.fts import (
     words,
 )
 
-IndexRow = tuple[str, str, str]  # (kind, name, path) of a node's own row, as ``TextIndex.index_row`` reads it
+IndexRow = tuple[str, str, str]
 
 
-MATRIX_MADE = threading.Lock()  # one thread makes a snapshot's matrix of vectors
+MATRIX_MADE = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -58,7 +39,7 @@ class Vectors:
     kinds: tuple[str, ...]
     auds: tuple[str | None, ...]
     rows: tuple
-    keys: tuple[str, ...] = ()  # the key of each row; () where they were made without one
+    keys: tuple[str, ...] = ()
 
     def nearest(self, vector, limit: int, kinds: Sequence[str], readable) -> list[tuple[str, float]]:
         if not self.node_ids:
@@ -89,7 +70,7 @@ class Vectors:
                     np = semantic._numpy()
                     found = np.asarray(self.rows, dtype=np.float32)
                     self.__dict__["_matrix_made"] = found
-                    object.__setattr__(self, "rows", ())  # the matrix holds them now: both held their memory twice
+                    object.__setattr__(self, "rows", ())
         return found
 
 
@@ -121,7 +102,7 @@ class TextIndex:
                 pure = PurePosixPath(r.path)
                 for word in {pure.name, pure.stem}:
                     self.files.setdefault(word, []).append(r)
-        self._kinds: dict[str, tuple] = {}  # per table, its rows' kinds as numbers (``kept``)
+        self._kinds: dict[str, tuple] = {}
 
     def kept(self, table: str, wanted):
         rows = {"public": self.public_rows, "audience": self.audience_rows, "tri": self.tri_rows}[table]
@@ -336,7 +317,7 @@ class Ranker:
         tri = {n for n, r in enumerate(tri_rows) if r.node_id in wanted} if tri_rows else set()
         out = []
         for word in words:
-            queries = list(text_search.fts_queries([word]))[:2]  # whole, then as a prefix
+            queries = list(text_search.fts_queries([word]))[:2]
             if any(self._holds(table, q, numbers) for table, numbers in pools for q in queries):
                 continue
             fts_query = text_search.trigram_query([word]) if tri else None

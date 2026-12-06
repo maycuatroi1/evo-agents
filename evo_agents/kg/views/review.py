@@ -1,16 +1,4 @@
-"""The review queue of a project's knowledge graph as one reader sees it (``evo_agents.kg.review``), and the open
-items of it per rule that the night's ``kg_health`` counts.
-
-A build with clusters stores its review items over every node; a reader sees an item only through its nodes
-(``review.visible_item``): an item about a node the reader cannot see is absent, and an item about several nodes
-shows those the reader can see and counts them alone. An item about an edge needs the edge visible too, and an
-item's fix (``detail.fix``) every node and edge it names. Each item
-shown carries the level-1 cluster of its first visible node, labelled as the reader's map labels it
-(``evo_agents.kg.views.map``), and its weight, the most visible edges any of its visible nodes has, which orders the
-queue. Dismissals live on the hub (``kg_review_dismissals``) by fingerprint; this module only reads the graph.
-
-Blocking, like ``evo_agents.kg.views.map``: called from a WebSession method in the api's thread, or in the measure's.
-"""
+"""The review queue of a project's knowledge graph as one reader sees it, and its open items per rule."""
 
 from __future__ import annotations
 
@@ -24,7 +12,7 @@ from evo_agents.kg.visibility import Visibility
 
 NO_REVIEW = "this build has no review queue: it has no clusters"
 
-Degrees = Callable[[SnapshotView, list[str]], dict[str, int]]  # visible edges of each node of ids
+Degrees = Callable[[SnapshotView, list[str]], dict[str, int]]
 
 
 def visible_items(store: SnapshotView, visibility: Visibility) -> list[dict]:

@@ -1,16 +1,4 @@
-"""``evo-agents kg schedule``: a macOS LaunchAgent that runs ``kg sync --due --all`` every hour.
-
-The schedule only syncs: it pushes the runs of the sources that are due to the hub and builds nothing, here or on the
-hub. The hub queues a build of a project with each run it ingests, from this machine, another member or the worker on
-duty, so a project this machine skips (not on the hub, a reader's, no sink of kind hub) or fails to push still gets
-its builds from the runs the hub takes from the others.
-
-launchd starts a job with almost no environment, so the plist names this evo-agents by absolute path,
-declares PATH explicitly, pins EVO_KG_HOME, and sets ``EVO_KG_TRIGGER=schedule`` so a run can tell it was
-started by the schedule. Output of every run is appended to ``<kg home>/schedule.log``. A plist installed before
-names ``--build`` or ``--push`` too, and still runs: ``--build`` waits for a build of each project that read
-something, ``--push`` does nothing. Install again to drop them.
-"""
+"""``evo-agents kg schedule``: a macOS LaunchAgent that runs ``kg sync --due --all`` every hour."""
 
 from __future__ import annotations
 

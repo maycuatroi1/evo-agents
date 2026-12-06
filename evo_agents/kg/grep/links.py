@@ -1,19 +1,4 @@
-"""What the graph links to the lines a grep matched: the lines of the note ``evo-agents kg hook post-search`` adds
-(``evo_agents.kg.post_search``), which the hub answers from the snapshot of the project's graph it holds
-(POST /v1/kg/{project}/grep-links, ``evo_agents.hub.server.kg.routes.grep``).
-
-The hook sends the matched lines, each as (its file as (repo, path), its line number or None for the file alone, the
-matched text); ``link_lines`` reads them against a ``SnapshotView`` as one reader reads it, with that reader's
-(level, location) clearance. A file is found by its path among the File and Document nodes the reader sees; a matched
-line falls in a symbol of it only when the graph agrees (``FileSymbols``).
-
-At most MAX_NODES lines come back, one per matched node that has something to add: a symbol whose definition line
-matched comes first, then the other symbols with a matched line, then files matched outside any symbol (or named by
-``-l``). Each line names MAX_SHOWN callers, tests and plan steps at most and counts the rest. A line carries only node
-ids that the parser derived from paths and code names and that SAFE takes, never a name, heading or other text of a
-source (integrity U), and only nodes and edges of a status in STATUSES whose label the clearance and the reader's
-audience hold. The matched text only places a line in a symbol; it never comes back.
-"""
+"""What the graph links to the lines a grep matched: the lines of the note ``kg hook post-search`` adds."""
 
 from __future__ import annotations
 
@@ -22,18 +7,16 @@ from dataclasses import dataclass
 
 from evo_agents.kg.refs import readable
 
-MAX_FILES = 100  # files of one request
-MAX_HITS = 5000  # matched lines of one request, as many as the hook reads of a result
-MAX_TEXT = 400  # characters of a matched line used; enough for the definition or the call it holds
-MAX_NODES = 4  # lines of an answer
-MAX_SHOWN = 2  # callers, tests and plan steps one line names; the rest are counted
-MAX_EDGES = 300  # edges read into one node
-STATUSES = ("declared", "parsed", "introspected", "resolved")  # never proposed
+MAX_FILES = 100
+MAX_HITS = 5000
+MAX_TEXT = 400
+MAX_NODES = 4
+MAX_SHOWN = 2
+MAX_EDGES = 300
+STATUSES = ("declared", "parsed", "introspected", "resolved")
 STEP_RELS = ("mentions", "touches", "implements", "verifies")
 OPEN_STEPS = ("pending", "in_progress", "blocked")
 SAFE = re.compile(r"[A-Za-z0-9._:/#@-]{1,160}")  # what an id may look like to be printed at all
-# A line that defines a name, in the languages the graph reads: def, class, function, func (Go methods too), fn,
-# interface, struct, enum, trait, type, record, object, module, and const, let or var bound to something.
 DEFINES = re.compile(
     r"\b(?:def|class|function|func|fn|interface|struct|enum|trait|type|record|object|module)\s+"
     r"(?:\([^)]*\)\s*)?(?:[\w$]+\.)*([\w$]+)|\b(?:const|let|var)\s+([\w$]+)\s*="
@@ -45,8 +28,8 @@ TEST_PATH = re.compile(
     r"|(?:^|/)(?:test_[^/]*|conftest\.py|[^/]*_test\.\w+|[^/]*\.(?:test|spec)\.\w+|[^/]*Tests?\.\w+)$"
 )
 
-Key = tuple[str, str]  # (repo, path inside it)
-Hit = tuple[Key, int | None, str]  # a matched line: its file, its line number (None: the file only), its text
+Key = tuple[str, str]
+Hit = tuple[Key, int | None, str]
 
 
 @dataclass
@@ -133,7 +116,7 @@ class FileSymbols:
             return None, False
         names = set(IDENT.findall(text or ""))
         if symbol["props"]["line"] == number and short_name(symbol["id"]) in names:
-            return symbol, True  # a definition without a keyword, such as a method of a TypeScript class
+            return symbol, True
         if symbol["id"] not in self.callees:
             edges = self.view.edges_of(symbol["id"], direction="out", limit=MAX_EDGES)
             calls = [e for e in edges if e["rel"] == "calls" and self.visible(e["label"])]
@@ -256,7 +239,7 @@ def link_lines(view, ceiling: tuple[int, int] | None, hits: list[Hit]) -> list[s
         if len(lines) >= MAX_NODES:
             break
         if match.node is match.file and match.file["id"] in shown_files:
-            continue  # a symbol of this file already names its importers' tests and steps
+            continue
         line = render_line(match, *links.of(match))
         if line:
             lines.append(line)

@@ -1,26 +1,4 @@
-"""What one reader of a graph may see: the visible set V_o of a build, as every read of it checks it.
-
-A reader is a clearance (level, location) and an audience, the principals it is (``evo_agents.schema.policy``). An
-element shows when its label (level, location, integrity and, from the build's rows, audience) is at most the
-clearance and its audience within the reader's (``Visibility.label``). A node a decision deprecated
-(``evo_agents.kg.pipeline.curation``) shows only when a call asks for it, and a call that names a graph sees only the
-nodes and edges of its sources (``evo_agents.kg.graph.scope``). When the highest label of the build is within the
-clearance and its audiences within the reader's, every element is visible (``sees_all``) and no label is compared.
-
-The kg_* tools of a session (``evo_agents.kg.serve.core``), the hub's web reads of a graph (``evo_agents.hub.kg.serve.web``) and
-the searches of a snapshot (``evo_agents.kg.snapshot.search``) all read through one: the session makes the one of a
-call (``Visibility.asking``) and the one it reads a store with (``Visibility.reading``).
-
-The rule itself is written here once, on an element's policy (``Visibility.policy``): its label, or for an element with
-guards (``evo_agents.kg.assembly``) the labels of its guards, any of which lets a reader in. ``sees`` says whether a
-reader's audience is within the policy's, ``under`` whether, besides, it is at most a ceiling (level, location), and
-``pick`` which guard a reader reads an element with: the first it sees within the ceiling, else the first it sees.
-``reads`` is both for a grant, which None reads nothing with. The snapshot's masks (``evo_agents.kg.snapshot.masks``),
-its views (``evo_agents.kg.snapshot.core``), ``graph_model.read_as``, a branch's operations (``evo_agents.kg.branch_ops``)
-and the reads of a hub run (``evo_agents.kg.labelled``, ``evo_agents.kg.entities.reads``) call them. A label whose
-level or location is unknown (a NULL column) is above every ceiling: it fails closed, as an unreadable guard does
-(``graph_model.stored_guards``).
-"""
+"""What one reader of a graph may see: the visible set of a build, as every read of it checks it."""
 
 from __future__ import annotations
 
@@ -55,7 +33,7 @@ class Visibility:
 
     @staticmethod
     def sees(key: tuple, reader: frozenset[str]) -> bool:
-        if key and key[0].__class__ is tuple:  # ``guarded``, inline: a view asks this of every row it reads
+        if key and key[0].__class__ is tuple:
             return any(audience_below(_audience(a), reader) for a in key)
         return audience_below(key[3] if len(key) > 3 else NO_AUDIENCE, reader)
 
@@ -107,9 +85,9 @@ class Visibility:
         clearance = self.clearance
         assert clearance is not None, "a reader without a clearance reads no store"
         store.reader = self.audience
-        store.asked_clearance = clearance  # what agents asked before reading a node, under this clearance only
+        store.asked_clearance = clearance
         sees_all = self.holds_all(store.top_label(), store.top_audience())
-        store.ceiling = None if sees_all else clearance  # edges above it are left out before the limit
+        store.ceiling = None if sees_all else clearance
         if self.scope is not None:
             self.scope.bind(store)
             sees_all = False

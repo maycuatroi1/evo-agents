@@ -1,10 +1,4 @@
-"""What an ``rg`` or ``grep`` command in a shell line searches, as far as its output depends on it: the directory it
-runs in after any ``cd`` before it, its path arguments, and the options that change what a line of its output is.
-
-Only the first ``rg`` or ``grep`` that starts a pipeline counts: one further down filters another command's output,
-so its lines name no file of the project. Options that make the output something other than matches (``-L``, ``-v``,
-``--json``, ``-Z``, ``--files``) leave nothing to read.
-"""
+"""What an ``rg`` or ``grep`` command in a shell line searches: its directory, path arguments and output options."""
 
 from __future__ import annotations
 
@@ -14,9 +8,8 @@ import shlex
 from dataclasses import dataclass, field
 
 SEARCH_COMMANDS = ("rg", "grep")
-MAX_COMMAND = 4000  # characters of a shell line worth parsing
+MAX_COMMAND = 4000
 MSYS_DRIVE = re.compile(r"/([A-Za-z])(?=/|$)")
-# Short options that take a value, per command: the value is attached (-tpy) or the next argument (-t py).
 VALUE_SHORT = {"rg": set("ABCEMTdefgjmrt"), "grep": set("ABCDdefm")}
 VALUE_LONG = {
     "--after-context",
@@ -56,8 +49,6 @@ VALUE_LONG = {
     "--type-add",
     "--type-not",
 }
-# Options after which the output holds no match of a file: files without one, lines that do not match, JSON events,
-# names ended by NUL, file or type lists, nothing at all.
 NO_MATCHES_LONG = {
     "--files",
     "--files-without-match",
@@ -69,7 +60,7 @@ NO_MATCHES_LONG = {
     "--quiet",
 }
 NO_MATCHES_SHORT = {"rg": set("vLq0"), "grep": set("vLZzq")}
-PATTERN_LONG = {"--regexp", "--file"}  # the patterns come from these, so the first argument is a path
+PATTERN_LONG = {"--regexp", "--file"}
 PATTERN_SHORT = "ef"
 NUMBERED_LONG = {"--line-number", "--vimgrep"}
 NUMBERED_SHORT = {"rg": set("np"), "grep": set("n")}
@@ -104,13 +95,13 @@ def parse(command, base: str | None, only: str | None = None) -> GrepCall | None
         return None
     for argv in pipeline_heads(tokens):
         while argv and re.match(r"[A-Za-z_][A-Za-z0-9_]*=", argv[0]):
-            argv = argv[1:]  # FOO=bar rg ...
+            argv = argv[1:]
         name = os.path.basename(argv[0]) if argv else ""
         if name in ("cd", "pushd"):
             base = chdir(base, argv[1:])
         elif name in SEARCH_COMMANDS:
             if only and name != only:
-                return None  # the other handler answers for this command
+                return None
             return _options(name, argv[1:], base)
     return None
 
@@ -118,7 +109,7 @@ def parse(command, base: str | None, only: str | None = None) -> GrepCall | None
 def chdir(base: str | None, args: list[str]) -> str | None:
     target = args[0] if args else "~"
     if target == "-" or "$" in target or "`" in target:
-        return None  # somewhere the hook cannot know
+        return None
     target = native(target)
     if os.path.isabs(target):
         return os.path.normpath(target)
@@ -133,10 +124,10 @@ def pipeline_heads(tokens: list[str]) -> list[list[str]]:
             skip = False
             continue
         if tok.isdigit() and tokens[k + 1][:1] in ("<", ">"):
-            continue  # the file descriptor of 2>/dev/null
+            continue
         if tok and set(tok) <= set("();<>|&"):
             if "<" in tok or ">" in tok:
-                skip = True  # a redirection: its target is not an argument
+                skip = True
                 continue
             if stage == 0 and current:
                 heads.append(current)

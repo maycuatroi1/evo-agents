@@ -117,7 +117,7 @@ def _locked(path: Path):
         file_lock.lock(fd)
         yield
     finally:
-        os.close(fd)  # closing releases the lock
+        os.close(fd)
 
 
 def read_index(home: Path | None = None) -> dict:

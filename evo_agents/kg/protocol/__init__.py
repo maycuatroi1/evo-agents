@@ -1,15 +1,4 @@
-"""The ``kg/1`` connector protocol.
-
-A connector writes one JSON object per line on stdout (stderr is for logs only), or, in process,
-yields the same objects from a generator. Every run starts with ``hello`` and ends with ``closed``.
-
-Fields beyond the envelope other protocols already have: a revision and content hash on every item,
-explicit tombstones, a ``complete`` flag on scoped listings, and deterministic IDs of the form
-``<source_id>:<kind>:<native_key>``.
-
-An item's label may name an ``audience``: principals ``chat:<id>`` and ``grant:<project>:<level>``, sorted, without
-repeats; only a reader who is every one of them sees the item. A label is not content, so no hash covers it.
-"""
+"""The ``kg/1`` connector protocol: one JSON object per line on stdout, from ``hello`` to ``closed``."""
 
 from __future__ import annotations
 
@@ -28,8 +17,6 @@ TIME_PATTERN = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})
 HASH_PATTERN = r"^sha256:[0-9a-f]{64}$"
 CAPABILITIES = ("list_complete", "tombstones", "rev_exact", "history", "conditional_write")
 
-# audience: principals, sorted, no repeats; a reader must be every one of them. Another form only warns here: the
-# build reads it as the highest audience, which no reader reaches (evo_agents.schema.policy.audience_of).
 _LABEL = {
     "type": "object",
     "additionalProperties": False,
@@ -222,7 +209,7 @@ class StreamChecker:
     issues: list[Issue] = field(default_factory=list)
     hello: dict | None = None
     closed: dict | None = None
-    seen: dict[str, str] = field(default_factory=dict)  # id -> "item" | "tombstone"
+    seen: dict[str, str] = field(default_factory=dict)
     error_ids: set[str] = field(default_factory=set)
     listings: list[dict] = field(default_factory=list)
     position: int = 0

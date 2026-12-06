@@ -1,30 +1,5 @@
-"""``evo-agents kg claude-entities``: the model command of the entities step (``evo_agents.kg.entities.core``) that asks
-Claude Code, run headless with the subscription login of this machine, never an API key.
-
-A mapping names it as its ``command`` (``["evo-agents", "kg", "claude-entities"]``) with the model, such as
-``claude-haiku-5-5``, and a policy sink of kind ``llm-backend``: Claude Code sends the text to Anthropic, so the step
-sends an item only when that sink clears the item's label (``entities.check`` refuses the mapping without a sink).
-
-The command reads one request on stdin, ``{"text", "node_kinds", "relations", "model"}`` and the mapping's ``style``
-when it is not ``closed`` (``entities.prompt``), or a ``task`` of ``entity_merge`` (merge, summary) whose ``text`` is the
-whole prompt, answered with ``{"decisions"}`` or ``{"summary"}`` and the usage; it runs ``claude -p`` with that
-model, no tool, no MCP server and no session kept, and writes one answer on stdout: ``{"nodes", "edges", "usage"}``,
-where ``usage`` holds the tokens in (cache reads and writes included) and out and the cost Claude Code reports
-(``total_cost_usd``; without it the step prices the tokens with the mapping's ``price``). ANTHROPIC_API_KEY and
-ANTHROPIC_AUTH_TOKEN are taken out of Claude Code's environment, so the call runs on the login: the member's
-``claude login`` on a machine, the lease of the pool's account (CLAUDE_CODE_OAUTH_TOKEN) in a run of the project's
-default agent. Claude Code keeps that variable out of the shell of its tools, so in a run (EVO_RUN_ID) whose
-environment lacks it, the call takes it from the run's socket (``run_login``). No value of the environment is ever
-printed.
-
-When Claude Code says the login is missing or refused, or that a usage or rate limit was reached, the command exits
-STOP_EXIT with ``{"stop": "login" | "rate_limit", "error"}``: the step stops at that item and leaves the rest to a later
-build, which goes on from the memo. Any other failure exits 1.
-
-A machine without ``claude`` (the hub's build container) runs no call: the step defers the items its memo lacks
-(``entities.run`` with an outbox), and a run of the project's default agent answers them with ``answer`` through
-``evo-agents hub kg entities`` (``evo_agents.hub.cli.kg.entities``).
-"""
+"""``evo-agents kg claude-entities``: the model command of the entities step, which runs Claude Code headless on this
+machine's login, never an API key."""
 
 from __future__ import annotations
 
@@ -38,12 +13,12 @@ from collections.abc import Callable, Mapping, Sequence
 
 COMMAND = ("evo-agents", "kg", "claude-entities")
 MODULE = "evo_agents.kg.claude_code"
-BINARY_ENV = "EVO_KG_CLAUDE"  # the claude executable, when it is not ``claude`` on PATH
+BINARY_ENV = "EVO_KG_CLAUDE"
 KEY_VARIABLES = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")  # never reach Claude Code: the login decides
-LOGIN_VARIABLE = "CLAUDE_CODE_OAUTH_TOKEN"  # the lease of the pool's account in a run
-RUN_VARIABLE = "EVO_RUN_ID"  # set by the worker in a run's environment
+LOGIN_VARIABLE = "CLAUDE_CODE_OAUTH_TOKEN"
+RUN_VARIABLE = "EVO_RUN_ID"
 STOP_EXIT = 75  # EX_TEMPFAIL: the step stops at this item, a later build goes on
-TIMEOUT = 280  # seconds; the step gives a command 300
+TIMEOUT_SECONDS = 280
 ERROR_CHARS = 200
 SYSTEM_PROMPT = "You extract entities and relations from a text and answer with one JSON object, nothing else."
 LOGIN = re.compile(
@@ -94,7 +69,7 @@ def _masked(text: str) -> str:
 
 
 LeaseEnv = Callable[[int, Mapping[str, str]], "Mapping[str, str] | None"]
-_lease_env: LeaseEnv | None = None  # how run_login asks a run's socket; the command line sets it (use_lease_env)
+_lease_env: LeaseEnv | None = None
 
 
 def use_lease_env(lookup: LeaseEnv | None) -> None:
@@ -199,7 +174,7 @@ def answer(
             input=text if task else prompt(text, kinds, relations, request.get("style") or "closed"),
             capture_output=True,
             text=True,
-            timeout=TIMEOUT,
+            timeout=TIMEOUT_SECONDS,
             check=False,
             env=_environment(env),
         )

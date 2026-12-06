@@ -1,19 +1,4 @@
-"""KG strategies: how a graph is configured for a kind of data, as one declarative file (docs/kg-strategies.md).
-
-A strategy file is YAML with these keys (``version`` 1 and ``name`` are required, the rest optional):
-
-- ``description`` and ``suits``: what it is for, and the classes of the data profile it fits (``kg.profile.CLASSES``).
-- ``requires``: ``connectors`` (a source of the project must read with one of them) and ``extras`` (installed extras).
-- ``knowledge``: parts of knowledge.yaml it adds, ``identifiers`` (kind, pattern, description) and ``ontology``
-  (``node_kinds`` and ``relations`` of an ontology extension). It never adds, removes or relabels a source.
-- ``settings``: keys of the project's KG settings (``kg.settings``), such as ``passage_chars`` or ``semantic_weight``.
-- ``steps``: optional build steps it turns on (``STEPS``).
-
-The built-in strategies are the files of ``evo_agents/kg/strategies``; a project's own are the files of
-``<harness>/strategies``, which win over a built-in of the same name. ``plan`` says what applying one changes without
-changing anything; ``apply`` checks the file first, then writes the settings and the knowledge parts that are missing,
-and names the keys that need a new build. Standard library and PyYAML only.
-"""
+"""KG strategies: how a graph is configured for a kind of data, as one declarative file (docs/kg-strategies.md)."""
 
 from __future__ import annotations
 
@@ -29,9 +14,9 @@ from evo_agents.kg.profile import CLASSES
 from evo_agents.schema.ontology import validate_ontology
 
 BUILTIN_DIR = Path(__file__).with_name("strategies")
-CUSTOM_DIR = "strategies"  # under the harness root
+CUSTOM_DIR = "strategies"
 NAME = re.compile(kg_settings.STRATEGY_PATTERN)
-STEPS = ("entities", "entity_map")  # build steps a strategy may turn on: ``kg.entities``, ``kg.entities.map``
+STEPS = ("entities", "entity_map")
 KEYS = {"version", "name", "description", "suits", "requires", "knowledge", "settings", "steps"}
 REQUIRES = {"connectors", "extras"}
 KNOWLEDGE = {"identifiers", "ontology"}
@@ -54,7 +39,7 @@ class Strategy:
     ontology: dict = field(default_factory=dict)
     settings: dict = field(default_factory=dict)
     steps: tuple[str, ...] = ()
-    origin: str = "built-in"  # "built-in" or the path of the file
+    origin: str = "built-in"
 
     def to_json(self) -> dict:
         return {
@@ -264,11 +249,11 @@ def with_ontology(name: str | None, ontology: dict | None) -> dict | None:
 @dataclass
 class Plan:
     strategy: Strategy
-    settings: dict  # the KG settings keys it sets (strategy included)
-    changed: dict  # what each of them changes: key -> [before, after]
+    settings: dict
+    changed: dict
     needs_rebuild: list[str]
-    identifiers: list[dict]  # identifiers it adds to knowledge.yaml
-    ontology: dict  # the additions to the ontology file
+    identifiers: list[dict]
+    ontology: dict
     ontology_file: Path | None
     knowledge_file: Path | None
     problems: list[str]
@@ -298,7 +283,7 @@ def plan(strategy: Strategy, project) -> Plan:
     if strategy.ontology:
         try:
             current = project.ontology or {}
-        except Exception as exc:  # a project whose own ontology is broken: say so, change nothing
+        except Exception as exc:
             problems.append(str(exc))
             current = {}
         merged = _merged_ontology(current, strategy.ontology)
@@ -345,7 +330,7 @@ def apply(strategy: Strategy, project, *, reason: str | None = None) -> Plan:
         reason=reason or f"strategy {strategy.name}",
     )
     reread = yaml.safe_load(project.knowledge_path.read_text(encoding="utf-8")) or {}
-    if (reread.get("sources") or []) != sources_before:  # the invariant: a strategy never changes a source
+    if (reread.get("sources") or []) != sources_before:
         raise StrategyError(
             "applying the strategy changed the sources of knowledge.yaml: restore the .before-strategy file"
         )

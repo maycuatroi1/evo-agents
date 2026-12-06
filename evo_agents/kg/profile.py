@@ -1,18 +1,5 @@
-"""The data profile of a build: what the corpus behind a graph is made of, computed without a model.
-
-Every build writes one into its coverage (``coverage["profile"]``), on a machine and on the hub alike: item, line and
-character counts; nodes by kind; per code language, the files and the share of them with call and inheritance edges;
-the share of code, prose, conversation, structured records and binary files; the spread of content lengths and the
-passage count; the share of Vietnamese and English text; the shapes that repeat as identifiers (candidates for the
-``identifiers`` of knowledge.yaml); how many strings look like an email, a phone number, a national id or a medical
-code; the share of mentions that resolved; noise; the depth of commit history; and each source's label.
-
-It holds counts and shapes, never a value (a shape is ``A{3}-9{4}``, not ``INV-2024``), so it reaches any reader of
-the graph, and a Curator prompt, whatever the label of the items it describes. It sits in the coverage, which the
-graph's content hash leaves out, so a profile changes neither a hash nor what any kg_* tool answers.
-
-An item's own figures (``item_stats``) are memoized by the item's hash; ``build_profile`` adds them up.
-"""
+"""The data profile of a build: counts and shapes of the corpus behind a graph, never a value, computed without a
+model."""
 
 from __future__ import annotations
 
@@ -24,11 +11,11 @@ from pathlib import PurePosixPath
 from evo_agents.kg.memo import Stage
 
 PROFILE_VERSION = "1"
-PROFILE = Stage("profile", PROFILE_VERSION)  # the figures of an item for the data profile
-SCAN_CHARS = 200_000  # an item's text is read for its shapes and signals up to here
+PROFILE = Stage("profile", PROFILE_VERSION)
+SCAN_CHARS = 200_000
 TOP_SHAPES = 20
-MIN_SHAPE_COUNT = 5  # a shape is a candidate identifier from this many occurrences in two items at least
-SHORT = 20  # an item with fewer non-space characters than this is noise
+MIN_SHAPE_COUNT = 5
+SHORT = 20
 
 CODE_KINDS = {"code", "markup"}
 PROSE_KINDS = {"markdown", "text", "docx", "doc", "html", "wiki", "page", "pdf", "pptx", "xlsx"}
@@ -265,7 +252,7 @@ def _label_of(policy, source_id: str) -> dict:
     try:
         label = policy.source_label(source_id, None)
         return {"level": policy.level_name(label.level), "location": policy.location_name(label.location)}
-    except Exception:  # a policy that cannot name its label leaves it out of the profile
+    except Exception:
         return {}
 
 

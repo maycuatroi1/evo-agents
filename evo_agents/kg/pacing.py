@@ -1,14 +1,5 @@
-"""Pacing of a long CPU-bound build run in a thread of a process whose event loop serves requests: the api making a
-graph's snapshot (``evo_agents.kg.snapshot.core.Snapshot.from_stored``) beside the requests of agents and workers.
-
-A thread that never blocks keeps the GIL until the interpreter forces a switch, once per ``sys.getswitchinterval()``
-(5 ms). The event loop gives the GIL up at every wait on its sockets and then waits up to that interval to get it
-back, so each step of a request costs 5 ms, and 200 ms on the busy host of the hub, where a thread takes long to
-wake: there, the minute or two a large graph's snapshot took to make held every pooled connection in a transaction long
-enough that the workers' heartbeats and claims timed out waiting for one. ``paced`` gives the GIL up of its own will
-for ``PAUSE_SECONDS`` every ``YIELD_SECONDS`` of the loop it wraps, so the event loop runs whole turns while the build
-goes on, which takes a third longer. It paces only inside ``pacing()``, which the api's loads enter: a build with no
-event loop beside it (``kg build``, the bench) runs at full speed."""
+"""Paces a long CPU-bound build in a thread beside an event loop, giving up the GIL on its own so the loop keeps
+serving."""
 
 from __future__ import annotations
 
@@ -28,22 +19,16 @@ from typing import Any, TypeVar
 
 T = TypeVar("T")
 
-YIELD_SECONDS = 0.002  # the longest stretch ``paced`` runs before it gives the GIL up
-# how long it sleeps then: ``time.sleep(0)`` takes the GIL back before a waiting thread wakes, and on a busy host the
-# loop's thread takes a while to wake; a third of the build's time spent asleep kept the hub's loop turning every 10 ms
+YIELD_SECONDS = 0.002
+# ``time.sleep(0)`` takes the GIL back before a waiting thread wakes, so the pause must be a real sleep.
 PAUSE_SECONDS = 0.001
-# how long it sleeps instead while ``busy`` says requests are in the middle of their transactions: each of their
-# steps is a turn of the loop that waits for the GIL, and a pause of 1 ms left a heartbeat of ten queries 2 s on the
-# hub's busy host; the build then runs at a fifth of its speed, which only lasts as long as the requests do
 BUSY_PAUSE_SECONDS = 0.008
-RUN = 8192  # items ``paced_sorted`` sorts in one go
+RUN = 8192
 
-_on: ContextVar[bool] = ContextVar(
-    "evo_kg_paced", default=False
-)  # within ``pacing()``; a thread of ``asyncio.to_thread`` gets it
+_on: ContextVar[bool] = ContextVar("evo_kg_paced", default=False)
 _between: ContextVar[Callable[[], None] | None] = ContextVar("evo_kg_paced_between", default=None)
 _busy: ContextVar[Callable[[], bool] | None] = ContextVar("evo_kg_paced_busy", default=None)
-_foreground = 0  # reads ``serving`` runs now: CPU work a request waits on, in a thread of the same process
+_foreground = 0
 _serving_lock = threading.Lock()
 
 
@@ -59,7 +44,7 @@ def serving():
             _foreground -= 1
 
 
-SWITCH_SECONDS = 0.001  # the api's switch interval (``serve_switching``)
+SWITCH_SECONDS = 0.001
 
 
 def serve_switching() -> None:
@@ -117,15 +102,15 @@ def paced_sorted(items: Iterable[T], key: Callable[[T], Any] | None = None) -> l
     return list(paced(heapq.merge(*runs, key=key)))
 
 
-CHUNK = 1024  # items ``let_go`` frees at once: a few milliseconds of the GIL
-OPEN = 64  # items of a container ``let_go`` opens, not frees at once: such a container's items may be large ones
-HAND_OVER = 0.01  # seconds the thread waits before it takes apart what it was given: ``let_go`` returns meanwhile
+CHUNK = 1024
+OPEN = 64
+HAND_OVER_SECONDS = 0.01
 ALONE = 2  # ``sys.getrefcount`` of an object only a local variable holds: it and the argument of the call
 
 log = logging.getLogger(__name__)
 
-_aside: queue.SimpleQueue | None = None  # what ``let_go`` was given, for the thread ``free_aside`` started
-_pending = 0  # what ``let_go`` gave the thread that it has not taken apart yet
+_aside: queue.SimpleQueue | None = None
+_pending = 0
 _counting = threading.Lock()
 
 
@@ -146,7 +131,7 @@ def let_go(dying: Any) -> None:
     if _aside is not None:
         held = vars(dying)
         parts = list(held.values())
-        held.clear()  # the thread is the only holder of what nothing else holds, once this returns
+        held.clear()
         _count(1)
         _aside.put(parts)
 
@@ -165,7 +150,7 @@ def _freeing(given: queue.SimpleQueue, busy: Callable[[], bool] | None = None) -
     with pacing(busy=busy):
         while True:
             parts = given.get()
-            time.sleep(HAND_OVER)
+            time.sleep(HAND_OVER_SECONDS)
             try:
                 _take_apart(parts)
             except Exception:  # the thread goes on: ended, every snapshot dropped after it would stay in memory
@@ -184,7 +169,7 @@ def give_back() -> None:
         log.info("kg memory given back", extra={"trim_ms": round((time.perf_counter() - start) * 1000, 1)})
 
 
-_trim: list = []  # glibc's ``malloc_trim``, or None, once looked up
+_trim: list = []
 
 
 def _malloc_trim():
@@ -197,16 +182,16 @@ def _malloc_trim():
 
 
 def _take_apart(objs: list) -> None:
-    stack: list[tuple[list, bool]] = [(objs, True)]  # (references, whether an instance among them is opened)
+    stack: list[tuple[list, bool]] = [(objs, True)]
     del objs
-    opened: set[int] = set()  # what was opened: an object in a cycle is opened once
+    opened: set[int] = set()
     x = None
     while stack:
-        held: dict[int, Any] = {}  # what another part held too, once each
+        held: dict[int, Any] = {}
         for _ in paced(iter(lambda: bool(stack), False)):
             parts, deep = stack.pop()
             while parts:
-                x = parts.pop()  # the one before freed, but what it held when opened
+                x = parts.pop()
                 if id(x) in opened:
                     continue
                 if sys.getrefcount(x) > ALONE:
@@ -221,7 +206,7 @@ def _take_apart(objs: list) -> None:
                     opened.add(id(x))
                     stack.append((list(vars(x).values()), True))
                 x = None
-        alone = [h for h in held.values() if sys.getrefcount(h) <= ALONE + 1]  # ``held`` holds it too
+        alone = [h for h in held.values() if sys.getrefcount(h) <= ALONE + 1]
         del held
         if alone:
             stack.append((alone, True))
