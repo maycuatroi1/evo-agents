@@ -659,8 +659,8 @@ def test_a_holdout_question_with_one_live_and_one_gone_file_is_scored_on_the_liv
     assert row["n"] == 1 and row["hit@5"] == 1.0, "the live file ranks within 5 and the gone one costs no recall"
 
 
-def test_the_review_queue_is_counted_on_the_snapshot_of_the_hubs_tables(world, tmp_path):  # noqa: F811
-    from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+def test_the_review_queue_is_counted_on_the_file_of_the_hubs_tables(world, tmp_path):  # noqa: F811
+    from evo_agents.hub.kg.serve import files as kg_graph_files
     from evo_agents.hub.kg.store import rows as kg_graph_rows
     from evo_agents.kg import review
     from evo_agents.kg.graph.rows import graph_rows
@@ -677,7 +677,7 @@ def test_the_review_queue_is_counted_on_the_snapshot_of_the_hubs_tables(world, t
     async def keep():
         async with world.app.state.engine.begin() as conn:
             await kg_graph_rows.GraphStore(conn, project_id(world.db)).write(second, rows)
-        return await kg_snapshots.load(world.app.state.engine, project_id(world.db))
+        return await kg_graph_files.load(world.app.state.engine, project_id(world.db), tmp_path)
 
     loaded = world.client.portal.call(keep)
     view = loaded.view(frozenset())
@@ -691,18 +691,18 @@ def test_the_review_queue_is_counted_on_the_snapshot_of_the_hubs_tables(world, t
     assert body["review"]["build_id"] == second and set(body["review"]["open"]) == set(RULES), body["review"]
 
 
-def test_a_measure_loads_the_snapshot_of_the_graph_once_and_gives_its_memory_back(world, tmp_path, monkeypatch):  # noqa: F811
-    from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+def test_a_measure_opens_the_file_of_the_graph_once_and_gives_its_memory_back(world, tmp_path, monkeypatch):  # noqa: F811
+    from evo_agents.hub.kg.serve import files as kg_graph_files
 
     graph_of(world)
     loads, given = [], []
-    load = kg_snapshots.load
+    load = kg_graph_files.load
 
-    async def counted(engine, project_id):
+    async def counted(engine, project_id, data_dir):
         loads.append(project_id)
-        return await load(engine, project_id)
+        return await load(engine, project_id, data_dir)
 
-    monkeypatch.setattr(kg_snapshots, "load", counted)
+    monkeypatch.setattr(kg_graph_files, "load", counted)
     monkeypatch.setattr(health_service, "give_back", lambda: given.append(len(loads)))
     assert measured(world, tmp_path=tmp_path) == {"measured": 1}
     assert loads == [project_id(world.db)] and given == [1]
@@ -710,19 +710,19 @@ def test_a_measure_loads_the_snapshot_of_the_graph_once_and_gives_its_memory_bac
     assert body["eval"] and body["review"]
 
 
-def test_no_snapshot_is_loaded_for_an_owner_who_may_not_read_the_graph(world, tmp_path, monkeypatch):  # noqa: F811
-    from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+def test_no_file_is_opened_for_an_owner_who_may_not_read_the_graph(world, tmp_path, monkeypatch):  # noqa: F811
+    from evo_agents.hub.kg.serve import files as kg_graph_files
 
     graph_of(world)
     loads = []
 
-    async def counted(engine, project_id):
+    async def counted(engine, project_id, data_dir):
         loads.append(project_id)
 
     async def no_grant(conn, owner_id, login, project):
         return None
 
-    monkeypatch.setattr(kg_snapshots, "load", counted)
+    monkeypatch.setattr(kg_graph_files, "load", counted)
     monkeypatch.setattr(health_service, "owner_access", no_grant)
     assert measured(world, tmp_path=tmp_path) == {"measured": 1}
     assert loads == []

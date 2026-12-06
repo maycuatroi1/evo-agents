@@ -19,18 +19,20 @@ class KgPack(ServerCommand):
         DSN,
         DATA_DIR,
         Arg("--again", action="store_true", help="write the file even when one of this format is there"),
+        Arg("--branch", help="write the file of this draft branch of the graph: main with its operations applied"),
     )
     output = returns_object("project_id", "content_hash", "path", "bytes", "written", "seconds", "pruned")
 
     def run(self, ctx: Context) -> Result:
         settings = config(ctx.args)
         try:
+            from evo_agents.hub.kg.store.branches import BranchError
             from evo_agents.hub.kg.store.files import UnknownProject, pack_project
         except ImportError as exc:
             raise MissingExtra(exc) from exc
         try:
-            packed = asyncio.run(pack_project(settings, ctx.args.project, again=ctx.args.again))
-        except UnknownProject as exc:
+            packed = asyncio.run(pack_project(settings, ctx.args.project, again=ctx.args.again, branch=ctx.args.branch))
+        except (UnknownProject, BranchError) as exc:
             raise Refused(str(exc)) from exc
         if packed is None:
             raise Refused(f"project {ctx.args.project} has no graph on this hub yet", EXIT_FAILED)

@@ -21,7 +21,7 @@ from evo_agents.hub.kg.build import asked as kg_asked
 from evo_agents.hub.kg.build.queue import QueueBusy, queue_build
 from evo_agents.hub.kg.eval import health as kg_health_eval
 from evo_agents.hub.kg.runs import optimize as model
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve import files as kg_graph_files
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, HubSession, reading
 from evo_agents.hub.kg.store import semantic as kg_semantic
 from evo_agents.hub.runs import core as runs
@@ -131,7 +131,7 @@ async def measure_graph(engine: AsyncEngine, row, blobs, data_dir: Path | None, 
         found_set = await latest_set(conn, row.project_id)
         audience = await agent_audience(conn, row.owner_id, None, None)
     try:
-        loaded = await kg_snapshots.load(engine, row.project_id)
+        loaded = await kg_graph_files.load(engine, row.project_id, data_dir)
         found = await asyncio.to_thread(
             _measure_graph,
             row.project,

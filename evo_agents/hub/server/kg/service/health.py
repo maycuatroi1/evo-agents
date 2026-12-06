@@ -16,7 +16,7 @@ from evo_agents.hub.credentials.core import github_repo
 from evo_agents.hub.heap import give_back
 from evo_agents.hub.kg.eval import coverage as kg_coverage
 from evo_agents.hub.kg.eval import health as kg_health_eval
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve import files as kg_graph_files
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, HubSession, reading
 from evo_agents.hub.kg.serve.snapshots import Held
 from evo_agents.hub.kg.store import labels as kg_labels
@@ -233,14 +233,14 @@ async def owner_reads(conn: AsyncConnection, row, graphs, agent: bool = False) -
     return access, sink, None
 
 
-async def load_snapshot(engine: AsyncEngine, row, graphs) -> tuple[Held | None, dict | None]:
+async def load_snapshot(engine: AsyncEngine, row, graphs, data_dir=None) -> tuple[Held | None, dict | None]:
     if not graphs:
         return None, None
     async with engine.connect() as conn:
         if (await owner_reads(conn, row, graphs, agent=True))[2] is not None:
             return None, None
     try:
-        return await kg_snapshots.load(engine, row.project_id), None
+        return await kg_graph_files.load(engine, row.project_id, data_dir), None
     except Exception as exc:
         log.exception("loading the snapshot of a graph failed", extra={"project": row.project})
         return None, {"why": f"loading the graph failed: {type(exc).__name__}"}
@@ -347,7 +347,7 @@ async def measure_project(engine: AsyncEngine, row, *, github_app, blobs, data_d
         if latest
         else None
     )
-    loaded, failed = await load_snapshot(engine, row, graphs)
+    loaded, failed = await load_snapshot(engine, row, graphs, data_dir)
     body = {
         "build": build,
         "sources": sources,

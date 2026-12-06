@@ -46,6 +46,8 @@ DEFAULT_KG_KEEP_ARTIFACTS = 3
 MAX_KG_KEEP_ARTIFACTS = 1000
 DEFAULT_KG_UPLOAD_MAX_BYTES = 20 * 1024**3
 MAX_KG_UPLOAD_MAX_BYTES = 600 * 1024**3
+KG_FILES = "kg-files"
+KG_FILES_ENV = "EVO_HUB_KG_FILES_DIR"
 DEFAULT_RUN_LOG_DAYS = 30
 MAX_RUN_LOG_DAYS = 3650
 DEFAULT_AUDIT_DAYS = 365
@@ -218,7 +220,7 @@ class HubConfig:
 
     @property
     def kg_files(self) -> Path:
-        return self.kg_files_dir or self.data_dir / "kg-files"
+        return self.kg_files_dir or self.data_dir / KG_FILES
 
     def is_admin(self, login: str | None) -> bool:
         return login is not None and login.lower() in self.admins
@@ -296,6 +298,10 @@ def _kg_upload_max_bytes(env: Mapping[str, str]) -> int:
 def _path(env: Mapping[str, str], name: str) -> Path | None:
     value = _text(env, name)
     return Path(value).expanduser() if value else None
+
+
+def kg_files_of(data_dir: Path, env: Mapping[str, str] | None = None) -> Path:
+    return _path(os.environ if env is None else env, KG_FILES_ENV) or Path(data_dir) / KG_FILES
 
 
 def _kg_keep_artifacts(env: Mapping[str, str]) -> int:
@@ -791,7 +797,7 @@ def load_config(
         kg_keep_artifacts=_kg_keep_artifacts(env),
         kg_upload_max_bytes=_kg_upload_max_bytes(env),
         kg_warm_bytes=_number(env, "EVO_HUB_KG_WARM_BYTES", None, minimum=1),
-        kg_files_dir=_path(env, "EVO_HUB_KG_FILES_DIR"),
+        kg_files_dir=_path(env, KG_FILES_ENV),
         run_log_days=_run_log_days(env),
         audit_days=_audit_days(env),
         transcript_days=_transcript_days(env),

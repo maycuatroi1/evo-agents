@@ -5005,19 +5005,28 @@ temporary file renamed into place, unless a file of that name and of the install
 keys, the four text tables, the walk, the vectors, the asked rows, clusters, review items and counts; not the
 provenance, the summary or the head's build id, which change without the content hash. Once the head's file is older
 than `PRUNE_GRACE_SECONDS` (15 minutes), the job deletes the project's other files older than that too. The compose
-file mounts the volume `kg-files` at `/kg-files` on the api and worker-kg. A missing file, or one of another
+file mounts the volume `kg-files` at `/kg-files` on the api, the worker and worker-kg. A missing file, or one of another
 `FORMAT_VERSION`, is written again from Postgres on the hub's host:
 
 ```sh
 evo-agents hub kg pack --project demo          # the head's file, unless it is there; --again writes it anyway
+evo-agents hub kg pack --project demo --branch kiwi-draft   # a draft branch's file: main with its operations applied
 ```
+
+A draft branch's file sits in `<project id>/branches/`, named by the branch's content hash (main's hash and its
+operations), and is read as main's file is.
 
 `evo_agents.kg.buildfile.view.BuildFile` maps a file, and its `view(reader, ceiling, tuning)` reads it as one reader with
 the surface of a snapshot view that kg_search, the walk and the hub's runs read: the four text tables, the vectors (f16,
 scored in chunks without a copy of the matrix; the query's vector is computed in the api), the walk, the asked rows and
 the clusters. kg_search on a file gives the ids, in the same order, that the snapshot of the same rows gives;
 `tests/kg/test_build_file_golden.py` compares it with answers recorded from the snapshot (`EVO_KG_RECORD_GOLDEN=1`
-records them again). The provenance is not in the file, so a caller that reads units passes them to `BuildFile`.
+records them again). The graph tools (kg_context, kg_impact, kg_path, kg_node, kg_more), the pages entity-graph and
+graphs, grep-links and reads on a draft branch are compared the same way, for the same readers, in `graph_tools`,
+`readers` and `branch_reads` beside it. The provenance is not in the file: `GraphFiles.opened` reads the head's units
+from Postgres once, and the wheres and derivations of one element by its id from `kg_provenance` when a tool asks
+(`StoredProvenance`, from a thread off the event loop). The worker's night measures (health, optimize, the kg_init and
+entity map passes) read the head through its file, and write a missing one first.
 
 **Graph files of older builds.** Builds before 0248 uploaded the graph's SQLite file to the bucket as a blob of kind
 `kg-graph` (`artifact_sha256`, `artifact_size`, and `artifact_reused_from` when a build of unchanged content pointed at
@@ -5889,7 +5898,7 @@ environment, never in a committed file.
 | `EVO_HUB_BLOB_CONCURRENCY` | api | uploads one process checks and copies in the blob store at once, every commit together; default `32`, at most `256` |
 | `EVO_HUB_KG_KEEP_ARTIFACTS` | api, worker | newest graph files older builds uploaded that stay in the bucket, per project; older ones are deleted every hour; default `3`, at least `1` |
 | `EVO_HUB_KG_UPLOAD_MAX_BYTES` | api | the largest archive (`.zip`, `.tar`, `.tar.gz`, `.tgz`) a writer may upload as a graph source with `evo-agents hub kg upload`, in bytes; default `21474836480` (20 GiB), at most 600 GiB |
-| `EVO_HUB_KG_FILES_DIR` | api, worker-kg | where the file of each project's graph head is (section Memories, skills and knowledge graphs); the image sets `/kg-files`, the compose volume `kg-files`; unset elsewhere, `<data dir>/kg-files` |
+| `EVO_HUB_KG_FILES_DIR` | api, worker, worker-kg | where the file of each project's graph head is (section Memories, skills and knowledge graphs); the image sets `/kg-files`, the compose volume `kg-files`; unset elsewhere, `<data dir>/kg-files` |
 | `EVO_HUB_KG_WARM_BYTES` | api | the resident memory in bytes past which the warm after a start loads no more graphs. Unset, only the share of the memory limit (`WARM_MEMORY`) counts. `deploy/hub/rollout.sh` sets it on the new api of a deploy when the host lacks the memory of two (`docs/hub-deployment.md`, section Deploying without downtime) |
 | `EVO_HUB_RUN_LOG_DAYS` | worker | days the events of a finished run are kept before the daily pruning deletes them; default `30`, from `1` to `3650` |
 | `EVO_HUB_AUDIT_DAYS` | worker | days an audit row is kept before the daily `hub.prune_audit` deletes it; default `365`, from `30` to `3650` |

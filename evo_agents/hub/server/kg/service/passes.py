@@ -18,6 +18,7 @@ from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.eval import health as kg_health_eval
 from evo_agents.hub.kg.runs import entity_map as entity_map_model
 from evo_agents.hub.kg.runs import questions as questions_model
+from evo_agents.hub.kg.serve import files as kg_graph_files
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, HubSession, reading
 from evo_agents.hub.server.kg.models.health import GRAPHS_TRIED
@@ -80,7 +81,7 @@ async def measure_starter(engine: AsyncEngine, row, blobs, data_dir: Path | None
     if why is not None:
         return {"why": why}
     try:
-        loaded = await kg_snapshots.load(engine, row.project_id)
+        loaded = await kg_graph_files.load(engine, row.project_id, data_dir)
         return await asyncio.to_thread(_starter, row.project, access, sink, graphs, found_set, audience, loaded=loaded)
     except GraphUnavailable as exc:
         return {"why": str(exc)}
@@ -123,7 +124,7 @@ async def _read_graph(engine: AsyncEngine, row, blobs, data_dir: Path | None, re
             return {"sink": sink, **read(store, ceiling)}
 
     try:
-        loaded = await kg_snapshots.load(engine, row.project_id)
+        loaded = await kg_graph_files.load(engine, row.project_id, data_dir)
         return await asyncio.to_thread(blocking, loaded)
     except GraphUnavailable as exc:
         return {"why": str(exc)}

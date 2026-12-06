@@ -19,11 +19,14 @@ from sqlalchemy import Text, cast, column, select, table  # noqa: E402
 from sqlalchemy.dialects.postgresql import JSONB  # noqa: E402
 
 from evo_agents.hub import jobs  # noqa: E402
+from evo_agents.hub.kg.store import branches as kg_branches  # noqa: E402
 from evo_agents.hub.kg.store import files as kg_files  # noqa: E402
 from evo_agents.hub.kg.store.rows import MAIN, GraphStore  # noqa: E402
 from evo_agents.hub.tables import core as tables  # noqa: E402
+from evo_agents.kg import branch_ops  # noqa: E402
 from evo_agents.kg.buildfile import layout  # noqa: E402
 from evo_agents.kg.buildfile.write import write  # noqa: E402
+from evo_agents.kg.snapshot.core import Snapshot  # noqa: E402
 from tests.hub.live import add_project  # noqa: E402
 from tests.hub.test_kg import PROJECT, Machine, doc, hub, push, query, run_jobs  # noqa: E402, F401 (hub: a fixture)
 from tests.hub.test_kg_postgres_build import build, make_engine, project_id, read_back  # noqa: E402
@@ -121,3 +124,87 @@ def test_a_build_and_a_merge_leave_the_file_of_main_s_new_head(hub, tmp_path, ca
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     merged = head_hash(hub.db, project)
     assert merged != built and files.holds(project, merged)
+
+
+def opened_reads(db, files: kg_files.GraphFiles, project: int, read, branch: str | None = None):
+    async def run():
+        engine = make_engine(db)
+        try:
+            found = await files.opened(engine, project, branch)
+            return None if found is None else await asyncio.to_thread(read, found.view(frozenset({"chat:41"})))
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(run())
+
+
+def provenance_reads(view, rows) -> dict:
+    elems = sorted({w[0] for w in rows.wheres} | {d[0] for d in rows.derivations})
+    return {
+        "where": {e: view.where(e) for e in elems},
+        "derivations": {e: view.derivations(e) for e in elems},
+        "units": {u[0]: view.unit(u[0]) for u in rows.units},
+        "spans": view.unit_spans({u[1] for u in rows.units}),
+        "build": view.build,
+    }
+
+
+def test_a_file_opened_on_the_hub_reads_its_provenance_and_units_from_postgres(hub_db, tmp_path):
+    project = add_project(hub_db, "provenance")
+    rows = graph(files=12, per_file=2, calls=20)
+    fid = rows.wheres[0][0]
+    rows = dataclasses.replace(
+        rows,
+        wheres=(*rows.wheres, (fid, "u:3", "lines 2-4")),
+        derivations=((fid, '["u:1", "u:2"]', '["x"]'), (fid, '["u:4"]', "[]")),
+        units=(*rows.units[:-1], (*rows.units[-1][:6], "lines 1-9", '["chat:41"]', 0, 0)),
+    )
+    keep(hub_db, project, rows)
+    files = kg_files.GraphFiles(tmp_path / "kg-files")
+    assert opened_reads(hub_db, files, project, lambda view: view) is None, "no file opens before it is packed"
+    pack(hub_db, files, project)
+    stored = read_back(hub_db, project)
+    expected = provenance_reads(Snapshot.from_stored(stored).view(frozenset({"chat:41"})), stored)
+    assert opened_reads(hub_db, files, project, lambda view: provenance_reads(view, stored)) == expected
+    assert expected["where"][fid] and expected["derivations"][fid] and expected["spans"]
+
+
+def test_a_draft_branch_s_file_is_main_with_its_operations_applied(hub_db, tmp_path):
+    project = add_project(hub_db, "drafts")
+    keep(hub_db, project, graph(files=10, per_file=2, calls=20))
+    stored = read_back(hub_db, project)
+    doc = next(r[0] for r in stored.nodes if r[1] == "File")
+    ops = [
+        {"op": "node.put", "id": "concept:mango", "kind": "Concept", "name": "Mango pipeline"},
+        {"op": "edge.put", "src": doc, "rel": "mentions", "dst": "concept:mango"},
+    ]
+
+    async def drafted():
+        engine = make_engine(hub_db)
+        try:
+            async with engine.begin() as conn:
+                branch = kg_branches.BranchStore(conn, project)
+                await branch.create("mango", None)
+                await branch.apply("mango", ops, None, (frozenset({"chat:41"}), (9, 9)))
+        finally:
+            await engine.dispose()
+
+    asyncio.run(drafted())
+    files = kg_files.GraphFiles(tmp_path / "kg-files")
+
+    async def packed():
+        engine = make_engine(hub_db)
+        try:
+            return await files.pack_branch(engine, project, "mango")
+        finally:
+            await engine.dispose()
+
+    first = asyncio.run(packed())
+    applied = branch_ops.apply(stored, [branch_ops.normalize(op) for op in ops])
+    assert first.written and first.content_hash == applied.content_hash != stored.content_hash
+    assert Path(first.path).read_bytes() == write(applied, tmp_path / "direct").read_bytes()
+    assert not asyncio.run(packed()).written
+    found = opened_reads(hub_db, files, project, lambda view: view.node("concept:mango"), branch="mango")
+    assert found["name"] == "Mango pipeline"
+    pack(hub_db, files, project)
+    assert opened_reads(hub_db, files, project, lambda view: view.node("concept:mango") or "absent") == "absent"

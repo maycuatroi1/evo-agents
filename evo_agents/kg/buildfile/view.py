@@ -7,23 +7,33 @@ import dataclasses
 import json
 import threading
 from array import array
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.buildfile import layout
+from evo_agents.kg.buildfile.edge_ids import EdgeIds
+from evo_agents.kg.buildfile.provenance import Derivations, Provenance, Wheres
 from evo_agents.kg.buildfile.text import FileText, FileVectors
-from evo_agents.kg.graph.model import Clusters, stored_guards
-from evo_agents.kg.snapshot.rows import rows_clusters
+from evo_agents.kg.graph.model import Clusters, stored_guards, within
+from evo_agents.kg.snapshot.masks import label_read
+from evo_agents.kg.snapshot.rows import UNIT_KEYS, rows_clusters
 from evo_agents.kg.snapshot.text import TextReads
 from evo_agents.kg.visibility import Visibility
+from evo_agents.schema.policy import audience_below
 
 ROWS_READ = 4096
 HELD = 64
 LINKS_HELD = 1 << 14
 CHANGES = "changes"
+PATH_KINDS = ("File", "Document")
+SYMBOL = "Symbol"
+BODY_COLUMN = 2
+PROVENANCE_HELD = 256
 _NO_LINKS = (array("I"), (), array("d"))
+_NO_PROVENANCE = Provenance()
 
 
 def _props(text: str | None) -> dict:
@@ -40,6 +50,18 @@ def _pair(ceiling) -> tuple[int, int] | None:
 
 def _guarded(guards: str | None) -> tuple | None:
     return stored_guards(guards) if guards else None
+
+
+def _after(prefix: str) -> str:
+    return prefix[:-1] + chr(ord(prefix[-1]) + 1)
+
+
+def _owner(n: dict) -> str | None:
+    if n["kind"] == SYMBOL:
+        return n["props"].get("file")
+    if n["kind"] == "Section":
+        return n["props"].get("item")
+    return n["id"]
 
 
 def node_of(row: tuple, keys: tuple) -> dict:
@@ -99,6 +121,7 @@ class BuildFile:
         summary: Mapping | None = None,
         content_hash: str | None = None,
         units: Mapping[str, tuple] | None = None,
+        provenance: Provenance | None = None,
     ):
         import numpy as np
 
@@ -107,6 +130,7 @@ class BuildFile:
         self.summary = MappingProxyType(dict(summary or {}))
         self.content_hash = content_hash or found.content_hash
         self.units = MappingProxyType(dict(units or {}))
+        self.provenance = provenance or _NO_PROVENANCE
         head = self._extra(layout.HEAD) or {}
         level, location = head.get("top_label") or (0, 0)
         self.top_label = (int(level), int(location))
@@ -120,6 +144,10 @@ class BuildFile:
         self.node_kind = self._array(np, "nodes.kind")
         self.edge_rel = self._array(np, "edges.rel")
         self._sees, self._within, self._sights, self.links = _Held(), _Held(), _Held(), _Held(LINKS_HELD)
+        self.counts = self._extra(layout.COUNTS) or {}
+        self._made = threading.Lock()
+        self._edge_ids: EdgeIds | None = None
+        self._symbols: dict[str, list[int]] | None = None
 
     @classmethod
     def open(cls, path: Path | str, **kw) -> BuildFile:
@@ -194,6 +222,45 @@ class BuildFile:
             for row in self.core.edge_rows(numbers[at : at + ROWS_READ]):
                 yield edge_of(row, self.keys)
 
+    def visible_rows(self, numbers: Iterable[int], reader: frozenset[str], edges: bool = False) -> Iterator[tuple]:
+        numbers, sees = list(numbers), self.sees(reader)
+        read = self.core.edge_rows if edges else self.core.node_rows
+        for at in range(0, len(numbers), ROWS_READ):
+            yield from (row for row in read(numbers[at : at + ROWS_READ]) if sees[row[7]])
+
+    def edge_number(self, edge_id: str) -> int | None:
+        if self._edge_ids is None:
+            with self._made:
+                if self._edge_ids is None:
+                    self._edge_ids = EdgeIds(self.core)
+        for k in self._edge_ids.candidates(edge_id):
+            if self.core.edge_rows([k])[0][0] == edge_id:
+                return k
+        return None
+
+    def edge_ids(self) -> list[str]:
+        out: list[str] = []
+        for at in range(0, self.core.edge_count, ROWS_READ):
+            out += [row[0] for row in self.core.edge_rows(list(range(at, min(at + ROWS_READ, self.core.edge_count))))]
+        return out
+
+    def symbols(self) -> dict[str, list[int]]:
+        if self._symbols is None:
+            with self._made:
+                if self._symbols is None:
+                    self._symbols = self._symbols_by_file()
+        return self._symbols
+
+    def _symbols_by_file(self) -> dict[str, list[int]]:
+        found: dict[str, list[int]] = {}
+        numbers = self.kind_numbers((SYMBOL,))
+        for at in range(0, len(numbers), ROWS_READ):
+            part = numbers[at : at + ROWS_READ]
+            for n, row in zip(part, self.core.node_rows(part), strict=True):
+                if '"file"' in row[3] and isinstance(owner := _props(row[3]).get("file"), str):
+                    found.setdefault(owner, []).append(n)
+        return found
+
     def clusters(self) -> Clusters | None:
         return rows_clusters(self._extra(layout.CLUSTERS) or ())
 
@@ -206,6 +273,7 @@ class FileView(TextReads):
         self.file, self.reader, self.ceiling, self.tuning = built, reader, ceiling, tuning
         self.asked_clearance: tuple[int, int] | None = None
         self.asked_weight: float | None = None
+        self._provenance: dict[str, tuple[Wheres, Derivations]] = {}
 
     def close(self) -> None: ...
 
@@ -424,3 +492,244 @@ class FileView(TextReads):
         if not self.file.sees(self.reader)[row[7]]:
             return None
         return self.read(edge_of(row, self.file.keys))
+
+    def _listed(self, ceiling: tuple[int, int] | None):
+        return self.file.sight(self.reader, None, ceiling)
+
+    def _into(self, node_id: str, rels, statuses, ceiling, offset: int = 0, limit: int | None = None) -> list[int]:
+        n = self.file.core.node(node_id)
+        if n is None:
+            return []
+        wanted = {"rels": list(rels), "statuses": list(statuses), "sight": self._listed(ceiling)}
+        return self.file.core.edges(n, "in", **wanted, role="listed", offset=offset, limit=limit)
+
+    def edges_into(
+        self, node_id: str, rels, statuses, ceiling: tuple[int, int], *, limit: int, offset: int = 0
+    ) -> list[dict]:
+        numbers = self._into(node_id, rels, statuses, ceiling, offset, limit)
+        return [dict(self.read(e, ceiling)) for e in self.file.edge_dicts(numbers)]
+
+    def count_into(self, node_id: str, rels, statuses, ceiling: tuple[int, int]) -> int:
+        n = self.file.core.node(node_id)
+        if n is None:
+            return 0
+        sight = self._listed(ceiling)
+        return self.file.core.count_edges(n, "in", list(rels), list(statuses), sight, "listed")
+
+    def degree(self, node_id: str) -> int:
+        n = self.file.core.node(node_id)
+        return 0 if n is None else self.file.core.count_edges(n, "both", sight=self._listed(None), role="seen")
+
+    def degrees(self, ids, ceiling: tuple[int, int]) -> dict[str, int]:
+        out: dict[str, int] = {}
+        found, sight = self.file.core, self._listed(ceiling)
+        for nid in dict.fromkeys(ids):
+            n = found.node(nid)
+            if n is None:
+                continue
+            count = found.count_edges(n, "out", sight=sight) + found.count_edges(n, "in", sight=sight)
+            if count:
+                out[nid] = count
+        return out
+
+    def seen(self) -> dict:
+        counts, keys, reader = self.file.counts, self.file.keys, self.reader
+        items: dict[str, int] = defaultdict(int)
+        for source, aud, count in counts.get("items", ()):
+            if audience_below(frozenset(aud), reader):
+                items[source] += count
+        for source, auds in counts.get("mixed", ()):
+            if any(audience_below(frozenset(a), reader) for a in auds):
+                items[source] += 1
+        return {
+            "nodes": sum(c for _, key, c in counts.get("nodes", ()) if Visibility.sees(keys[key], reader)),
+            "edges": sum(c for key, c in counts.get("edges", ()) if Visibility.sees(keys[key], reader)),
+            "units": sum(c for aud, c in counts.get("units", ()) if audience_below(frozenset(aud), reader)),
+            "items": dict(items),
+            "audience": set(counts.get("audience_sources", ())),
+        }
+
+    def kind_counts(self) -> list[tuple[str, int, int, str, int]]:
+        counts: dict[tuple, int] = defaultdict(int)
+        for kind, key, count in self.file.counts.get("nodes", ()):
+            label = label_read(self.file.keys[key], self.reader, self.ceiling)
+            if label is not None:
+                counts[(kind, *label[:3])] += count
+        return [(*key, count) for key, count in counts.items()]
+
+    def shape_counts(self) -> list[tuple]:
+        counts: dict[tuple, int] = defaultdict(int)
+        for s_kind, rel, d_kind, *labels, count in self.file.counts.get("shapes", ()):
+            e_lbl, s_lbl, d_lbl = (layout.label_of(x) for x in labels)
+            if all(Visibility.sees(x, self.reader) for x in (e_lbl, s_lbl, d_lbl)):
+                counts[(s_kind, rel, d_kind, e_lbl[:3], s_lbl[:3], d_lbl[:3])] += count
+        return [(*key, count) for key, count in counts.items()]
+
+    def build_row(self) -> dict:
+        summary = self.file.summary
+        return {
+            "build_id": summary.get("build_id"),
+            "status": "ready" if summary.get("ready") else None,
+            "finished_at": summary.get("built_at"),
+            "content_hash": summary.get("content_hash"),
+            "coverage": dict(summary.get("coverage") or {}),
+            "stats": dict(summary.get("stats") or {}),
+        }
+
+    def alive_ids(self, table: str) -> set[str]:
+        if table == "units":
+            return set(self.file.units)
+        if table == "nodes":
+            return set(self.file.core.node_ids(list(range(self.file.core.node_count))))
+        return set(self.file.edge_ids())
+
+    def _prefixed(self, prefix: str) -> range:
+        found = self.file.core
+        return range(found.id_bisect(prefix), found.id_bisect(_after(prefix)))
+
+    def _sorted_edges(self, numbers: set[int]) -> list[dict]:
+        rows = self.file.visible_rows(sorted(numbers), self.reader, edges=True)
+        return sorted((edge_of(row, self.file.keys) for row in rows), key=lambda e: e["id"])
+
+    def entity_graph(self, *, prefix: str = "entity:") -> tuple[list[dict], list[dict]]:
+        held, found = self._prefixed(prefix), self.file.core
+        nodes = [node_of(row, self.file.keys) for row in self.file.visible_rows(held, self.reader)]
+        numbers = {e for n in held for e in found.edges(n, "in")}
+        return nodes, self._sorted_edges(numbers)
+
+    def entity_code(self, rels, *, prefix: str = "entity:") -> list[dict]:
+        found, rels = self.file.core, list(rels)
+        return self._sorted_edges({e for n in self._prefixed(prefix) for e in found.edges(n, "out", rels=rels)})
+
+    def path_nodes(self) -> list[dict]:
+        rows = self.file.visible_rows(self.file.kind_numbers(PATH_KINDS), self.reader)
+        return [n for n in (node_of(row, self.file.keys) for row in rows) if n["props"].get("path")]
+
+    def file_symbols(self, file_ids) -> dict[str, list[dict]]:
+        held, out = self.file.symbols(), {}
+        for file_id in dict.fromkeys(file_ids):
+            rows = self.file.visible_rows(held.get(file_id, ()), self.reader)
+            found = [n for n in (node_of(row, self.file.keys) for row in rows) if n["props"].get("file") == file_id]
+            if found:
+                out[file_id] = found
+        return out
+
+    def unit(self, unit_id: str) -> dict | None:
+        row = self.file.units.get(unit_id)
+        if row is None or not within(self.reader, row[7]):
+            return None
+        return dict(zip(UNIT_KEYS, row[:7], strict=True))
+
+    def unit_spans(self, item_ids, visible=None) -> dict[str, list[str]]:
+        wanted, out = set(item_ids), {}
+        for row in self.file.units.values():
+            if row[1] not in wanted or not row[6] or not within(self.reader, row[7]):
+                continue
+            if visible is None or visible((row[8] or 0, row[9] or 0)):
+                out.setdefault(row[1], []).append(row[6])
+        return out
+
+    def _provenance_of(self, elem_id: str) -> tuple[Wheres, Derivations]:
+        found = self._provenance.get(elem_id)
+        if found is None:
+            if len(self._provenance) >= PROVENANCE_HELD:
+                self._provenance.clear()
+            found = self._provenance[elem_id] = self.file.provenance.of(elem_id)
+        return found
+
+    def where(self, elem_id: str) -> list[dict]:
+        return [{"unit": unit, "span": span} for unit, span in self._provenance_of(elem_id)[0]]
+
+    def derivations(self, elem_id: str) -> list[dict]:
+        return [{"units": json.loads(u), "needs": json.loads(n)} for u, n in self._provenance_of(elem_id)[1]]
+
+    def body(self, node_id: str) -> str | None:
+        from evo_agents.kg.search import stored_text
+
+        text = self.file.text
+        for table, audience in ((text.public, False), (text.audience, True)):
+            for n in table.rows_of(layout.KEY, node_id):
+                held = table.table.text(BODY_COLUMN, n)
+                aud = table.table.field(layout.AUD, n) if audience else None
+                if aud is not None and (not self.reader or not within(self.reader, aud)):
+                    return None
+                return stored_text(held) if held else None
+        return None
+
+    def cluster_nodes(self) -> list[dict]:
+        found = self.file.clusters()
+        if found is None:
+            return []
+        ids = sorted(found.members)
+        nodes, out = self.nodes(ids), []
+        for nid in ids:
+            n = nodes.get(nid)
+            if n is None:
+                continue
+            top, sub = found.members[nid]
+            path = n["props"].get("path")
+            out.append(
+                {
+                    "id": nid,
+                    "kind": n["kind"],
+                    "name": n["name"],
+                    "path": path,
+                    "cluster": top,
+                    "sub": sub,
+                    "label": n["label"],
+                }
+            )
+        return out
+
+    def _node_reads(self, numbers: Iterable[int]) -> dict[int, dict | None]:
+        numbers, sees, keys = sorted(set(numbers)), self.file.sees(self.reader), self.file.keys
+        out: dict[int, dict | None] = {}
+        for at in range(0, len(numbers), ROWS_READ):
+            part = numbers[at : at + ROWS_READ]
+            for n, row in zip(part, self.file.core.node_rows(part), strict=True):
+                out[n] = self.read(node_of(row, keys)) if sees[row[7]] else None
+        return out
+
+    def member_links(self, skip_rels) -> list[tuple]:
+        found = self.file.clusters()
+        if found is None:
+            return []
+        members, core, keys = found.members, self.file.core, self.file.keys
+        numbers = self.file.rel_numbers([rel for rel in core.rels if rel not in set(skip_rels)])
+        rows: Counter = Counter()
+        sees = self.file.sees(self.reader)
+        for at in range(0, len(numbers), ROWS_READ):
+            part = numbers[at : at + ROWS_READ]
+            ends = core.edge_ends(part)
+            nodes = self._node_reads(n for pair in ends for n in pair)
+            for (s, d), row in zip(ends, core.edge_rows(part), strict=True):
+                a, z = nodes[s], nodes[d]
+                if not sees[row[7]] or a is None or z is None:
+                    continue
+                e = self.read(edge_of(row, keys))
+                owner_a, owner_z = _owner(a), _owner(z)
+                if owner_a == owner_z or owner_a not in members or owner_z not in members:
+                    continue
+                rows[(owner_a, owner_z, e["label"], a["label"], z["label"])] += 1
+        return [(*key, count) for key, count in rows.items()]
+
+    def live_graph(self) -> tuple[list[dict], list[tuple]]:
+        found, keys = self.file.core, self.file.keys
+        nodes = [
+            {"id": n["id"], "kind": n["kind"], "name": n["name"], "owner": _owner(n), "label": n["label"]}
+            for n in map(
+                self.read, (node_of(r, keys) for r in self.file.visible_rows(range(found.node_count), self.reader))
+            )
+        ]
+        rows = self.file.visible_rows(range(found.edge_count), self.reader, edges=True)
+        edges = sorted(
+            (e["src"], e["rel"], e["dst"], e["label"]) for e in map(self.read, (edge_of(r, keys) for r in rows))
+        )
+        return nodes, edges
+
+    def edge_label(self, edge_id: str) -> tuple | None:
+        k = self.file.edge_number(edge_id)
+        if k is None:
+            return None
+        row = self.file.core.edge_rows([k])[0]
+        return self.read(edge_of(row, self.file.keys))["label"] if self.file.sees(self.reader)[row[7]] else None

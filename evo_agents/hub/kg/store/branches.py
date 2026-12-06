@@ -123,6 +123,10 @@ def _conflicts(main: StoreRows, ops: list[dict]) -> list[dict]:
     return out
 
 
+def branch_rows(main: StoreRows, ops: list[dict]) -> StoreRows:
+    return _applied(main, ops) if ops else main
+
+
 def merged_hash(content_hash: str, groups: list[list[dict]]) -> str:
     for ops in groups:
         content_hash = branch_ops.ops_hash(content_hash, [_plain(op) for op in ops])
@@ -252,6 +256,10 @@ class BranchStore:
         ops = await self._ops(branch.id) if branch.status == "open" else []
         main = (await self._reach(ops, rules)).rows
         return branch, main, _applied(main, ops) if ops else main, ops
+
+    async def open_ops(self, name: str) -> list[dict]:
+        branch = await self.get(name)
+        return await self._ops(branch.id) if branch.status == "open" else []
 
     async def changes(self, name: str) -> tuple[StoreRows, StoreRows]:
         _, main, rows, _ = await self._scoped(name)

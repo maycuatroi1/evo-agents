@@ -156,4 +156,5 @@ def delta(main: StoreRows, rows: StoreRows, build: int | None) -> Delta:
         keyed=tuple((k, keyed[k]) for k in sorted(text) if k in keyed),
         code_ids=tuple(code_ids),
         code={k: code[k] for k in code_ids if k in code},
+        asked_weight=rows.asked_weight,
     )

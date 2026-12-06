@@ -13662,6 +13662,14 @@
         },
         {
           "flags": [
+            "--branch"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,

@@ -189,10 +189,12 @@ services:
     restart: unless-stopped
     environment:
       <<: [*hub-environment, *gateway-environment]
+    # kg-files: the night's measures of each graph read the file of its head, and write a missing one
     volumes:
       - worker-cache:/cache
       - models:/models
       - hub-logs:/logs
+      - kg-files:/kg-files
     networks:
       default: {}
       platform: {}
@@ -504,7 +506,7 @@ volumes:
   api-cache:
   worker-cache:
   models:
-  # The file of each project's graph head that worker-kg writes (job hub.kg_pack) and the api maps, at
+  # The file of each project's graph head that worker-kg writes (job hub.kg_pack), and the api and worker map, at
   # EVO_HUB_KG_FILES_DIR (/kg-files, which the image sets); a lost one is written again from Postgres by
   # `evo-agents hub kg pack`.
   kg-files:
