@@ -1,17 +1,4 @@
-"""The gateways to the collections of the hub's API: the one place that writes their paths.
-
-A :class:`Resource` is one collection, ``/v1/<base>/<scope>.../<collection>/<part>...?<query>``: ``base`` and
-``collection`` are constants written as the hub's routes are, the scope (a project, a run) and the parts are values,
-quoted whole. It asks through any client whose ``call(method, path, body)`` reaches the hub: the synchronous
-``evo_agents.hub.client.Hub`` of the CLI answers a value, the asynchronous ``evo_agents.worker.hubapi.WorkerHub`` of the
-daemon an awaitable, and ``call`` hands back whichever it got, so both clients share the same paths.
-
-- :class:`ProjectResource`: a collection of a project, ``/v1/projects/<project>/<collection>``.
-- :class:`HubRoutes`: routes outside a project under one ``base`` (``tokens``, ``admin``), with a tail the caller
-  quotes.
-- :class:`FeatureResource`: a hub feature's routes of a project, ``/v1/x/<feature>/<project>``.
-- :class:`KgResource`: a collection of a project's graph, ``/v1/kg/<project>/<collection>``.
-"""
+"""The gateways to the collections of the hub's API: the one place that writes their paths."""
 
 from __future__ import annotations
 

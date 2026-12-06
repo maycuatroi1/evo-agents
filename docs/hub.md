@@ -166,6 +166,10 @@ way. Either way the proxy joins the labels of every
 `kg_*` result the hub answers into the session label of `~/.evo/kg/sessions/`, as evo-kg's PostToolUse hook does, a
 call to a tool the list hid included; when that fails, the answer still goes back and stderr gets one line naming the
 exception's type. A label record that exists but cannot be read is left as it is, never started again from one result.
+A `memory_write` goes to the hub with the session label's audience added to the one it names; when the label cannot be
+read, the proxy answers with an error and the hub gets nothing. The proxy reads the credentials again for every
+message, retries only a refused connection (a request that may have been sent is never sent twice), and never prints
+the token or what a message holds.
 
 The agent of a run on a worker reaches `/mcp` with its worker's token. Inside a run (`EVO_RUN_ID`, which the daemon
 sets, and a token in the worker's state, `$EVO_WORKER_HOME` or `~/.evo/worker`) `evo-agents hub mcp` sends that

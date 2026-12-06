@@ -1,34 +1,5 @@
-"""The autonomy levels of the hub (plan autonomy-levels, criteria a1 to a3): twelve classes of action K1 to K12, four
-modes, six levels A0 to A5 that give each class a mode, and the effective mode of each class for a run, the strictest
-of the sources that bear on it.
-
-Classes (``CLASSES``): K1 read code, documents, the graph and logs within the grants; K2 edit and run commands in the
-run's workspace; K3 commit and push the run's branch, never forced; K4 open a PR or MR, comment, label; K5 merge into
-the default or target branch; K6 deploy, publish, tag a release; K7 use a credential that writes or reaches a real
-environment; K8 create, rotate, revoke a credential; K9 delete or overwrite data for good; K10 send out on a person's
-behalf (mail, chat, an outside issue, a third-party API); K11 spend money beyond the runtime's allowance; K12 change
-grants, ceilings, policies, profiles.
-
-Modes (``MODES``), strictest first: deny < ask (open a decision and wait) < notify (act, then send a notice) < auto (act;
-the ledger records it). K1 to K4 and K7 never take ask (``NO_ASK``): a run cannot wait on a person to read, edit, push
-its own branch, open a PR, or hold a credential.
-
-Levels (``PRESETS``), the table "Mức dựng sẵn" of the design report. A cell is a mode with an optional condition
-(``Cell``): K5 at A2 is notify outside the merge queue's risk paths and ask on them (``ASK_ON_RISK_PATHS``); K7 at A1
-is the credentials that push the run's branch alone (``RUN_BRANCH``), at A2 those and the secrets labelled for a test
-environment (``TEST_SECRETS``); K11 acts within the budget alone (``WITHIN_BUDGET``) and K12 never above the writer's own
-level (``NOT_ABOVE_OWN``) in every mode that acts, which those two classes always carry (``INHERENT``).
-
-The effective mode (``effective``) takes a list of ``Source``: each names itself, may set a level and override classes
-(``Kn`` to ``mode`` or ``mode:condition``), and may list the environments and the workers it allows (empty: no limit).
-Each class gets the strictest mode among the sources that set it, from the first of them in the list on a tie (the
-caller lists them nearest first); the strictest condition of them all goes with it while the mode acts. A class no
-source sets is auto. The level is the lowest level a source sets, the first on a tie, A5 from the last source when
-none sets one: the ceiling of the org chart (``evo_agents.hub.org.lowest``) is this with sources that set levels alone.
-The environments and the workers are the intersection of the lists the sources give; None means no limit.
-
-Standard library only: the CLI reads its names, and the server builds its sources from the tables.
-"""
+"""The autonomy levels of the hub (docs/autonomy.md): classes of action K1 to K12, modes, levels A0 to A5, and the
+effective mode of each class for a run, the strictest of the sources that bear on it."""
 
 from __future__ import annotations
 
@@ -38,7 +9,7 @@ from dataclasses import dataclass, field, replace
 LEVELS = ("A0", "A1", "A2", "A3", "A4", "A5")
 HIGHEST = LEVELS[-1]
 DENY, ASK, NOTIFY, AUTO = MODES = ("deny", "ask", "notify", "auto")
-ACTING = (NOTIFY, AUTO)  # the modes a run acts in, the ones a condition holds for
+ACTING = (NOTIFY, AUTO)
 CLASSES = tuple(f"K{n}" for n in range(1, 13))
 CLASS_NAMES = {
     "K1": "read code, documents, the graph and logs within the grants",
@@ -61,9 +32,7 @@ RUN_BRANCH = "run_branch"
 TEST_SECRETS = "test_secrets"
 WITHIN_BUDGET = "within_budget"
 NOT_ABOVE_OWN = "not_above_own"
-# The conditions a class takes, strictest first; no condition is looser than any of them.
 CONDITIONS = {"K5": (ASK_ON_RISK_PATHS,), "K7": (RUN_BRANCH, TEST_SECRETS)}
-# The conditions a class carries in every mode that acts, whatever set it.
 INHERENT = {"K11": WITHIN_BUDGET, "K12": NOT_ABOVE_OWN}
 CONDITION_TEXT = {
     ASK_ON_RISK_PATHS: "asks on the merge queue's risk paths",
@@ -73,8 +42,7 @@ CONDITION_TEXT = {
     NOT_ABOVE_OWN: "never above the writer's own level",
 }
 INSTANCE = "instance"
-# What the instance holds for every principal whatever the mode: the floors S1 to S5 of the design, none a step of
-# approval. K9 runs only once the run recorded a backup made within 24 hours (S2).
+# Floors hold for every principal whatever the mode; none is a step of approval.
 FLOORS = {"K9": "floor S2: a backup made within 24 hours comes first"}
 
 
@@ -109,7 +77,7 @@ def _row(*modes: str) -> dict[str, Cell]:
     return row
 
 
-_ACTS = (AUTO,) * 4  # K1 to K4
+_ACTS = (AUTO,) * 4
 PRESETS: dict[str, dict[str, Cell]] = {
     "A0": _row(AUTO, *(DENY,) * 11),
     "A1": _row(*_ACTS, ASK, DENY, f"{AUTO}:{RUN_BRANCH}", DENY, DENY, DENY, DENY, DENY),
@@ -219,7 +187,7 @@ class Reached:
     level: str
     level_source: str
     classes: dict[str, Choice]
-    environments: tuple[str, ...] | None  # None: no limit
+    environments: tuple[str, ...] | None
     workers: tuple[str, ...] | None
 
     def cell(self, klass: str) -> Cell:
@@ -277,8 +245,8 @@ def effective(sources: Iterable[Source]) -> Reached:
 
 
 CREDENTIAL_SHARE = "credential_share"
-REPO_OFF = "off"  # repos.<repo>.mode of the project policy (evo_agents.hub.autonomy.core.MODES)
-RELEASE_MANUAL = "manual"  # repos.<repo>.prod_release
+REPO_OFF = "off"
+RELEASE_MANUAL = "manual"
 
 
 def pref_source(login: str, level: str | None, overrides: Mapping[str, str] | None = None) -> Source:
@@ -287,7 +255,7 @@ def pref_source(login: str, level: str | None, overrides: Mapping[str, str] | No
     return Source(f"pref:{login}", level, dict(overrides or {}), detail="their own preference")
 
 
-POLICY = "policy:"  # the prefix of the name of source 4
+POLICY = "policy:"
 
 
 def policy_source(project: str, repo: str, mode: str, prod_release: str) -> Source:

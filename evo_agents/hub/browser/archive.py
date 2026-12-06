@@ -1,17 +1,5 @@
-"""The archive of a browser identity's profile (plan agent-browser, criterion a4), as the worker packs it and unpacks
-it, and as the hub checks it before it seals it (``evo_agents.hub.server.browser.service.profiles``).
-
-An archive is a gzipped tar of a Chromium profile directory, packed once Chromium has exited (``pack``): regular
-files and directories only, with neither the caches Chromium rebuilds (CACHES, at any depth) nor what names the
-process that ran (the Singleton* files, DevToolsActivePort). Every member is owned by no one (uid and gid 0, no user
-or group name), so an archive names nothing of the machine it was packed on.
-
-``check`` is what the hub takes: a gzipped tar of at most MAX_MEMBERS members, regular files and directories only, a
-relative name without ``..`` for each, and at most MAX_UNPACKED_BYTES of them all, counted as it decompresses, so an
-archive that inflates without end is refused early. ``unpack`` checks the same as it writes into an empty directory,
-then removes any Singleton* or DevToolsActivePort file, which would make Chromium take the profile for one in use or
-read a port of another process. Standard library only: the worker and the hub both import it.
-"""
+"""The archive of a browser identity's profile, as the worker packs and unpacks it and as the hub checks it before
+it seals it (docs/browser.md)."""
 
 from __future__ import annotations
 
@@ -45,7 +33,7 @@ MAX_UNPACKED_BYTES = 512 * 1024 * 1024
 FILE_MODE = 0o600
 DIR_MODE = 0o700
 CHUNK = 1024 * 1024
-HEADER_BYTES = 2048  # a member's tar and PAX headers and padding, at most, for a name Chromium gives a file
+HEADER_BYTES = 2048
 
 
 class ProfileArchiveError(ValueError):
@@ -105,7 +93,7 @@ class _Bounded(io.RawIOBase):
 
 
 def _members(archive: bytes, limit: int):
-    headers = MAX_MEMBERS * HEADER_BYTES  # what the tar itself takes besides its members, at most
+    headers = MAX_MEMBERS * HEADER_BYTES
     stream = tarfile.open(fileobj=io.BufferedReader(_Bounded(archive, limit + headers)), mode="r|")
     try:
         total = count = 0

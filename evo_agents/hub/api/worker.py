@@ -1,10 +1,5 @@
-"""The worker protocol's routes on the hub (``/v1/worker/*``, docs/workers.md), which the daemon's
-``evo_agents.worker.hubapi.WorkerHub`` asks with the worker token, and the routes of a run a member's CLI asks too.
-
-- :class:`WorkerRoutes`: the worker's own routes, ``/v1/worker/<part>...`` (join, claim, heartbeat, guard/policy).
-- :class:`WorkerRun`: the routes of one run the worker holds, ``/v1/worker/runs/<run id>/<part>...``.
-- :class:`WorkerKg`: the graph routes a worker pushes a project's graph through, ``/v1/worker/kg/<project>``.
-"""
+"""The worker protocol's routes on the hub (/v1/worker/*, docs/workers.md) and the routes of a run a member's
+CLI asks too."""
 
 from __future__ import annotations
 

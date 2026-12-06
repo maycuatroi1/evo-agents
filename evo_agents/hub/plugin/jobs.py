@@ -1,26 +1,4 @@
-"""The periodic jobs of plugins, run through the hub's job queue (``docs/plugins.md``, section Extension points).
-
-A jobs contribution names when it runs with five cron fields in UTC (``cron``, hourly at minute 0 when it names none).
-The job hub.plugin_jobs runs every minute (``evo_agents.hub.worker``): for each minute since the last one it handled
-(plugin_cron, at most CATCH_UP minutes back) through the one procrastinate scheduled it for, it finds each job of a
-plugin that is installed, turned on and enabled in at least one project, whose cron matches that minute, and defers
-one job hub.plugin_job for it with the queueing lock ``plugin-job:<plugin>:<job>``, so a job that is still waiting is
-not queued twice and a slow one does not pile up. A pass that runs late, or the first one after the worker was down,
-so catches up the minutes it missed in the last hour, each minute once: plugin_cron moves in the transaction that
-queues them, under its row lock. hub.plugin_job checks the plugin again and calls
-its contribution (``plugin_calls.call``, method ``job`` of plugin/1) with the projects that enable it, within
-JOB_TIMEOUT. A cron that does not read is logged and never fires.
-
-A job named SIGNAL_JOB (``value_check``, the core plugin canvas's) also runs at once for one project when a batch of
-the project's signals stored any (``evo_agents.hub.signals.push``): the batch defers hub.value_check for the project,
-which calls each such job of the plugins the project enables with that project alone (``run_on_signals``), besides
-their cron. Its lock and queueing lock are the project's (``jobs.value_check_lock``): one runs at a time, at most one
-waits, and the batches that come meanwhile join it.
-
-An archived project (``evo_agents.hub.server.project_registry.routes.project_archive``) counts as enabling no plugin here: no job runs for it.
-
-Outside ``evo_agents.hub.server``: the job worker imports it.
-"""
+"""The periodic jobs of plugins, run through the hub's job queue (docs/plugins.md, section Extension points)."""
 
 from __future__ import annotations
 
@@ -38,9 +16,9 @@ from evo_agents.hub.tables import core as tables
 log = logging.getLogger(__name__)
 
 DEFAULT_CRON = "0 * * * *"
-JOB_TIMEOUT = 120.0  # seconds one run of a plugin's job may take, the plugin host's own bound
-SIGNAL_JOB = "value_check"  # a job that also runs for a project on each batch of its signals
-CATCH_UP = 60  # minutes back, this one included, a late pass of hub.plugin_jobs queues the jobs of
+JOB_TIMEOUT = 120.0
+SIGNAL_JOB = "value_check"
+CATCH_UP_MINUTES = 60
 MINUTE = timedelta(minutes=1)
 
 
@@ -93,7 +71,7 @@ async def due(engine: AsyncEngine, at: datetime) -> list[tuple[str, str]]:
 
 
 def _minutes(last: datetime | None, until: datetime) -> list[datetime]:
-    first = until if last is None else max(last + MINUTE, until - (CATCH_UP - 1) * MINUTE)
+    first = until if last is None else max(last + MINUTE, until - (CATCH_UP_MINUTES - 1) * MINUTE)
     return [first + n * MINUTE for n in range(int((until - first) / MINUTE) + 1)] if first <= until else []
 
 

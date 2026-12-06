@@ -1,9 +1,4 @@
-"""How a path of the hub's API is written: ``/v1/<base>/<part>...?<query>``.
-
-``base`` is a constant of the gateway, written as the hub's route is (``worker/runs``, ``x/tasks``); each part is a
-value (a project, a run id, a name) and is quoted whole, so a ``/`` in it stays inside its segment. A query value of
-None is left out. Standard library only, like the rest of the client.
-"""
+"""How a path of the hub's API is written: /v1/<base>/<part>...?<query>, each part quoted whole."""
 
 from __future__ import annotations
 

@@ -1,29 +1,5 @@
-"""The spec of an agent system, ``evo-agent-system/1`` (``docs/hub.md``, Agent systems): what it holds, how it is
-checked, and its YAML form.
-
-An agent system is an object of a project: nodes on a canvas and typed edges between them. A node is the ``entry``
-(whoever writes to the system), an ``agent`` (a profile of the project, pinned at one of its versions), a ``kg`` (a
-named graph of the project, ``default`` for every source), the ``curator`` or the ``orchestrator`` (a profile of the
-project, pinned like an agent). Each node has a place on the canvas (``position``). An edge has a kind, which fixes
-the kinds of its two ends (``EDGE_ENDS``), and a description:
-
-- ``interacts``: the entry or an agent to an agent;
-- ``uses_kg``: an agent to a kg;
-- ``optimizes``: the curator to an agent or a kg;
-- ``orchestrates``: the orchestrator to an agent;
-- ``escalates``: an agent to the orchestrator.
-
-``check`` reads a spec as a client sent it and gives it back whole (defaults filled in) with what is wrong in it, each
-problem naming the node or the edge it is about, so the canvas can show it there. ``check_refs`` adds what needs the
-hub: a profile or a named graph the project does not have, a deleted profile, a version it never had, and a profile
-that is already the entry agent of another system. ``pin`` fills in the version of a node that names none: its
-profile's latest. An error stops a write; a warning does not.
-
-The entry agent of a system is the agent its entry interacts with: at most one, and a profile is the entry agent of
-at most one system, so a message to it in any chat belongs to one system.
-
-Standard library and PyYAML only: the command line imports this module on a core install.
-"""
+"""The spec of an agent system, evo-agent-system/1 (docs/hub.md, Agent systems): what it holds, how it is checked,
+and its YAML form."""
 
 from __future__ import annotations
 
@@ -37,9 +13,9 @@ from evo_agents.hub.profiles import HANDLE_PATTERN
 
 SCHEMA = "evo-agent-system/1"
 NODE_KINDS = ("entry", "agent", "kg", "curator", "orchestrator")
-PINNED_KINDS = ("agent", "orchestrator")  # the nodes that name a profile and pin one of its versions
-SINGLE_KINDS = ("entry", "curator", "orchestrator")  # a system has one entry, at most one curator and orchestrator
-EDGE_ENDS = {  # kind: (the kinds it may start from, the kinds it may end at)
+PINNED_KINDS = ("agent", "orchestrator")
+SINGLE_KINDS = ("entry", "curator", "orchestrator")
+EDGE_ENDS = {
     "interacts": (("entry", "agent"), ("agent",)),
     "uses_kg": (("agent",), ("kg",)),
     "optimizes": (("curator",), ("agent", "kg")),
@@ -47,10 +23,10 @@ EDGE_ENDS = {  # kind: (the kinds it may start from, the kinds it may end at)
     "escalates": (("agent",), ("orchestrator",)),
 }
 EDGE_KINDS = tuple(EDGE_ENDS)
-SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}$"  # of a system, in its URL
+SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}$"
 NODE_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
-GRAPH_PATTERN = r"^[a-z0-9][a-z0-9._-]{0,62}$"  # a named graph's (tables.areas.kg.GRAPH_NAME_PATTERN), or default
-RESERVED_SLUGS = ("validate",)  # POST .../systems/validate
+GRAPH_PATTERN = r"^[a-z0-9][a-z0-9._-]{0,62}$"
+RESERVED_SLUGS = ("validate",)
 MAX_NODES = 100
 MAX_EDGES = 400
 MAX_NAME_CHARS = 80
@@ -58,41 +34,31 @@ MAX_PURPOSE_CHARS = 2000
 MAX_LABEL_CHARS = 80
 MAX_DESCRIPTION_CHARS = 500
 MAX_POSITION = 1_000_000.0
-LIMITS = {  # name: (default, lowest, highest); the budgets the hub holds a trace and a day of the system to
-    # the cost of one trace, worker runs of its tree included; 0 (UNLIMITED_USD), the default, sets no limit
+LIMITS = {
     "trace_usd": (0.0, 0.0, 1_000_000.0),
-    "trace_runs": (0, 0, 100_000),  # the runs of one trace; 0 (UNLIMITED_RUNS) sets no limit
-    "daily_usd": (0.0, 0.0, 1_000_000.0),  # what the hub runtime of the system spends in a day; 0 sets no limit
-    # the minutes with no new span after which an open trace is idle and its Orchestrator is told
-    # (triage_rules.IDLE_MINUTES), for runs of the hub runtime and for runs on a worker
+    "trace_runs": (0, 0, 100_000),
+    "daily_usd": (0.0, 0.0, 1_000_000.0),
     "idle_minutes_hub": (10, 1, 1440),
     "idle_minutes_worker": (30, 1, 1440),
-    # what the runs of its ops threads spend in 24 hours (plan hub-steward); 0 sets no limit
     "ops_daily_usd": (0.0, 0.0, 1_000_000.0),
 }
-UNLIMITED_RUNS = 0  # limits.trace_runs of a system whose traces may make any number of runs
-UNLIMITED_USD = 0.0  # a limit in USD of a system (trace_usd, daily_usd, ops_daily_usd) that sets none
-OPTIONAL_LIMITS = ("ops_daily_usd",)  # filled in only when given, so a spec from before them reads back unchanged
-OPS = {  # name: (default, lowest, highest); how its Orchestrator handles the operations events of the project
-    "debounce_minutes": (5, 0, 1440),  # a batch closes this long after its first item
-    "max_items": (20, 1, 1000),  # or once it holds this many
-    # a plan a system ran with a ready step and no run on it this long writes plan.stalled, and a chat run queued for
-    # a slot this long run.queued_long (``ops_stalls``)
+UNLIMITED_RUNS = 0
+UNLIMITED_USD = 0.0
+OPTIONAL_LIMITS = ("ops_daily_usd",)
+OPS = {
+    "debounce_minutes": (5, 0, 1440),
+    "max_items": (20, 1, 1000),
     "plan_stall_minutes": (30, 1, 1440),
-    # an active plan with a ready step that no run or trace ever took and no revision this long writes plan.stalled
-    # (ops on) or tells its writer plan_idle (ops off) (``ops_stalls.idle_candidates``)
     "plan_idle_hours": (24, 1, 720),
 }
-QUIET_WORKERS = (
-    "quiet_workers"  # ops key: ids of workers whose queued runs write no run.queued_long; a list, default []
-)
+QUIET_WORKERS = "quiet_workers"
 MAX_QUIET_WORKERS = 100
 OPS_KEYS = (
     "enabled",
     *OPS,
     QUIET_WORKERS,
-)  # enabled: the project's operations events go to its queue (its default system only)
-OPS_FILLED = ("debounce_minutes", "max_items")  # what a check fills in; a later key a spec lacks stays out of it
+)
+OPS_FILLED = ("debounce_minutes", "max_items")
 TOP_KEYS = ("schema", "slug", "name", "purpose", "limits", "ops", "nodes", "edges")
 NODE_KEYS = ("id", "kind", "label", "position", "profile", "version", "graph")
 EDGE_KEYS = ("from", "to", "kind", "description")
@@ -320,7 +286,7 @@ def _nodes(c: _Checker, given) -> list[dict]:
     if len(given) > MAX_NODES:
         c.add("nodes", f"holds {len(given)} nodes, over the {MAX_NODES} a system takes")
     nodes: list[dict] = []
-    seen: dict[str, str] = {}  # what a node names (a profile, a graph): the node that named it first
+    seen: dict[str, str] = {}
     for index, item in enumerate(given[:MAX_NODES]):
         node = _node(c, item, index)
         if node is None:
@@ -418,7 +384,7 @@ def check(spec) -> tuple[dict, list[Problem]]:
         "purpose": c.text(spec.get("purpose"), "purpose", MAX_PURPOSE_CHARS),
         "limits": _limits(c, spec.get("limits")),
     }
-    if "ops" in spec:  # a spec from before the key has none and reads as ops off (``ops_of``)
+    if "ops" in spec:
         found["ops"] = _ops(c, spec["ops"])
     found["nodes"] = _nodes(c, spec.get("nodes"))
     found["edges"] = _edges(c, spec.get("edges"), found["nodes"])

@@ -1,7 +1,5 @@
-"""The memory files of Claude Code: what names and bodies a memory may have, the frontmatter that gives its type, the
-pointer lines of the index MEMORY.md, conflict copies, and reading a file without following a symlink or waiting on a
-FIFO. ``evo_agents.hub.memory.core`` syncs them with the hub, whose server applies the same checks to every write.
-"""
+"""The memory files of Claude Code: names, bodies, the frontmatter that gives a type, the index MEMORY.md, conflict
+copies, and reading a file without following a symlink. The hub's server applies the same checks to every write."""
 
 from __future__ import annotations
 
@@ -18,11 +16,11 @@ from evo_agents.hub.client import host_name
 from evo_agents.infra.files import write_atomic
 
 TYPES = ("user", "feedback", "project", "reference")
-SHARED_TYPES = frozenset({"project", "reference"})  # in a project, its members see these; their owner the others
+SHARED_TYPES = frozenset({"project", "reference"})
 PRIVATE_TYPE = "user"  # what a file without a readable type counts as: only its owner sees it
 INDEX = "MEMORY.md"
-MAX_BODY = 256 * 1024  # bytes of UTF-8 in one memory file
-MAX_NAME = 255  # bytes in a file name, as file systems allow
+MAX_BODY = 256 * 1024
+MAX_NAME = 255
 FILE_MODE = 0o600
 
 CONFLICT_COPY = re.compile(r"\.conflict-[A-Za-z0-9-]+\.md\Z")

@@ -1,7 +1,5 @@
-"""Playwright behind the ``Page`` of ``evo_agents.hub.browser.post.core``: the one module that imports it, and only when a
-page is opened, so a machine without Playwright installs and runs everything else. The tests of the script use a fake page;
-nothing here is run by them (a real Chromium and a real platform are the member's to try, ``docs/marketing-plugin.md`` of evo-agents-core-plugins).
-"""
+"""Playwright behind the Page of evo_agents.hub.browser.post.core: the one module that imports it, and only when a
+page is opened, so a machine without Playwright runs everything else."""
 
 from __future__ import annotations
 
@@ -49,7 +47,7 @@ class PlaywrightPage:
     def settle(self) -> None:
         try:
             self._page.wait_for_load_state("networkidle", timeout=IDLE_TIMEOUT_MS)
-        except Exception:  # a page that never goes idle is read as it is
+        except Exception:
             pass
 
     def screenshot(self) -> bytes:

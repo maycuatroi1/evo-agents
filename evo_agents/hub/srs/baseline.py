@@ -1,23 +1,5 @@
-"""The baseline of a goal that aims at an SRS document (plan srs-backlog-loop, criterion a5): what the hub proposes of each
-approved use case, from what the knowledge graph shows, and how an admin's fixes apply. Pure functions and constants,
-standard library only, so the Loop, the api and the command line share them.
-``evo_agents.hub.server.loop.baseline`` reads the use cases, the graph and the ledger and writes the confirmation.
-
-Each approved use case is proposed as one of three states (``evo_agents.hub.srs.backlog``):
-
-- ``delivered`` when the graph holds evidence of it: a plan whose steps are all done, or a step done, that mentions its
-  code; a commit or a merged pull request that mentions it; a comment in the code that mentions it;
-- ``undelivered`` when the graph holds none and the use case is newer than the baseline (a review approved it after an
-  admin confirmed the baseline), so nothing could have been built for it yet;
-- ``unknown`` in every other case: it may be delivered without a trace, and a person says. An unknown use case never
-  enters the backlog by itself.
-
-Evidence is what the graph says (``Evidence``): a kind of ``EVIDENCE_KINDS``, the node it is read from and its title.
-The admin confirms the baseline once; before that the Loop makes no build for the goal (``confirmed`` of
-``evo_agents.hub.server.loop.baseline``). Fixes are by code, by heading (every use case under it) and for the whole of
-the unknown ones, to ``delivered`` or ``undelivered`` (``FIX_STATES``); a code or a heading may also be set to
-``unknown`` (``SET_STATES``), which a use case built outside the project is set to when the hub cannot see it.
-"""
+"""The baseline of a goal that aims at an SRS document: what the hub proposes of each approved use case from what
+the knowledge graph shows, and how an admin's fixes apply. Pure functions the Loop, the api and the CLI share."""
 
 from __future__ import annotations
 
@@ -33,12 +15,12 @@ PLAN_COMPLETED, STEP_DONE, COMMIT, PULL_REQUEST, CODE_COMMENT = EVIDENCE_KINDS =
     "pr_merged",
     "code_comment",
 )
-FIX_STATES = (DELIVERED, UNDELIVERED)  # what an admin sets the whole of the unknown use cases to
+FIX_STATES = (DELIVERED, UNDELIVERED)
 SET_STATES = (
     *FIX_STATES,
     UNKNOWN,
-)  # what an admin sets one use case or a heading to: unknown takes it out of the backlog
-MAX_EVIDENCE = 5  # lines of evidence one use case shows
+)
+MAX_EVIDENCE = 5
 
 
 @dataclass(frozen=True)

@@ -1,22 +1,5 @@
-"""The categories of a decision an agent asks, and the autonomy card that opens the prompt of a run (plan
-autonomy-levels, criterion a12).
-
-Categories (``DECISION_CATEGORIES``): each class of action that takes ask has its own (``CLASS_CATEGORIES``): K5
-``merge``, K6 ``deploy``, K8 ``credential``, K9 ``delete_data`` and ``live_migration``, K10 ``external_send``, K11
-``spend_money``, K12 ``access``; ``architecture`` and ``scope`` belong to no class, and every agent of a plan run may ask
-them. A run without a snapshot of autonomy (a local run, one queued before schema 0113) tells its agent the fixed list
-``PROMPTED_DECISION_CATEGORIES`` instead, as before.
-
-The card (``card``): built by the hub from the run's snapshot (``runs.autonomy``) and its principal when the worker
-claims the run, and put first in the prompt of every run with an agent. It names the principal, their role and unit,
-the person they report to when they are an intern (who answers the run's decisions), the effective level, and the
-classes in deny, in ask with the category to ask them in, and in notify. A run at A5 whose every class acts on its own
-gets the floors S2 and S3 alone. An ask a project policy sets (a repo in mode off caps K5, prod_release manual K6) is
-the merge queue's and the release's to hold, as the gates read it (``autonomy_gates.mode_of``): the card shows it as
-auto, so the agent of an A5 principal still merges, deploys and releases on its own (``ships``).
-
-Standard library only: the worker builds the prompt of a plan run's step from it, and the CLI reads its names.
-"""
+"""The categories of a decision an agent asks, and the autonomy card that opens the prompt of a run
+(docs/autonomy.md)."""
 
 from __future__ import annotations
 
@@ -67,7 +50,6 @@ DECISION_CATEGORY_TEXT = {
     "credential": "creating, rotating or revoking a credential: a token, a key, a secret, an account's password",
     "access": "changing grants, autonomy ceilings or preferences, policies or agent profiles",
 }
-# The category to ask a class in; K9 has two, a deletion and a change of real data.
 CLASS_CATEGORIES = {
     "K5": ("merge",),
     "K6": ("deploy",),
@@ -77,9 +59,7 @@ CLASS_CATEGORIES = {
     "K11": ("spend_money",),
     "K12": ("access",),
 }
-FREE_CATEGORIES = ("architecture", "scope")  # of no class: any agent of a plan run asks them
-# What the prompt of a plan run without a snapshot tells its agent to ask: the categories of before this plan but
-# deploy, since merging, deploying and releasing are the agent's (main deploys on every push, deploy.yml).
+FREE_CATEGORIES = ("architecture", "scope")
 PROMPTED_DECISION_CATEGORIES = ("delete_data", "live_migration", "external_send", "spend_money", *FREE_CATEGORIES)
 FLOORS = (
     "S2: before you delete or overwrite data for good, make a backup, or check that one made within the last 24 hours "
@@ -218,9 +198,6 @@ def without_card(prompt: str) -> str:
     return rest
 
 
-# a3 of plan hub-attention-runtime: a question of a plan run or an author run about a class its card leaves to the
-# agent (auto) is refused at the ask route, quoting the card's rule (``left_to_agent``). Each class the gate holds, the
-# category it is asked in, and the words of a scope question that asks leave to do it.
 _ASKS_LEAVE = re.compile(
     r"\b(?:may|can|could|shall)[ ](?:i|we)\b|\b(?:ok|okay|fine|safe)[ ]to\b|\bpermission\b|\bapprov\w*|"
     r"\bgo[ ]ahead\b|\bsign[ -]?off\b|\bgreen[ ]light\b|\ballow(?:ed)?[ ]to\b|"

@@ -1,19 +1,5 @@
-"""Whether the Claude Code session of a plugin's MCP server also has another plugin: what ``evo-agents hub mcp`` asks
-before it lists the kg_* tools, which the evo-kg plugin serves in a session that has both (``mcp_proxy``).
-
-Claude Code starts the MCP server of a plugin with CLAUDE_PLUGIN_ROOT set to that plugin's directory, and
-CLAUDE_PROJECT_DIR to the session's project. Which plugins the session has comes from ``enabledPlugins`` in its
-settings, keyed ``<plugin>@<marketplace>``: the user's (``settings.json`` of ``$CLAUDE_CONFIG_DIR``, else
-``~/.claude``), then the project's ``.claude/settings.json`` and ``.claude/settings.local.json``, a later file
-overriding a key an earlier one set. A plugin counts when one of its keys is on and ``plugins/installed_plugins.json``
-of the same configuration directory has that key.
-
-The answer leans to no: a process that is no server of a plugin Claude Code installed (CLAUDE_PLUGIN_ROOT unset or
-outside the ``plugins`` directory of Claude Code's configuration, as under Codex, opencode, ``--plugin-dir`` or an MCP
-server declared by hand), a settings file that does not parse, a plugin that is on but not installed. A session then
-sees the kg_* tools twice rather than not at all. Settings this does not read (managed settings, ``--settings``)
-count for nothing. Standard library only.
-"""
+"""Whether the Claude Code session of a plugin's MCP server also has another plugin, which evo-agents hub mcp asks
+before it lists the kg_* tools (docs/hub.md). The answer leans to no: tools seen twice beat tools not seen."""
 
 from __future__ import annotations
 
@@ -24,7 +10,7 @@ from pathlib import Path
 from evo_agents.infra.files import JsonFile
 
 PLUGIN_ROOT = "CLAUDE_PLUGIN_ROOT"
-SETTINGS = ("settings.json", "settings.local.json")  # under the project's .claude, in the order they override
+SETTINGS = ("settings.json", "settings.local.json")
 
 
 def config_dir(env: Mapping[str, str]) -> Path:

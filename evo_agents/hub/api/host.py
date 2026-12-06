@@ -9,7 +9,7 @@ from evo_agents.hub.api.routes import V1, route
 
 BACKENDS = route("host/backends")
 RELOAD = route("host/reload")
-PLUGIN_CALL_ROUTE = f"{V1}/host/plugins/{{name}}/call"  # the host's route, as FastAPI declares it
+PLUGIN_CALL_ROUTE = f"{V1}/host/plugins/{{name}}/call"
 
 
 def plugin_call(name: Any) -> str:

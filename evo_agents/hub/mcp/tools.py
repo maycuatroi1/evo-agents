@@ -1,27 +1,5 @@
-"""The tools of the hub's MCP endpoint, as ``tools/list`` names them: the server answers with this list, and the stdio
-proxy ``evo-agents hub mcp`` answers with it too while the hub cannot be reached, so a session sees the same tools
-either way.
-
-The seven kg_* tools are ``evo_agents.kg.serve.core.TOOLS`` unchanged, names and schemas, so a session reads the graph of
-its project the same way whether ``kg serve`` answers on the machine or the hub does. The twenty-eight others read and
-write what the hub holds: memories, plans and their handoffs, the project's problems, skills, the caller's projects,
-the tool figures of runs, proposals of decisions on the graph (kg_propose, which no kg_* tool of evo-kg has), and
-what the Curator's review run reads: the night's figures, session digests, the events of a run, decisions,
-the replays of the Curator's changes, and the project's whole history (HISTORY_READ_TOOLS: its sessions and runs, the
-words of its transcripts, run logs and group chats, the lines of a transcript, the clusters of its facets, what
-earlier review nights found and the Curator's playbook). Those about a project take an optional ``project``; without
-it the session's project counts (X-Evo-Project, which the proxy sends). The two of CHAT_TOOLS read group chat messages
-whole (``evo_agents.hub.server.chats.service.read``), which kg_search finds but never prints. Their arguments are
-checked against these schemas before anything is read.
-
-``offered`` says which of them ``tools/list`` shows the agent of a run: a judge run JUDGE_TOOLS alone, a replay run
-none (REPLAY_TOOLS), any other run all but ask_member, which only a local session can call. A session that has the
-evo-kg plugin gets the kg_* tools from evo-kg alone, so the proxy hands it the hub's answers ``without_kg``: no kg_*
-tool, and HUB_INSTRUCTIONS, which leave the graph's paragraph to evo-kg's instructions, whichever answer carries them
-(INSTRUCTED_BY).
-
-Standard library only, besides ``evo_agents.kg.serve.core`` and the hub's pure modules: the proxy runs on a core install.
-"""
+"""The tools of the hub's MCP endpoint, as tools/list names them: the server answers with this list, and the stdio
+proxy answers with it too while the hub cannot be reached. Pure: the proxy runs on a core install."""
 
 from __future__ import annotations
 
@@ -51,29 +29,19 @@ from evo_agents.kg.serve.core import TOOLS as KG_TOOLS
 SERVER_NAME = "evo-hub"
 PROJECT_HEADER = "X-Evo-Project"
 SINK_HEADER = "X-Evo-Sink"
-RUN_HEADER = "X-Evo-Run"  # the run whose agent a worker token speaks for
-LOCAL_RUN_HEADER = (
-    "X-Evo-Local-Run"  # the local run of the session a machine token speaks for, on plan_step and ask_member
-)
+RUN_HEADER = "X-Evo-Run"
+LOCAL_RUN_HEADER = "X-Evo-Local-Run"
 PROTOCOL_HEADER = "MCP-Protocol-Version"
-# The versions served with the initialize handshake, oldest first. The last is what a client of this package asks for
-# when it calls a tool without a handshake of its own, and what the proxy offers while the hub does not answer.
 HANDSHAKE_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 PROTOCOL_VERSION = HANDSHAKE_VERSIONS[-1]
-# The versions of the per-request envelope, which have no handshake: a client learns the server's instructions from
-# server/discover, as the hub's SDK serves it (mcp_types.version.MODERN_PROTOCOL_VERSIONS).
 MODERN_VERSIONS = ("2026-07-28",)
-# The answers that carry the server's instructions: initialize in the handshake versions, server/discover in the
-# envelope ones. In both, tools/list alone lists the tools (2026-07-28's subscriptions/listen only says a list changed).
 INSTRUCTED_BY = frozenset({"initialize", "server/discover"})
-NAME_PATTERN = r"^[a-z0-9][a-z0-9-]{0,99}$"  # a project or plan id, as evo_agents.hub.server.base.models.PROJECT_NAME
+NAME_PATTERN = r"^[a-z0-9][a-z0-9-]{0,99}$"
 DATE_PATTERN = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
-SESSION_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"  # as evo_agents.hub.sessions.digest.SESSION_ID
-LOGIN_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"  # as evo_agents.hub.server.base.models.LOGIN_NAME
-TRANSCRIPT_FILE = (
-    r"^(main|subagents(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}){1,5})$"  # evo_agents.hub.sessions.transcripts.FILE_KEY
-)
-HISTORY_KEY = r"^[a-z]+/(FM-[1-3]\.[1-6]|none)$"  # a cluster's key, as evo_agents.hub.curator.history.KEY
+SESSION_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"
+LOGIN_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"
+TRANSCRIPT_FILE = r"^(main|subagents(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}){1,5})$"
+HISTORY_KEY = r"^[a-z]+/(FM-[1-3]\.[1-6]|none)$"
 MAX_REVISION = 2**31 - 1
 MAX_ID = 2**63 - 1
 
@@ -90,7 +58,6 @@ INSTRUCTIONS = (
     + " "
     + _HUB_USE
 )
-# The instructions of a session whose kg_* tools come from evo-kg, whose own instructions hold the graph's paragraph.
 HUB_INSTRUCTIONS = f"Team hub of the session's project: its memories, plans and skills, {_SINK} {_HUB_USE}"
 
 _PROJECT = {
@@ -594,7 +561,7 @@ HUB_TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "kind": {"type": "string", "enum": ["deprecate", "merge", "link"]},  # kg_decisions.KINDS
+                "kind": {"type": "string", "enum": ["deprecate", "merge", "link"]},
                 "id": {"type": "string", "minLength": 1, "maxLength": 1000, "description": "a node id or alias"},
                 "rel": {"type": "string", "minLength": 1, "maxLength": 1000, "description": "an edge type"},
                 "to": {"type": "string", "minLength": 1, "maxLength": 1000, "description": "the other node"},
@@ -625,7 +592,6 @@ HUB_TOOLS = [
     },
 ]
 
-# What the Curator's review run reads, and any member with a session of the project.
 REVIEW_TOOLS = [
     {
         "name": "curator_figures",
@@ -785,7 +751,6 @@ _LOGIN = {"type": "string", "pattern": LOGIN_PATTERN, "description": "of this me
 _RUNTIME = {"type": "string", "enum": list(RUNTIMES)}
 _LENS = {"type": "string", "pattern": r"^[a-z_]{1,40}$", "description": "a lens of the Curator's review"}
 
-# The project's whole history, as the Reviewer reads it in two tiers: the numbers, then the words where they point.
 HISTORY_READ_TOOLS = [
     {
         "name": "history_sessions",
@@ -932,7 +897,6 @@ HISTORY_READ_TOOLS = [
     },
 ]
 
-# What reads group chat messages whole: kg_search finds them (kinds ["ChatMessage"]) but prints no text of theirs.
 _READ_ID = {
     "type": ["integer", "string"],
     "minimum": 1,
@@ -981,17 +945,12 @@ TOOLS = [*KG_TOOLS, *HUB_TOOLS, *REVIEW_TOOLS, *HISTORY_READ_TOOLS, *CHAT_TOOLS]
 KG_TOOL_NAMES = frozenset(tool["name"] for tool in KG_TOOLS)
 CHAT_TOOL_NAMES = frozenset(tool["name"] for tool in CHAT_TOOLS)
 SCHEMAS = {tool["name"]: tool["inputSchema"] for tool in TOOLS}
-# What the agent of a judge run may call: the code graph, never what the Builder wrote (its run's events, the plan's
-# evidence, memories, digests) nor what a Builder could have written for it to read.
+# A judge reads the code graph, never what a Builder wrote or could have written for it to read.
 JUDGE_TOOLS = frozenset({*KG_TOOL_NAMES, "hub_projects"})
-# What the agent of a replay run may call: none of the hub's tools, which hold the project as it is now (the graph of
-# the default branch, the plans with the evidence of the step it does again): it does the step from its base commit.
 REPLAY_TOOLS: frozenset[str] = frozenset()
-# What the agent of a history run may call: none, since each batch it reads is in its prompt.
 HISTORY_TOOLS: frozenset[str] = frozenset()
-PROBE_TOOLS: frozenset[str] = frozenset()  # a probe run's agent sees its task alone: no tool of the hub
-# the kinds of run whose agent calls only these
-EVOLVE_TOOLS: frozenset[str] = frozenset()  # an evolve run's agent sees its task alone, as a probe run's
+PROBE_TOOLS: frozenset[str] = frozenset()
+EVOLVE_TOOLS: frozenset[str] = frozenset()
 RUN_TOOLS = {
     "judge": JUDGE_TOOLS,
     "replay": REPLAY_TOOLS,
@@ -999,7 +958,6 @@ RUN_TOOLS = {
     "probe": PROBE_TOOLS,
     "evolve": EVOLVE_TOOLS,
 }
-# What only a local session can call: the agent of a run asks its owner through the run's decisions.
 LOCAL_ONLY = frozenset({"ask_member"})
 
 

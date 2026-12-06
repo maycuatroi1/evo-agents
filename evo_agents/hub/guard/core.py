@@ -1,23 +1,5 @@
-"""The hub's side of the core plugin guard (``evo_agents.core_plugins.guard``, ``docs/guard.md``): the policy every
-worker and member gets, made of the private names and the published repos of the projects that enable the plugin, and
-the scrub of the text the hub itself sends to a guarded repo.
-
-- ``policy`` reads both lists of every project that enables the plugin, and hashes the terms
-  (``evo_agents.private_names.entries``). A policy with no term or no target guards nothing; its ``digest`` is then
-  empty, which a worker reads as "no guard".
-- ``cached_policy`` is ``policy`` through the hub's cache (``evo_agents.hub.cache``), for the heartbeat of every worker
-  and GET /v1/guard/policy, which read it most: it is kept POLICY_TTL seconds and dropped when a transaction that
-  wrote a term, a target, a plugin, an enablement or an agent commits (``cache.watch``).
-- The policy also carries the handle of every agent of the hub, hashed (``private_names.handle_hash``), so a guard
-  refuses a bare ``@handle`` in what ``gh`` writes to a guarded repo: GitHub would mention the user of that login.
-- ``scrub`` replaces each private name in the title or the body of a pull request the hub opens on a guarded repo (a
-  chat or task run's draft, a Curator change, a release) with ``[private]``: the hub's own text never stops a run, it
-  only loses the name, and the log says how many it took out. A text for a repo that declares ``language: en`` with
-  Vietnamese diacritics is replaced as a whole (``NOT_IN``): the hub cannot write it again in the repo's language.
-
-Outside ``evo_agents.hub.server``: the heartbeat (``runs.service.reports``), the pull requests the hub opens and the
-plugin's routes share it, and none of them may import the plugin (contract core-plugins-by-entry-point).
-"""
+"""The hub's side of the core plugin guard (docs/guard.md): the policy every worker and member gets, and the scrub
+of the text the hub itself sends to a guarded repo."""
 
 from __future__ import annotations
 
@@ -36,9 +18,9 @@ log = logging.getLogger(__name__)
 
 PLUGIN = "guard"
 MASK = "[private]"
-NOT_IN = "[written in another language than"  # what replaces a text not in the language its repo declares
+NOT_IN = "[written in another language than"
 POLICY_KEY = "guard:policy"
-POLICY_TTL = 300.0  # seconds the cache keeps the policy; a write of what it is read from drops it before
+POLICY_TTL = 300.0
 
 cache.watch(
     "guard",
@@ -63,7 +45,7 @@ async def policy(conn: AsyncConnection) -> Policy:
     entries = {e["h"]: e for term in terms for e in private_names.entries(term)}
     languages = {pattern: language for pattern, language in targets if language}
     handles: list[str] = []
-    if targets:  # a policy with no target guards nothing, and needs no handle
+    if targets:
         found = (await conn.execute(select(tables.agent_profiles.c.handle).distinct())).scalars()
         handles = sorted({private_names.handle_hash(handle) for handle in found})
     return Policy(

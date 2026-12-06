@@ -1,17 +1,5 @@
-"""The CLI's browser clients, ``client`` browser_post and browser_login of a plugin's command
-(``evo_agents.hub.cli.extensions``): the client half of a browser adapter, which the core plugin marketing has
-(``evo-agents hub marketing browser-post|login``, ``docs/marketing-plugin.md`` of evo-agents-core-plugins, Browser adapter).
-
-``login --project P CHANNEL_ID`` opens a visible Chromium on the login page of the account's channel; the member logs in
-by hand (password, two-factor, captcha: the script never types or solves any of them), presses Enter, and the session
-(Playwright's storage state, cut down to the channel's cookies) is sealed into the plugin's config field
-``<channel>_session`` and marked ``ok``. ``browser-post --project P`` claims the oldest queued post, posts it with the
-deterministic script of ``evo_agents.hub.browser.post.core`` and reports the outcome and a screenshot; it never retries,
-and it runs on a machine with Playwright and Chromium, as the member's own login (the scope of an agent's run is refused
-by the hub). The plugin's routes are ``browser/claim``, ``browser/<post_id>/result``, ``channels`` and
-``channels/<id>/session`` below ``/v1/x/<plugin>/<project>``. Standard library only here: Playwright is imported when a
-page opens.
-"""
+"""The CLI's browser clients browser_post and browser_login of a plugin's command: the client half of a browser
+adapter, which the core plugin marketing uses."""
 
 from __future__ import annotations
 
@@ -47,7 +35,7 @@ def post_next(hub, project: str, opener: OpenPage = open_page, plugin: str = PLU
             body["screenshot"] = base64.b64encode(result.screenshot).decode()
     except BrowserUnavailable:
         raise
-    except Exception as exc:  # the script never retries: the hub learns it failed, and why in a word
+    except Exception as exc:
         body = {"outcome": "failed", "url": None, "detail": f"the script stopped: {type(exc).__name__}"}
     return hub.call("POST", _path(plugin, project, "browser", str(job["post_id"]), "result"), body)
 

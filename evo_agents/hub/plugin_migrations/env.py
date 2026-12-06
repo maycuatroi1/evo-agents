@@ -1,11 +1,5 @@
-"""Alembic environment of every core plugin's chain of migrations (``evo_agents.hub.plugin.schema``).
-
-Run only through ``evo_agents.hub.migrate``, which passes a connection inside a transaction and holding the
-migration lock, the plugin's chain (``chain``) and its metadata (``metadata``): the revisions are the plugin's, in
-its ``migrations`` package (Alembic's ``version_locations``), and the record of those applied is its own table,
-``alembic_version_<id>``. Autogenerate compares the plugin's own tables only: the hub's tables, and its keys the
-plugin's metadata holds as stubs, are not the plugin's to migrate.
-"""
+"""Alembic environment of every core plugin's chain of migrations, run only through evo_agents.hub.migrate.
+Autogenerate compares the plugin's own tables only."""
 
 from alembic import context
 
@@ -19,7 +13,7 @@ if connection is None or chain is None or context.is_offline_mode():
     raise RuntimeError("core plugin migrations run through `evo-agents hub migrate`, not the alembic command")
 
 applied = config.attributes.get("applied")
-limit_revision(connection)  # lock_timeout and statement_timeout of every revision (migrate.REVISION_TIMEOUTS)
+limit_revision(connection)
 metadata = config.attributes["metadata"]
 owned = set(own_names(metadata))
 

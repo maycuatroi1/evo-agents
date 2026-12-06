@@ -1,58 +1,5 @@
-"""The events and notifications the hub delivers to plugins, at least once (``docs/plugins.md``, section Extension
-points).
-
-``emit`` stores, in the caller's transaction, one delivery of an event for each plugin enabled in the event's project
-whose installed version takes it and whose grant there lets it read it: a run's state (``run.state``, with
-``runs:read``), a message of a group chat (``chat.message``, with ``chats:read``), a step's status of a plan set or
-changed (``plan.step``, with ``plans:read``; ``evo_agents.hub.server.plans.service.step_status``), the end of a task run
-(``task.result``, with ``runs:dispatch``), which ``emit_task_result`` stores for the plugin of the run's agent type
-alone (``evo_agents.hub.tasks.runs``), a rev of a claim of a Lean Canvas and an approved baseline of one
-(``canvas.claim``, ``canvas.baseline``, with ``canvas:read``; the core plugin canvas emits them), a batch of signals
-(``signal.posted``, with ``signals:read``; ``evo_agents.hub.signals``), an approved version of an SRS document
-(``srs.version.approved``, with ``srs:read``; the core plugin srs emits it), and a task's status set or changed
-(``tasks.status``, with ``tasks:read``; ``evo_agents.hub.tasks.status``), and the end of a question a core plugin asked
-an agent type of its own (``agent.answer``, which ``emit`` stores for that plugin alone;
-``evo_agents.hub.question_runs``), and what a group chat's bridge carries (``chat.bridge``, with ``chats:read``, to the
-plugin of the bridge alone; ``evo_agents.hub.server.chats.repository.bridge_events``). A core plugin takes the end of its own task runs and
-questions without a grant, as it hands them without one (``task_dispatch.hand_own_task``,
-``core_plugin_api.ask_agent_type``), and the events of its own (``OWN``) likewise: the image trusts it. An events
-contribution takes the kinds its ``on`` names, or every kind when it names none. The same call writes an event of
-``hub_events.KINDS`` (``plan.step`` and the five kinds from ``canvas.claim`` to ``tasks.status``) into the hub's own
-table hub_events too, which the Loop reads by cursor and the wait of a plan run wakes on
-(``evo_agents.hub.hub_events``), whether a plugin takes it or not. The table plugin_deliveries is the outbox: nothing
-goes out while the transaction is open, and nothing is lost when the hub stops after the commit. ``emit_notification``
-does the same for a notification of a project, to each isolated plugin's channel there, with ``notifications:send``: a
-core plugin's channel is a kind of members' channel instead, which ``evo_agents.hub.server.notifications`` sends as it
-sends Telegram's.
-
-A payload carries ids and states, never a text the project's labels may keep from a plugin: a run's id, kind and
-states, a message's ids, a step's id and statuses, a task's ids, state, branch and pull requests, a notification's
-kind, member and link with the words a restricted project's Telegram message carries (``telegram.what_waits``). A
-plugin that needs more asks the hub with its token, under its grant. ``agent.answer`` is the one exception, made on
-purpose: it carries the answer's text, to the core plugin that asked alone, which the image trusts, once the hub
-checked that the project is not kept from the place the answer goes (``core_plugin_api.restricted``); delivering it
-checks that again (``_answer_payload``), and a project kept from it by then gets the state refused and no text.
-
-``deliver`` is the job hub.deliver_plugin_events, every minute, queued too by a transaction that stores a delivery to
-go out at once (``deliver_soon``: what a bridge carries, a notification) and by a pass for the soonest delivery it
-leaves pending (``_next``), on a queue and a worker of its own (``evo_agents.hub.jobs``). It takes the pending
-deliveries that are due and claims each in a short transaction of its own with ``FOR UPDATE SKIP LOCKED``: it checks
-again that the plugin is installed, turned on, enabled in the project and granted what the kind needs, and fails the
-delivery at once when it is not; else it moves the delivery's next_at CLAIM_SECONDS ahead and commits. Then, with no
-transaction open and no row locked, it calls the plugin's contribution (``plugin_calls.call``): method ``event`` or
-``channel`` of plugin/1, with the delivery's id, which stays the same on every try, and writes what came of it in
-another short transaction, unless another pass took the delivery meanwhile. A delivery is delivered once the plugin
-answered, so a hub that stops between the answer and the commit delivers it again once its claim runs out: at least
-once. A failed try waits BACKOFF_SECONDS, doubling up to BACKOFF_MAX_SECONDS, and the MAX_ATTEMPTS-th fails it; a
-channel that answers ``delivered: false`` fails it at once. A core plugin that asks for a later try, with an exception
-carrying a number ``retry_after`` (``plugin_calls.retry_after_of``), gets it that many seconds later, within 1 second
-and BACKOFF_MAX_SECONDS: the try counts in ``attempts`` and in ``put_off``, which fails the delivery at MAX_PUT_OFF, and
-the tries that failed otherwise are ``attempts - put_off``. Deliveries that ended are kept KEEP_DAYS days.
-
-A pass starts no call after PASS_SECONDS, and a plugin that took its whole TIMEOUT to answer, or whose host could not
-be reached, gets no other call in the pass: the deliveries left wait for the next pass, untried, so one hung host holds
-the worker for about one TIMEOUT a pass, never a batch of them.
-"""
+"""The events and notifications the hub delivers to plugins, at least once (docs/plugins.md, section Extension
+points). A plugin is called with no transaction open and no row locked."""
 
 from __future__ import annotations
 
@@ -83,15 +30,15 @@ from evo_agents.plugins.protocol import EVENT_KINDS
 log = logging.getLogger(__name__)
 
 NOTIFICATION = "notification"
-KINDS = (*EVENT_KINDS, NOTIFICATION)  # plugin_deliveries.kind
-STATES = ("pending", "delivered", "failed")  # plugin_deliveries.state
+KINDS = (*EVENT_KINDS, NOTIFICATION)
+STATES = ("pending", "delivered", "failed")
 PERMISSION = {
     "run.state": "runs:read",
     "chat.message": "chats:read",
     hub_events.PLAN_STEP: "plans:read",
     "task.result": "runs:dispatch",
-    "agent.answer": "runs:dispatch",  # only a core plugin asks, and takes it ungranted
-    "chat.bridge": "chats:read",  # to the core plugin of the bridge alone (evo_agents.hub.server.chats.repository.bridge_events)
+    "agent.answer": "runs:dispatch",
+    "chat.bridge": "chats:read",
     hub_events.CLAIM: "canvas:read",
     hub_events.BASELINE: "canvas:read",
     hub_events.SIGNALS: "signals:read",
@@ -100,25 +47,23 @@ PERMISSION = {
     hub_events.TASK_STATUS: "tasks:read",
     NOTIFICATION: "notifications:send",
 }
-# the core plugin each of these kinds belongs to, which takes it ungranted: srs keeps the tasks of an approved version
-# in step from its own event (``evo_agents.hub.server.srs.service.auto_tasks``)
 OWN = {
     hub_events.SRS_APPROVED: "srs",
     hub_events.SRS_USE_CASE_APPROVED: "srs",
     hub_events.TASK_STATUS: "tasks",
 }
 MAX_ATTEMPTS = 8
-MAX_PUT_OFF = 240  # tries a plugin may put off: a group chat at its pace for some minutes, a few seconds a try
+MAX_PUT_OFF = 240
 BACKOFF_SECONDS = 60
 BACKOFF_MAX_SECONDS = 3600
 BATCH = 500
 KEEP_DAYS = 14
 TIMEOUT = 30.0
-PASS_SECONDS = 40.0  # a pass starts no call after this: with TIMEOUT, it ends within the minute after the next
-CLAIM_SECONDS = TIMEOUT + 60  # a claimed delivery is not due again for this long, unless its try is written first
+PASS_SECONDS = 40.0
+CLAIM_SECONDS = TIMEOUT + 60
 MAX_ERROR_CHARS = 2000
-REPUBLISH_SECONDS = 45  # a delivery the bus carried and nobody claimed since is published again (published_at, 0231)
-BUS_GRACE_SECONDS = 120  # while the bus is on, the minute's pass takes only deliveries due this long
+REPUBLISH_SECONDS = 45
+BUS_GRACE_SECONDS = 120
 
 
 def subscriptions(manifest: dict, tier: str, kind: str) -> list[str]:
@@ -159,7 +104,7 @@ async def emit(
             for taker, name in found
         ]
         await conn.execute(insert(tables.plugin_deliveries), values)
-    await deliver_soon(conn)  # a notification goes out once it commits
+    await deliver_soon(conn)
     return len(found)
 
 
@@ -246,7 +191,7 @@ def _lock_due(delivery_id: int):
         tables.plugin_deliveries,
         tables.plugins,
         tables.plugin_versions,
-        enablements(),  # project_plugins, and the features of the hub that are on (canvas, srs, tasks)
+        enablements(),
         tables.projects,
     )
     return (
@@ -365,10 +310,10 @@ def _settle(claim: _Claim, result: dict | None, error: str | None, retry_after: 
     tried = claim.attempts + 1
     later = error is not None and retry_after is not None
     put_off = claim.put_off + 1 if later else claim.put_off
-    failed = tried - put_off  # the tries that failed and were not put off
+    failed = tried - put_off
     if later and put_off >= MAX_PUT_OFF:
         outcome, values = "failed", {"state": "failed", "last_error": error}
-    elif later and retry_after is not None:  # later says so; the test tells the type checker
+    elif later and retry_after is not None:
         outcome, values = "retried", {"next_at": func.now() + put_off_for(retry_after), "last_error": error}
     elif error is not None and failed >= MAX_ATTEMPTS:
         outcome, values = "failed", {"state": "failed", "last_error": error}
@@ -418,7 +363,7 @@ async def _deliver_one(engine: AsyncEngine, delivery_id: int, config, host, skip
     outcome, statement = _settle(claim, tried.result, tried.error, tried.retry_after)
     async with engine.begin() as conn:
         if (await conn.execute(statement)).rowcount == 0:
-            return None  # another pass took it after its claim ran out
+            return None
     if outcome == "failed" and tried.error is not None:
         log.warning("plugin delivery failed", extra={"delivery_id": claim.id, "contribution": claim.name})
     return outcome
@@ -479,7 +424,7 @@ async def _next(conn: AsyncConnection) -> datetime | None:
     return when
 
 
-HOST = ""  # in a pass's silent plugins: the plugin host, which every isolated plugin goes through
+HOST = ""
 
 
 async def deliver(

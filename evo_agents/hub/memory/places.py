@@ -1,8 +1,5 @@
-"""Where the memory directories of Claude Code go on the hub: the slug rule of their names, and the places
-(``Place``) of the hub projects a person sees, at the paths ``hub registry pull`` gives their harness and repos on
-this machine (``Places``). ``evo_agents.hub.memory.core`` syncs the files of each directory with the place it finds here;
-its docstring says how a directory's place is decided.
-"""
+"""Where the memory directories of Claude Code go on the hub: the slug rule of their names, and the places of the hub
+projects a person sees on this machine. docs/hub.md (Memories) says how a directory's place is decided."""
 
 from __future__ import annotations
 
@@ -16,7 +13,7 @@ from evo_agents.hub.client import HubError
 from evo_agents.hub.registry import cluster_of
 from evo_agents.kg.project import binding_of, bound_project
 
-HARNESS = "harness"  # the location of a project's harness root
+HARNESS = "harness"
 
 SLUG = re.compile(r"[A-Za-z0-9-]{1,255}")
 PERSONAL_LOCATION = re.compile(r"[~A-Za-z0-9-][A-Za-z0-9-]{0,254}")
@@ -57,7 +54,7 @@ def personal_slug(location: str, home: Path) -> str | None:
 
 @dataclass(frozen=True)
 class Place:
-    scope: str  # project or personal
+    scope: str
     project: str | None
     location: str
 
@@ -83,12 +80,12 @@ def _listed(names) -> str:
 class Places:
     def __init__(self, home: Path, bindings: Mapping | None = None):
         self.home = home
-        self.bindings = dict(bindings or {})  # bound.json, as ``evo_agents.kg.project.read_bindings`` reads it
+        self.bindings = dict(bindings or {})
         self._claims: dict[str, set[Place]] = {}
-        self._roots: dict[str, set[str | None]] = {}  # per directory, the projects whose harness root it is
-        self._paths: dict[str, set[str]] = {}  # per directory, the paths that claimed it
+        self._roots: dict[str, set[str | None]] = {}
+        self._paths: dict[str, set[str]] = {}
         self._slugs: dict[Place, str] = {}
-        self._decided: dict[str, str | None | HubError] = {}  # what project_of found, per directory
+        self._decided: dict[str, str | None | HubError] = {}
 
     def add(self, place: Place, path: str, *, root: bool = False) -> None:
         self._decided.clear()
@@ -112,13 +109,13 @@ class Places:
         clusters = [c for c in registry.get("clusters") or [] if isinstance(c, dict)]
         for project in projects:
             if not isinstance(project, dict) or not isinstance(project.get("harness"), dict):
-                continue  # registered without its harness paths: no directory of this machine is its own
+                continue
             held = next((c for c in clusters if _owns_cluster(c, project, hub_url)), None)
             workspace = held.get("workspace") if held else None
             base = Path(workspace).expanduser() if isinstance(workspace, str) and workspace else None
             cluster = cluster_of(project, hub_url, base)
             if cluster is None:
-                continue  # an empty harness names no paths either
+                continue
             harness = Place("project", project["name"], HARNESS)
             places.add(harness, cluster["root"], root=True)
             if held and isinstance(held.get("root"), str):
@@ -163,7 +160,7 @@ class Places:
                 "not synced; a harness is the root of one hub project, so one of these registrations has to go"
             )
         if roots:
-            return next(iter(roots))  # the harness root wins over a binding and over repo listings
+            return next(iter(roots))
         listing = {place.project for place in claims}
         fix = f"`evo-agents kg bind --project <name> {sorted(self._paths.get(name, {name}))[0]}`"
         bound, where = self._bound(name)

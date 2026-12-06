@@ -1,51 +1,5 @@
-"""``evo-agents hub mcp`` (the command is ``evo_agents.hub.cli.mcp``): MCP over stdio for any runtime, carried to the
-hub's /mcp over HTTPS.
-
-Every runtime attaches the hub the same way, by starting this command, and the token stays in ~/.evo/hub/token: no
-configuration file of a runtime holds an Authorization header. Each line on stdin is one JSON-RPC message. It goes to
-the hub as one POST /mcp with the token, the session's project (X-Evo-Project: --project, else the project
-``resolve_project`` finds for the working directory) and its sink (X-Evo-Sink: --sink, default claude-code@anthropic),
-and the hub's answer comes back as one line on stdout, as the hub wrote it. Inside a run of this machine's worker
-(EVO_RUN_ID, which the daemon sets for a run's agent, and the worker's token and configuration in its state directory,
-``$EVO_WORKER_HOME`` or ~/.evo/worker), the message goes with the worker token and X-Evo-Run instead, whether or not
-~/.evo/hub/token exists, and without X-Evo-Project: the hub binds the session to the run's project and scopes what it
-reads and writes to it (``evo_agents.hub.server.mcp.core``). A notification gets no line. Once the
-handshake is done, every message carries the negotiated MCP-Protocol-Version. A message of the 2026-07-28 revision,
-which has no handshake and carries its version in ``params._meta``, gets the headers that revision's HTTP binding
-asks for instead: MCP-Protocol-Version, Mcp-Method and Mcp-Name.
-
-The endpoint is stateless: each message is a request of its own. The requests go over kept-alive connections
-(``evo_agents.hub.client.Connections``), so a tool call pays for no TCP or TLS handshake once one was made, and a hub
-that restarted is reached on a new connection by the next message. A refused connection, as while the hub restarts, is
-tried RETRIES more times. When the hub gives no MCP answer (it cannot be reached, it refuses the token, or it answers
-something else), the proxy answers in its place: initialize, ping and tools/list from the tool list it carries
-(``evo_agents.hub.mcp.tools``), and server/discover for a message of the 2026-07-28 revision, so the session still
-starts and sees its tools; every tool call with a short error naming the hub's URL; any other request with a JSON-RPC
-error saying the same. Its answers to a message of that revision have the fields the revision requires, and those a
-client may cache say they are stale at once, so the hub's own answers replace them. Credentials are read again for
-every message, so an ``evo-agents hub login`` made meanwhile counts at once.
-
-A Claude Code session that has the evo-kg plugin as well gets the kg_* tools from evo-kg alone (``claude_plugins``):
-the proxy then drops them from every tools/list, the hub's or its own, and answers initialize and server/discover,
-the hub's or its own, with the hub's instructions without the graph's paragraph (``mcp_tools.without_kg``): a client
-of the 2026-07-28 revision takes the instructions from server/discover, one of an older revision from initialize. A
-session without it gets them from the hub.
-Either way, the labels of every kg_* result the hub answers join the session label, as the evo-kg PostToolUse hook
-joins those of evo-kg's (``evo_agents.kg.sessions``): a read of the graph counts whichever server answered it, and
-hiding the tools from a listing never leaves a call to them unlabelled. The messages chat_message and chat_thread read
-join it the same way. That label is the one of the Claude Code session the proxy started in (CLAUDE_CODE_SESSION_ID),
-the only file the proxy writes. A memory_write goes to the hub with the label's audience added to the one it names
-(``with_session_audience``), so a memory derived from a chat the session read carries the chat's audience; when the
-label cannot be read, the proxy answers the call with an error and the hub gets nothing.
-
-Messages are answered concurrently, WORKERS at a time, the handshake first. Besides the session label, the proxy writes
-nothing on this machine, and never prints the token or what a message holds: stderr gets one line when the hub stops
-answering, one when it answers again, and one with the exception's type when a kg_* result cannot join the session
-label (the answer still goes back).
-
-``McpClient`` is the same channel for single tool calls, which ``kg serve --backend hub`` and ``kg query --backend
-hub`` use. Standard library only.
-"""
+"""evo-agents hub mcp: MCP over stdio for any runtime, carried to the hub's /mcp over HTTPS, and answered in the
+hub's place while it cannot be reached (docs/hub.md). McpClient is the same channel for single tool calls."""
 
 from __future__ import annotations
 
@@ -88,17 +42,17 @@ from evo_agents.hub.memory.core import AGENT_SINK
 from evo_agents.worker.home import WorkerHome, WorkerStateError
 
 MCP_PATH = "/mcp"
-TIMEOUT = 120.0  # seconds for one message: a tool call may first fetch the project's graph into the hub's cache
-RETRIES = 2  # more tries of a message whose connection was refused
-RETRY_DELAY = 0.5  # seconds before the first retry, doubling after
+TIMEOUT = 120.0
+RETRIES = 2
+RETRY_DELAY = 0.5
 WORKERS = 4
-PARSE_FAILED = {"code": -32700, "message": "parse error"}  # what kg serve answers to a line that is not JSON
-HUB_ERROR = -32000  # JSON-RPC's range for server errors: the hub gave no answer
-ENVELOPE_VERSION = "io.modelcontextprotocol/protocolVersion"  # params._meta key of a 2026-07-28 message
-SERVER_INFO = "io.modelcontextprotocol/serverInfo"  # result._meta key naming the server in a 2026-07-28 answer
-NAMED_BY = {"tools/call": "name", "prompts/get": "name", "resources/read": "uri"}  # the param Mcp-Name mirrors
-RUN_VARIABLE = "EVO_RUN_ID"  # set by the worker daemon for the agent of a run (evo_agents.worker.run)
-KG_PLUGIN = "evo-kg"  # the plugin that serves the kg_* tools of a session that has it
+PARSE_FAILED = {"code": -32700, "message": "parse error"}
+HUB_ERROR = -32000
+ENVELOPE_VERSION = "io.modelcontextprotocol/protocolVersion"
+SERVER_INFO = "io.modelcontextprotocol/serverInfo"
+NAMED_BY = {"tools/call": "name", "prompts/get": "name", "resources/read": "uri"}
+RUN_VARIABLE = "EVO_RUN_ID"
+KG_PLUGIN = "evo-kg"
 _HEADER_SAFE = re.compile(r"[\x20-\x7e]*")
 _SENTINEL = re.compile(r"=\?base64\?.*\?=")
 
@@ -205,7 +159,7 @@ class McpClient:
         except ValueError:
             payload = None
         if isinstance(payload, dict) and payload.get("jsonrpc") == "2.0" and ({"result", "error"} & payload.keys()):
-            return payload  # an MCP answer, whatever the status: the SDK sends its own errors with 4xx
+            return payload
         if status == 202 and payload is None:
             return None
         if 300 <= status < 400:
@@ -251,7 +205,7 @@ def session_credentials() -> Credentials:
     return saved_credentials() if current_run() is not None else load_credentials()
 
 
-READ_TOOLS = KG_TOOL_NAMES | CHAT_TOOL_NAMES  # the tools whose results join the session label
+READ_TOOLS = KG_TOOL_NAMES | CHAT_TOOL_NAMES
 MEMORY_WRITE = "memory_write"
 
 
@@ -277,7 +231,7 @@ def with_session_audience(message):
     arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
     named = arguments.get("audience", [])
     if not audience or not isinstance(named, list) or not all(isinstance(p, str) for p in named):
-        return message  # nothing to add, or an audience the hub refuses as it is
+        return message
     joined = sorted({*audience, *named})
     return {**message, "params": {**params, "arguments": {**arguments, "audience": joined}}}
 
@@ -307,17 +261,17 @@ class Proxy:
     ):
         self.project = project
         self.sink = sink
-        self.kg = kg  # False: the session has evo-kg, which serves the kg_* tools (see the module)
+        self.kg = kg
         self.credentials = credentials
         self.timeout = timeout
         self.sleep = sleep
         self.connections = connections
         self.workers = workers
         self.err = err or sys.stderr
-        self.protocol: str | None = None  # negotiated by the handshake
+        self.protocol: str | None = None
         self._out = None
         self._lock = threading.Lock()
-        self._failing: str | None = None  # the hub's failure last reported on stderr
+        self._failing: str | None = None
 
     def run(self, stdin, stdout) -> int:
         self._out = stdout
@@ -331,7 +285,7 @@ class Proxy:
                     self._write({"jsonrpc": "2.0", "id": None, "error": PARSE_FAILED})
                     continue
                 if isinstance(message, dict) and message.get("method") == "initialize":
-                    self.handle(message)  # the version it settles goes with every message after it
+                    self.handle(message)
                 else:
                     pool.submit(self.handle, message)
         return 0
@@ -339,7 +293,7 @@ class Proxy:
     def handle(self, message) -> None:
         try:
             reply = self.answer(message)
-        except Exception as exc:  # one message never stops the proxy
+        except Exception as exc:
             reply = self._standing_in(message, f"evo-agents hub mcp failed on this message ({type(exc).__name__})")
         if reply is not None:
             self._write(self._for_session(message, reply))
@@ -352,14 +306,14 @@ class Proxy:
         if method == "tools/call":
             try:
                 note_read(message, result)
-            except Exception as exc:  # the label is the session's record, never a reason to lose the answer
+            except Exception as exc:
                 self._note(f"evo-agents hub mcp: session label not updated for this result ({type(exc).__name__})")
         return reply if self.kg else {**reply, "result": without_kg(method, result)}
 
     def answer(self, message):
         try:
             message = with_session_audience(message)
-        except ValueError as exc:  # the memory would leave without the audience of what the session read
+        except ValueError as exc:
             return self._standing_in(message, f"{exc}; nothing was written")
         try:
             credentials = self.credentials()
@@ -379,9 +333,9 @@ class Proxy:
             return self._standing_in(message, str(exc))
         self._report(None, client.url)
         if not isinstance(message, dict):
-            return reply  # not a message MCP knows, such as a batch: the hub's refusal goes back as it is
+            return reply
         if "id" not in message:
-            return None  # a notification
+            return None
         if isinstance(reply, dict) and reply.get("id") is None:
             reply = {**reply, "id": message["id"]}  # the SDK refuses some messages before reading their id
         if message.get("method") == "initialize" and isinstance(reply, dict):
@@ -420,9 +374,9 @@ class Proxy:
             result = {"content": [{"type": "text", "text": f"error: {reason}"}], "isError": True}
         else:
             return {"jsonrpc": "2.0", "id": message["id"], "error": {"code": HUB_ERROR, "message": reason}}
-        if modern:  # what the revision requires of every result, and of those a client may cache
+        if modern:
             if method in ("server/discover", "tools/list"):
-                result.update(cacheScope="private", ttlMs=0)  # stale at once: the hub's answer replaces it
+                result.update(cacheScope="private", ttlMs=0)
             result.update(resultType="complete", _meta={SERVER_INFO: {"name": SERVER_NAME, "version": __version__}})
         return {"jsonrpc": "2.0", "id": message["id"], "result": result}
 

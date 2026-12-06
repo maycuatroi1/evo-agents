@@ -1,16 +1,5 @@
-"""The guard of private names in a member's Claude Code session (core plugin guard, ``docs/guard.md``).
-
-- ``take``, at SessionStart: the hub's policy (GET /v1/guard/policy) kept in ``<hub dir>/guard-policy.json``; a hub
-  without the plugin answers 404 and the file is removed, so nothing is guarded.
-- ``evo-agents hub hook pre-tool-use`` (PreToolUse of Bash): a command that commits, pushes or writes text with ``gh``
-  (``pr``, ``issue``, ``release``, ``api``) to a guarded repo is denied when its text, a file it names for a message
-  or a body, or for a push the commits it sends, holds a private name. The reason names each name as the session
-  wrote it, so the agent rewrites it with a fictional one. For a repo that declares ``language: en`` the command, the
-  files it names and the messages a push sends are denied for Vietnamese diacritics the same way, and what ``gh``
-  writes for a bare ``@handle`` of an agent of the hub, which GitHub would send to the GitHub user of that login. A
-  command the hook cannot read for a repo goes on: the hook guards what it can see and never blocks a session for its
-  own failure.
-"""
+"""The guard of private names in a member's Claude Code session (core plugin guard, docs/guard.md): the policy
+taken at SessionStart and the PreToolUse check of what a Bash command commits, pushes or writes with gh."""
 
 from __future__ import annotations
 
@@ -44,7 +33,7 @@ def take(hub: Hub) -> str | None:
     try:
         data = hub.call("GET", paths.GUARD_POLICY)
     except HubError as exc:
-        if exc.status == 404:  # a hub without the guard plugin's route
+        if exc.status == 404:
             path.unlink(missing_ok=True)
         return None
     try:
@@ -98,12 +87,12 @@ def check_command(policy: Policy, command: str, cwd: str) -> str | None:
     where = _where(command, cwd)
     named = REPO_FLAG.search(command) if writing else None
     url = named["repo"] if named and policy.guards(named["repo"]) else None
-    if url is None and (committing or pushing or not named):  # gh without --repo writes to the checkout's repo
+    if url is None and (committing or pushing or not named):
         url = guard_check.guarded_remote(policy, where)
     if url is None:
         return None
     texts = [command, *_files(command, where)]
-    said = list(texts)  # what the language a repo declares applies to: the command, its files, the messages pushed
+    said = list(texts)
     try:
         if pushing:
             words = pushing["rest"].split()

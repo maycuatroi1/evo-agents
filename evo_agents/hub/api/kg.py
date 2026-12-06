@@ -1,12 +1,5 @@
-"""The base the clients of a project's graph share: :class:`KgCollection`, one collection of ``/v1/kg/<project>``
-with the call variants the ``hub kg`` commands and the graph's sync ask with (a timeout, characters a part keeps,
-a body sent only when there is one), and :func:`asked`, a call with only the arguments given.
-
-Its collections are the gateways the ``hub kg`` commands and ``kg serve`` ask: :class:`Builds`, :class:`Sources`,
-:class:`InitRuns`, :class:`AnswerJobs`, :class:`Uploads`, and :class:`GraphHealth`, the measures of the graph the
-Curator takes (/v1/projects/{project}/curator/kg-health). What takes waiting or sending in parts runs in
-``evo_agents.hub.kg.client.routes``.
-"""
+"""The base the clients of a project's graph share (KgCollection, asked) and the collections the hub kg commands
+and kg serve ask, under /v1/kg/<project>."""
 
 from __future__ import annotations
 
@@ -15,7 +8,7 @@ from typing import Any, ClassVar
 from evo_agents.hub.api.resource import KgResource
 from evo_agents.hub.api.routes import quoted
 
-ANSWER_PAGE = 1000  # lines of one read of a job's answers
+ANSWER_PAGE_LINES = 1000
 ANSWER_LINE = ("id", "question", "answer", "evidence", "model", "input_tokens", "output_tokens")
 
 
@@ -113,7 +106,7 @@ class AnswerJobs(KgCollection):
         out: list[dict] = []
         offset = 0
         while True:
-            found = self.call("GET", job_id, "lines", offset=offset, limit=ANSWER_PAGE) or {}
+            found = self.call("GET", job_id, "lines", offset=offset, limit=ANSWER_PAGE_LINES) or {}
             for item in found["lines"]:
                 line = {key: item[key] for key in ANSWER_LINE}
                 line["id"] = (ids or {}).get(item["id"], item["id"])

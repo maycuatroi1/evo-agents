@@ -1,26 +1,5 @@
-"""The live view of a run's browser: its wire format, shared by the api's relay (``evo_agents.hub.server.browser.service.view``)
-and the worker daemon's broker (``evo_agents.worker.browser.live``). Standard library only. ``docs/workers.md``
-describes the relay.
-
-A frame is one binary websocket message of at most MAX_FRAME_BYTES, whose first byte is its type; the bytes after it
-are the payload, a JSON object unless said otherwise:
-
-- INPUT, viewer to worker: one event the person made (``parse_event`` says which and what each holds).
-- SCREEN, worker to viewer: one screencast frame of the tab watched, or one still of it while it is in the background,
-  where Chromium paints nothing; the length of a JSON header as an unsigned 32-bit big-endian integer, the header
-  (``{"seq", "width", "height", "top", "scale"}``: the page's size in CSS pixels, the offset of its top and its zoom, as
-  Chromium's screencast metadata gives them, or a still's size with top 0 and scale 1), then the JPEG.
-- STATE, worker to viewer: the browser as the broker sees it, ``{"mode": "agent"|"human", "tabs": [{"id", "url",
-  "title"}], "active": <id>}`` and a ``notice`` once when it refused an event (a URL of another scheme).
-- ACK, viewer to worker: ``{"seq": n}``, the viewer drew screen frame n; the worker sends the next one after it.
-- VIEW, hub to worker: ``{"viewing": bool, "login": bool}``, whether someone watches, and whether the run waits on a
-  login decision, so it opens in human mode.
-- LINK, hub to viewer: ``{"worker": bool}``, whether the worker's end is connected; frames pass only while it is.
-
-Coordinates of an event are CSS pixels of the page, as the SCREEN header measures it. The viewer's first message is
-the hello, a text message ``{"csrf": "<the session's X-Evo-CSRF value>"}``; every message after it is a frame. A socket
-the hub closes carries one of the CLOSE_* codes of ``evo_agents.hub.terminal``.
-"""
+"""The live view of a run's browser: its wire format, shared by the api's relay and the worker daemon's broker
+(docs/workers.md describes the relay). Standard library only."""
 
 from __future__ import annotations
 
@@ -29,19 +8,19 @@ import struct
 
 from evo_agents.hub.terminal import FrameError
 
-INPUT = 0  # viewer to worker: an event of the person
-SCREEN = 1  # worker to viewer: a screencast frame
-STATE = 2  # worker to viewer: mode and tabs
-ACK = 3  # viewer to worker: a screen frame drawn
-VIEW = 4  # hub to worker: someone watches, or no longer
-LINK = 5  # hub to viewer: the worker's end is there, or not
+INPUT = 0
+SCREEN = 1
+STATE = 2
+ACK = 3
+VIEW = 4
+LINK = 5
 TYPES = (INPUT, SCREEN, STATE, ACK, VIEW, LINK)
 FROM_VIEWER = frozenset({INPUT, ACK})
 FROM_WORKER = frozenset({SCREEN, STATE})
-MAX_FRAME_BYTES = 512 * 1024  # a whole frame, its type byte included; the web terminal keeps its own 64 KiB
+MAX_FRAME_BYTES = 512 * 1024
 
-AGENT = "agent"  # the agent drives the browser; the person watches and picks the tab watched
-HUMAN = "human"  # the person drives it: the run was taken over, or waits on a login decision
+AGENT = "agent"
+HUMAN = "human"
 MODES = (AGENT, HUMAN)
 
 MOUSE_ACTIONS = ("down", "up", "move")
@@ -49,12 +28,12 @@ BUTTONS = ("none", "left", "middle", "right", "back", "forward")
 KEY_ACTIONS = ("down", "up")
 NAVIGATIONS = ("back", "forward", "reload")
 EVENTS = ("mouse", "wheel", "key", "text", "paste", "tab", "open", *NAVIGATIONS)
-MAX_COORDINATE = 100_000.0  # CSS pixels, either way
-MAX_MODIFIERS = 15  # Alt 1, Ctrl 2, Meta 4, Shift 8
+MAX_COORDINATE = 100_000.0
+MAX_MODIFIERS = 15
 MAX_BUTTONS = 31
 MAX_CLICKS = 3
-MAX_NAME_CHARS = 64  # a key's key and code, a tab's id
-MAX_KEY_TEXT_CHARS = 16  # the text a key types
+MAX_NAME_CHARS = 64
+MAX_KEY_TEXT_CHARS = 16
 MAX_URL_CHARS = 8192
 _LENGTH = struct.Struct(">I")
 _TYPES_TEXT = "input (0), screen (1), state (2), ack (3), view (4) and link (5)"

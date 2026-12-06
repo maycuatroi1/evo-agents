@@ -1,11 +1,5 @@
-"""The difference between two revisions of a plan, line by line, for people reading the plan's history.
-
-Both revisions are written as their git copy writes them (``evo_agents.hub.mirror.plan_text``: keys in the copy's
-fixed order, long text folded), so the lines that change are the lines a person would see change in the copy. The
-result is a unified diff split into hunks, each line numbered in the text it comes from: context lines carry both
-numbers, an added line only the new one, a removed line only the old one. Standard library only, besides the
-mirror's YAML writer.
-"""
+"""The difference between two revisions of a plan, line by line, as its git copy writes them, for people reading
+the plan's history."""
 
 from __future__ import annotations
 
@@ -24,14 +18,14 @@ LineKind = Literal["context", "added", "removed"]
 @dataclass(frozen=True)
 class DiffLine:
     kind: LineKind
-    old: int | None  # 1-based number in the old text; None for an added line
-    new: int | None  # 1-based number in the new text; None for a removed line
-    text: str  # without its line break
+    old: int | None
+    new: int | None
+    text: str
 
 
 @dataclass
 class Hunk:
-    old_start: int  # 1-based, as in ``@@ -old_start,old_lines +new_start,new_lines @@``
+    old_start: int
     old_lines: int
     new_start: int
     new_lines: int

@@ -1,31 +1,5 @@
 """How the hub's api and its job worker call a plugin's contribution to an extension point, core or isolated
-(``docs/plugins.md``, section Extension points).
-
-The two tiers share one contract: the params of plugin/1's method for the point (``evo_agents.plugins.protocol``)
-go in and the result plugin/1 allows comes out, checked against ``protocol.RESULTS`` whichever tier answered, so a
-result the hub cannot use never reaches a caller (``checked``). A core plugin's contribution names its Python
-(``python``, ``module:attribute``), which runs here: ``handler(params, context)``, awaited when it returns an
-awaitable, with a ``CoreContext`` (the plugin, the hub's engine and config, the project). An isolated plugin's runs in
-its backend, which the plugin host runs apart from the hub (``PluginHostClient``): the host answers within the
-timeout, a 503 when the backend is down (``PluginHostUnavailable``), the backend's error as ``PluginCallError``. A
-core plugin's exception becomes a ``PluginCallError`` too, logged with its traceback, unless it carries a number
-``retry_after``: the plugin asks to be tried again that many seconds later, which the error keeps and the log says
-without a traceback. The
-503 carries why a backend is down, a failed start's text included; the client keeps it out of the message a project
-member reads (``DOWN``), and a hub admin reads it in the backend's status.
-
-The core plugins of this process are those of the entry point group ``evo_agents.plugins``
-(``evo_agents.plugins.core``) and the features of the hub that run on the same extension points (``BUILTIN``: canvas,
-srs, tasks, docs), read once (``core_registry``; a test that installs others clears it). A plugin is reachable in a
-project while it is installed on the hub, not turned off, and enabled by the project (``enabled_query``), and what it may do
-there is what the project granted that its installed version still asks for (``effective_grant``): the extension
-points check both on every call, never once for all. A feature of ``BUILTIN`` is no plugin: its row in the store is
-marked ``builtin``, no store or project lists it as a plugin, and it is enabled in each project the feature is on in
-(``evo_agents.hub.feature_rule``), granted all it asks for (``enablements``).
-
-This module is outside ``evo_agents.hub.server`` so the job worker (``evo_agents.hub.worker``) runs plugins' jobs and
-events with it, and imports nothing of the server.
-"""
+(docs/plugins.md, section Extension points)."""
 
 from __future__ import annotations
 
@@ -49,11 +23,9 @@ from evo_agents.plugins.protocol import INTERNAL_ERROR, POINT_METHODS, result_pr
 
 log = logging.getLogger(__name__)
 
-DEFAULT_TIMEOUT = 30.0  # seconds one call to a plugin may take
+DEFAULT_TIMEOUT = 30.0
 DOWN = "its backend is not running now; a hub admin sees why in the plugin's backend status"
-NAMESPACE = "__"  # between a plugin's id and its tool's name on /mcp: sample__echo
-# The features of the hub that run on the plugins' extension points, by id: the manifest of each, as a core plugin's
-# entry point names it. Each is a feature of evo_agents.hub.features of the same id.
+NAMESPACE = "__"
 BUILTIN = {
     "canvas": "evo_agents.hub.server.canvas:MANIFEST",
     "srs": "evo_agents.hub.server.srs:MANIFEST",
@@ -288,7 +260,7 @@ async def call(
         raise
     except Exception as exc:  # a core plugin's own code may raise anything; it fails the call, never the hub
         wait = retry_after_of(exc)
-        if wait is not None:  # the plugin asked for a later try: no fault of its code, so no traceback
+        if wait is not None:
             contribution = f"{plugin}:{point}:{item['name']}"
             log.info("core plugin asks to try later", extra={"contribution": contribution, "retry_after_s": wait})
             said = f"plugin {plugin} asks to be tried again in {wait:g}s: {type(exc).__name__}"

@@ -1,10 +1,5 @@
-"""The commands plugins add to the CLI (extension point ``cli``), as a list: the one the hub gives at
-``GET /v1/cli/plugins`` (``evo_agents.hub.server.plugins.routes.commands``), kept in ``cli-plugins.json`` of the login directory
-(``~/.evo/hub``), and the one of the core plugins installed with the CLI, read from their ``cli.json`` without
-importing them. ``evo_agents.hub.cli.extensions`` builds the parsers of ``evo-agents hub <plugin> <command>``
-from it, and ``evo_agents.hub.contract`` builds the contract under ``BUNDLED_ONLY``, from the bundled plugins alone.
-Standard library only, like the rest of the client.
-"""
+"""The commands plugins add to the CLI (extension point cli), as the hub lists them and as the core plugins installed
+with the CLI declare them in cli.json, read without importing them."""
 
 from __future__ import annotations
 
@@ -20,7 +15,7 @@ from evo_agents.hub.client import Hub, HubError, hub_dir, load_credentials
 PATH = paths.CLI_PLUGINS
 CACHE_FILE = "cli-plugins.json"
 VERSION = 1
-ENTRY_POINT_GROUP = "evo_agents.plugins"  # evo_agents.plugins.core
+ENTRY_POINT_GROUP = "evo_agents.plugins"
 BUNDLED_FILE = "cli.json"
 
 
@@ -90,8 +85,7 @@ def bundled() -> list[dict]:
     return found
 
 
-# True while the contract (``evo_agents.hub.contract``) builds the parser: the bundled plugins alone, so the contract
-# does not depend on the list a machine kept from its hub.
+# The contract must not depend on the plugin list a machine kept from its hub.
 BUNDLED_ONLY: contextvars.ContextVar[bool] = contextvars.ContextVar("bundled_only", default=False)
 
 

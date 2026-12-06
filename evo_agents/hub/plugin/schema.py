@@ -1,18 +1,5 @@
-"""The tables of core plugins and their chains of migrations (root key ``schema`` of a core plugin's manifest).
-
-A core plugin outside evo-agents carries its own tables, a ``sqlalchemy.MetaData`` of its package (``metadata``), and
-its own chain of Alembic revisions (``migrations``, a package of ``NNNN_<name>.py`` files in one straight chain, each
-revision id starting with the plugin's table prefix). ``evo_agents.hub.migrate.migrate`` runs the hub's chain first,
-then the chain of each installed core plugin, by id, under the same advisory lock, one transaction each; a chain records
-its revisions in a version table of its own, ``alembic_version_<id>`` (``-`` made ``_``). The environment of every
-plugin chain is the hub's (``evo_agents/hub/plugin_migrations``): the plugin ships revisions, not an env.py.
-
-Every table of a plugin's metadata starts with its table prefix and points its foreign keys only at the hub's keys
-(``HUB_KEYS``), which ``plugin_metadata`` holds as stubs; the hub never points a key at a plugin's table, and its own
-chain never compares a plugin's table (``evo_agents/hub/migrations/env.py``). ``adopt_tables`` takes tables that exist
-already, made by the hub's older chain, as they are: it creates the missing ones, compares the others with the metadata
-and stops on a difference, and changes no row.
-"""
+"""The tables of core plugins and their chains of migrations (root key schema of a core plugin's manifest), which
+evo_agents.hub.migrate runs after the hub's own chain (docs/plugins.md)."""
 
 from __future__ import annotations
 
@@ -35,7 +22,7 @@ HUB_KEYS = (
     "canvas_claims.id",
     "runs.id",
     "invites.id",
-)  # what a plugin's foreign key may point at
+)
 VERSION_TABLE = "alembic_version_{prefix}"
 
 
@@ -46,8 +33,8 @@ class PluginSchemaError(RuntimeError):
 @dataclass(frozen=True)
 class PluginChain:
     plugin_id: str
-    metadata: str  # module:attribute
-    migrations: str  # package of the revisions
+    metadata: str
+    migrations: str
     adopts: tuple[str, ...]
 
     @property
@@ -95,7 +82,7 @@ def load_metadata(chain: PluginChain) -> MetaData:
         value = importlib.import_module(module)
         for part in attribute.split("."):
             value = getattr(value, part)
-    except Exception as exc:  # the plugin's module may raise anything while it loads
+    except Exception as exc:
         raise PluginSchemaError(
             f"{chain.plugin_id}: {chain.metadata} does not load: {type(exc).__name__}: {exc}"
         ) from None
@@ -113,7 +100,7 @@ def load_metadata(chain: PluginChain) -> MetaData:
 def versions_directory(chain: PluginChain) -> Path:
     try:
         return Path(str(resources.files(chain.migrations)))
-    except Exception as exc:  # ModuleNotFoundError, or a namespace without files
+    except Exception as exc:
         raise PluginSchemaError(
             f"{chain.plugin_id}: no package {chain.migrations}: {type(exc).__name__}: {exc}"
         ) from None
@@ -196,7 +183,7 @@ def adopt_tables(connection: Connection, metadata: MetaData, names) -> list[str]
 
 
 def _said(item) -> str:
-    if isinstance(item, list):  # modify_* come grouped
+    if isinstance(item, list):
         return ", ".join(_said(part) for part in item)
     kind = item[0]
     if kind in ("add_column", "remove_column"):

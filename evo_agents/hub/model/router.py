@@ -1,49 +1,5 @@
-"""A run's model chosen by its difficulty and the project's Token strategy (plans super-board-parity-2, criterion a6,
-and token-and-quota-economy, criterion a3): the rules the hub and the worker share. Standard library only: the worker
-imports it.
-
-The project's policy has the section ``routing`` (``evo_agents.hub.autonomy.core``), off by default: ``enabled``, the
-``strategy``, ``hard_reserve_pct``, ``five_hour_ceiling_pct``, the ``scorer`` model (``off``: none), the ``ladder``
-from each difficulty to a model and its ``overflow``, a model of each difficulty for when the subscription runs low.
-A model is a runtime's own name (``haiku``, ``sonnet``, ``opus``) or a gateway model, ``<prefix>/<model>``.
-
-While routing is on, the hub rates a run that names no model before its credentials are leased, with no model call
-(``rate``):
-
-- a step that says its ``difficulty`` has it;
-- a step about a migration or security, the plan's last step when it merges or deploys, and a prescribed step (one
-  without ``acceptance``) are hard; a step whose files are documents alone, or that exports or documents, is easy; any
-  other step is medium;
-- a plan run is hard, an author run medium unless its request reads hard; a short question is easy;
-- a chat run that works on plan steps is at least as hard as the hardest of them (``with_steps``): the coordinator's
-  session of a plan handed to a system covers its open steps, an ask whose brief names a step that step;
-- a free prompt (a task, a chat turn, a long question) is rated by the words it holds, then by the role of its agent;
-  one that says nothing either way is left to the scorer, one short turn on the worker when ``scorer`` is not ``off``,
-  and is medium (FALLBACK) when it is.
-
-A run of the same step, or a rerun of a run, whose run before it failed on easy or medium is rated one level higher
-(``escalate``). ``choose`` then takes the ladder's model or the overflow's for that difficulty by the strategy and the
-quota of the subscription (``Quota``: the most of a weekly window left among the run's own accounts, a window not
-reported or past its reset counting unused):
-
-- ``surplus-first`` (the default) runs on the ladder while the subscription has more than ``hard_reserve_pct`` of its
-  week left and its five-hour window is under ``five_hour_ceiling_pct``; past that an easy or medium run takes the
-  overflow, and a hard one keeps the ladder until the subscription is used up;
-- ``cost-first`` always gives an easy or medium run the overflow's model, the cheap one, and a hard run the ladder's;
-- ``quota-burn`` gives every run the ladder's hard model while the subscription is out of its reserve and under its
-  ceiling, and goes as surplus-first past that.
-
-An overflow difficulty without a model keeps the ladder's. The hub keeps what it chose on the run (``runs.routing``,
-``record``), with the difficulty, where it came from (``source``), why, the strategy, the branch and the level it
-escalated from, and hands the worker the routing of the claim; a gateway model leases the run a gateway key, a
-runtime's own model the native accounts. The worker records the model its runtime used (``runs.model_used``).
-
-- Only a run of ROUTED_KINDS on ROUTED_RUNTIMES is rated. The Judge of the merge queue and of the Curator keeps the rule
-  of ``evo_agents.hub.curator.judges``, and the other runs of the Curator keep the model of the charter.
-- A run pinned to a model is not rated: the dispatch named one (``--model``), or its agent profile allows exactly one
-  (``pinned_by_profile``). A model the profile's allowlist leaves out is refused at the dispatch as before; a chosen
-  model the allowlist leaves out is not used, and the session keeps the model it would have had.
-"""
+"""A run's model chosen by its difficulty and the project's Token strategy (docs/hub.md, policy routing): the rules
+the hub and the worker share. Standard library only: the worker imports it."""
 
 from __future__ import annotations
 
@@ -52,22 +8,21 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 LEVELS = EASY, MEDIUM, HARD = ("easy", "medium", "hard")
-FALLBACK = MEDIUM  # the difficulty of a run neither the rules nor the scorer rated
-ROUTED_KINDS = ("step", "plan", "author", "task", "chat", "question")  # the kinds of run whose model may be chosen
+FALLBACK = MEDIUM
+ROUTED_KINDS = ("step", "plan", "author", "task", "chat", "question")
 ROUTED_RUNTIMES = ("claude-code", "opencode", "codex", "any")
-NATIVE_RUNTIME = "claude-code"  # the runtime whose own models the ladder names without a prefix
+NATIVE_RUNTIME = "claude-code"
 STRATEGIES = SURPLUS_FIRST, COST_FIRST, QUOTA_BURN = ("surplus-first", "cost-first", "quota-burn")
 DEFAULT_STRATEGY = SURPLUS_FIRST
-SCORER_OFF = "off"  # routing.scorer: no scorer; a free prompt the rules cannot rate is FALLBACK
-SOURCES = ("plan", "rule", "role", "scorer", "fallback")  # where a run's difficulty came from
+SCORER_OFF = "off"
+SOURCES = ("plan", "rule", "role", "scorer", "fallback")
 BRANCHES = LADDER, OVERFLOW = ("ladder", "overflow")
-# the keys the hub's rating adds to a run's record (``record``), left out while null
 HUB_KEYS = ("source", "reason", "strategy", "branch", "escalated_from", "gateway", "quota", "pending", "choices")
-MAX_PROMPT_CHARS = 12_000  # of the run's prompt the scorer reads: its start, where the task is
+MAX_PROMPT_CHARS = 12_000
 MAX_ERROR_CHARS = 300
 MAX_REASON_CHARS = 300
-SHORT_QUESTION_CHARS = 600  # a question this long or shorter is easy
-SHORT_PROMPT_CHARS = 200  # a task or chat turn this short, with words of easy work, is easy
+SHORT_QUESTION_CHARS = 600
+SHORT_PROMPT_CHARS = 200
 SCORER_PROMPT = """Rate how hard the coding task below is for an AI coding agent, as one word:
 easy: a small, local change with an obvious way to do and check it;
 medium: a change across a few files, or one that needs some reading of the code first;

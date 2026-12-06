@@ -1,14 +1,5 @@
-"""Plan writes against the hub, shared by ``evo-agents hub plan`` (``cli.plan``), the MCP tools of the hub
-(``evo_agents.hub.server.mcp.core``) and ``evo-agents worker plan``: ``put_file``, ``patch_item``, ``complete_plan``,
-``abandon_plan``, ``reopen_plan`` and ``import_plans``, each against one ``Hub`` (anything with its ``call`` and
-``url``), and the keys of the hub's answers they print.
-
-A write the hub refuses with a revision conflict (someone changed the plan since it was read) is retried for
-``patch``, ``step`` and ``complete`` on the new revision, at most ATTEMPTS times, and only when the retry cannot
-undo the other change (``check_retry``): a patch whose keys the other change set on the same item stops with an
-error instead, so no update is lost. ``put`` never retries. Standard library and PyYAML only, like the rest of the
-client.
-"""
+"""Plan writes against the hub, shared by evo-agents hub plan, the hub's MCP tools and evo-agents worker plan.
+A revision conflict is retried only when the retry cannot undo the other change."""
 
 from __future__ import annotations
 
@@ -21,10 +12,9 @@ from evo_agents.hub.mirror import PLAN_ID, harness_project, harness_root, plans_
 from evo_agents.hub.plans.core import AREAS, UPDATABLE, PlanProblem, step_index
 from evo_agents.infra.retry import RetryPolicy
 
-ATTEMPTS = 5  # writes sent for one patch or complete before a run of revision conflicts is reported
+ATTEMPTS = 5
 REVISION_CONFLICT = "revision_conflict"
 
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 PLAN_KEYS = (
     "project",
     "plan_id",
@@ -185,7 +175,7 @@ def reopen_plan(hub, project: str, plan_id: str, if_revision: int | None = None,
 class ImportResult:
     root: Path
     project: str
-    plans: list[dict] = field(default_factory=list)  # {plan_id, path, status, revision, message}
+    plans: list[dict] = field(default_factory=list)
 
     @property
     def failed(self) -> list[dict]:
@@ -231,7 +221,7 @@ def import_plans(hub, root: Path | str | None, project: str | None = None) -> Im
         try:
             answer = hub.call("PUT", plans_path(project, found.plan_id), {"body": found.body, "area": found.area})
         except HubError as exc:
-            if exc.status in (401, 403):  # the same for every other file: stop here
+            if exc.status in (401, 403):
                 raise
             entry["message"] = str(exc)
             continue

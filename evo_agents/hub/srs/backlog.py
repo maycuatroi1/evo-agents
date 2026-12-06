@@ -1,24 +1,5 @@
-"""The backlog of a goal that aims at an SRS document (plan srs-backlog-loop, criterion a2): pure functions and
-constants, standard library only, so the Loop, the api and the command line share them.
-``evo_agents.hub.server.loop.backlog`` reads the use cases and the ledger from the hub and calls these.
-
-A use case is *approved* when the document's approved version holds it, or a review approved it in a version still in
-review (``srs.use_case.approved``). The ledger (``srs_delivery``) says, for a use case of a document, whether it is
-``delivered``, ``undelivered``, ``unknown`` (nobody knows yet) or ``delivering`` (a work item of the Loop is on it),
-from which source (``kg``, ``admin``, ``deliver``) and with what evidence. The backlog of a goal is its approved use
-cases minus those the ledger says delivered, delivering or unknown: an unknown use case never enters it by itself.
-
-The backlog is split in groups, one build each: by the ``claim`` field of the use case when it has one, else by its
-direct parent heading, else one group per use case. A use case whose ``repo`` field names a repo outside the
-project keeps its build waiting at the Loop's admission (``out_of_scope``). A group of more than ``MAX_GROUP`` use cases splits by the direct
-parent heading of its use cases when they are in more than one; a group that cannot split that way stays whole.
-``srs.backlog.open``, the number of use cases in the backlog, is the metric a goal reads from it (``BACKLOG_METRIC``).
-
-A plan written outside the Loop may deliver use cases of the backlog already: one written before they were approved, or
-by hand. ``held`` keeps the group of a use case such a plan names out of any build: a plan *names* a use case when its
-words (``plan_text``, its non-goals left out) hold the use case's ref as a whole word (``names``: UC ORD-1 is not
-named by UC ORD-10). Whoever reads the plans says which count (``evo_agents.hub.server.loop.backlog.split_of``).
-"""
+"""The backlog of a goal that aims at an SRS document: pure functions and constants the Loop, the api and the
+command line share."""
 
 from __future__ import annotations
 
@@ -27,11 +8,11 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 DELIVERED, UNDELIVERED, UNKNOWN, DELIVERING = STATES = ("delivered", "undelivered", "unknown", "delivering")
-KG, ADMIN, DELIVER = SOURCES = ("kg", "admin", "deliver")  # who put a use case in the ledger
-OUT_OF_BACKLOG = (DELIVERED, DELIVERING, UNKNOWN)  # the states that keep an approved use case out of the backlog
-BACKLOG_METRIC = "srs.backlog.open"  # a metric key the hub computes, no key of the registry of signals
-MAX_GROUP = 15  # use cases in one group before it splits by heading
-NOT_DELIVERED_BY_PLAN = ("non_goals",)  # the keys of a plan's body that name what it does not deliver
+KG, ADMIN, DELIVER = SOURCES = ("kg", "admin", "deliver")
+OUT_OF_BACKLOG = (DELIVERED, DELIVERING, UNKNOWN)
+BACKLOG_METRIC = "srs.backlog.open"
+MAX_GROUP = 15
+NOT_DELIVERED_BY_PLAN = ("non_goals",)
 
 
 @dataclass(frozen=True)
@@ -42,7 +23,7 @@ class UseCase:
     heading: str | None = None
     headings: tuple[str, ...] = ()
     version: int | None = field(default=None, compare=False)
-    repo: str | None = field(default=None, compare=False)  # the repo it is built in, when its fields name one
+    repo: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)

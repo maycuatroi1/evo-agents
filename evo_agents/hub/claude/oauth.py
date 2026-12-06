@@ -1,17 +1,5 @@
-"""Claude's OAuth sign-in for ``evo-agents hub account oauth-login``: the authorization-code flow with PKCE that Claude
-Code itself and CLIProxyAPIPlus's ``--claude-login`` run, on the member's machine.
-
-``authorize_url`` is the page of claude.ai the member approves on; claude.ai then sends the browser back to
-``http://localhost:54545/callback?code=...&state=...``, which ``wait_for_callback`` answers, or the member pastes what
-the page showed (``parse_code``). ``exchange`` trades the code, with the PKCE verifier, for the tokens at the token
-endpoint: an access token, a refresh token, how long the access token lives, and who the account is. Nothing is
-written to a file: the verifier, the code and the tokens live in memory until the command puts them on the hub, and no
-message, not even an error, repeats one.
-
-The endpoints and the client id are those Claude Code uses; ``EVO_CLAUDE_OAUTH_AUTHORIZE_URL`` and
-``EVO_CLAUDE_OAUTH_TOKEN_URL`` name others (a test's fake endpoint). Standard library only, like the rest of the
-client.
-"""
+"""Claude's OAuth sign-in for evo-agents hub account oauth-login: the authorization-code flow with PKCE that
+Claude Code itself runs, on the member's machine. Nothing is written to a file and no message repeats a secret."""
 
 from __future__ import annotations
 
@@ -38,18 +26,15 @@ CALLBACK_PATH = "/callback"
 REDIRECT_URI = f"http://localhost:{CALLBACK_PORT}{CALLBACK_PATH}"
 SCOPES = "org:create_api_key user:profile user:inference"
 TIMEOUT_S = 30
-WAIT_S = 300.0  # how long the member has to approve in the browser
+WAIT_S = 300.0
 RESTART = "start `oauth-login` again"
 
-# The sign-in of the hub's web page (``evo_agents.hub.server.credentials.routes.claude_sign_in``): the hub cannot listen on the member's
-# localhost, so claude.ai sends the browser to the page of Anthropic's that shows the code, the redirect Claude Code
-# itself uses then, and the member pastes the code on the hub. What it buys is the token of `claude setup-token`: the
-# scope of inference alone, for a year. The addresses are those of Claude Code 2.1; the same variables name others.
+# The hub cannot listen on the member's localhost, so its web sign-in redirects to Anthropic's code page.
 WEB_AUTHORIZE_URL = "https://claude.com/cai/oauth/authorize"
 WEB_TOKEN_URL = "https://platform.claude.com/v1/oauth/token"
 MANUAL_REDIRECT_URI = "https://platform.claude.com/oauth/code/callback"
 SETUP_TOKEN_SCOPE = "user:inference"
-SETUP_TOKEN_SECONDS = 365 * 24 * 60 * 60  # what `claude setup-token` asks for
+SETUP_TOKEN_SECONDS = 365 * 24 * 60 * 60
 
 
 class OAuthError(Exception):
@@ -125,9 +110,7 @@ def parse_code(text: str, state: str, restart: str = RESTART) -> str:
 
 
 class _CallbackServer(HTTPServer):
-    # HTTPServer sets SO_REUSEADDR, with which Windows lets a second socket bind a port another one listens on, so the
-    # answer of claude.ai, which holds the code, could reach the other socket. Without it the bind fails on Windows
-    # too, as it does on Linux and macOS.
+    # SO_REUSEADDR on Windows lets a second socket bind a listening port, which could then receive the code.
     allow_reuse_address = sys.platform != "win32"
 
 

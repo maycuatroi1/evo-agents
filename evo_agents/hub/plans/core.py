@@ -1,20 +1,5 @@
-"""Plans as the hub keeps them: what a plan body may hold, the one-item update of ``evo harness step``, completion,
-and the summary a revision carries. Pure functions over JSON values, shared by the server, which applies them under
-a row lock, and by the client, which checks a retry with them.
-
-A plan body is the plan file as ``evo_agents.harness.load_yaml`` reads it, without the hub key. Its digest is
-``evo_agents.harness.plan_digest``. The hub stores it as JSON, so a body must be JSON all the way down: objects with
-string keys, arrays, strings without NUL, finite numbers, booleans and null.
-
-``update_item`` is ``_mutate.update_item`` of evo-cli on data instead of text: the item at ``index`` of ``section``
-must be a mapping, every key of ``updates`` is set on it, and the result must still be a valid plan. Only the keys
-evo-cli writes may be set: the status, its date (``done_at``, ``fixed_at``, ``answered_at``, ``merged_at``),
-``note``, and ``evidence``, which ``evo harness step --evidence`` adds.
-
-A step's verify is one shell command line a worker runs. ``unrunnable_verify`` finds the new verify values of a write
-that cannot be one by their shape (``evo_agents.hub.verify_words.shell_problem``), which the hub refuses with
-``verify_refusal``; ``evo-agents harness validate`` warns of them. Standard library only.
-"""
+"""Plans as the hub keeps them: what a plan body may hold, the one-item update of evo harness step, completion,
+and the summary a revision carries. Pure functions shared by the server and the client."""
 
 from __future__ import annotations
 
@@ -23,19 +8,19 @@ import math
 from evo_agents.hub.verify_words import shell_problem
 from evo_agents.kg.protocol import canonical_json
 
-SECTIONS = ("steps", "repos", "tech_debt", "open_questions")  # what evo harness step, repo, debt, question set
+SECTIONS = ("steps", "repos", "tech_debt", "open_questions")
 UPDATABLE = ("status", "done_at", "descoped_at", "fixed_at", "answered_at", "merged_at", "note", "evidence")
 HUB_UPDATABLE = ("proofs",)  # set on a step by the hub's own writes of a run's step alone, never by a member's PATCH
 STEP_STATUSES = ("done", "in_progress", "pending", "blocked", "descoped")
-CLOSED_STEP_STATUSES = ("done", "descoped")  # a descoped step was dropped on purpose; it no longer holds a plan open
+CLOSED_STEP_STATUSES = ("done", "descoped")
 PLAN_ABANDON_STATUSES = ("abandoned", "superseded")
 ABANDON_KEYS = ("abandoned_at", "abandoned_reason", "superseded_by")
 AREAS = ("active", "completed")
-MAX_PLAN_BYTES = 1024 * 1024  # canonical JSON of one plan; the largest plan of the three harnesses is 0.12 MiB
-MAX_VALUE_CHARS = 64 * 1024  # one value set by an update
+MAX_PLAN_BYTES = 1024 * 1024
+MAX_VALUE_CHARS = 64 * 1024
 MAX_DEPTH = 32
-PLAN_ID = r"^[a-z0-9][a-z0-9-]{0,99}$"  # plan.schema.json's id, at most 100 characters
-SUMMARY_PATHS = 8  # changed paths named in a revision summary before "and N more"
+PLAN_ID = r"^[a-z0-9][a-z0-9-]{0,99}$"
+SUMMARY_PATHS = 8
 
 
 class PlanProblem(ValueError):
@@ -283,7 +268,7 @@ def settled_area(area: str, body: dict) -> str:
     return area
 
 
-GOAL_CHARS = 280  # the goal a plan list shows: its start, enough for a line or two
+GOAL_CHARS = 280
 
 
 def _cut(text, chars: int) -> str | None:
