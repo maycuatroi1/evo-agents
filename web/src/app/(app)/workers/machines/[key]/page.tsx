@@ -16,10 +16,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/**
- * One machine (web/DESIGN.md, Machine page), refreshed in the browser every 10 seconds: a machine none of the visitor's
- * listed workers runs on is not found, the same as a key the hub never saw.
- */
 export default async function MachineRoute({ params, searchParams }: Props) {
   const key = decodeURIComponent((await params).key);
   const query = await searchParams;

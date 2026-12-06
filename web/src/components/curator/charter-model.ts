@@ -5,18 +5,11 @@ import type { Pacing } from "./shift-hours";
 export { ownTimeZone, timeZones } from "./time-zones";
 import { AUTO_MERGE_TIERS, GOAL_ID, LIMITS, LINE, PLANNED_TIERS, type Tier, TIME_OF_DAY, TIME_ZONE } from "./vocab";
 
-/**
- * The charter as a form and back (curator.CharterBody): every number as typed, every list one entry a line, checked
- * with the hub's own limits so a form the web takes the hub takes too. The form writes the whole body, so what it
- * shows is what it keeps: the night's replay of the Curator's changes, its history run and its weekly probes included.
- */
-
 export type RoleForm = { runtime: Runtime; model: string };
 export type ProbeModel = { runtime: Runtime; model?: string | null };
 export type CircuitInfra = NonNullable<NonNullable<Charter["circuit_breaker"]>["infra"]>;
 export type ReviewTrigger = NonNullable<NonNullable<Charter["review"]>["trigger"]>;
 
-/** The charter as the form edits it: every number as typed, every list one entry a line. */
 export type CharterForm = {
   goals: { id: string; what: string }[];
   windowStart: string;
@@ -31,44 +24,29 @@ export type CharterForm = {
   maxDecisionsPerDay: string;
   briefAt: string;
   autoMerge: boolean;
-  /** Kept as the charter wrote them: `auto_merge` beyond tier 0 (the form switches tier 0 alone), `planned_tiers`, `merge_without_ci`, `answer_by`. */
   moreAutoMerge: Tier[];
   plannedTiers: Tier[];
   mergeWithoutCi: boolean;
   answerBy: "owner" | "agent";
   protectedPaths: string;
   maxFailedInARow: string;
-  /** `circuit_breaker.infra` as the charter wrote it, kept as it is; null, the hub's defaults. */
   circuitInfra: CircuitInfra | null;
-  /**
-   * `pacing` as the charter wrote it, kept as it is but for its zone, which `timezone` edits; null, a window. With
-   * pacing the form writes no window and no night budget, and holds the caps against `pacing.budget_usd`.
-   */
   pacing: Pacing | null;
   outcomeDays: string;
   reviewLenses: string;
   reviewDays: string;
   reviewBudget: string;
-  /** `review.trigger` as the charter wrote it, kept as it is; null, a review every night or period. */
   reviewTrigger: ReviewTrigger | null;
-  /** `replay.tasks`: the holdout tasks each change of a skill or an AGENTS.md is replayed on. */
   replayTasks: string;
-  /** `replay.budget_usd`: what a night's replays may cost; empty, none is run. */
   replayBudget: string;
-  /** `history.budget_usd`: what the night's history run may cost; empty, the hub's default; 0, none. */
   historyBudget: string;
-  /** `history.model`: empty, the cheapest the node on duty reports. */
   historyModel: string;
-  /** `probes.k`: the sessions of each arm of a probe, on each model. */
   probeK: string;
-  /** `probes.budget_usd`: what the probe runs of a week may cost; empty, none is run. */
   probeBudget: string;
-  /** `probes.models` as the charter names them, kept as they are; empty, the builder's, whichever it is when written. */
   probeModels: ProbeModel[];
   reviewer: RoleForm;
   builder: RoleForm;
   judge: RoleForm;
-  /** The Judge's checks, which the hub shows to admins only; null keeps those of the newest revision. */
   hiddenChecks: string | null;
 };
 
@@ -97,7 +75,6 @@ export type CharterProblem =
 
 export type CharterErrors = Partial<Record<CharterField, CharterProblem>>;
 
-/** `replay.DEFAULT_TASKS` and `probes.DEFAULT_K`. */
 const REPLAY_TASKS = 3;
 const PROBE_K = 3;
 
@@ -105,10 +82,6 @@ const lines = (text: string): string[] => text.split("\n").map((line) => line.tr
 
 const money = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
 
-/**
- * The models a charter's probes run on, as the form keeps them: none when they are the charter's builder alone, which
- * is what the hub fills in for none, so that a new builder takes the probes along with it.
- */
 function probeModels(charter: Charter): ProbeModel[] {
   const models = charter.probes?.models ?? [];
   const builder = { runtime: charter.builder?.runtime ?? "claude-code", model: charter.builder?.model ?? null };
@@ -120,9 +93,6 @@ function roleForm(role: { runtime: Runtime; model?: string | null } | undefined)
   return { runtime: role?.runtime ?? "claude-code", model: role?.model ?? "" };
 }
 
-/**
- * The form for `charter`, or for a first charter: the hub's defaults, the visitor's own time zone.
- */
 export function charterForm(charter: Charter | null, first: { timezone: string }): CharterForm {
   if (charter === null) {
     return {
@@ -213,10 +183,6 @@ function wholeNumber(text: string, range: { min: number; max: number }): number 
   return value;
 }
 
-/**
- * Dollars as typed: empty is null when the field is optional; `zero` takes 0 too (the history run's "none"); `max` is
- * a night's most, or a week's for the probes.
- */
 function dollars(text: string, optional: boolean, zero = false, max: number = LIMITS.budgetUsd): number | null | CharterProblem {
   const trimmed = text.trim();
   if (trimmed === "") return optional ? null : { code: "required" };
@@ -240,7 +206,6 @@ function listOf(text: string, max: number, maxChars: number, check: (line: strin
   return [...new Set(found)];
 }
 
-/** A model's name as typed: null when empty, a problem when it is too long or not one line. */
 function modelOf(text: string, field: CharterField, errors: CharterErrors): string | null {
   const model = text.trim();
   if (model && ([...model].length > LIMITS.modelChars || !LINE.test(model))) errors[field] = { code: "model", max: LIMITS.modelChars };
@@ -251,10 +216,6 @@ function roleBody(role: RoleForm, field: CharterField, errors: CharterErrors) {
   return { runtime: role.runtime, model: modelOf(role.model, field, errors) };
 }
 
-/**
- * The charter a form writes, or the first problem of each field. The checks are the hub's (curator.CharterBody), so a
- * form the web takes the hub takes too, but for what only the hub knows: whether the time zone is one Postgres knows.
- */
 export function charterBody(form: CharterForm): { body: CharterWrite; errors: null } | { body: null; errors: CharterErrors } {
   const errors: CharterErrors = {};
   const note = <T,>(field: CharterField, value: T | CharterProblem): T | null => {
@@ -305,7 +266,6 @@ export function charterBody(form: CharterForm): { body: CharterWrite; errors: nu
   const reviewDays = note<number>("reviewDays", wholeNumber(form.reviewDays, LIMITS.reviewDays));
   const replayTasks = note<number>("replayTasks", wholeNumber(form.replayTasks, LIMITS.replayTasks));
   const probeK = note<number>("probeK", wholeNumber(form.probeK, LIMITS.probeK));
-  // A week's probes are not a night's spending, so their budget is not held against the night's.
   const probeBudget = note<number | null>("probeBudget", dollars(form.probeBudget, true, false, LIMITS.probeBudgetUsd));
   const nightPlans = note<string[]>("nightPlans", listOf(form.nightPlans, LIMITS.nightPlans, 100, (line) => PLAN_ID.test(line), "planId"));
   const protectedPaths = note<string[]>(
@@ -359,7 +319,6 @@ export function charterBody(form: CharterForm): { body: CharterWrite; errors: nu
   };
 }
 
-/** The fields of a form in the order they show, so the first one with a problem takes focus. */
 export const CHARTER_FIELDS: readonly CharterField[] = [
   "goals",
   "windowStart",

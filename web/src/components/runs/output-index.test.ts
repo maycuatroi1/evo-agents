@@ -60,7 +60,6 @@ describe("buildOutputIndex", () => {
       event("tool_call", { toolCallId: "read-1", title: "Read", rawInput: { file_path: "/tmp/a.png" } }),
       event("tool_call_update", { toolCallId: "read-1", status: "completed", content: [link(sha("1"))] }),
       event("tool_call", { toolCallId: "shot-1", title: "mcp__browser__screenshot" }),
-      // A local session names the image otherwise: the SHA-256 matches it, never the name.
       event("tool_call_update", { toolCallId: "shot-1", status: "completed", content: [link(sha("2"), "browser screenshot.png")] }),
       event("tool_call", { toolCallId: "send-1", title: "Bash", rawInput: { command: "evo-agents worker output home.png" } }, 15),
       event("system", { text: "1 output(s) recorded: home.png", outputs: [3] }, 21),
@@ -69,10 +68,8 @@ describe("buildOutputIndex", () => {
     const index = buildOutputIndex(outputs, events);
     expect(index.byCall.get("read-1")?.map((item) => item.id)).toEqual([1]);
     expect(index.byCall.get("shot-1")?.map((item) => item.id)).toEqual([2]);
-    // The first home.png after the call is its file; the second, sent later by another means, is not.
     expect(index.byCall.get("send-1")?.map((item) => item.id)).toEqual([3]);
     expect(index.callOf.get(5)).toBeUndefined();
-    // The output folder's file shows under the hub's line; the line of a file its call shows is left out.
     expect(index.bySystem.get(events[6].seq)?.map((item) => item.id)).toEqual([4]);
     expect(index.systemOf.get(4)).toBe(events[6].seq);
     expect(index.hiddenSystem.has(events[5].seq)).toBe(true);

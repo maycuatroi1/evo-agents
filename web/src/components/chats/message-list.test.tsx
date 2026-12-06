@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -64,7 +63,6 @@ beforeAll(() => {
 
 describe("MessageList", () => {
   it("draws a direct chat as a chat app: the visitor's on the right without a face, the agent's answers right under them", async () => {
-    // Octo asks (1) and adds a line a minute later (2); the agent answers 2 (3), then 1 (4) after another message.
     const { user, onReply, onQuote, onThread } = render("direct", [
       message(1, 1, { reply_count: 1 }),
       message(2, 2, { reply_count: 1 }),
@@ -73,27 +71,23 @@ describe("MessageList", () => {
     ]);
     expect(screen.getAllByTestId("chat-message").map((element) => element.dataset.messageId)).toEqual(["1", "2", "3", "4"]);
 
-    // The visitor's: on the right, no face; the second runs on (its head only for a screen reader).
     expect(item(1)).toHaveAttribute("data-mine", "true");
     expect(within(item(1)).queryByTestId("person-avatar")).toBeNull();
     expect(item(1)).toHaveAccessibleName(/^Bạn\s*,\s*15:01$/);
     expect(item(2)).toHaveAttribute("data-run-on", "true");
     expect(screen.getByText("message 2").closest("[data-testid=message-bubble]")).toHaveAttribute("title");
 
-    // The agent's: on the left with its face and name, right under what it answers: no quote.
     expect(item(3)).toHaveAttribute("data-mine", "false");
     expect(within(item(3)).getByTestId("agent-avatar")).toBeInTheDocument();
     expect(within(item(3)).getByText("Code reviewer")).toBeInTheDocument();
     expect(within(item(3)).queryByTestId("message-quote")).toBeNull();
 
-    // The answer to 1 came after the answer to 2: it quotes what it answers, and the quote shows it.
     const quote = within(item(4)).getByTestId("message-quote");
     expect(quote).toHaveAccessibleName("Xem tin mà tin này trả lời, của Bạn: message 1");
     expect(item(4)).toHaveAttribute("data-run-on", "false");
     await user.click(quote);
     expect(onQuote).toHaveBeenCalledWith({ root: 1, message: expect.objectContaining({ id: 1 }) });
 
-    // Reply answers from the chat's composer; there is no thread to open in a direct chat.
     expect(screen.queryByTestId("thread-summary")).toBeNull();
     await user.click(within(item(4)).getByRole("button", { name: "Trả lời" }));
     expect(onReply).toHaveBeenCalledWith(expect.objectContaining({ id: 4 }));
@@ -103,7 +97,6 @@ describe("MessageList", () => {
   it("keeps a group chat's threads: replies in their thread, the summary and Reply in thread under the message", async () => {
     const { user, onThread, onReply } = render("group", [message(1, 1, { reply_count: 1 }), message(2, 2, { thread_root_id: 1, author: REVIEWER }), message(3, 12)]);
     expect(screen.getAllByTestId("chat-message").map((element) => element.dataset.messageId)).toEqual(["1", "3"]);
-    // Ten minutes apart: the second message of the visitor heads its own run.
     expect(item(3)).toHaveAttribute("data-run-on", "false");
     const summary = within(item(1)).getByTestId("thread-summary");
     expect(summary).toHaveTextContent("1 trả lời");
@@ -124,12 +117,10 @@ describe("MessageList", () => {
       ["reviewer", "Code reviewer"],
     ]);
     expect(within(item(2)).getByTestId("message-body")).toHaveTextContent("Code reviewer làm luôn đi, Code reviewer nhé, @nobody thì không");
-    // The agent's head: its name, then its handle (they differ) without the @.
     expect(within(item(1)).getByTestId("message-agent-handle")).toHaveTextContent(/^reviewer$/);
   });
 
   it("shows a guest of a bridged group by the name its bridge gave, with the guest tag and no face, never as the visitor", () => {
-    // The guest goes by the visitor's login: it is still not the visitor's message, and runs on from no one's.
     const GUEST: ChatAuthor = { kind: "guest", name: "octo", deleted: false };
     render("group", [message(1, 1), message(2, 2, { author: GUEST, body: "from the group" }), message(3, 3, { author: GUEST })]);
     expect(item(2)).toHaveAttribute("data-mine", "false");

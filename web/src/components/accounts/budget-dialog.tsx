@@ -12,10 +12,6 @@ import { FormDialog } from "./form-parts";
 import { type Failure, useChangeAccount, useFailure } from "./hooks";
 import type { Account } from "./queries";
 
-/**
- * The weekly budget of a model account, in dollars: the hub draws the cost of its runs this week over it as the
- * account's weekly window, which quota-pacing and the Token strategy read. Empty drops it.
- */
 export function BudgetDialog({ account, open, onOpenChange }: { account: Account; open: boolean; onOpenChange: (open: boolean) => void }) {
   return <BudgetFormDialog key={`${account.name}-${String(open)}`} account={account} open={open} onOpenChange={onOpenChange} />;
 }

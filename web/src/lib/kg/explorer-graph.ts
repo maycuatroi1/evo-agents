@@ -3,13 +3,6 @@ import type { Theme } from "./canvas-theme";
 import type { ExplorerElement } from "./explorer";
 import type { Tone } from "./graph";
 
-/**
- * The explorer's elements (lib/kg/explorer.ts, ./explorer-working.ts) as the graph its canvas draws. A cluster is a
- * disc in its cluster's colour sized by members, faded when the kinds left hide all of them; a member or a node is a
- * disc in its kind's tone. The node the view started from carries a ring in the brand colour, a node expanded one in
- * the text colour, a hub a soft one, and a "+N" node is hollow. Links between clusters are as wide as their edges and
- * the weaker ones show only while one of their clusters is lit; a relation is an arrow.
- */
 export function explorerGraph(elements: readonly ExplorerElement[], theme: Theme): CanvasGraph {
   const graph = canvasGraph();
   const rest = restEdgeColour(theme);

@@ -19,7 +19,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("mine", { project: await projectParam(params) }) };
 }
 
-/** The visitor's own tasks in the project. */
 export default async function TasksMineRoute({ params }: Props) {
   const project = await projectParam(params);
   const plugin = await requirePlugin(TASKS_PLUGIN, project, "mine");

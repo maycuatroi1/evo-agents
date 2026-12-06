@@ -31,7 +31,6 @@ import { VersionMenu } from "./version-menu";
 
 const LATER = { added: "laterAdded", changed: "laterChanged", moved: "laterMoved", removed: "laterRemoved" } as const;
 
-/** The threads about the item, and for a use case those about its business rules. */
 function ItemComments({ project, slug, items, item, version, writer }: { project: string; slug: string; items: SrsItem[]; item: SrsItem; version: number; writer: boolean }) {
   const t = useTranslations("srs.itemPage");
   const { data } = useQuery({ ...srsCommentsQuery(browserApi, project, slug), retry: false });
@@ -184,11 +183,6 @@ function ItemAt({ project, latest, itemRef, asked }: { project: string; latest: 
   );
 }
 
-/**
- * One coded item (/p/{project}/x/srs/documents/{slug}/items/{ref}, by code, alias or key): a use case with its fields,
- * Activity Flow, business rules and screens, or a rule, screen or requirement, at the approved version unless `v`
- * asks another; a banner when a newer version changes it; its threads; and its trace in the knowledge graph.
- */
 export function ItemPage({ project, slug, itemRef, asked, initialError }: { project: string; slug: string; itemRef: string; asked: number | null; initialError: ApiErrorInfo | null }) {
   const state = useHubQuery(srsDocumentQuery(browserApi, project, slug, null), initialError);
   return (

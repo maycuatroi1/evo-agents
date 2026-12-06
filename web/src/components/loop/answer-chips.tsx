@@ -6,16 +6,11 @@ import { Identifier } from "@/components/data/identifier";
 import { problemsHref } from "@/lib/problem-links";
 import { cn } from "@/lib/utils";
 
-/** `P-3` is a problem of this project, `lumen/P-3` one of another: the project and the code the chip opens. */
 export function answerTarget(project: string, answer: string): { project: string; code: string } {
   const at = answer.lastIndexOf("/");
   return at === -1 ? { project, code: answer } : { project: answer.slice(0, at), code: answer.slice(at + 1) };
 }
 
-/**
- * The problems an opportunity answers, as chips of their codes that open each problem's page, and the number of the
- * answers of other projects the reader holds no grant on, which have no code or content to show.
- */
 export function AnswerChips({
   project,
   answers,

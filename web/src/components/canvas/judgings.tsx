@@ -40,10 +40,6 @@ function JudgingItem({ project, judging }: { project: string; judging: CanvasJud
   );
 }
 
-/**
- * What @strategist's judging runs read of a claim (feedback, and evidence that is no number) and its verdict on each,
- * with why: the hub sums the verdicts into evidence of kind feedback. Shown only once a claim has been judged.
- */
 export function JudgingsCard({ project, slug, code }: { project: string; slug: string; code: string }) {
   const t = useTranslations("canvas.judgings");
   const { data } = useQuery(judgingsQuery(browserApi, project, slug, code));

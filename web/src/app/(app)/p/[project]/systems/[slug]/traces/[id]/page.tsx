@@ -16,11 +16,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle", { id, slug: decodeURIComponent(slug), project: decodeURIComponent(project) }) };
 }
 
-/**
- * One trace of an agent system, opened from the recent traces of its Observe mode: the work of each agent and the
- * waterfall of its spans, kept current by the system's trace stream. The trace loads in the browser, as Observe's
- * reads do.
- */
 export default async function SystemTracePage({ params }: Props) {
   const { project: rawProject, slug: rawSlug, id } = await params;
   const project = decodeURIComponent(rawProject);

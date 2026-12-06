@@ -1,15 +1,3 @@
-/**
- * The form of one stored layer of a plugin's config (the hub's own, or a project's), drawn from the JSON Schema the
- * plugin's manifest gives (docs/plugins.md, Config): no React, so it is tested on its own.
- *
- * Each field of the schema is one input by its kind: text, a number, a choice (an enum, or a boolean as On and Off),
- * a list of strings (one a line), JSON for anything else, and a secret. A layer sets some fields and leaves the rest
- * to the layers below it, so every input can be empty, "not set here"; emptying one unsets it. A secret is never shown
- * again: the form says whether this layer sets it and offers to replace or clear it, and its value lives only in the
- * input until it is sent. The checks repeat the ones the hub makes of one layer (type, bounds, length, pattern,
- * choices); what a field requires is the effective config's business, which the hub reports as its problems.
- */
-
 export type FieldKind = "text" | "integer" | "number" | "choice" | "boolean" | "list" | "json" | "secret";
 
 export type ConfigField = {
@@ -18,7 +6,6 @@ export type ConfigField = {
   description: string;
   kind: FieldKind;
   required: boolean;
-  /** The schema's default, as text: what the field is when no layer sets it. */
   fallback: string | null;
   choices: unknown[];
   minimum?: number;
@@ -28,7 +15,6 @@ export type ConfigField = {
   pattern?: string;
 };
 
-/** A secret in the form: kept as the layer holds it, given anew (`value`), or cleared from the layer. */
 export type SecretDraft = { mode: "keep" | "set" | "clear"; value: string };
 export type Draft = Record<string, string | SecretDraft>;
 export type Problem =
@@ -55,7 +41,6 @@ function kindOf(spec: Record<string, unknown>): FieldKind {
   return "json";
 }
 
-/** The text an input holds for `value` of a field of kind `kind`. */
 export function textOf(kind: FieldKind, value: unknown): string {
   if (value === undefined) return "";
   if (kind === "text") return typeof value === "string" ? value : JSON.stringify(value);
@@ -65,10 +50,6 @@ export function textOf(kind: FieldKind, value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
 
-/**
- * The fields of a config schema: the required ones first, the secrets last, by title within each. The hub keeps a
- * manifest as JSONB, which does not keep the order its author wrote the properties in, so the form sets its own.
- */
 export function fieldsOf(schema: Schema): ConfigField[] {
   const required = new Set(schema?.required ?? []);
   const rank = (field: ConfigField) => (field.required ? 0 : 1) + (field.kind === "secret" ? 2 : 0);
@@ -96,7 +77,6 @@ function fieldOf(name: string, spec: Record<string, unknown>, required: boolean)
   };
 }
 
-/** The form of `layer` as it stands: each plain field as text, each secret kept. */
 export function draftOf(fields: ConfigField[], layer: Layer): Draft {
   return Object.fromEntries(
     fields.map((field) => [
@@ -106,7 +86,6 @@ export function draftOf(fields: ConfigField[], layer: Layer): Draft {
   );
 }
 
-/** The value the text of a plain field stands for; throws a Problem when it stands for none. */
 function parse(field: ConfigField, text: string): unknown {
   switch (field.kind) {
     case "text":
@@ -158,7 +137,6 @@ function bounds(field: ConfigField, value: unknown): Problem | null {
   return null;
 }
 
-/** What is wrong with each field of `draft` that holds something; empty when the form can go. */
 export function problemsOf(fields: ConfigField[], draft: Draft): Record<string, Problem> {
   const found: Record<string, Problem> = {};
   for (const field of fields) {
@@ -185,11 +163,6 @@ export function problemsOf(fields: ConfigField[], draft: Draft): Record<string, 
   return found;
 }
 
-/**
- * The write that turns `layer` into what `draft` holds: the fields whose value changed, those emptied (unset), and the
- * version the layer is at, so a change made meanwhile is a 409. Null when nothing changed. Call it once
- * `problemsOf` is empty.
- */
 export function writeOf(
   fields: ConfigField[],
   layer: Layer,

@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${decodeURIComponent((await params).name)} | ${t("title")}` };
 }
 
-/** One plugin of the store, for hub admins: its versions, its backend and the hub's layer of its config. */
 export default async function PluginPage({ params }: Props) {
   const name = decodeURIComponent((await params).name);
   if (!PLUGIN_NAME.test(name)) {

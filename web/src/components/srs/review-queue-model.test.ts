@@ -43,13 +43,10 @@ describe("the review queue", () => {
     expect(cardStatus(shop, asked, "bao")).toEqual({ kind: "changes" });
     expect(cardStatus(checking, checking.use_cases[0], "bao")).toEqual({ kind: "ba_review" });
     expect(cardStatus(shop, deciding, "bao")).toEqual({ kind: "deciding", count: 2 });
-    // Points to decide about another use case hold that one, not this one.
     expect(cardStatus(shop, open, "bao")).toEqual({ kind: "waiting" });
     expect(cardStatus(queued(), open, "bao")).toEqual({ kind: "waiting" });
     expect(cardStatus(shop, reviewed, "erin")).toEqual({ kind: "waiting" });
-    // A point about the whole document holds every use case, though it counts for none of them.
     expect(cardStatus(shop, { ...open, held_by: "findings" }, "bao")).toEqual({ kind: "deciding", count: 1 });
-    // Someone who wrote a revision of this use case may not review it, yet may review the others.
     expect(cardStatus(shop, { ...open, may_review: false }, "bao")).toEqual({ kind: "others" });
     expect(cardStatus(shop, { ...open, state: "superseded" }, "bao")).toEqual({ kind: "approved" });
   });
@@ -86,7 +83,6 @@ describe("the review queue", () => {
     expect(nextCard(queue, "bao", { document: "demo-shop", number: 3, key: "uc1" })?.useCase?.key).toBe("uc6");
     expect(nextCard(queue, "bao", { document: "demo-shop", number: 3, key: "uc6" })?.version.document).toBe("northwind-terms");
     expect(nextCard(queue, "bao", { document: "northwind-terms", number: 2, key: null })?.useCase?.key).toBe("uc1");
-    // A use case no longer waiting (just approved) is not in the list: the first waiting one comes next.
     expect(nextCard(queue, "bao", { document: "demo-shop", number: 3, key: "uc2" })?.useCase?.key).toBe("uc1");
     expect(nextCard([queued()], "bao", { document: "demo-shop", number: 3, key: "uc1" })).toBeNull();
   });
@@ -97,7 +93,6 @@ describe("the review queue", () => {
     expect(baLine(shop, open)).toEqual({ kind: "elsewhere", count: 2 });
     expect(baLine(queued({ review_run: { id: 9, state: "done" } }), open)).toEqual({ kind: "clear" });
     expect(baLine(queued({ review_run: { id: 9, state: "failed" } }), open)).toEqual({ kind: "broke" });
-    // A project without @ba: nothing to say.
     expect(baLine(queued(), open)).toBeNull();
   });
 

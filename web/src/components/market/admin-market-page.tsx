@@ -104,7 +104,6 @@ function SourcesTable({ sources, onRemove }: { sources: MarketSource[]; onRemove
   );
 }
 
-/** Refresh a market now (its index and the latest release of each free plugin), or remove one that is not the operator's. */
 function SourceActions({ source, onRemove }: { source: MarketSource; onRemove: (source: MarketSource) => void }) {
   const t = useTranslations("market.admin");
   const action = useSourceAction();
@@ -183,11 +182,6 @@ function TrustedCard({ publishers, locked, onRemove }: { publishers: PluginPubli
   );
 }
 
-/**
- * /admin/market, for hub admins (docs/market.md): the markets the hub reads, the operator's first and staying, each
- * with how many plugins its index lists, when the hub last read it and why it did not; Add a market, Refresh one now,
- * Remove one; and the publisher signers hub admins trusted from the market, each with who trusted it, to stop trusting.
- */
 export function AdminMarketPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("market.admin");
   const state = useHubQuery(marketSourcesQuery(browserApi), initialError);

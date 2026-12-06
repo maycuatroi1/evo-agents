@@ -19,14 +19,6 @@ import {
   workflowProgress,
 } from "@/lib/waits";
 
-/**
- * The source card of a wait on a run of a GitHub Actions workflow (web/DESIGN.md, The wait panel): the workflow, its
- * repo, branch and commit, its state, how long it ran and about how long it has left, the step running now, a bar of
- * its steps done, and its jobs, each folding open to its steps. A running or failed job starts open. Every job and step
- * links to its page on GitHub (a step to its job's page at `#step:N:1`). The time counts on in the browser from the
- * timestamps the hub read; the hub reads the run again on each pass of its reaper, and the page reads the wait as often
- * as it reads the run's decisions.
- */
 export function WorkflowCard({ run, now }: { run: WorkflowRunWait; now: number | null }) {
   const t = useTranslations("wait.workflow");
   const span = useWaitSpan();
@@ -147,7 +139,6 @@ const ICON: Record<Exclude<ActionsState, "running">, LucideIcon> = {
   queued: CircleDashed,
 };
 
-/** A state's mark: the live dot while it runs, its icon otherwise, in its tone. */
 function StateMark({ state }: { state: ActionsState }) {
   if (state === "running") {
     return (
@@ -160,7 +151,6 @@ function StateMark({ state }: { state: ActionsState }) {
   return <Icon className={cn("size-4 shrink-0", STATE_TEXT[state])} aria-hidden="true" />;
 }
 
-/** What a job's row says under its name: its steps done, or where it failed, or that it is queued or skipped. */
 function useJobSub() {
   const t = useTranslations("wait.workflow");
   return (job: WorkflowJob, state: ActionsState): string => {
@@ -177,7 +167,6 @@ function useJobSub() {
   };
 }
 
-/** One job: its name, state and steps done, folding open to its steps; the link beside it opens it on GitHub. */
 function JobRow({ job }: { job: WorkflowJob }) {
   const t = useTranslations("wait.workflow");
   const sub = useJobSub();
@@ -222,7 +211,6 @@ function JobRow({ job }: { job: WorkflowJob }) {
   );
 }
 
-/** One step of a job: its number, name and state, a link to it on GitHub. */
 function StepRow({ step }: { step: WorkflowStep }) {
   const t = useTranslations("wait.workflow");
   const state = actionsState(step.status, step.conclusion);

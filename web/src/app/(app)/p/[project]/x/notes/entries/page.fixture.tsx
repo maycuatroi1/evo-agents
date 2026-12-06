@@ -14,7 +14,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** The native page entries of the core plugin notes: the layout has checked the project enabled it. */
 export default async function NotesEntriesPage({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   const plugin = await requirePlugin("notes", project, "entries");

@@ -123,7 +123,6 @@ function CloseForm({ project, problem, onClose }: { project: string; problem: Pr
   );
 }
 
-/** A writer closes an open problem as solved or dropped, saying why; it stays, with its reason, and may be reopened. */
 export function CloseProblemDialog({ project, problem, open, onOpenChange }: { project: string; problem: ProjectProblem; open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -177,7 +176,6 @@ function ReopenForm({ project, problem, onClose }: { project: string; problem: P
   );
 }
 
-/** A writer reopens a solved or dropped problem: the same problem, open again, without the reason it was closed. */
 export function ReopenProblemDialog({ project, problem, open, onOpenChange }: { project: string; problem: ProjectProblem; open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

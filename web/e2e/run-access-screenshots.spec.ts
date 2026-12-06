@@ -5,13 +5,6 @@ import { uniqueName } from "./support/hub";
 import { open } from "./support/plans";
 import { askDecision, PLAN_RUN_PLAN, planRunUnderway, planRunWorker, reportState, runPath, seedPlanRunPlan } from "./support/runs";
 
-/**
- * Review screenshots of a run that runs as its owner and of a credential request (docs/credentials.md): Run plan with
- * "Run as me on the hub" checked, the page of a plan run that runs as its owner with its Hub access card and Revoke's
- * confirmation, and the run's credential request in the Inbox's sheet on the value and on the account, light and dark,
- * 1440 and 375 px wide, written to E2E_SCREENSHOT_DIR. Skipped unless it is set; like the other screenshot specs it
- * asserts nothing beyond the page being ready.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 const SIZES = [

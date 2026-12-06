@@ -14,13 +14,11 @@ import { requestOrigin } from "@/lib/request-origin";
 
 type Props = { params: Promise<{ token: string }> };
 
-/** A title without the project or the inviter, and never indexed: the link is a credential. */
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("invite");
   return { title: t("title"), robots: { index: false, follow: false } };
 }
 
-/** Whether the hub signs people in with GitHub now; false when it is not set up or does not answer. */
 async function loginReady(): Promise<boolean> {
   try {
     const config = await call((await serverApi()).GET("/v1/auth/config"));

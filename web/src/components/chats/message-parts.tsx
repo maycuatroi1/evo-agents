@@ -11,11 +11,6 @@ import { AuthorName } from "./author";
 import { AuthorAvatar } from "./faces";
 import { authorKey, preview, type Quote } from "./line-model";
 
-/**
- * What heads a message (web/DESIGN.md, Chats), named by the message's `aria-labelledby`: another's name and the time,
- * the visitor's own time alone (no face, no name: "You" for a screen reader). A message that runs on from the one above
- * shows no head; a screen reader still hears who wrote it and when.
- */
 export function MessageHead({ id, message, me, mine, runOn }: { id: string; message: GroupMessage; me: string | null; mine: boolean; runOn: boolean }) {
   const t = useTranslations("chats.message");
   const format = useFormatter();
@@ -46,7 +41,6 @@ export function MessageHead({ id, message, me, mine, runOn }: { id: string; mess
   );
 }
 
-/** Who a message is by, in a few words: You, an agent's name, a person's login, the hub. */
 export function useAuthorLabel() {
   const t = useTranslations("chats.message");
   return (author: ChatAuthor, me: string | null) => {
@@ -56,10 +50,6 @@ export function useAuthorLabel() {
   };
 }
 
-/**
- * In a direct chat, above an answer that does not sit right under what it answers: that message, its author and one
- * line of its words, which shows it (in the line, or its thread when the page does not hold it).
- */
 export function ReplyQuote({ quote, me, marks, onShow }: { quote: Quote; me: string | null; marks: readonly MentionMark[]; onShow: (quote: Quote) => void }) {
   const t = useTranslations("chats.message");
   const label = useAuthorLabel();
@@ -88,7 +78,6 @@ export function ReplyQuote({ quote, me, marks, onShow }: { quote: Quote; me: str
   );
 }
 
-/** "3 replies": the faces of who wrote them and when the last came, opening the thread. */
 export function ThreadSummary({
   root,
   count,

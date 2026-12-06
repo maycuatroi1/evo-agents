@@ -20,7 +20,6 @@ function today(extra: Partial<Today> = {}): Today {
   };
 }
 
-/** Words that show what the sentence was made of. */
 const WORDS: SummaryWords = {
   asks: (count) => `asks(${count})`,
   nothing: (asks, window) => `${asks} nothing(${window})`,

@@ -206,11 +206,6 @@ function DetailBody({ plugin }: { plugin: MarketPluginDetail }) {
   );
 }
 
-/**
- * /market/{source}/{plugin}, for every member (docs/market.md): the plugin's status on this hub, its tier, price and
- * id; what it is for, its latest release and what that release asks for; its publisher and the identity that signs its
- * releases, and whether the hub trusts it. A hub admin installs or upgrades it from here; a project's admin asks one to.
- */
 export function MarketPluginPage({ source, plugin, initialError }: { source: number; plugin: string; initialError: ApiErrorInfo | null }) {
   const state = useHubQuery(marketPluginQuery(browserApi, source, plugin), initialError);
   return (

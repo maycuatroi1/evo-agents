@@ -15,11 +15,6 @@ import { csrfHeaders } from "@/lib/api/csrf";
 import { planKeys } from "@/lib/plan-queries";
 import type { PlanSummary } from "@/lib/plans";
 
-/**
- * Mark done, on a row of the active plans for a writer of the project: confirmed first, then the hub moves the plan to
- * the completed area, marking each step that is neither done nor descoped done in the same revision (POST .../complete
- * with mark_steps_done and the session's X-Evo-CSRF header). The confirmation says how many steps that is; a refusal stays in it, in the hub's words.
- */
 export function CompletePlanButton({ project, plan }: { project: string; plan: PlanSummary }) {
   const t = useTranslations("plans.complete");
   const queryClient = useQueryClient();

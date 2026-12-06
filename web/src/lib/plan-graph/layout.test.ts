@@ -14,7 +14,6 @@ const node = (graph: PlanGraph, key: string) => {
   return found;
 };
 
-/** The keys of each row, left to right. */
 const rows = (graph: PlanGraph) =>
   Array.from({ length: graph.rows }, (_, row) =>
     graph.nodes
@@ -25,14 +24,12 @@ const rows = (graph: PlanGraph) =>
 
 const edge = (graph: PlanGraph, from: string, to: string) => graph.edges.find((e) => e.from === from && e.to === to);
 
-/** Whether the segment a-b enters the inside of the box (touching its border is fine). */
 function crosses(a: Point, b: Point, box: { x: number; y: number; width: number; height: number }): boolean {
   const [x1, x2] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
   const [y1, y2] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
   return x1 < box.x + box.width && x2 > box.x && y1 < box.y + box.height && y2 > box.y;
 }
 
-/** The routing rules every drawn line keeps; returns what breaks them, so a failure names the line. */
 function routeProblems(graph: PlanGraph): string[] {
   const { nodeHeight, rowGap } = GRAPH_SIZES;
   const gaps = new Set(Array.from({ length: graph.rows }, (_, row) => row * (nodeHeight + rowGap) + nodeHeight + rowGap / 2));
@@ -62,7 +59,6 @@ function routeProblems(graph: PlanGraph): string[] {
   return problems;
 }
 
-/** Every dependency that is not part of a cycle leaves its step above the one that waits. */
 function orderProblems(graph: PlanGraph): string[] {
   return graph.edges
     .filter((e) => e.kind === "drawn" || e.kind === "implied")
@@ -70,7 +66,6 @@ function orderProblems(graph: PlanGraph): string[] {
     .map((e) => `${e.from} is not above ${e.to}`);
 }
 
-// context-economy at revision 19: steps 1 to 10 done, 11 and 12 pending.
 const contextEconomy: RawStep[] = [
   { id: 1, status: "done", depends_on: [] },
   { id: 2, status: "done", depends_on: [] },
@@ -196,7 +191,6 @@ describe("layoutPlanGraph", () => {
   });
 
   it("lays out 80 steps within 500 ms", () => {
-    // A deterministic tangle: each step waits for one to three earlier steps, some far back.
     let seed = 7;
     const random = () => {
       seed = (seed * 1103515245 + 12345) % 2147483648;

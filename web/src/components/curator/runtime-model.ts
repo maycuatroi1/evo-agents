@@ -1,14 +1,5 @@
 import type { TrendRow } from "./trend-model";
 
-/**
- * How the Runtime page reads a night's figures (docs/curator.md; evo_agents.hub.runtime_metrics): the `runtime` of the
- * sessions and runs of the night's span (tokens, the cache's share, cost, context, hooks and tools timed) and the
- * `harness` of the Claude Code sessions whose transcripts the hub read (what each source of context put in, the
- * always-loaded files by repo, the tools whose output was largest). Each night counts the days of the charter's review
- * before it, so night to night is a rolling window. Read defensively: a value missing or of another type is null.
- */
-
-/** The nights the trends span; the URL names one (`?nights=7`), none is 14. */
 export const RUNTIME_RANGES = [7, 14, 30] as const;
 export type RuntimeRange = (typeof RUNTIME_RANGES)[number];
 export const DEFAULT_RANGE: RuntimeRange = 14;
@@ -34,7 +25,6 @@ function list(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null) : [];
 }
 
-/** The sources of context the chart stacks, bottom first: the fixed ones, then the output of tools (MCP tools in it). */
 export const CONTEXT_SERIES = ["always_loaded", "mcp_instructions", "skills", "hooks", "tool_output"] as const;
 export type ContextSeries = (typeof CONTEXT_SERIES)[number];
 
@@ -44,9 +34,7 @@ export type Heavy = { name: string; evidence: string | null; tokens: number | nu
 
 export type RuntimeNight = {
   night: string;
-  /** Sessions of Claude Code whose context sources the hub read. */
   harnessSessions: number;
-  /** Tokens each source put in, per such session; null without one. */
   perSession: Record<ContextSeries, number | null>;
   fixedPerSession: number | null;
   charsPerToken: number | null;
@@ -74,7 +62,6 @@ function timings(value: unknown, key: "hook" | "tool"): Timing[] {
   }));
 }
 
-/** The figures of one night as the Runtime page shows them; null when they hold no runtime nor harness yet. */
 export function runtimeNight(night: string, figures: unknown): RuntimeNight | null {
   const all = record(figures);
   if (!("runtime" in all) && !("harness" in all)) return null;
@@ -142,7 +129,6 @@ export function runtimeNight(night: string, figures: unknown): RuntimeNight | nu
   };
 }
 
-/** The slowest hook of a night by its 95th percentile: the first the figures list. */
 export function slowestHook(night: Pick<RuntimeNight, "hooks">): Timing | null {
   return night.hooks.find((hook) => hook.p95 !== null) ?? null;
 }
@@ -153,7 +139,6 @@ function rows(nights: readonly RuntimeNight[], label: Label, values: (night: Run
   return [...nights].sort((a, b) => a.night.localeCompare(b.night)).map((night) => ({ at: night.night, ...label(night.night), values: values(night) }));
 }
 
-/** The trends of the page, one row a night, oldest first. */
 export function runtimeTrends(nights: readonly RuntimeNight[], label: Label) {
   return {
     context: rows(nights, label, (night) => ({ ...night.perSession })),
@@ -167,7 +152,6 @@ export function runtimeTrends(nights: readonly RuntimeNight[], label: Label) {
   };
 }
 
-/** The nights of the list whose figures were counted, newest first, at most `limit`. */
 export function countedNights(nights: readonly { night: string; figures: boolean }[], limit: number): string[] {
   return nights
     .filter((night) => night.figures)

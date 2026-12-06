@@ -52,7 +52,6 @@ function StartSprint({ project, sprint }: { project: string; sprint: Sprint }) {
   );
 }
 
-/** A group of the backlog: a sprint, or the tasks of none, with its tasks as one table. */
 function Group({
   id,
   title,
@@ -154,11 +153,6 @@ function BacklogBody({ project, settings, sprints, tasks, writer, onDialog }: { 
   );
 }
 
-/**
- * Every task of a project by sprint (/p/{project}/x/tasks/backlog): the active sprint, the planned ones by start, the
- * tasks of no sprint, then the closed sprints folded. A writer moves a task to another sprint from its row, adds a
- * sprint, starts a planned one while none is active, and closes the active one, moving its unfinished tasks on.
- */
 export function BacklogPage({ project, title, initialError }: { project: string; title: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("tasks.backlog");
   const viewer = useTasksViewer(project);

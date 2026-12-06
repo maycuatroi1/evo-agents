@@ -28,15 +28,6 @@ import { toast } from "./support/toast";
 import { seedWork, workSystem } from "./support/work";
 import { heartbeat, registerWorker, RUNTIMES } from "./support/workers";
 
-/**
- * The hub on a phone (steps 14 and 15 of hub-ui-kit): a 375 x 812 screen with a phone's user agent and touch, so the
- * server renders the phone layout itself. Lists are rows that open the object's page, filters live in a sheet behind
- * "Filters (n)", every control is at least 44 px with 16 px text in fields, a run's page puts its head, its decision and
- * its trace's latest rows before its details and opens the full trace on a screen of its own, a decision from the
- * Inbox is a screen of its own with its answer in a bar at the foot, the Chats list's row of agents scrolls sideways
- * on its own, and a direct chat's bubbles fit the screen with React and Reply under each. Home's rail is the first
- * screen, and a task opens on a screen of its own with a back control to the rail.
- */
 const PHONE = { width: 375, height: 812 };
 const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
@@ -53,7 +44,6 @@ async function box(locator: Locator) {
   return found!;
 }
 
-/** Each control at least 44 px tall and wide, measured once menus and sheets have settled (they zoom in from 95%). */
 async function touchSized(locator: Locator, label: string) {
   await locator.page().waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const { width, height } = await box(locator);
@@ -65,12 +55,10 @@ async function fieldText(locator: Locator): Promise<string> {
   return locator.evaluate((element) => getComputedStyle(element).fontSize);
 }
 
-/** The list of a list page, once it is the phone's list. */
 function list(page: Page, testId: string) {
   return main(page).locator(`[data-testid="${testId}"][data-layout="list"]`);
 }
 
-/** Tap a row away from its title, on its meta line: the row's link covers it, so the tap opens the row's page. */
 async function tapRow(row: Locator) {
   const { height } = await box(row);
   await row.click({ position: { x: 24, y: height - 14 } });
@@ -85,8 +73,6 @@ test("the runs list starts on the first screen, and its filters apply from a she
   await claimRun(live);
   await reportState(live, failing.id, { state: "failed", error: "verify failed: pnpm test exited 1" });
 
-  // The server already sends a phone the list (and a desktop the table), so nothing swaps once the scripts run. The
-  // plans page is one list at every width.
   await seedPlans(me, project);
   for (const [agent, layout] of [
     [IPHONE_UA, "list"],
@@ -101,7 +87,6 @@ test("the runs list starts on the first screen, and its filters apply from a she
     }
   }
 
-  // Every run: the page opens on Running, and these two are failed and queued.
   await open(page, `/p/${project}/runs?state=all`);
   const rows = list(page, "runs-table").getByRole("listitem");
   await expect(rows).toHaveCount(2);
@@ -109,18 +94,15 @@ test("the runs list starts on the first screen, and its filters apply from a she
   expect(first.y, "the first run's top edge is on the first screen").toBeLessThan(PHONE.height);
   expect(first.y + first.height, "and the whole row too").toBeLessThanOrEqual(PHONE.height);
   expect(first.height).toBeGreaterThanOrEqual(56);
-  // A row says the run's state and one line; the rest is on the run's page, which the row opens.
   const failed = main(page).locator(`li[data-run-id="${failing.id}"]`);
   await expect(failed.getByTestId("run-state")).toHaveText(/Failed/);
   await expect(failed).toContainText("verify failed: pnpm test exited 1");
 
-  // The toolbar is one row: the 44 px search with 16 px text, and Filters.
   const search = main(page).getByTestId("runs-search");
   await touchSized(search.locator("xpath=ancestor::form[1]"), "the search field");
   expect(await fieldText(search)).toBe("16px");
   await expect(main(page).getByTestId("runs-facets")).toHaveCount(0);
   const filters = main(page).getByTestId("runs-filters-open");
-  // All is a filter of its own, the page's default being Running.
   await expect(filters).toHaveText("Filters (1)");
   await touchSized(filters, "Filters");
   expect(Math.abs((await box(filters)).y - (await box(search)).y), "Filters beside the search").toBeLessThan(2);
@@ -143,7 +125,6 @@ test("the runs list starts on the first screen, and its filters apply from a she
   await expect(rows).toHaveCount(1);
   await expect(main(page).locator(`li[data-run-id="${failing.id}"]`)).toBeVisible();
 
-  // Clear filters goes back to the page's default, Running, where neither run is; All puts both back.
   await filters.click();
   await sheet.getByTestId("filter-sheet-clear").click();
   await expect(sheet).toBeHidden();
@@ -155,7 +136,6 @@ test("the runs list starts on the first screen, and its filters apply from a she
   await expect(sheet).toBeHidden();
   await expect(rows).toHaveCount(2);
 
-  // A tap anywhere on a row opens the run.
   await tapRow(main(page).locator(`li[data-run-id="${waiting.id}"]`));
   await expect(page).toHaveURL(new RegExp(`${runPath(project, waiting.id)}$`));
   await expect(main(page).getByTestId("run-detail")).toBeVisible();
@@ -178,8 +158,6 @@ test("a run's head, decision and latest trace rows come before its details, its 
     tool("Bash", inWorktree("pytest -q tests/hub")),
   ]);
 
-  // The overview: the head (the plan, its step and progress), the decision, then the trace's latest rows, newest first,
-  // each a group of calls named by what it did with its command without the setup; the session is not on this page.
   await open(page, runPath(project, run.id));
   const head = main(page).getByTestId("run-header");
   await expect(head.getByTestId("run-current-step")).toHaveText("Step 2: Run plan dialog");
@@ -215,14 +193,11 @@ test("a run's head, decision and latest trace rows come before its details, its 
   await touchSized(preview.getByTestId("run-open-trace"), "Open the full trace");
   await expectNoSeriousViolations(page, "run page at 375 px");
 
-  // Details opens the side cards after the preview.
   await openRunDetails(page);
   const side = main(page).getByTestId("run-side");
   await expect(side.getByTestId("run-plan-steps")).toBeVisible();
   expect((await box(side)).y, "the side cards after the trace's preview").toBeGreaterThan((await box(preview)).y);
 
-  // Open the full trace: a screen of its own with a way back, the calls as one row per kind of work, each named once,
-  // its command without its setup, and the runtime event the trace does not read left to the Raw log.
   await preview.getByTestId("run-open-trace").click();
   const screen = main(page).getByTestId("run-detail");
   await expect(screen).toHaveAttribute("data-screen", "session");
@@ -236,7 +211,7 @@ test("a run's head, decision and latest trace rows come before its details, its 
   await expect(trace.getByTestId("trace-group-title")).toHaveText(["Ran tests", "Ran a check", "Ran tests"]);
   await expect(trace.getByTestId("trace-group-detail")).toHaveText(["pnpm test", "ruff", "pytest -q tests/hub"]);
   await expect(groups.last()).toHaveAttribute("data-running", "true");
-  await expect(trace.getByTestId("trace-typing")).toHaveCount(0); // the running group's clock is what moves
+  await expect(trace.getByTestId("trace-typing")).toHaveCount(0);
   await expect(trace.getByTestId("trace-raw-left")).toContainText("1 runtime event");
   await touchSized(groups.nth(1).getByTestId("trace-group-toggle"), "a row of the trace");
   await groups.nth(1).getByTestId("trace-group-toggle").click();
@@ -247,7 +222,6 @@ test("a run's head, decision and latest trace rows come before its details, its 
   await touchSized(main(page).getByTestId("run-screen-back"), "the way back to the run");
   await expectNoSeriousViolations(page, "the trace's screen at 375 px");
 
-  // The raw log, a tab of the screen: its groups in one menu instead of a row of chips.
   await trace.getByTestId("run-tab-log").click();
   await expect(trace.getByTestId("log-line").first()).toBeVisible();
   await expect(trace.getByTestId("log-facets")).toHaveCount(0);
@@ -266,7 +240,6 @@ test("a run's head, decision and latest trace rows come before its details, its 
   expect(kinds.length).toBeGreaterThan(0);
   expect(new Set(kinds)).toEqual(new Set(["tool_call"]));
 
-  // Back, the button or the browser's, leads to the overview; the session's tab is the Trace again.
   await main(page).getByTestId("run-screen-back").click();
   await expect(main(page).getByTestId("run-detail")).not.toHaveAttribute("data-screen", "session");
   await expect(main(page).getByTestId("run-trace-preview")).toBeVisible();
@@ -304,13 +277,11 @@ test("every list is a list of rows that open their page", async ({ page, member 
     await expect(page, visit.path).toHaveURL(visit.lands);
   }
 
-  // The plan's steps as a list too, with a 44 px view switch.
   await open(page, `/p/${project}/plans/${ACTIVE_PLAN}`);
   await touchSized(main(page).getByTestId("steps-view-list"), "the List view button");
   await main(page).getByTestId("steps-view-list").click();
   await expect(list(page, "steps-table").getByRole("listitem").first()).toBeVisible();
 
-  // The memories' two facets in one sheet, each group labelled.
   await open(page, `/p/${project}/memories`);
   await main(page).getByTestId("memories-filters-open").click();
   const sheet = page.getByTestId("memories-filters");
@@ -325,7 +296,6 @@ test("the plan's graph opens a step in a bottom sheet, its controls 44 px, and g
   await open(page, `/p/${project}/plans/${ACTIVE_PLAN}?view=graph`);
   const canvas = main(page).getByTestId("step-graph-canvas");
   await expect(canvas).toHaveAttribute("data-ready", "true");
-  // The zoom buttons sit in the bar above the canvas, so no step is ever under them.
   const bar = main(page).getByTestId("graph-legend");
   for (const name of ["Zoom in", "Zoom out", "Fit the plan"]) await touchSized(bar.getByRole("button", { name, exact: true }), name);
 
@@ -350,7 +320,7 @@ test("the plan's graph opens a step in a bottom sheet, its controls 44 px, and g
 
 test("the admin lists are rows, and their filter forms apply from the sheet", async ({ page, signInAs }) => {
   await signInAs(ADMIN_ACCOUNT);
-  await machineToken(ADMIN_ACCOUNT); // a machine token next to the web sessions
+  await machineToken(ADMIN_ACCOUNT);
 
   await open(page, "/admin/members");
   await expect(list(page, "members-table").locator(`[data-login="${ADMIN_ACCOUNT.login}"]`)).toBeVisible();
@@ -388,7 +358,6 @@ test("a decision is answered on a screen of its own, its bar in reach while the 
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
   const project = me.projects[0];
   await seedPlanRunPlan(me, project);
-  // The agent asks while it works, on a worker that allows the web terminal: Take over is offered beside Send answer.
   const { live, run } = await planRunUnderway(me, project, uniqueName("phone"), { terminal: true });
   await sendEvents(live, run.id, [say("Reading the plan."), tool("Bash", "pnpm test")]);
   const question = "Publish evo-agents 0.4.0 to PyPI now?";
@@ -408,7 +377,6 @@ test("a decision is answered on a screen of its own, its bar in reach while the 
   const frame = await box(screen);
   expect([frame.x, frame.width, frame.height], "the screen is the whole phone").toEqual([0, PHONE.width, PHONE.height]);
 
-  // The 52 px top bar: Back to Inbox, the run, whether the page is current, and the bell.
   const top = screen.getByTestId("decision-screen-top");
   expect((await box(top)).height).toBe(52);
   await touchSized(top.getByRole("button", { name: "Back to Inbox" }), "Back to Inbox");
@@ -416,7 +384,6 @@ test("a decision is answered on a screen of its own, its bar in reach while the 
   await expect(top.getByTestId("live-indicator")).toBeVisible();
   await touchSized(top.getByTestId("inbox-bell"), "the bell");
 
-  // The question is the screen's h1, the options have 14 px of padding with the agent's pick chosen, the note 16 px text.
   await expect(screen.getByRole("heading", { level: 1 })).toHaveText(question);
   const choice = screen.getByTestId("decision-choice-publish");
   expect(await choice.evaluate((element) => getComputedStyle(element).padding)).toBe("14px");
@@ -424,7 +391,6 @@ test("a decision is answered on a screen of its own, its bar in reach while the 
   const note = screen.getByTestId("decision-text");
   expect(await fieldText(note)).toBe("16px");
 
-  // The bar at the foot, on the screen's bottom edge: Take over and Send answer side by side, 44 px, no key on a phone.
   const bar = screen.getByTestId("decision-bar");
   const send = bar.getByTestId("decision-send");
   const takeOver = bar.getByTestId("decision-takeover");
@@ -439,7 +405,6 @@ test("a decision is answered on a screen of its own, its bar in reach while the 
   };
   await docked();
 
-  // What the agent did so far: folded, and once opened its last things, oldest first.
   const soFar = screen.getByTestId("decision-so-far");
   await expect(soFar).not.toHaveAttribute("open", "");
   await soFar.getByText("What the agent did so far").click();
@@ -449,7 +414,6 @@ test("a decision is answered on a screen of its own, its bar in reach while the 
   expect(await items.count()).toBeLessThanOrEqual(5);
   await expectNoSeriousViolations(page, "decision screen at 375 px");
 
-  // Scrolled to the end and back to the top, the bar stays on the bottom edge.
   const panel = screen.getByTestId("decision-panel");
   await note.fill(Array.from({ length: 8 }, (_, index) => `Line ${index + 1} of the note.`).join("\n"));
   expect(await panel.evaluate((element) => element.scrollHeight - element.clientHeight), "the screen's middle scrolls").toBeGreaterThan(0);
@@ -462,7 +426,6 @@ test("a decision is answered on a screen of its own, its bar in reach while the 
   await expect(bar).toBeInViewport({ ratio: 1 });
   await docked();
 
-  // Send answer answers with the agent's pick and the note; the bar goes with the form.
   await note.fill("After the backup.");
   await send.click();
   await expect(toast(page, `Answer sent to run #${run.id}`)).toBeVisible();
@@ -471,7 +434,6 @@ test("a decision is answered on a screen of its own, its bar in reach while the 
   const answered = await decisionOf(me, project, decision);
   expect([answered.state, answered.answer_option, answered.answer_text]).toEqual(["answered", "publish", "After the backup."]);
 
-  // Back to Inbox: the list, with focus on the decision's link.
   await screen.getByTestId("decision-back").click();
   await expect(page).toHaveURL(/\/inbox$/);
   await expect(page.getByTestId("decision-sheet")).toHaveCount(0);
@@ -484,7 +446,6 @@ test("a decision's screen says why the agent picks its option, how to undo the a
   await seedPlanRunPlan(me, project);
   const { live, run } = await planRunUnderway(me, project, uniqueName("phone-why"));
   const decision = await askDecision(live, run.id, "Drop the staging bucket of the old build now?", "3", {
-    // a category of no class: the specs run at A5, whose card leaves deleting data to the agent (409)
     category: "architecture",
     options: [
       { key: "drop", label: "Drop it now" },
@@ -513,7 +474,6 @@ test("a decision's screen says why the agent picks its option, how to undo the a
   for (const item of await grounds.getByTestId("decision-evidence-item").all()) {
     expect((await box(item)).height, "each ref is a touch target").toBeGreaterThanOrEqual(44);
   }
-  // The grounds sit between the question and the answer's options.
   expect((await box(grounds)).y).toBeGreaterThan((await box(screen.getByRole("heading", { level: 1 }))).y);
   expect((await box(grounds)).y).toBeLessThan((await box(screen.getByTestId("decision-choice-drop"))).y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -543,15 +503,12 @@ test("the chats list's row of agents scrolls sideways on its own while the page 
   expect(layout.x).toBe(0);
   await touchSized(agents.first(), "an agent of the row");
 
-  // The last agent, out of view at first: tapped, its chat is the page, its composer focused, a way back before its face.
   await agents.last().tap();
   await page.waitForURL(/\/chats\/[0-9]+$/);
   await expect(main(page).getByTestId("chats-list")).toBeHidden();
   await expect(main(page).getByTestId("chat-head")).toHaveAttribute("data-kind", "direct");
   await expect(main(page).getByTestId("chat-composer-text")).toBeFocused();
   await expect(main(page).getByTestId("chat-back")).toBeVisible();
-  // The way back, the face, the name and Details (its icon, a touch target) share one row; the handle, the project
-  // and the visibility sit under the name, so the head stays a small part of the screen.
   const back = await box(main(page).getByTestId("chat-back"));
   const title = await box(main(page).getByTestId("chat-title"));
   const details = main(page).getByTestId("chat-details-open");
@@ -598,7 +555,6 @@ test("a direct chat at 375 px: the member's bubbles on the right, the agent's un
   const layout = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: window.innerWidth }));
   expect(layout.scroll, "the page never scrolls sideways").toBeLessThanOrEqual(layout.width);
 
-  // React and Reply sit under each message on a phone, each a touch target; Reply puts the answer above the box.
   const reply = theirs.getByTestId("message-reply");
   await expect(reply).toBeVisible();
   await touchSized(reply, "Reply under the agent's answer");
@@ -610,7 +566,6 @@ test("a direct chat at 375 px: the member's bubbles on the right, the agent's un
   expect(await fieldText(composer)).toBe("16px");
   await expectNoSeriousViolations(page, "a direct chat with answers at 375 px");
 
-  // A phone's keyboard has no Shift with Enter: Enter adds a line there, and Send sends.
   await expect(composer).toHaveAttribute("aria-keyshortcuts", "Meta+Enter Control+Enter");
   await composer.fill("Then raise the timeout.");
   await composer.press("Enter");
@@ -628,7 +583,6 @@ test("home on a phone: the rail is the first screen, a task opens on a screen of
   const work = await seedWork(me, system, "Refund backlog");
   await open(page, `/?agent=${system.lead}`);
 
-  // The rail first, the main pane out of sight; its controls are touch targets.
   const home = page.getByTestId("chat-home");
   const rail = page.getByTestId("home-rail");
   await expect(home).toHaveAttribute("data-view", "rail");
@@ -643,7 +597,6 @@ test("home on a phone: the rail is the first screen, a task opens on a screen of
   expect(await fieldText(rail.getByTestId("home-rail-search"))).toBe("16px");
   await expectNoSeriousViolations(page, "Home's rail at 375 px");
 
-  // A task opens on the whole screen, named in the address; back shows the rail again.
   await row.tap();
   await expect(page).toHaveURL(new RegExp(`[?&]task=${work.workChat}(&|$)`));
   await expect(home).toHaveAttribute("data-view", "main");
@@ -659,7 +612,6 @@ test("home on a phone: the rail is the first screen, a task opens on a screen of
   await expect(home).toHaveAttribute("data-view", "rail");
   await expect(row).toBeVisible();
 
-  // The address opens the task on its own screen; New task opens the direct chat with its box focused.
   await open(page, `/?agent=${system.lead}&task=${work.workChat}`);
   await expect(page.getByTestId("home-main").getByTestId("chat-header")).toBeVisible();
   await page.getByTestId("home-main").getByTestId("home-back").tap();
@@ -668,7 +620,6 @@ test("home on a phone: the rail is the first screen, a task opens on a screen of
   await expect(page.getByTestId("chat-home-composer-text")).toBeFocused();
   await touchSized(page.getByTestId("home-main").getByTestId("home-back"), "Back to tasks over the start");
 
-  // The hub's menu is the sidebar's sheet.
   await page.getByTestId("home-main").getByTestId("home-back").tap();
   await rail.getByTestId("home-menu").tap();
   await expect(page.getByRole("dialog").getByTestId("nav-today")).toBeVisible();

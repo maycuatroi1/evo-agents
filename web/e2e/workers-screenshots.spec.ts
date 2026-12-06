@@ -4,12 +4,6 @@ import { expect, test } from "./support/fixtures";
 import { uniqueName } from "./support/hub";
 import { AGENT_COMMIT, CHECKOUTS, heartbeat, NIGHTLY_COMMIT, registerWorker, RUNTIMES } from "./support/workers";
 
-/**
- * Review screenshots of the workers list and a worker's page with what went wrong with its updates (an update that
- * failed after a long wait, a daemon that cannot update itself) beside workers whose updates go as they should, the
- * Version card and the Lock version switch, light and dark, desktop and 375 px, written to E2E_SCREENSHOT_DIR. Skipped
- * unless it is set; like screenshots.spec.ts it asserts nothing beyond the page being ready.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 test.describe("workers screenshots", () => {

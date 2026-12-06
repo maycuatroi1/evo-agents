@@ -31,7 +31,6 @@ import { canvasHref } from "./links";
 import { canWrite, STATUSES, statusCounts, utcToday } from "./model";
 import { ProposalsCard } from "./proposals";
 
-/** Export the canvas as evo-canvas/1 JSON, which the browser saves; `evo-agents hub canvas import` reads it back. */
 function ExportButton({ project, slug }: { project: string; slug: string }) {
   const t = useTranslations("canvas.page");
   const failure = useWriteFailure();
@@ -62,7 +61,6 @@ function ExportButton({ project, slug }: { project: string; slug: string }) {
   );
 }
 
-/** Whether archived claims show on the canvas: a switch that keeps its state in the address (`?archived=1`). */
 function ArchivedSwitch({ project, slug, archived }: { project: string; slug: string; archived: boolean }) {
   const t = useTranslations("canvas.page");
   const router = useRouter();
@@ -139,12 +137,6 @@ function CanvasView({ project, canvas, archived }: { project: string; canvas: Ca
   );
 }
 
-/**
- * A canvas whole (/p/{project}/x/canvas/canvases/{slug}): its nine cells with their claims, each with its status,
- * confidence, evidence and deadline; how many claims hold each status; the proposals that wait for a writer; the
- * baseline that waits for review; and the baselines before. A writer adds a claim to any cell and decides proposals;
- * a reader reads.
- */
 export function CanvasPage({ project, slug, archived, initialError }: { project: string; slug: string; archived: boolean; initialError: ApiErrorInfo | null }) {
   const state = useHubQuery(canvasQuery(browserApi, project, slug, archived), initialError);
   return (

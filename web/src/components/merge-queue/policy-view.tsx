@@ -35,7 +35,6 @@ function Fact({ label, children, testId }: { label: string; children: ReactNode;
   );
 }
 
-/** Each repo of the project as the policy reads it: auto or off, its target branch, its PROD release and its jobs. */
 function ReposPanel({ policy }: { policy: AutonomyPolicy }) {
   const t = useTranslations("policy");
   const label = useKeyLabel();
@@ -84,10 +83,6 @@ function ReposPanel({ policy }: { policy: AutonomyPolicy }) {
   );
 }
 
-/**
- * The policy at a revision, every key at the value it reads: the repos first, then the merge, the Judge, the breaker
- * and the audit samples. A key at its default says so, so an admin sees what the revision set and what it left.
- */
 export function PolicyView({ policy }: { policy: AutonomyPolicy }) {
   const t = useTranslations("policy");
   const label = useKeyLabel();

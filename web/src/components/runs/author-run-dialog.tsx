@@ -37,26 +37,15 @@ import { utf8Bytes } from "./run-model";
 
 type Props = {
   project: string;
-  /** The plan the run revises (Revise with agent); null for a new plan (New plan). */
   planId: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called with the author run the hub queued, for the page to say so once the dialog closes. */
   onDispatched: (run: Run) => void;
-  /** Where focus goes once the dialog has closed, for a dialog opened without a trigger (the command palette). */
   onCloseAutoFocus?: (event: Event) => void;
 };
 
-/** The byte count shows once a request passes this share of the limit. */
 const COUNT_FROM = 0.75;
 
-/**
- * New plan and Revise with agent: an author run (docs/workers.md, Author runs), an agent that writes a plan of the
- * project from the visitor's request, or a new revision of `planId`, asking them in the run's chat when it needs to.
- * The dialog takes the request (at most 16 KiB of UTF-8), the model and the timeout, as Run plan's does; the runtime
- * is Claude Code, the one an author run takes. It names no worker: the agent's own pool takes the run. The content
- * mounts each time it opens.
- */
 export function AuthorRunDialog({ project, planId, open, onOpenChange, onDispatched, onCloseAutoFocus }: Props) {
   const write = useDispatchAuthorRun(project);
   const pending = write.isPending;

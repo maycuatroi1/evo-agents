@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -114,7 +113,7 @@ describe("SafeMarkdown", () => {
     expect(root.querySelector("h1, h2")).toBeNull();
     expect(screen.getByRole("heading", { level: 3, name: "Title" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 4, name: "Section" })).toBeInTheDocument();
-    expect(root.querySelector("input")).toBeNull(); // task boxes are icons with words
+    expect(root.querySelector("input")).toBeNull();
     expect(screen.getByText("Đã xong:")).toBeInTheDocument();
     expect(screen.getByText("Chưa xong:")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Bảng" }).querySelector("table")).not.toBeNull();

@@ -14,7 +14,6 @@ import { TestCardFields } from "./test-card-fields";
 
 const FIELD = "flex min-w-0 flex-col gap-1.5";
 
-/** The signal keys a claim links, as a list of checkboxes; a link the registry no longer lists stays, checked. */
 function KeyChecks({ form, onChange, keys }: { form: ClaimForm; onChange: (form: ClaimForm) => void; keys: readonly SignalKeyOption[] }) {
   const t = useTranslations("canvas.form");
   const names = [...new Set([...keys.map((key) => key.name), ...form.signalKeys])].sort();
@@ -46,11 +45,6 @@ function KeyChecks({ form, onChange, keys }: { form: ClaimForm; onChange: (form:
   );
 }
 
-/**
- * The fields of a claim, for a new one and for an edit: its text, cell, status and confidence, its test card, and the
- * use cases and signal keys it links. Going to testing needs a hypothesis, a test and a deadline (`lacks` names what
- * is missing once the writer tried to save); validated is the hub's to refuse without real evidence.
- */
 export function ClaimFields({
   form,
   onChange,

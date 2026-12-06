@@ -12,7 +12,6 @@ const JSON_TYPE = { "content-type": "application/json" };
 
 type Sent = { url: string; init: RequestInit };
 
-/** The hub's origin for the reader, and a fetch that records each call and answers with `answer`. */
 function hub(answer: (sent: Sent) => Response): Sent[] {
   const sent: Sent[] = [];
   vi.stubGlobal("window", { location: { origin: "https://hub.test" } });

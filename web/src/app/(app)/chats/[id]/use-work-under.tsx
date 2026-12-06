@@ -11,21 +11,13 @@ import { askAnswer, askPlaces, exceptionPlaces, type WorkCard, workKeys } from "
 
 import { useChatDecisions } from "./use-chat-decisions";
 
-/** The cards of a sub-task and of an exception load when a work chat first shows one. */
 const WorkAskCard = dynamic(() => import("@/components/chats/work-ask").then((module) => module.WorkAskCard), { ssr: false });
 const WorkExceptionCard = dynamic(() => import("@/components/chats/work-ask").then((module) => module.WorkExceptionCard), { ssr: false });
 
-/** The work chat shown and its card, for what the chat puts under its messages; null in any other chat. */
 export const WorkChatContext = createContext<{ chat: Pick<Chat, "id" | "agents" | "people">; card: WorkCard | null } | null>(null);
 
-/** A change in the chat reads the card again this long after the last one, so a burst of events reads it once. */
 const REREAD_MS = 800;
 
-/**
- * Under a work chat's messages (web/DESIGN.md, Work card): the decisions of the agents' runs as in any chat, the card of
- * the sub-task a main-line question starts, and the exception of the Orchestrator its thread is about. Each event of the
- * chat reads the work card again, shortly after, so the card, the asks and the exceptions follow the chat.
- */
 export function useWorkUnder(feed: Feed, ended: boolean): MessageSlot {
   const decisionsUnder = useChatDecisions(feed, ended);
   const work = useContext(WorkChatContext);

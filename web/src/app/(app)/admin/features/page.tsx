@@ -14,10 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/**
- * Which features are on, for the hub and each project, for hub admins. The hub's own layer and its versions are read
- * here; the shell has read the features and the projects already. Anyone else gets the API's 403.
- */
 export default async function FeaturesPage() {
   const api = await serverApi();
   const client = getQueryClient();

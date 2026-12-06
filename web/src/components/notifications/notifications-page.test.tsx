@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -93,7 +92,6 @@ function settings(extra: Partial<NotificationSettings> = {}): NotificationSettin
 
 const LAPTOP: PushDevice = { id: 4, kind: "webpush", label: "Firefox on Linux", created_at: "2026-10-20T03:00:00Z", last_sent_at: "2026-10-24T03:00:00Z", this_session: false };
 
-/** A browser as the test says: its user agent, what it has of push, and a push manager that subscribes. */
 function browser({ userAgent = CHROME, push = true, permission = "default" as NotificationPermission, grant = "granted" as NotificationPermission } = {}) {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
   const subscription = {
@@ -154,7 +152,6 @@ beforeEach(() => {
   api.nextId = 30;
   sonner.dismiss();
   window.localStorage.clear();
-  // Radix's switch measures itself, which jsdom cannot.
   vi.stubGlobal(
     "ResizeObserver",
     class {

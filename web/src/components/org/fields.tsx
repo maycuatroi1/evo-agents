@@ -13,11 +13,6 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { Problem } from "./form-model";
 import type { Level } from "./queries";
 
-/**
- * The parts the Org page's dialogs share: a dialog that holds one form and stays open while it saves, a field with its
- * label, hint and problem tied to it by id, a level picker and a login box that suggests the logins the hub knows.
- */
-
 type FormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -79,7 +74,6 @@ export function FormDialog({ open, onOpenChange, title, description, submitLabel
   );
 }
 
-/** A field: its label, the control, a hint and the problem, the last two named by the control's aria-describedby. */
 export function Field({
   id,
   label,
@@ -113,7 +107,6 @@ export function Field({
   );
 }
 
-/** A level from those the viewer may set; `none` adds an empty choice with that label. */
 export function LevelSelect({
   value,
   levels,
@@ -141,7 +134,6 @@ export function LevelSelect({
   );
 }
 
-/** A login, with the logins the hub knows as suggestions. */
 export function LoginInput({
   value,
   onChange,

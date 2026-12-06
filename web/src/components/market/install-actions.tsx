@@ -16,12 +16,6 @@ import { useMarketFailure, useMarketInstall, useMarketRequest } from "./data";
 import { isUntrusted, storeAction } from "./model";
 import { storePluginHref, type MarketPluginDetail } from "./queries";
 
-/**
- * Install or upgrade a free isolated plugin of a market, for hub admins (docs/market.md). When the hub does not trust
- * the signer the market names for the publisher yet, a dialog asks first: it names the publisher and the identity that
- * signs its releases, and installing from there trusts that signer from now on. Where the operator locked the
- * publishers, or the publisher is a core one, nothing is offered but why. Each result is a toast.
- */
 export function InstallActions({ plugin }: { plugin: MarketPluginDetail }) {
   const t = useTranslations("market.install");
   const install = useMarketInstall();
@@ -109,10 +103,6 @@ export function InstallActions({ plugin }: { plugin: MarketPluginDetail }) {
   );
 }
 
-/**
- * A project admin's request that a hub admin install a plugin, for a member who is no hub admin: the hub's admins get
- * an Inbox notice naming the project, and asking again while one is open says so instead of asking twice.
- */
 export function RequestInstall({ plugin, projects }: { plugin: MarketPluginDetail; projects: string[] }) {
   const t = useTranslations("market.request");
   const id = useId();

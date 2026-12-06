@@ -11,12 +11,6 @@ export type SegmentedOption<T extends string> = {
   testId?: string;
 };
 
-/**
- * The kit's segmented control: two or three ways to show the same thing (board or list, unified or split, rendered
- * or raw). A labelled group of toggle buttons on `surface-sunken` with 6 px corners; the pressed one sits on `surface`
- * inside a `border-strong` ring, in `fg`, and says so with aria-pressed. 24 px buttons with 12 px text, 44 px under
- * 768 px like every other control.
- */
 export function Segmented<T extends string>({
   label,
   value,

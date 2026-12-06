@@ -16,7 +16,6 @@ import { AccountGroup } from "./account-group";
 import { agentFigureColumns, agentUsage } from "./agent-account-columns";
 import { allAgentAccountsQuery, type ListedAgentAccount } from "./agent-queries";
 
-/** The agent that owns a row: its avatar, its @handle as the link to its page, and its project. */
 function AgentCell({ account }: { account: ListedAgentAccount }) {
   const t = useTranslations("accounts.groups.agent");
   const agent = { name: account.agent_name, handle: account.handle, color: account.color, icon_url: account.icon_url };
@@ -66,11 +65,6 @@ function AgentTable({ accounts, now }: { accounts: ListedAgentAccount[]; now: nu
   );
 }
 
-/**
- * The third group of the Accounts page: the accounts of the agents of every project the visitor holds a grant on,
- * each row with its agent's avatar, @handle and project and the way to the agent's page, where an admin changes it.
- * With `onlyIfAny`, nothing shows until there is one, for a visitor who has no account of their own.
- */
 export function AgentAccountsGroup({ now, onlyIfAny = false }: { now: number; onlyIfAny?: boolean }) {
   const t = useTranslations("accounts.groups.agent");
   const query = useQuery(allAgentAccountsQuery(browserApi));

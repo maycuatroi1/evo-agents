@@ -18,7 +18,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("reviews", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** The review queue of a project that enabled the core plugin srs: the use cases waiting for review, the visitor's first. */
 export default async function SrsReviewsRoute({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(project)) notFound();

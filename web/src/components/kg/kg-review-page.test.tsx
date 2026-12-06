@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -137,7 +136,6 @@ describe("KgReviewPage", () => {
     expect(new URL(post.url).pathname).toBe("/v1/kg/demo/review/r%3A00000000000000b2/dismiss");
     expect(await post.json()).toEqual({ reason: "kept on purpose" });
     expect(post.headers.get("X-Evo-CSRF")).toBe("csrf-1");
-    // the queue is asked again once the hub has the dismissal
     await waitFor(() => expect(api.seen.some((r) => r.method === "GET" && new URL(r.url).pathname === "/v1/kg/demo/review")).toBe(true));
     expect(client.getQueryData(kgKeys.reviewList("demo", OPEN))).toEqual(QUEUE);
   });

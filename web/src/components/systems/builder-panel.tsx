@@ -19,14 +19,8 @@ import { answerProposal, type ProposalAnswer } from "@/lib/waiting-proposals";
 
 import type { DesignerSlots } from "./slots";
 
-/** The core plugin builder and its agent type (`evo_agents/core_plugins/builder`), whose profile is @builder. */
 export const BUILDER = "builder";
 
-/**
- * The handle of the project's @builder: the profile its agent type `builder` made when an admin enabled it, which is
- * `builder` in the first project only and `builder-<project>` (or the handle the admin named) in every other one, since
- * a handle is unique on the hub. Null while the type is not enabled.
- */
 const builderHandleQuery = (project: string) =>
   queryOptions({
     queryKey: ["systems", "builder-handle", project] as const,
@@ -41,22 +35,14 @@ type Props = {
   slug: string;
   revision: number;
   canChange: boolean;
-  /** The newest proposal of @builder waiting for this system, and its diff against the saved revision. */
   proposal: SystemProposal | null;
   diff: SpecDiff | null;
-  /** Whether the canvas draws the proposal. */
   showing: boolean;
   onShowingChange: (showing: boolean) => void;
   onClose: () => void;
   slots: DesignerSlots;
 };
 
-/**
- * The Builder panel of the designer: the chat with @builder (the chat home's frame), and the newest system it proposes
- * for this system, which the canvas draws over the saved revision. An admin of the project accepts it, which makes the
- * agent profiles and graphs it names and writes the spec as the next revision through @builder's approval, or discards
- * it, which changes nothing.
- */
 export function BuilderPanel({ project, slug, revision, canChange, proposal, diff, showing, onShowingChange, onClose, slots }: Props) {
   const t = useTranslations("systems.builder");
   const queryClient = useQueryClient();

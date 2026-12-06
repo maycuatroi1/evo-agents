@@ -14,13 +14,6 @@ import { pluginKeys } from "@/lib/plugin-queries";
 
 import { marketKeys, sellerKeys } from "./queries";
 
-/**
- * The writes of the market pages, each with the session's X-Evo-CSRF header: a hub admin's install or upgrade from a
- * market (trusting the publisher's signer when asked to), a project admin's request for one, and a hub admin's markets
- * and trusted signers. Each reloads the market, the store and the publishers whatever the hub answered; a 401 sends
- * the visitor to sign in.
- */
-
 export type Install = { source: number; plugin: string; trust: boolean };
 export type SourceIn = { repo: string; ref: string; path: string; token: string | null };
 
@@ -107,7 +100,6 @@ export function useRemoveTrust() {
 
 export type Buy = { source: number; plugin: string; months: number; name: string; email: string; trust: boolean };
 
-/** A hub admin's order of a paid plugin from its seller; the answer carries the order number and how to pay it. */
 export function useMarketBuy() {
   const refresh = useRefresh();
   return useMutation({
@@ -123,7 +115,6 @@ export function useMarketBuy() {
   });
 }
 
-/** Ask the sellers about the open orders now, as the hourly job does. */
 export function useLicenseCheck() {
   const refresh = useRefresh();
   return useMutation({
@@ -142,7 +133,6 @@ function useSellerRefresh() {
   return useCallback(() => void queryClient.invalidateQueries({ queryKey: sellerKeys.all }), [queryClient]);
 }
 
-/** A seller admin marks an order paid with its invoice number, which issues the licence, or cancels an open one. */
 export function useOrderAction() {
   const refresh = useSellerRefresh();
   return useMutation({
@@ -158,7 +148,6 @@ export function useOrderAction() {
   });
 }
 
-/** Mark a publisher's share of a month paid out, by hand: the hub pays nobody itself. */
 export function usePayout() {
   const refresh = useSellerRefresh();
   return useMutation({
@@ -172,7 +161,6 @@ export function usePayout() {
   });
 }
 
-/** What to say when a write of the market fails: the shared words, and the hub's own message beside them. */
 export function useMarketFailure(): (error: unknown) => WriteFailure {
   const failure = useWriteFailure();
   const t = useTranslations("market.errors");

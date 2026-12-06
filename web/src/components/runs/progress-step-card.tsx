@@ -28,7 +28,6 @@ const ICON: Record<PlanStep["group"], { icon: LucideIcon; tone: string }> = {
   other: { icon: CircleHelp, tone: "text-muted-foreground" },
 };
 
-/** A 44 px target on a phone, a compact one beside it. */
 const ACTION = "max-md:h-11 max-md:min-w-11";
 
 function Fact({ icon: Icon, label, children, testId }: { icon: LucideIcon; label: string; children: React.ReactNode; testId?: string }) {
@@ -41,7 +40,6 @@ function Fact({ icon: Icon, label, children, testId }: { icon: LucideIcon; label
   );
 }
 
-/** The agents of a step: the main agent and each sub-agent that started in its span, a sub-agent opening its profile. */
 function Agents({ agents, onOpenAgent }: { agents: readonly RunTask[]; onOpenAgent: (id: string) => void }) {
   const t = useTranslations("runs.detail.progress.card");
   return (
@@ -93,7 +91,6 @@ function Verify({ card }: { card: StepCard }) {
   );
 }
 
-/** What the step had to show (its `done_when` and the criteria it names), and which of them the plan says are reached. */
 function Reached({ card, view }: { card: StepCard; view: PlanView | null }) {
   const t = useTranslations("runs.detail.progress.card");
   const doneWhen = useMemo(() => doneWhenOf(card.step), [card.step]);
@@ -121,11 +118,6 @@ function Reached({ card, view }: { card: StepCard; view: PlanView | null }) {
   );
 }
 
-/**
- * One step of the plan as a card on the Progress view: its state, how long it took, who took part, the commits and the
- * verify its evidence names, what it had to show and whether it did, and the ways on: the step's page, its place in
- * the trace and the run's diff. The step the run works on is the card of Step N so far with a link to Live.
- */
 export function ProgressStepCard({
   run,
   card,

@@ -11,16 +11,8 @@ import { pluginPageHref, projectPluginsQuery } from "@/lib/plugin-queries";
 
 import { isActive, type NavGroup, pluginArea } from "./nav";
 
-/**
- * The icon a page names, from a set of its own chunk (plugin-icons.tsx): a hub without plugins never loads it, and the
- * puzzle stands in while it loads.
- */
 const PluginIcon = dynamic(() => import("./plugin-icons"), { ssr: false, loading: () => <Puzzle aria-hidden="true" /> });
 
-/**
- * A menu item a plugin's page adds: what the sidebar draws (app-sidebar.tsx), in the fold its manifest names as its
- * area (the Business cycle, the Development cycle...), Apps when it names none.
- */
 export type PluginNavLink = {
   key: string;
   testId: string;
@@ -31,13 +23,6 @@ export type PluginNavLink = {
   group: NavGroup;
 };
 
-/**
- * The items of the pages a project's enabled plugins add to its menu (web/DESIGN.md, Plugins), each in the fold its
- * manifest names, after the project's own areas there: each with the icon and the title its manifest gives, in the
- * plugins' order. A plugin the project has not
- * enabled, or the hub turned off, adds nothing; nor does a page that asks for no menu item. A refusal (no grant) or a
- * failure leaves the menu without them.
- */
 export function usePluginNavLinks(project: string | null, pathname: string): PluginNavLink[] {
   const { data } = useQuery({
     ...projectPluginsQuery(browserApi, project ?? ""),
@@ -60,7 +45,6 @@ export function usePluginNavLinks(project: string | null, pathname: string): Plu
   });
 }
 
-/** The title of a plugin's page in the project, for the breadcrumb; null until the plugins are read. */
 export function usePluginPageTitle(project: string | null, plugin: string | undefined, page: string | undefined): string | null {
   const { data } = useQuery({
     ...projectPluginsQuery(browserApi, project ?? ""),

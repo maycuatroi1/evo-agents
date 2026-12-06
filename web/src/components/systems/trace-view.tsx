@@ -23,7 +23,6 @@ const STATUS_TONE: Record<string, string> = {
   refused: "text-danger",
 };
 
-/** The depth of each span under its trace's root, for the indent of its row. */
 function depths(spans: readonly TraceSpan[]): Map<number, number> {
   const parent = new Map(spans.map((span) => [span.id, span.parent_id]));
   const out = new Map<number, number>();
@@ -35,11 +34,6 @@ function depths(spans: readonly TraceSpan[]): Map<number, number> {
   return out;
 }
 
-/**
- * One trace of a test, read while it runs: each run of an agent and each tool it called, indented under what started
- * it, with the node it ran as, its status, how long it took and what it cost; a run off the design (an edge the
- * system does not have) says so. The trace's page of its own, with its waterfall, is the Traces view's.
- */
 export function TraceView({ project, slug, id, onBack }: { project: string; slug: string; id: number; onBack: () => void }) {
   const t = useTranslations("systems.trace");
   const format = useFormatter();

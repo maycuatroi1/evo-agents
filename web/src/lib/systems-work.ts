@@ -3,11 +3,6 @@ import type { components } from "@/lib/api/schema";
 import type { Spec, TraceSpan, TraceSummary } from "./systems";
 import { crossings, edgeKey } from "./systems-observe";
 
-/**
- * The work list of an agent system's Observe page (web/DESIGN.md, Observe: work and timeline; docs/hub.md, reading a
- * trace): the filters of the list and their counts, the timeline of one work by agent, its hand-offs, and the path it
- * took on the map, worked out from what the hub answers (the traces, a trace's spans and `timeline`).
- */
 type Schemas = components["schemas"];
 export type TraceTimeline = Schemas["TraceTimeline"];
 export type TimelineRun = Schemas["TimelineRun"];
@@ -22,44 +17,36 @@ export type WorkFilter = (typeof WORK_FILTERS)[number];
 const INVOKE = "invoke_agent";
 const RESUME = "evo.resume_of_run_id";
 
-/** Whether work `trace` waits on a decision put to `login`. */
 export const asksYou = (trace: TraceSummary, login: string | null) =>
   login !== null && trace.status === "needs_person" && trace.waiting?.kind === "decision" && trace.waiting.login === login;
 
-/** Whether `trace` shows under `filter` for the member `login`. A trace without a status (older hubs) shows under all. */
 export function matches(trace: TraceSummary, filter: WorkFilter, login: string | null): boolean {
   if (filter === "all") return true;
   if (filter === "needs_you") return asksYou(trace, login);
   return trace.status === filter;
 }
 
-/** How many of `traces` each filter shows. */
 export function filterCounts(traces: readonly TraceSummary[], login: string | null): Record<WorkFilter, number> {
   const out = Object.fromEntries(WORK_FILTERS.map((filter) => [filter, 0])) as Record<WorkFilter, number>;
   for (const trace of traces) for (const filter of WORK_FILTERS) if (matches(trace, filter, login)) out[filter] += 1;
   return out;
 }
 
-/** The filter a `?filter=` value names, else all. */
 export const filterOf = (value: string | null | undefined): WorkFilter => (WORK_FILTERS as readonly string[]).includes(value ?? "") ? (value as WorkFilter) : "all";
 
-/** The work a `?work=` value names, else none. */
 export function workOf(value: string | null | undefined): number | null {
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-/** What `usd` is of the budget `limit` of a trace, 0 to 1 and more; null without a limit. */
 export const budgetShare = (usd: number, limit: number | null | undefined): number | null => (limit && limit > 0 ? usd / limit : null);
 
-/** The span from the start of `trace` to its last move, or to now while it runs. */
 export function workSeconds(trace: Pick<TraceSummary, "started_at" | "last_at" | "status">, now: number): number {
   const start = Date.parse(trace.started_at);
   const end = trace.status === "running" || trace.status === "needs_person" ? Math.max(now, Date.parse(trace.last_at)) : Date.parse(trace.last_at);
   return Number.isNaN(start) || Number.isNaN(end) ? 0 : Math.max(0, (end - start) / 1000);
 }
 
-/** A hand-off of a work: a turn an agent handed to another, or an ask the hub refused. */
 export type Handoff = {
   id: number;
   from: string;
@@ -71,8 +58,6 @@ export type Handoff = {
   reason: string | null;
 };
 
-/** The hand-offs the spans of a trace show, in the order written: each run started from another node (a resumed turn
- * hands nothing) and each ask, mention or forward the hub refused. */
 export function handoffs(spans: readonly TraceSpan[]): Handoff[] {
   const out: Handoff[] = [];
   for (const span of spans) {
@@ -87,7 +72,6 @@ export function handoffs(spans: readonly TraceSpan[]): Handoff[] {
   return out;
 }
 
-/** The nodes and the edges (by `edgeKey`) the work of `spans` went through. */
 export type WorkPath = { nodes: ReadonlySet<string>; edges: ReadonlySet<string> };
 
 export function pathOf(spec: Spec, spans: readonly TraceSpan[]): WorkPath {
@@ -108,7 +92,6 @@ export function pathOf(spec: Spec, spans: readonly TraceSpan[]): WorkPath {
   return { nodes, edges };
 }
 
-/** The time a timeline covers: from its first segment or mark to its last end, now for what goes on. */
 export type Scale = { start: number; end: number };
 
 export function scaleOf(timeline: TraceTimeline, now: number): Scale | null {
@@ -131,10 +114,8 @@ export function scaleOf(timeline: TraceTimeline, now: number): Scale | null {
   return { start: first, end: Math.max(last, first + 1000) };
 }
 
-/** Where `at` falls on `scale`, in percent, clamped. */
 export const percentAt = (scale: Scale, at: number) => Math.min(100, Math.max(0, ((at - scale.start) / (scale.end - scale.start)) * 100));
 
-/** The kind a bar of the timeline draws: a run's segment, done or failed once its run ended that way. */
 export type BarKind = "queued" | "running" | "parked" | "waiting" | "done" | "failed";
 
 export type TimelineBar = { kind: BarKind; left: number; width: number; open: boolean; startedAt: string; endedAt: string | null };
@@ -142,7 +123,6 @@ export type TimelineBar = { kind: BarKind; left: number; width: number; open: bo
 const FAILED = new Set(["failed", "lost"]);
 const ENDED = new Set(["done", "cancelled", ...FAILED]);
 
-/** The bars of one lane: its segments on `scale`, the running segment of an ended run as done or failed. */
 export function barsOf(run: TimelineRun, scale: Scale, now: number): TimelineBar[] {
   return run.segments.map((segment) => {
     const start = Date.parse(segment.started_at);
@@ -155,38 +135,31 @@ export function barsOf(run: TimelineRun, scale: Scale, now: number): TimelineBar
   });
 }
 
-/** The lanes of a timeline: one per agent, its runs in the order of their spans. */
 export function lanesOf(timeline: TraceTimeline): { agent: string; runs: TimelineRun[] }[] {
   const out = new Map<string, TimelineRun[]>();
   for (const run of timeline.runs ?? []) out.set(run.agent, [...(out.get(run.agent) ?? []), run]);
   return [...out].map(([agent, runs]) => ({ agent, runs }));
 }
 
-/** `count` + 1 evenly spaced times across `scale`, for the axis. */
 export function ticksOf(scale: Scale, count = 4): number[] {
   return Array.from({ length: count + 1 }, (_, index) => scale.start + ((scale.end - scale.start) * index) / count);
 }
 
-/** The name a person knows an agent by: its profile's display name, else `@handle`. */
 export function agentName(handle: string | null | undefined, names: ReadonlyMap<string, string>): string {
   if (!handle) return "";
   const bare = handle.replace(/^@/, "");
   return names.get(bare) ?? `@${bare}`;
 }
 
-/** The name of each node of `spec`: its label, else its agent's display name, else `@profile`, else its id. */
 export function nodeNames(spec: Spec, names: ReadonlyMap<string, string>): Map<string, string> {
   return new Map(spec.nodes.map((node) => [node.id, node.label || (node.profile ? agentName(node.profile, names) : node.id)]));
 }
 
-/** A node's name for a hand-off: the spec's, else an agent outside it by its handle. */
 export const nameOfNode = (id: string, nodes: ReadonlyMap<string, string>, names: ReadonlyMap<string, string>) => nodes.get(id) ?? agentName(id, names);
 
-/** A time in hours, minutes and seconds, for "1h 5m", "8m 12s", "42s". */
 export function durationParts(seconds: number): { hours: number; minutes: number; seconds: number } {
   const whole = Math.max(0, Math.round(seconds));
   return { hours: Math.floor(whole / 3600), minutes: Math.floor((whole % 3600) / 60), seconds: whole % 60 };
 }
 
-/** How near a work is to its budget: past it is danger, from 80 % a warning. */
 export const budgetTone = (share: number): "normal" | "warning" | "danger" => (share >= 1 ? "danger" : share >= 0.8 ? "warning" : "normal");

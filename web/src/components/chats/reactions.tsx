@@ -11,13 +11,8 @@ import { cn } from "@/lib/utils";
 
 import { emojiName, PICKER } from "./emoji";
 
-/** How many names a reaction's label lists before it says how many more. */
 const NAMES_SHOWN = 3;
 
-/**
- * Who put a reaction, as its label says it: the visitor first as "you", then people and agents (@handle), the first
- * three and how many more.
- */
 export function useReactionLabel() {
   const t = useTranslations("chats.reactions");
   const tEmoji = useTranslations("chats.emoji");
@@ -34,11 +29,6 @@ export function useReactionLabel() {
   };
 }
 
-/**
- * A message's reactions (web/DESIGN.md, Style: the one place for emoji): a round chip per emoji with its count, the
- * visitor's own pressed; pressing one puts the visitor's emoji or takes it off. Its accessible name says the emoji's
- * name, the count and who put it. The status reactions of an agent's run are chips like any other.
- */
 export function ReactionChips({
   reactions,
   me,
@@ -88,10 +78,6 @@ export function ReactionChips({
   );
 }
 
-/**
- * Add reaction: a ghost icon button that opens the picker, a grid of the emoji the hub's chats use most, each named.
- * Picking one the visitor put already takes it off.
- */
 export function ReactionPicker({
   reactions,
   busy,

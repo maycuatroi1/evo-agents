@@ -8,13 +8,6 @@ import { isApiError } from "@/lib/api/errors";
 import type { components, operations } from "@/lib/api/schema";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * What the Curator pages read and write (docs/curator.md, docs/hub.md): a project's night shift (its charter, its
- * schedules, the night now and the nights before), the proposals and findings its review runs wrote, and the session
- * digests their evidence cites. Any member with a grant reads them; only an admin of the project writes the charter
- * and answers a proposal, and an admin or the owner of one of its schedules pauses and resumes the night shift. The
- * API decides again on every write.
- */
 type Schemas = components["schemas"];
 export type CuratorStatus = Schemas["CuratorStatus"];
 export type Charter = Schemas["Charter"];
@@ -23,7 +16,6 @@ export type CharterRevision = Schemas["CharterRevision"];
 export type NightList = Schemas["NightList"];
 export type NightSummary = Schemas["NightSummary"];
 export type Proposal = Schemas["Proposal"];
-/** What accepting a proposal of tier 0 to 2 made: the Curator's plan, its branch, its pull request, why it waits. */
 export type Change = Schemas["Change"];
 export type ProposalSummary = Schemas["ProposalSummary"];
 export type ProposalList = Schemas["ProposalList"];
@@ -38,31 +30,24 @@ export type TranscriptLines = Schemas["TranscriptLines"];
 export type NightFiguresView = Schemas["NightFiguresView"];
 export type CuratorState = NonNullable<CuratorStatus["state"]>;
 export type Runtime = Schemas["Role"]["runtime"];
-/** The lenses the API names: `review.LENSES`, in the order the nights take them. */
 export type Lens = NonNullable<
   NonNullable<operations["list_proposals_v1_projects__project__curator_proposals_get"]["parameters"]["query"]>["lens"]
 >;
 
-/** The page reads the night shift again this often while a run of it is in flight, and this often otherwise. */
 export const CURATOR_LIVE_MS = 10_000;
 export const CURATOR_IDLE_MS = 60_000;
-/** Proposals on one page of the list; the API allows up to 200. */
 export const PROPOSALS_PAGE = 50;
-/** The nights the Curator's page lists. */
 export const NIGHTS_SHOWN = 30;
 
 export const curatorKeys = {
-  /** Everything the Curator pages read of a project: invalidated after a pause, a resume or a charter write. */
   all: (project: string) => ["projects", project, "curator"] as const,
   status: (project: string) => ["projects", project, "curator", "status"] as const,
   charter: (project: string, revision: number | null) => ["projects", project, "curator", "charter", revision] as const,
   revisions: (project: string) => ["projects", project, "curator", "revisions"] as const,
   nights: (project: string, limit: number) => ["projects", project, "curator", "nights", limit] as const,
-  /** Every read of the project's proposals: invalidated after an answer. */
   proposals: (project: string) => ["projects", project, "curator", "proposals"] as const,
   proposalList: (project: string, query: ProposalQuery) => ["projects", project, "curator", "proposals", "list", query] as const,
   proposal: (project: string, id: number) => ["projects", project, "curator", "proposals", "one", id] as const,
-  /** A proposal's ledger, below its proposals: an answer adds a line to it. */
   ledger: (project: string, id: number) => ["projects", project, "curator", "proposals", "ledger", id] as const,
   finding: (project: string, id: number) => ["projects", project, "curator", "findings", id] as const,
   digest: (project: string, session: string) => ["projects", project, "digests", session] as const,
@@ -73,14 +58,12 @@ export const curatorKeys = {
 
 export const CURATOR_SEGMENT = "curator";
 
-/** The Curator's own pages, by their segment under `/p/{project}/curator`; "" is the overview. */
 export type CuratorPageSegment = "" | "proposals" | "history" | "graph" | "runtime" | "charter";
 
 export function curatorHref(project: string, page: CuratorPageSegment = ""): Route {
   return projectHref(project, page ? `${CURATOR_SEGMENT}/${page}` : CURATOR_SEGMENT);
 }
 
-/** The project's proposals that wait for an answer, as Home and the Curator's figures link to them. */
 export function proposalsWaitingHref(project: string): Route {
   return `${curatorHref(project, "proposals")}?state=open` as Route;
 }
@@ -89,7 +72,6 @@ export function proposalHref(project: string, id: number): Route {
   return projectHref(project, `${CURATOR_SEGMENT}/proposals/${id}`);
 }
 
-/** The night shift: read every 10 seconds while a run of it is in flight, every minute otherwise. */
 export const curatorStatusQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: curatorKeys.status(project),
@@ -97,10 +79,6 @@ export const curatorStatusQuery = (api: ApiSource, project: string) =>
     refetchInterval: (query) => (query.state.data?.night?.active_run_id ? CURATOR_LIVE_MS : CURATOR_IDLE_MS),
   });
 
-/**
- * The charter at its newest revision, or at `revision`. A project without one answers 404, which is data here (no
- * charter yet), not a failure: the query returns null for it.
- */
 export const charterQuery = (api: ApiSource, project: string, revision: number | null = null) =>
   queryOptions({
     queryKey: curatorKeys.charter(project, revision),
@@ -134,7 +112,6 @@ export const nightsQuery = (api: ApiSource, project: string, limit = NIGHTS_SHOW
     refetchInterval: CURATOR_IDLE_MS,
   });
 
-/** The filters of GET .../curator/proposals that the list uses. */
 export type ProposalQuery = {
   state: ProposalState | null;
   tier: number | null;
@@ -164,7 +141,7 @@ export const proposalsQuery = (api: ApiSource, project: string, query: ProposalQ
           signal,
         }),
       ),
-    placeholderData: keepPreviousData, // the last page stays on screen while the next filter or page loads
+    placeholderData: keepPreviousData,
     refetchInterval: CURATOR_IDLE_MS,
   });
 
@@ -180,7 +157,6 @@ export const proposalQuery = (api: ApiSource, project: string, id: number) =>
       ),
   });
 
-/** What happened to a proposal, line by line, oldest first; the hub only ever adds lines. */
 export const ledgerQuery = (api: ApiSource, project: string, id: number) =>
   queryOptions({
     queryKey: curatorKeys.ledger(project, id),
@@ -218,10 +194,6 @@ export const digestQuery = (api: ApiSource, project: string, session: string) =>
       ),
   });
 
-/**
- * A night's figures, the latest when `night` is null; null when there are none yet or the project's default label is
- * beyond the hub sink (the API answers 404 for both).
- */
 export const figuresQuery = (api: ApiSource, project: string, night: string | null = null) =>
   queryOptions({
     queryKey: curatorKeys.figures(project, night),
@@ -239,7 +211,6 @@ export const figuresQuery = (api: ApiSource, project: string, night: string | nu
     ...(night === null ? { refetchInterval: CURATOR_IDLE_MS } : { staleTime: Infinity }),
   });
 
-/** The lines of a transcript around the one a piece of evidence names, read when asked for. */
 export const transcriptLinesQuery = (api: ApiSource, project: string, session: string, file: string, line: number) =>
   queryOptions({
     queryKey: curatorKeys.lines(project, session, file, line),
@@ -252,8 +223,6 @@ export const transcriptLinesQuery = (api: ApiSource, project: string, session: s
       ),
     staleTime: Infinity, // the lines a part holds never change
   });
-
-// Writes, each with the session's X-Evo-CSRF header.
 
 export async function pauseCurator(api: ApiClient, project: string): Promise<CuratorStatus> {
   const headers = await csrfHeaders(api);

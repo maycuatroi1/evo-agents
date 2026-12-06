@@ -16,13 +16,8 @@ import { cn } from "@/lib/utils";
 
 import { planHref, revisionsHref } from "./links";
 
-/** The command the read-only banner names and copies. */
 export const PLAN_CLI_COMMAND = "evo harness step";
 
-/**
- * A plan's content is read-only on the web (decision of 2026-10-04). Every plan page says so in one sentence, the kit's
- * info banner, with the command that changes a plan and a button that copies it.
- */
 export function ReadOnlyNotice({ className }: { className?: string }) {
   const t = useTranslations("plans.readOnly");
   const command = useRef<HTMLElement>(null);
@@ -98,12 +93,6 @@ function PlanTabs({ project, planId, current }: { project: string; planId: strin
   );
 }
 
-/**
- * The head of every page of one plan, on `PageHeader`'s one row. On the plan's own pages (`current` names the tab) the
- * h1 is the plan's title in the interface face, beside the plan's state, its id, its revision and the problems it
- * names as chips, with Run plan on the right (`actions`); the line under it says who changed the plan last, and the plan's tabs follow. On a
- * step's page `title` is the step's own h1 and `status` its state; the line under it links the plan.
- */
 export function PlanHeader({
   project,
   plan,
@@ -116,12 +105,9 @@ export function PlanHeader({
   project: string;
   plan: Plan;
   current: PlanTab | null;
-  /** The page's own h1 (a step's title), in place of the plan's. */
   title?: ReactNode;
-  /** The state of what `title` names (a step's status), in place of the plan's state. */
   status?: ReactNode;
   actions?: ReactNode;
-  /** A plan run holds the plan: its pill says Plan run active instead of pending or blocked. */
   planRunActive?: boolean;
 }) {
   const t = useTranslations("plans");

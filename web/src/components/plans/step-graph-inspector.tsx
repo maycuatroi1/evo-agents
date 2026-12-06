@@ -9,13 +9,6 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 
 import { type InspectorProps, StepInspector } from "./step-inspector";
 
-/**
- * Where the inspector sits: from 1024 px a column on the right of the canvas, in the same card, with an empty state
- * until a step is selected; below, a bottom sheet that opens with the selection, takes the focus and gives it back to
- * the step when it closes (Esc, its close button or a tap outside).
- */
-
-/** Tailwind's lg breakpoint (64rem, 1024 px). */
 export const WIDE_QUERY = "(min-width: 64rem)";
 
 export function useWideInspector(): boolean {
@@ -24,7 +17,6 @@ export function useWideInspector(): boolean {
 
 type FrameProps = Omit<InspectorProps, "node" | "heading"> & {
   node: InspectorProps["node"] | null;
-  /** Called after the sheet closed, to put the focus back on the step it showed. */
   onClosed: () => void;
 };
 
@@ -32,7 +24,6 @@ const HEADING = "text-[15px] leading-[22px] font-semibold text-pretty [overflow-
 
 export function InspectorPanel({ node, onClose, ...rest }: Omit<FrameProps, "onClosed">) {
   const t = useTranslations("plans.graph");
-  // Esc anywhere in the column closes it and puts the focus back on the step, as on the canvas.
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || !node) return;
     event.preventDefault();

@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** The visitor's own accounts with their figures and their rotation policy by project, a hub admin's too; never a value. */
 export default async function AccountsRoute() {
   const api = await serverApi();
   const client = getQueryClient();

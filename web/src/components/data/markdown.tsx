@@ -14,28 +14,6 @@ import { cn } from "@/lib/utils";
 
 import { TrackedDel, TrackedIns } from "./tracked-marks";
 
-/**
- * A memory body as Markdown (CommonMark and GitHub's tables, task lists, strikethrough and footnotes), never as
- * HTML: react-markdown turns raw HTML into text instead of markup (no rehype-raw here), so a <script> or an
- * onerror attribute in a memory shows as the characters it is; only a comment is dropped and a bare <br> breaks the
- * line (lib/remark-html-notes.ts). On top of that:
- *
- * - only the elements below are rendered; anything else is unwrapped to its text;
- * - links keep http(s) and mailto targets and in-page anchors (footnotes); any other target, `javascript:` or a
- *   path relative to the file, renders as text with the target in a title, since it means nothing on the web;
- * - images are not loaded (a memory must not make the browser fetch another site): they become a link to the
- *   image, or a placeholder. A page that holds the images itself passes `images`, which turns the source an image
- *   names into the URL of its bytes on the hub's own origin: that image is shown, with its title as its caption, and
- *   every other stays a placeholder (a project's docs, which the hub serves to their readers);
- * - headings move down two levels (a memory's # sits under the page's h1 and the card's h2); a document that is the
- *   page itself (`variant="page"`) keeps them under the page's h1 instead: # and ## are h2, ### an h3, and so on;
- * - code blocks and tables scroll inside a focusable region instead of widening the page;
- * - a chat message (`mentions`) marks the members it names, their names without the `@`, and shows each secret it
- *   refers to (`[secret:NAME]`) as a chip of its name (`lib/mention-marks.ts`);
- * - a tracked-changes document (`tracked`, lib/marked-markdown.ts) shows the words added and removed in place, as
- *   `ins` and `del` elements only lib/remark-tracked.ts makes (`tracked-marks.tsx`);
- * - an SRS text (`codes`) links each item code it names to the item's page inside the hub (lib/remark-code-links.ts).
- */
 const ALLOWED = [
   "p",
   "h1",
@@ -133,10 +111,6 @@ function MarkdownImage({ src, alt }: Props<"img">) {
   );
 }
 
-/**
- * An image a page holds, from the hub's own origin (`url`), as wide as the text at most, with the title the Markdown
- * gives it (`![alt](src "title")`) as its caption. Inside a paragraph, so only phrasing elements: spans as blocks.
- */
 function HeldImage({ url, alt, title }: { url: string; alt: string; title?: string }) {
   return (
     <span className="my-4 block" data-testid="markdown-image">
@@ -177,7 +151,6 @@ function MarkdownTable({ node: _node, className, ...props }: Props<"table">) {
   const t = useTranslations("memories.markdown");
   return (
     <div role="region" aria-label={t("table")} tabIndex={0} className="my-4 overflow-x-auto rounded-md border">
-      {/* Words stay whole in a table: it scrolls in its region rather than breaking them. */}
       <table className={cn("w-full border-collapse text-sm [overflow-wrap:normal]", className)} {...props} />
     </div>
   );
@@ -233,7 +206,6 @@ const COMPONENTS: Components = {
   ),
 };
 
-/** A link: to an item's page inside the hub when `remarkCodeLinks` made it, else as MarkdownLink allows. */
 function CodeOrLink({ node, href, children, ...props }: Props<"a"> & { "data-code"?: string }) {
   if (props["data-code"] === undefined || !href) return <MarkdownLink node={node} href={href} {...props}>{children}</MarkdownLink>;
   return (
@@ -243,10 +215,6 @@ function CodeOrLink({ node, href, children, ...props }: Props<"a"> & { "data-cod
   );
 }
 
-/**
- * A member a chat message names (`remarkMentions`): its name on a tint of `brand`, without the `@`. A secret it refers
- * to (`data-secret`): its name in mono on `muted`, a square chip.
- */
 function Mention({ node: _node, className: _className, ...props }: Props<"span">) {
   if ((props as Record<string, unknown>)["data-secret"] !== undefined) {
     return (
@@ -259,7 +227,6 @@ function Mention({ node: _node, className: _className, ...props }: Props<"span">
   return <span {...props} className="rounded-xs bg-brand/10 px-0.5 font-medium text-brand" data-testid="message-mention" />;
 }
 
-/** The headings of a document that is the page itself: under the page's h1, # and ## both h2. */
 const PAGE_HEADINGS: Components = {
   h1: heading(2, "mt-8 mb-3 text-lg first:mt-0"),
   h2: heading(2, "mt-8 mb-3 text-lg first:mt-0"),
@@ -281,17 +248,11 @@ export function SafeMarkdown({
 }: {
   children: string;
   className?: string;
-  /** Other pages that render people's or agents' Markdown (a decision's context) name it for their own tests. */
   testId?: string;
-  /** The URL on the hub's own origin of the image a source names, null for one the page does not hold. */
   images?: (src: string) => string | null;
-  /** `page` when the Markdown is the page's own content under its h1, `card` (the default) inside a card. */
   variant?: "card" | "page";
-  /** The members of the chat whose message this is, marked where it names them. */
   mentions?: readonly MentionMark[];
-  /** The text is a tracked-changes document of lib/marked-markdown.ts, its marks shown as added and removed text. */
   tracked?: boolean;
-  /** The item codes an SRS text names, linked to their pages. */
   codes?: SplitCodes;
 }): ReactNode {
   const components = useMemo<Components>(() => {

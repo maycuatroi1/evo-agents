@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
@@ -22,7 +21,6 @@ function renderIn(locale: Locale, ui: ReactElement) {
 
 const KINDS = Object.keys(STATUS_LOOKS) as StatusKind[];
 
-/** Every kind with each of its states, as the tables declare them. */
 const CASES = KINDS.flatMap((kind) => Object.keys(STATUS_LOOKS[kind]).map((status) => [kind, status] as const));
 
 function lookOf(kind: StatusKind, status: string): StatusLook {
@@ -54,7 +52,6 @@ describe("StatusBadge", () => {
       expect(badge).toHaveAttribute("data-kind", kind);
       expect(badge).toHaveAttribute("data-status", status);
       expect(badge).toHaveAttribute("data-tone", look.tone);
-      // The mark (icon or dot) is decoration: the word is the label, so colour is never the only cue.
       const mark = badge?.querySelector("[data-slot=status-mark]");
       expect(mark).not.toBeNull();
       expect(mark).toHaveAttribute("aria-hidden", "true");

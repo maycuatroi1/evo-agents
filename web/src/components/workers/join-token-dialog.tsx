@@ -25,11 +25,6 @@ function whole(text: string, min: number, max: number): number | null {
   return text.trim() !== "" && Number.isInteger(value) && value >= min && value <= max ? value : null;
 }
 
-/**
- * A join token of the pool: how long it works and how many machines may join with it. Once the hub answers, the
- * dialog shows the token and the command that makes a fresh Ubuntu machine a node, this one time: the hub keeps only
- * the token's hash. The content mounts each time the dialog opens, so a token shown before is not shown again.
- */
 export function JoinTokenDialog({ pool, open, onOpenChange }: { pool: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const write = useWorkerWrite((api, body: JoinTokenRequest) => createJoinToken(api, pool, body));
   const pending = write.isPending;

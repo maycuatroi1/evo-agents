@@ -16,7 +16,6 @@ function DesignerSkeleton() {
   return <Skeleton className={cn(DESIGNER_FRAME, "rounded-md")} aria-busy="true" data-testid="system-designer-loading" />;
 }
 
-/** The chunk of the designer failed to load (offline, a deploy replaced it): say so and offer to load the page again. */
 function DesignerLoadError() {
   const t = useTranslations("systems.designer");
   return (
@@ -29,22 +28,16 @@ function DesignerLoadError() {
   );
 }
 
-/**
- * The designer, loaded on demand on the client (`next/dynamic`), so React Flow and dagre stay out of the first load
- * of the systems pages.
- */
 export const SystemDesigner = dynamic<DesignerProps>(
   () => import("./designer").then((module) => module.default).catch(() => DesignerLoadError),
   { ssr: false, loading: DesignerSkeleton },
 );
 
-/** Observe mode, loaded on demand like the designer: it draws the same canvas with React Flow. */
 export const SystemObserver = dynamic<{ project: string; system: SystemOut }>(
   () => import("./observer").then((module) => module.default).catch(() => DesignerLoadError),
   { ssr: false, loading: DesignerSkeleton },
 );
 
-/** The Ops tab, loaded on demand: its forms, tables and words stay out of the first load of the designer. */
 export const SystemOpsPanel = dynamic<{ project: string; system: SystemOut }>(
   () => import("./ops-panel").then((module) => module.OpsPanel).catch(() => DesignerLoadError),
   { ssr: false, loading: () => <Skeleton className="h-64 w-full rounded-lg" aria-busy="true" data-testid="ops-panel-loading" /> },

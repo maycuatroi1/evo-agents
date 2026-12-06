@@ -27,11 +27,6 @@ function useWindowName(name: string): string {
   return t(label.key);
 }
 
-/**
- * When a window resets: "Resets in 2 hr 51 min" within a day, "Resets Tue 7:00 AM" within a week, the date past
- * that, "Reset Tue 7:00 AM" once passed. Before the page has the browser's clock (on the server and while it
- * hydrates) it says the time alone, so both renders agree.
- */
 function resetText(t: T, format: Format, resetsAt: string, now: number | null): string {
   const when = now === null ? null : resetWhen(resetsAt, now);
   const at = new Date(resetsAt);
@@ -50,7 +45,6 @@ function resetText(t: T, format: Format, resetsAt: string, now: number | null): 
 
 const PACE_TEXT = { ahead: "text-attention", behind: "text-success", on: "text-fg-subtle" } as const;
 
-/** Whether a weekly window runs ahead of its pace, so the week ends early, or behind it, with quota to spend. */
 function PaceLabel({ window, now }: { window: UsageWindowView; now: number }) {
   const t = useTranslations("accounts.usage.pace");
   const pace = weeklyPace(window, now);
@@ -62,7 +56,6 @@ function PaceLabel({ window, now }: { window: UsageWindowView; now: number }) {
   );
 }
 
-/** One limit: its name and the share used on a line, the bar, then when it resets. */
 function UsageWindow({ window, now }: { window: UsageWindowView; now: number | null }) {
   const t = useTranslations("accounts.usage");
   const format = useFormatter();
@@ -90,12 +83,6 @@ function UsageWindow({ window, now }: { window: UsageWindowView; now: number | n
   );
 }
 
-/**
- * The usage limits of an account, under its row of the Accounts page: when a run last reported them, then a bar per
- * window the hub kept (usage-model.ts says how they read), side by side as the width allows and stacked on a phone. A
- * status the bars do not carry (near its limit, a limit without a window) is a badge beside the time. Before any
- * report, one quiet line says so. A weekly window says its pace; `action` sits beside the time.
- */
 export function UsageLimits({
   account,
   pageNow,
@@ -103,7 +90,6 @@ export function UsageLimits({
 }: {
   account: Pick<AccountFigures, "name" | "last_usage" | "last_usage_at">;
   pageNow: number;
-  /** A control beside the report's time, such as the refresh of a Z.ai account's quota. */
   action?: ReactNode;
 }) {
   const t = useTranslations("accounts.usage");

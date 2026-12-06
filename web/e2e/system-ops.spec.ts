@@ -9,14 +9,6 @@ import { uniqueName } from "./support/hub";
 import { open } from "./support/plans";
 import { chainSpec, putSystemByApi, systemOf, systemPath, systemsPath } from "./support/systems";
 
-/**
- * The default system of a project and the Ops tab of a system (docs/hub.md, Agent systems; web/DESIGN.md, Agent
- * systems). An admin sets a system as the default from the list, which then tags it Default; the Ops tab of a system
- * that is not the default says so and offers the same; on the default one an admin pauses and resumes its ops and
- * saves its settings as the system's next revision, with a value out of bounds refused under its field. The cap and
- * the batches are answered by the page's routes, since no ops thread runs in this stack. axe checks the tab in light
- * and dark. With E2E_SCREENSHOT_DIR set it writes review screenshots at 375 px in both themes.
- */
 test.skip(isDeployed, "creates agents and systems through the local stack");
 
 function main(page: Page) {
@@ -82,7 +74,6 @@ test("an admin sets the default system, then pauses, resumes and sets its ops fr
   await putSystemByApi(me, project, ops, chainSpec("Northwind ops", [{ handle: desk, version: 1 }]));
   await putSystemByApi(me, project, other, chainSpec("Northwind sales", [{ handle: sales, version: 1 }]));
 
-  // The Ops tab of a system that is not the default says so, and Set as default there makes it one.
   await open(page, `${systemPath(project, ops)}?mode=ops`);
   await expect(main(page).getByTestId("system-mode-ops")).toHaveAttribute("aria-current", "page");
   await expect(main(page).getByTestId("ops-not-default")).toBeVisible();
@@ -92,7 +83,6 @@ test("an admin sets the default system, then pauses, resumes and sets its ops fr
   await expect(main(page).getByTestId("ops-summary")).toBeVisible();
   await expect(main(page).getByTestId("ops-batches-empty")).toBeVisible();
 
-  // The list tags it Default; the other system offers Set as default, and taking it moves the tag.
   await open(page, systemsPath(project));
   await expect(row(page, ops).getByTestId("system-default")).toBeVisible();
   await expect(row(page, ops).getByTestId("system-set-default")).toHaveCount(0);
@@ -103,8 +93,6 @@ test("an admin sets the default system, then pauses, resumes and sets its ops fr
   await row(page, ops).getByTestId("system-set-default").click();
   await expect(row(page, ops).getByTestId("system-default")).toBeVisible();
 
-  // Ops start off. A value out of bounds is refused under its field and focused; turning them on with valid values saves
-  // a revision with the spec's ops.
   await open(page, `${systemPath(project, ops)}?mode=ops`);
   await expect(main(page).getByTestId("ops-pause")).toHaveCount(0);
   const before = await systemOf(me, project, ops);
@@ -124,7 +112,6 @@ test("an admin sets the default system, then pauses, resumes and sets its ops fr
   expect(spec.limits?.ops_daily_usd).toBe(2.5);
   await expect(main(page).getByTestId("ops-max_items")).toHaveValue("40");
 
-  // Pause with a reason: the banner says so with the reason, and Resume takes it away. Pause only shows while running.
   await main(page).getByTestId("ops-pause").click();
   const dialog = page.getByTestId("ops-pause-dialog");
   await dialog.getByTestId("ops-pause-reason").fill("Checkout deploy freeze");
@@ -136,7 +123,6 @@ test("an admin sets the default system, then pauses, resumes and sets its ops fr
   await expect(main(page).getByTestId("ops-paused")).toHaveCount(0);
   await expect(main(page).getByTestId("ops-pause")).toBeVisible();
 
-  // At its cap the tab says so; the batches show their state, the recurring one, and the thread of the running one.
   const base = `/v1/projects/${project}/systems/${ops}/ops`;
   await page.route(`**${base}`, async (route: Route) => {
     const response = await route.fetch();

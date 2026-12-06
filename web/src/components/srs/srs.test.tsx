@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -30,7 +29,6 @@ function withClient(ui: ReactElement, client: QueryClient) {
   return renderVi(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-/** A client that holds the document, its comments and the visitor, and never asks the API. */
 function seeded(role: "reader" | "writer") {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   const doc = documentOf();
@@ -46,7 +44,6 @@ function seeded(role: "reader" | "writer") {
   return client;
 }
 
-/** jsdom has no ResizeObserver; Radix's radio group measures its items with one. */
 class ResizeObserverStub {
   observe() {}
   unobserve() {}
@@ -150,7 +147,6 @@ describe("ReviewForm", () => {
 });
 
 describe("ReviewPage", () => {
-  /** The client of `seeded`, signed in as alice, the author of v3 in review, with the config's `self_approval`. */
   function asAuthor(selfApproval: boolean) {
     const client = seeded("writer");
     client.setQueryData(queryKeys.whoami, {

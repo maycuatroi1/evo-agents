@@ -37,7 +37,6 @@ import {
   runHref,
 } from "./queries";
 
-/** The two states the list says: an identity that is active says nothing. */
 const LOOKS: Record<"needs_login" | "disabled", StatusLook> = {
   needs_login: { tone: "attention", icon: UserX },
   disabled: { tone: "neutral", icon: CircleOff },
@@ -45,7 +44,6 @@ const LOOKS: Record<"needs_login" | "disabled", StatusLook> = {
 
 type Pending = { kind: "login" | "move" | "disable" | "enable" | "delete"; identity: BrowserIdentity };
 
-/** One write on an identity, said as a toast; a failure inside a dialog is said there. */
 function useIdentityWrite<TArgs, TResult>(project: string, write: (args: TArgs) => Promise<TResult>) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -133,12 +131,6 @@ function IdentityCard({ identity, highlighted, onAct }: { identity: BrowserIdent
   );
 }
 
-/**
- * A project's browser identities the visitor may use: who owns each, its domains, worker, version and when it was last
- * saved and used. A pill appears only for an identity that needs a login or is disabled. Log in queues a login session
- * and opens its run, where the browser shows in human mode and Save keeps the profile; Move does the same on another
- * worker, and the identity moves there after Save. `login` is the identity a notice's link names.
- */
 export function IdentitiesPage({ project, login, initialError }: { project: string; login: number | null; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("browser");
   const router = useRouter();

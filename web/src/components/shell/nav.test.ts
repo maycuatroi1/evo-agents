@@ -72,7 +72,6 @@ describe("nav", () => {
     expect(PROJECT_NAV.filter((item) => item.count).map((item) => [item.label, item.count])).toEqual([
       ["runs", "activeRuns"],
     ]);
-    // The systems and the knowledge graph sit with Home, Today, Inbox and Chats, for the project shown.
     expect(PROJECT_NAV.filter((item) => item.top).map((item) => item.label)).toEqual(["systems", "kg"]);
     expect(HUB_NAV.map((item) => [item.label, item.group ?? null])).toEqual([
       ["workers", null],
@@ -118,7 +117,6 @@ describe("nav", () => {
     expect(parseNavGroups(undefined)).toEqual(cycles);
     expect(parseNavGroups("")).toEqual(cycles);
     expect(parseNavGroups(encodeURIComponent("apps,knowledge,apps,bogus"))).toEqual([...cycles, "knowledge", "apps"]);
-    // a cycle the visitor closed; a fold of an older web (delivery) is no fold any more
     expect(parseNavGroups(encodeURIComponent("-business,improvement,-bogus,delivery"))).toEqual(["development", "improvement"]);
     expect(parseNavGroups("%E0%A4%A")).toEqual(cycles);
   });
@@ -128,7 +126,7 @@ describe("nav", () => {
     expect(pluginArea("development")).toBe("development");
     expect(pluginArea(null)).toBe("apps");
     expect(pluginArea(undefined)).toBe("apps");
-    expect(pluginArea("settings")).toBe("apps"); // a fold of the hub, not of a project
+    expect(pluginArea("settings")).toBe("apps");
     expect(pluginArea("sales")).toBe("apps");
   });
 

@@ -9,10 +9,6 @@ import { Button } from "@/components/ui/button";
 
 import type { RunOutputsState } from "./use-run-outputs";
 
-/**
- * Under 768 px, where the run page shows a preview of the trace, the latest files the same way: "Outputs" with their
- * count and the first six as chips, then a button that opens the Outputs tab on the session's screen.
- */
 export function OutputsPreview({ state, onOpenAll }: { state: RunOutputsState; onOpenAll: () => void }) {
   const t = useTranslations("runs.detail.outputs");
   const outputs = state.data?.outputs;

@@ -10,26 +10,17 @@ import { cn } from "@/lib/utils";
 
 import { stepLook } from "./status";
 
-/**
- * The boxes and lines of a plan's Graph view, drawn by React Flow from the layout of lib/plan-graph: no React Flow
- * edge router, since its curves and smooth steps cut through the boxes of steps a long line passes; the line follows
- * the points the layout routed through the gaps between rows.
- */
-
 export type StepNodeData = {
   node: GraphNode;
   title: string;
   selected: boolean;
-  /** Outside the selected step's ancestors and descendants, or not kept by the search and repo filter. */
   dimmed: boolean;
 };
 export type StepFlowNode = Node<StepNodeData, "step">;
 
 export type StepEdgeData = {
   points: Point[];
-  /** The step waited for is done: a solid line; otherwise dashed. */
   done: boolean;
-  /** Joins the selected step: drawn in brand. */
   lit: boolean;
   dimmed: boolean;
   from: string;
@@ -40,11 +31,6 @@ export type StepFlowEdge = Edge<StepEdgeData, "step">;
 // React Flow needs a handle at each end of a line to draw it; these are invisible and take no pointer.
 const HANDLE = "!pointer-events-none !min-h-0 !min-w-0 !border-0 !bg-transparent opacity-0";
 
-/**
- * A step's box: its status icon in the tone Board gives it, the key in mono, the title over at most two lines, and
- * "Ready" once every step it waits for is done. A pending step still waiting has a dashed border; the selected one a
- * brand border on surface-selected.
- */
 export function StepNode({ data }: NodeProps<StepFlowNode>) {
   const t = useTranslations("plans.graph");
   const { node, title, selected, dimmed } = data;
@@ -83,7 +69,6 @@ export function StepNode({ data }: NodeProps<StepFlowNode>) {
   );
 }
 
-/** A dependency along its routed points, with an arrowhead where it enters the step that waits. */
 export function StepEdge({ data }: EdgeProps<StepFlowEdge>) {
   if (!data || data.points.length < 2) return null;
   const { points, done, lit, dimmed } = data;
@@ -112,7 +97,6 @@ export function StepEdge({ data }: EdgeProps<StepFlowEdge>) {
   );
 }
 
-/** A short sample of a line for the legend: solid for a dependency done, dashed for one not done yet. */
 export function LineSample({ dashed }: { dashed: boolean }) {
   return (
     <svg width="20" height="8" viewBox="0 0 20 8" aria-hidden="true" className="shrink-0">

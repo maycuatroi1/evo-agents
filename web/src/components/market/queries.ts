@@ -6,12 +6,6 @@ import type { components } from "@/lib/api/schema";
 import { pluginKeys } from "@/lib/plugin-queries";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * The reads of the market pages (docs/market.md): the plugins of every market the hub reads, for every member; one of
- * them with what its latest release asks for; and, for hub admins, the markets themselves and the publishers the hub
- * trusts (GET /v1/plugin-publishers, which the store's page reads too).
- */
-
 export type MarketList = components["schemas"]["MarketList"];
 export type MarketPlugin = components["schemas"]["MarketPlugin"];
 export type MarketPluginDetail = components["schemas"]["MarketPluginDetail"];
@@ -36,7 +30,6 @@ export const marketKeys = {
   licenses: ["market", "licenses"] as const,
 };
 
-/** The seller's reads (feature seller): its key, listings, orders and a month's revenue. */
 export const sellerKeys = {
   all: ["seller"] as const,
   info: ["seller", "info"] as const,
@@ -70,7 +63,6 @@ export const trustedPublishersQuery = (api: ApiSource) =>
     queryFn: ({ signal }) => call(api().GET("/v1/plugin-publishers", { signal })),
   });
 
-/** The hub's orders of paid plugins and their licences, for hub admins. */
 export const licensesQuery = (api: ApiSource) =>
   queryOptions({
     queryKey: marketKeys.licenses,
@@ -113,12 +105,10 @@ export function adminMarketHref(): Route {
   return "/admin/market";
 }
 
-/** The seller's page: listings, orders to mark paid, revenue and payouts (feature seller). */
 export function sellerHref(): Route {
   return "/admin/market/seller" as Route;
 }
 
-/** The plugin in the hub's store, where a hub admin enables its config and removes it. */
 export function storePluginHref(name: string): Route {
   return `/admin/plugins/${encodeURIComponent(name)}` as Route;
 }

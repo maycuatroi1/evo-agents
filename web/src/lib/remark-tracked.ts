@@ -1,18 +1,3 @@
-/**
- * The marks of a tracked-changes document (marked-markdown.ts) and the remark plugin that turns them into elements.
- *
- * The marks are six punctuation characters of the Supplemental Punctuation block, which no document is expected to hold
- * and which marked-markdown.ts replaces in both versions before it marks anything, so a document cannot forge one.
- * Being punctuation (Pi, Pf, Po), they leave CommonMark's emphasis rules as they were around them.
- *
- * - ADD_OPEN text ADD_CLOSE is text the new version added, DEL_OPEN text DEL_CLOSE text it removed;
- * - a paragraph holding BLOCK_ADD or BLOCK_DEL alone marks the block right after it (a code block, a table) whole.
- *
- * The plugin turns them into `ins` and `del` elements with `data-tracked` ("add" or "del", and `data-block` for a
- * whole block), which SafeMarkdown renders only in its `tracked` mode. Raw HTML in the document never becomes an
- * element (SafeMarkdown has no rehype-raw), so no `ins` and no `data-tracked` comes from anywhere else.
- */
-
 export const ADD_OPEN = "\u2E02";
 export const ADD_CLOSE = "\u2E03";
 export const DEL_OPEN = "\u2E04";
@@ -20,7 +5,6 @@ export const DEL_CLOSE = "\u2E05";
 export const BLOCK_DEL = "\u2E00";
 export const BLOCK_ADD = "\u2E01";
 
-/** Any of the marks, to replace them in a document before marking it. */
 export const ANY_MARK = /[\u2E00-\u2E05]/g;
 
 export type TrackedKind = "add" | "del";
@@ -53,7 +37,6 @@ function wrapper(kind: TrackedKind, children: MdNode[], block = false): MdNode {
   };
 }
 
-/** The text of a node that holds marks, kept to the version `keep` names. */
 function version(text: string, keep: TrackedKind): string {
   let mode: TrackedKind | null = null;
   let out = "";
@@ -66,7 +49,6 @@ function version(text: string, keep: TrackedKind): string {
   return out;
 }
 
-/** Pieces of a text with marks as [mode, text], the mode carried in and the one left at its end. */
 function pieces(text: string, mode: TrackedKind | null): { parts: [TrackedKind | null, string][]; mode: TrackedKind | null } {
   const parts: [TrackedKind | null, string][] = [];
   for (const piece of text.split(SPLIT)) {
@@ -78,11 +60,6 @@ function pieces(text: string, mode: TrackedKind | null): { parts: [TrackedKind |
   return { parts, mode };
 }
 
-/**
- * The children of a phrasing node with each run of marked leaves wrapped in its element. A mark may open in one
- * node and close in a sibling or inside a child (a whole line wrapped around a strong word): the mode carries across,
- * and a container (strong, link) stays unwrapped while the leaves inside it are wrapped.
- */
 function phrasing(parent: MdNode, carried: TrackedKind | null): TrackedKind | null {
   let mode = carried;
   const out: MdNode[] = [];
@@ -156,7 +133,6 @@ function blocks(parent: MdNode) {
   parent.children = out;
 }
 
-/** The remark plugin of SafeMarkdown's `tracked` mode. */
 export function remarkTracked() {
   return (tree: MdNode) => blocks(tree);
 }

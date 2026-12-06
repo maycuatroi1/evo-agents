@@ -132,9 +132,7 @@ describe("graph model", () => {
       ["out:defines:Section", ["high", "low"], 7, 5],
       ["in:mentions:Document", ["doc"], 1, 0],
     ]);
-    // Another node selected in the graph: the groups of the edges drawn, which hide nothing.
     expect(neighbourGroups(grouped, "low").map((g) => [g.key, g.total, g.hidden])).toEqual([["in:defines:Requirement", 1, 0]]);
-    // A view asked without groups groups its own edges, even for the node shown.
     expect(neighbourGroups({ ...view, focus: "focus", groups: [] }, "focus").map((g) => [g.key, g.rows.length])).toEqual([
       ["out:defines:Section", 1],
       ["in:mentions:Section", 2],

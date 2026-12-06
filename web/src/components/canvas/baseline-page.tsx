@@ -21,7 +21,6 @@ import { useCanvasViewer } from "./hooks";
 import { canvasHref, claimHref } from "./links";
 import { canWrite } from "./model";
 
-/** The snapshot an approved baseline froze: each claim at its rev and the status in effect, with its content's hash. */
 function Snapshot({ project, slug, baseline }: { project: string; slug: string; baseline: CanvasBaseline }) {
   const t = useTranslations("canvas.snapshot");
   if (!baseline.snapshot) return null;
@@ -53,7 +52,6 @@ function Snapshot({ project, slug, baseline }: { project: string; slug: string; 
   );
 }
 
-/** One line under the head: the canvas, when it was proposed and by what, and when it was approved or expired. */
 function BaselineSub({ project, slug, baseline }: { project: string; slug: string; baseline: CanvasBaseline }) {
   const t = useTranslations("canvas.baseline");
   const link = "text-brand underline underline-offset-4 transition-colors hover:text-brand-hover";
@@ -83,7 +81,6 @@ function BaselineSub({ project, slug, baseline }: { project: string; slug: strin
 function BaselineView({ project, slug, baseline }: { project: string; slug: string; baseline: CanvasBaseline }) {
   const t = useTranslations("canvas.baseline");
   const format = useFormatter();
-  /** When the baseline was proposed for, in its own time zone; in UTC when this browser does not know that zone. */
   const dueIn = (at: string, zone: string | null) => {
     try {
       return format.dateTime(new Date(at), { dateStyle: "medium", timeStyle: "short", timeZone: zone ?? "UTC" });
@@ -140,12 +137,6 @@ function BaselineView({ project, slug, baseline }: { project: string; slug: stri
   );
 }
 
-/**
- * A baseline's review (/p/{project}/x/canvas/canvases/{slug}/baselines/{n}), the page the notice canvas_baseline links:
- * each claim whose status would take effect, with its evidence, for a writer to accept, reject or defer; each test card
- * past its deadline without real evidence, to extend with a new deadline or retire. Whoever changed a claim's status,
- * or opened the baseline, may not decide it. Once no item waits the baseline is approved, a snapshot that never changes.
- */
 export function BaselinePage({ project, slug, number, initialError }: { project: string; slug: string; number: number; initialError: ApiErrorInfo | null }) {
   const state = useHubQuery(baselineQuery(browserApi, project, slug, number), initialError);
   return (

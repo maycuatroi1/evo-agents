@@ -6,12 +6,6 @@ import type { components } from "@/lib/api/schema";
 import { pluginKeys } from "@/lib/plugin-queries";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * The reads and writes of the core plugin srs (evo_agents.hub.server.srs.server, under /v1/x/srs/{project}/), as
- * TanStack Query options the server (prefetch) and the browser share, and the writes the browser makes with the
- * session's X-Evo-CSRF header. Every key sits under the project's plugin keys, so one invalidation of a document
- * reloads its versions, comparisons and comments.
- */
 type Schemas = components["schemas"];
 export type SrsDocumentSummary = Schemas["SrsDocumentSummary"];
 export type SrsDocument = Schemas["SrsDocument"];
@@ -68,17 +62,12 @@ export const srsDocumentsQuery = (api: ApiSource, project: string) =>
       call(api().GET("/v1/x/srs/{project}/documents", { params: { path: { project } }, signal })),
   });
 
-/**
- * The review queue: every version in review of the documents the caller sees, the one submitted first first, each with
- * its use cases to review, what holds its approval now and whether the caller may review it.
- */
 export const srsReviewQueueQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: srsKeys.reviews(project),
     queryFn: ({ signal }) => call(api().GET("/v1/x/srs/{project}/reviews", { params: { path: { project } }, signal })),
   });
 
-/** A document with its versions and one of them whole: `version`, or the latest when null. */
 export const srsDocumentQuery = (api: ApiSource, project: string, slug: string, version: number | null) =>
   queryOptions({
     queryKey: srsKeys.version(project, slug, version),
@@ -110,7 +99,6 @@ export const srsCommentsQuery = (api: ApiSource, project: string, slug: string) 
       call(api().GET("/v1/x/srs/{project}/documents/{slug}/comments", { params: { path: { project, slug } }, signal })),
   });
 
-/** The conflicts @ba found in a document, oldest first, with their sources and how each was settled. */
 export const srsFindingsQuery = (api: ApiSource, project: string, slug: string) =>
   queryOptions({
     queryKey: srsKeys.findings(project, slug),
@@ -118,7 +106,6 @@ export const srsFindingsQuery = (api: ApiSource, project: string, slug: string) 
       call(api().GET("/v1/x/srs/{project}/documents/{slug}/findings", { params: { path: { project, slug } }, signal })),
   });
 
-/** The open conflicts of a document, oldest first: what the review of a use case settles or reads as advice. */
 export const srsOpenFindingsQuery = (api: ApiSource, project: string, slug: string) =>
   queryOptions({
     queryKey: srsKeys.openFindings(project, slug),
@@ -131,7 +118,6 @@ export const srsOpenFindingsQuery = (api: ApiSource, project: string, slug: stri
       ),
   });
 
-/** The config the plugin gets in the project (roles and approval policy), which every member reads. */
 export const srsConfigQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: pluginKeys.effective(project, PLUGIN),
@@ -143,8 +129,6 @@ export const srsConfigQuery = (api: ApiSource, project: string) =>
         }),
       ),
   });
-
-// Writes, each with the session's CSRF header
 
 export async function exportMarkdown(api: ApiClient, project: string, slug: string, version: number) {
   return call(
@@ -169,17 +153,12 @@ export async function reviewVersion(api: ApiClient, project: string, slug: strin
   return call(api.POST("/v1/x/srs/{project}/documents/{slug}/versions/{number}/reviews", { params, body, headers }));
 }
 
-/** A review of one use case of a version in review; the hub answers the version with its use cases as they count now. */
 export async function reviewUseCase(api: ApiClient, project: string, slug: string, number: number, ref: string, body: SrsReviewIn) {
   const headers = await csrfHeaders(api);
   const params = { path: { project, slug, number, ref } };
   return call(api.POST("/v1/x/srs/{project}/documents/{slug}/versions/{number}/items/{ref}/reviews", { params, body, headers }));
 }
 
-/**
- * Settle an open finding from the review of a use case: by its choice `option` (0 for A) with an optional note, or, for
- * a finding that offers none, by `note` alone.
- */
 export async function settleFinding(api: ApiClient, project: string, slug: string, findingId: number, body: SrsSettleIn) {
   const headers = await csrfHeaders(api);
   const params = { path: { project, slug, finding_id: findingId } };
@@ -203,7 +182,6 @@ export async function reopenComment(api: ApiClient, project: string, slug: strin
   return call(api.POST("/v1/x/srs/{project}/documents/{slug}/comments/{comment_id}/reopen", { params, headers }));
 }
 
-/** Sends the revision a use case has in the latest version to review on its own. */
 export async function submitUseCase(api: ApiClient, project: string, slug: string, ref: string) {
   const headers = await csrfHeaders(api);
   return call(api.POST("/v1/x/srs/{project}/documents/{slug}/use-cases/{ref}/submit", { params: { path: { project, slug, ref } }, headers }));

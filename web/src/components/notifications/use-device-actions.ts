@@ -11,17 +11,11 @@ import { notificationKeys, type PushDevice, removePushDevice, testPushDevice } f
 
 import { currentSubscription, readMark, writeMark } from "./push-browser";
 
-/** A device as its owner knows it: the name they gave it, else its kind in words. */
 export function useDeviceName() {
   const t = useTranslations("notifications.devices");
   return (device: Pick<PushDevice, "kind" | "label">) => device.label ?? t(`kind.${device.kind}`);
 }
 
-/**
- * Send a test push to a device, and say how it went: taken by its push service; gone, so the hub removed it (and, for
- * this browser, its mark goes too); or why it did not go, the push service's words as a detail. A kind whose sender
- * the hub turned off answers 503.
- */
 export function useTestPush() {
   const t = useTranslations("notifications.devices");
   const name = useDeviceName();
@@ -51,10 +45,6 @@ export function useTestPush() {
   return { send: (device: PushDevice) => test.mutate(device), sending: test.isPending ? test.variables?.id : undefined };
 }
 
-/**
- * Remove a device of the member's: it gets no more push. A device already gone is removed all the same. Removing this
- * browser's device also ends its subscription, so the browser holds none the hub does not know.
- */
 export function useRemoveDevice(onRemoved?: (device: PushDevice) => void) {
   const queryClient = useQueryClient();
   return useMutation({

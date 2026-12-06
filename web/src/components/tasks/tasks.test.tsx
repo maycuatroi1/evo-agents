@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -30,10 +29,6 @@ const PEOPLE = [
   { login: "chi", role: "writer" },
 ];
 
-/**
- * What the API answers in these tests: the CSRF token, the board's reads from `rows` (what the hub holds now), and a
- * change of a task as `answer` makes it. `sent` records every request but the reads.
- */
 let answer: (ref: string, change: TaskEdit) => Response = () => new Response(null, { status: 500 });
 let rows: Task[] = TASKS;
 const sent: { method: string; path: string; body: unknown }[] = [];
@@ -73,7 +68,6 @@ function withClient(ui: ReactElement, client: QueryClient) {
   return renderVi(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-/** A client that holds the board of Sprint 7, the sprints, the people and the visitor, and never asks for them. */
 function seeded(role: "reader" | "writer") {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   client.setQueryData(tasksKeys.settings(PROJECT), SETTINGS);

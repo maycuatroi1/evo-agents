@@ -26,22 +26,12 @@ import { PacksField } from "./packs-field";
 
 type Props = {
   project: string;
-  /** The agent to change; null to create one. */
   agent: Agent | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called with the agent as the hub saved it, once the dialog closes. */
   onSaved?: (agent: Agent) => void;
 };
 
-/**
- * New agent and Edit agent, for an admin of the project (web/DESIGN.md, Agents): who the agent is (handle, creating
- * only, since it never changes; name, description, colour, the starters the chat home offers, and creating, an
- * avatar) and, for any agent but the
- * project's default, its instructions, its eight axes and the agent packs it attaches. The form repeats the hub's
- * checks and shows them once the admin tries to save; an edit sends only what changed, against the version it opened
- * on. The content mounts each time the dialog opens, so it starts from the agent as the hub holds it.
- */
 export function AgentDialog({ project, agent, open, onOpenChange, onSaved }: Props) {
   const [pending, setPending] = useState(false);
   const guard = (event: Event) => {
@@ -103,7 +93,6 @@ function AgentForm({
   const creating = agent === null;
 
   useEffect(() => onPending(pending), [pending, onPending]);
-  // The picked image, shown before it is sent; its object URL is let go once another is picked or the form closes.
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview]);
 

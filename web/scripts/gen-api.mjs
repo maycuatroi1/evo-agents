@@ -1,8 +1,3 @@
-// Regenerates src/lib/api/schema.d.ts from the hub API's OpenAPI document.
-//
-// The document comes from `evo-agents hub openapi` run against this checkout (the repository root is put first on
-// PYTHONPATH, so an editable install pointing elsewhere does not leak in). CI runs this script and fails when the
-// committed schema.d.ts differs from its output. Set PYTHON to choose the interpreter; it needs the hub-server extra.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";

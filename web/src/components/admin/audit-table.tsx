@@ -14,7 +14,6 @@ const NARROW_HIDDEN = { id: "hidden md:table-cell", project: "hidden sm:table-ce
 
 type ActionMessage = Parameters<ReturnType<typeof useTranslations<"admin.audit.actions">>>[0];
 
-/** How people read an action, or null for one this web has no words for (a later release's). */
 export function useActionName(): (action: string) => string | null {
   const t = useTranslations("admin.audit.actions");
   return useCallback(
@@ -26,7 +25,6 @@ export function useActionName(): (action: string) => string | null {
   );
 }
 
-/** An action as people read it, with its stable name under it, or beside it on one line (`inline`). */
 export function ActionLabel({ action, inline = false }: { action: string; inline?: boolean }) {
   const name = useActionName()(action);
   return (
@@ -37,10 +35,6 @@ export function ActionLabel({ action, inline = false }: { action: string; inline
   );
 }
 
-/**
- * Audit rows in the server's order, newest first, with seconds: rows a moment apart must read apart. The trail is
- * long, so its rows are the compact 36 px, one line each; a long target ends in an ellipsis, whole in its tooltip.
- */
 export function AuditTable({ rows, caption, testId = "audit-table" }: { rows: AuditRow[]; caption: string; testId?: string }) {
   const t = useTranslations("admin.audit");
   const format = useFormatter();
@@ -127,8 +121,6 @@ export function AuditTable({ rows, caption, testId = "audit-table" }: { rows: Au
       columnClassNames={NARROW_HIDDEN}
       density="compact"
       testId={testId}
-      // On a phone: what was done, when (the time at the end of the line, the day in its tooltip), and who did it to
-      // what. A row of the trail has no page of its own, so it opens nothing.
       mobile={(row) => {
         const at = new Date(row.at);
         const meta = t("mobileMeta", { actor: row.actor ?? t("hub"), target: row.target });

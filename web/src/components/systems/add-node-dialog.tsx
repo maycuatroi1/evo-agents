@@ -29,9 +29,7 @@ type Props = {
   agents: readonly Agent[];
   slots: DesignerSlots;
   onClose: () => void;
-  /** An agent or orchestrator node for this profile at this version. */
   onProfile: (agent: Agent) => void;
-  /** A kg node for this named graph. */
   onGraph: (graph: string) => void;
 };
 
@@ -158,11 +156,6 @@ function PickGraph({ project, spec, onPick }: { project: string; spec: Spec; onP
   );
 }
 
-/**
- * Add an agent, an orchestrator or a knowledge graph to the system: one the project has (a profile not on the canvas
- * yet, a named graph not on it yet), or a new one: New agent opens the Agents form, New graph names a graph of the
- * sources the project's last build read, with a link to the upload that adds a source.
- */
 export function AddNodeDialog({ project, adding, spec, agents, slots, onClose, onProfile, onGraph }: Props) {
   const t = useTranslations("systems.add");
   return (

@@ -8,19 +8,12 @@ import { dayFromToday, OPPORTUNITY, opportunitiesPath, putOpportunityByApi, seed
 import { open } from "./support/plans";
 import { toast } from "./support/toast";
 
-/**
- * The Opportunities pages of a project (plan opportunity-intake, criterion a6), against the real API: the list by the
- * nearest closing window with the days left and the problems each answers; an opportunity's page with its fields, its
- * evidence by signal, the problems and goals that answer it and its history; a writer adds, edits, closes and reopens
- * one; a reader reads and writes nothing. axe checks the pages in light and dark.
- */
 test.skip(isDeployed, "seeds the opportunities through the local stack");
 
 function main(page: Page) {
   return page.locator("#main");
 }
 
-/** axe on what the page shows, in the light theme and then in the dark one. */
 async function bothThemes(page: Page, label: string) {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
@@ -76,7 +69,6 @@ test("an opportunity's page shows its fields, evidence by signal, answers and go
   await expect(main(page).getByTestId("opportunity-goals").getByTestId("opportunity-goal")).toHaveAttribute("data-goal", "G-1");
   await bothThemes(page, "an opportunity's page");
 
-  // The goal names the opportunity it answers.
   await open(page, goalsPath(project, "G-1"));
   await expect(main(page).getByTestId("goal-opportunity")).toContainText("O-1");
 });
@@ -106,7 +98,6 @@ test("a writer adds an opportunity, edits it, closes it as missed and reopens it
   await expect(main(page).getByTestId("opportunity-days-left")).toContainText("30 days left");
   await expect(main(page).getByTestId("opportunity-answers-panel")).toContainText("P-1");
 
-  // An edit is the next revision; the history keeps both.
   await main(page).getByTestId("opportunity-edit").click();
   const edit = page.getByTestId("opportunity-edit-dialog");
   await edit.getByTestId("opportunity-leverage-input").fill("The fair offers a free corner and a stand");
@@ -116,7 +107,6 @@ test("a writer adds an opportunity, edits it, closes it as missed and reopens it
   await expect(main(page).getByTestId("opportunity-page")).toHaveAttribute("data-revision", "2");
   await expect(main(page).getByTestId("opportunity-revision-row")).toHaveCount(2);
 
-  // Closed as missed, with why; then reopened.
   await main(page).getByTestId("opportunity-close").click();
   const close = page.getByTestId("opportunity-close-dialog");
   await close.getByTestId("opportunity-close-missed").click();

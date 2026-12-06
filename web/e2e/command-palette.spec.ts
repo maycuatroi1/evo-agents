@@ -5,19 +5,12 @@ import { newAccount } from "./support/hub";
 import { open } from "./support/plans";
 import { dispatch, RUN_PLAN, runPath, seedRunPlan, STEP_TITLES } from "./support/runs";
 
-/**
- * The command palette against the real API: Cmd K (Ctrl K off Apple) and the top bar's field open it, Esc gives focus
- * back to what held it, and "/" still focuses the page's search. Dispatch a step and Run plan open the dialogs their
- * pages open; #N goes to a run through the runs list's q; Tab switches the project; a reader is offered no action.
- * Pages render in English.
- */
 test.skip(isDeployed, "seeds plans and runs through the local stack");
 
 function main(page: Page) {
   return page.locator("#main");
 }
 
-/** The palette once the shell has hydrated (the trigger's key shows only then) and the shortcut has opened it. */
 async function openWithKeyboard(page: Page): Promise<Locator> {
   await expect(page.getByTestId("palette-trigger-key")).toBeAttached();
   await page.keyboard.press("ControlOrMeta+k");
@@ -36,11 +29,9 @@ test("opens with the keyboard or the top bar's field, and Esc gives focus back",
   const project = me.projects[0];
   await seedRunPlan(me, project);
   await dispatch(me, project, ["2"]);
-  await open(page, `/p/${project}/runs?state=all`); // the run is queued: the page opens on Running
+  await open(page, `/p/${project}/runs?state=all`);
   await expect(main(page).getByTestId("runs-table")).toBeVisible();
 
-  // "/" still focuses the list's search; Cmd K opens the palette over it and Esc returns there. The page's content
-  // hydrates on its own, possibly after the shell: its search announces "/" once the key reaches it.
   await expect(page.getByTestId("palette-trigger-key")).toBeAttached();
   const search = main(page).getByTestId("runs-search");
   await expect(search).toHaveAttribute("aria-keyshortcuts", "/");
@@ -54,16 +45,13 @@ test("opens with the keyboard or the top bar's field, and Esc gives focus back",
   await expect(palette).toBeHidden();
   await expect(search).toBeFocused();
 
-  // "/" typed inside the palette is text, not the page's shortcut.
   await search.blur();
   await openWithKeyboard(page);
   await page.keyboard.type("/");
   await expect(palette.getByRole("combobox")).toHaveValue("/");
-  // The shortcut closes it again.
   await page.keyboard.press("ControlOrMeta+k");
   await expect(palette).toBeHidden();
 
-  // The top bar's field: "Search or jump to", and focus comes back to it.
   const trigger = page.getByTestId("palette-trigger");
   await expect(trigger).toHaveAccessibleName("Search or jump to");
   await trigger.click();
@@ -81,7 +69,6 @@ test("Dispatch a step and Run plan open the dialogs of the project", async ({ pa
   await seedRunPlan(me, project);
   await open(page, `/p/${project}`);
 
-  // Actions come first; Dispatch a step opens the dispatch dialog with the plan's ready steps.
   let palette = await openWithKeyboard(page);
   const actions = palette.getByTestId("palette-group-actions");
   await expect(actions.getByRole("option")).toHaveText([/^Run plan Worker fleet rollout/, /^Dispatch a step/, /^New plan/, /^Register worker/]);
@@ -97,7 +84,6 @@ test("Dispatch a step and Run plan open the dialogs of the project", async ({ pa
   await page.keyboard.press("Escape");
   await expect(dispatchDialog).toBeHidden();
 
-  // Run plan, picked with the arrow keys and Enter, opens the plan's Run plan dialog.
   palette = await openWithKeyboard(page);
   await page.keyboard.type("run plan");
   await expect(option(palette, `action:plan-run:${project}:${RUN_PLAN}`)).toHaveAttribute("aria-selected", "true");
@@ -106,7 +92,6 @@ test("Dispatch a step and Run plan open the dialogs of the project", async ({ pa
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("plan-run-dialog")).toBeHidden();
 
-  // The top bar's field opens Register worker the same way, and focus comes back to the field.
   await page.getByTestId("palette-trigger").click();
   await expect(palette.getByRole("combobox")).toBeFocused();
   await page.keyboard.type("register");
@@ -128,7 +113,6 @@ test("goes to a run by #id, and Tab looks in every project", async ({ page, memb
   const [first, second] = await dispatch(me, project, ["2", "4"]);
   await open(page, `/p/${project}/plans`);
 
-  // The hub finds the run by its number in the project's runs (q=#N), and Enter opens its page.
   let palette = await openWithKeyboard(page);
   await page.keyboard.type(`#${second.id}`);
   const runs = palette.getByTestId("palette-group-runs");
@@ -142,7 +126,6 @@ test("goes to a run by #id, and Tab looks in every project", async ({ page, memb
   await expect(page).toHaveURL(new RegExp(`${runPath(project, second.id)}$`));
   await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible();
 
-  // Tab moves to the next project, then to every project, where the overview's runs are found with their project.
   palette = await openWithKeyboard(page);
   const scope = palette.getByTestId("palette-scope");
   const cycle = [...[project, other].sort(), ""];
@@ -189,7 +172,6 @@ test("goes to Chats, in every project's Go to", async ({ page, member }) => {
   const me = await member([{ role: "reader", maxLevel: "internal" }]);
   await open(page, `/p/${me.projects[0]}`);
   const palette = await openWithKeyboard(page);
-  // Among the hub's pages while nothing is typed, after Home, Today and Inbox.
   const hub = palette.getByTestId("palette-group-goto").locator('[data-item^="goto:hub:"]');
   await expect(hub.first()).toHaveAttribute("data-item", "goto:hub:home");
   await expect(hub.nth(1)).toHaveAttribute("data-item", "goto:hub:today");

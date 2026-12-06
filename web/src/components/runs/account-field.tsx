@@ -20,27 +20,12 @@ import { AccountUsageNote } from "./account-usage-note";
 import { FieldLabel } from "./field-label";
 import type { RequestedRuntime } from "./queries";
 
-/**
- * The account of a dispatch form that fills it by itself (Dispatch, Run plan): the one the visitor picked, else the
- * account found for the runtime and the worker (`pickAccount`), else the rules. The accounts are read once, shared
- * with the field.
- */
 export function useAccountChoice(project: string, runtime: RequestedRuntime, worker: string | null): [string, (value: string) => void] {
   const accounts = useQuery(accountsQuery(browserApi));
   const [picked, pick] = useState<string | null>(null);
   return [picked ?? pickAccount(accounts.data ?? [], project, runtime, worker), pick];
 }
 
-/**
- * The account a run takes, in the dispatch forms (Dispatch, Run plan, New plan, Revise with agent) and in Rerun: auto,
- * by the rules of the visitor's policy for the project, or one of the visitor's accounts bound to the project, picked
- * by hand, which the run keeps with no failover. A paused or expired account is listed but cannot be picked; one bound
- * to some workers only says which, since the hub takes it only for a run pinned to one of them. The accounts other
- * members share with the visitor for the project follow in a group of their own, by `<owner>/<name>`; one its owner
- * paused or that ended is listed but cannot be picked. With `rerunOf`, the
- * first choice keeps the account picked by hand for that run. When the accounts cannot be read, only auto is offered,
- * so a dispatch never waits on them. What a choice means shows from the info icon.
- */
 export function AccountField({
   project,
   value,

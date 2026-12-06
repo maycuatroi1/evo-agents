@@ -18,35 +18,22 @@ import {
   terminalUrl,
 } from "./terminal-model";
 
-/**
- * The browser's end of a run's terminal: one websocket on the page's own origin (the reverse proxy, or the web's own
- * /v1 forwarding, takes it to the API), opened by `connect` with the terminal's size.
- *
- * connecting: the CSRF value is read and the socket opens; waiting: the hello went out and the hub waits for the
- * worker's end (the daemon learns of it from its next heartbeat, within 15 seconds; a headless run first stops at
- * the end of the agent's turn); live: the first output came, so input now reaches the agent's TUI. The hub drops input
- * sent before the worker's end connects, so nothing typed is sent until then. closed: `end` says why.
- */
 export type TerminalStatus = "idle" | "connecting" | "waiting" | "live" | "closed";
 export type TerminalEnd = { code: number; reason: string; kind: CloseKind };
 
 type Options = {
   project: string;
   runId: number;
-  /** What the worker's terminal printed. */
   onOutput: (bytes: Uint8Array) => void;
-  /** Whether the visitor's sign-in is older than 12 hours now, which the hub refuses with 4403 like other refusals. */
   sessionOld: () => boolean;
 };
 
 export type RunTerminal = {
   status: TerminalStatus;
   end: TerminalEnd | null;
-  /** The size the hub last got, once the socket is open. */
   size: { cols: number; rows: number } | null;
   connect: (cols: number, rows: number) => void;
   disconnect: () => void;
-  /** Keys typed or text pasted; false when the terminal does not take input yet. */
   send: (data: string | Uint8Array) => boolean;
   resize: (cols: number, rows: number) => void;
 };

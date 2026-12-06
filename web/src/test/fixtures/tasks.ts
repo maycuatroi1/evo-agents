@@ -1,6 +1,5 @@
 import type { Sprint, Task, TaskDetail, TasksSettings } from "@/components/tasks/api";
 
-/** Tasks, sprints and the default config for the Tasks pages' unit tests: the shape of the plugin's answers. */
 export const SETTINGS: TasksSettings = {
   prefix: "T",
   statuses: [

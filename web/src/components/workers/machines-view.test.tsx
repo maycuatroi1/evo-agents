@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -94,7 +93,6 @@ describe("machines view: the page", () => {
     const user = show(machines([GONE]), [theirs, machineWorker({ id: 5, name: "lumen-03-b", hostname: "lumen-03", machine: "m-gone", status: "offline" })]);
     const needs = screen.getByTestId("needs-you");
     await user.click(await within(needs).findByTestId("need-revoke"));
-    // Only the visitor's own worker is counted and revoked; the hub would answer 404 for ana's.
     expect(within(screen.getByTestId("revoke-machine-dialog")).getByText(/^1 worker/)).toBeInTheDocument();
   });
 

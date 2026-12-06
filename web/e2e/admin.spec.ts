@@ -11,19 +11,10 @@ import { kgProject, queueBuild } from "./support/kg";
 import { setUiLocale } from "./support/locale";
 import { toast } from "./support/toast";
 
-test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+test.use({ uiLocale: "vi" });
 
-/**
- * The admin area as a hub admin uses it, against the real API: the overview's list of what needs attention, each
- * opening its list filtered, and the table counts on diagnostics; granting and revoking a role (and what the member
- * sees because of it), revoking a token (which then gets 401), and the audit trail's filters and cursor pages.
- */
 test.skip(isDeployed, "changes grants and tokens on the hub");
 
-/**
- * A second browser, signed in as `account`, for what a member sees while the admin works in `page`; it reads the
- * same UI language as the spec's own page.
- */
 async function memberBrowser(
   browser: Browser,
   account: Account,
@@ -57,11 +48,11 @@ test.describe("overview", () => {
     signInAs,
   }) => {
     const idle = newAccount("idle");
-    const tokenId = await idleMachineToken(idle, 80); // unused for 80 days: it expires in 10
+    const tokenId = await idleMachineToken(idle, 80);
     const { project, writer } = await kgProject(admin, "failing");
-    const build = await queueBuild(project, writer, true); // no knowledge config was pushed, so the build fails
+    const build = await queueBuild(project, writer, true);
     expect(build.status).toBe("failed");
-    await admin.grant(project, ADMIN_ACCOUNT.login, "reader", "internal"); // reading a project's graph takes a grant
+    await admin.grant(project, ADMIN_ACCOUNT.login, "reader", "internal");
 
     await signInAs(ADMIN_ACCOUNT);
     await page.goto("/admin");
@@ -71,9 +62,8 @@ test.describe("overview", () => {
     const strip = main.getByTestId("admin-summary");
     await expect(strip.getByRole("link", { name: "Thành viên" })).toHaveAttribute("href", "/admin/members");
     await expect(strip.getByRole("link", { name: "Token còn hiệu lực" })).toHaveAttribute("href", "/admin/tokens");
-    await expect(main.getByText(/blob_deletions|kg_pending_runs/)).toHaveCount(0); // no table names here any more
+    await expect(main.getByText(/blob_deletions|kg_pending_runs/)).toHaveCount(0);
 
-    // The project whose newest graph build failed, opening its build history on the failed builds.
     const attention = main.getByTestId("admin-attention");
     const failing = attention.locator(`[data-kind="builds"][data-project="${project}"]`);
     await expect(failing).toHaveAttribute("data-tone", "danger");
@@ -87,11 +77,10 @@ test.describe("overview", () => {
     const rows = history.getByTestId("kg-build-history").locator("tbody tr");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(`#${build.id}`);
-    await history.getByTestId("history-all").click(); // every build again, and the URL without the filter
+    await history.getByTestId("history-all").click();
     await expect(history).toHaveAttribute("data-filter", "all");
     await expect(page).toHaveURL(new RegExp(`/p/${project}/kg/builds$`));
 
-    // Tokens about to expire, opening the token list on them; the idle token is among them, still active.
     await page.goto("/admin");
     const expiring = main.getByTestId("admin-attention").locator('[data-kind="expiring"]');
     await expect(expiring).toHaveAttribute("data-tone", "attention");
@@ -107,7 +96,6 @@ test.describe("overview", () => {
     await expect(row).toContainText("Đang hoạt động");
     await expect(page.getByTestId("tokens-table").locator("tbody tr")).toHaveCount(1);
 
-    // The row counts of every table moved to diagnostics, linked at the foot; the overview's tab stays selected.
     await page.goto("/admin");
     await main.getByTestId("admin-diagnostics-link").click();
     await expect(page).toHaveURL(/\/admin\/diagnostics$/);
@@ -132,7 +120,7 @@ test.describe("members and grants", () => {
     await admin.registerProject(project);
     const account = newAccount("grantee");
     const member = await memberBrowser(browser, account, uiLocale);
-    await member.page.goto("/today"); // Home is a chat with an agent; Today lists the projects
+    await member.page.goto("/today");
     await expect(member.page.getByTestId("state-empty")).toContainText("Bạn chưa được cấp dự án nào");
 
     await signInAs(ADMIN_ACCOUNT);
@@ -160,13 +148,11 @@ test.describe("members and grants", () => {
     const row = page.getByTestId("members-table").getByRole("row").filter({ hasText: account.login });
     await expect(row).toContainText(project);
 
-    // The member's next page shows the project, and opening it works.
     await member.page.reload();
     await expect(member.page.getByRole("link", { name: `Mở dự án ${project}` })).toBeVisible();
     await member.page.goto(`/p/${project}`);
     await expect(member.page.getByTestId("label-ladder")).toBeVisible();
 
-    // Revoking goes through a confirmation that starts on Cancel.
     await row.getByRole("link", { name: `Quản lý ${account.login}` }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/members/${account.login}$`));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(account.login);
@@ -184,8 +170,6 @@ test.describe("members and grants", () => {
     await expect(member.page.getByTestId("state-not-found")).toBeVisible();
     await member.close();
 
-    // Both changes are in the audit trail, filed under the project with its registration and the account pool its
-    // default agent got from the hub admin (HubAdmin.giveAccountPool): made, given an account, attached.
     await page.goto(`/admin/audit?project=${project}`);
     const rows = page.getByTestId("audit-table").locator("tbody tr");
     await expect(rows).toHaveCount(6);
@@ -220,7 +204,6 @@ test.describe("members and grants", () => {
     const confirm = page.getByRole("dialog", { name: "Xác nhận đổi quyền" });
     await expect(confirm.getByTestId("grant-summary")).toContainText("Ghi, mức hiển thị Customer");
 
-    // Meanwhile the project drops its top level, so the API refuses "secret" with 422.
     await admin.grant(project, account.login, "writer", "internal");
     await admin.registerProject(project, { levels: ["public", "internal", "customer"] });
     await confirm.getByRole("button", { name: "Xác nhận cấp quyền" }).click();
@@ -231,7 +214,7 @@ test.describe("members and grants", () => {
 
     await confirm.getByRole("button", { name: "Quay lại" }).click();
     const levels = dialog.getByLabel("Mức hiển thị");
-    await expect(levels.locator("option")).toHaveText(["Public", "Internal", "Customer"]); // the reloaded ladder
+    await expect(levels.locator("option")).toHaveText(["Public", "Internal", "Customer"]);
     await levels.selectOption("customer");
     await dialog.getByRole("button", { name: "Tiếp tục" }).click();
     await page.getByRole("dialog", { name: "Xác nhận đổi quyền" }).getByRole("button", { name: "Xác nhận cấp quyền" }).click();
@@ -250,7 +233,7 @@ test.describe("tokens", () => {
     await signInAs(ADMIN_ACCOUNT);
     await page.goto(`/admin/tokens?login=${account.login}`);
     const row = page.getByTestId("tokens-table").getByRole("row").filter({ hasText: `#${me.token.id}` });
-    await expect(row).toContainText("playwright"); // the machine it was issued to
+    await expect(row).toContainText("playwright");
     await expect(row).toContainText("Token máy");
     await expect(row).toContainText("Đang hoạt động");
     await row.getByRole("button", { name: `Thu hồi token ${me.token.id} của ${account.login}` }).click();
@@ -260,7 +243,7 @@ test.describe("tokens", () => {
     await dialog.getByRole("button", { name: "Thu hồi token" }).click();
     await expect(dialog).toBeHidden();
     await expect(toast(page, `Đã thu hồi token ${me.token.id} của ${account.login}`)).toBeVisible();
-    await expect(page.getByTestId("state-empty")).toBeVisible(); // it was their only live token
+    await expect(page.getByTestId("state-empty")).toBeVisible();
 
     const refused = await fetch(`${API_URL}/v1/auth/whoami`, { headers: { authorization: `Bearer ${token}` } });
     expect(refused.status).toBe(401);
@@ -278,7 +261,6 @@ test.describe("tokens", () => {
     await signInAs(ADMIN_ACCOUNT);
     await page.goto(`/admin/tokens?login=${account.login}`);
     await page.getByRole("button", { name: `Thu hồi token ${me.token.id} của ${account.login}` }).click();
-    // Another admin gets there first.
     await call((await adminApi()).DELETE("/v1/admin/tokens/{token_id}", { params: { path: { token_id: me.token.id } } }));
     await page.getByRole("alertdialog").getByRole("button", { name: "Thu hồi token" }).click();
     await expect(toast(page, "Token này đã bị thu hồi trước đó")).toHaveAttribute("role", "alert");
@@ -292,7 +274,7 @@ test.describe("audit trail", () => {
     signInAs,
   }) => {
     const account = newAccount("busy");
-    for (let i = 0; i < 27; i += 1) await machineToken(account); // 27 sign-ins, 27 rows of this actor
+    for (let i = 0; i < 27; i += 1) await machineToken(account);
     const expected = await call(
       (await adminApi()).GET("/v1/admin/audit", { params: { query: { actor: account.login, limit: 200 } } }),
     );
@@ -325,7 +307,6 @@ test.describe("audit trail", () => {
     await expect(page.getByTestId("pager-page")).toHaveText("Trang 1");
     await expect.poll(() => auditIds(table)).toEqual(first);
 
-    // A page opened from its link has no way back but to the first page.
     await page.getByTestId("pager-next").click();
     await expect(page.getByTestId("pager-page")).toHaveText("Trang 2");
     await page.reload();
@@ -361,8 +342,6 @@ const ADMIN_PATHS = [
   "/admin/features",
 ];
 
-// One test per width, each with its own budget: both widths in one test passed 30 s on a loaded machine once the
-// invites tab joined ADMIN_PATHS.
 for (const width of [1440, 375]) {
   test(`admin pages hydrate without a console error or a page error at ${width} px`, async ({ page, signInAs }) => {
     await signInAs(ADMIN_ACCOUNT);
@@ -381,12 +360,10 @@ for (const width of [1440, 375]) {
   });
 }
 
-// One test per width, from a 375 px phone to a 1440 px desktop, each with its own budget: every admin page at all
-// four widths in one test passed 30 s in CI once the branding and features tabs joined ADMIN_PATHS.
 for (const width of [375, 768, 1024, 1440]) {
   test(`admin pages never scroll sideways at ${width} px`, async ({ page, signInAs }) => {
     await signInAs(ADMIN_ACCOUNT);
-    await machineToken(ADMIN_ACCOUNT); // a wide row in every table: a machine token next to the web sessions
+    await machineToken(ADMIN_ACCOUNT);
     await page.setViewportSize({ width, height: 900 });
     for (const path of ADMIN_PATHS) {
       await page.goto(path);

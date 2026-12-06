@@ -12,7 +12,6 @@ import type { OpportunityField, OpportunityForm } from "./opportunity-model";
 
 const FIELD = "flex min-w-0 flex-col gap-1.5";
 
-/** A field's label, its control, and its help or the error that replaces the help once the writer tried to save. */
 function Field({ id, label, required = false, help, error, children }: { id: string; label: string; required?: boolean; help?: string; error?: string | null; children: ReactNode }) {
   const t = useTranslations("opportunities.form");
   return (
@@ -35,11 +34,6 @@ function Field({ id, label, required = false, help, error, children }: { id: str
   );
 }
 
-/**
- * The fields of an opportunity, for a new one and for an edit: what could be won, who gains, what makes it reachable
- * now, the window, the problems it answers, its rank and owner, and a note for the history. `wrong` names the fields to
- * mark once the writer tried to save.
- */
 export function OpportunityFields({
   form,
   onChange,

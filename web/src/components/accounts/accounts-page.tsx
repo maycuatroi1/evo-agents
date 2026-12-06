@@ -32,15 +32,10 @@ import { type Account, accountListQuery } from "./queries";
 
 const SECRETS_HREF = "/secrets" as Route;
 
-/** The tabs of the page, the first the default; the one shown is `?tab=` of the URL, so a link or a reload keeps it. */
 const TABS = ["providers", "models", "services", "rotation", "sharing"] as const;
 type Tab = (typeof TABS)[number];
 const tabOf = (value: string | null): Tab => (TABS as readonly string[]).includes(value ?? "") ? (value as Tab) : "providers";
 
-/**
- * The tab shown, read from the URL as the page opens. A change shows at once and is written back to the URL through
- * the History API; reading it back from useSearchParams would lag a render behind the arrow keys of the tab list.
- */
 function useTab(): [Tab, (next: string) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -60,13 +55,6 @@ type Dialog<T> = { open: boolean; value: T } | null;
 const opened = <T,>(value: T): Dialog<T> => ({ open: true, value });
 const toggled = <T,>(current: Dialog<T>, open: boolean): Dialog<T> => (current ? { ...current, open } : current);
 
-/**
- * The visitor's accounts (docs/credentials.md, section "Accounts"), in tabs: Providers, a card per provider their
- * model accounts call with its keys, their usage and cost, and its models; Models, every model their runs may ask
- * for; Service credentials; Rotation, the policy of each project; Sharing, the shares and what they spent. Both the
- * Providers and the Sharing tab list the accounts other members share with the visitor, each with its owner. Add
- * provider opens the catalog: Claude signs in on a worker, any other provider is a key and a base URL. Never a value.
- */
 export function AccountsPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("accounts");
   const tTabs = useTranslations("accounts.provider.tabs");

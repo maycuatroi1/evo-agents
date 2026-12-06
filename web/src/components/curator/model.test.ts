@@ -115,7 +115,7 @@ describe("answers", () => {
     expect(answerProblem("defer", "", "0")).toBe("days");
     expect(answerProblem("defer", "", "2.5")).toBe("days");
     expect(answerProblem("defer", "", "90")).toBeNull();
-    expect(answerProblem("accept", "", "0")).toBeNull(); // days go with a deferral only
+    expect(answerProblem("accept", "", "0")).toBeNull();
   });
 
   it("sends the note when there is one and the days of a deferral only", () => {
@@ -287,7 +287,6 @@ describe("the charter as a form", () => {
     const form = charterForm(CHARTER, { timezone: "" });
     expect(form).toMatchObject({ probeK: "2", probeBudget: "12" });
     expect(charterBody(form).body?.probes).toEqual(CHARTER.probes);
-    // The hub filled in the builder for no models: written back as none, so a new builder takes the probes with it.
     const onBuilder = charterForm({ ...CHARTER, probes: { k: 3, models: [{ runtime: "claude-code", model: "claude-opus-5-5" }], budget_usd: 4 } }, { timezone: "" });
     expect(charterBody({ ...onBuilder, builder: { runtime: "codex", model: "" } }).body?.probes).toEqual({ k: 3, models: [], budget_usd: 4 });
     expect(charterBody(charterForm({ ...CHARTER, probes: undefined }, { timezone: "" })).body?.probes).toEqual({ k: 3, models: [], budget_usd: null });
@@ -306,7 +305,6 @@ describe("the charter as a form", () => {
     expect(result.body).toEqual(body);
     expect(result.body).not.toHaveProperty("window");
     expect(result.body).not.toHaveProperty("night_budget_usd");
-    // Its zone is the one field of the pacing the form edits; a cap above the period's budget is refused.
     expect(charterBody({ ...form, timezone: "Europe/Berlin" }).body?.pacing).toEqual({ ...pacing, timezone: "Europe/Berlin" });
     expect(charterBody({ ...form, runBudget: "25" }).errors?.runBudget).toEqual({ code: "overNight" });
   });

@@ -12,7 +12,6 @@ import type { ApiSource } from "@/lib/queries";
 import { bundleFileName } from "./format";
 import { type BlobStoreState, bundleTicket, type SkillPlace } from "./queries";
 
-/** Sends the browser to a URL; the page stays, since the blob store answers with an attachment. */
 export type Navigate = (url: string) => void;
 
 const navigateTo: Navigate = (url) => window.location.assign(url);
@@ -24,19 +23,12 @@ type Props = {
   blobStore: BlobStoreState;
   variant?: "default" | "outline";
   compact?: boolean;
-  /** For tests: the API and the navigation. */
   api?: ApiSource;
   navigate?: Navigate;
 };
 
 type State = { status: "idle" } | { status: "pending" } | { status: "started" } | { status: "failed"; error: ApiErrorInfo };
 
-/**
- * Downloads one version's bundle: asks the API for a presigned GET, then navigates the browser to it. Nothing is
- * fetched by script, so the bucket needs no CORS; the hub signs the URL as an attachment named
- * `<name>-v<version>.tar.gz`, so the page stays where it is. Without a blob store on the hub the button is off and
- * says why; a refusal or an outage shows under the button with what to do.
- */
 export function DownloadBundle({
   place,
   name,

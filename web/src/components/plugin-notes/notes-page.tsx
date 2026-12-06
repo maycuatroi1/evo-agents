@@ -19,12 +19,6 @@ import { browserApi } from "@/lib/api/browser";
 
 import { addNote, MAX_NOTE_CHARS, notesKey, notesQuery } from "./api";
 
-/**
- * The native page of the core plugin notes, the tests' core plugin (tests/hub/core_notes.py): the project's notes,
- * newest last, and a box that adds one. It shows how a core plugin's page lives in the web (web/DESIGN.md, Plugins):
- * its own feature folder, a route under src/app/(app)/p/[project]/x/<plugin> whose layout calls requirePlugin, and its
- * plugin's routes for its data. The web's end-to-end build carries it (EVO_WEB_FIXTURES); a production build does not.
- */
 export function NotesPage({ project, title }: { project: string; title: string }) {
   const t = useTranslations("plugins.notes");
   const ids = useId();

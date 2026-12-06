@@ -7,12 +7,6 @@ import { runningRuns, seedMonitorPlan } from "./support/monitor";
 import { seatByApi, seatOf, unitByApi } from "./support/org";
 import { dispatch, openRunDetails, runPath, seedRunPlan } from "./support/runs";
 
-/**
- * Autonomy in the web (plan autonomy-levels, step 7): a person's own settings at /settings/autonomy, the autonomy a run
- * acts under on its page, and a stop with its lift on the Org page. Each test makes its own people and units, as the
- * chart is shared by every spec; none stops the whole hub, which would stop the runs of the specs beside it.
- */
-
 test.describe.configure({ mode: "parallel" });
 
 const main = (page: Page) => page.locator("#main");
@@ -24,13 +18,11 @@ test("a member picks a level under the ceiling by keyboard, sees the levels abov
   await page.goto("/settings/autonomy");
 
   await expect(page.getByRole("heading", { level: 1, name: "Autonomy" })).toBeVisible();
-  // Nothing unusual yet: no preference is the one note, and no stop or lowered class is flagged.
   await expect(main(page).getByTestId("autonomy-no-pref")).toBeVisible();
   await expect(main(page).getByTestId("autonomy-stop")).toHaveCount(0);
   await expect(main(page).getByTestId("autonomy-lowered")).toHaveCount(0);
   await expect(main(page).getByTestId("autonomy-level")).toHaveText("Level A2");
 
-  // The levels above the ceiling stay in the list, out of reach, with the ceiling and the unit that sets it.
   const options = main(page).getByTestId("autonomy-level-option");
   await expect(options).toHaveCount(6);
   for (const level of ["A3", "A4", "A5"]) {
@@ -41,13 +33,11 @@ test("a member picks a level under the ceiling by keyboard, sees the levels abov
   }
   for (const level of ["A0", "A1", "A2"]) await expect(options.and(page.locator(`[data-level="${level}"]`))).not.toHaveAttribute("data-above", /.+/);
 
-  // A class's modes above its ceiling are dimmed too: K6 stops at Ask under A2.
   const k6 = main(page).locator('[data-testid="autonomy-class"][data-class="K6"]');
   await expect(k6.getByTestId("autonomy-class-ceiling")).toHaveText(`Ceiling Ask, set by unit ${slug}`);
   await expect(k6.getByTestId("autonomy-class-select").locator('option[value="auto"]')).toBeDisabled();
   await expect(k6.getByTestId("autonomy-class-select").locator('option[value="ask"]')).toBeEnabled();
 
-  // By keyboard: from A1 the arrow moves to A2 and no further, past the levels out of reach.
   const save = main(page).getByTestId("autonomy-save");
   await expect(save).toBeDisabled();
   await page.getByRole("radio", { name: "A1: Branch work" }).focus();
@@ -83,7 +73,6 @@ test("a ceiling below the preference flags the classes it lowers, and a stop tha
   const k6 = main(page).locator('[data-testid="autonomy-class"][data-class="K6"]');
   await expect(k6).toHaveAttribute("data-lowered", "true");
   await expect(k6.getByTestId("autonomy-class-lowered")).toHaveText("Lowered from Auto");
-  // A class the ceiling leaves as the preference set it carries no flag.
   const k1 = main(page).locator('[data-testid="autonomy-class"][data-class="K1"]');
   await expect(k1).not.toHaveAttribute("data-lowered", /.+/);
 
@@ -107,8 +96,6 @@ test("a run's page shows whom it acts for and the autonomy the hub took for it",
   await expect(card).toBeVisible();
   await expect(card.getByTestId("run-principal")).toHaveText(me.login);
   await expect(card.getByTestId("run-autonomy-level")).toHaveText(/^A5, set by /);
-  // At A5 the preference leaves every class auto; the policy of the project's repo api asks before K5, so that class
-  // alone is listed, with the policy as its source. Nothing tightened the run.
   const bounded = card.getByTestId("run-autonomy-bounded").getByTestId("run-autonomy-class");
   await expect(bounded).toHaveCount(1);
   await expect(bounded).toHaveAttribute("data-class", "K5");
@@ -133,7 +120,6 @@ test("a hub admin stops a person's runs from the Org page, told how many, and li
   await page.goto("/org");
 
   const seat = seatOf(page, person.login, slug);
-  // The seat's mode of each class, behind its disclosure.
   const classes = seat.getByTestId("org-seat-autonomy");
   await expect(classes).toHaveAttribute("aria-expanded", "false");
   await classes.click();

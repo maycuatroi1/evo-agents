@@ -26,11 +26,6 @@ import {
 import { kgGraphsQuery, kgKeys } from "@/lib/kg/queries";
 import type { NamedGraph } from "@/lib/kg/types";
 
-/**
- * The KG picker of the explorer: `default` (every source) or a named graph of the project, which narrows the rail's
- * search to its sources (`?graph=`). A writer opens the manager beside it to create, rename, give or strip sources
- * and delete named graphs (docs/kg.md, Named graphs).
- */
 export function GraphPicker({ project, graph, onPick }: { project: string; graph: string; onPick: (name: string) => void }) {
   const t = useTranslations("kg.graphs");
   const id = useId();
@@ -80,7 +75,6 @@ export function GraphPicker({ project, graph, onPick }: { project: string; graph
   );
 }
 
-/** A write of the manager: its failure in place, a toast and a fresh list when done. */
 function useGraphWrite<T>(project: string, write: (input: T) => Promise<unknown>, done: (input: T) => string, after?: (input: T) => void) {
   const t = useTranslations("kg.graphs");
   const queryClient = useQueryClient();

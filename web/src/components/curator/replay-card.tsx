@@ -18,7 +18,6 @@ import { NUMBER, Panel, PanelLine, PanelSkeleton, PanelTable, TABLE_CELL, TABLE_
 import type { Change } from "./queries";
 import { armPassed, armTotals, lowered, type Verdict, verdictOf } from "./replay-model";
 
-/** One arm of one replay in words and an icon: passed, failed, or not reported yet. */
 function ArmResult({ passed, arm }: { passed: boolean | null; arm: "a" | "b" }) {
   const t = useTranslations("curator.replay");
   const Icon = passed === null ? CircleDashed : passed ? CircleCheck : CircleX;
@@ -59,7 +58,6 @@ function ReplayLine({ project, replay }: { project: string; replay: Replay }) {
   );
 }
 
-/** Arm a against arm b: tasks passed and the means of the verdict, then what the arms added up to. */
 function ArmsTable({ verdict, arms }: { verdict: Verdict; arms: Parameters<typeof armTotals>[0] }) {
   const t = useTranslations("curator.replay");
   const format = useInsightFormat();
@@ -113,13 +111,6 @@ function ArmsTable({ verdict, arms }: { verdict: Verdict; arms: Parameters<typeo
   );
 }
 
-/**
- * A change's replays on its proposal's page (and in the Inbox's sheet): whether arm b, the change's harness, beat arm
- * a, the default branch's, on the project's own holdout tasks at the head of its pull request, and why; each arm's
- * figures side by side; each replay with both arms' results; and, once they won, that the change merges at tier 0. A
- * change the night shift does not replay (one that is not of a skill, an AGENTS.md or a CLAUDE.md, or a charter
- * without a replay budget) says so in one line.
- */
 export function ReplayCard({ project, change, proposalTier }: { project: string; change: Change; proposalTier: number }) {
   const t = useTranslations("curator.replay");
   const state = useQuery(changeReplayQuery(browserApi, project, change.id));

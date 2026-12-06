@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** The hub's branding and its versions, for hub admins; anyone else gets the API's 403 as the no-access state. */
 export default async function BrandingPage() {
   const api = await serverApi();
   const client = getQueryClient();

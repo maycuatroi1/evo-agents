@@ -12,11 +12,6 @@ import type { PluginDetail, PluginVersion } from "@/lib/plugin-queries";
 
 import { StoreActions } from "./store-actions";
 
-/**
- * Every version of a plugin in the store, the newest first (web/DESIGN.md, Plugins): the version, whether it runs on
- * this hub's release (the hub's reason when it does not), who signed it and how, who published it and when. While none
- * is installed, a compatible version can be installed from its row.
- */
 export function VersionsTable({ plugin, fromImage }: { plugin: PluginDetail; fromImage: boolean }) {
   const t = useTranslations("plugins.versions");
   const columns = useMemo(() => {

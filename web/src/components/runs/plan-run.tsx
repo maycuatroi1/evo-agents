@@ -36,21 +36,10 @@ import {
 } from "./queries";
 
 
-/**
- * The plan pages' side of plan runs: the active runs of a plan (polled every 5 seconds while one is active, every 30
- * otherwise), the Run plan button for a writer, and the banner that follows a plan run from the plan's page.
- */
-
-/** The active runs of one plan and its plan run among them; `enabled` false for a plan id the API cannot take. */
-/**
- * The Run plan dialog, loaded the first time its button opens it: the pages that show the button (a plan's page, the
- * plans table) do not carry the dialog's form in their first load.
- */
 const PlanRunDialog = dynamic(() => import("./plan-run-dialog").then((module) => module.PlanRunDialog), { ssr: false });
 
 const MARK = "inline-flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-surface-hover";
 
-/** The mark of an active run on a row of the plans list: Play in `running` while it works, Pause in `attention` while it waits. */
 function PhaseMark({ phase, testId }: { phase: ReturnType<typeof planRunPhase>; testId: string }) {
   const paused = phase === "waiting" || phase === "parked" || phase === "review";
   const Icon = paused ? Pause : Play;
@@ -61,7 +50,6 @@ function PhaseMark({ phase, testId }: { phase: ReturnType<typeof planRunPhase>; 
   );
 }
 
-/** A plan's active plan run as a mark linked to the run, named by the run and its state. */
 function PlanRunLink({ project, run }: { project: string; run: Run }) {
   const t = useTranslations("runs.planRun");
   const phase = planRunPhase(run.state);
@@ -79,8 +67,6 @@ function PlanRunLink({ project, run }: { project: string; run: Run }) {
   );
 }
 
-/** The trace of a system a plan was handed to, as a badge linked to the trace in the system's Observe: its runs are
- * chat runs, which name no plan, so the project's runs never show it. */
 function PlanTraceLink({ project, trace }: { project: string; trace: PlanTrace }) {
   const t = useTranslations("runs.planRun");
   const phase = planRunPhase(trace.state);
@@ -99,22 +85,16 @@ function PlanTraceLink({ project, trace }: { project: string; trace: PlanTrace }
   );
 }
 
-/**
- * A plan's active plan run among the project's `runs`, else the trace of a system that runs it, as a linked mark for
- * a row of the plans list; null for neither.
- */
 export function planActivityLink(project: string, planId: string, trace: PlanTrace | null | undefined, runs: readonly Run[]) {
   const planRun = activePlanRun(runs, planId);
   if (planRun) return <PlanRunLink project={project} run={planRun} />;
   return trace ? <PlanTraceLink project={project} trace={trace} /> : null;
 }
-/** The banner of a system's trace that runs the plan, loaded once a plan has one: it carries the systems' queries. */
 export const PlanTraceBanner = dynamic(() => import("./plan-trace-banner").then((module) => module.PlanTraceBanner), { ssr: false });
 const CuratorBuildDialog = dynamic(() => import("./curator-build-dialog").then((module) => module.CuratorBuildDialog), { ssr: false });
 
 export function usePlanActivity(project: string, planId: string, enabled = true) {
   const query = useQuery({ ...runsQuery(browserApi, project, planActiveRunsQuery(planId)), enabled });
-  // The trace of a system the plan was handed to: polled often while it runs, seldom otherwise.
   const ready = useQuery({
     ...readyStepsQuery(browserApi, project, planId),
     enabled,
@@ -126,7 +106,6 @@ export function usePlanActivity(project: string, planId: string, enabled = true)
   return { query, active, planRun: activePlanRun(active, planId), trace, loaded: !query.isPending };
 }
 
-/** The words of a Run plan lock, for the button's tooltip and the peek panel's menu. */
 export function useLockText() {
   const t = useTranslations("runs.planRun.lock");
   const tState = useStatusText("run");
@@ -139,12 +118,6 @@ export function useLockText() {
   };
 }
 
-/**
- * Run plan, for a writer of the project (whoami's grants; the API decides again). It is offered but locked, with the
- * reason beside it, while the plan has an active run or no step left to run; `pending` is how many steps are pending
- * (on the list, how many are not done). `layout` stack puts the reason under the button; row, on a table's row
- * that holds two lines at most, puts it in a tooltip on the button and in its description for screen readers.
- */
 export function RunPlanButton({
   project,
   planId,
@@ -163,12 +136,9 @@ export function RunPlanButton({
   pending: number;
   runs: readonly Pick<Run, "id" | "kind" | "plan_id" | "state" | "step_key">[];
   loaded: boolean;
-  /** The trace of a system that runs the plan, where the page knows it: it locks Run plan until its runs end. */
   trace?: PlanTrace | null;
   onDispatched: (outcome: PlanRunOutcome) => void;
-  /** 32 px in a page's head, `sm` on a table's rows. */
   size?: "sm" | "default";
-  /** outline where a button repeats on every row of a table. */
   variant?: "default" | "outline";
   layout?: "stack" | "row";
   testId?: string;
@@ -202,7 +172,6 @@ export function RunPlanButton({
       {t("button")}
     </Button>
   );
-  // On a Curator's plan it asks the hub for the plan's Builder now, by the Curator's rules, instead of a plan run.
   const dialog = !opened ? null : isCuratorPlan(planId) ? (
     <CuratorBuildDialog project={project} planId={planId} open={open} onOpenChange={setOpen} onDispatched={onDispatched} />
   ) : (
@@ -249,11 +218,6 @@ const BANNER_TONE = {
   review: "border-review/30 bg-review-soft",
 } as const;
 
-/**
- * The plan's active plan run on its page: run #N on worker W, its state (Running, Waiting for your decision, Parked),
- * the steps done of the total and the steps in progress, with links to the run and to the decision it waits on. The
- * plan's steps come from the plan as the page reads it, which polls while the run is active.
- */
 export function PlanRunBanner({ project, run, steps }: { project: string; run: Run; steps: readonly PlanStep[] }) {
   const t = useTranslations("runs.planRun.banner");
   const tPhase = useTranslations("runs.planRun.phase");
@@ -264,7 +228,6 @@ export function PlanRunBanner({ project, run, steps }: { project: string; run: R
   const decisions = useQuery({ ...openDecisionsQuery(browserApi, project, run.id), refetchInterval: LIVE_REFRESH_MS });
   const open = decisions.data?.decisions ?? [];
   const latest = open[0] ?? null;
-  // A run whose open decisions are all waits asks nobody: neutral, its pill says what it waits for, no Answer button.
   const waits = (phase === "waiting" || phase === "parked") && onlyWaits(open);
   const now = useNow(phase === "waiting" || phase === "parked");
   const done = steps.filter((step) => step.group === "done").length;

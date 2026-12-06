@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -136,13 +135,11 @@ describe("DispatchDialog", () => {
     renderVi(<Harness onDispatched={dispatched} />);
 
     const dialog = screen.getByRole("dialog", { name: "Dispatch run" });
-    // Only active plans are offered; the step the dialog was opened on is picked once it shows as ready.
     const planSelect = await within(dialog).findByLabelText("Plan");
     await waitFor(() => expect(within(planSelect).getAllByRole("option").map((option) => option.textContent)).toEqual(["rollout: Rollout"]));
     const docs = await within(dialog).findByRole("checkbox", { name: /Docs/ });
     await waitFor(() => expect(docs).toBeChecked());
 
-    // A step that is not ready shows why and cannot be picked; the done step is folded away but still listed.
     const daemon = within(dialog).getByRole("checkbox", { name: /Daemon/ });
     expect(daemon).toBeDisabled();
     expect(within(dialog).getByTestId("dispatch-step-3")).toHaveTextContent("It waits for step 2 (pending)");
@@ -151,13 +148,11 @@ describe("DispatchDialog", () => {
     expect(within(dialog).getByRole("checkbox", { name: /Model/ })).toBeDisabled();
     expect(within(dialog).getByTestId("dispatch-step-1")).toHaveTextContent("Trạng thái là Xong, không phải chưa làm");
 
-    // No worker is picked: the agent's own pool takes the runs.
     expect(within(dialog).queryByTestId("dispatch-worker")).toBeNull();
     expect(within(dialog).queryByTestId("dispatch-worker-select")).toBeNull();
     await user.click(within(dialog).getByRole("checkbox", { name: /Queue/ }));
     expect(within(dialog).getByRole("button", { name: "Dispatch 2 run" })).toBeEnabled();
 
-    // A runtime no worker of the visitor's has still says so on its tile, and the dialog still dispatches.
     const codex = within(dialog).getByRole("radio", { name: "Codex CLI" });
     expect(codex).toHaveAccessibleDescription("Chưa worker nào có");
     await user.click(within(dialog).getByRole("radio", { name: "Claude Code" }));
@@ -228,7 +223,6 @@ describe("DispatchDialog", () => {
     const dialog = screen.getByRole("dialog", { name: "Dispatch run" });
     await waitFor(() => expect(within(dialog).getByRole("checkbox", { name: /Docs/ })).toBeChecked());
     const select = within(dialog).getByTestId("dispatch-account-select") as HTMLSelectElement;
-    // The ready account bound to the project, for Claude Code's variable, is filled in; the rules stay a choice.
     await waitFor(() => expect((within(select).getAllByRole("option") as HTMLOptionElement[]).map((option) => option.value)).toEqual(["", "claude-b"]));
     expect(select.value).toBe("claude-b");
     await user.click(within(dialog).getByRole("button", { name: "Dispatch 1 run" }));
@@ -273,19 +267,16 @@ describe("DispatchDialog", () => {
     const dialog = screen.getByRole("dialog", { name: "Dispatch run" });
     await waitFor(() => expect(within(dialog).getByRole("checkbox", { name: /Docs/ })).toBeChecked());
 
-    // The project's agents that take runs, the default first and picked.
     const select = (await within(dialog).findByTestId("dispatch-agent-select")) as HTMLSelectElement;
     expect((within(select).getAllByRole("option") as HTMLOptionElement[]).map((option) => option.value)).toEqual(["demo", "gpu", "reviewer"]);
     expect(select.value).toBe("demo");
     expect(within(dialog).getByTestId("dispatch-agent-info")).toHaveAccessibleDescription(/^Agent mặc định của dự án/);
 
-    // An agent that leaves out every worker of the visitor's: said, and nothing goes out.
     await user.selectOptions(select, "gpu");
     expect(within(dialog).getByTestId("dispatch-agent-problem")).toHaveTextContent("@gpu không cho worker nào của bạn ở đây nhận run: nó chỉ cho label:gpu.");
     expect(within(dialog).getByTestId("dispatch-agent-blocked")).toHaveTextContent("@gpu từ chối lần giao này");
     expect(within(dialog).getByRole("button", { name: "Dispatch 1 run" })).toBeDisabled();
 
-    // A runtime the agent leaves out, then one it allows.
     await user.selectOptions(select, "reviewer");
     expect(within(dialog).getByTestId("dispatch-agent-info")).toHaveAccessibleDescription("Nó giới hạn worker ở lab-ws-01 và runtime ở Claude Code.");
     await user.click(within(dialog).getByRole("radio", { name: /^Codex CLI/ }));

@@ -12,15 +12,8 @@ import { browserApi } from "@/lib/api/browser";
 import { type DocVersion, mergeVersions, runDocVersionsQuery } from "@/lib/doc-versions";
 import type { ApiSource } from "@/lib/queries";
 
-/** How often an open document of a chat that goes on asks the hub for new versions: as often as the chat itself. */
 const REFRESH_MS = 3000;
 
-/**
- * The document panel of an author run's Chat tab (`run-chat.tsx`): a text file of a message opens in a sheet on the
- * right, at any width, as the chat's does below lg (`components/data/doc-panel.tsx`). Its versions are the hub's lists
- * of the runs the chat spans (the files of the members' messages and each run's outputs), asked again every 3 seconds
- * while the chat goes on, so a version the agent sends shows in the open panel. Close gives the focus back.
- */
 export function RunDocs({
   project,
   runIds,
@@ -30,9 +23,7 @@ export function RunDocs({
   api = browserApi,
 }: {
   project: string;
-  /** The runs of the chat: the run and those that resume it. */
   runIds: readonly number[];
-  /** The chat goes on: new versions may come. */
   live: boolean;
   title: string;
   children: ReactNode;

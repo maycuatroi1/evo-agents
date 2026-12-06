@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${t("projectTitle")}: ${decodeURIComponent((await params).project)}` };
 }
 
-/** The skills of a project, for its members; anyone else gets the no-access state (the API answers 403). */
 export default async function ProjectSkillsPage({ params }: Props) {
   const name = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(name)) {

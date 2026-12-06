@@ -15,11 +15,6 @@ import { baseName, type RunOutput } from "@/lib/outputs";
 import { deleteRunOutput, outputsKey, type RunOutputs } from "./output-queries";
 import type { Run } from "./queries";
 
-/**
- * Delete in the viewer of a run's page, for the run's dispatcher and an admin of the project: confirmed first, then the
- * file leaves the page's list at once, a toast says so and the viewer goes on to the file beside it. A refusal stays in
- * the confirmation, in the hub's words.
- */
 export function DeleteOutput({ output, run, onDeleted }: { output: RunOutput; run: Run; onDeleted: (output: RunOutput) => void }) {
   const t = useTranslations("runs.detail.outputs");
   const queryClient = useQueryClient();

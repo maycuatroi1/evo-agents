@@ -35,7 +35,6 @@ function runHref(project: string, run: number, log = false): Route {
   return `${projectHref(project, `runs/${run}`)}${log ? "?view=log" : ""}` as Route;
 }
 
-/** A failure mode of MAST by its code, as messages key it (a dot would split the key). */
 export function useModeText() {
   const t = useTranslations("curator.history.mast");
   return (code: string) => {
@@ -56,7 +55,6 @@ export function OutcomeTag({ outcome }: { outcome: string | null }) {
   );
 }
 
-/** What a piece of evidence opens: the first lines of a session's transcript, read when asked, or a run's log. */
 export function EvidenceOpener({ project, evidence, held = true, testId }: { project: string; evidence: string; held?: boolean; testId: string }) {
   const t = useTranslations("curator.history.sessions");
   const ids = useId();
@@ -156,11 +154,6 @@ function SessionItem({ project, item }: { project: string; item: HistorySessionI
   );
 }
 
-/**
- * The sessions and runs of the project's whole history, the latest first, each with what the cheap model wrote of
- * it (its summary, outcome and failure modes), the numbers of its facet, and its transcript or its run's log, read
- * when asked. Filtered by kind, outcome and cluster, all in the URL.
- */
 export function HistorySessionsSection({
   project,
   filters,

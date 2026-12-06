@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
@@ -233,7 +232,6 @@ describe("UploadProgress", () => {
 });
 
 describe("initRunFor", () => {
-  // Newest first, as GET /v1/kg/{project}/init lists them: #3 asked again after #1 failed, both on the upload's build.
   const failed = initRun({ id: 1, state: "failed", build_id: 12, agent_run_id: 720 });
   const rerun = initRun({ id: 3, state: "done", build_id: 12, agent_run_id: 729, questions: { agent_run_id: 728 } });
   const older = initRun({ id: 0, state: "done", build_id: 9, agent_run_id: 700 });

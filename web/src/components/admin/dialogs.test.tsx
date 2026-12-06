@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -67,7 +66,6 @@ function Harness({ preset = {}, onDone }: { preset?: GrantPreset; onDone: (notic
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "x-request-id": "rid-7" } });
 
-/** jsdom has no ResizeObserver; Radix's radio group measures its items with one. */
 class ResizeObserverStub {
   observe() {}
   unobserve() {}
@@ -98,7 +96,7 @@ describe("GrantDialog", () => {
 
     await user.type(login, "newbie");
     await user.selectOptions(screen.getByLabelText("Dự án"), "other");
-    expect((screen.getByLabelText("Mức hiển thị") as HTMLSelectElement).value).toBe("open"); // the project's default label
+    expect((screen.getByLabelText("Mức hiển thị") as HTMLSelectElement).value).toBe("open");
     await user.selectOptions(screen.getByLabelText("Mức hiển thị"), "closed");
     await user.click(screen.getByRole("radio", { name: "Đọc" }));
     await user.click(screen.getByRole("button", { name: "Tiếp tục" }));
@@ -107,8 +105,8 @@ describe("GrantDialog", () => {
     expect(screen.getByRole("heading", { name: "Xác nhận cấp quyền" })).toHaveFocus();
     expect(summary).toHaveTextContent("newbie");
     expect(summary).toHaveTextContent("other");
-    expect(summary).toHaveTextContent("closed"); // a level of the project's own ladder shows as written
-    expect(api.seen).toHaveLength(0); // nothing written before the confirmation
+    expect(summary).toHaveTextContent("closed");
+    expect(api.seen).toHaveLength(0);
 
     await user.click(screen.getByRole("button", { name: "Xác nhận cấp quyền" }));
     await waitFor(() => expect(done).toHaveBeenCalledOnce());
@@ -127,7 +125,7 @@ describe("GrantDialog", () => {
   it("says what the member has now when changing a grant, and refuses a change that changes nothing", async () => {
     const user = userEvent.setup();
     renderVi(<Harness onDone={vi.fn()} preset={{ login: "octo", lockLogin: true, project: "demo", role: "writer", maxLevel: "secret" }} />);
-    expect(screen.queryByLabelText("Tên đăng nhập GitHub")).not.toBeInTheDocument(); // the login is fixed
+    expect(screen.queryByLabelText("Tên đăng nhập GitHub")).not.toBeInTheDocument();
     expect(screen.getByTestId("grant-existing")).toHaveTextContent("octo đã có đúng vai trò và mức hiển thị này");
     expect(screen.getByRole("button", { name: "Tiếp tục" })).toBeDisabled();
     await user.selectOptions(screen.getByLabelText("Mức hiển thị"), "internal");
@@ -175,7 +173,6 @@ describe("GrantDialog", () => {
 });
 
 describe("ConfirmAction", () => {
-  /** Confirming starts a write that never ends, as a slow API would. */
   function Confirm({ onConfirm }: { onConfirm: () => void }) {
     const [open, setOpen] = useState(true);
     const [pending, setPending] = useState(false);

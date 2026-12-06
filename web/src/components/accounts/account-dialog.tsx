@@ -10,7 +10,6 @@ import { type Failure, useChangeAccount, useFailure } from "./hooks";
 import { accountBody, type AccountForm, accountFormOf, accountProblems, type Problem } from "./model";
 import { type Account, MAX_PRIORITY, MAX_WEIGHT } from "./queries";
 
-/** An account's weight and priority, the two numbers by which a pool of the same variable picks it. */
 export function AccountDialog({ account, open, onOpenChange }: { account: Account | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   if (!account) return null;
   // Keyed by the opening, so each one starts from what the hub holds.

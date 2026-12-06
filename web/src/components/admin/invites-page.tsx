@@ -20,7 +20,6 @@ import { adminInvitesQuery } from "./invite-data";
 import { InviteDialog } from "./invite-dialog";
 import { InvitesTable } from "./invites-table";
 
-/** Invite links: making one (its link shown once), and the list of them, newest first, with revoke. */
 export function AdminInvites({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("admin.invites");
   const state = useHubQuery(adminInvitesQuery(browserApi), initialError);

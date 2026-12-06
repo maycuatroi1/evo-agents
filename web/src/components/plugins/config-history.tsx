@@ -17,7 +17,6 @@ import { type PluginConfigLayer } from "@/lib/plugin-queries";
 import { layerVersionsQuery } from "./queries";
 import { type LayerTarget, useLayerRollback, usePluginFailure } from "./data";
 
-/** What a version of a layer sets, in a few words: its fields, a secret by name only. */
 function useDescribe() {
   const t = useTranslations("plugins.config.history");
   return (layer: PluginConfigLayer) => {
@@ -26,11 +25,6 @@ function useDescribe() {
   };
 }
 
-/**
- * Every version of one stored layer of a plugin's config, the newest first, as the hub keeps them: who wrote it and
- * when, which fields it sets (never a secret's value), and the older version a rollback copied. Rolling back writes an
- * older version again as the next one, with the version the layer is at, so a change made meanwhile is refused.
- */
 export function ConfigHistory({ target, canWrite, testId }: { target: LayerTarget; canWrite: boolean; testId: string }) {
   const t = useTranslations("plugins.config.history");
   const describe = useDescribe();

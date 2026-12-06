@@ -22,7 +22,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaProposals", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** The proposals of a project's review runs, with the filters the URL names, read on the server. */
 export default async function ProjectProposalsPage({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

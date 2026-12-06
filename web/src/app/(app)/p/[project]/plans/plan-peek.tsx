@@ -38,7 +38,6 @@ const CuratorBuildDialog = dynamic(() => import("@/components/runs/curator-build
   ssr: false,
 });
 
-/** Run plan, Abandon and Copy id, in the menu of the panel's head. Run plan and Abandon are a writer's. */
 function Actions({ project, plan, name, summary }: { project: string; plan: Plan | null; name: string; summary: PlanSummary | null }) {
   const t = useTranslations("plans.peek");
   const tRun = useTranslations("runs.planRun");
@@ -158,7 +157,6 @@ function PeekBody({ project, planId, summary }: { project: string; planId: strin
   );
 }
 
-/** The panel's head: the plan's name and slug, the full page, the menu and Close. */
 function PeekHead({ project, planId, summary, headingRef }: { project: string; planId: string; summary: PlanSummary | null; headingRef: RefObject<HTMLHeadingElement | null> }) {
   const t = useTranslations("plans.peek");
   const detail = useQuery(planQuery(browserApi, project, planId));
@@ -193,13 +191,6 @@ function PeekHead({ project, planId, summary, headingRef }: { project: string; p
   );
 }
 
-/**
- * The peek panel of the plans list (web/DESIGN.md, Plans): a plan at a glance without leaving the list. It slides in
- * from the right, 480 px wide from the sm breakpoint, over a list that stays where it was: the name and slug, the full
- * page, a menu with Run plan, Abandon and Copy id, then who changed the plan last and when, its problems and repos, the
- * goal (cut, with Read all), the steps with where a plan run is, and its latest plan runs. Esc, Close or a click
- * outside call `onClose`; focus then goes to what `returnFocus` names, the plan's row.
- */
 export function PlanPeek({ project, planId, summary, onClose, returnFocus }: PeekProps) {
   const t = useTranslations("plans.peek");
   // The plan stays on screen while the panel slides out.

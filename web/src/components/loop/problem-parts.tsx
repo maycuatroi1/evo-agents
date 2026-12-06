@@ -18,7 +18,6 @@ import { MAX_SIGNALS, signalsHref, signalsQuery } from "@/lib/signal-queries";
 import { aggregateOf, isRevisionField, metricFilter, metricPoints, windowOf } from "./problem-model";
 import { ProblemStatusBadge } from "./problem-status";
 
-/** How a problem's metric reads: "checkout.conversion, mean over 30 days", with its tenant when it names one. */
 export function useProblemMetricText(): (metric: ProblemMetric) => string {
   const t = useTranslations("problems.metric");
   return (metric) => {
@@ -27,7 +26,6 @@ export function useProblemMetricText(): (metric: ProblemMetric) => string {
   };
 }
 
-/** A card of the problem's page: its h2 with an optional figure or link on the right, then what it holds. */
 export function Panel({ id, title, aside, children, testId }: { id: string; title: string; aside?: ReactNode; children: ReactNode; testId?: string }) {
   return (
     <section aria-labelledby={id} className="min-w-0 rounded-md border bg-card shadow-raised" data-testid={testId}>
@@ -42,7 +40,6 @@ export function Panel({ id, title, aside, children, testId }: { id: string; titl
   );
 }
 
-/** A card's rows while they load: two lines in the shape of a row's title and its second line. */
 export function PanelSkeleton() {
   return (
     <div className="flex flex-col gap-2 px-4 py-3">
@@ -52,7 +49,6 @@ export function PanelSkeleton() {
   );
 }
 
-/** Who it hurts, when, and how they cope today: the problem said before any solution. */
 export function WhatHurts({ problem }: { problem: ProjectProblem }) {
   const t = useTranslations("problems.page");
   return (
@@ -72,11 +68,6 @@ export function WhatHurts({ problem }: { problem: ProjectProblem }) {
   );
 }
 
-/**
- * The metric's figures over its window, read from its key's signals as the hub sums a goal's metric up: the figure its
- * aggregate gives with a sparkline of the values, the latest value and when it came, and how many signals the window
- * holds. Every figure is written in words; the sparkline is for the eye.
- */
 function MetricFigures({ project, metric }: { project: string; metric: ProblemMetric }) {
   const t = useTranslations("problems.metric");
   const format = useFormatter();
@@ -130,7 +121,6 @@ function MetricFigures({ project, metric }: { project: string; metric: ProblemMe
   return <MetricStrip label={t("stripLabel")} metrics={metrics} testId="problem-metric-strip" />;
 }
 
-/** How much the problem hurts: its metric's definition and figures, with a link to the key's series; a line when it names none. */
 export function MetricCard({ project, problem }: { project: string; problem: ProjectProblem }) {
   const t = useTranslations("problems.metric");
   const metricText = useProblemMetricText();
@@ -169,7 +159,6 @@ export function MetricCard({ project, problem }: { project: string; problem: Pro
   );
 }
 
-/** The problem's details beside its page: owner, rank, its revision and who wrote it, its note and why it was closed. */
 export function DetailsCard({ problem }: { problem: ProjectProblem }) {
   const t = useTranslations("problems.page");
   return (
@@ -198,7 +187,6 @@ export function DetailsCard({ problem }: { problem: ProjectProblem }) {
   );
 }
 
-/** Every revision of the problem, newest first: its number, status, who wrote it and when, what it changed and why. */
 export function RevisionsCard({ project, problem }: { project: string; problem: ProjectProblem }) {
   const t = useTranslations("problems.history");
   const fields = useTranslations("problems.fields");

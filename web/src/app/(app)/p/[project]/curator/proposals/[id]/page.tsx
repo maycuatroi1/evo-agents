@@ -19,7 +19,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaProposal", { id: decodeURIComponent(id), project: decodeURIComponent(project) }) };
 }
 
-/** One proposal of a project's Curator, read on the server with the project's repos (for links to code). */
 export default async function ProposalRoute({ params }: Props) {
   const { project: rawProject, id: rawId } = await params;
   const project = decodeURIComponent(rawProject);

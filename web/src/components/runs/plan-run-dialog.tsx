@@ -50,12 +50,6 @@ import {
 } from "./queries";
 import { ModeField, RuntimeField } from "./runtime-field";
 
-/**
- * The switch between one session for every step and a new session for each step (plan-run-sessions.tsx). Its code
- * loads when the dialog opens, with the dialog's data. The plan pages load the dialog with the page, and the kit's
- * switch imported here regrouped the chunks of every page, each 0.2 kB over its First Load JS budget
- * (web/bundle-budget.json).
- */
 const SessionsField = dynamic(() => import("./plan-run-sessions").then((module) => module.SessionsField), {
   ssr: false,
   loading: () => <Skeleton className="h-24 w-full" data-testid="plan-run-sessions-loading" />,
@@ -66,23 +60,10 @@ type Props = {
   planId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called with the plan run the hub queued, or the plan handed to a system, for the page to say so once the dialog closes. */
   onDispatched: (outcome: PlanRunOutcome) => void;
-  /** Where focus goes once the dialog has closed, for a dialog opened without a trigger (the command palette). */
   onCloseAutoFocus?: (event: Event) => void;
 };
 
-/**
- * Run plan: one run, on a node of the agent's own pool, that does every step of the plan not done yet, in depends_on
- * order, in one session or, switched on, in a new session for each step (docs/workers.md, A plan run on the machine).
- * The dialog says what the run will do (its steps, repos, checkpoints, and where the agent may push and merge) and takes
- * the agent, runtime, model, mode, account, timeout and sessions, and no worker. Where the project has an agent system
- * with an entry agent, "Where it runs" offers to hand the plan to that system instead (plan-run-where.tsx), and the
- * fields only a plan run takes are hidden. The dialog opens on the visitor's remembered choice (plan-run-choice.ts),
- * says which fields fell back to their default, and remembers the choice again after a Run the hub took. It fills the account with the one it
- * finds for the run, which the visitor may change; what a field means shows from its info icon, and below a
- * field only what is wrong with the choice. The content mounts each time the dialog opens.
- */
 export function PlanRunDialog({ project, planId, open, onOpenChange, onDispatched, onCloseAutoFocus }: Props) {
   const write = useDispatchPlanRun(project);
   const handOver = useDispatchPlanInSystem(project);
@@ -113,7 +94,6 @@ export function PlanRunDialog({ project, planId, open, onOpenChange, onDispatche
   );
 }
 
-/** The fields of a remembered choice, as the line that names those fallen back to their default calls them. */
 const FIELD_NAMES: readonly string[] = ["target", "system", "agent", "runtime", "model", "mode", "timeout_h", "session_per_step"];
 type FieldName = "target" | "system" | "agent" | "runtime" | "model" | "mode" | "timeout_h" | "session_per_step";
 
@@ -160,8 +140,6 @@ function PlanRunForm({
   const [perStep, setPerStep] = useState(false);
   const [asMe, setAsMe] = useState(false);
   const agents = useAgentChoice(project);
-  // The remembered choice fills the form once, as soon as the hub answers (an older hub's 404 keeps the defaults); the
-  // fields show only then, so nothing the visitor picks is overwritten.
   const [prefilled, setPrefilled] = useState(false);
   if (!prefilled && !choice.isPending) {
     setPrefilled(true);
@@ -196,8 +174,6 @@ function PlanRunForm({
   const loading = plan.isPending || ready.isPending;
   const loadFailed = !loading && (plan.isError || ready.isError) && scope === null;
 
-  // A model goes with its runtime: one the next runtime does not list is cleared, as is any model for any runtime,
-  // but a provider's model the next runtime runs through the gateway.
   const changeRuntime = (next: RequestedRuntime) => {
     setRuntime(next);
     const kept = modelsFor(gateway, next).some((item) => item.model === modelText.trim());

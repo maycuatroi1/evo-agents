@@ -40,7 +40,6 @@ function CardHead({ icon: Icon, title, description }: { icon: typeof Info; title
 const BACKEND_STATES = ["placing", "starting", "running", "backoff"] as const; // evo_agents.plugins.host.STATES
 type BackendState = (typeof BACKEND_STATES)[number];
 
-/** The backend of an isolated plugin as the plugin host last reported it (docs/plugins.md, Plugin host). */
 function BackendCard({ name }: { name: string }) {
   const t = useTranslations("plugins.backend");
   const state = useHubQuery(backendQuery(browserApi, name));
@@ -81,7 +80,6 @@ function BackendCard({ name }: { name: string }) {
   );
 }
 
-/** The hub's own layer of the config, below every project's: its form and its versions. */
 function InstanceConfig({ plugin }: { plugin: PluginDetail }) {
   const t = useTranslations("plugins.detail");
   const fields = useMemo(() => fieldsOf(plugin.manifest.config as never), [plugin.manifest.config]);
@@ -162,11 +160,6 @@ function DetailBody({ plugin }: { plugin: PluginDetail }) {
   );
 }
 
-/**
- * /admin/plugins/{name}, for hub admins (web/DESIGN.md, Plugins): the plugin's state, tier and id with Install,
- * Upgrade and Remove; what it asks for and adds; every version, newest first, with whether it runs on this hub and who
- * signed it; the hub's own layer of its config and its versions; and, for an isolated plugin, its backend.
- */
 export function AdminPluginPage({ name, initialError }: { name: string; initialError: ApiErrorInfo | null }) {
   const state = useHubQuery(pluginQuery(browserApi, name), initialError);
   return (

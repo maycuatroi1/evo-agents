@@ -13,11 +13,6 @@ import { browserApi } from "@/lib/api/browser";
 import { setDefaultSystem } from "@/lib/system-ops-queries";
 import { systemKeys } from "@/lib/systems-queries";
 
-/**
- * The default system of a project (docs/hub.md, Agent systems): the one whose Orchestrator handles the project's
- * operations events. The Default tag is information, not a state, so it is a plain outline badge; only a project
- * with no default system gets a banner, since then nothing handles them.
- */
 export function DefaultTag() {
   const t = useTranslations("systems.default");
   return (
@@ -28,7 +23,6 @@ export function DefaultTag() {
   );
 }
 
-/** Make a system the project's default, for an admin; every read of the project's systems again after. */
 export function useSetDefault(project: string) {
   const t = useTranslations("systems.default");
   const failure = useWriteFailure();
@@ -43,7 +37,6 @@ export function useSetDefault(project: string) {
   });
 }
 
-/** Set as default on a system's row; the row's name stays its label for a screen reader. */
 export function SetDefaultButton({ name, busy, onClick }: { name: string; busy: boolean; onClick: () => void }) {
   const t = useTranslations("systems.default");
   return (
@@ -63,7 +56,6 @@ export function SetDefaultButton({ name, busy, onClick }: { name: string; busy: 
   );
 }
 
-/** A project with systems and no default: nothing handles its operations events until an admin picks one. */
 export function NoDefaultBanner({ admin }: { admin: boolean }) {
   const t = useTranslations("systems.default");
   return (

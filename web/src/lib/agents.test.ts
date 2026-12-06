@@ -155,7 +155,6 @@ describe("what an agent refuses of a dispatch", () => {
     expect(needsProfileDaemon(agent({ permissions: { worker: { mode: "allowlist", allow: ["mini"] } } }))).toBe(false);
     expect(agentWorkers([old, upgraded], tools).map((worker) => worker.name)).toEqual(["desk"]);
     expect(agentProblems(tools, { runtime: "any", workers: [old] })).toEqual([{ kind: "daemon" }]);
-    // Named by the worker axis, but on an old daemon: the daemon is what to fix.
     const named = agent({ permissions: { tool: { mode: "allowlist", allow: ["read"] }, worker: { mode: "allowlist", allow: ["mini"] } } });
     expect(agentProblems(named, { runtime: "any", workers: [old, upgraded] })).toEqual([{ kind: "daemon" }]);
   });
@@ -164,7 +163,6 @@ describe("what an agent refuses of a dispatch", () => {
     const none = agent({ permissions: { runtime: { mode: "allowlist", allow: [] } } });
     expect(agentProblems(none, { runtime: "any" })).toEqual([{ kind: "runtime", runtime: "any", allow: [] }]);
     expect(agentProblems(agent({ deleted_at: "2026-10-14T04:00:00Z" }), { runtime: "any" })).toEqual([{ kind: "deleted" }]);
-    // Workers not read yet, or none at all, are the outlook's to explain.
     expect(agentProblems(agent({ permissions: { worker: { mode: "allowlist", allow: [] } } }), { runtime: "any", workers: [] })).toEqual([]);
   });
 

@@ -24,14 +24,8 @@ import {
   open,
 } from "./support/kg";
 
-test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+test.use({ uiLocale: "vi" });
 
-/**
- * The knowledge graph pages against a graph the stack built from the synthetic fixture: build status with the
- * build's content hash on the builds page, node search in the explorer, the neighbour table beside the canvas of a
- * node's page (and its match with kg_context on the same store), the cut at 150 nodes, label filtering for an
- * internal reader, and the small-screen layout. The explorer's own walk is in kg-explorer.spec.ts.
- */
 test.describe("knowledge graph", () => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "seeds a graph through the local stack");
 
@@ -50,15 +44,12 @@ test.describe("knowledge graph", () => {
     await expect(graph.getByTestId("build-artifact")).toHaveAttribute("data-state", "own");
     await expect(page.getByTestId("summary-nodes")).toHaveAttribute("data-value", String(kg.build.nodes));
     await expect(page.getByTestId("summary-succeeded")).toHaveAttribute("data-value", "1");
-    // A calm graph: no banner, nothing running or waiting.
     await expect(page.getByTestId("kg-activity")).toHaveCount(0);
     const history = page.getByTestId("kg-build-history");
-    await expect(history.getByRole("row")).toHaveCount(2); // header and the build
+    await expect(history.getByRole("row")).toHaveCount(2);
     await expect(history.getByTestId("build-status")).toHaveAttribute("data-status", "succeeded");
-    // Read-only: nothing on the page queues a build.
     await expect(page.getByTestId("kg-read-only")).toBeVisible();
     await expect(page.getByRole("button", { name: /xếp build|chạy build|build lại/i })).toHaveCount(0);
-    // The sidebar links here.
     const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
     await expect(nav.getByRole("link", { name: "Đồ thị tri thức" })).toHaveAttribute("aria-current", "page");
   });
@@ -75,7 +66,6 @@ test.describe("knowledge graph", () => {
 
     const card = page.getByTestId("kg-commits");
     await expect(card.getByRole("heading", { level: 2, name: "Commit đã đọc" })).toBeVisible();
-    // deals is customer: its source and the commit it read stay hidden.
     const rows = card.getByTestId("source-commit");
     await expect(rows).toHaveCount(1);
     await expect(rows).toHaveAttribute("data-source", "docs");
@@ -105,7 +95,7 @@ test.describe("knowledge graph", () => {
     await expect(rows.nth(1)).toHaveAttribute("data-source", "docs");
     const deals = rows.nth(0);
     await expect(deals.getByTestId("source-commit-sha")).toHaveText(DEALS_SHA.slice(0, 7));
-    await expect(deals.getByRole("link")).toHaveCount(0); // its run named no link
+    await expect(deals.getByRole("link")).toHaveCount(0);
     await expect(deals).toContainText("của HEAD");
     await expect(deals).toContainText("không có nhánh remote để so");
     await expect(deals.getByTestId("source-behind")).toHaveCount(0);
@@ -143,14 +133,13 @@ test.describe("knowledge graph", () => {
     const member = newAccount("kg-member");
     await grantOn(kg.project, member.login, "writer", "customer");
     await signInAs(member);
-    // sigma runs under the nonce CSP as it is: no eval, no inline script, nothing the browser refuses.
     const refused: string[] = [];
     page.on("console", (message) => {
       if (/content security policy/i.test(message.text())) refused.push(message.text());
     });
     const csp = (await page.request.get(nodePath(kg.project, SHARED_NODE))).headers()["content-security-policy"];
     expect(csp).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
-    expect(cspSources(csp)).not.toContain("'unsafe-eval'"); // 'wasm-unsafe-eval' is a source of its own
+    expect(cspSources(csp)).not.toContain("'unsafe-eval'");
 
     for (const hops of [1, 2] as const) {
       await open(page, nodePath(kg.project, SHARED_NODE, hops));
@@ -168,16 +157,13 @@ test.describe("knowledge graph", () => {
       expect(rows.map(key).sort(), `hops=${hops}`).toEqual(expected.map(key).sort());
       expect(rows.length).toBeGreaterThan(0);
       if (hops === 1) {
-        // one step out, the view is exactly kg_context's subgraph
         expect(new Set(rows.map((row) => row.node))).toEqual(
           new Set(context.nodes.map((node) => node.id).filter((id) => id !== SHARED_NODE)),
         );
       }
     }
-    // The customer contract is one of KB-01's neighbours for a member whose grant reaches customer.
     expect((await neighbourRows(page)).some((row) => row.node.startsWith(CONTRACT))).toBe(true);
 
-    // Choosing a neighbour in the table selects it in the canvas, and the table follows.
     await graphReady(page);
     const target = (await neighbourRows(page))[0].node;
     await page.getByTestId("neighbour-row").first().getByTestId("neighbour-select").click();
@@ -186,7 +172,6 @@ test.describe("knowledge graph", () => {
     expect((await neighbourRows(page)).some((row) => row.node === SHARED_NODE)).toBe(true);
     await expect(page.getByTestId("kg-selection-announcement")).not.toBeEmpty();
 
-    // The keyboard walks the canvas: Home returns to the node shown, arrows move the selection, the table follows.
     const canvas = page.getByTestId("kg-canvas");
     await canvas.focus();
     await page.keyboard.press("Home");
@@ -214,7 +199,6 @@ test.describe("knowledge graph", () => {
     await signInAs(reader);
     await open(page, nodePath(kg.project, HUB_NODE));
     await graphReady(page);
-    // The group of its 160 notes shows the 5 most linked and a way to the rest.
     const group = page.getByTestId("neighbour-group").first();
     await expect(group).toHaveAttribute("data-hidden", String(NOTES - 5));
     expect(await neighbourRows(page)).toHaveLength(5);
@@ -224,7 +208,6 @@ test.describe("knowledge graph", () => {
     await expect(cut).toBeVisible();
     await expect(cut).toContainText("150");
     await expect(cut).toContainText(`${NOTES} hàng xóm trực tiếp`);
-    // the full list is under the relations, by edge type
     await expect(page.getByTestId("relation-row")).toHaveCount(NOTES);
     await cut.getByRole("link").click();
     await expect(page.locator("#kg-relations")).toBeInViewport();
@@ -242,13 +225,11 @@ test.describe("knowledge graph", () => {
     const found = await (await page.request.get(`/v1/kg/${kg.project}/nodes?q=acme`)).json();
     expect(found.results.filter((node: { id: string }) => node.id.startsWith("deals:"))).toEqual([]);
 
-    // By URL: the page and the API say not found, exactly as for a node that does not exist.
     await open(page, nodePath(kg.project, CONTRACT));
     await expect(page.getByTestId("state-not-found")).toContainText("Không tìm thấy node");
     expect((await page.request.get(`/v1/kg/${kg.project}/node?id=${encodeURIComponent(CONTRACT)}`)).status()).toBe(404);
     expect((await page.request.get(`/v1/kg/${kg.project}/neighbourhood?id=${encodeURIComponent(CONTRACT)}`)).status()).toBe(404);
 
-    // KB-01's neighbourhood leaves the contract out.
     await open(page, nodePath(kg.project, SHARED_NODE));
     await expect(page.getByTestId("kg-neighbours")).toBeVisible();
     const rows = await neighbourRows(page);
@@ -259,9 +240,9 @@ test.describe("knowledge graph", () => {
 
   test("failed and queued builds show their state, times, error and the queue", async ({ page, admin, signInAs }) => {
     const { project, writer } = await kgProject(admin, "kg-status");
-    const failed = await queueBuild(project, writer, true); // no knowledge config pushed: the worker fails it
+    const failed = await queueBuild(project, writer, true);
     expect(failed.status).toBe("failed");
-    const queued = await queueBuild(project, writer, false); // nothing takes jobs in the stack: it waits
+    const queued = await queueBuild(project, writer, false);
     expect(queued.status).toBe("queued");
     const reader = newAccount("kg-reader");
     await admin.grant(project, reader.login, "reader", "internal");
@@ -278,7 +259,6 @@ test.describe("knowledge graph", () => {
     await expect(failedRow.getByTestId("build-status")).toHaveText("Thất bại");
     await expect(failedRow).toContainText("has no knowledge config on the hub yet");
     await expect(page.getByTestId("kg-graph-in-use")).toContainText("Chưa có");
-    // No graph yet: the explorer says so instead of failing, and its rail names the build that is waiting.
     await open(page, kgPath(project));
     await expect(page.getByTestId("kg-explorer")).toContainText("Dự án chưa có đồ thị");
     await expect(page.getByTestId("kg-building")).toBeVisible();
@@ -288,7 +268,7 @@ test.describe("knowledge graph", () => {
     const { project, writer, build: first } = await seededKg(admin);
     const same = await queueBuild(project, writer, true);
     expect(same.content_hash).toBe(first.content_hash);
-    expect(same.artifact_sha256).toBe(first.artifact_sha256); // nothing uploaded
+    expect(same.artifact_sha256).toBe(first.artifact_sha256);
     expect(same.artifact_reused_from).toBe(first.id);
     const changed = await changeKg(project, writer, "note-extra");
     expect(changed.content_hash).not.toBe(first.content_hash);
@@ -309,7 +289,6 @@ test.describe("knowledge graph", () => {
       await expect(row.getByTestId("build-artifact")).toHaveAttribute("data-state", "pruned");
       await expect(row.getByTestId("build-status")).toHaveText("Thành công");
     }
-    // The pages read the build that kept its artifact.
     await open(page, `${kgPath(project)}?q=note-extra`);
     await expect(page.getByTestId("kg-result").first()).toHaveAttribute("data-node-id", "docs:doc:note-extra");
   });

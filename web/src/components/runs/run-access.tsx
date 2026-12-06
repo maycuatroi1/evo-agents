@@ -21,20 +21,11 @@ import { useRunFailure } from "./hooks";
 import { isActiveState, type Run, runKey, runKeys } from "./queries";
 import { Card, Fact, When } from "./run-facts";
 
-/**
- * A run that runs as its owner (docs/credentials.md, "A run that runs as its owner"): its agent calls the hub's API
- * with the owner's access, secrets, tokens and workers aside, through a token of the run's own that ends with the run.
- * The side column's card says so to everyone who reads the run, with who let it (the owner, the one member who may)
- * and since when; the owner alone gets Revoke while the run is active. Nothing for a run that does not run as its owner.
- */
-
-/** PUT .../runs/{id}/access with the session's CSRF header: `as_me` false ends the run's token at once. */
 export async function changeRunAccess(api: ApiClient, project: string, id: number, asMe: boolean): Promise<Run> {
   const headers = await csrfHeaders(api);
   return call(api.PUT("/v1/projects/{project}/runs/{run_id}/access", { params: { path: { project, run_id: id } }, body: { as_me: asMe }, headers }));
 }
 
-/** The owner's stop of a run's access; success and failure alike read the run, the project's runs and the plan again. */
 export function useRevokeRunAccess(run: Pick<Run, "project" | "id" | "plan_id">) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -52,7 +43,6 @@ export function useRevokeRunAccess(run: Pick<Run, "project" | "id" | "plan_id">)
   });
 }
 
-/** "Runs as octo" while the run is active, "Ran as octo" once it ended: the card's state, and the run head's tag. */
 export function AsOwnerBadge({ run, className }: { run: Pick<Run, "as_owner" | "dispatched_by" | "state">; className?: string }) {
   const t = useTranslations("runs.detail.access");
   if (!run.as_owner) return null;
@@ -65,7 +55,6 @@ export function AsOwnerBadge({ run, className }: { run: Pick<Run, "as_owner" | "
   );
 }
 
-/** The card of the side column: what the run's agent may do as its owner, who let it and since when, and Revoke. */
 export function RunAccess({ run, owner }: { run: Run; owner: boolean }) {
   const t = useTranslations("runs.detail.access");
   const failure = useRunFailure();

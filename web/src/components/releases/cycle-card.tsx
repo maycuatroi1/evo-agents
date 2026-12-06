@@ -17,12 +17,10 @@ import { githubCommitUrl, githubTagUrl, shortCommit } from "./model";
 import { Panel, PanelLine, PathList, Relative } from "./parts";
 import type { ReleaseCycle, ReleaseSchedule, ReleaseStatus } from "./queries";
 
-/** The decision a stopped cycle asks its owner, in the Inbox's sheet. */
 function decisionHref(id: number): Route {
   return `/inbox?decision=${id}` as Route;
 }
 
-/** A stopped cycle: why, in `attention` since its owner must answer, with the decision and the triage thread a click away. */
 export function StoppedBanner({ cycle }: { cycle: ReleaseCycle }) {
   const t = useTranslations("releases.problems.stopped");
   const tCause = useTranslations("releases.cause");
@@ -61,7 +59,6 @@ export function StoppedBanner({ cycle }: { cycle: ReleaseCycle }) {
   );
 }
 
-/** The App's installation grants no Actions: the hub reads no CI and fixes no red tag until a member accepts it. */
 export function ActionsBanner({ schedule }: { schedule: ReleaseSchedule }) {
   const t = useTranslations("releases.problems.actions");
   return (
@@ -71,7 +68,6 @@ export function ActionsBanner({ schedule }: { schedule: ReleaseSchedule }) {
   );
 }
 
-/** What the cycle's runs cost so far: a cycle has no cap. */
 function CycleCost({ cycle }: { cycle: ReleaseCycle }) {
   const money = useMoney();
   return (
@@ -81,7 +77,6 @@ function CycleCost({ cycle }: { cycle: ReleaseCycle }) {
   );
 }
 
-/** The cycle open now, or stopped: where it started, what changed, its cost, its tags and its runs. */
 export function CycleCard({ project, cycle, schedule }: { project: string; cycle: ReleaseCycle; schedule: ReleaseSchedule }) {
   const t = useTranslations("releases.cycle");
   const day = useDay();
@@ -149,7 +144,6 @@ export function CycleCard({ project, cycle, schedule }: { project: string; cycle
   );
 }
 
-/** No cycle open: one quiet line, and when the next check looks. */
 export function NoCycle({ status }: { status: ReleaseStatus }) {
   const t = useTranslations("releases.cycle.none");
   return (

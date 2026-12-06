@@ -19,12 +19,10 @@ import type { Designer } from "./use-designer";
 const NODE_TYPES = { system: SystemNode };
 const EDGE_TYPES = { system: SystemEdge };
 
-/** The join a drag from `source` to `target` makes: the one in the drag's direction first, else the reverse. */
 export function joinOf(options: readonly Join[], source: string): Join | null {
   return options.find((join) => join.from === source) ?? options[0] ?? null;
 }
 
-/** The node under a point of the screen, for a line dropped on a box rather than on its handle. */
 function nodeAt(x: number, y: number): string | null {
   for (const element of document.elementsFromPoint(x, y)) {
     const box = element.closest(".react-flow__node");
@@ -38,20 +36,11 @@ type Props = {
   designer: Designer;
   placed: PlacedProblems;
   canChange: boolean;
-  /** A join made by a drag, to add to the draft. */
   onJoin: (join: Join) => void;
   onUpgrade: (id: string, version: number) => void;
-  /** A proposal of @builder to draw instead of the draft: read-only, what it adds or drops faded and dashed. */
   preview?: SpecDiff | null;
 };
 
-/**
- * The canvas of the designer, drawn by React Flow from the draft: a drag moves a box (one undo step when it ends), a
- * drag from a box's handle to another box joins them with the one edge their kinds take, a click selects a box or an
- * edge's label, a click on the empty canvas clears the selection. The pointer on a node or a line fades what it does
- * not touch, and the lines it touches, or the selection's, say their words. With a `preview`, it draws the proposal
- * instead and takes no change.
- */
 export function DesignerCanvas({ designer, placed: drafted, canChange: mayChange, onJoin, onUpgrade, preview = null }: Props) {
   const t = useTranslations("systems.designer");
   const flow = useReactFlow<SystemFlowNode, SystemFlowEdge>();
@@ -68,8 +57,6 @@ export function DesignerCanvas({ designer, placed: drafted, canChange: mayChange
   const shownEdges = useMemo(() => preview?.edges ?? spec.edges.map((edge) => ({ edge, ghost: null })), [preview, spec.edges]);
   const lines = useMemo<Line[]>(() => shownEdges.map(({ edge }, index) => ({ id: `e${index}`, source: edge.from, target: edge.to })), [shownEdges]);
   const bends = useMemo(() => bendsOf(lines), [lines]);
-  // The pointer fades what it does not touch, except while a line is dragged or a node moved; the selection only
-  // brings its lines' words out.
   const hovered = useMemo(() => (from === null && moving.size === 0 ? focusOf(lines, pointer) : null), [from, moving.size, lines, pointer]);
   const focus = useMemo(() => {
     if (hovered) return hovered;
@@ -134,8 +121,6 @@ export function DesignerCanvas({ designer, placed: drafted, canChange: mayChange
           target: edge.to,
           selected,
           focusable: false,
-          // The Curator's lines stay undrawn (its mark on a node says it optimizes it) unless asked, in focus, selected,
-          // wrong or part of a proposal.
           hidden: edge.kind === "optimizes" && !showOptimizes && !focus?.lines.has(id) && !selected && !problems.length && ghost === null,
           data: {
             kind: edge.kind,

@@ -5,10 +5,6 @@ import { type ReactNode, useId } from "react";
 
 import { cn } from "@/lib/utils";
 
-/**
- * A card of the notification settings page, as Home's cards are drawn (web/DESIGN.md, Home): a 48 px head with the
- * h2 and what sits on its right, then the card's body. `className` places it in the page's grid.
- */
 export function SettingsCard({
   title,
   action,
@@ -31,13 +27,11 @@ export function SettingsCard({
         </h2>
         {action ? <div className="ml-auto flex items-center gap-2">{action}</div> : null}
       </div>
-      {/* Its own box, so the first row of the body draws no rule against the head's. */}
       <div className="min-w-0">{children}</div>
     </section>
   );
 }
 
-/** The state of push in this browser as one block: an icon in its tone, a title, a line or two, then what to do. */
 export function StateBlock({
   icon: Icon,
   tone = "neutral",

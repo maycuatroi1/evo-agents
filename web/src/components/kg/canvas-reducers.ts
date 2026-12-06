@@ -6,11 +6,6 @@ import type { Theme } from "@/lib/kg/canvas-theme";
 
 import type { Drawn } from "./canvas-drawers";
 
-/**
- * What a graph canvas (./sigma-canvas.tsx) draws of each node and edge for what the reader points at and selects: the
- * node under the pointer (else the one a list points at, else the one selected) lights with its neighbours and their
- * relations, which are named; the rest dims and its edges hide. Only the labels canvas-labels.ts chose show.
- */
 export type ViewState = {
   hovered: string | null;
   hoveredEdge: string | null;

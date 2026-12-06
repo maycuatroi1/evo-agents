@@ -14,7 +14,6 @@ import { useAddableAgents } from "./use-addable-agents";
 const FIELD = "flex flex-col gap-1.5";
 const ROW = "flex flex-wrap items-start gap-2";
 
-/** Add agent: a select of the agents of the projects the visitor writes to that are not in the chat, by project. */
 export function AddAgentForm({ chat, pending, onAdd }: { chat: Chat; pending: boolean; onAdd: (handle: string) => void }) {
   const t = useTranslations("chats.members");
   const ids = useId();
@@ -75,7 +74,6 @@ export function AddAgentForm({ chat, pending, onAdd }: { chat: Chat; pending: bo
   );
 }
 
-/** Add person: the people the visitor may add, searched, each added at once (`PeoplePicker`); who is in it left out. */
 export function AddPersonForm({ chat, pending, onAdd }: { chat: Chat; pending: boolean; onAdd: (login: string) => void }) {
   const t = useTranslations("chats.members");
   const ids = useId();

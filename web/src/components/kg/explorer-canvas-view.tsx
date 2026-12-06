@@ -11,22 +11,12 @@ import type { ExplorerLayout } from "./explorer-layout";
 import SigmaCanvas from "./sigma-canvas";
 import { useCanvasTheme } from "./use-canvas-theme";
 
-/**
- * The explorer's canvas: the scope's elements (lib/kg/explorer.ts) drawn by the canvas every view of the graph shares
- * (./sigma-canvas.tsx). One canvas per scope (the explorer keys this component by scope); inside a scope the graph
- * changes in place, so nodes the reader expands appear beside the node they came from and the rest keep their places.
- *
- * A click selects, a double click or Enter activates (opens a cluster, expands a node); a click on a "+N" node shows
- * the group's other neighbours. Backspace goes up a scope, Delete hides a node where hiding applies.
- */
 export type ExplorerCanvasProps = {
   scope: Scope;
   elements: readonly ExplorerElement[];
   selected: string | null;
-  /** A node the rail points at (hovered in a list); lit like the one under the pointer. */
   highlight: string | null;
   layout: ExplorerLayout;
-  /** The node the tree and radial layouts start from. */
   root: string | null;
   label: string;
   describedBy: string;

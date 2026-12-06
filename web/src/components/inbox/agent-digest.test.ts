@@ -13,7 +13,6 @@ function ev(kind: string, body: Record<string, unknown>): TraceEvent {
   return { seq, at: at(seq), kind: kind as RunEvent["kind"], body };
 }
 
-/** A run that reads, tests, plans, says what it found and asks decision 7, with its moves between states. */
 function run(): TraceEvent[] {
   seq = 0;
   return [
@@ -40,7 +39,6 @@ describe("agentDigest", () => {
     expect(read).toMatchObject({ type: "tool", kind: "read", name: "Read", arg: "plans/active/rollout.yaml", failed: false });
     expect(bash).toMatchObject({ type: "tool", kind: "execute", name: "Bash", arg: "pnpm test", failed: true });
     expect(plan).toMatchObject({ type: "plan", done: 1, total: 2 });
-    // Paragraphs on one line; an identifier's underscores kept.
     expect(last).toMatchObject({ type: "agent", text: "Tests fail on __init__.py; see the log." });
   });
 

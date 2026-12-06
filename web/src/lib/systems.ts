@@ -1,13 +1,5 @@
 import type { components } from "@/lib/api/schema";
 
-/**
- * Agent systems of a project (docs/hub.md, Agent systems; `evo_agents.hub.system.spec` of the API): nodes on a canvas
- * and typed edges between them, kept as spec `evo-agent-system/1` in revisions. A node is the `entry` (whoever writes
- * to the system), an `agent` (a profile of the project, pinned at a version), a `kg` (a named graph of the project), the
- * `curator` or the `orchestrator` (a profile, pinned like an agent). An edge's kind fixes the kinds of its two ends
- * (EDGE_ENDS). The hub checks a spec again on every write and has the last word: what this module checks in the browser
- * only lets the designer say at once which edges fit and keep a draft it can undo.
- */
 type Schemas = components["schemas"];
 export type SystemOut = Schemas["SystemOut"];
 export type SystemSummary = Schemas["SystemSummary"];
@@ -22,11 +14,8 @@ export type TraceSpan = Schemas["SpanOut"];
 export const SCHEMA = "evo-agent-system/1";
 export const NODE_KINDS = ["entry", "agent", "kg", "curator", "orchestrator"] as const;
 export type NodeKind = (typeof NODE_KINDS)[number];
-/** The nodes that name a profile of the project and pin one of its versions. */
 export const PINNED_KINDS: readonly NodeKind[] = ["agent", "orchestrator"];
-/** A system has one entry, and at most one curator and one orchestrator. */
 export const SINGLE_KINDS: readonly NodeKind[] = ["entry", "curator", "orchestrator"];
-/** kind: the kinds it may start from, the kinds it may end at (`system_spec.EDGE_ENDS`). */
 export const EDGE_ENDS = {
   interacts: [["entry", "agent"], ["agent"]],
   uses_kg: [["agent"], ["kg"]],
@@ -51,22 +40,15 @@ export type SpecNode = {
   kind: NodeKind;
   label?: string;
   position: Position;
-  /** The handle of the profile, for an agent or the orchestrator. */
   profile?: string;
-  /** The version of the profile it pins; null or missing: the hub pins the latest on the next save. */
   version?: number | null;
-  /** The named graph of a kg node, `default` for every source. */
   graph?: string;
 };
 export type SpecEdge = { from: string; to: string; kind: EdgeKind; description: string };
-/** `limits.trace_runs` that sets no limit on the runs of a trace (`system_spec.UNLIMITED_RUNS`). */
 export const UNLIMITED_RUNS = 0;
 
-/** A limit in USD (`trace_usd`, `daily_usd`, `ops_daily_usd`) that sets none (`system_spec.UNLIMITED_USD`). */
 export const UNLIMITED_USD = 0;
-/** `limits` of a spec: the hub fills in the defaults of the keys it does not name (`system_spec.LIMITS`). */
 export type Limits = Partial<Record<"trace_usd" | "trace_runs" | "daily_usd" | "idle_minutes_hub" | "idle_minutes_worker" | "ops_daily_usd", number>>;
-/** `ops` of a spec: how the Orchestrator of the project's default system handles its operations events. */
 export type Ops = { enabled?: boolean; debounce_minutes?: number; max_items?: number };
 export type Spec = {
   schema: string;
@@ -80,7 +62,6 @@ export type Spec = {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The spec of a system as the API answers it (`SystemOut.spec`, a mapping), read defensively. */
 export function specOf(raw: unknown): Spec {
   const spec = isRecord(raw) ? raw : {};
   const nodes = Array.isArray(spec.nodes) ? spec.nodes.filter(isRecord) : [];
@@ -113,7 +94,6 @@ export function specOf(raw: unknown): Spec {
   };
 }
 
-/** A spec as the API takes it: only the keys of evo-agent-system/1, positions rounded to whole pixels. */
 export function specBody(spec: Spec): Record<string, unknown> {
   return {
     schema: SCHEMA,
@@ -133,15 +113,10 @@ export function specBody(spec: Spec): Record<string, unknown> {
   };
 }
 
-/** The spec of a new system: its entry alone, waiting for the agent it talks to. */
 export function newSpec(name: string): Spec {
   return { schema: SCHEMA, name: name.trim(), purpose: "", nodes: [{ id: "entry", kind: "entry", position: { x: 0, y: 0 } }], edges: [] };
 }
 
-/**
- * The number of the next system New system creates, named "System {n}" at `system-{n}`: the lowest from 1 whose slug
- * no system of `taken` holds, so a new one never needs a name or an address before it exists.
- */
 export function nextSystemNumber(taken: Iterable<string>): number {
   const held = new Set(taken);
   let n = 1;
@@ -149,14 +124,12 @@ export function nextSystemNumber(taken: Iterable<string>): number {
   return n;
 }
 
-/** Why `slug` cannot name a system, or null. */
 export function slugProblem(slug: string): "pattern" | "reserved" | null {
   if (!SLUG.test(slug)) return "pattern";
   if (RESERVED_SLUGS.includes(slug)) return "reserved";
   return null;
 }
 
-/** A slug made of a name: lowercase words joined by hyphens, cut to the 63 characters a slug takes. */
 export function slugOf(name: string): string {
   return name
     .normalize("NFKD")
@@ -169,20 +142,13 @@ export function slugOf(name: string): string {
     .replace(/-+$/, "");
 }
 
-/** Whether an edge of `kind` may go from a node of kind `from` to one of kind `to`. */
 export function fits(kind: EdgeKind, from: NodeKind, to: NodeKind): boolean {
   const [starts, ends] = EDGE_ENDS[kind];
   return (starts as readonly NodeKind[]).includes(from) && (ends as readonly NodeKind[]).includes(to);
 }
 
-/** A way to join two nodes: the edge's kind and its direction, which may be the reverse of the drag. */
 export type Join = { kind: EdgeKind; from: string; to: string };
 
-/**
- * The edges that may join node `a` to node `b` of `spec`, in either direction (a drag from a kg to an agent means
- * uses_kg from the agent), leaving out a node joined to itself, an edge drawn already, and a second interacts edge
- * from the entry, which talks to one agent.
- */
 export function joins(spec: Spec, a: string, b: string): Join[] {
   if (a === b) return [];
   const kindOf = new Map(spec.nodes.map((node) => [node.id, node.kind]));
@@ -204,7 +170,6 @@ export function joins(spec: Spec, a: string, b: string): Join[] {
   return found;
 }
 
-/** A node id not taken in `spec`: the kind with the first free number, `agent-2` after `agent-1`. */
 export function freeId(spec: Spec, base: string): string {
   const stem = base.replace(/[^A-Za-z0-9_.-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "").slice(0, 50) || "node";
   const taken = new Set(spec.nodes.map((node) => node.id));
@@ -212,13 +177,11 @@ export function freeId(spec: Spec, base: string): string {
   for (let n = 2; ; n += 1) if (!taken.has(`${stem}-${n}`)) return `${stem}-${n}`;
 }
 
-/** Whether `spec` may take one more node of `kind`: a single kind already there may not. */
 export function canAdd(spec: Spec, kind: NodeKind): boolean {
   if (spec.nodes.length >= MAX_NODES) return false;
   return !SINGLE_KINDS.includes(kind) || !spec.nodes.some((node) => node.kind === kind);
 }
 
-/** Where a new node goes: right of the right-most node, at the height of the first, so it never lands on another. */
 export function placeFor(spec: Spec): Position {
   if (!spec.nodes.length) return { x: 0, y: 0 };
   const right = Math.max(...spec.nodes.map((node) => node.position.x));
@@ -226,33 +189,27 @@ export function placeFor(spec: Spec): Position {
   return { x: right + 260, y: top };
 }
 
-/** `spec` with node `id` and every edge that touches it taken away. */
 export function withoutNode(spec: Spec, id: string): Spec {
   return { ...spec, nodes: spec.nodes.filter((node) => node.id !== id), edges: spec.edges.filter((edge) => edge.from !== id && edge.to !== id) };
 }
 
-/** `spec` with node `id` changed by `patch`. */
 export function withNode(spec: Spec, id: string, patch: Partial<SpecNode>): Spec {
   return { ...spec, nodes: spec.nodes.map((node) => (node.id === id ? { ...node, ...patch } : node)) };
 }
 
-/** `spec` with edge `index` changed by `patch`, or taken away when `patch` is null. */
 export function withEdge(spec: Spec, index: number, patch: Partial<SpecEdge> | null): Spec {
   if (patch === null) return { ...spec, edges: spec.edges.filter((_, at) => at !== index) };
   return { ...spec, edges: spec.edges.map((edge, at) => (at === index ? { ...edge, ...patch } : edge)) };
 }
 
-/** The kg nodes agent node `id` uses (its uses_kg edges), by node id. */
 export function usedGraphs(spec: Spec, id: string): string[] {
   return spec.edges.filter((edge) => edge.from === id && edge.kind === "uses_kg").map((edge) => edge.to);
 }
 
-/** Whether two specs say the same, positions to the whole pixel. */
 export function sameSpec(a: Spec, b: Spec): boolean {
   return JSON.stringify(specBody(a)) === JSON.stringify(specBody(b));
 }
 
-/** The problems of a spec by where they show: on a node (by id), on an edge (by index), or on the system whole. */
 export type PlacedProblems = { nodes: Map<string, SystemProblem[]>; edges: Map<number, SystemProblem[]>; system: SystemProblem[] };
 
 export function placeProblems(problems: readonly SystemProblem[]): PlacedProblems {
@@ -265,23 +222,17 @@ export function placeProblems(problems: readonly SystemProblem[]): PlacedProblem
   return placed;
 }
 
-/** The worst level of some problems: error, warning, or null for none. */
 export function worst(problems: readonly SystemProblem[] | undefined): "error" | "warning" | null {
   if (!problems?.length) return null;
   return problems.some((problem) => problem.level === "error") ? "error" : "warning";
 }
 
-/** The newest version of each profile, by handle, against which a pinned node is outdated. */
 export function outdated(node: SpecNode, latest: ReadonlyMap<string, number>): number | null {
   if (!PINNED_KINDS.includes(node.kind) || !node.profile || !node.version) return null;
   const newest = latest.get(node.profile);
   return newest !== undefined && newest > node.version ? newest : null;
 }
 
-/**
- * The draft of the designer with what it can undo: the drafts before it (`past`, the latest last) and those undone
- * (`future`). A step that changes nothing is not kept; at most HISTORY steps are.
- */
 export const HISTORY = 100;
 export type History = { past: Spec[]; present: Spec; future: Spec[] };
 
@@ -292,16 +243,11 @@ export function push(history: History, next: Spec): History {
   return { past: [...history.past, history.present].slice(-HISTORY), present: next, future: [] };
 }
 
-/**
- * The history with `name` in every draft: a rename saved from the page's title while the draft had changes, so the
- * draft moves onto the new revision and an undo never brings the old name back.
- */
 export function renamed(history: History, name: string): History {
   const named = (spec: Spec): Spec => ({ ...spec, name });
   return { past: history.past.map(named), present: named(history.present), future: history.future.map(named) };
 }
 
-/** Whether `next` is `before` with another name only. */
 export function onlyRenamed(before: Spec, next: Spec): boolean {
   return sameSpec({ ...next, name: before.name }, before);
 }

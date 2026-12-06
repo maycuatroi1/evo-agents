@@ -166,7 +166,6 @@ function Trends({ nights, charsPerToken }: { nights: RuntimeNight[]; charsPerTok
   );
 }
 
-/** The figures of the counted nights of the range, read in parallel; a past night's never change once counted. */
 function RuntimeBody({ project, nights }: { project: string; nights: string[] }) {
   const t = useTranslations("curator.runtime");
   const format = useInsightFormat();
@@ -200,12 +199,6 @@ function RuntimeBody({ project, nights }: { project: string; nights: string[] })
   );
 }
 
-/**
- * The runtime and the harness over time (`/p/{project}/curator/runtime`): from the figures of each counted night of
- * the range, the tokens each source of context put into a session, the cache's share of what the model read, the cost
- * per session, per run and per merged pull request, the slowest hook's times and the sessions' largest context; then
- * the latest night in detail. Each night counts the days of the charter's review before it.
- */
 export function RuntimePage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("curator.runtime");
   const [range, setRange] = useRange();

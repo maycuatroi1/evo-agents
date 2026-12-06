@@ -11,15 +11,8 @@ import { cn } from "@/lib/utils";
 import type { CharterErrors, CharterField, CharterForm, CharterProblem, RoleForm } from "./charter-model";
 import { LIMITS, RUNTIMES } from "./vocab";
 
-/**
- * The parts the charter's form is built of (charter-form.tsx): a field with its label, hint and problem, a group of
- * fields as a card, a role's runtime and model, and the group of the night's own runs beside the review, the replays
- * of the Curator's changes, the history run and the weekly probes.
- */
-
 export const fieldId = (base: string, field: CharterField) => `${base}-${field}`;
 
-/** A field's problem in words. */
 export function useProblemText() {
   const t = useTranslations("curator.charter.errors");
   return (problem: CharterProblem) => {
@@ -62,7 +55,6 @@ type FieldProps = {
   children: (props: { id: string; "aria-invalid"?: true; "aria-describedby"?: string }) => ReactNode;
 };
 
-/** A label over its control, then its hint or, once the form was sent, its problem in `danger`. */
 export function Field({ base, field, label, hint, errors, className, children }: FieldProps) {
   const text = useProblemText();
   const id = fieldId(base, field);
@@ -85,10 +77,6 @@ export function Field({ base, field, label, hint, errors, className, children }:
   );
 }
 
-/**
- * A group of fields as a card: its legend as the card's head. Two fields to a row from md, four from 2xl, where two
- * would stretch a time or a number across half a wide window; a field that spans two keeps half the row.
- */
 export function Group({ title, description, children, testId }: { title: string; description?: string; children: ReactNode; testId: string }) {
   return (
     <fieldset className="min-w-0 rounded-md border bg-card shadow-raised" data-testid={testId}>
@@ -153,11 +141,6 @@ export function RoleFields({
   );
 }
 
-/**
- * The night's own runs beside the review: how many holdout tasks each change of a skill or an AGENTS.md is replayed
- * on and what a night's replays may cost (none without a cap), what the history run may cost and on which model, and
- * the sessions of each arm of a probe and what a week's probes may cost (none without a cap).
- */
 export function NightRunsGroup({
   base,
   form,

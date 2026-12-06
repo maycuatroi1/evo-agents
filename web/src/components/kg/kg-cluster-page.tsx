@@ -195,7 +195,6 @@ function Cluster({ project, detail }: { project: string; detail: ClusterDetail }
   );
 }
 
-/** /p/{project}/kg/cluster?id=: one cluster, its parts, its members (filterable) and its neighbours; the explorer draws it. */
 export function KgClusterPage({ project, id, error }: { project: string; id: string; error: ApiErrorInfo | null }) {
   const state = useHubQuery({ ...kgClusterQuery(browserApi, project, id), enabled: id !== "" }, error);
   if (!id || (state.status === "error" && state.error.status === 404)) {

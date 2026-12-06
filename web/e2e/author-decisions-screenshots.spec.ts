@@ -6,11 +6,6 @@ import { uniqueName } from "./support/hub";
 import { open } from "./support/plans";
 import { askDecision, runPath } from "./support/runs";
 
-/**
- * Review screenshots of an author run's Chat with its decisions as the kit's DecisionCard: while they wait for the
- * owner, and once both are answered, at 1440x900 in light and dark, written to E2E_SCREENSHOT_DIR. Skipped unless it
- * is set; like decisions-screenshots.spec.ts it asserts nothing beyond the page being ready.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 test.describe("author run decision screenshots", () => {

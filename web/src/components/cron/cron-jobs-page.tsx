@@ -24,7 +24,6 @@ import { type CronJob, cronJobsQuery } from "./queries";
 
 const NARROW_HIDDEN = { last: "hidden md:table-cell", cost: "hidden lg:table-cell" };
 
-/** When the job fires next, or, paused, Paused and why: the one state the list marks, since a running job needs none. */
 function NextFire({ job }: { job: CronJob }) {
   const t = useTranslations("cron.list");
   if (job.paused) {
@@ -41,7 +40,6 @@ function NextFire({ job }: { job: CronJob }) {
   return job.next_fire_at ? <Relative value={job.next_fire_at} /> : <span className="text-fg-subtle">-</span>;
 }
 
-/** The project's jobs: name and what each starts, schedule, next fire, last fire with its run, cost in 24 hours, actions. */
 function JobsTable({ project, jobs, onAction }: { project: string; jobs: CronJob[]; onAction: (job: CronJob, action: CronAction) => void }) {
   const t = useTranslations("cron.list");
   const money = useMoney();
@@ -111,7 +109,6 @@ function JobsTable({ project, jobs, onAction }: { project: string; jobs: CronJob
 
 type Open = { action: Exclude<CronAction, "run" | "resume">; name: string } | { action: "new" } | null;
 
-/** The open dialog or sheet, kept in the address for the history (`?job=`) so a link opens a job's fires. */
 function useOpen(): [Open, (next: Open) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -150,12 +147,6 @@ function Jobs({ project, jobs, writer, onNew, onAction }: { project: string; job
   );
 }
 
-/**
- * A project's cron jobs (/p/{project}/cron-jobs), for any member: each job's schedule in words and as written, its
- * next fire or why it is paused, its last fire with the run it started, and what its runs cost in 24 hours. A writer
- * makes a job here (New cron job) or with `evo-agents hub cron set`; its owner edits it; its owner or an admin runs it
- * now, pauses, resumes or deletes it. The menu offers only what the visitor may do. A job's fires open in a sheet.
- */
 export function CronJobsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("cron.list");
   const state = useHubQuery(cronJobsQuery(browserApi, project), initialError);

@@ -3,10 +3,6 @@ import path from "node:path";
 import { expect, test } from "./support/fixtures";
 import { ACTIVE_PLAN, EVIDENCE_STEP, open, seedPlans } from "./support/plans";
 
-/**
- * Review screenshots of the plan pages, light and dark, desktop and 375 px, written to E2E_SCREENSHOT_DIR. Skipped
- * unless it is set; like screenshots.spec.ts it asserts nothing beyond the page being ready.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 test.describe("plan screenshots", () => {

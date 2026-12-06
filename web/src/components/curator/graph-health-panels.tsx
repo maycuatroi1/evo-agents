@@ -22,7 +22,6 @@ function Commit({ sha, label }: { sha: string | null; label: string }) {
   );
 }
 
-/** The files a source is off by, a few of each kind, behind a native disclosure. */
 function Samples({ source }: { source: SourceHealth }) {
   const t = useTranslations("curator.graph.sources");
   const kinds = (["missing", "stale", "deleted"] as const).filter((kind) => source.samples[kind].length > 0);
@@ -48,11 +47,6 @@ function Samples({ source }: { source: SourceHealth }) {
   );
 }
 
-/**
- * Each git source of the latest good measure against its repo's default branch: the commit the graph read and the
- * branch's head, the commits between them and how long the oldest waited, and the files the graph lacks, holds stale
- * or still holds after their deletion, with a few of each; why, for a part the hub could not read.
- */
 export function GraphSources({ measure }: { measure: KgMeasure | null }) {
   const t = useTranslations("curator.graph.sources");
   const format = useInsightFormat();
@@ -126,7 +120,6 @@ export function GraphSources({ measure }: { measure: KgMeasure | null }) {
   );
 }
 
-/** What agents got from the graph in the sessions and runs of the night's figures, with the worst ones to read. */
 export function RetrievalPanel({ project, retrieval }: { project: string; retrieval: Retrieval | null }) {
   const t = useTranslations("curator.graph.retrieval");
   const format = useInsightFormat();
@@ -167,7 +160,6 @@ export function RetrievalPanel({ project, retrieval }: { project: string; retrie
   );
 }
 
-/** What the worker on duty last said of keeping the graph fresh: when it looked, and each source it reads. */
 export function SyncPanel({ sync }: { sync: SyncState }) {
   const t = useTranslations("curator.graph.sync");
   const format = useInsightFormat();

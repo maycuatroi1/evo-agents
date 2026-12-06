@@ -29,7 +29,6 @@ type Open = "edit" | "close" | "reopen" | null;
 const CLOSED_ICONS = { captured: CircleCheck, missed: CircleX, dropped: CircleMinus } as const;
 const CLOSED_TONES = { captured: "success", missed: "attention", dropped: "neutral" } as const;
 
-/** A closed opportunity says how it closed, why, and who closed it, above everything else on its page. */
 function ClosedBanner({ opportunity }: { opportunity: ProjectOpportunityShown }) {
   const t = useTranslations("opportunities.page");
   if (opportunity.status === "open") return null;
@@ -44,7 +43,6 @@ function ClosedBanner({ opportunity }: { opportunity: ProjectOpportunityShown })
   );
 }
 
-/** What could be won, who gains, what makes it reachable now and when the window closes. */
 function WhatCouldBeWon({ opportunity }: { opportunity: ProjectOpportunityShown }) {
   const t = useTranslations("opportunities.page");
   return (
@@ -171,13 +169,6 @@ function OpportunityView({ project, opportunity }: { project: string; opportunit
   );
 }
 
-/**
- * One opportunity (/p/{project}/opportunities/{code}), for any member with a grant on the project: what could be won,
- * who gains, what makes it reachable now and when the window closes, the evidence by signal, the problems it answers
- * (a count for those of projects the reader holds no grant on), the goals that answer it and the Loop's chains that go
- * from it; beside them its owner, rank and revisions. A writer edits it whole, closes it as captured, missed or
- * dropped with a reason, and reopens it; a reader reads.
- */
 export function OpportunityPage({ project, code, initialError }: { project: string; code: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("opportunities.page");
   const state = useHubQuery(opportunityQuery(browserApi, project, code), initialError);

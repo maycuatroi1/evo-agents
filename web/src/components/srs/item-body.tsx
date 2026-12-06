@@ -26,14 +26,12 @@ import {
 } from "./content-model";
 import { childrenOf, CODED_KINDS, isRow } from "./model";
 
-/** Where an item's codes lead (the item's page) and where a heading without a code opens (the document, at it). */
 export type ItemLinks = { item: (ref: string) => Route; section: (key: string) => Route };
 
 type Props = { items: SrsItem[]; item: SrsItem; links: ItemLinks };
 
 const H3 = "mt-6 mb-2 text-[15px] leading-[22px] font-semibold first:mt-0";
 
-/** The codes of `items` a text names, each with its item's page. */
 export function useCodes(items: SrsItem[], links: ItemLinks): SplitCodes {
   return useCallback(
     (text: string) => splitCodes(text, items).map((part) => (typeof part === "string" ? part : { code: part.code, href: links.item(part.ref) })),
@@ -41,7 +39,6 @@ export function useCodes(items: SrsItem[], links: ItemLinks): SplitCodes {
   );
 }
 
-/** A field or a cell as Markdown of one line (code, bold, links), with each code it names as a link to that item. */
 export function CodeText({ text, items, links }: { text: string; items: SrsItem[]; links: ItemLinks }) {
   const codes = useCodes(items, links);
   return (
@@ -71,7 +68,6 @@ function Facts({ rows }: { rows: { label: string; value: ReactNode; field?: stri
   );
 }
 
-/** A business rule as a bordered block: the steps it applies at, its code and title, its text; `mark` leads its head. */
 export function Rule({ rule, links, codes, mark }: { rule: SrsItem; links: ItemLinks; codes: SplitCodes; mark?: ReactNode }) {
   const t = useTranslations("srs.item");
   const steps = stepRefs(rule);
@@ -94,7 +90,6 @@ export function Rule({ rule, links, codes, mark }: { rule: SrsItem; links: ItemL
   );
 }
 
-/** A use case's Activity Flow as a table that scrolls sideways on its own, each code in a cell linking to its item. */
 export function StepsTable({ items, item, links }: Props) {
   const t = useTranslations("srs.item");
   const steps = stepsOf(item);
@@ -207,7 +202,6 @@ function UseCase({ items, item, links }: Props) {
   );
 }
 
-/** A table row (an NFR, a common rule): its cells under the headers of its section's table. */
 function Row({ items, item, links }: Props) {
   const parent = items.find((one) => one.key === item.parent);
   const header = (parent?.body ?? "").split("\n").find((line) => line.trim().startsWith("|")) ?? "";
@@ -216,11 +210,6 @@ function Row({ items, item, links }: Props) {
   return <Facts rows={cells.map((cell, index) => ({ label: heads[index] || String(index + 1), value: <CodeText text={cell} items={items} links={links} /> }))} />;
 }
 
-/**
- * An item of a version as the page reads it: a use case's fields, Activity Flow, business rules and screens, a
- * business rule with the use case it belongs to, a screen with the use cases that use it, a table row as its cells,
- * and any other heading as its Markdown with the items under it.
- */
 export function ItemBody({ items, item, links }: Props) {
   const t = useTranslations("srs.item");
   const codes = useCodes(items, links);

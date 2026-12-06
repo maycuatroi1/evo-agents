@@ -118,13 +118,8 @@ function SystemsTable({ project, systems, admin }: { project: string; systems: S
   );
 }
 
-/** How many times New system tries the next number when another system took its slug meanwhile (the hub's 409). */
 const CREATE_TRIES = 5;
 
-/**
- * New system, at once: "System {n}" at `system-{n}`, the lowest number no system of the project holds, created as
- * revision 1 with its entry alone, then its designer, where the name changes from the title. No form comes first.
- */
 function useNewSystem(project: string, taken: readonly SystemSummary[] | null) {
   const t = useTranslations("systems.new");
   const failure = useWriteFailure();
@@ -153,11 +148,6 @@ function useNewSystem(project: string, taken: readonly SystemSummary[] | null) {
   });
 }
 
-/**
- * A project's agent systems (web/DESIGN.md, Agent systems): agents, graphs, a curator and an orchestrator joined on a
- * canvas, each system with its entry agent, its size and its revision. Every member reads them; an admin of the
- * project creates one here with one click and lands in its designer.
- */
 export function SystemsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("systems");
   const state = useHubQuery(systemsQuery(browserApi, project), initialError);

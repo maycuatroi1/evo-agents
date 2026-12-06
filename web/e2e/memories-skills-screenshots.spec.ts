@@ -5,11 +5,6 @@ import { ADMIN_ACCOUNT, newAccount, uniqueName } from "./support/hub";
 import { apiOf, memoryFile, memoryProject, putMemory } from "./support/memories";
 import { packSkill, publishSkill } from "./support/skills";
 
-/**
- * Review screenshots of the memories and skills pages, light and dark, at 1440 and 375 px, written to
- * E2E_SCREENSHOT_DIR. Skipped unless it is set; it asserts nothing beyond the pages being ready, so it never belongs
- * in a verify command.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 const RUNBOOK = `# Deploy runbook

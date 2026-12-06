@@ -53,12 +53,6 @@ function SignalsView({ project, keys, query, seriesError }: { project: string; k
   );
 }
 
-/**
- * A project's signals (/p/{project}/signals): the keys of its registry with their latest value, and one key's series
- * over a span of days, of one tenant when asked (`?key=&tenant=&days=`), the page the value check links from the
- * evidence it writes. Services send signals with an ingest key; members read them here. It shows values and their
- * series over time; it analyses nothing.
- */
 export function SignalsPage({
   project,
   query,

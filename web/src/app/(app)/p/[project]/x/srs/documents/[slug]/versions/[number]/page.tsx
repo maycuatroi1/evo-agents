@@ -25,7 +25,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("review", await names(params)) };
 }
 
-/** A version's review: its approvals, the document's findings, the reviewer's form, what it changes and its checks. */
 export default async function SrsReviewRoute({ params }: Props) {
   const { project, slug, number } = await names(params);
   const api = await serverApi();

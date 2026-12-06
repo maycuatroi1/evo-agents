@@ -29,7 +29,6 @@ export function ByteSize({ bytes }: { bytes: number }) {
   );
 }
 
-/** A SHA-256 shortened for reading, whole for copying and for assistive technology. */
 export function HashText({ sha256, full = false }: { sha256: string; full?: boolean }) {
   const t = useTranslations("skills");
   const code = useRef<HTMLElement>(null);
@@ -59,7 +58,6 @@ export function HashText({ sha256, full = false }: { sha256: string; full?: bool
   );
 }
 
-/** Where a version was published from, linked to the commit on GitHub when the hub can tell which repo it is. */
 export function SourceLink({
   repo,
   commit,
@@ -120,7 +118,6 @@ export function ScopeBadge({ project }: { project: string | null }) {
   );
 }
 
-/** A global skill for hub admins alone, the Hub admin tag's icon beside the word; a skill for every member has none. */
 export function AudienceBadge({ audience }: { audience: Audience }) {
   const t = useTranslations("skills.audience");
   if (audience !== "admins") return null;

@@ -20,10 +20,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("chatMetaTitle", { id: (await params).id }) };
 }
 
-/**
- * One chat, for its members: its latest messages read on the server, and the chat itself seeded from the same answer
- * so its head and members render complete. Anyone else gets the API's 403 or 404 as the page's state.
- */
 export default async function ChatRoute({ params }: Props) {
   const raw = (await params).id;
   if (!CHAT_ID.test(raw)) {

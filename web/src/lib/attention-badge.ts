@@ -1,28 +1,15 @@
-/**
- * What the tab shows of the decisions that need the member (web/DESIGN.md, Chat home; docs/notifications.md): a
- * "(N) " before the tab's title, a dot on the favicon and the app badge of an installed web app. The number is
- * GET /v1/me/notifications/attention: the open decisions that block a waiting or parked run, plus those opened after the
- * member last opened the Inbox. The bell keeps the whole backlog.
- *
- * The pieces here have no React in them: the title, the favicon dot and the badge API, and what this browser keeps
- * (the switch "Show count in browser tab", and when the Inbox was last open).
- */
-
 export const TAB_COUNT_KEY = "evo.attention.tab";
 export const INBOX_SEEN_KEY = "evo.inbox.seen";
-/** The one event of this window that says the switch changed: a `storage` event only reaches the other tabs. */
 export const TAB_COUNT_EVENT = "evo:attention-tab";
 
 const PREFIX = /^\(\d+\) /;
 const DOT_FALLBACK = "#e9a23b";
 
-/** The title with its "(N) " prefix put, changed or taken off (count 0). */
 export function titleWithCount(title: string, count: number): string {
   const bare = title.replace(PREFIX, "");
   return count > 0 ? `(${count}) ${bare}` : bare;
 }
 
-/** Whether the member wants the count in this browser's tab: on until they turn it off. */
 export function readShowCount(storage: Pick<Storage, "getItem"> = window.localStorage): boolean {
   try {
     return storage.getItem(TAB_COUNT_KEY) !== "off";
@@ -40,7 +27,6 @@ export function writeShowCount(on: boolean): void {
   window.dispatchEvent(new Event(TAB_COUNT_EVENT));
 }
 
-/** When the member last had the Inbox open (an ISO time), or null before the first visit. */
 export function readInboxSeen(storage: Pick<Storage, "getItem"> = window.localStorage): string | null {
   try {
     return storage.getItem(INBOX_SEEN_KEY);
@@ -57,7 +43,6 @@ export function writeInboxSeen(now: Date = new Date()): void {
   }
 }
 
-/** The app badge of an installed web app: set to `count`, cleared at 0; a browser without the API does nothing. */
 export async function setAppBadge(count: number): Promise<void> {
   const nav = navigator as Navigator & { setAppBadge?: (count: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
   try {
@@ -72,7 +57,6 @@ function iconLink(): HTMLLinkElement | null {
   return document.querySelector<HTMLLinkElement>('link[rel~="icon"][data-attention-dot], link[rel~="icon"]');
 }
 
-/** Whether the tab's favicon is the web's own mark (same origin as the page), the only one the dot is drawn on. */
 export function ownFavicon(link: HTMLLinkElement | null, origin: string): boolean {
   if (!link?.href) return true;
   try {
@@ -93,10 +77,6 @@ function loadIcon(src: string): Promise<HTMLImageElement> {
 
 let original: string | null = null;
 
-/**
- * Put the attention dot on the favicon, drawn from public/icon.svg of this origin, or take it off (`on` false). A
- * favicon of another origin (the hub's branding) is left alone: a canvas cannot read it, and the title carries the count.
- */
 export async function setFaviconDot(on: boolean): Promise<void> {
   const link = iconLink();
   if (!ownFavicon(link, window.location.origin)) return;

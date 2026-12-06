@@ -93,7 +93,7 @@ describe("the schedule", () => {
     expect(scheduleChanged(held, scheduleDraft(held, "Europe/Paris"))).toBe(true);
     const draft = scheduleDraft(held, "Asia/Ho_Chi_Minh");
     expect(scheduleChanged(held, { ...draft, quiet: true })).toBe(true);
-    expect(scheduleChanged(held, { ...draft, start: "21:00" })).toBe(false); // the times of quiet hours that are off
+    expect(scheduleChanged(held, { ...draft, start: "21:00" })).toBe(false);
     expect(scheduleChanged(held, { ...draft, digestAt: "09:00" })).toBe(true);
     const quiet = settings({ quiet_hours: { start: "22:00", end: "07:00" } });
     expect(scheduleChanged(quiet, { ...scheduleDraft(quiet, null), end: "06:00" })).toBe(true);
@@ -105,7 +105,7 @@ describe("the schedule", () => {
     expect(scheduleErrors(draft)).toEqual({});
     expect(scheduleErrors({ ...draft, quiet: true, start: "", end: "24:00" })).toEqual({ start: "time", end: "time" });
     expect(scheduleErrors({ ...draft, quiet: true, start: "22:00", end: "22:00" })).toEqual({ end: "sameTime" });
-    expect(scheduleErrors({ ...draft, quiet: false, start: "", end: "" })).toEqual({}); // off: the times are not sent
+    expect(scheduleErrors({ ...draft, quiet: false, start: "", end: "" })).toEqual({});
     expect(scheduleErrors({ ...draft, timeZone: "  " })).toEqual({ timeZone: "timeZone" });
     expect(scheduleErrors({ ...draft, timeZone: "Asia/Ho Chi Minh" })).toEqual({ timeZone: "timeZone" });
     expect(scheduleErrors({ ...draft, timeZone: `Etc/${"x".repeat(70)}` })).toEqual({ timeZone: "timeZone" });

@@ -3,19 +3,11 @@ import type Sigma from "sigma";
 
 import type { CanvasEdge, CanvasNode } from "@/lib/kg/canvas-graph";
 
-/**
- * Which labels a graph canvas (./sigma-canvas.tsx) shows, so no two ever cover each other: sigma's own label grid only
- * thins them out. Labels keep their size on screen, so zooming in makes room and more of them show.
- */
-
-/** Pixels between a disc and its label, and kept around a label shown. */
 export const LABEL_GAP = 3;
 const PAD = 3;
-/** The size and weight of a label on every canvas (sigma's labelSize and labelWeight). */
 export const LABEL_SIZE = 12;
 export const LABEL_WEIGHT = "500";
 
-/** A label goes right of its disc, or left when it would run past the canvas's right edge and fits on the left. */
 export function labelOnLeft(x: number, radius: number, width: number, canvasWidth: number): boolean {
   return x + radius + LABEL_GAP + width > canvasWidth - 4 && x - radius - LABEL_GAP - width >= 4;
 }
@@ -29,7 +21,6 @@ function textWidth(text: string, font: string): number {
   return measurer.measureText(text).width;
 }
 
-/** The width of a node's label and badge on screen, as canvas-drawers.ts draws them. */
 export function labelWidth(label: string, badge: string | undefined, font: string): number {
   const name = textWidth(label, `${LABEL_WEIGHT} ${LABEL_SIZE}px ${font}`);
   return badge ? name + 4 + textWidth(badge, `600 ${LABEL_SIZE - 2}px ${font}`) + 8 : name;
@@ -43,12 +34,6 @@ function overlaps(a: Box, b: Box): boolean {
 
 export type LabelState = { selected: string | null; hovered: string | null; highlight: string | null; selectedEdge: string | null; font: string };
 
-/**
- * The nodes whose labels show, the more important first: the node selected or under the pointer, and the ends of the
- * relation selected, always; then, while a node is lit, its neighbours (the rest are dimmed and show none); then the
- * heaviest. A label shows when it covers no label already shown and no disc whose label shows; one wholly off the
- * canvas shows nothing until a pan brings it in. Call it again after a zoom, a pan, a layout or a change of what is lit.
- */
 export function chooseLabels(renderer: Sigma<CanvasNode, CanvasEdge>, graph: Graph<CanvasNode, CanvasEdge>, state: LabelState): Set<string> {
   const pointed = state.hovered ?? state.highlight ?? state.selected;
   const focus = pointed && graph.hasNode(pointed) && !graph.getNodeAttribute(pointed, "hidden") ? pointed : null;

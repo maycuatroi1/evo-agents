@@ -1,11 +1,5 @@
 import type { CronJob, CronJobPut, CronKind } from "./queries";
 
-/**
- * A cron expression in words, for the common shapes: every N minutes, hourly, every N hours, daily, on weekdays, on
- * some days of the week, monthly on a day. Anything else (month lists, steps over days, ranges of hours) is null, and
- * the page shows the expression alone. Days of the week are 0 to 6 from Sunday (7 reads as Sunday, as in cron); times
- * are "HH:MM" in the job's own time zone.
- */
 export type ScheduleWords =
   | { key: "everyMinute" }
   | { key: "everyMinutes"; n: number }
@@ -27,7 +21,6 @@ function numbers(field: string, max: number): number[] | null {
   return values.every((value) => value <= max) ? [...new Set(values)].sort((a, b) => a - b) : null;
 }
 
-/** The days a day-of-week field names (lists and ranges), Monday first and Sunday last; null for steps or names. */
 function weekDays(field: string): number[] | null {
   const days = new Set<number>();
   for (const part of field.split(",")) {
@@ -77,7 +70,6 @@ export function describeCron(expression: string): ScheduleWords | null {
   return null;
 }
 
-/** The browser's IANA time zone, which a new job starts with; UTC when the browser does not say. */
 export function browserTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -86,15 +78,11 @@ export function browserTimeZone(): string {
   }
 }
 
-/** Every IANA zone the browser knows, for the time zone field's suggestions; empty where it cannot list them. */
 export function knownTimeZones(): string[] {
   const intl = Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] };
   return typeof intl.supportedValuesOf === "function" ? intl.supportedValuesOf("timeZone") : [];
 }
 
-// The form
-
-/** `NAME_PATTERN` of the API: lower-case letters, digits and hyphens, a letter or digit first, at most 63. */
 export const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export const DEFAULT_TIMEOUT = 30;
 export const MAX_TIMEOUT = 240;
@@ -102,7 +90,6 @@ export const MAX_PROMPT = 20_000;
 export const MAX_COMMAND = 4_000;
 export const NEW_CRON = "0 9 * * 1-5";
 
-/** The fields of the dialog, as text; `chat` and `repo` are "" for the owner's direct chat and for no repo. */
 export type CronForm = {
   name: string;
   kind: CronKind;
@@ -139,7 +126,6 @@ export function formOf(job: CronJob): CronForm {
   };
 }
 
-/** The fields the dialog marks before it sends anything; the hub checks the rest (the cron's gap, the zone, names). */
 export function formProblems(form: CronForm, isNew: boolean): CronField[] {
   const wrong: CronField[] = [];
   if (isNew && !NAME_PATTERN.test(form.name.trim())) wrong.push("name");
@@ -158,7 +144,6 @@ export function formProblems(form: CronForm, isNew: boolean): CronField[] {
   return wrong;
 }
 
-/** What a write sends: the fields of its kind alone, since the hub refuses those of another; `revision` 0 creates. */
 export function bodyOf(form: CronForm, revision: number): CronJobPut {
   const base = { cron: form.cron.trim().split(/\s+/).join(" "), timezone: form.timezone.trim(), kind: form.kind, if_revision: revision };
   if (form.kind === "agent") {

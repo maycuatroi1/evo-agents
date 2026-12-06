@@ -8,10 +8,6 @@ import { Identifier } from "@/components/data/identifier";
 import { Card, Fact, When } from "./run-facts";
 import type { Run } from "./queries";
 
-/**
- * The details of a local run, a member's own Claude Code session: its machine, Claude account and profile, directory,
- * session and last sign of life. No worker, lease or attempt, which a worker's run has.
- */
 export function LocalRunDetails({ run, plan, step }: { run: Run; plan: ReactNode; step: ReactNode }) {
   const t = useTranslations("runs.detail.local");
   return (

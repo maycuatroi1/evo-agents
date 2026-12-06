@@ -24,14 +24,6 @@ import { WaitSource } from "./wait-sources";
 const HEAD_LINK =
   "rounded-xs font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:text-brand hover:decoration-current";
 
-/**
- * A wait as its panel (web/DESIGN.md, The wait panel): what the run waits for and the agent's reason, a timeline from
- * the ask to the agent going on, the source card of what it waits for, when it wakes the agent and at the latest when,
- * and the wait as the hub keeps it, folded. A wait asks nobody anything, so nothing in it is `attention`: its head is
- * neutral, its pill says what it waits for, and the run's owner gets Go on now and Stop waiting as secondary buttons,
- * each behind a confirmation. DecisionCard shows a wait this way wherever it sits: a run's page, the Inbox's sheet,
- * Home's sheet and an author run's chat.
- */
 export function WaitCard({
   decision,
   where,
@@ -44,11 +36,9 @@ export function WaitCard({
 }: {
   decision: Decision;
   where: "inbox" | "run";
-  /** Under an agent's message in a chat thread (WaitActions). */
   inThread?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   flush?: boolean;
-  /** When the run parked, if the caller knows it (the run's page). */
   parkedAt?: string | null;
   onAnswered?: (decision: Decision) => void;
   onConflict?: (decision: Decision) => void;
@@ -125,7 +115,6 @@ export function WaitCard({
   );
 }
 
-/** The panel's head, neutral: the pill naming what the run waits for, the category, where it comes from, and when. */
 function WaitHead({ decision, where }: { decision: Decision; where: "inbox" | "run" }) {
   const t = useTranslations("inbox.decision");
   const step = decision.plan_id !== null && decision.step_key !== null ? projectHref(decision.project, `plans/${encodeURIComponent(decision.plan_id)}/steps/${encodeURIComponent(decision.step_key)}`) : null;
@@ -189,7 +178,6 @@ function Node({ state, title, sub, last = false, testId }: { state: NodeState; t
   );
 }
 
-/** Asked, Parked, the live source, the agent goes on: where the wait stands, as four nodes. */
 function WaitTimeline({ decision, kind, parkedAt, now }: { decision: Decision; kind: WaitKind; parkedAt: string | null; now: number | null }) {
   const t = useTranslations("wait.timeline");
   const format = useFormatter();
@@ -235,7 +223,6 @@ function WaitTimeline({ decision, kind, parkedAt, now }: { decision: Decision; k
   );
 }
 
-/** When the hub wakes the agent, and at the latest when; once it woke, when and by whom. */
 function WaitBoxes({ decision, kind, now }: { decision: Decision; kind: WaitKind; now: number | null }) {
   const t = useTranslations("wait.boxes");
   const format = useFormatter();

@@ -3,10 +3,8 @@ import { useTranslations } from "next-intl";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-/** The row of agents' frame: one line that scrolls sideways on its own, under the list's head. */
 export const STRIP_ROW = "flex min-w-0 shrink-0 gap-1 overflow-x-auto overscroll-x-contain px-2 py-2 [scrollbar-width:thin]";
 
-/** The row of agents while its code or the agents load: five rounds where they will be. */
 export function AgentStripSkeleton() {
   const t = useTranslations("chats.strip");
   return (

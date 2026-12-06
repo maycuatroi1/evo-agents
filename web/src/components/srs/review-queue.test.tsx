@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +11,6 @@ import { ReviewQueuePage } from "./review-queue-page";
 
 const PROJECT = "demo";
 
-/** A client that holds the queue and the visitor bao, a writer of the project, and never asks the API. */
 function show(queue: SrsQueuedVersion[], role: "writer" | "reader" = "writer") {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   client.setQueryData(srsKeys.reviews(PROJECT), queue);

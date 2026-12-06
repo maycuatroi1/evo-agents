@@ -31,12 +31,6 @@ import { cn, initials } from "@/lib/utils";
 
 import type { Priority, SprintState, TaskGroup } from "./api";
 
-/**
- * The Tasks pages' pills and tags. Only these pages show a task's status, priority or type, so their looks live here
- * rather than in `STATUS_LOOKS` (web/DESIGN.md, status-badge.tsx), with their words under `tasks` in both message files.
- * A status is drawn by its group, whatever the project names it: to do (neutral), doing (cobalt, as a plan step at
- * work), in review (violet), done (green), cancelled (outline); a status the config no longer lists is a question mark.
- */
 export const GROUP_LOOKS = {
   todo: { tone: "neutral", icon: CircleDashed },
   doing: { tone: "running", icon: CircleDot },
@@ -51,12 +45,10 @@ export function groupLook(group: TaskGroup | null): StatusLook {
   return group ? GROUP_LOOKS[group] : UNKNOWN_LOOK;
 }
 
-/** A task's status as a pill: the project's name for it, drawn by its group. */
 export function TaskStatusBadge({ name, group, ...props }: StatusPillProps & { name: string; group: TaskGroup | null }) {
   return <StatusPill look={groupLook(group)} label={name} data-group={group ?? "other"} data-testid="task-status" {...props} />;
 }
 
-/** A task that waits on something: a flag beside its status, never a status of its own. */
 export const BLOCKED_LOOK = { tone: "attention", icon: Lock } as const satisfies StatusLook;
 
 export function BlockedBadge(props: StatusPillProps) {
@@ -64,7 +56,6 @@ export function BlockedBadge(props: StatusPillProps) {
   return <StatusPill look={BLOCKED_LOOK} label={t("blocked")} data-testid="task-blocked" {...props} />;
 }
 
-/** A sprint's state: active (green, the one at work), planned, closed. */
 export const SPRINT_LOOKS = {
   active: { tone: "success", icon: Play },
   planned: { tone: "neutral", icon: CalendarClock },
@@ -78,7 +69,6 @@ export function SprintBadge({ state, ...props }: StatusPillProps & { state: Spri
 
 const PRIORITY_ICONS: Record<Priority, LucideIcon> = { urgent: ChevronsUp, high: ArrowUp, medium: Equal, low: ArrowDown };
 
-/** A task's priority as a tag; urgent in `attention`, since it asks for a person now. */
 export function PriorityTag({ priority }: { priority: Priority }) {
   const t = useTranslations("tasks.priority");
   const Icon = PRIORITY_ICONS[priority];
@@ -92,7 +82,6 @@ export function PriorityTag({ priority }: { priority: Priority }) {
 
 const TYPE_ICONS: Record<string, LucideIcon> = { task: SquareCheckBig, bug: Bug, story: BookText };
 
-/** A task's type as a tag: the project names its types, so the word is the type itself. */
 export function TypeTag({ type }: { type: string }) {
   const Icon = TYPE_ICONS[type] ?? Shapes;
   return (
@@ -103,12 +92,10 @@ export function TypeTag({ type }: { type: string }) {
   );
 }
 
-/** A task's ref (`T-42`) in a mono chip, linking to its page when given one. */
 export function TaskRef({ refName, href, testId }: { refName: string; href?: Route; testId?: string }) {
   return <Identifier value={refName} href={href} testId={testId} data-task={refName} />;
 }
 
-/** A person's initials on a neutral round, beside their login or in a stack of a task's people. Decorative. */
 export function PersonAvatar({ login, className }: { login: string; className?: string }) {
   return (
     <span
@@ -121,10 +108,6 @@ export function PersonAvatar({ login, className }: { login: string; className?: 
   );
 }
 
-/**
- * A task's assignees as a stack of faces and their logins in words; "Unassigned" when there is none. `compact` (a
- * card's head) keeps the words for screen readers only, and says nothing when there is no one.
- */
 export function Assignees({ logins, compact = false }: { logins: readonly string[]; compact?: boolean }) {
   const t = useTranslations("tasks.people");
   if (logins.length === 0) return compact ? null : <span className="text-xs text-fg-subtle">{t("unassigned")}</span>;
@@ -140,7 +123,6 @@ export function Assignees({ logins, compact = false }: { logins: readonly string
   );
 }
 
-/** The codes a task links to as chips, each opening its SRS item when `hrefOf` knows where; `+2` past `max`. */
 export function CodeChips({ codes, max = codes.length, hrefOf }: { codes: readonly string[]; max?: number; hrefOf?: (code: string) => Route | undefined }) {
   const t = useTranslations("tasks.card");
   if (codes.length === 0) return null;
@@ -159,7 +141,6 @@ export function CodeChips({ codes, max = codes.length, hrefOf }: { codes: readon
   );
 }
 
-/** How many of the plan steps a task links are done: `1/2` with a check list, said in words for screen readers. */
 export function StepsDone({ done, total }: { done: number; total: number }) {
   const t = useTranslations("tasks.card");
   if (total === 0) return null;
@@ -178,7 +159,6 @@ export function StepsDone({ done, total }: { done: number; total: number }) {
   );
 }
 
-/** A sprint's days in words: "Oct 13 to Oct 26", one end alone, or nothing when it has neither. */
 export function useSprintDays(): (sprint: { starts_on: string | null; ends_on: string | null }) => string | null {
   const t = useTranslations("tasks.sprint");
   const format = useFormatter();

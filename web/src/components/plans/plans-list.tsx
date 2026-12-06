@@ -35,10 +35,6 @@ import { PlanRow } from "./plan-row";
 import { PlanSelectionBar } from "./plan-selection";
 import { PlansToolbar } from "./plans-toolbar";
 
-/**
- * What the peek panel gets: the plan to show (null while it slides shut), its row's summary, and where focus goes back
- * when it closes. The panel joins the plans and the runs features, so the route under src/app hands it in.
- */
 export type PeekProps = {
   project: string;
   planId: string | null;
@@ -47,12 +43,10 @@ export type PeekProps = {
   returnFocus: (planId: string) => HTMLElement | null;
 };
 
-/** What the route hands the list: the peek panel, and whether the member may abandon or close plans. */
 export type PlansSlots = { Peek: ComponentType<PeekProps> | null; canWrite: boolean };
 
 const NO_SLOTS: PlansSlots = { Peek: null, canWrite: false };
 
-/** What the rows share: the run marks, the ticked plans, and the peek panel's opener. */
 type RowsProps = {
   project: string;
   runs: Run[];
@@ -62,15 +56,10 @@ type RowsProps = {
   peeked: string | null;
 };
 
-/** The link of a plan's row, where focus goes back when the peek panel closes. */
 function rowLink(planId: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-testid="plan-row"][data-plan-id="${CSS.escape(planId)}"] [data-testid="plan-link"]`);
 }
 
-/**
- * The filters, read from the address when the page opens and written back to it through the History API, so a reload
- * or a shared link shows the same list. Only the toolbar changes them, so the page keeps them in its own state.
- */
 function useFilters(): [PlanListFilters, (next: PlanListFilters) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -87,15 +76,10 @@ function everyMinute(notify: () => void) {
   return () => clearInterval(timer);
 }
 
-/**
- * Today in the page's time zone, read again each minute; the rows change only when the day does. Null on the server
- * and during hydration, so both renders write the same dates.
- */
 function useToday(timeZone: string): string | null {
   return useSyncExternalStore(everyMinute, () => calendarDay(Date.now(), timeZone), () => null);
 }
 
-/** The rows of one group, each with the mark of its active plan run or system trace. */
 function Rows({ project, plans, runs, labelledBy, selected, onSelect, onPeek, peeked }: RowsProps & { plans: PlanSummary[]; labelledBy?: string }) {
   const timeZone = useTimeZone() ?? "UTC";
   const today = useToday(timeZone);
@@ -229,7 +213,6 @@ function Plans({ project, plans, slots }: { project: string; plans: PlanSummary[
   );
 }
 
-/** The latest filters and their setter, for a callback that stays the same between renders (the rows are memo). */
 function useLatest(filters: PlanListFilters, set: (next: PlanListFilters) => void) {
   const ref = useRef({ filters, set });
   useEffect(() => {
@@ -238,10 +221,6 @@ function useLatest(filters: PlanListFilters, set: (next: PlanListFilters) => voi
   return ref;
 }
 
-/**
- * A project's plans as one list (web/DESIGN.md, Plans): open plans by default, last changed first, each with its
- * current step and step strip. The page changes no plan; the line under the head says plans are edited from the CLI.
- */
 export function PlansList({ project, initialError, slots = NO_SLOTS }: { project: string; initialError: ApiErrorInfo | null; slots?: PlansSlots }) {
   const t = useTranslations("plans");
   const tStates = useTranslations("states");

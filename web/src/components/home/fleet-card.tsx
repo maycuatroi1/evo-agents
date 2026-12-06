@@ -19,12 +19,6 @@ import { cn } from "@/lib/utils";
 
 import { CARD_LINK, HomeCard, Relative } from "./parts";
 
-/**
- * Home's Fleet card: the machines the visitor's own workers run on (GET /v1/machines, every 10 seconds), one per row,
- * with its pills only when something is unusual and three small meters (CPU, memory, free disk), or when it was last
- * heard from when the hub cannot reach it.
- */
-
 function FleetMachine({ machine }: { machine: Machine }) {
   const t = useTranslations("workers.machines");
   const report = machineReport(machine);

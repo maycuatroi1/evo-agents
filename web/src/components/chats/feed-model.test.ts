@@ -52,7 +52,6 @@ describe("a chat's feed", () => {
     expect(feed.oldestSeq).toBe(1);
     expect(feed.more).toBe(true);
     expect(mainMessages(feed).map((item) => item.id)).toEqual([1, 4]);
-    // The reply in the page is in the count the page gave: not counted again.
     expect(replyCount(feed, 1)).toBe(2);
   });
 
@@ -63,7 +62,6 @@ describe("a chat's feed", () => {
     const { feed } = applyEvents(start, [event(3, { kind: "message_changed", message: changed }), event(4, { kind: "message_changed", message: message(8, 8) })], "octo");
     expect(feed.entries.get(1)?.message.outputs?.map((item) => item.id)).toEqual([5]);
     expect(replyCount(feed, 1)).toBe(2);
-    // A message the page never read stays out: it is not in the window shown.
     expect(feed.entries.has(8)).toBe(false);
     expect(feed.lastSeq).toBe(4);
   });
@@ -134,7 +132,6 @@ describe("a chat's feed", () => {
     expect(changed.feed.entries).toBe(start.entries);
     const removed = applyEvents(changed.feed, [event(5, { kind: "image_changed", image: { image_url: null, by: "octo" } })], "octo");
     expect(removed.image).toEqual({ image_url: null, by: "octo" });
-    // A repeat of an event already applied changes nothing, the image included.
     expect(applyEvents(removed.feed, [event(4, { kind: "image_changed", image: { image_url: "/v1/chats/1/image?v=bbbb", by: "mai" } })], "octo").image).toBeNull();
     expect(applyEvents(start, [event(2, { message: message(2, 2) })], "octo").image).toBeNull();
   });
@@ -171,9 +168,9 @@ describe("a chat's feed", () => {
     const claimed = withProgress(start, [step(1, 7, "claimed"), step(2, 8, "inbox")]);
     expect(claimed.entries.get(1)?.message.progress?.map((item) => item.step)).toEqual(["claimed"]);
     expect(claimed.entries.get(2)?.message.progress?.map((item) => item.step)).toEqual(["inbox"]);
-    expect(claimed.entries.get(3)).toBe(start.entries.get(3)); // no progress before or after: the same entry
-    expect(withProgress(claimed, [step(1, 7, "claimed"), step(2, 8, "inbox")])).toBe(claimed); // nothing changed
-    const answered = withProgress(claimed, [step(9, 9, "working")]); // a message the page does not hold
+    expect(claimed.entries.get(3)).toBe(start.entries.get(3));
+    expect(withProgress(claimed, [step(1, 7, "claimed"), step(2, 8, "inbox")])).toBe(claimed);
+    const answered = withProgress(claimed, [step(9, 9, "working")]);
     expect([1, 2, 3].map((id) => answered.entries.get(id)?.message.progress ?? [])).toEqual([[], [], []]);
     expect(answered.entries.has(9)).toBe(false);
   });

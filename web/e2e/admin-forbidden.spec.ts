@@ -1,13 +1,8 @@
 import { expect, isDeployed, test } from "./support/fixtures";
 import { ADMIN_ACCOUNT, newAccount, uniqueName } from "./support/hub";
 
-test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+test.use({ uiLocale: "vi" });
 
-/**
- * The admin area belongs to hub admins because the API says so, not because the web hides a menu: a reader opening
- * any admin page sees the no-access state, every admin route answers 403 to their session, and a cookie write
- * without the session's X-Evo-CSRF header is refused even for an admin.
- */
 test.skip(isDeployed, "seeds users through the local stack");
 
 const PAGES = [
@@ -28,7 +23,7 @@ test("a reader opening the admin area sees the no-access state on every page", a
     const state = page.getByTestId("state-forbidden");
     await expect(state, path).toBeVisible();
     await expect(state.getByRole("heading", { name: "Bạn không có quyền xem trang này" })).toBeVisible();
-    await expect(page.getByTestId("admin-nav")).toHaveCount(0); // the admin tabs are not offered either
+    await expect(page.getByTestId("admin-nav")).toHaveCount(0);
     await expect(page.getByTestId("admin-overview")).toHaveCount(0);
     await expect(page.getByTestId("diagnostics-table")).toHaveCount(0);
     await expect(page.getByTestId("members-table")).toHaveCount(0);
@@ -64,7 +59,6 @@ test("a reader calling each admin API directly gets 403, writes included", async
     expect(body.error).toBe("forbidden");
     expect(body.message).toContain("EVO_HUB_ADMINS");
   }
-  // Nothing changed: still a reader at the same level.
   const projects = await (await page.request.get("/v1/projects")).json();
   expect(projects).toEqual([expect.objectContaining({ name: project, role: "reader", max_level: "internal" })]);
 });
@@ -84,13 +78,13 @@ test("a grant made with an admin's cookie but without X-Evo-CSRF is refused with
     expect((await refused.json()).message).toContain("X-Evo-CSRF");
   }
   const users: { login: string }[] = await (await page.request.get("/v1/admin/users")).json();
-  expect(users.map((user) => user.login)).not.toContain(target.login); // nothing was granted
+  expect(users.map((user) => user.login)).not.toContain(target.login);
 
   const csrf = (await (await page.request.get("/v1/auth/web/csrf")).json()).csrf as string;
   const granted = await page.request.put(path, { data: body, headers: { "X-Evo-CSRF": csrf } });
   expect(granted.status()).toBe(200);
   expect(await granted.json()).toMatchObject({ project, login: target.login, role: "reader", created: true });
   const revoke = await page.request.delete(path);
-  expect(revoke.status()).toBe(403); // a revoke is a write too
+  expect(revoke.status()).toBe(403);
   expect((await page.request.delete(path, { headers: { "X-Evo-CSRF": csrf } })).status()).toBe(204);
 });

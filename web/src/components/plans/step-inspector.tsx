@@ -16,14 +16,6 @@ import { stepHref } from "./links";
 import { Prose, Verbatim } from "./prose";
 import { BlockingBadge, StepStatusBadge, StepStatusIcon } from "./status";
 
-/**
- * The inspector of the Graph view: what a step's page says about the selected step, read only and without its runs, so
- * a reader can follow the plan without leaving the graph. Every dependency the step declares is listed, drawn or not,
- * each a button that selects that step; the plan's criteria the step names are quoted. Nothing here runs or changes
- * the step: the link at the foot opens its page, where that happens.
- */
-
-/** Evidence shows this many lines until "Show all". */
 const EVIDENCE_LINES = 3;
 
 export type InspectorProps = {
@@ -32,14 +24,11 @@ export type InspectorProps = {
   project: string;
   planId: string;
   criteria: StepCriterion[];
-  /** Selects another step and brings it into view. */
   onSelect: (key: string) => void;
   onClose: () => void;
-  /** The heading: a plain h3 beside the canvas, the sheet's title below 1024 px. */
   heading: (children: ReactNode) => ReactNode;
 };
 
-/** A button that selects a step of the plan, with its status icon; a key the plan lacks is plain text. */
 function StepButton({ step, at, onSelect, children }: { step: PlanStep; at: string; onSelect: (key: string) => void; children?: ReactNode }) {
   const t = useTranslations("plans.graph");
   return (

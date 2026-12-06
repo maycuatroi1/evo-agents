@@ -42,11 +42,6 @@ type Row = MemoryRow;
 
 const sum = (counts: Map<string, number>) => [...counts.values()].reduce((total, count) => total + count, 0);
 
-/**
- * The filters in the URL. Changing them replaces the URL through the History API, which Next.js syncs with
- * useSearchParams without asking the server for the page again: the queries run here, and a reload or a shared link
- * gets the same view rendered on the server.
- */
 function useFilters(): [MemoryFilters, (next: MemoryFilters) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -57,13 +52,10 @@ function useFilters(): [MemoryFilters, (next: MemoryFilters) => void] {
 
 type BrowserProps = {
   scope: MemoryScope;
-  /** What the server's prefetch of the list or the search failed with, if it did. */
   initialError: ApiErrorInfo | null;
-  /** For a project: the project's own prefetch failure. */
   projectError?: ApiErrorInfo | null;
 };
 
-/** The memories of a project, or the visitor's personal ones: facets, full-text search, and the table. */
 export function MemoryBrowser({ scope, initialError, projectError = null }: BrowserProps) {
   if (scope.kind === "project") {
     return <ProjectMemories project={scope.project} initialError={initialError} projectError={projectError} />;
@@ -113,7 +105,6 @@ function Memories({
   const [read, setFilters] = useFilters();
   const filters = scope.kind === "project" ? read : { ...read, agent: null }; // a personal memory has no agent
   const searching = filters.q.length > 0;
-  // One of the two runs: the whole list, or the search (narrowed to a location on the server).
   const list = useHubQuery(
     { ...memoryListQuery(browserApi, scope, filters.agent), enabled: !searching },
     searching ? null : initialError,
@@ -177,7 +168,6 @@ function MemoryList({
   const items = state.status === "success" ? state.data.items : null;
   const agents = useAgentOptions(isProject ? scope.project : null, filters.agent, t("facets.shared"));
 
-  // No memory at all and no filter (an agent's list is a filter: its empty table keeps the facet to go back): the page says what memories are, without a toolbar over nothing.
   if (items !== null && items.length === 0 && !isFiltered(filters)) {
     return (
       <>
@@ -318,7 +308,6 @@ function MemoryList({
   );
 }
 
-/** Where personal memories come from, above their list. */
 function PersonalNote() {
   const t = useTranslations("memories");
   return (
@@ -329,10 +318,6 @@ function PersonalNote() {
   );
 }
 
-/**
- * The agents whose memories the list can show instead of the project's shared ones (`null`, labelled `shared`): every
- * agent of the project but its default, which keeps none, and the one in force even when it is not among them.
- */
 function useAgentOptions(project: string | null, selected: string | null, shared: string): FacetOption[] {
   const state = useQuery({ ...agentsQuery(browserApi, project ?? ""), enabled: project !== null });
   if (project === null) return [];
@@ -341,14 +326,8 @@ function useAgentOptions(project: string | null, selected: string | null, shared
   return [{ value: null, label: shared }, ...handles.map((handle) => ({ value: handle, label: `@${handle}`, mono: true }))];
 }
 
-/** The words of the facets, from the page's messages. */
 type FacetWords = { all: string; harness: string; type: (type: (typeof MEMORY_TYPES)[number]) => string };
 
-/**
- * The facets of the rows a list or a search returned, and the rows shown: the locations (the project's declared ones,
- * and the one in force even when no memory sits there) and the types, each counted over the rows the other facet
- * leaves. In a search the location is applied by the API, so only the type narrows here, and locations go uncounted.
- */
 function memoryFacets(items: Row[], filters: MemoryFilters, declared: string[], scope: MemoryScope, words: FacetWords) {
   const searching = filters.q.length > 0;
   const shown = applyFilters(items, searching ? { ...filters, location: null } : filters);

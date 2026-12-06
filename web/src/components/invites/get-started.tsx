@@ -26,7 +26,6 @@ import type { InvitePreview } from "./queries";
 type Props = {
   invite: Pick<InvitePreview, "kind" | "project" | "role">;
   hubUrl: string;
-  /** The button that makes a pairing code, from the workers feature (the page composes the two). */
   pairing: ReactNode;
 };
 
@@ -48,7 +47,6 @@ function Step({ number, title, hint, children, testId }: { number: number; title
   );
 }
 
-/** A link button whose label carries a project name: it wraps, anywhere in a long name, instead of widening the page. */
 const NAMED_LINK = "h-auto min-h-8 max-w-full self-start py-1.5 text-left whitespace-normal [overflow-wrap:anywhere]";
 
 function AgentCommands({ agent, commands, testId }: { agent: string; commands: readonly string[]; testId: string }) {
@@ -68,11 +66,6 @@ function AgentCommands({ agent, commands, testId }: { agent: string; commands: r
   );
 }
 
-/**
- * What to run after accepting a link, in order: the CLI, its sign-in to this hub, the plugins, a harness and its
- * registration (a register link only), a worker paired with a code and kept running as a service, then Run plan.
- * A reader cannot pair a worker or run a plan, so their list ends with the project to read.
- */
 export function GetStarted({ invite, hubUrl, pairing }: Props) {
   const t = useTranslations("invite.start");
   const ids = useId();
@@ -82,7 +75,7 @@ export function GetStarted({ invite, hubUrl, pairing }: Props) {
   const project = invite.project;
   const typed = name.trim();
   const invalid = typed !== "" && !PROJECT_NAME.test(typed);
-  const next = register ? 5 : 4; // the step after the plugins, and after the harness of a register link
+  const next = register ? 5 : 4;
 
   return (
     <section aria-labelledby={`${ids}-title`} className="flex flex-col gap-5" data-testid="invite-get-started">

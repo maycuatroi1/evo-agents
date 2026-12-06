@@ -19,11 +19,9 @@ import { useAgentFailure, useEditAgent } from "./hooks";
 import { type AgentDraft, draftOf, draftProblems, editBody, type FieldProblem, hasProblems } from "./model";
 import { agentOptionsQuery } from "./options";
 
-/** The axes an agent's config in a system shows: what it may run on, use and load. The others stay in Edit agent. */
 const CONFIG_AXES: readonly Axis[] = ["model", "skill", "tool"];
 type RunsOn = Agent["runs_on"];
 
-/** The PATCH of the config: the form's changes (`editBody`) and where its runs run; null when nothing changed. */
 export function configBody(draft: AgentDraft, runsOn: RunsOn, agent: Agent): AgentEdit | null {
   const body = editBody(draft, agent) ?? {};
   if (runsOn !== agent.runs_on) body.runs_on = runsOn;
@@ -33,18 +31,10 @@ export function configBody(draft: AgentDraft, runsOn: RunsOn, agent: Agent): Age
 type Props = {
   project: string;
   agent: Agent;
-  /** Whether the visitor may change the agent: an admin of the project. Otherwise the fields only read. */
   canChange: boolean;
-  /** Called with the agent as the hub saved it, at its new version. */
   onSaved: (agent: Agent) => void;
 };
 
-/**
- * An agent's config in a side panel (the designer of an agent system): its name, description, instructions, where
- * its runs run, the models, skills and tools it may use, and the starters the chat offers. Saving writes the agent's
- * next version against the version it opened on, as Edit agent does; the caller then pins that version. Mounted again
- * for each agent and version (its `key`), so it starts from the agent as the hub holds it.
- */
 export function AgentConfigPanel({ project, agent, canChange, onSaved }: Props) {
   const t = useTranslations("agents.form");
   const tc = useTranslations("agents.config");

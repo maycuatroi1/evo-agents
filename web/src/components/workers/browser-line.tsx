@@ -16,11 +16,6 @@ import { useWorkerFailure, useWorkerWrite } from "./hooks";
 import type { Worker } from "./queries";
 import { setBrowserInstall } from "./update-worker";
 
-/**
- * The browser line at the foot of the Runtimes card: the Chromium the worker's daemon starts for runs dispatched with a
- * browser, or that it has none. Its owner installs one from here (Install browser), cancels an open request, and reads
- * why the last one failed; everyone who may see the worker reads the same line without the buttons.
- */
 export function BrowserLine({ worker, isOwner }: { worker: Worker; isOwner: boolean }) {
   const t = useTranslations("workers.browserInstall");
   const offer = browserInstallOffer(worker);
@@ -62,7 +57,6 @@ export function BrowserLine({ worker, isOwner }: { worker: Worker; isOwner: bool
   );
 }
 
-/** What an open request waits for, with when it was asked. */
 function OpenRequest({ worker, phase }: { worker: Worker; phase: "offline" | "installing" }) {
   const t = useTranslations("workers.browserInstall");
   return (
@@ -80,11 +74,6 @@ function OpenRequest({ worker, phase }: { worker: Worker; phase: "offline" | "in
   );
 }
 
-/**
- * The owner's button: Install browser, or Cancel while a request is open, greyed with why when the daemon is too old. It
- * waits for the hub, then says so in a toast; a 404 or 409 reloads the page to what the hub holds with the reason in a
- * toast, anything else stays under the button until the next try, as Update now does.
- */
 function Controls({ worker, offer }: { worker: Worker; offer: BrowserInstallOffer }) {
   const t = useTranslations("workers.browserInstall");
   const tErrors = useTranslations("workers.errors");
@@ -97,7 +86,7 @@ function Controls({ worker, offer }: { worker: Worker; offer: BrowserInstallOffe
   const run = async () => {
     if (write.isPending || blocked) return;
     try {
-      await write.mutateAsync(ask); // resolves once the worker queries were reloaded
+      await write.mutateAsync(ask);
     } catch (error) {
       const failed = failure(error, { 409: t("refused") });
       if (failed.status === 404 || failed.status === 409) {

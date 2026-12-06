@@ -46,7 +46,6 @@ export function GrantsTable({
         cell: (info) => (
           <span className="flex flex-col items-start gap-1">
             <RoleBadge role={info.getValue()} />
-            {/* The visibility column is hidden on a phone: show the visibility here instead. */}
             <VisibilityLevel level={info.row.original.max_level} className="text-xs text-muted-foreground sm:hidden" />
           </span>
         ),

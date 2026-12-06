@@ -37,14 +37,6 @@ import {
 } from "./support/srs";
 import { toast } from "./support/toast";
 
-/**
- * Criterion a5 of plan srs-tasks-plugins in the browser, against the real API: a project that enabled the core plugin
- * srs has SRS in its menu, the documents, a document's contents with each section read and edited in place, a use
- * case's page with its steps, business rules, screens and trace in the knowledge graph, the review that approves a
- * version or returns it, and the comparison of two versions; a reader only reads; a project that has not enabled it
- * has no menu item, and its pages and API answer 404. Criterion a14 of plan srs-conflicts-and-tasks: the review page's
- * Findings card, and Approve locked while @ba reviews the round or a finding to decide is open, with its settle chat.
- */
 test.skip(isDeployed, "enables plugins and seeds documents through the local stack");
 
 function main(page: Page) {
@@ -96,7 +88,6 @@ test("a writer imports Markdown after its preview, reads the contents and a use 
   await expect(toast(page, `Imported ${SAMPLE_SLUG} as v1`)).toBeVisible();
   await expect(page).toHaveURL(documentPath(project, "?v=1"));
 
-  // The contents: the tree of headings, the use case drawn from its fields, and its own page.
   const toc = main(page).getByTestId("srs-toc");
   await toc.getByRole("link", { name: new RegExp(USE_CASE.title) }).click();
   await expect(main(page).getByTestId("srs-item-title")).toHaveText(USE_CASE.title);
@@ -111,7 +102,6 @@ test("a writer imports Markdown after its preview, reads the contents and a use 
   await main(page).getByTestId("srs-steps").getByRole("link", { name: RULE.code }).click();
   await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(RULE.title);
 
-  // Edit the use case in place: the save is v2, a draft, which its writer sends to review.
   await page.goto(documentPath(project, `?s=${encodeURIComponent(USE_CASE.code)}`));
   await main(page).getByTestId("srs-edit").click();
   const editor = main(page).getByTestId("srs-editor");
@@ -147,12 +137,10 @@ test("another writer returns and then approves a version its author cannot revie
   const v2 = await editItem(author, project, USE_CASE.code, (held) => `${held}\n\nThe shop keeps the cart for a day.`);
   await submitVersion(author, project, v2);
 
-  // Its author cannot review it, admin as they are.
   await page.goto(documentPath(project, `/versions/${v2}`));
   await expect(main(page).getByTestId("srs-review-blocked")).toContainText(`You wrote v1, v2 since the first version`);
   await expect(main(page).getByTestId("srs-review-form")).toHaveCount(0);
 
-  // Another writer returns it with a note, then approves it once it is back in review.
   await signOut(page);
   await signInAs(reviewer);
   await page.goto(documentPath(project, `/versions/${v2}`));
@@ -171,7 +159,6 @@ test("another writer returns and then approves a version its author cannot revie
   await expect(toast(page, `Approved v${v2}`)).toBeVisible();
   await expect(main(page).getByTestId("srs-review-approved")).toBeVisible();
 
-  // The reviewer comments on the use case and resolves the thread.
   await page.goto(itemPath(project, USE_CASE.code));
   await main(page).getByTestId("srs-comment-form").getByRole("textbox").fill("Is a day long enough?");
   await main(page).getByTestId("srs-comment-submit").click();
@@ -181,7 +168,6 @@ test("another writer returns and then approves a version its author cannot revie
   await thread.getByTestId("srs-thread-resolve").click();
   await expect(thread.getByTestId("srs-thread-state")).toHaveText(`Resolved by ${reviewer.login}`);
 
-  // A reader reads the approved version, compares v1 with v2, and finds no control that writes.
   await signOut(page);
   await signInAs(reader);
   await page.goto(documentPath(project));
@@ -224,7 +210,6 @@ test("a use case's page traces the task that implements it through the project's
       body: { title, description_md: "", outcome_md: "", priority: "medium", links: { use_cases: [USE_CASE.code] } },
     }),
   );
-  // The approval and the task each queued a build; the stack runs the one that waits, as the worker would.
   const built = await fetch(`${STACK_URL}/kg/build`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -261,7 +246,6 @@ test("@ba's review holds Approve: the card fills as @ba records, the finding to 
   const sent = await submitVersion(author, project, v1);
   expect(sent.review_run?.state).toBe("queued");
 
-  // The reviewer opens the review while @ba's run waits for a worker: Approve waits for it, Request changes does not.
   await signOut(page);
   await signInAs(reviewer);
   await page.goto(documentPath(project, `/versions/${v1}`));
@@ -275,7 +259,6 @@ test("@ba's review holds Approve: the card fills as @ba records, the finding to 
   await expect(form.getByTestId("srs-review-lock")).toContainText("Approve waits for @ba's review of round 1");
   await expect(form.getByTestId("srs-review-run")).toHaveAttribute("data-run-id", String(sent.review_run!.id));
 
-  // @ba's run starts and records a conflict to decide and a duplicate: the card shows them while the run goes on.
   const review = await baStarts(ba, "task");
   expect(review).toBe(sent.review_run!.id);
   const decide = await baRecords(ba, review, {
@@ -303,7 +286,6 @@ test("@ba's review holds Approve: the card fills as @ba records, the finding to 
   await expect(form.getByTestId("srs-review-lock")).toContainText("Approve is locked: 1 finding to decide is open");
   await expect(approve).toBeDisabled();
 
-  // The run ends and the hub opens the settle chat, which the open finding to decide and the lock link to.
   await baEnds(ba, review, "One conflict to decide, a duplicate.");
   expect((await deliverPluginEvents(project)).delivered).toBeGreaterThan(0);
   const chat = (await findingsOf(reviewer, project)).find((one) => one.id === decide)?.chat_link ?? "";
@@ -314,7 +296,6 @@ test("@ba's review holds Approve: the card fills as @ba records, the finding to 
   await expect(form.getByTestId("srs-review-lock-chat")).toHaveAttribute("href", chat);
   await expect(approve).toBeDisabled();
 
-  // A reader sees the card and no form.
   await signOut(page);
   await signInAs(reader);
   await page.goto(documentPath(project, `/versions/${v1}`));
@@ -322,7 +303,6 @@ test("@ba's review holds Approve: the card fills as @ba records, the finding to 
   await expect(main(page).getByTestId("srs-review-blocked")).toBeVisible();
   await expect(main(page).getByTestId("srs-review-form")).toHaveCount(0);
 
-  // @ba's turn in the settle chat resolves the conflict as the reviewer decided there: Approve is free, and approves.
   const turn = await baStarts(ba, "chat");
   await baFinding(ba, turn, { action: "resolve", finding: decide, resolution: "Keep 3 retries; billing moves to 3.", settled_by: reviewer.login, chat_link: chat });
   await signOut(page);

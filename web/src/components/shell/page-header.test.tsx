@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Link from "next/link";
@@ -23,7 +22,6 @@ describe("PageHeader", () => {
     );
     const head = screen.getByTestId("head");
     const heading = within(head).getByRole("heading", { level: 1, name: "Run #12" });
-    // The title is set in the interface face at the kit's page-title size, never in mono.
     expect(heading.className).toContain("text-xl");
     expect(heading.className).not.toContain("font-mono");
     const row = heading.parentElement?.parentElement;
@@ -32,7 +30,6 @@ describe("PageHeader", () => {
     expect(row).toContainElement(screen.getByRole("button", { name: "Cancel" }));
     expect(head.querySelector("[data-slot=page-actions]")?.className).toContain("ml-auto");
     expect(head.querySelector("[data-slot=page-sub]")).toContainElement(screen.getByRole("link", { name: "agent-hub" }));
-    // No eyebrow, description paragraph or rule under the head.
     expect(head.className).not.toContain("border-b");
     expect(head.querySelectorAll("p")).toHaveLength(1);
   });

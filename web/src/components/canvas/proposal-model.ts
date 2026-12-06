@@ -1,10 +1,6 @@
 import type { CanvasProposal, CanvasTestCard, Cell, Confidence } from "./api";
 import { CELLS, CONFIDENCES, valueText } from "./model";
 
-/**
- * The pure model of the proposals that wait on a canvas: a new claim read from the fields it sets, and the proposals
- * one writer made for one reason gathered so the page says the reason once.
- */
 const TEST_CARD_FIELDS = [
   "hypothesis",
   "test",
@@ -18,7 +14,6 @@ const TEST_CARD_FIELDS = [
   "deadline",
 ] as const satisfies readonly (keyof CanvasTestCard)[];
 
-/** A test card a proposal sets, with every field the pages read (null where it sets none); null when it sets nothing. */
 export function testCardFrom(value: unknown): CanvasTestCard | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const source = value as Record<string, unknown>;
@@ -26,7 +21,6 @@ export function testCardFrom(value: unknown): CanvasTestCard | null {
   return Object.values(card).some((field) => field !== null && field !== "") ? card : null;
 }
 
-/** What a proposal of a new claim would make, read from the fields it sets as an edit sets them. */
 export type ProposedClaim = {
   cell: Cell | null;
   text: string;
@@ -35,7 +29,6 @@ export type ProposedClaim = {
   signalKeys: string[];
   useCases: string[];
   problems: string[];
-  /** The fields it sets besides those above (a place in the cell, a delivery), each with its value. */
   other: { field: string; value: unknown }[];
 };
 
@@ -60,13 +53,8 @@ export function proposedClaim(fields: Record<string, unknown>): ProposedClaim {
   };
 }
 
-/** Proposals that one writer made for one reason (a brainstorm's), so the page says the reason once over them. */
 export type ProposalGroup<P> = { key: string; reason: string; proposals: P[] };
 
-/**
- * The proposals in the order the hub lists them, those that share their reason and their writer (the same agent run,
- * or the same person) gathered at the first of them; a proposal without a reason stands alone.
- */
 export function proposalGroups<P extends Pick<CanvasProposal, "id" | "reason" | "provenance">>(proposals: readonly P[]): ProposalGroup<P>[] {
   const groups = new Map<string, ProposalGroup<P>>();
   for (const proposal of proposals) {

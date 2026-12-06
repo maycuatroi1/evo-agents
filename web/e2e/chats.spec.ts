@@ -28,16 +28,6 @@ import { open } from "./support/plans";
 import { runsOf } from "./support/runs";
 import { toast } from "./support/toast";
 
-/**
- * The Chats module against the real API (docs/hub.md, Group chats): a member makes a chat from the sidebar with an
- * agent and a person, mentions the agent through the @ suggestions, and watches the run that makes come in live (the
- * agent's eyes, its reply in the thread with the run and the draft pull request, the check mark); reactions put and
- * taken off, and another member's arriving live; a thread opened from a link to a reply, answered in place, and the
- * hub's answer to a mention it refuses; the members sheet adding and taking out an agent and a person, and leaving; the row of agents opening a direct chat, each chat's face and last message in the list, and a group's
- * image changed from its head; a direct chat drawn as a chat app, the member's messages on the right and the agent's
- * answers in the line under them, Reply going on in the session. The specs are the worker: they claim the chat run
- * and post the agent's reply as the daemon does, so no model is asked anything. Pages render in English.
- */
 test.skip(isDeployed, "makes chats through the local stack");
 
 const PARTY = "\u{1F389}";
@@ -67,7 +57,6 @@ test("Enter sends a chat message and Shift Enter adds a line to it, as in messen
   await expect(box).toHaveValue("");
   await expect(messageOf(page, "The nightly build is red.")).toHaveCount(1);
   expect((await chatPageOf(me, chat.id)).messages.map((item) => item.body)).toEqual(["The nightly build is red.\nSince Tuesday."]);
-  // Enter on a blank box sends nothing and says why; Cmd or Ctrl with Enter still sends.
   await box.press("Enter");
   await expect(main(page).getByTestId("chat-composer-problem")).toBeVisible();
   await box.fill("And the release notes.");
@@ -85,7 +74,6 @@ test("under a mention the thread says at once that the agent got it, then each s
   const chat = await createChatByApi(me, { title: "Setup talk", agents: [handle] });
   await open(page, chatPath(chat.id));
 
-  // The answer to the message already says the agent got it and the worker its run waits for: a still, neutral dot.
   const box = main(page).getByTestId("chat-composer-text");
   await box.fill(`@${handle} is the wait test flaky?`);
   await box.press("Control+Enter");
@@ -98,7 +86,6 @@ test("under a mention the thread says at once that the agent got it, then each s
   const runId = Number(await line.getAttribute("data-run-id"));
   await expect(asked.getByTestId("mention-run-link")).toHaveAttribute("data-run-id", String(runId));
 
-  // Each step its worker notes replaces the one before, live, with the running dot; no message comes with them.
   await claimOnly(live, runId);
   await expect(line).toHaveText(`${handle}: worker ${workerName} claimed the run`);
   await expect(line.locator(".animate-live-ping")).toHaveCount(1);
@@ -113,14 +100,12 @@ test("under a mention the thread says at once that the agent got it, then each s
     await expect(asked.getByTestId("message-progress-step")).toHaveCount(1);
   }
   await agentStarts(live, runId);
-  // Working, the step line gives way to the run's turn line: who works, for how long and what it does.
   await expect(asked.getByTestId("message-progress-step")).toHaveCount(0);
   await expect(asked.getByTestId("turn-line-text")).toContainText(`${handle} working for`);
   await expect(asked.getByTestId("turn-line").getByRole("status")).toContainText(`${handle} is working on it`);
   await expect(main(page).getByTestId("chat-log").getByTestId("chat-message")).toHaveCount(1);
 
-  // A message in the thread while the agent works waits in the inbox of that turn, until the agent takes it.
-  await asked.hover(); // React and Reply in thread show while the pointer is over the message
+  await asked.hover();
   await asked.getByTestId("message-reply").click();
   const thread = page.getByTestId("chat-thread");
   await expect(thread).toHaveAttribute("data-state", "ready");
@@ -130,7 +115,6 @@ test("under a mention the thread says at once that the agent got it, then each s
   await expect(more).toHaveText(`${handle} got it, in the inbox of the running turn`);
   await expect(more.locator(".animate-live-ping")).toHaveCount(0);
 
-  // The agent's reply ends the line under the first message; the one it took next works until its own answer.
   await agentSays(live, runId, "Not flaky: it waits on the clock.");
   await expect(asked.getByTestId("message-progress")).toHaveCount(0);
   await expect(more).toHaveText(`${handle} got it, in the inbox of the running turn`);
@@ -150,16 +134,14 @@ test("a member makes a chat, mentions its agent through the suggestions and foll
   const mai = await signedInPerson("mai", [project]);
   const live = await chatWorker(me, project, uniqueName("mini"), 1, handle);
 
-  // The sidebar leads to Chats, which says what a chat is for while there is none.
   await open(page, "/");
-  await revealNavItem(page, "nav-chats"); // on Home, behind its rail's menu
+  await revealNavItem(page, "nav-chats");
   await page.getByTestId("nav-chats").click();
   await page.waitForURL("**/chats");
   await expect(main(page).getByRole("heading", { level: 1, name: "Chats" })).toBeVisible();
   await expect(page.getByTestId("nav-chats")).toHaveAttribute("aria-current", "page");
   await expect(main(page).getByTestId("chats-empty")).toBeVisible();
 
-  // New chat: a title, the agent of the project the member writes to, and a person searched and picked.
   await main(page).getByTestId("chats-empty-new").click();
   const dialog = page.getByTestId("new-chat-dialog");
   await expect(dialog.getByRole("heading", { name: "New chat" })).toBeVisible();
@@ -181,7 +163,6 @@ test("a member makes a chat, mentions its agent through the suggestions and foll
   await expect(main(page).getByTestId("chat-who")).toContainText(mai.login);
   await expect(main(page).locator(`[data-testid="chat-row"][data-chat-id="${chatId}"]`)).toHaveAttribute("aria-current", "page");
 
-  // @ opens the suggestions: the agent by handle, the project (its default agent) and the person; Enter puts it in.
   const box = main(page).getByTestId("chat-composer-text");
   await box.click();
   await box.pressSequentially("@");
@@ -197,7 +178,6 @@ test("a member makes a chat, mentions its agent through the suggestions and foll
   await box.press("Control+Enter");
   await expect(box).toHaveValue("");
 
-  // The mention made one chat run of the agent, for the member, on their worker; the message links it.
   const asked = messageOf(page, "please fix the flaky wait test");
   const runLink = asked.getByTestId("mention-run-link");
   await expect(runLink).toBeVisible();
@@ -206,20 +186,17 @@ test("a member makes a chat, mentions its agent through the suggestions and foll
   const run = (await runsOf(me, project)).find((item) => item.id === runId);
   expect([run?.kind, run?.profile, run?.dispatched_by, run?.chat_id]).toEqual(["chat", handle, me.login, chatId]);
 
-  // The worker claims it: the agent's eyes arrive on the message without a reload.
   await claimChatRun(live, runId);
   const eyes = asked.locator(`[data-testid="reaction-chip"][data-emoji="${EYES}"]`);
   await expect(eyes).toHaveAccessibleName(`Eyes: 1, by @${handle}`);
   await expect(eyes).toHaveAttribute("aria-pressed", "false");
 
-  // The agent's reply in the thread, then the run done: the check mark takes the eyes' place.
   const pull = "https://github.com/example-org/api/pull/7";
   await agentAnswers(live, runId, `Fixed the wait on chat/${runId}. Draft PR: ${pull}`);
   await expect(asked.getByTestId("thread-summary")).toContainText("1 reply");
   await expect(asked.locator(`[data-testid="reaction-chip"][data-emoji="${CHECK}"]`)).toHaveAccessibleName(`Check mark: 1, by @${handle}`);
   await expect(eyes).toHaveCount(0);
 
-  // The thread: the agent's face and name, its run and its draft pull request.
   await asked.getByTestId("thread-summary").click();
   const thread = page.getByTestId("chat-thread");
   await expect(thread.getByRole("heading", { name: "Thread" })).toBeVisible();
@@ -231,7 +208,6 @@ test("a member makes a chat, mentions its agent through the suggestions and foll
   await expect(reply.getByTestId("message-pull-link")).toContainText("PR #7 in example-org/api");
   await expect(page).toHaveURL(new RegExp(`/chats/${chatId}\\?thread=`));
 
-  // The run's page names its kind and leads back to the message it answers; its link shows while the pointer is on the reply.
   await reply.hover();
   await reply.getByTestId("message-run-link").click();
   await page.waitForURL(`**/p/${project}/runs/${runId}`);
@@ -250,7 +226,6 @@ test("reactions: a member puts an emoji and takes it off, another's arrives live
   const chat = await createChatByApi(me, { title: "Docs week", people: [mai.login], agents: [project] });
   const hello = await sendByApi(mai, chat.id, "The docs are up for review.");
 
-  // Mai's message waits unread: in the sidebar's count and on the chat's row.
   await open(page, "/chats");
   await expect(page.getByTestId("nav-chats-count")).toHaveText("1");
   await expect(page.getByTestId("nav-chats")).toHaveAccessibleName("Chats, 1 unread chat message");
@@ -261,10 +236,8 @@ test("reactions: a member puts an emoji and takes it off, another's arrives live
   await page.waitForURL(`**/chats/${chat.id}`);
   await expect(row).toHaveAttribute("data-unread", "0");
   await expect(page.getByTestId("nav-chats-count")).toHaveCount(0);
-  // The page drops the count before the hub has the read, so the hub is asked until it has it.
   await expect.poll(async () => (await chatsOf(me)).find((item) => item.id === chat.id)?.unread).toBe(0);
 
-  // Add a reaction from the message's actions, then take it off from its chip.
   const message = messageOf(page, "The docs are up for review.");
   await message.hover();
   await message.getByTestId("reaction-add").click();
@@ -276,7 +249,6 @@ test("reactions: a member puts an emoji and takes it off, another's arrives live
     { emoji: PARTY, count: 1, mine: false, people: [me.login], agents: [] },
   ]);
 
-  // Mai puts one too: it arrives live, and the chip counts both.
   await reactByApi(mai, chat.id, hello.id, PARTY);
   await expect(party).toHaveAccessibleName(`Party popper: 2, by you and ${mai.login}`);
   await party.click();
@@ -284,7 +256,6 @@ test("reactions: a member puts an emoji and takes it off, another's arrives live
   await expect(party).toHaveAttribute("aria-pressed", "false");
   expect((await chatPageOf(mai, chat.id)).messages.find((item) => item.id === hello.id)?.reactions[0].people).toEqual([mai.login]);
 
-  // A message of Mai's arrives live too, and the open chat reads it at once.
   await sendByApi(mai, chat.id, "Thanks for the party.");
   await expect(messageOf(page, "Thanks for the party.")).toBeVisible();
   await expect.poll(async () => (await chatsOf(me)).find((item) => item.id === chat.id)?.unread).toBe(0);
@@ -300,14 +271,12 @@ test("threads: a link to a reply opens its thread marked, a reply goes in it, an
   const root = await sendByApi(me, chat.id, "Who looks at the flaky wait test?");
   const answer = await sendByApi(mai, chat.id, "I can, after lunch.", root.id);
 
-  // A notice's link: the reply, shown in its thread and marked.
   await open(page, chatPath(chat.id, answer.id));
   const thread = page.getByTestId("chat-thread");
   await expect(thread).toHaveAttribute("data-root", String(root.id));
   await expect(thread.locator("[data-highlighted=true]")).toContainText("I can, after lunch.");
   await expect(thread.getByTestId("chat-thread-count")).toHaveText("1 reply");
 
-  // A reply in the thread: in it, counted under the first message.
   const box = thread.getByTestId("thread-composer-text");
   await box.fill("Thanks, ping me when done.");
   await thread.getByTestId("thread-composer-send").click();
@@ -321,7 +290,6 @@ test("threads: a link to a reply opens its thread marked, a reply goes in it, an
   await thread.getByTestId("chat-thread-close").click();
   await expect(thread).toHaveCount(0);
 
-  // An agent the member sees that is not in the chat: the mention says why, and the hub answers in its thread.
   const composer = main(page).getByTestId("chat-composer-text");
   await composer.fill(`@${outsider} can you take it?`);
   await composer.press("Control+Enter");
@@ -389,7 +357,6 @@ test("a chat run's decision shows under the agent's message in its thread and is
   const question = "The wait test fails twice in three. Retry or skip it?";
   const decision = await agentAsks(live, runId as number, "I can retry it or skip it.", question);
 
-  // The hub's link to the thread (?message=ROOT) shows the root; its replies, with the card, open from the root's summary.
   await open(page, chatPath(chat.id, root.id));
   await page.getByTestId("thread-summary").click();
   const thread = page.getByTestId("chat-thread");
@@ -398,10 +365,8 @@ test("a chat run's decision shows under the agent's message in its thread and is
   await expect(card).toHaveAttribute("data-decision-id", String(decision));
   await expect(card).toHaveAttribute("data-state", "open");
   await expect(card.getByRole("radio", { name: /Retry the flaky test/ })).toBeChecked();
-  // It follows the agent's message in the thread: the card is inside that message's row.
   await expect(thread.getByTestId("chat-message").filter({ hasText: "I can retry it or skip it." }).getByTestId("chat-decision")).toHaveCount(1);
 
-  // The agent's pick is checked: one click answers.
   await card.getByTestId("decision-send").click();
   await expect(card).toHaveAttribute("data-state", "answered");
   await expect(card.getByTestId("decision-answer-option")).toHaveAttribute("data-key", "retry");
@@ -416,7 +381,6 @@ test("the row of agents opens the member's direct chat with an agent, its compos
   const handle = uniqueName("reviewer");
   await createAgentByApi(me, project, { handle, name: "Code reviewer", color: "#16a34a" });
 
-  // The agents of the project the member writes to, its default first; none of the project it only reads.
   await open(page, "/chats");
   const strip = main(page).getByTestId("agent-strip");
   await expect(strip).toHaveAttribute("data-state", "ready");
@@ -430,7 +394,6 @@ test("the row of agents opens the member's direct chat with an agent, its compos
   await reviewer.hover();
   await expect(page.getByRole("tooltip")).toContainText(`@${handle}, ${project}`);
 
-  // Pressing it opens the direct chat, its composer focused: the agent's head, no members to add or take out.
   await reviewer.click();
   await page.waitForURL(/\/chats\/[0-9]+$/);
   const chatId = Number(new URL(page.url()).pathname.split("/").at(-1));
@@ -449,14 +412,12 @@ test("the row of agents opens the member's direct chat with an agent, its compos
   await expect(head.getByTestId("chat-image-button")).toHaveCount(0);
   await expect(reviewer).toHaveAttribute("aria-current", "true");
 
-  // Its row: the agent's face and name, nothing said yet.
   const row = main(page).locator(`[data-testid="chat-row"][data-chat-id="${chatId}"]`);
   await expect(row).toHaveAttribute("data-kind", "direct");
   await expect(row.getByTestId("chat-row-name")).toHaveText("Code reviewer");
   await expect(row.getByTestId("chat-avatar")).toHaveAttribute("data-face", "agent");
   await expect(row.getByTestId("chat-row-last")).toHaveText("No messages yet");
 
-  // Details: the agent and the member for good.
   await head.getByTestId("chat-details-open").click();
   const sheet = page.getByTestId("chat-members");
   await expect(sheet.getByRole("heading", { name: "Details" })).toBeVisible();
@@ -467,7 +428,6 @@ test("the row of agents opens the member's direct chat with an agent, its compos
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
 
-  // From another page, Enter on the agent opens the same chat again; the hub holds one.
   await open(page, "/chats");
   await expect(strip).toHaveAttribute("data-state", "ready");
   await reviewer.focus();
@@ -488,12 +448,10 @@ test("each chat's row shows its face, name and last message; a member changes a 
   const direct = await openDirectByApi(me, project);
   await sendByApi(me, pair.id, "Lunch at noon?");
   await sendByApi(mai, release.id, "The **docs** are up for review.");
-  // Lan's GitHub avatar fails to load: their initials stand in.
   await page.route(`${GITHUB_AVATARS}/u/${lan.id}*`, (route) => route.abort());
 
   await open(page, "/chats");
   const rowOf = (id: number) => main(page).locator(`[data-testid="chat-row"][data-chat-id="${id}"]`);
-  // A group: two of its other members (Mai with her GitHub avatar, the agent), the last message as "author: text", unread in bold.
   const releaseRow = rowOf(release.id);
   await expect(releaseRow.getByTestId("chat-avatar")).toHaveAttribute("data-face", "members");
   await expect(releaseRow.getByTestId("person-avatar").locator("img")).toHaveAttribute("src", new RegExp(`^${GITHUB_AVATARS}/u/${mai.id}\\?`));
@@ -503,17 +461,14 @@ test("each chat's row shows its face, name and last message; a member changes a 
   await expect(releaseRow).toHaveAccessibleDescription(`${mai.login}: The docs are up for review.`);
   await expect(releaseRow.getByTestId("chat-row-name")).toHaveCSS("font-weight", "600");
   await expect(releaseRow.getByTestId("chat-row-time")).toHaveAttribute("datetime", /.+/);
-  // One other member: that member's face, here their initials since their avatar failed; the member's own message.
   const pairRow = rowOf(pair.id);
   await expect(pairRow.getByTestId("person-avatar")).toHaveCount(1);
-  await expect(pairRow.getByTestId("person-avatar")).toHaveText("EL"); // e2e-lan-...
+  await expect(pairRow.getByTestId("person-avatar")).toHaveText("EL");
   await expect(pairRow.getByTestId("person-avatar").locator("img")).toHaveCount(0);
   await expect(pairRow.getByTestId("chat-row-last")).toHaveText("You: Lunch at noon?");
   await expect(pairRow.getByTestId("chat-row-name")).toHaveCSS("font-weight", "500");
-  // A direct chat: its agent's face and name.
   await expect(rowOf(direct.id).getByTestId("chat-avatar")).toHaveAttribute("data-face", "agent");
 
-  // The group's head: its face is the button that changes its image; the menu says what it takes.
   await releaseRow.click();
   await page.waitForURL(`**/chats/${release.id}`);
   const head = main(page).getByTestId("chat-head");
@@ -526,7 +481,6 @@ test("each chat's row shows its face, name and last message; a member changes a 
   await expect(menu.getByTestId("chat-image-remove")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  // A file of another type, then one over 512 KiB: each refused under the head before anything is sent.
   const input = head.getByTestId("chat-image-input");
   await input.setInputFiles({ name: "face.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
   await expect(head.getByTestId("chat-image-problem")).toHaveText("Pick a PNG, JPEG or WebP image.");
@@ -534,7 +488,6 @@ test("each chat's row shows its face, name and last message; a member changes a 
   await expect(head.getByTestId("chat-image-problem")).toHaveText("The image is over 512 KiB.");
   expect((await chatPageOf(me, release.id)).chat.image_url).toBeNull();
 
-  // A PNG: the head and the row show it, and Mai's list has it too.
   await input.setInputFiles({ name: "face.png", mimeType: "image/png", buffer: PIXEL_PNG });
   await expect(toast(page, "Chat image changed")).toBeVisible();
   await expect(head.getByTestId("chat-image-problem")).toHaveCount(0);
@@ -544,7 +497,6 @@ test("each chat's row shows its face, name and last message; a member changes a 
   await expect(releaseRow.getByTestId("chat-avatar")).toHaveAttribute("data-face", "image");
   expect((await chatsOf(mai)).find((item) => item.id === release.id)?.image_url).toMatch(new RegExp(`^/v1/chats/${release.id}/image\\?`));
 
-  // Removed after a confirmation: the members' faces again.
   await face.click();
   await menu.getByTestId("chat-image-remove").click();
   const confirm = page.getByTestId("chat-image-remove-confirm");
@@ -553,7 +505,6 @@ test("each chat's row shows its face, name and last message; a member changes a 
   await expect(toast(page, "Chat image removed")).toBeVisible();
   await expect(face.getByTestId("chat-avatar")).toHaveAttribute("data-face", "members");
 
-  // Mai sets one: it arrives live, without a reload.
   await putChatImageByApi(mai, release.id, PIXEL_PNG);
   await expect(face.getByTestId("chat-avatar")).toHaveAttribute("data-face", "image");
   await expect(face.getByTestId("chat-image")).toBeVisible();
@@ -569,7 +520,6 @@ test("a direct chat reads as a chat app: the member's messages on the right, the
   await open(page, chatPath(chat.id));
   await expect(main(page).getByTestId("chat-empty")).toContainText("every message goes to Code reviewer, and its answer shows right under yours");
 
-  // A message without @: the member's own, on the right with no face; the agent took it as a new task.
   const box = main(page).getByTestId("chat-composer-text");
   await box.fill("Is the wait test flaky?");
   await box.press("Control+Enter");
@@ -580,7 +530,6 @@ test("a direct chat reads as a chat app: the member's messages on the right, the
   await claimChatRun(live, runId);
   await agentAnswers(live, runId, "Not flaky: it waits on the clock.");
 
-  // The answer arrives live in the chat's own line, right under the message: the agent's face and name, no thread.
   const answer = messageOf(page, "Not flaky: it waits on the clock.");
   await expect(answer).toHaveAttribute("data-author", "agent");
   await expect(answer).toHaveAttribute("data-mine", "false");
@@ -598,14 +547,12 @@ test("a direct chat reads as a chat app: the member's messages on the right, the
   expect(log.x + log.width - (mine.x + mine.width), "the member's bubble ends at the right of the reading column").toBeLessThan(32);
   expect(theirs.x - log.x, "the agent's bubble starts after its face, at the left of the reading column").toBeLessThan(80);
   expect(theirs.y).toBeGreaterThan(mine.y);
-  // On a wide window the line is a reading column of 56 rem in the middle of the log, not pinned to its left.
   await page.setViewportSize({ width: 1920, height: 1080 });
   await expect.poll(async () => Math.round((await main(page).getByTestId("chat-messages").boundingBox())!.width)).toBe(896);
   const wideLog = (await main(page).getByTestId("chat-log").boundingBox())!;
   const column = (await main(page).getByTestId("chat-messages").boundingBox())!;
   expect(Math.abs(column.x + column.width / 2 - (wideLog.x + wideLog.width / 2)), "the reading column is centred").toBeLessThan(12);
 
-  // Reply on the answer: the composer says what it answers and takes the focus; the reply goes on in the session.
   await answer.hover();
   await answer.getByTestId("message-reply").click();
   const replying = main(page).getByTestId("chat-composer-replying");
@@ -627,7 +574,6 @@ test("a direct chat reads as a chat app: the member's messages on the right, the
   expect(thread[2].mentions.map((mention) => [mention.handle, mention.via])).toEqual([[handle, "thread"]]);
   const followRun = thread[2].mentions[0].run_id as number;
 
-  // A new task while that turn waits; the turn's answer then comes after it, so it quotes the reply it answers.
   await box.fill("Check the docs too?");
   await box.press("Control+Enter");
   await expect(messageOf(page, "Check the docs too?")).toBeVisible();
@@ -654,7 +600,6 @@ test("threads: the column beside the chat widens with its bar and keeps its widt
   await expect(thread).toHaveAttribute("data-state", "ready");
   await page.screenshot({ path: info.outputPath("thread-column.png") });
 
-  // The bar: Left widens the column, the width is kept for the next visit.
   const bar = page.getByTestId("chat-thread-resize");
   const before = (await thread.boundingBox())!.width;
   await bar.focus();
@@ -666,7 +611,6 @@ test("threads: the column beside the chat widens with its bar and keeps its widt
   await expect(thread).toHaveAttribute("data-state", "ready");
   await expect.poll(async () => Math.round((await thread.boundingBox())!.width)).toBe(Math.round(widened));
 
-  // Expand: the thread takes the whole view, the chat's messages hide, and Collapse puts it back.
   await thread.getByTestId("chat-thread-expand").click();
   await expect(main(page).getByTestId("chat-composer-text")).toBeHidden();
   await expect(bar).toHaveCount(0);

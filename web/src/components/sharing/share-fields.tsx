@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 
 import { TERMS_WARNING } from "./model";
 
-/** A field of the share dialog: its label, the control, a hint and, once the form was sent, its problem. */
 export function ShareField({
   id,
   label,
@@ -45,15 +44,9 @@ export function ShareField({
   );
 }
 
-/** The ids a control names in aria-describedby: its hint, and its problem when it has one. */
 export const describedBy = (id: string, problem: string | null, hint = true) =>
   [hint ? `${id}-hint` : null, problem ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
 
-/**
- * The warning shown before a personal subscription token is shared: the hub's own text, word for word and in English
- * in every language, since the hub keeps it so in the audit, then the box its owner ticks to share it anyway. Share
- * stays off until it is ticked.
- */
 export function TermsWarning({ id, checked, onChange }: { id: string; checked: boolean; onChange: (checked: boolean) => void }) {
   const t = useTranslations("sharing.terms");
   return (

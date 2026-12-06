@@ -13,12 +13,10 @@ import { useOrgSubmit } from "./hooks";
 import { type Rights, subtree } from "./model";
 import { MAX_NAME_CHARS, MAX_NOTE_CHARS, type OrgUnit } from "./queries";
 
-/** What the unit dialog does: create a unit below `parent`, or edit `unit`. */
 export type UnitTarget = { parent: OrgUnit; unit?: undefined } | { unit: OrgUnit; parent?: undefined };
 
 type Props = { target: UnitTarget | null; open: boolean; onOpenChange: (open: boolean) => void; units: readonly OrgUnit[]; rights: Rights };
 
-/** Creates a team or a cohort below a unit, or edits a unit's name, parent and, for a cohort, its end. */
 export function UnitDialog({ target, open, onOpenChange, units, rights }: Props) {
   if (!target) return null;
   return <UnitDialogBody key={target.unit?.slug ?? `new-${target.parent?.slug}`} target={target} open={open} onOpenChange={onOpenChange} units={units} rights={rights} />;

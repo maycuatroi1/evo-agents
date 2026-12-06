@@ -7,10 +7,6 @@ import type { PlanStep, PlanView } from "@/lib/plans";
 
 import { criteriaOf, doneWhenOf } from "./step-criteria";
 
-/**
- * The step in progress, open in the Plan panel under its row: its `done_when`, and the criteria it names with how far
- * each is, "1 of 3 criteria met". Nothing is drawn for a step that states neither.
- */
 export function StepFocus({ view, step }: { view: PlanView; step: PlanStep }) {
   const t = useTranslations("runs.detail.planSteps");
   const doneWhen = doneWhenOf(step);

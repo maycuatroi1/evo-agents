@@ -13,7 +13,6 @@ import { queryKeys, whoamiQuery } from "@/lib/queries";
 import { releaseRights } from "./model";
 import { pauseRelease, releaseKeys, resumeRelease, runReleaseCheck } from "./queries";
 
-/** What the visitor may do on the Releases page of `project`, from their role on it (whoami, which the layout reads). */
 export function useReleaseRights(project: string): { admin: boolean } {
   const { data } = useQuery(whoamiQuery(browserApi));
   const role = data?.grants.find((grant) => grant.project === project)?.role ?? null;
@@ -28,7 +27,6 @@ function unauthorized(error: unknown): boolean {
   return false;
 }
 
-/** After a write, everything the page reads of the project's release is read again, and its runs and Home too. */
 function useSettled(project: string) {
   const queryClient = useQueryClient();
   return () =>
@@ -39,10 +37,6 @@ function useSettled(project: string) {
     ]);
 }
 
-/**
- * Pause or resume the release schedule. The hub answers with where the release stands, which replaces what the page
- * shows; a pause cancels the release runs still queued and closes a cycle left idle.
- */
 export function usePauseRelease(project: string) {
   const queryClient = useQueryClient();
   const settled = useSettled(project);
@@ -54,7 +48,6 @@ export function usePauseRelease(project: string) {
   });
 }
 
-/** Run the check now, through the gates of the daily one; the hub answers with the check it recorded. */
 export function useRunReleaseCheck(project: string) {
   const settled = useSettled(project);
   return useMutation({
@@ -64,7 +57,6 @@ export function useRunReleaseCheck(project: string) {
   });
 }
 
-/** What to say when a write of the release fails: 403, 404 and 409 in the page's own words, the hub's message kept. */
 export function useReleaseFailure() {
   const failure = useWriteFailure();
   const t = useTranslations("releases.errors");

@@ -1,12 +1,3 @@
-// `pnpm screenshots`: the images of the README and the product page, from the made-up demo of e2e/demo/story.ts.
-//
-// Playwright runs e2e/demo/playwright.config.ts: a stack of its own (e2e/hub_stack.py on a new database of
-// EVO_HUB_TEST_DSN, the web's production build), the demo seeded through the real API, and each page written to
-// docs/images/<page>-<width>-<scheme>.png at the repo's root, light and dark, 1440 and 375 px wide. Then each image is
-// compressed in place: a palette of at most 256 colours, as pngquant would, without dithering (it draws stripes on the
-// flat fills of the UI), kept only when it is smaller. Last, scripts/product-images.mjs cuts the product page's images
-// and its OpenGraph image from them into public/product/. Arguments go on to `playwright test`, so
-// `pnpm screenshots --headed` watches it run.
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";

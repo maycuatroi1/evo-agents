@@ -1,11 +1,5 @@
 import { cn } from "@/lib/utils";
 
-/**
- * The hub's mark: a brush-weight lowercase e drawn as an ensō, heavy at the lower left with a tapered tail, a sibling
- * of omelet.tech's mark. The bowl and the bar are two paths so the bar does not cut the bowl where they overlap. It
- * is `foreground`, ink in light and white in dark, and no branding colour changes it. Decorative; the name is text
- * beside it. Show it at 16 px or larger.
- */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <svg
@@ -20,10 +14,6 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-/**
- * The hub's mark where the shell shows one: the logo the hub's branding sets (GET /v1/branding/logo), or the mark
- * above without one. Decorative, as the mark is; the product's name is the text beside it.
- */
 export function HubMark({ logoUrl, className }: { logoUrl?: string | null; className?: string }) {
   if (!logoUrl) return <BrandMark className={className} />;
   return (
@@ -38,7 +28,6 @@ export function HubMark({ logoUrl, className }: { logoUrl?: string | null; class
   );
 }
 
-/** GitHub's mark (Simple Icons, CC0). */
 export function GitHubMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className={cn("size-4", className)}>

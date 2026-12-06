@@ -9,11 +9,6 @@ import type { WorkSummary } from "@/lib/systems-work";
 
 import { useUsd, useWorkDuration } from "./work-status";
 
-/**
- * The row of numbers over Observe's work list: the work of the last 24 hours that is open, needs a person, failed,
- * the median time a work took to close and what it all cost, in one container. A person needed is the one number in
- * `attention`; the work left out because the reader may not read it is said under the first.
- */
 export function WorkSummaryStrip({ summary, failed }: { summary: WorkSummary | undefined; failed: boolean }) {
   const t = useTranslations("systems.observe.work.summary");
   const duration = useWorkDuration();

@@ -13,11 +13,6 @@ import {
 
 export { envVarProblem };
 
-/**
- * The Secrets page's form, its checks and the body it sends, without React. The checks repeat the API's own
- * (`evo_agents/hub/server/secrets.py`) so that a mistake is caught before the value leaves the page; the hub decides
- * again on every write.
- */
 export type SecretForm = {
   name: string;
   kind: SecretKind;
@@ -26,11 +21,8 @@ export type SecretForm = {
   username: string;
   projects: string[];
   workers: string[];
-  /** The visitor's pools the secret goes to, instead of workers: the hub takes one or the other. */
   pools: string[];
-  /** The day the secret ends, as an <input type="date"> holds it (YYYY-MM-DD), or "" for none. */
   expires: string;
-  /** Write-only: never filled from the hub, and cleared as soon as it was sent. */
   value: string;
 };
 
@@ -64,12 +56,10 @@ export function emptySecretForm(): SecretForm {
   return { name: "", kind: "env", envVar: "", urlPrefix: "", username: "", projects: [], workers: [], pools: [], expires: "", value: "" };
 }
 
-/** The day of `iso` in UTC, as an <input type="date"> holds it. */
 export function utcDay(iso: string): string {
   return new Date(iso).toISOString().slice(0, 10);
 }
 
-/** The form to replace `secret` with: everything the hub shows of it, and no value. */
 export function formOf(secret: Secret): SecretForm {
   return {
     name: secret.name,
@@ -87,11 +77,6 @@ export function formOf(secret: Secret): SecretForm {
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/**
- * When the secret ends: 00:00 UTC of the day chosen, as `evo-agents hub secret set --expires` and GitLab read an expiry
- * date. A day left as the secret had it keeps the secret's own time. Null for no end; undefined for a day that is not
- * one.
- */
 export function expiresAt(day: string, original?: Secret | null): string | null | undefined {
   if (!day) return null;
   if (original?.expires_at && utcDay(original.expires_at) === day) return original.expires_at;
@@ -103,7 +88,6 @@ export function expiresAt(day: string, original?: Secret | null): string | null 
 }
 
 
-/** Why `text` cannot be a git secret's url_prefix, or null when the hub may take it (it normalises it itself). */
 export function urlPrefixProblem(text: string): "urlPrefixRequired" | "urlPrefixInvalid" | "urlPrefixCredentials" | null {
   const trimmed = text.trim();
   if (!trimmed) return "urlPrefixRequired";
@@ -123,10 +107,6 @@ export function urlPrefixProblem(text: string): "urlPrefixRequired" | "urlPrefix
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
-/**
- * What is wrong with the form, field by field; empty when it may be sent. `taken` lists the names of the visitor's
- * secrets, so that adding one does not replace another by accident; `now` is the time the expiry must lie after.
- */
 export function secretProblems(
   form: SecretForm,
   { adding, taken, original, now }: { adding: boolean; taken: readonly string[]; original?: Secret | null; now: number },
@@ -159,15 +139,10 @@ export function secretProblems(
   return found;
 }
 
-/** A git value is one line, as git's credential protocol takes it; a forge value too, as an HTTP header holds it. */
 export function oneLine(kind: SecretKind): boolean {
   return kind === "git" || kind === "forge";
 }
 
-/**
- * The PUT body of a form the checks passed: only the fields of its kind, and the value. A forge secret names no
- * username and no worker: GitLab reads its token from a header, and only the hub ever uses it.
- */
 export function secretBody(form: SecretForm, original?: Secret | null): SecretWrite {
   const target =
     form.kind === "env"
@@ -186,7 +161,6 @@ export function secretBody(form: SecretForm, original?: Secret | null): SecretWr
   };
 }
 
-/** Whether the secret's end has passed: no run gets it any more. */
 export function isExpired(secret: Pick<Secret, "expires_at">, now: number): boolean {
   return secret.expires_at !== null && Date.parse(secret.expires_at) <= now;
 }

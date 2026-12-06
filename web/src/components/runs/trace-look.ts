@@ -3,10 +3,6 @@ import { useTranslations } from "next-intl";
 
 import { durationParts, type ToolKind } from "./trace-model";
 
-/**
- * What the run's Trace and the phone's decision screen (its "What the agent did so far") share: the icon of each kind of
- * tool call, and how a duration reads.
- */
 export const KIND_ICON: Record<ToolKind, LucideIcon> = {
   read: FileText,
   edit: FilePen,
@@ -20,7 +16,6 @@ export const KIND_ICON: Record<ToolKind, LucideIcon> = {
   other: Wrench,
 };
 
-/** A trace's durations: "under 0.1s", "4.2s", "8m 12s", "1h 5m". */
 export function useTraceDuration() {
   const t = useTranslations("runs.detail.trace.duration");
   return (ms: number) => {

@@ -6,10 +6,6 @@ import { cn } from "@/lib/utils";
 
 import type { LogStatus } from "./use-run-log";
 
-/**
- * The stream's state as the kit's live state beside the tabs, shown only when the stream dropped (reconnecting, read by
- * polling, failed): a dot in its tone and a word.
- */
 const STATUS_DOT: Record<LogStatus, string> = {
   connecting: "bg-neutral-solid",
   live: "bg-success-solid",

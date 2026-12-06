@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("meta", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** A project's rules and the visitor's personal ones, read on the server. */
 export default async function ProjectRulesPage({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

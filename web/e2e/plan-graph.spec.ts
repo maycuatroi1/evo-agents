@@ -6,24 +6,12 @@ import { expect, test } from "./support/fixtures";
 import { type Account, bearerClient, machineToken } from "./support/hub";
 import { open } from "./support/plans";
 
-/**
- * The Graph view of a plan's steps against the real API: the choice of view lives in the URL (`view=`) and in
- * localStorage, an unknown `view` falls back to Board, the graph of a plan shaped like context-economy at revision 19
- * puts steps 1, 2 and 4 on its top row, draws a dashed line from a step not done and marks the step whose
- * dependencies are all done "Ready", and Board and List never fetch the chunks of React Flow. A selected step is
- * in the URL (`step=`) and opens the inspector: beside the canvas from 1024 px, a bottom sheet below; it lists every
- * dependency, drawn or not, quotes the plan's criteria the step names and runs nothing. The keyboard moves between
- * the steps, the search and the repo filter dim the steps they leave out, and under reduced motion the canvas moves
- * to a step at once.
- */
 test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "seeds a plan through the local stack");
 
 const PLAN = "graph-shape";
 
-// context-economy at revision 19: steps 1 to 10 done, 11 and 12 pending (src/lib/plan-graph/layout.test.ts).
 const DEPENDS: Record<number, number[]> = { 3: [2], 5: [1], 6: [1, 2, 3, 4, 5], 7: [6], 8: [7], 9: [8], 10: [7, 9], 11: [10], 12: [11] };
 
-/** Step 10's evidence: five lines, of which the inspector shows three until Show all. */
 const EVIDENCE = ["web@1a2b3c4: pnpm test 412 passed", "pnpm lint clean", "pnpm typecheck clean", "playwright 88 passed", "bundle within budget"];
 
 const ACCEPTANCE = [
@@ -63,23 +51,19 @@ async function graphPage(page: Page, member: (grants?: { role: "reader" | "write
   return `/p/${project}/plans/${PLAN}`;
 }
 
-/** Wait until React Flow has measured and fitted the graph. */
 async function graphReady(page: Page) {
   await expect(page.getByTestId("step-graph-canvas")).toHaveAttribute("data-ready", "true");
   await expect(page.getByTestId("graph-step")).toHaveCount(12);
 }
 
 const step = (page: Page, key: string) => page.locator(`[data-testid="graph-step"][data-step="${key}"]`);
-/** The box React Flow focuses for a step: the node around our own markup. */
 const stepBox = (page: Page, key: string) => page.locator(".react-flow__node").filter({ has: step(page, key) });
 const inspector = (page: Page) => page.getByTestId("graph-inspector");
 
-/** The key of the step whose box has the focus, or null. */
 async function focusedStep(page: Page): Promise<string | null> {
   return page.evaluate(() => document.activeElement?.querySelector('[data-testid="graph-step"]')?.getAttribute("data-step") ?? null);
 }
 
-/** The script URLs the page requests from now on. */
 function watchScripts(page: Page): Set<string> {
   const scripts = new Set<string>();
   page.on("request", (request) => {
@@ -88,7 +72,6 @@ function watchScripts(page: Page): Set<string> {
   return scripts;
 }
 
-/** Of `urls`, the scripts that hold React Flow (its pane's class name is in its code). */
 async function reactFlowChunks(page: Page, urls: Iterable<string>): Promise<string[]> {
   const found: string[] = [];
   for (const url of urls) {
@@ -112,7 +95,7 @@ test.describe("plan graph", () => {
     await graphReady(page);
     await expect(page.getByTestId("step-board")).toHaveCount(0);
 
-    await open(page, url); // no view: the saved choice
+    await open(page, url);
     await graphReady(page);
 
     await open(page, `${url}?view=nope`);
@@ -125,7 +108,6 @@ test.describe("plan graph", () => {
     await open(page, `${url}?view=graph`);
     await graphReady(page);
 
-    // The top row: the steps that wait for nothing, left to right.
     const boxes = await Promise.all(
       Array.from({ length: 12 }, async (_, i) => {
         const box = await page.locator(`[data-testid="graph-step"][data-step="${i + 1}"]`).boundingBox();
@@ -137,7 +119,6 @@ test.describe("plan graph", () => {
     const row = boxes.filter((b) => Math.abs(b.y - top) < 2).sort((a, b) => a.x - b.x);
     expect(row.map((b) => b.key)).toEqual(["1", "2", "4"]);
 
-    // A line from a step not done is dashed; one from a done step is solid.
     const notDone = page.locator('[data-testid="graph-edge"][data-from="11"][data-to="12"]');
     await expect(notDone).toHaveAttribute("data-done", "false");
     await expect(notDone.locator("path").first()).toHaveAttribute("stroke-dasharray", "5 4");
@@ -145,7 +126,6 @@ test.describe("plan graph", () => {
     await expect(done).toHaveAttribute("data-done", "true");
     await expect(done.locator("path").first()).not.toHaveAttribute("stroke-dasharray", /.+/);
 
-    // Step 11 waits only for done steps: Ready. Step 12 still waits for 11: no label, a dashed border.
     const ready = page.locator('[data-testid="graph-step"][data-step="11"]');
     await expect(ready).toHaveAttribute("data-ready", "true");
     await expect(ready.getByTestId("graph-ready")).toHaveText("Ready");
@@ -158,7 +138,6 @@ test.describe("plan graph", () => {
   test("Board and List do not load React Flow", async ({ page, member }) => {
     const url = await graphPage(page, member);
 
-    // Graph fetches React Flow when chosen.
     await open(page, `${url}?view=board`);
     await expect(page.getByTestId("step-board")).toBeVisible();
     const added = watchScripts(page);
@@ -166,7 +145,6 @@ test.describe("plan graph", () => {
     await graphReady(page);
     expect(await reactFlowChunks(page, added)).not.toEqual([]);
 
-    // Board and List, opened fresh and switched between, never do.
     for (const view of ["board", "list"]) {
       const fresh = await page.context().newPage();
       const loaded = watchScripts(fresh);
@@ -186,7 +164,6 @@ test.describe("plan graph", () => {
     await expect(inspector(page)).toHaveAttribute("data-layout", "panel");
     await expect(inspector(page).getByTestId("inspector-empty")).toBeVisible();
 
-    // Step 3: what it waits for (2) and what waits for it (6 to 12) stay; 1, 4 and 5 dim.
     await step(page, "3").click();
     await expect(page).toHaveURL(new RegExp(`${PLAN}\\?view=graph&step=3$`));
     await expect(step(page, "3")).toHaveAttribute("data-selected", "true");
@@ -194,7 +171,6 @@ test.describe("plan graph", () => {
     for (const key of ["2", "6", "12"]) await expect(step(page, key)).toHaveAttribute("data-dimmed", "false");
     await expect(page.locator('[data-testid="graph-edge"][data-from="3"][data-to="6"]')).toHaveAttribute("data-lit", "true");
 
-    // Step 6 lists all five dependencies, the two not drawn (1 and 2, implied through 3 and 5) included.
     await step(page, "6").click();
     const body = inspector(page).getByTestId("inspector-body");
     await expect(body).toHaveAttribute("data-step", "6");
@@ -210,16 +186,13 @@ test.describe("plan graph", () => {
     await expect(body.getByTestId("inspector-verify")).toContainText("pnpm test part-6");
     await expect(body.getByTestId("inspector-facts")).toContainText("web");
     await expect(body.getByTestId("inspector-open-page")).toHaveAttribute("href", new RegExp(`/plans/${PLAN}/steps/6$`));
-    // Read only: nothing runs from here.
     await expect(inspector(page).getByRole("button", { name: /run/i })).toHaveCount(0);
 
-    // A dependency is a button that selects that step.
     await deps.first().click();
     await expect(page).toHaveURL(/step=1$/);
     await expect(body).toHaveAttribute("data-step", "1");
 
-    // Step 10: Done at, the note, and three lines of evidence until Show all.
-    await page.getByTestId("inspector-next").click(); // 2
+    await page.getByTestId("inspector-next").click();
     await expect(body).toHaveAttribute("data-step", "2");
     await page.getByTestId("inspector-previous").click();
     await expect(body).toHaveAttribute("data-step", "1");
@@ -232,7 +205,6 @@ test.describe("plan graph", () => {
     await body.getByTestId("inspector-evidence-toggle").click();
     await expect(evidence).toHaveText(EVIDENCE.join("\n"));
 
-    // Step 11: Ready, blocking, and its criteria: the plan's a4 quoted, then a sentence of its own.
     await page.getByTestId("inspector-next").click();
     await expect(body).toHaveAttribute("data-step", "11");
     await expect(body.getByTestId("inspector-ready")).toBeVisible();
@@ -242,26 +214,22 @@ test.describe("plan graph", () => {
     await expect(criteria.first()).toHaveText(/a4\s*Clicking a step opens the inspector\./);
     await expect(criteria.nth(1)).toHaveText("The board still opens first.");
 
-    // Step 12 waits on 11; the last step has no next.
     await page.getByTestId("inspector-next").click();
     await expect(body.getByTestId("inspector-waits-on")).toContainText("11");
     await expect(page.getByTestId("inspector-next")).toBeDisabled();
 
-    // The close button clears the selection and the URL, and gives the focus back to the step.
     await page.getByTestId("inspector-close").click();
     await expect(page).toHaveURL(new RegExp(`${PLAN}\\?view=graph$`));
     await expect(inspector(page).getByTestId("inspector-empty")).toBeVisible();
     expect(await focusedStep(page)).toBe("12");
     for (const key of ["1", "12"]) await expect(step(page, key)).toHaveAttribute("data-dimmed", "false");
 
-    // A link to a step opens the graph with it selected, with or without view=.
     for (const link of [`${url}?view=graph&step=11`, `${url}?step=11`]) {
       await open(page, link);
       await graphReady(page);
       await expect(step(page, "11")).toHaveAttribute("data-selected", "true");
       await expect(inspector(page).getByTestId("inspector-body")).toHaveAttribute("data-step", "11");
     }
-    // Leaving the graph drops the step.
     await page.getByTestId("steps-view-board").click();
     await expect(page).toHaveURL(new RegExp(`${PLAN}\\?view=board$`));
   });
@@ -272,7 +240,6 @@ test.describe("plan graph", () => {
     await open(page, `${url}?view=graph`);
     await graphReady(page);
 
-    // Tab from the view switch reaches a step.
     await page.getByTestId("steps-view-graph").focus();
     let reached: string | null = null;
     for (let i = 0; i < 12 && reached === null; i += 1) {
@@ -281,7 +248,6 @@ test.describe("plan graph", () => {
     }
     expect(reached).not.toBeNull();
 
-    // Along the top row 1, 2, 4, and down and up between 11 and 12.
     await stepBox(page, "1").focus();
     await page.keyboard.press("ArrowRight");
     expect(await focusedStep(page)).toBe("2");
@@ -297,7 +263,6 @@ test.describe("plan graph", () => {
     await page.keyboard.press("ArrowUp");
     expect(await focusedStep(page)).toBe("11");
 
-    // Enter opens the inspector on the focused step; Esc closes it and the focus stays on the step.
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/step=11$/);
     await expect(inspector(page).getByTestId("inspector-body")).toHaveAttribute("data-step", "11");
@@ -306,7 +271,6 @@ test.describe("plan graph", () => {
     await expect(inspector(page).getByTestId("inspector-empty")).toBeVisible();
     expect(await focusedStep(page)).toBe("11");
 
-    // Esc from inside the inspector too.
     await page.keyboard.press("Enter");
     await inspector(page).getByTestId("inspector-next").focus();
     await page.keyboard.press("Escape");
@@ -329,7 +293,7 @@ test.describe("plan graph", () => {
 
     await page.getByTestId("steps-repo").selectOption("");
     await page.getByTestId("steps-search").fill("number 1");
-    await expect(page.locator('[data-testid="graph-step"][data-dimmed="false"]')).toHaveCount(4); // 1, 10, 11, 12
+    await expect(page.locator('[data-testid="graph-step"][data-dimmed="false"]')).toHaveCount(4);
     await expect(live).toHaveText("Showing 4 of 12 steps");
   });
 
@@ -346,7 +310,6 @@ test.describe("plan graph", () => {
     await expect(sheet.getByTestId("inspector-body")).toHaveAttribute("data-step", "11");
     expect(await sheet.evaluate((element) => element.contains(document.activeElement))).toBe(true);
 
-    // A dependency selects that step in the sheet and keeps the focus in it.
     await sheet.getByTestId("inspector-dependency").first().click();
     await expect(sheet.getByTestId("inspector-body")).toHaveAttribute("data-step", "10");
     expect(await sheet.evaluate((element) => element.contains(document.activeElement))).toBe(true);
@@ -356,7 +319,6 @@ test.describe("plan graph", () => {
     await expect(page).not.toHaveURL(/step=/);
     expect(await focusedStep(page)).toBe("10");
 
-    // Esc closes it too.
     await step(page, "12").click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -370,7 +332,6 @@ test.describe("plan graph", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, `${url}?view=graph&step=11`);
     await graphReady(page);
-    // Zoomed in on the middle of the plan, its last step is out of view.
     for (let i = 0; i < 4; i += 1) await page.getByRole("button", { name: "Zoom in" }).click();
     const canvas = (await page.getByTestId("step-graph-canvas").boundingBox())!;
     const inView = async (key: string) => {
@@ -381,7 +342,6 @@ test.describe("plan graph", () => {
     };
     expect(await inView("12")).toBe(false);
 
-    // Next brings step 12 into view in the same frame, and nothing moves after.
     const transform = () => page.locator(".react-flow__viewport").evaluate((element) => getComputedStyle(element).transform);
     await page.getByTestId("inspector-next").click();
     await expect(page).toHaveURL(/step=12$/);

@@ -34,18 +34,6 @@ export type KgExplorerErrors = {
   search: ApiErrorInfo | null;
 };
 
-/**
- * /p/{project}/kg: the knowledge graph explorer, where the sidebar's Knowledge graph lands. The graph shows at once:
- * the overview of its clusters, which opens into a cluster's members and into a node's neighbourhood, with the
- * graph's figures, its kinds as filters and a search in the rail, and the inspector for what is selected. The scope
- * lives in the URL (`?cluster=`, `?node=`), so the browser's back and forward walk the exploration and a view can be
- * shared; the search too (`?q=`), and the named graph it is narrowed to (`?graph=`, ./graph-picker.tsx). The kinds hidden and the layout last for the visit. Read-only.
- *
- * `?view=entities` shows the Entities view instead (./entity-view.tsx): the entities and relations a model read from
- * the documents, drawn with sigma.js, its focus, depth and node count in `?entity=`, `?depth=` and `?limit=`. A URL
- * that names no view, scope or search opens on the Entities view when the graph has entities the reader can see, and
- * on the clusters otherwise; once the reader picks the clusters, `?view=clusters` keeps them, back on the overview too.
- */
 type View = "clusters" | "entities";
 // The Entities view, its rail, inspector and graphology, loads when it is opened, not with the clusters.
 const EntityView = dynamic(() => import("./entity-view").then((module) => module.EntityView));
@@ -68,8 +56,6 @@ export function KgExplorer({ project, errors }: { project: string; errors: KgExp
     [params],
   );
   const asked = askedView(params.get("view"));
-  // No view, scope or search in the URL: the entity graph (the Entities view's own first read, so it is read once)
-  // says which view opens.
   const undecided = asked === null && scope.kind === "overview" && !query;
   const entities = useHubQuery({ ...entityGraphQuery(browserApi, project, entityState.limit), enabled: undecided }, null);
   const view: View = asked ?? (undecided && entities.status === "success" && entities.data.total_nodes > 0 ? "entities" : "clusters");
@@ -78,7 +64,6 @@ export function KgExplorer({ project, errors }: { project: string; errors: KgExp
   const [hiddenKinds, setHiddenKinds] = useState<ReadonlySet<string>>(new Set());
   const [chosen, setChosen] = useState<ExplorerLayout>("force");
   const layout = SCOPE_LAYOUTS[scope.kind].includes(chosen) ? chosen : "force";
-  // Builds in progress are the page's live work: the top bar follows their query while it polls.
   const builds = useHubQuery(kgBuildsQuery(browserApi, project), errors.builds, { live: true });
   const graph = useHubQuery(kgGraphQuery(browserApi, project), errors.graph);
   const summary = useHubQuery({ ...kgClusterSummaryQuery(browserApi, project), enabled: !choosing && view === "clusters" }, null);

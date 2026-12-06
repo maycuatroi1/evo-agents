@@ -25,7 +25,6 @@ const RELATIONS_SHOWN = 5;
 const PROPS_SHOWN = 6;
 const HIDDEN_PROPS = new Set(["source", "uri", "deprecated"]);
 
-/** The inspector's frame: what it is about, a close button, then its scrolling content. */
 export function Frame({ overline, onClose, children, testId }: { overline: string; onClose: () => void; children: ReactNode; testId: string }) {
   const t = useTranslations("kg.explorer.inspector");
   return (
@@ -53,7 +52,6 @@ export function SubTitle({ children }: { children: ReactNode }) {
   return <h3 className="text-xs font-medium text-muted-foreground">{children}</h3>;
 }
 
-/** The members of a cluster by kind: one bar in the kinds' tones, then the counts. */
 function KindBreakdown({ kinds }: { kinds: Record<string, number> }) {
   const t = useTranslations("kg.explorer.inspector");
   const format = useFormatter();
@@ -125,7 +123,6 @@ export function ClusterInspector({
   cluster: ClusterSummary;
   colour?: string;
   parentLabel?: string;
-  /** Whether the canvas shows this cluster's members already. */
   inScope: boolean;
   parts: ClusterRow[];
   linked: ClusterRow[];
@@ -237,7 +234,6 @@ function Relations({ detail, onPick }: { detail: NodeDetail; onPick: (relation: 
 }
 
 export type NodeActions = {
-  /** In a node's view: whether this node is expanded, is the node the view started from, and may expand now. */
   working?: { expanded: boolean; seed: boolean; canExpand: boolean };
   onExpand: (id: string) => void;
   onCollapse: (id: string) => void;

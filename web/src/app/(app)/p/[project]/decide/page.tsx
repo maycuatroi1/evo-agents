@@ -18,10 +18,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("meta", { project: decodeURIComponent((await params).project) }) };
 }
 
-/**
- * What waits for a person in a project, read on the server so the page renders its gates complete; above the board,
- * the panels of the slot "decide": each enabled plugin's page of that slot, framed (marketing's growth decisions).
- */
 export default async function ProjectDecidePage({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

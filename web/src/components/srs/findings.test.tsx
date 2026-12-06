@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,7 +15,6 @@ import { ReviewForm } from "./review-form";
 const PROJECT = "demo";
 const CHAT = "/chats/12?message=40";
 
-/** jsdom has no ResizeObserver; Radix's radio group measures its items with one. */
 class ResizeObserverStub {
   observe() {}
   unobserve() {}
@@ -113,16 +111,13 @@ describe("FindingsCard", () => {
     expect(within(first).getByRole("link", { name: "BR BIL2-1" })).toHaveAttribute("href", "/p/demo/x/srs/documents/billing/items/BR%20BIL2-1");
     expect(within(first).getByText("billing retries 5 times")).toBeInTheDocument();
     expect(within(first).queryByTestId("srs-finding-chat")).toBeNull();
-    // a code whose document the reader does not see is no link; an open finding links its settle chat
     const second = within(sections[0]).getAllByTestId("srs-finding")[1];
     expect(within(second).queryByRole("link", { name: "UC NW-1" })).toBeNull();
     expect(within(second).getByText("UC NW-1")).toBeInTheDocument();
     expect(within(second).getByTestId("srs-finding-chat")).toHaveAttribute("href", CHAT);
-    // the whole document, and a file
     const advice = within(sections[1]).getByTestId("srs-finding");
     expect(advice).toHaveTextContent("Cả tài liệu");
     expect(within(advice).getByText("lumen-docs:docs/billing.md")).toBeInTheDocument();
-    // settled: by whom, the words, what settled it, the message
     const [graph, member, waived] = within(sections[2]).getAllByTestId("srs-finding");
     expect(within(graph).getByTestId("srs-finding-settler")).toHaveTextContent("Đã chốt từ knowledge graph");
     expect(within(graph).getByRole("link", { name: "plan:rollout/step:1" })).toHaveAttribute("href", "/p/demo/kg/node?id=plan%3Arollout%2Fstep%3A1");

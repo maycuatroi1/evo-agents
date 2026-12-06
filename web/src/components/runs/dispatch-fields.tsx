@@ -5,14 +5,8 @@ import { type ReactNode, useId } from "react";
 import { InfoTip } from "@/components/feedback/info-tip";
 import { cn } from "@/lib/utils";
 
-/**
- * The parts the dispatch dialogs share (Dispatch, Run plan, and New plan and Revise with agent): fieldsets of bordered
- * choices whose details show from an info icon beside the legend.
- * `subject` says what is dispatched: runs of steps, one plan run, or one author run.
- */
 export type DispatchSubject = "runs" | "plan" | "author";
 
-/** A fieldset: its legend, with an info icon for `info`, a line below it for `hint`, then its choices. */
 export function Section({
   legend,
   hint,
@@ -25,7 +19,6 @@ export function Section({
   hint?: ReactNode;
   info?: ReactNode;
   children: ReactNode;
-  /** Of the fieldset; its info icon takes it with `-info`. */
   testId?: string;
   className?: string;
 }) {
@@ -50,12 +43,6 @@ export function Section({
   );
 }
 
-/**
- * A radio as a compact tile: an icon, the name, and a short note below it for what is wrong with the choice (a runtime
- * none of the workers has). The tiles of a fieldset sit side by side as a segmented control: the radio itself is out of
- * sight but covers its tile, so a click anywhere on the tile lands on it, and the tile picked has a thicker brand
- * border; the fieldset's info icon says what each one does.
- */
 export function Tile({
   name,
   value,
@@ -115,7 +102,6 @@ export function Tile({
   );
 }
 
-/** A radio or checkbox as a bordered card: the label, a line below it, and an optional badge. */
 export function Choice({
   type,
   name,

@@ -14,7 +14,6 @@ import { cn } from "@/lib/utils";
 
 export type MergeTab = "queue" | "figures" | "policy";
 
-/** The signed-in member's role on `project`, from whoami; null until whoami is read. */
 export function useMergeViewer(project: string): { login: string; role: string | null; admin: boolean } | null {
   const { data } = useQuery(whoamiQuery(browserApi));
   if (!data) return null;
@@ -22,10 +21,6 @@ export function useMergeViewer(project: string): { login: string; role: string |
   return { login: data.login, role, admin: role === "admin" };
 }
 
-/**
- * The head of the merge queue's pages and their tabs: the queue, its figures and the autonomy policy that decides what
- * the hub merges on its own. `waiting` counts what waits for an admin (tripped breakers, samples to answer).
- */
 export function MergeQueueHeader({
   project,
   current,
@@ -60,7 +55,6 @@ export function MergeQueueHeader({
   );
 }
 
-/** A card with a 48 px head (its h2, a count said in words, an action on the right) over its content. */
 export function Panel({
   title,
   count,
@@ -109,5 +103,4 @@ export function Panel({
   );
 }
 
-/** A link inside a line of text: `brand` with a quiet underline, so colour is not all that sets it apart. */
 export const TEXT_LINK = "rounded-xs text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-current";

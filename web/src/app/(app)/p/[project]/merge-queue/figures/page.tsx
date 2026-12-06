@@ -21,7 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaFigures", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** The merge queue's figures over the window the URL names (`?days=7`, 30 without it, or 90), read on the server. */
 export default async function ProjectMergeFiguresPage({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

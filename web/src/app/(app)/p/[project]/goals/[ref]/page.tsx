@@ -12,7 +12,6 @@ import { PROJECT_NAME } from "@/lib/queries";
 
 type Props = { params: Promise<{ project: string; ref: string }> };
 
-/** A goal's code (G-<number>) or the alias of a goal made from the charter, as `goals.REF` takes it. */
 const GOAL_REF = /^(?:G-[1-9][0-9]{0,8}|[a-z0-9][a-z0-9-]{0,63})$/;
 
 async function names(params: Props["params"]) {
@@ -26,7 +25,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("meta", { project, code: ref }) };
 }
 
-/** One goal of a project, with its metric measured now and its work items, read on the server. */
 export default async function ProjectGoalPage({ params }: Props) {
   const { project, ref } = await names(params);
   const t = await getTranslations("states");

@@ -15,21 +15,12 @@ import { NotReadyBadge } from "./pool-badges";
 import { machineHref, type Machine, type Worker, workerHref, WORKERS_HREF } from "./queries";
 import { UpdateBadge } from "./update-badge";
 
-/** How many workers an expanded row lists before "Show all N workers". */
 export const INNER_WORKERS = 5;
 
-/**
- * The Workers view searching for a machine's key: every live worker on it. The key, not the hostname, so "gpu1" does
- * not also list the workers of "gpu10" (a worker without a machine key has its hostname as the key).
- */
 export function machineWorkersHref(machine: Pick<Machine, "key">): Route {
   return `${WORKERS_HREF}?${new URLSearchParams({ view: "workers", q: machine.key })}` as Route;
 }
 
-/**
- * An idle worker's state: a dash drawn by CSS, so the text of `worker-status` stays "Idle" for screen readers and for
- * scripts reading it.
- */
 export function QuietIdle() {
   const t = useTranslations("status.worker");
   return (
@@ -40,10 +31,6 @@ export function QuietIdle() {
   );
 }
 
-/**
- * A worker's state in the machine's row: its runs while busy, and only what is unusual otherwise. An idle worker
- * shows a dash, with "Idle" for screen readers, so the green pill does not repeat on every healthy row.
- */
 export function WorkerState({ worker }: { worker: Worker }) {
   const t = useTranslations("workers.machines.states");
   const view = workerView(worker);
@@ -64,7 +51,6 @@ export function WorkerState({ worker }: { worker: Worker }) {
 const HEAD = "h-8 bg-surface-sunken px-3 text-xs font-medium text-muted-foreground first:pl-4 last:pr-4";
 const CELL = "h-10 px-3 py-1.5 text-muted-foreground first:pl-4 last:pr-4";
 
-/** The workers of an expanded machine row, the first few of them, with a link to all of them and to the machine. */
 export function MachineWorkers({ machine, workers }: { machine: Machine; workers: Worker[] }) {
   const t = useTranslations("workers.machines.inner");
   const tWorkers = useTranslations("workers");

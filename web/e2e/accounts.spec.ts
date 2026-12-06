@@ -13,13 +13,6 @@ import { otherMember, shareByApi } from "./support/sharing";
 import { toast } from "./support/toast";
 import { PROTOCOL_HEADER, registerWorker } from "./support/workers";
 
-/**
- * The Accounts page and the accounts of a run against the real API (docs/credentials.md, section "Accounts"): a
- * member's env secrets for the same variable, each with its state, its usage limits as a bar per window, its runs and
- * their cost, and the runs holding it; Pause, Resume and Edit on each, and the rotation policy of each project; the run page names the
- * account the run took and each usage limit it hit; a third group lists the accounts of the agents of the visitor's
- * projects. No value is ever sent to the browser. Pages render in English.
- */
 test.skip(isDeployed, "writes accounts through the local stack");
 
 const VAR = "CLAUDE_CODE_OAUTH_TOKEN";
@@ -29,7 +22,6 @@ function main(page: Page) {
   return page.locator("#main");
 }
 
-/** An account's row with what is under it (usage limits, the variables of a merged line): one group (a tbody) of its table. */
 function row(page: Page, name: string) {
   return main(page).locator("tbody").filter({ has: page.locator(`[data-account-name="${name}"]`) });
 }
@@ -38,7 +30,6 @@ function policyRow(page: Page, project: string) {
   return main(page).getByTestId("policies-table").locator("tbody tr").filter({ has: page.locator(`[data-policy-project="${project}"]`) });
 }
 
-/** Two accounts of `me` for the same variable, bound to their first project, and the values the hub holds. */
 async function twoAccounts(me: Member): Promise<string[]> {
   const values = [secretValue("account-a"), secretValue("account-b")];
   for (const [index, name] of ["claude-a", "claude-b"].entries()) {
@@ -47,10 +38,6 @@ async function twoAccounts(me: Member): Promise<string[]> {
   return values;
 }
 
-/**
- * A run of `me` that a worker leased and started, holding one of their accounts: `me`, an admin of their first project,
- * puts both in an account pool of the project's default agent, whose runs lease the accounts of that pool alone.
- */
 async function heldRun(me: Member) {
   const project = me.projects[0];
   await poolAccountsOf(me, project, ["claude-a", "claude-b"]);
@@ -65,7 +52,6 @@ async function heldRun(me: Member) {
   return { project, live, run, leaseId: lease?.id ?? 0 };
 }
 
-/** The daemon reporting what the agent's CLI said of its usage, as `rate_limit_event`. */
 async function rateLimit(live: LiveWorker, runId: number, body: Record<string, unknown>): Promise<{ action: string }> {
   const response = await fetch(`${API_URL}/v1/worker/runs/${runId}/rate-limit`, {
     method: "POST",
@@ -101,14 +87,12 @@ test("Add Claude account signs in on claude.ai and keeps the token it buys, and 
 
   await page.goto("/accounts");
   await expect(main(page).getByTestId("accounts-add")).toBeVisible();
-  // Add provider opens the catalog, whose Claude entry is the Claude sign-in.
   await main(page).getByTestId("accounts-empty-add").click();
   const catalog = page.getByTestId("provider-dialog");
   await catalog.getByTestId("provider-catalog-entry").and(page.locator('[data-provider-id="claude"]')).click();
   await expect(catalog).toBeHidden();
   let dialog = page.getByTestId("login-dialog");
   await expect(dialog.getByRole("heading", { name: "Add Claude account" })).toBeVisible();
-  // A name is suggested and the member's one project is picked: signing in is all that is left.
   await expect(dialog.getByTestId("login-name")).toHaveValue("claude");
   await expect(dialog.getByTestId("login-projects").getByRole("checkbox", { name: project })).toBeChecked();
   await dialog.getByTestId("login-name").fill("claude-web");
@@ -119,7 +103,6 @@ test("Add Claude account signs in on claude.ai and keeps the token it buys, and 
   expect(authorize.searchParams.get("redirect_uri")).toBe("https://platform.claude.com/oauth/code/callback");
   expect(authorize.searchParams.get("scope")).toBe("user:inference");
   const state = authorize.searchParams.get("state");
-  // The member opens claude.ai and comes back with its code; the spec keeps the browser here.
   await open.evaluate((link) => link.addEventListener("click", (event) => event.preventDefault()));
   await open.click();
   await expect(open).toContainText("Open claude.ai again");
@@ -133,7 +116,6 @@ test("Add Claude account signs in on claude.ai and keeps the token it buys, and 
   await expect(dialog).toBeHidden();
   await expect(toast(page, "Account claude-web added")).toBeVisible();
   const added = row(page, "claude-web");
-  // A ready account has no pill: its state is only text for a screen reader.
   await expect(added.getByTestId("account-state")).toHaveAttribute("data-state", "ready");
   await expect(added.getByTestId("account-state")).toHaveClass(/sr-only/);
   await expect(added.getByTestId("account-held-by")).toHaveCount(0);
@@ -144,7 +126,6 @@ test("Add Claude account signs in on claude.ai and keeps the token it buys, and 
     { name: "claude-web", kind: "env", env_var: VAR, projects: [project] },
   ]);
 
-  // Renew token with a pasted token: the bindings are the account's, and only the token and its end change.
   await added.getByRole("button", { name: "Renew the token of claude-web" }).click();
   dialog = page.getByTestId("login-dialog");
   await expect(dialog.getByRole("heading", { name: "Renew the token of claude-web" })).toBeVisible();
@@ -162,7 +143,6 @@ test("Add Claude account signs in on claude.ai and keeps the token it buys, and 
   ]);
   const body = again.postDataJSON();
   expect(body).toMatchObject({ kind: "env", env_var: VAR, projects: [project], workers: [], value: renewed });
-  // A year from today less a day, at 00:00 UTC.
   expect(Date.parse(body.expires_at) - Date.now()).toBeGreaterThan(362 * 24 * 3600 * 1000);
   await expect(dialog).toBeHidden();
   await expect(toast(page, "Token of claude-web renewed")).toBeVisible();
@@ -213,7 +193,6 @@ test("each account shows its state, usage limits, runs and holder without a valu
   const { project, live, run, leaseId } = await heldRun(me);
   const windows = { five_hour: { utilization: 0.42, resets_at: RESET } };
   expect((await rateLimit(live, run.id, { lease_id: leaseId, status: "allowed", utilization: 0.42, windows })).action).toBe("none");
-  // A later report that lists the week alone keeps the session's window.
   const week = { seven_day: { utilization: 0.9, resets_at: RESET } };
   const warned = { lease_id: leaseId, status: "allowed_warning", rate_limit_type: "seven_day", windows: week };
   expect((await rateLimit(live, run.id, warned)).action).toBe("none");
@@ -238,14 +217,12 @@ test("each account shows its state, usage limits, runs and holder without a valu
   const other = row(page, "claude-b");
   await expect(other.getByTestId("account-held-by")).toHaveCount(0);
   await expect(other).not.toContainText("No run");
-  // Two accounts for the variable: weight and priority show, and the provider is named.
   await expect(other.getByTestId("account-target")).toContainText("Claude");
   await expect(other.getByTestId("account-target")).toContainText("weight 1, priority 0");
   await expect(other.getByTestId("account-usage")).toHaveText("No usage reported yet");
   await expect(other.getByRole("progressbar")).toHaveCount(0);
   await expectNoSeriousViolations(page, "/accounts with usage limits");
 
-  // Pause, then resume: each a PATCH with the session's CSRF header, and a toast.
   const [pause] = await Promise.all([
     page.waitForRequest((request) => request.method() === "PATCH" && request.url().endsWith("/v1/accounts/claude-b")),
     other.getByRole("button", { name: "Pause account claude-b" }).click(),
@@ -258,7 +235,6 @@ test("each account shows its state, usage limits, runs and holder without a valu
   await expect(toast(page, "Account claude-b resumed")).toBeVisible();
   await expect(other.getByTestId("account-state")).toHaveAttribute("data-state", "ready");
 
-  // Edit refuses a weight out of bounds before anything is sent, then saves both numbers.
   await other.getByRole("button", { name: "Edit the weight and priority of claude-b" }).click();
   const dialog = page.getByTestId("account-dialog");
   await dialog.getByTestId("account-weight").fill("1001");
@@ -327,13 +303,11 @@ test("the run page names the account a run took and the usage limit it moved on 
   const received = recordResponses(page);
 
   await page.goto(runPath(project, run.id));
-  // The owner's Accounts are among the details behind Show all details.
   await openRunDetails(page, { all: true });
   const card = main(page).getByTestId("run-accounts");
   const taken = card.getByTestId("run-account-item");
   await expect(taken).toHaveAttribute("data-env-var", VAR);
   await expect(taken.getByTestId("run-account-name")).toHaveText("claude-b");
-  // The hub leases an account pool's accounts as bound to the run's worker (credentials.survey_run, on_worker).
   await expect(taken.getByTestId("run-account-how")).toHaveText("Bound to the worker");
   await expect(taken.getByTestId("run-account-failovers")).toHaveText("1 failover");
   const event = taken.getByTestId("run-account-event");
@@ -342,7 +316,6 @@ test("the run page names the account a run took and the usage limit it moved on 
   await expect(event).toContainText("It cools down until");
   await expect(card.getByTestId("run-accounts-link")).toHaveAttribute("href", "/accounts");
 
-  // The account that hit its limit cools down on the Accounts page, until the reset the CLI gave.
   await card.getByTestId("run-accounts-link").click();
   await page.waitForURL("**/accounts");
   await expect(row(page, "claude-a").getByTestId("account-state")).toHaveAttribute("data-state", "cooling");
@@ -352,7 +325,6 @@ test("the run page names the account a run took and the usage limit it moved on 
   for (const value of values) expect(bodies).not.toContain(value);
 });
 
-/** Pixels the page is wider than the window: zero when it does not scroll sideways. */
 async function overflow(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
@@ -371,7 +343,6 @@ test("model accounts are a card per provider and service credentials their own t
 
   await page.goto("/accounts");
   await expect(main(page).getByTestId("accounts-tab-providers")).toHaveAttribute("aria-selected", "true");
-  // Claude first, as a card like any other, then Anthropic, its key set as an env secret.
   const cards = main(page).getByTestId("provider-card");
   await expect(cards).toHaveCount(2);
   await expect(cards.locator("h3")).toHaveText(["Claude subscription", "Anthropic"]);
@@ -381,7 +352,6 @@ test("model accounts are a card per provider and service credentials their own t
   await expect(claude.getByTestId("provider-card-host")).toHaveText("Signed in on claude.ai");
   await expect(anthropic.getByTestId("provider-card-host")).toHaveText("Key set as an env secret");
 
-  // Model accounts: the provider's name as text with its logo, and a cost, or an API value for the subscription.
   await expect(row(page, "claude-sub").getByTestId("account-target")).toContainText("Claude");
   await expect(row(page, "claude-sub").locator('[data-provider="claude"]')).toBeVisible();
   await expect(row(page, "claude-sub").getByTestId("account-cost-label")).toHaveText("API value");
@@ -390,11 +360,9 @@ test("model accounts are a card per provider and service credentials their own t
   await expect(row(page, "anthropic-key").getByTestId("account-cost-label")).toHaveText("Cost");
   await expect(claude.getByRole("columnheader", { name: "Runs 24 h / 7 d" })).toBeVisible();
   await expect(main(page).getByTestId("account-renew")).toHaveCount(1);
-  // "weight N, priority M" is for a variable with two accounts: here there is none.
   await expect(main(page).getByTestId("account-target").filter({ hasText: "weight" })).toHaveCount(0);
   await expect(main(page).getByTestId("accounts-group-service")).toHaveCount(0);
 
-  // Service credentials: their own tab, kept in the URL; no cost, no usage bars; the two Lark variables are one line.
   await main(page).getByTestId("accounts-tab-services").click();
   await expect(page).toHaveURL(/[?&]tab=services/);
   const services = main(page).getByTestId("accounts-group-service");
@@ -414,16 +382,12 @@ test("model accounts are a card per provider and service credentials their own t
   const variables = services.getByTestId("service-variables");
   await expect(variables.getByTestId("account-edit")).toHaveCount(2);
 
-  // Pause one variable alone: its own pill, the other stays without one.
   await variables.getByRole("button", { name: "Pause account lark-secret" }).click();
   await expect(toast(page, "Account lark-secret paused")).toBeVisible();
   await expect(variables.locator("li").filter({ hasText: "lark-secret" }).getByTestId("account-state")).toHaveAttribute("data-state", "paused");
   await expect(variables.locator("li").filter({ hasText: "lark-id" }).getByTestId("account-state")).toHaveAttribute("data-state", "ready");
   expect(await overflow(page)).toBe(0);
 
-  // A reload keeps the tab; the arrow keys move between tabs and back to Providers drops it from the URL. The tab
-  // shows selected in the server's HTML, before the page hydrates and a key does anything: again until one did. An
-  // arrow moves the focus a task later (Radix's roving focus), so the next key waits for the tab the last one selected.
   await page.reload();
   await expect(main(page).getByTestId("accounts-tab-services")).toHaveAttribute("aria-selected", "true");
   await expect(async () => {
@@ -444,7 +408,6 @@ test("a hub with model accounts only says there is no service credential, and th
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/accounts");
     await expect(main(page).getByTestId("provider-card-count")).toHaveText("2 accounts");
-    // Two accounts for one variable: only then do weight and priority show.
     await expect(row(page, "claude-a").getByTestId("account-target")).toContainText("weight 1, priority 0");
     expect(await overflow(page)).toBe(0);
     await page.goto("/accounts?tab=services");
@@ -482,14 +445,12 @@ test("the accounts of the agents of the visitor's projects follow the provider c
   const value = secretValue("agent");
   await putAgentAccountByApi(me, project, handle, "openai-agent", { env_var: "OPENAI_API_KEY", value, workers: [gpu.name] });
 
-  // No account of their own: the empty state, then the agents' accounts.
   await page.goto("/accounts");
   await expect(main(page).getByTestId("state-empty")).toBeVisible();
   const agents = main(page).getByTestId("accounts-group-agent");
   await expect(agents.getByRole("heading", { level: 2, name: "Agent accounts" })).toBeVisible();
   await expect(agents.getByTestId("accounts-group-agent-count")).toHaveText("1");
 
-  // With accounts of their own, it comes after the provider cards; service credentials have their own tab.
   await putSecretByApi(me, "claude-a", { kind: "env", env_var: VAR, projects: [project], value: secretValue("a") });
   await putSecretByApi(me, "gitlab-token", { kind: "env", env_var: "GITLAB_TOKEN", projects: [project], value: secretValue("gl") });
   await page.reload();
@@ -518,7 +479,6 @@ test("the accounts of the agents of the visitor's projects follow the provider c
   await expect(main(page).getByTestId("agent-accounts").locator('[data-account-name="openai-agent"]')).toBeVisible();
 });
 
-/** The provider dialog, and an entry of its catalog by the catalog's id. */
 function providerDialog(page: Page) {
   return page.getByTestId("provider-dialog");
 }
@@ -549,7 +509,6 @@ test("Add provider searches and filters the catalog, tests the key, fetches the 
   const dialog = providerDialog(page);
   await expect(dialog).toHaveAttribute("data-step", "catalog");
   await expect(dialog.getByRole("heading", { name: "Add provider" })).toBeVisible();
-  // A page of entries at first, more on request; a filter by group, then a search by name or id.
   await expect(dialog.getByTestId("provider-catalog-entry")).toHaveCount(24);
   await expect(dialog.getByTestId("provider-catalog-more")).toBeVisible();
   const regional = dialog.getByTestId("provider-catalog-group").and(page.locator('[data-filter="regional"]'));
@@ -566,7 +525,6 @@ test("Add provider searches and filters the catalog, tests the key, fetches the 
   await expectNoSeriousViolations(page, "/accounts provider catalog");
   await catalogEntry(page, "glm").click();
 
-  // The form, prefilled from the catalog.
   await expect(dialog).toHaveAttribute("data-step", "form");
   await expect(dialog.getByRole("heading", { name: "Add GLM Coding" })).toBeVisible();
   await expect(dialog.getByTestId("provider-name")).toHaveValue("glm");
@@ -576,13 +534,11 @@ test("Add provider searches and filters the catalog, tests the key, fetches the 
   await expect(field).toHaveAttribute("type", "password");
   expect(await field.getAttribute("name")).toBeNull();
 
-  // Nothing is sent while a field is wrong; each problem is said by its field.
   await dialog.getByTestId("provider-save").click();
   await expect(dialog.getByTestId("provider-key-error")).toHaveText("Paste the key.");
   await expect(dialog.getByTestId("provider-projects-error")).toHaveText("Pick at least one project.");
   await expect(field).toBeFocused();
 
-  // Test connection: a key the endpoint refuses, then one it takes.
   await field.fill(bad);
   await dialog.getByTestId("provider-test").click();
   await expect(dialog.getByTestId("provider-test-result")).toHaveAttribute("data-ok", "false");
@@ -591,7 +547,6 @@ test("Add provider searches and filters the catalog, tests the key, fetches the 
   await expect(dialog.getByTestId("provider-test-result")).toHaveAttribute("data-ok", "true");
   await expect(dialog.getByTestId("provider-test-result")).toHaveText("The endpoint answered and lists 3 models.");
 
-  // Fetch models lists the endpoint's beside the catalog's; the search narrows the list.
   await dialog.getByTestId("provider-fetch-models").click();
   const list = dialog.getByTestId("provider-models-list");
   for (const model of FAKE_MODELS) await expect(list.getByRole("checkbox", { name: model })).toBeVisible();
@@ -617,7 +572,6 @@ test("Add provider searches and filters the catalog, tests the key, fetches the 
   await expect(dialog).toBeHidden();
   await expect(toast(page, "Provider account glm added")).toBeVisible();
 
-  // Its card: the provider's logo, the name, the host, the format, its key and its models.
   const glm = card(page, "glm");
   await expect(glm.getByRole("heading", { name: "GLM Coding" })).toBeVisible();
   await expect(glm.locator('[data-provider-mark="glm"] img')).toHaveAttribute("src", "/provider-logos/glm.svg");
@@ -627,10 +581,8 @@ test("Add provider searches and filters the catalog, tests the key, fetches the 
   await expect(glm.getByTestId("provider-card-count")).toHaveText("1 key");
   await expect(glm.getByTestId("provider-card-model")).toHaveText(["glm-5.3-flash", "fake-large"]);
   await expect(row(page, "glm").getByTestId("account-state")).toHaveAttribute("data-state", "ready");
-  // The hub of the specs runs no model gateway: the page says runs cannot take the account yet.
   await expect(main(page).getByTestId("accounts-gateway-notice")).toHaveAttribute("data-state", "off");
 
-  // The Models tab names each model as a run asks for it, by provider, with its runtimes.
   await main(page).getByTestId("accounts-tab-models").click();
   const group = main(page).getByTestId("runnable-models-group").and(page.locator('[data-prefix="glm"]'));
   await expect(group.getByTestId("runnable-model")).toHaveCount(2);
@@ -658,7 +610,6 @@ test("a self-declared endpoint takes its own base URL, format and model, and a k
   await putSecretByApi(me, "router-key", { kind: "env", env_var: "E2E_ROUTER_KEY", projects: [project], value: key });
   const received = recordResponses(page);
 
-  // Custom: no base URL from the catalog, which the form asks for, over HTTPS.
   await page.goto("/accounts");
   await main(page).getByTestId("accounts-add").click();
   const dialog = providerDialog(page);
@@ -681,7 +632,6 @@ test("a self-declared endpoint takes its own base URL, format and model, and a k
   await dialog.getByTestId("provider-model-add").fill("my-model-1");
   await dialog.getByTestId("provider-model-add").press("Enter");
   await expect(dialog.getByTestId("provider-models-list").getByRole("checkbox", { name: "my-model-1" })).toBeChecked();
-  // The key comes from the secret instead: the field is gone, and nothing but the secret's name is sent.
   await dialog.getByTestId("provider-source-secret").check();
   await expect(dialog.getByTestId("provider-key")).toHaveCount(0);
   await dialog.getByTestId("provider-save").click();
@@ -705,7 +655,6 @@ test("a self-declared endpoint takes its own base URL, format and model, and a k
   await expect(custom.getByTestId("provider-card-format")).toContainText("anthropic");
   await expect(custom.getByTestId("provider-card-model")).toHaveText(["my-model-1"]);
 
-  // A name already taken is refused by the form.
   await main(page).getByTestId("accounts-add").click();
   await dialog.getByTestId("provider-catalog-search").fill("custom-openai");
   await catalogEntry(page, "custom-openai").click();
@@ -738,7 +687,6 @@ test("a provider account is edited without its key, its key changed, paused and 
   const account = row(page, "glm-api");
   await expectNoSeriousViolations(page, "/accounts with a provider account");
 
-  // Edit: the name is locked and no key is asked for; only what changed is sent.
   await account.getByRole("button", { name: "Edit provider account glm-api" }).click();
   const dialog = providerDialog(page);
   await expect(dialog.getByTestId("provider-form")).toHaveAttribute("data-mode", "edit");
@@ -757,7 +705,6 @@ test("a provider account is edited without its key, its key changed, paused and 
   await expect(toast(page, "Provider account glm-api changed")).toBeVisible();
   await expect(glm.getByTestId("provider-card-model")).toHaveText(["fake-large", "fake-small"]);
 
-  // Change key: the new key alone.
   await account.getByRole("button", { name: "Change the key of glm-api" }).click();
   const keyDialog = page.getByTestId("provider-key-dialog");
   await keyDialog.getByTestId("provider-key").fill(second);
@@ -769,14 +716,12 @@ test("a provider account is edited without its key, its key changed, paused and 
   await expect(keyDialog).toBeHidden();
   await expect(toast(page, "Key of glm-api changed")).toBeVisible();
 
-  // Pause and resume, as any account.
   await account.getByRole("button", { name: "Pause account glm-api" }).click();
   await expect(toast(page, "Account glm-api paused")).toBeVisible();
   await expect(account.getByTestId("account-state")).toHaveAttribute("data-state", "paused");
   await account.getByRole("button", { name: "Resume account glm-api" }).click();
   await expect(account.getByTestId("account-state")).toHaveAttribute("data-state", "ready");
 
-  // No sideways scroll at a phone's width or a tablet's, in light and dark, the dialog open or not.
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const width of [375, 800]) {
@@ -797,7 +742,6 @@ test("a provider account is edited without its key, its key changed, paused and 
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // Delete, after a confirm that names it: the card goes, and the empty state says what to do.
   await account.getByRole("button", { name: "Delete provider account glm-api" }).click();
   const confirm = page.getByTestId("provider-delete-dialog");
   await expect(confirm.getByRole("heading", { name: "Delete glm-api?" })).toBeVisible();

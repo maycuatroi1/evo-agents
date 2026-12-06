@@ -17,12 +17,6 @@ import { type EditTask, SprintSelect } from "./task-controls";
 const PRIORITY_ORDER = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
 const NARROW_HIDDEN = { links: "hidden lg:table-cell", due_on: "hidden md:table-cell", assignees: "hidden md:table-cell", parts: "hidden sm:table-cell" };
 
-/**
- * Tasks as one table (the backlog's groups, the visitor's own tasks): the ref and title, status, priority, assignees,
- * the SRS codes and plan steps it links, its due date and its sprint, which a writer changes in place when `sprints` is
- * given. With `login`, a column says which slots of each task are theirs. Under 768 px each task is a row of a list
- * that opens its page.
- */
 export function TaskTable({
   project,
   tasks,

@@ -3,21 +3,10 @@ import type { PlanStep } from "@/lib/plans";
 import type { RunEvent } from "./queries";
 import { parentOf, type RunTask } from "./run-tasks";
 
-/**
- * What the Progress view of a run says, read from what the page already holds: the plan (its steps, evidence, done_when)
- * and the run's events and tasks. No request and no model. Pure, shared by the view and its tests.
- *
- * The hub keeps no record of where a step began and ended inside a run's log, so the boundaries are read from the one
- * trace a step leaves: the main agent's `evo-agents worker step <id> done ...` command. A step ends at that command and
- * begins where the one before it ended (the first at the run's first event). A step the run did not report has none.
- */
-
 const STEP_DONE = /\bworker\s+step\s+["']?([^\s"']+)["']?\s+done\b/;
 
-/** Where a step of this run ended: the main agent's `worker step <key> done` call. */
 export type Boundary = { key: string; seq: number; at: number; call: string | null };
 
-/** The stretch of the log a step took; `open` while it is the step the run works on. */
 export type StepSpan = { key: string; from: number; to: number; open: boolean; call: string | null };
 
 const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : Number.NaN);
@@ -29,7 +18,6 @@ function commandOf(event: Pick<RunEvent, "body">): string | null {
   return typeof command === "string" ? command : null;
 }
 
-/** The `worker step N done` calls of the main agent, one per step (the last one when it ran it twice), in seq order. */
 export function stepBoundaries(events: readonly RunEvent[]): Boundary[] {
   const found = new Map<string, Boundary>();
   for (const event of events) {
@@ -44,10 +32,6 @@ export function stepBoundaries(events: readonly RunEvent[]): Boundary[] {
   return [...found.values()].sort((a, b) => a.seq - b.seq);
 }
 
-/**
- * The span of each step the run reported, and of the step it works on (`running`, null when none) up to `until`. The
- * first step starts at the run's first event.
- */
 export function stepSpans(events: readonly RunEvent[], running: string | null, until: number | null): StepSpan[] {
   const times = events.map((event) => ms(event.at)).filter((time) => !Number.isNaN(time));
   if (times.length === 0) return [];
@@ -70,16 +54,13 @@ export type EvidenceCommit = { repo: string | null; sha: string };
 
 export type Evidence = {
   commits: EvidenceCommit[];
-  /** The line a step's evidence gives as its verify, without the label. */
   verify: string | null;
-  /** Whether that line says it passed (`exit 0`, `pass`), failed, or neither. */
   passed: boolean | null;
 };
 
 const COMMIT = /\b([A-Za-z0-9._-]+)@([0-9a-f]{7,40})\b/g;
 const VERIFY = /^\s*verify[^:\n]*:\s*(.+)$/im;
 
-/** The commits and the verify a step's evidence names; the evidence is free text, so what it does not name is null. */
 export function readEvidence(text: string | null | undefined): Evidence {
   const source = text ?? "";
   const commits: EvidenceCommit[] = [];
@@ -92,7 +73,6 @@ export function readEvidence(text: string | null | undefined): Evidence {
   return { commits, verify, passed };
 }
 
-/** The sub-agents that took part in a step: the ones that started inside its span. */
 export function agentsIn(tasks: readonly RunTask[], span: Pick<StepSpan, "from" | "to"> | null): RunTask[] {
   if (!span) return [];
   return tasks.filter((task) => {
@@ -104,7 +84,6 @@ export function agentsIn(tasks: readonly RunTask[], span: Pick<StepSpan, "from" 
 
 export type StepCard = {
   step: PlanStep;
-  /** The step the run works on now. */
   running: boolean;
   span: StepSpan | null;
   evidence: Evidence;
@@ -112,9 +91,7 @@ export type StepCard = {
 };
 
 export type ProgressBoard = {
-  /** Newest first: the running step, then the steps with something to show. */
   cards: StepCard[];
-  /** Steps nobody started, in plan order. */
   pending: PlanStep[];
   total: number;
   done: number;
@@ -122,10 +99,6 @@ export type ProgressBoard = {
 
 const doneTime = (step: PlanStep) => ms(step.doneAt);
 
-/**
- * The cards of the Progress view, newest first: the running step on top, then the others by when they finished (by their
- * place in the plan when a plan gives no time). A pending step that is not the running one goes to `pending`.
- */
 export function progressBoard({
   steps,
   running,
@@ -167,7 +140,6 @@ export type RunSoFar = {
   agentsFailed: number;
 };
 
-/** The figures of the "Run so far" paragraph, from the board and the tasks. */
 export function runSoFar(board: ProgressBoard, tasks: readonly RunTask[], running: boolean): RunSoFar {
   const current = board.cards.find((card) => card.running)?.step ?? null;
   const subagents = tasks.filter((task) => task.kind === "agent");

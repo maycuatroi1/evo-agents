@@ -18,16 +18,6 @@ import {
   type TrendSeries,
 } from "./trend-model";
 
-/**
- * The Curator's trend charts, drawn by Recharts through shadcn's chart (web/DESIGN.md, Charts) and loaded on demand
- * by the cards (`next/dynamic`), so Recharts stays out of every page's first load. Marks follow the Insights charts:
- * columns at most 24 px wide, a 4 px rounded end at the top of a stack and square at the baseline, 2 px of the card
- * between stacked segments, 2 px lines with a gap where a row has no value (a lone value gets an 8 px dot ringed in
- * `card`), hairline grid rules in `chart-grid`, no axis line. Each chart is Recharts' keyboard surface: Tab reaches it,
- * the left and right arrow keys move the tooltip from row to row, and the tooltip says every series of that row. The
- * figures are also in the card's table, for screen readers and for anyone who prefers it.
- */
-
 const FOCUS =
   "[&_.recharts-surface:focus-visible]:outline-2 [&_.recharts-surface:focus-visible]:outline-offset-2 [&_.recharts-surface:focus-visible]:outline-solid [&_.recharts-surface:focus-visible]:outline-ring";
 const MARGIN = { top: 8, right: 8, bottom: 0, left: 0 };
@@ -41,15 +31,12 @@ export type TrendChartProps = {
   rows: TrendRow[];
   series: TrendSeries[];
   format: TrendFormat;
-  /** The axis's own, shorter format ("12k"); `format` when not given. */
   tick?: TrendFormat;
-  /** A share from 0 to 1: the axis then runs from 0 to 100 %. */
   share?: boolean;
   label: string;
   testId: string;
 };
 
-/** A row of the tooltip: a series with its mark, or the stack's total (no colour, no mark). */
 type TooltipLine = { key: string; label: string; value: string; color: string | null; mark: TrendKind };
 
 function TooltipCard({ title, lines, testId }: { title: string; lines: TooltipLine[]; testId: string }) {
@@ -81,7 +68,6 @@ function TooltipCard({ title, lines, testId }: { title: string; lines: TooltipLi
   );
 }
 
-/** A column's segment of one series: the stack's top rounded, each one above the lowest 2 px off the one below. */
 function stackShape(key: string, keys: readonly string[], testId: string) {
   return function StackSegment(props: BarShapeProps) {
     const { x, y, width, height, fill } = props;
@@ -95,7 +81,6 @@ function stackShape(key: string, keys: readonly string[], testId: string) {
   };
 }
 
-/** A point where the line's neighbours have no value, so a lone value still shows. */
 function lonePoint(data: Datum[], key: string, color: string) {
   return function LonePoint(props: { cx?: number; cy?: number; index?: number }) {
     const index = props.index ?? -1;
@@ -105,7 +90,6 @@ function lonePoint(data: Datum[], key: string, color: string) {
   };
 }
 
-/** A trend as stacked columns or as lines, one row per night or measure. */
 export default function TrendChart({ kind, rows, series, format, tick, share = false, label, testId }: TrendChartProps) {
   const t = useTranslations("curator.trend");
   const keys = series.map((item) => item.key);
@@ -120,7 +104,7 @@ export default function TrendChart({ kind, rows, series, format, tick, share = f
     const held = datum ? byAt.get(String(datum.at)) : undefined;
     if (!datum || !held) return null;
     const values = Object.fromEntries(keys.map((key) => [key, typeof held[key] === "number" ? held[key] : null]));
-    const ordered = kind === "bars" ? [...series].reverse() : series; // the top of the stack first, as the column reads
+    const ordered = kind === "bars" ? [...series].reverse() : series;
     const lines: TooltipLine[] = ordered.map((item) => ({
       key: item.key,
       label: item.label,

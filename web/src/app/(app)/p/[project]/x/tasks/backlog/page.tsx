@@ -19,7 +19,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("backlog", { project: await projectParam(params) }) };
 }
 
-/** Every task of the project by sprint. */
 export default async function TasksBacklogRoute({ params }: Props) {
   const project = await projectParam(params);
   const plugin = await requirePlugin(TASKS_PLUGIN, project, "backlog");

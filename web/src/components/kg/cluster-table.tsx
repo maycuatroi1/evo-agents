@@ -30,7 +30,6 @@ export function Swatch({ index }: { index: number }) {
 
 type Row = ClusterSummary & { index: number };
 
-/** A cluster's parts as a table: each label opens the part's page; `focus` marks one of them. */
 export function ClusterTable({
   project,
   clusters,
@@ -39,7 +38,6 @@ export function ClusterTable({
 }: {
   project: string;
   clusters: ClusterSummary[];
-  /** The index of the cluster lit up, or null. */
   focus?: number | null;
   testId?: string;
 }) {

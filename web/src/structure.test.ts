@@ -7,8 +7,6 @@ import { fileURLToPath } from "node:url";
 import { ESLint, type Linter } from "eslint";
 import { afterAll, describe, expect, it } from "vitest";
 
-// The size and import-direction rules of eslint/structure.mjs, run through the project's ESLint config, and the checks
-// of scripts/check-structure.mjs.
 const webDir = fileURLToPath(new URL("..", import.meta.url));
 const eslint = new ESLint({ cwd: webDir });
 

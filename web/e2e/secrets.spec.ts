@@ -9,12 +9,6 @@ import { otherMember, shareByApi } from "./support/sharing";
 import { toast } from "./support/toast";
 import { registerWorker } from "./support/workers";
 
-/**
- * The Secrets page against the real API (docs/credentials.md): a member adds, replaces and deletes their own secrets.
- * A value goes to the hub once, in a password field, with the session's CSRF header, and comes back nowhere: not in the
- * page, not in anything the browser receives, not after a reload, and a replace asks for it again. The form refuses
- * what the hub would refuse before anything is sent. Pages render in English, the default.
- */
 test.skip(isDeployed, "writes secrets through the local stack");
 
 function main(page: Page) {
@@ -25,7 +19,6 @@ function row(page: Page, name: string) {
   return main(page).getByTestId("secrets-table").locator("tbody tr").filter({ has: page.locator(`[data-secret-name="${name}"]`) });
 }
 
-/** A day `days` from now, as a date input takes it. */
 function dayFromNow(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 }
@@ -91,7 +84,6 @@ test("a secret added on the page is listed without its value, which never comes 
   await expect(listed).toContainText("Any of yours");
   await expect(listed).toContainText("No end");
 
-  // The value is nowhere the browser can reach: the page, the list the hub answers, the page read again.
   expect(await page.content()).not.toContain(first);
   const list = await page.request.get("/v1/secrets");
   expect(list.status()).toBe(200);
@@ -104,7 +96,6 @@ test("a secret added on the page is listed without its value, which never comes 
   expect(await page.content()).not.toContain(first);
   const before = (await secretsOf(me))[0];
 
-  // Replace shows the secret as the hub holds it, but an empty value field: the value is typed again.
   await row(page, "claude-oauth").getByTestId("secret-replace").click();
   dialog = page.getByTestId("secret-dialog");
   await expect(dialog).toHaveAttribute("data-mode", "replace");
@@ -124,7 +115,6 @@ test("a secret added on the page is listed without its value, which never comes 
   expect(Date.parse(after.updated_at)).toBeGreaterThan(Date.parse(before.updated_at));
   expect(after).toMatchObject({ name: "claude-oauth", kind: "env", env_var: "CLAUDE_CODE_OAUTH_TOKEN", projects: [project] });
 
-  // Opened again, the form has no value in it, and nothing the browser received ever held either value.
   await row(page, "claude-oauth").getByTestId("secret-replace").click();
   await expect(page.getByTestId("secret-value")).toHaveValue("");
   await page.keyboard.press("Escape");
@@ -170,7 +160,7 @@ test("a git secret for one worker with an end date, once the form's checks pass"
   await dialog.getByTestId("secret-url-prefix").fill("https://oauth2:pw@gitlab.example.org/group");
   await dialog.getByTestId("secret-save").click();
   await expect(dialog.getByTestId("secret-url-prefix-error")).toContainText("No user or password");
-  expect(puts).toBe(0); // nothing went to the hub while the form was wrong
+  expect(puts).toBe(0);
 
   await dialog.getByTestId("secret-url-prefix").fill("https://GitLab.example.org/group/");
   await dialog.getByTestId("secret-projects").getByRole("checkbox", { name: project }).check();
@@ -185,7 +175,7 @@ test("a git secret for one worker with an end date, once the form's checks pass"
 
   const listed = row(page, "gitlab-docs");
   await expect(listed.getByTestId("secret-kind-badge")).toHaveText("Git credential");
-  await expect(listed).toContainText("https://gitlab.example.org/group as oauth2"); // as the hub keeps it
+  await expect(listed).toContainText("https://gitlab.example.org/group as oauth2");
   await expect(listed).toContainText(mini.name);
   await expect(listed).not.toContainText(spare.name);
   await expect(listed.getByTestId("secret-expired")).toHaveCount(0);
@@ -208,7 +198,6 @@ test("Delete asks first, then the secret is gone and the leases of it still out 
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
   const project = me.projects[0];
   const value = secretValue("delete");
-  // A variable of the member's own: a run of an agent takes its Claude account from the agent's account pool alone.
   await putSecretByApi(me, "npm-token", { kind: "env", env_var: "NPM_TOKEN", projects: [project], value });
   await seedRunPlan(me, project);
   const live = await liveWorker(me, project, uniqueName("laptop"));
@@ -238,7 +227,6 @@ test("Delete asks first, then the secret is gone and the leases of it still out 
   expect(JSON.stringify(leases)).not.toContain(value);
 });
 
-/** A GitLab token the hub merges with in `project`, which no run gets and no share may name. */
 const forgeToken = (project: string): SecretWrite => ({
   kind: "forge",
   url_prefix: "https://gitlab.example.org/fake-group",
@@ -281,7 +269,6 @@ test("the Secrets page lists the shares of its secrets, those made from Accounts
   const toMinh = rows.filter({ has: page.locator('[data-testid="share-grantee"][data-kind="user"]') });
   await expect(toMinh.getByTestId("share-limits")).toHaveText("no limit");
 
-  // A GitLab token for the hub is never offered.
   await shares.getByTestId("share-open").click();
   const dialog = page.getByTestId("share-dialog");
   await expect(dialog.getByTestId("share-secret").locator("option")).toHaveText(["claude-main"]);

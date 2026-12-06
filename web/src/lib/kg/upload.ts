@@ -4,22 +4,12 @@ import { csrfHeaders } from "@/lib/api/csrf";
 import { ApiError, fromResponse, networkError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 
-/**
- * An archive sent from the browser as a source of a project's graph (plan kg-upload-archive): the same three calls as
- * `evo-agents hub kg upload`, POST /v1/kg/{project}/uploads (start, or resume the upload in flight of the same
- * archive), then each part the store lacks, then POST .../complete. The parts go to the hub's own origin (PUT
- * .../parts/{n}), which relays them to the blob store, since the page's connect-src is 'self'. Each part is retried a
- * few times; a part that still fails stops the upload, and starting it again sends only what the store lacks.
- */
-
 type Schemas = components["schemas"];
 export type KgUpload = Schemas["KgUpload"];
 export type KgUploadStarted = Schemas["KgUploadStarted"];
 
-/** The archives the hub reads, as `kg_uploads.SUFFIXES` lists them. */
 export const ARCHIVE_SUFFIXES = [".zip", ".tar", ".tar.gz", ".tgz"] as const;
 export const ARCHIVE_ACCEPT = ".zip,.tar,.tar.gz,.tgz,application/zip,application/x-tar,application/gzip";
-/** Parts sent at once, and tries of each before the upload stops. */
 export const PARALLEL_PARTS = 3;
 export const PART_TRIES = 3;
 
@@ -28,7 +18,6 @@ export function isArchive(name: string): boolean {
   return ARCHIVE_SUFFIXES.some((suffix) => lower.endsWith(suffix));
 }
 
-/** The source an archive becomes without one given: `kg_uploads.default_source`. */
 export function defaultSource(name: string): string {
   let stem = name;
   for (const suffix of [".tar.gz", ".tgz", ".zip", ".tar"]) {
@@ -80,7 +69,6 @@ export async function completeUpload(project: string, id: number, headers: Recor
   );
 }
 
-/** PUT one part through the hub. XMLHttpRequest, not fetch, since only it reports the bytes sent as they go. */
 export function sendPart(
   url: string,
   body: Blob,
@@ -121,7 +109,6 @@ export function partUrl(project: string, id: number, number: number): string {
   return `/v1/kg/${encodeURIComponent(project)}/uploads/${id}/parts/${number}`;
 }
 
-/** {number: [start, end)} of each part of an archive of `size` bytes cut every `partSize`, numbered from 1. */
 export function partRanges(size: number, partSize: number): Map<number, [number, number]> {
   const ranges = new Map<number, [number, number]>();
   for (let start = 0, number = 1; start < size; start += partSize, number++) {
@@ -130,7 +117,6 @@ export function partRanges(size: number, partSize: number): Map<number, [number,
   return ranges;
 }
 
-/** A failure worth a second try: no answer, the store or the hub busy. A refusal (4xx) is not. */
 function retryable(error: unknown): boolean {
   if (!(error instanceof ApiError)) return false;
   return error.status === 0 || error.status === 429 || error.status >= 500;
@@ -138,10 +124,6 @@ function retryable(error: unknown): boolean {
 
 export type PartsProgress = (number: number, sent: number) => void;
 
-/**
- * Send the parts of `file` the store lacks (`started.done` it holds), PARALLEL_PARTS at a time, each tried up to
- * PART_TRIES times; `onPart` gets each part's bytes sent so far, its size once the hub took it.
- */
 export async function sendMissingParts(
   project: string,
   file: Blob,
@@ -179,7 +161,6 @@ export async function sendMissingParts(
   await Promise.all(Array.from({ length: Math.min(PARALLEL_PARTS, queue.length) }, worker));
 }
 
-/** The session's CSRF header, read once per upload: every write of it carries it. */
 export function uploadHeaders(): Promise<Record<string, string>> {
   return csrfHeaders(browserApi());
 }

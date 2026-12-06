@@ -29,7 +29,6 @@ export type EntityActions = {
   onSelectEdge: (id: string) => void;
   onExpand: (id: string) => void;
   onFocus: (id: string) => void;
-  /** Whether the entity's neighbours are open already. */
   expanded: (id: string) => boolean;
 };
 
@@ -44,7 +43,6 @@ function Loading() {
   );
 }
 
-/** A thing the model stated: its status, model, confidence and label, so a reader weighs it before trusting it. */
 function Provenance({ status, model, conf, label }: { status: string; model: string | null; conf: number | null; label: NodeLabel }) {
   const t = useTranslations("kg.explorer.entities.inspector");
   const format = useFormatter();

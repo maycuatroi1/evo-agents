@@ -2,17 +2,10 @@ import type { RunEvent } from "./queries";
 import type { RunTask } from "./run-tasks";
 import { parentOf } from "./run-tasks";
 
-/** What the Agents section draws: one lane for the main agent, one for each sub-agent, one for background commands. */
-
 export type LaneScope = "step" | "run";
 
-/** A stretch of a lane's time in epoch ms: work, or the main agent waiting on a sub-agent it handed work to. */
 export type Segment = { from: number; to: number; kind: "work" | "wait"; running: boolean };
 
-/**
- * A point on the main agent's lane: it handed work over (`handoff`), a sub-agent gave its report back (`return`), or it
- * reported a plan step done (`step`, `agent` holding the step's key).
- */
 export type Mark = { at: number; kind: "handoff" | "return" | "step"; agent: string };
 
 export type LaneStatus = "working" | "waiting" | "running" | "completed" | "failed" | "stopped" | "idle";
@@ -20,27 +13,21 @@ export type LaneStatus = "working" | "waiting" | "running" | "completed" | "fail
 export type Lane = {
   id: string;
   kind: "main" | "agent" | "commands";
-  /** The sub-agent's name, or null for the main agent and the commands, which the page names. */
   name: string | null;
   status: LaneStatus;
-  /** What it does now: the last call of the main agent, a sub-agent's last call, the newest background command. */
   work: string | null;
-  /** How many background commands the commands lane holds, and how many run. */
   count: number;
   live: number;
   segments: Segment[];
   marks: Mark[];
   task: RunTask | null;
-  /** The call a command lane shows in the trace. */
   call: string | null;
-  /** Finished lanes fold when the run has many. */
   done: boolean;
 };
 
 export type Lanes = { lanes: Lane[]; from: number; to: number };
 
 const ms = (iso: string | null) => (iso ? Date.parse(iso) : Number.NaN);
-/** The first and the last time the events carry: the hub's own state events are numbered by arrival, not by time. */
 function span(events: readonly RunEvent[]): [number, number] {
   const times = events.map((event) => ms(event.at)).filter((time) => !Number.isNaN(time));
   return times.length ? [Math.min(...times), Math.max(...times)] : [Number.NaN, Number.NaN];
@@ -48,7 +35,6 @@ function span(events: readonly RunEvent[]): [number, number] {
 
 const STEP_DONE = /\bworker\s+step\s+\S+\s+done\b/;
 
-/** The command of a tool call event, when it has one. */
 function commandOf(event: RunEvent): string | null {
   const input = event.body.rawInput;
   if (typeof input !== "object" || input === null) return null;
@@ -56,11 +42,6 @@ function commandOf(event: RunEvent): string | null {
   return typeof command === "string" ? command : null;
 }
 
-/**
- * Where "This step" starts: after the last `worker step <id> done` the main agent ran, that is, where the step it works
- * on began. When that done is the run's last word (the step it reports is the one the run did), the step began after the
- * one before it. Without one, at the run's first event.
- */
 export function stepStart(events: readonly RunEvent[]): number {
   const [first] = span(events);
   const marks = events.filter((event) => event.kind === "tool_call" && parentOf(event) === null && STEP_DONE.test(commandOf(event) ?? ""));
@@ -83,7 +64,6 @@ function merge(spans: [number, number][]): [number, number][] {
   return out;
 }
 
-/** The part of [from, to] a lane draws inside the window, or null when none of it falls there. */
 function clip(from: number, to: number, lo: number, hi: number): [number, number] | null {
   const a = Math.max(from, lo);
   const b = Math.min(to, hi);
@@ -92,7 +72,6 @@ function clip(from: number, to: number, lo: number, hi: number): [number, number
 
 const endOf = (task: RunTask, running: boolean, to: number) => (running ? to : (ms(task.endedAt) || to));
 
-/** What the main agent's last tool call said it did, for the line under its name. */
 function mainWork(events: readonly RunEvent[]): string | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i];
@@ -105,13 +84,6 @@ function mainWork(events: readonly RunEvent[]): string | null {
   return null;
 }
 
-/**
- * The lanes of a run on one time axis, from its events and its tasks (run-tasks.ts): the main agent (its time split into
- * work and waiting on the sub-agents it handed work to and did not send to the background; a mark where it handed work
- * over and where a report came back), each sub-agent, and one lane for the background commands. Empty when the run has
- * neither a sub-agent nor a background command, unless `steps` (where the steps the run reported ended) gives the main
- * lane a mark to carry. `active` is whether the run still runs; `now` ends the open stretches.
- */
 export function buildLanes(
   events: readonly RunEvent[],
   tasks: readonly RunTask[],
@@ -133,7 +105,6 @@ export function buildLanes(
   const running = (task: RunTask) => active && task.status === "running";
   const lanes: Lane[] = [];
 
-  // Waiting: the main agent has a foreground sub-agent out.
   const waits = merge(
     agents
       .filter((task) => !task.background)

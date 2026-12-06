@@ -7,11 +7,6 @@ import type { Run } from "./queries";
 import { type CostSource, costSource, modelLabel } from "./spend-model";
 import { useCost } from "./usage-meter";
 
-/**
- * What the run spent, by model, in the run's side column under its usage: the cost and tokens the hub's ledger keeps
- * of it (spend-model.ts), each model a row with its tokens apart (input, cache read, cache write, output) and its cost,
- * said as reported, estimated at list prices, or both. No card before the run's first usage report.
- */
 export function RunSpend({ run }: { run: Pick<Run, "spend" | "state"> }) {
   const t = useTranslations("runs.detail.spend");
   const format = useFormatter();

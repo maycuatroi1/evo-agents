@@ -7,11 +7,6 @@ import { CEILING_PCT, type Problem, RESERVE_PCT } from "./model";
 
 export type PacingValues = { reservePct: string; ceilingPct: string };
 
-/**
- * The two thresholds of quota-pacing (docs/credentials.md, section "Accounts"): the share of a weekly window an account
- * keeps back while another has more, and the five-hour use above which it waits while a cooler one is ready. The
- * policy dialog and a pool's policy both show them while their strategy is quota-pacing.
- */
 export function PacingFields({
   id,
   values,

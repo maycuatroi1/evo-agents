@@ -13,13 +13,11 @@ import { plainLine } from "./review-queue-model";
 const ADDED = "rounded-xs bg-success-solid/25 px-0.5 text-foreground no-underline";
 const REMOVED = "rounded-xs bg-danger-solid/15 px-0.5 text-danger line-through decoration-danger";
 
-/** A changed run as its white space around and its words, so the tint covers words only. */
 function edges(text: string): [string, string, string] {
   const [, before = "", words = "", after = ""] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text) ?? [];
   return [before, words, after];
 }
 
-/** Added and removed words: a tint and a strike for the eye, and the words "added" and "removed" for a screen reader. */
 function Parts({ parts }: { parts: WordPart[] }) {
   const t = useTranslations("srs.caseReview.content");
   return (
@@ -49,10 +47,6 @@ function Parts({ parts }: { parts: WordPart[] }) {
   );
 }
 
-/**
- * A field of the use case as the review reads it: as written when this version left it alone, else word by word
- * against the version approved last, the words it added on a green tint and those it removed struck through.
- */
 export function FieldText({ row, items, links }: { row: FieldRow; items: SrsItem[]; links: ItemLinks }) {
   if (row.change === "same") return <CodeText text={row.after ?? row.before ?? ""} items={items} links={links} />;
   const before = plainLine(row.before ?? "");
@@ -68,10 +62,6 @@ export function FieldText({ row, items, links }: { row: FieldRow; items: SrsItem
 
 const TOGGLE = "text-[13px] font-medium text-brand underline-offset-4 hover:underline";
 
-/**
- * A field this version rewrote: its new text as written, a line saying so, and two views a click away: the text in
- * use (the version approved last), and every word added or removed.
- */
 function Rewritten({ row, before, after, items, links }: { row: FieldRow; before: string; after: string; items: SrsItem[]; links: ItemLinks }) {
   const t = useTranslations("srs.caseReview.content");
   const [shown, setShown] = useState<"new" | "old" | "words">("new");
@@ -98,7 +88,6 @@ function Rewritten({ row, before, after, items, links }: { row: FieldRow; before
   );
 }
 
-/** The mark beside a field or a rule this version changed: New, Changed or Removed. */
 export function ChangeMark({ change }: { change: Change }) {
   const t = useTranslations("srs.caseReview.content.mark");
   if (change === "same") return null;

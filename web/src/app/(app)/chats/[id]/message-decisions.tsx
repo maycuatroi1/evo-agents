@@ -4,12 +4,6 @@ import { DecisionCard } from "@/components/inbox/decision-view";
 import type { Decision } from "@/components/inbox/queries";
 import { decisionAnchor } from "@/components/runs/decision-queries";
 
-/**
- * The decisions an agent's run asked, right under the message that ended its turn: the kit's DecisionCard (web/DESIGN.md,
- * Chats), the answer form for the run's owner with the agent's pick chosen, the question and options for anyone else,
- * and once answered the compact block with the answer. A wait shows as its wait panel, whose stop option reads Cancel
- * wait here; the hub refuses a wait past the open waits a thread holds.
- */
 export function MessageDecisions({ decisions, onSettled }: { decisions: Decision[]; onSettled: (decision: Decision) => void }) {
   if (decisions.length === 0) return null;
   return (

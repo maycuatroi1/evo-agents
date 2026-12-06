@@ -1,9 +1,5 @@
 import { IMAGE_SIZES, imagePath, type ProductImage, type Scheme } from "./images";
 
-/**
- * Below this width the page shows the phone crop (DESIGN.md's 768 px breakpoint). The crops are static files that
- * scripts/product-images.mjs already sized and compressed, so a plain <img> in a <picture> serves them as they are.
- */
 const PHONE = "(max-width: 767px)";
 
 function Picture({ image, scheme, alt, className }: { image: ProductImage; scheme: Scheme; alt: string; className: string }) {
@@ -24,10 +20,6 @@ function Picture({ image, scheme, alt, className }: { image: ProductImage; schem
   );
 }
 
-/**
- * A screen of the demo hub in the page's theme: the light copy in light, the dark one in dark (the hidden one is never
- * fetched, being lazy and not displayed), each a phone crop under 768 px and the wide shot above.
- */
 export function Screenshot({ image, alt, testId }: { image: ProductImage; alt: string; testId?: string }) {
   return (
     <div className="min-w-0 self-start overflow-hidden rounded-md border bg-card shadow-raised" data-testid={testId}>

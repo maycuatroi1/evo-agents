@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { COMMITS_SHOWN, machineFacts, noticeFacts, pluginFacts, shortCommit } from "./model";
 import type { Notification } from "./queries";
 
-/** The repo, branch and commits of a push or merge into a default branch. */
 export function BranchFacts({ notification }: { notification: Notification }) {
   const t = useTranslations("inbox.item");
   const facts = noticeFacts(notification.details);
@@ -63,7 +62,6 @@ export function BranchFacts({ notification }: { notification: Notification }) {
   );
 }
 
-/** The plugin that sent a notice and its topic. */
 export function PluginNoticeFacts({ notification }: { notification: Notification }) {
   const t = useTranslations("inbox.item");
   const { plugin, topic } = pluginFacts(notification.details);
@@ -90,7 +88,6 @@ export function PluginNoticeFacts({ notification }: { notification: Notification
   );
 }
 
-/** Why the machine of a `machine_stopped` notice takes no run, in the member's language, from its figures. */
 export function MachineStoppedFacts({ notification }: { notification: Notification }) {
   const t = useTranslations("inbox.item.machine");
   const format = useFormatter();

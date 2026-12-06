@@ -21,7 +21,6 @@ import { ItemsTable } from "./items-table";
 import { WaitLines } from "./waiting-on";
 import { BASELINE_STATES, backlogGroups, backlogOpen, byState } from "./model";
 
-/** The counts of a baseline by state, open ones first: "2 undelivered, 1 unknown". */
 function StateCounts({ counts }: { counts: Partial<Record<BaselineItem["state"], number>> }) {
   const t = useTranslations("loop.baseline");
   return (
@@ -35,7 +34,6 @@ function StateCounts({ counts }: { counts: Partial<Record<BaselineItem["state"],
   );
 }
 
-/** The use cases of a baseline by group (their heading): each group with its counts, and under it each use case with its state and its evidence. */
 export function BacklogGroups({ baseline }: { baseline: SrsBaseline }) {
   const t = useTranslations("loop.baseline");
   const groups = backlogGroups(baseline.items);
@@ -69,7 +67,6 @@ export function BacklogGroups({ baseline }: { baseline: SrsBaseline }) {
   );
 }
 
-/** The admin's confirmation of the baseline: until it, the Loop makes no build for the goal. */
 function ConfirmBaseline({ project, goal, baseline }: { project: string; goal: string; baseline: SrsBaseline }) {
   const t = useTranslations("loop.baseline");
   const [open, setOpen] = useState(false);
@@ -153,11 +150,6 @@ function Body({ project, goal, baseline, admin }: { project: string; goal: strin
   );
 }
 
-/**
- * The baseline of a goal that aims at an SRS document, as the hub proposes it from the knowledge graph: each approved
- * use case by group with its state (delivered, undelivered, unknown, delivering) and why. Until an admin confirms it
- * the Loop makes no build for the goal; the button is the admin's, and the page decides nothing else here.
- */
 export function BaselinePanel({ project, goal, admin }: { project: string; goal: string; admin: boolean }) {
   const state = useHubQuery(baselineQuery(browserApi, project, goal));
   return (
@@ -167,7 +159,6 @@ export function BaselinePanel({ project, goal, admin }: { project: string; goal:
   );
 }
 
-/** The build work items of one goal of the Loop, each for a group of its backlog. */
 function GoalBuilds({ project, goal }: { project: string; goal: string }) {
   const t = useTranslations("loop.baseline");
   const state = useHubQuery({ ...loopItemsQuery(browserApi, project, { state: null, kind: "build", goal, open: false }), refetchInterval: LOOP_REFRESH_MS });
@@ -186,10 +177,6 @@ function GoalBuilds({ project, goal }: { project: string; goal: string }) {
   );
 }
 
-/**
- * The backlog of each active goal of the project that aims at an SRS document, on the Loop page: its baseline with
- * the use cases by group and their states, and the builds the Loop made for the groups. Nothing without such a goal.
- */
 export function SrsBacklog({ project, admin }: { project: string; admin: boolean }) {
   const t = useTranslations("loop.baseline");
   const state = useHubQuery(goalsQuery(browserApi, project));

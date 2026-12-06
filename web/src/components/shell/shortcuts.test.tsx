@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,7 +23,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// The shell's Dispatch is the runs' dialog; here a stand-in that says which project and step it was opened on.
 vi.mock("@/components/runs/dispatch-dialog", () => ({
   DispatchDialog: ({ project, open, step }: { project: string; open: boolean; step?: string }) =>
     open ? (
@@ -35,7 +33,6 @@ vi.mock("@/components/runs/dispatch-dialog", () => ({
 }));
 
 beforeAll(() => {
-  // A keyboard that labels its modifier Ctrl, whatever machine runs the tests.
   Object.defineProperty(window.navigator, "platform", { value: "Linux x86_64", configurable: true });
 });
 
@@ -46,7 +43,6 @@ const WRITER: Grant[] = [
   { project: "docs", role: "reader", max_level: "public" },
 ];
 
-/** A page of the shell: a button, the fields where keys are text, the web terminal, and D's state for its own Dispatch. */
 function Page({ ownDispatch }: { ownDispatch?: () => void }) {
   const dispatchKey = useDispatchShortcut(ownDispatch ?? null);
   const openShortcuts = useOpenShortcuts();
@@ -152,13 +148,11 @@ describe("go to sequences", () => {
     await user.keyboard("i");
     expect(nav.push).not.toHaveBeenCalled();
 
-    // Within the second it still works.
     await user.keyboard("g");
     act(() => vi.advanceTimersByTime(LEAD_MS - 100));
     await user.keyboard("i");
     expect(nav.push).toHaveBeenCalledWith("/inbox");
 
-    // A key that is no second key ends the sequence.
     nav.push.mockReset();
     await user.keyboard("gxi");
     expect(nav.push).not.toHaveBeenCalled();
@@ -215,7 +209,6 @@ describe("keys that are not shortcuts", () => {
     await user.keyboard("{Control>}d{/Control}{Alt>}d{/Alt}");
     expect(nav.push).not.toHaveBeenCalled();
     expect(screen.queryByTestId("dispatch-dialog")).toBeNull();
-    // Shift with a letter is not the letter.
     await user.keyboard("{Shift>}g{/Shift}i");
     expect(nav.push).not.toHaveBeenCalled();
   });
@@ -274,8 +267,6 @@ describe("D", () => {
   });
 
   it("is the page's own only once the page has registered it: not in the server's HTML, and from hydration on", async () => {
-    // A page's content can hydrate well after the shell's: until then D opens the shell's Dispatch, so the page must
-    // not show the key beside its own button yet.
     const ownDispatch = vi.fn();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     client.setQueryData(queryKeys.whoami, { login: "octo", admin: false, token: {}, grants: WRITER });
@@ -339,7 +330,6 @@ describe("the shortcuts dialog", () => {
     expect(row("dispatch")).toHaveTextContent("với vai trò Ghi");
     expect(within(dialog).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Chung", "Hành động", "Đi tới"]);
 
-    // No key of the page works under it.
     await user.keyboard("gi");
     expect(nav.push).not.toHaveBeenCalled();
     await user.keyboard("{Escape}");
@@ -372,7 +362,6 @@ describe("the shortcuts dialog", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    // Off: no single key works, and none is shown beside its action.
     expect(document.querySelector('[data-shortcut="goInbox"]')).toBeNull();
     await user.click(screen.getByRole("button", { name: "Nút" }));
     await user.keyboard("gi?d");

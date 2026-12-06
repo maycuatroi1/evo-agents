@@ -18,11 +18,6 @@ import { type Machine, machinePills, type MachineState } from "@/lib/machines";
 
 import { StatusPill, type StatusLook } from "./status-badge";
 
-/**
- * The look of each machine state (web/DESIGN.md, Machines view): red while the hub cannot reach it, amber for what a
- * person may act on, cobalt with a live dot while it holds runs, grey for a machine never heard from. A healthy, idle
- * machine has no state and no pill. Only the Workers page and Home show these, so the map lives here.
- */
 export const MACHINE_LOOKS = {
   offline_long: { tone: "danger", icon: WifiOff },
   offline: { tone: "danger", icon: WifiOff },
@@ -39,13 +34,11 @@ export const MACHINE_LOOKS = {
 
 const DAY_MS = 86_400_000;
 
-/** Whole days since `value`, or null before the browser's clock is known or without a heartbeat. */
 export function daysSince(value: string | null, now: number | null): number | null {
   if (!value || now === null) return null;
   return Math.max(Math.floor((now - Date.parse(value)) / DAY_MS), 0);
 }
 
-/** The words of a state: "Offline 55 days", "2 runs", "Disk low soon". */
 export function useMachineStateText() {
   const t = useTranslations("workers.machines.states");
   const now = useNow(true);
@@ -64,10 +57,6 @@ export function MachineStatePill({ machine, state }: { machine: Pick<Machine, "s
   return <StatusPill look={MACHINE_LOOKS[state]} label={text(machine, state)} data-testid="machine-state" data-status={state} />;
 }
 
-/**
- * A machine's pills: none while it is healthy and idle (a screen reader hears "Healthy, idle"), then its first two
- * states in the hub's order, and "+N" for the rest with them in its tooltip.
- */
 export function MachinePills({ machine, className }: { machine: Pick<Machine, "states" | "slots" | "last_heartbeat_at">; className?: string }) {
   const t = useTranslations("workers.machines");
   const text = useMachineStateText();

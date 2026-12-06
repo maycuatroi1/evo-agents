@@ -1,15 +1,6 @@
 import { type Tone, type ToolKind, toolLabel, type ToolStatus, type TraceItem } from "@/components/runs/trace-model";
 
-/**
- * "What the agent did so far" on the phone's decision screen: the last few things the run's Trace shows, one line each,
- * read from the trace model (`buildTrace`) of the run's latest events. Moves between states and runtime events the
- * trace shows raw are left out, as is the decision on screen itself: what is left is what the agent said, ran, planned
- * and was told. Pure functions, shared by the screen and its tests.
- */
-
-/** Lines in the summary. */
 export const DIGEST_ITEMS = 5;
-/** Characters of a message or a line of text kept on its line. */
 export const DIGEST_CHARS = 160;
 
 type Line = { key: string; at: string };
@@ -21,10 +12,6 @@ export type DigestLine =
   | (Line & { type: "system"; text: string; tone: Tone })
   | (Line & { type: "ask"; question: string; decisionId: number });
 
-/**
- * Markdown read as plain words: bold and italic asterisks, code marks, strike-through, headings, quotes and list marks
- * dropped, a link as its text. Underscores stay, since a name like `__init__.py` holds them.
- */
 export function plainText(markdown: string): string {
   return markdown
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -33,7 +20,6 @@ export function plainText(markdown: string): string {
     .replace(/(^|[\s(])\*(\S(?:.*?\S)?)\*(?=[\s).,;:!?]|$)/g, "$1$2");
 }
 
-/** The words of `text` on one line: whitespace and line breaks as single spaces, cut at `max` characters with "…". */
 export function oneLine(text: string, max = DIGEST_CHARS): string {
   const flat = text.replace(/\s+/g, " ").trim();
   if (flat.length <= max) return flat;
@@ -77,10 +63,6 @@ function line(item: TraceItem): DigestLine | null {
   }
 }
 
-/**
- * The last `count` things of the trace, oldest first, one line each; `decisionId` is the decision on screen, whose
- * "Asked you" line would repeat the question above.
- */
 export function agentDigest(items: readonly TraceItem[], decisionId: number, count = DIGEST_ITEMS): DigestLine[] {
   const lines: DigestLine[] = [];
   for (let index = items.length - 1; index >= 0 && lines.length < count; index -= 1) {

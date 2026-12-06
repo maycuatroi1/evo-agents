@@ -20,11 +20,6 @@ import { SystemLegend } from "./system-legend";
 const NODE_TYPES = { system: SystemNode };
 const EDGE_TYPES = { system: SystemEdge };
 const NO_UPGRADE = () => undefined;
-/**
- * Room around the drawing when it fits the view: the words under a node and its numbers hang below and beside it. The
- * fit counts every node by its declared size: the nodes are drawn anew each second, which drops React Flow's measured
- * size of all but the newest and would fit the view to those alone. No node of Observe is hidden.
- */
 const FIT = { padding: { top: "32px", bottom: "72px", left: "96px", right: "96px" }, maxZoom: 1, includeHiddenNodes: true } as const;
 
 export type Observed = {
@@ -35,26 +30,18 @@ export type Observed = {
   edges: ReadonlyMap<number, EdgeActivity>;
   extra: readonly ExtraEdge[];
   ghosts: readonly { id: string; position: { x: number; y: number } }[];
-  /** The path of the work selected: what is off it fades, its lines stand out. Null draws every work. */
   path: WorkPath | null;
 };
 
 type Props = {
   spec: Spec;
   observed: Observed;
-  /** The project's agents, for the avatars of the profiles the nodes pin. */
   agents: readonly Agent[];
   selected: string | null;
   onSelect: (node: string | null) => void;
-  /** What the canvas shows, for a screen reader. */
   label?: string;
 };
 
-/**
- * The canvas of Observe mode: the saved revision's shapes and lines as the designer draws them, not to be moved or
- * joined, each node with its state and numbers and each line with what crossed it; the edges the design lacks, and the
- * agents outside it they reach, are drawn too. The pointer on a node or a line fades what it does not touch.
- */
 export function ObserveCanvas({ spec, observed, agents, selected, onSelect, label }: Props) {
   const t = useTranslations("systems.designer");
   const o = useTranslations("systems.observe");
@@ -105,7 +92,6 @@ export function ObserveCanvas({ spec, observed, agents, selected, onSelect, labe
   );
   const titleOf = useMemo(() => (id: string) => titles.get(id) ?? faces.get(id.replace(/^@/, ""))?.name ?? id, [titles, faces]);
   const path = observed.path;
-  /** Off the path of the work selected, or away from the pointer. */
   const nodeDimmed = (id: string) => (hovered ? !hovered.nodes.has(id) : false) || (path !== null && !path.nodes.has(id));
   const lineDimmed = (id: string, from: string, to: string) => (hovered ? !hovered.lines.has(id) : false) || (path !== null && !path.edges.has(edgeKey(from, to)));
 
@@ -176,7 +162,6 @@ export function ObserveCanvas({ spec, observed, agents, selected, onSelect, labe
       };
     });
     return [...placed, ...ghosts];
-    // nodeDimmed reads hovered and observed.path only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spec.nodes, observed, selected, numbersOf, faces, optimized, hovered, titleOf, o, t]);
 
@@ -190,7 +175,6 @@ export function ObserveCanvas({ spec, observed, agents, selected, onSelect, labe
         source: edge.from,
         target: edge.to,
         focusable: false,
-        // The Curator's lines stay undrawn unless asked, or while one of their ends has the focus.
         hidden: edge.kind === "optimizes" && !showOptimizes && !focus?.lines.has(id),
         data: {
           kind: edge.kind,
@@ -229,7 +213,6 @@ export function ObserveCanvas({ spec, observed, agents, selected, onSelect, labe
       };
     });
     return [...designed, ...extra];
-    // lineDimmed reads hovered and observed.path only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spec.edges, observed, onSelect, bends, focus, hovered, showOptimizes, titleOf, o, t]);
 

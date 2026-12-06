@@ -27,11 +27,6 @@ const TONES: Record<KgPipelinePhase["state"], string> = {
   failed: "text-danger",
 };
 
-/**
- * The flow after an upload, as the hub runs it by itself: the archive sent and read, the graph built, the starter
- * questions, the Curator's setup and the entities step, each with its state and what it gave. Running, it names the
- * phase; ready, it links the graph; failed, it names the phase and the hub's reason.
- */
 export function PipelineView({ project, pipeline }: { project: string; pipeline: KgPipeline }) {
   const t = useTranslations("kgUpload.pipeline");
   const phase = pipeline.phase ? t(`phases.${pipeline.phase as KgPipelinePhase["name"]}`) : "";
@@ -85,7 +80,6 @@ export function PipelineView({ project, pipeline }: { project: string; pipeline:
   );
 }
 
-/** The flow after upload `upload`, read from the hub and read again every few seconds until it ends. */
 export function UploadPipeline({ project, upload }: { project: string; upload: number }) {
   const t = useTranslations("kgUpload.pipeline");
   const pipeline = useQuery(kgPipelineQuery(browserApi, project, upload));

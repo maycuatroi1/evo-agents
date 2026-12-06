@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
@@ -64,7 +63,6 @@ function message(id: number, files: { attachments?: LinkedAttachment[]; outputs?
   } as GroupMessage;
 }
 
-/** A version as the hub lists it. */
 function listed(source: "attached" | "sent", id: number, seq: number, author: ChatAuthor | null, name = "plan.md"): HubDocVersion {
   return {
     source,
@@ -93,7 +91,6 @@ const TEXTS: Record<string, string> = {
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** The hub's API answering the chat's versions of `plan.md` with `versions`. */
 function hubWith(versions: HubDocVersion[]) {
   const calls: string[] = [];
   const api = () =>
@@ -144,7 +141,6 @@ describe("docVersions", () => {
 describe("ChatDocPanel", () => {
   it("opens a document with two versions on Marked, the latest against the one before, with the original in the list", async () => {
     stubTexts();
-    // The page holds only the agent's fix; the hub lists the original, which an older page of the chat carries.
     const feed = withMessage(EMPTY_FEED, message(40, { outputs: [output(1, "plan.md")] }, AGENT));
     const hub = hubWith([listed("attached", 1, 2, OCTO), listed("sent", 1, 40, AGENT)]);
     renderVi(chatPanel(feed, new QueryClient(), hub.api));
@@ -205,14 +201,12 @@ describe("ChatDocPanel", () => {
     expect(screen.getByTestId("doc-reloaded")).toHaveTextContent("Reviewer vừa gửi bản mới");
     expect(screen.getByTestId("doc-stats")).toHaveTextContent(/\+\d+ −\d+/);
 
-    // Reading the first version when the third comes: the third is marked against the first.
     fireEvent.change(screen.getByTestId("doc-version"), { target: { value: "attachment-1" } });
     await screen.findByTestId("doc-markdown");
     fireEvent.click(screen.getByRole("button", { name: "again" }));
     await screen.findByTestId("doc-tracked");
     expect((screen.getByTestId("doc-base") as HTMLSelectElement).value).toBe("attachment-1");
     expect(marks("del")).toContain("Người dùng");
-    // The document's own HTML stays text in the marked view.
     expect(screen.getByTestId("doc-tracked").querySelector("script")).toBeNull();
     expect(screen.getByTestId("doc-tracked")).toHaveTextContent("<script>alert(1)</script>");
   });

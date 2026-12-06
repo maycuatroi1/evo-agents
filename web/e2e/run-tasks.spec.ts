@@ -8,16 +8,6 @@ import { uniqueName } from "./support/hub";
 import { open } from "./support/plans";
 import { claimRun, dispatch, liveWorker, runPath, seedRunPlan, sendEvents, startRun, type WorkerEvent } from "./support/runs";
 
-/**
- * The Agents section of a running run, over its Trace: one lane for the main agent, one for each sub-agent and one for
- * the background commands on one time axis, as Claude Code reports them through the worker (task_started,
- * task_progress, task_updated and task_notification, logged as `output` events). The main agent's time waiting on a
- * sub-agent is drawn apart from its work, "This step" and "Whole run" set the range, and a lane opens its agent: a
- * sub-agent's profile (`?agent=`, `&tab=`, with its brief, its own activity and its report, and the composer under it
- * saying a message goes to the main agent), a command's call in the trace. Many finished sub-agents fold. Axe finds
- * nothing serious in it, light and dark, at 1440 and 375 px. With E2E_SCREENSHOT_DIR set it also writes review
- * screenshots, light and dark, desktop and 375 px.
- */
 test.skip(isDeployed, "runs a fake worker against the local stack");
 
 const dir = process.env.E2E_SCREENSHOT_DIR;
@@ -32,13 +22,10 @@ const call = (id: string, title: string, rawInput: Record<string, unknown>): Wor
   body: { toolCallId: id, title, kind: title === "Bash" ? "execute" : "other", status: "pending", rawInput },
 });
 
-/** The minute a run in these tests started, on the clock of the page: the lanes draw from event times. */
 const START = Math.floor((Date.now() - 40 * 60_000) / 60_000) * 60_000;
 const at = (minute: number) => new Date(START + minute * 60_000).toISOString();
 const timed = (minute: number, event: WorkerEvent): WorkerEvent => ({ ...event, at: at(minute) });
 
-/** A plan run in small: step 3 reported done, then step 4's sub-agent at work, one of its commands sent to the
- * background, a background command of the main agent, and one that was stopped. */
 const EVENTS: WorkerEvent[] = [
   timed(0, { kind: "agent_message_chunk", body: { content: { type: "text", text: "Starting." } } }),
   timed(1, call("toolu_done3", "Bash", { command: "evo-agents worker step 3 done" })),
@@ -107,39 +94,32 @@ test("agent lanes put the main agent, each sub-agent and the background commands
   const { project, live, run } = await runningRun(me);
   await sendEvents(live, run.id, EVENTS);
 
-  // Tall enough that the trace keeps room under the lanes.
   await page.setViewportSize({ width: 1280, height: 1000 });
   await open(page, runPath(project, run.id));
   const panel = panelOf(page);
   await expect(panel).toBeVisible();
-  // One lane for the main agent, one for the sub-agent, one for the background commands.
   const lanes = panel.getByTestId("agent-lane");
   await expect(lanes).toHaveCount(3);
   await expect(lanes.nth(0)).toHaveAttribute("data-kind", "main");
   await expect(lanes.nth(1)).toHaveAttribute("data-kind", "agent");
   await expect(lanes.nth(2)).toHaveAttribute("data-kind", "commands");
 
-  // The main agent: its work and the time it waits on the sub-agent drawn apart, a mark where it handed work over.
   const main = lanes.nth(0);
   await expect(main.getByTestId("lane-status")).toHaveText("Waiting for a sub-agent");
   await expect(main.getByTestId("lane-wait")).toHaveCount(1);
   await expect(main.getByTestId("lane-work")).not.toHaveCount(0);
   await expect(main.getByTestId("lane-handoff")).toHaveAttribute("title", "Handed work to Org-chart step 5");
-  // The sub-agent: its name and type, what it does now, its figures.
   const agent = lanes.nth(1);
   await expect(agent.getByTestId("lane-name")).toHaveText("Org-chart step 5");
   await expect(agent).toContainText("plan-step");
   await expect(agent.getByTestId("lane-status")).toContainText("Running");
   await expect(agent.getByTestId("lane-status")).toContainText("31 tool calls, 106K tokens");
   await expect(agent.getByTestId("lane-work-now")).toHaveText("Bash: Wait for verify run");
-  // The commands: named by what they run (rule G1), 2 of 3 running.
   const commands = lanes.nth(2);
   await expect(commands.getByTestId("lane-work-now")).toHaveText("evo-agents hub plan show org-chart");
   await expect(commands.getByTestId("lane-status")).toContainText("2 of 3 running");
-  // Nothing on the page moves over and over but the status dot.
   await expect(panel.locator(".animate-live-ping")).toHaveCount(0);
 
-  // This step and Whole run change the range: the axis starts where the step began, or where the run did.
   const stepFrom = await panel.getByTestId("agent-lanes-axis").locator("time").first().textContent();
   await expect(panel.getByTestId("agent-lanes-step")).toHaveAttribute("aria-pressed", "true");
   await panel.getByTestId("agent-lanes-run").click();
@@ -163,25 +143,21 @@ test("agent lanes put the main agent, each sub-agent and the background commands
     await open(page, runPath(project, run.id));
   }
 
-  // The commands lane shows the call of its newest command in the trace, opened and focused.
   await panelOf(page).locator('[data-testid="agent-lane"][data-kind="commands"]').click();
   const commandCall = page.locator('#main [data-testid="trace"] [data-tool-call-id="toolu_record"]');
   await expect(commandCall).toBeInViewport();
   await expect(commandCall).toHaveAttribute("open", "");
-  // A sub-agent's lane opens its profile in the trace's place; Back returns to the main agent.
   await panelOf(page).locator('[data-testid="agent-lane"][data-lane="a5"]').click();
   await expect(page.getByTestId("agent-profile")).toHaveAttribute("data-task-id", "a5");
   await expect(page).toHaveURL(/[?&]agent=a5/);
   await page.goBack();
   await expect(page.getByTestId("agent-profile")).toHaveCount(0);
   await expect(panelOf(page)).toBeVisible();
-  // The main agent's lane opens its own trace.
   await panelOf(page).locator('[data-testid="agent-lane"][data-kind="main"]').click();
   await expect(page.getByTestId("agent-profile")).toHaveCount(0);
   await expect(page).not.toHaveURL(/[?&]agent=/);
   await expect(page.locator('#main [data-testid="trace"]')).toBeVisible();
 
-  // Once they end the section stays, with the sub-agent completed.
   await sendEvents(live, run.id, [
     task("task_notification", { task_id: "b5", status: "completed", summary: "Run step 5 verify in background", tool_use_id: "toolu_verify" }),
     task("task_notification", { task_id: "m4", status: "completed", summary: "Show the plan", tool_use_id: "toolu_record" }),
@@ -212,7 +188,6 @@ test("agent lanes fold the finished sub-agents of a run that has many, and fit a
 
   await open(page, runPath(project, run.id));
   const panel = panelOf(page);
-  // The main agent and the one that runs; the six that ended fold under one line.
   await expect(panel.getByTestId("agent-lane")).toHaveCount(2);
   await expect(panel.getByTestId("agent-lanes-finished")).toContainText("6 finished sub-agents");
   await panel.getByTestId("agent-lanes-finished").click();
@@ -229,7 +204,6 @@ test("agent lanes fold the finished sub-agents of a run that has many, and fit a
 const BRIEF = "plan: org-chart\nstep: 5\n\nRun step 5 of the plan.\n\n## Report\nstep: <id>\nresult: pass | fail";
 const sub = (event: WorkerEvent): WorkerEvent => ({ ...event, body: { ...event.body, _meta: { parentToolCallId: "toolu_agent5" } } });
 
-/** A foreground subagent whose events name it (`_meta.parentToolCallId`), at work on step 5. */
 const PROFILE_EVENTS: WorkerEvent[] = [
   { kind: "agent_message_chunk", body: { content: { type: "text", text: "Handing step 5 to a plan-step subagent." } } },
   call("toolu_agent5", "Agent", { description: "Org-chart step 5", subagent_type: "plan-step", prompt: BRIEF }),
@@ -243,7 +217,6 @@ test("a sub-agent profile opens from the address and the delegation card, on its
   const { project, live, run } = await runningRun(me);
   await sendEvents(live, run.id, PROFILE_EVENTS);
 
-  // The main agent's trace: one card for the handing, the subagent's own words left to its profile.
   await open(page, runPath(project, run.id));
   const trace = page.locator('#main [data-testid="trace"]');
   const card = trace.getByTestId("trace-delegation");
@@ -252,7 +225,6 @@ test("a sub-agent profile opens from the address and the delegation card, on its
   await expect(card.getByTestId("trace-delegation-outcome")).toContainText("Working");
   await expect(trace).not.toContainText("Reading the step before I edit anything.");
 
-  // `?agent=a5&tab=brief`: the brief as Markdown, the raw tool call behind a button.
   await open(page, `${runPath(project, run.id)}?agent=a5&tab=brief`);
   const profile = page.getByTestId("agent-profile");
   await expect(profile).toHaveAttribute("data-tab", "brief");
@@ -260,17 +232,14 @@ test("a sub-agent profile opens from the address and the delegation card, on its
   await expect(profile.getByTestId("agent-profile-brief-text")).toContainText("Run step 5 of the plan.");
   await profile.getByTestId("agent-profile-raw-toggle").click();
   await expect(profile.getByTestId("agent-profile-raw")).toContainText('"subagent_type": "plan-step"');
-  // A message while a subagent is shown goes to the main agent.
   await expect(page.getByTestId("run-composer-hint")).toContainText("a message goes to the main agent");
 
-  // Activity: its own events, by the trace's rules; the tab is in the address.
   await profile.getByTestId("agent-profile-tab-activity").click();
   await expect(page).toHaveURL(/[?&]tab=activity/);
   const activity = profile.getByTestId("agent-profile-activity");
   await expect(activity).toContainText("Reading the step before I edit anything.");
   await expect(activity.getByTestId("trace-group")).toBeVisible();
 
-  // Result: none yet, with what the brief asks it to report; then its whole report once it ends.
   await profile.getByTestId("agent-profile-tab-result").click();
   await expect(profile.getByTestId("agent-profile-no-result")).toHaveText("No report yet: the sub-agent is still working.");
   await expect(profile.getByTestId("agent-profile-ask")).toContainText("result: pass | fail");
@@ -280,7 +249,6 @@ test("a sub-agent profile opens from the address and the delegation card, on its
   await expect(profile.getByTestId("agent-profile-result-text")).toContainText("All 12 tests pass on the branch.");
   await expect(profile.getByTestId("agent-profile-status")).toHaveText("Completed");
 
-  // Back to the main agent, then the card's Open button.
   await profile.getByTestId("agent-profile-back").click();
   await expect(page.getByTestId("agent-profile")).toHaveCount(0);
   await expect(page).not.toHaveURL(/[?&]agent=/);
@@ -289,7 +257,6 @@ test("a sub-agent profile opens from the address and the delegation card, on its
   await expectNoSeriousViolations(page, "a sub-agent profile at 1440 px");
   if (dir) await page.screenshot({ path: path.join(dir, "agent-profile.png") });
 
-  // At 375 px the profile fills the session's screen; its Back steps back to the main agent's trace.
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, `${runPath(project, run.id)}?agent=a5&tab=activity`);
   await expect(page.getByTestId("run-detail")).toHaveAttribute("data-screen", "session");

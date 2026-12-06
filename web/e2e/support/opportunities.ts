@@ -5,20 +5,13 @@ import { type Account, bearerClient, machineToken } from "./hub";
 import { GOAL, putGoal, seedLoopProject } from "./loop";
 import { PROBLEM, putProblemByApi } from "./problems";
 
-/**
- * The opportunities of a project (plan opportunity-intake) through the real API, as `evo-agents hub opportunity set`
- * and `evidence add` write them with a writer's machine token, for the specs of the Opportunities pages. Names are
- * fictional.
- */
 export type OpportunityWrite = components["schemas"]["ProjectOpportunityWrite"];
 export type EvidenceWrite = components["schemas"]["OpportunityEvidenceWrite"];
 
-/** The day `days` from today as YYYY-MM-DD, in UTC as the page counts it. */
 export function dayFromToday(days: number): string {
   return new Date(Date.now() + days * 24 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-/** O-1: a pilot with a regional chain, whose window closes in 20 days and which answers problem P-1. */
 export const OPPORTUNITY = {
   statement: "A pilot with the regional chain of grocers",
   beneficiary: "Owners of small shops on lumen-shops",
@@ -32,23 +25,16 @@ export function opportunitiesPath(project: string, code = ""): string {
   return `/p/${project}/opportunities${code ? `/${code}` : ""}`;
 }
 
-/** Write opportunity `code` as `account`, a writer of the project; a new one with `if_revision` 0. */
 export async function putOpportunityByApi(account: Account, project: string, code: string, body: OpportunityWrite) {
   const api = bearerClient(await machineToken(account));
   return call(api.PUT("/v1/projects/{project}/opportunities/{ref}", { params: { path: { project, ref: code } }, body: { if_revision: 0, ...body } }));
 }
 
-/** Add a line of evidence to opportunity `code` as `account`. */
 export async function addEvidenceByApi(account: Account, project: string, code: string, body: EvidenceWrite) {
   const api = bearerClient(await machineToken(account));
   return call(api.POST("/v1/projects/{project}/opportunities/{ref}/evidence", { params: { path: { project, ref: code } }, body }));
 }
 
-/**
- * `project` as `owner`, an admin of it, with the Loop's project of `seedLoopProject`, problem P-1, and three
- * opportunities: O-1 (window in 20 days, answers P-1, two lines of evidence of two signals), O-2 (no window) and O-3
- * (window in 5 days). Goal G-1 answers O-1.
- */
 export async function seedOpportunities(owner: Account, project: string): Promise<void> {
   await seedLoopProject(owner, project);
   await putProblemByApi(owner, project, "P-1", { ...PROBLEM, metric: null });

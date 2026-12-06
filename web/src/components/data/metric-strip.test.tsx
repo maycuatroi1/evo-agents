@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import { CircleCheck, CircleX, Clock, Eye } from "lucide-react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -8,7 +7,6 @@ import { renderVi } from "@/test/render";
 import { type Metric, MetricStrip, QuietLine } from "./metric-strip";
 
 beforeAll(() => {
-  // Recharts measures its container; jsdom has no layout.
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -31,7 +29,6 @@ describe("MetricStrip", () => {
     renderVi(<MetricStrip label="Tóm tắt" metrics={METRICS} testId="strip" />);
     const strip = screen.getByRole("region", { name: "Tóm tắt" });
     expect(strip).toHaveAttribute("data-testid", "strip");
-    // One container: a single list whose cells are divided by the 1 px gap over the border colour.
     const lists = strip.querySelectorAll("dl");
     expect(lists).toHaveLength(1);
     expect(lists[0].className).toContain("gap-px");
@@ -42,7 +39,6 @@ describe("MetricStrip", () => {
     expect(screen.getByTestId("summary-review-value").className).toContain("text-attention");
     expect(screen.getByTestId("summary-failed-value")).toHaveTextContent("1và 1 run mất lease");
     expect(screen.getByTestId("summary-running")).toHaveTextContent("#13 trên M1s-Mac-mini");
-    // The running cell pulses only while something runs.
     expect(screen.getByTestId("summary-running").querySelector(".animate-live-ping")).not.toBeNull();
   });
 
@@ -80,9 +76,7 @@ describe("MetricStrip", () => {
       />,
     );
     const image = screen.getByRole("img", { name: label });
-    // The chart is drawn for the eye only and takes no focus; the label carries the values.
     expect(image.firstElementChild).toHaveAttribute("aria-hidden", "true");
-    // Recharts is a chunk of its own; its first import in a busy test run can take more than findBy's default second.
     expect(await screen.findByTestId("sparkline-chart", {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(image.querySelector("[tabindex]")).toBeNull();
   });

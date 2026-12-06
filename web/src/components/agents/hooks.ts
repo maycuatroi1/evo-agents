@@ -12,10 +12,6 @@ import { isApiError } from "@/lib/api/errors";
 import { LOGIN_PATH } from "@/lib/config";
 import { whoamiQuery } from "@/lib/queries";
 
-/**
- * The writes of the Agents pages. Each reloads the project's agents (the list, the agent's page and its versions)
- * whatever the hub answered, so the pages show what it holds; a 401 sends the visitor to sign in.
- */
 function signInAgainOn401(error: unknown) {
   if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);
 }
@@ -41,14 +37,12 @@ export function useDeleteAgent(project: string, handle: string) {
   return useAgentWrite<void>(project, () => deleteAgent(browserApi(), project, handle));
 }
 
-/** Set the avatar (`data`, base64) or, with null, drop it. */
 export function useAvatarWrite(project: string) {
   return useAgentWrite(project, ({ handle, data }: { handle: string; data: string | null }) =>
     data === null ? deleteAvatar(browserApi(), project, handle) : putAvatar(browserApi(), project, handle, data),
   );
 }
 
-/** Whether the visitor is an admin of `project`: only an admin creates, changes or deletes its agents. */
 export function useAgentAdmin(project: string): boolean {
   const { data } = useQuery(whoamiQuery(browserApi));
   return data?.grants.some((grant) => grant.project === project && grant.role === "admin") ?? false;
@@ -56,10 +50,6 @@ export function useAgentAdmin(project: string): boolean {
 
 type Overrides = Partial<Record<403 | 404 | 409 | 422, string>>;
 
-/**
- * What to say when a write of an agent fails: the shared wording with the agents' own texts, and the hub's message as
- * the detail of a 403, 404, 409, 413 or 503 too, since it names what it refused (a handle taken, a version moved on).
- */
 export function useAgentFailure() {
   const failure = useWriteFailure();
   const t = useTranslations("agents.errors");

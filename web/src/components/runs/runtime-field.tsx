@@ -7,11 +7,6 @@ import { Section, Tile } from "./dispatch-fields";
 import { MODES, type RequestedRuntime, type RunMode, RUNTIMES } from "./queries";
 import { RuntimeLogo } from "./runtime-logo";
 
-/**
- * The runtime of a dispatch, as tiles with each runtime's mark: any (the worker picks), Claude Code, opencode and Codex
- * CLI. `reach` counts, by runtime, the visitor's workers for the project that report it, once they are read: a tile
- * says so only when none does. What each one runs shows from the info icon.
- */
 export function RuntimeField({
   value,
   onChange,
@@ -46,7 +41,6 @@ export function RuntimeField({
 
 const MODE_ICONS = { headless: ScrollText, interactive: SquareTerminal } as const;
 
-/** Headless or interactive from the start, as two tiles; what each one means shows from the info icon. */
 export function ModeField({ value, onChange }: { value: RunMode; onChange: (mode: RunMode) => void }) {
   const t = useTranslations("runs.dispatch");
   return (

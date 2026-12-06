@@ -14,10 +14,8 @@ import { cn } from "@/lib/utils";
 import { FieldError } from "./form-parts";
 import { type PackPin, packKey, withoutPack, withPack } from "./model";
 
-/** A row of the list: a pack the project offers, or one the agent attaches that the project no longer offers. */
 type Row = { key: string; plugin: string; name: string; detail: string | null; versions: string[]; installed: string | null };
 
-/** The packs offered, in the hub's order, then those attached that it no longer offers, in the agent's order. */
 export function packRows(offered: readonly AgentPack[], packs: readonly PackPin[]): Row[] {
   const rows: Row[] = offered.map((pack) => ({
     key: pack.pack,
@@ -32,12 +30,6 @@ export function packRows(offered: readonly AgentPack[], packs: readonly PackPin[
   return [...rows, ...gone.map((pin) => ({ key: packKey(pin), plugin: pin.plugin, name: pin.name, detail: null, versions: [], installed: null }))];
 }
 
-/**
- * The agent packs the agent attaches, in its form (web/DESIGN.md, Agents): the packs of the plugins the project
- * enabled, each picked with a box and pinned at one of the versions the hub holds, the one installed now when picked.
- * A pack the agent attaches that the project no longer offers (its plugin turned off, its version gone) stays listed
- * with a tag, so the admin can remove it; the hub refuses the packs whole while one is.
- */
 export function PacksField({
   project,
   value,

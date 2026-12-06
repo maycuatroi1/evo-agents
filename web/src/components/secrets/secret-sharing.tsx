@@ -9,13 +9,11 @@ import { useNow } from "@/hooks/use-now";
 
 import { type Secret, secretKeys } from "./queries";
 
-/** What a secret may be shared as: an env or git secret bound to a project; a forge secret drives the hub, never a run. */
 export const secretTargets = (secrets: Secret[]): ShareTarget[] =>
   secrets
     .filter((secret) => secret.kind !== "forge" && secret.projects.length > 0)
     .map((secret) => ({ name: secret.name, projects: secret.projects, subscription: isSubscription(secret.kind, secret.env_var) }));
 
-/** The live shares of the visitor's secrets under their list, with Share and Revoke. */
 export function SecretSharing({ secrets }: { secrets: Secret[] }) {
   const queryClient = useQueryClient();
   const shares = useMemo(() => liveShares(secrets), [secrets]);

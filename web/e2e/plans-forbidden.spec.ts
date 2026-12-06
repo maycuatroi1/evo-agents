@@ -2,14 +2,8 @@ import { expect, test } from "./support/fixtures";
 import { ADMIN_ACCOUNT, newAccount, uniqueName } from "./support/hub";
 import { ACTIVE_PLAN, open, seedPlans } from "./support/plans";
 
-test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+test.use({ uiLocale: "vi" });
 
-/**
- * Who may not read a project's plans, decided by the API and only shown by the pages. A hub admin without a grant
- * on the project knows the project exists, so the API answers 403 and the page says there is no access. Anyone
- * else without a grant gets the 404 of a project they cannot see, and a member whose level stops below a plan's
- * label gets the same 404 as for a plan that does not exist.
- */
 test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "seeds users and plans through the local stack");
 
 test.describe("plans refused by the API", () => {
@@ -24,7 +18,7 @@ test.describe("plans refused by the API", () => {
     await admin.grant(project, writer.login, "writer", "internal");
     await seedPlans(writer, project);
 
-    await signInAs(ADMIN_ACCOUNT); // a hub admin, with no grant on this project
+    await signInAs(ADMIN_ACCOUNT);
     for (const path of ["", `/${ACTIVE_PLAN}`, `/${ACTIVE_PLAN}/revisions`, `/${ACTIVE_PLAN}/diff?from=1&to=2`]) {
       const direct = await page.request.get(`/v1/projects/${project}/plans${path}`);
       expect(direct.status(), path).toBe(403);
@@ -67,7 +61,7 @@ test.describe("plans refused by the API", () => {
     const project = me.projects[0];
     const writer = newAccount("writer");
     await admin.grant(project, writer.login, "writer", "internal");
-    await seedPlans(writer, project); // labelled internal, the project's default
+    await seedPlans(writer, project);
 
     const hidden = await page.request.get(`/v1/projects/${project}/plans/${ACTIVE_PLAN}`);
     const missing = await page.request.get(`/v1/projects/${project}/plans/no-such-plan`);

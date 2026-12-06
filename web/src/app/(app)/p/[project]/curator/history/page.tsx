@@ -22,7 +22,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaHistory", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** Every value of the page's search parameters, a repeated one (`source`) included. */
 function searchOf(record: Record<string, string | string[] | undefined>): URLSearchParams {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(record)) {
@@ -31,11 +30,6 @@ function searchOf(record: Record<string, string | string[] | undefined>): URLSea
   return params;
 }
 
-/**
- * A project's history as the Curator reads it: the night shift's head, how far the hub holds what the machines
- * reported, the history run, the clusters and the sessions the URL's filters name, read on the server so the page
- * renders complete; a search runs in the browser.
- */
 export default async function ProjectHistoryPage({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

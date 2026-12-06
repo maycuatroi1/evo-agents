@@ -7,10 +7,6 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/**
- * The fold of a decision's context (`FoldedContext`, decision-view.tsx): `children` render `text`, clamped to four
- * lines with a button for the rest. Focus moving into the folded part unfolds it.
- */
 export function ContextFold({ text, screen, children }: { text: string; screen: boolean; children: ReactNode }) {
   const t = useTranslations("inbox.decision");
   const ids = useId();

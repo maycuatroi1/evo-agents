@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** The plugins of every market the hub reads, which every signed-in member browses. */
 export default async function MarketRoute() {
   const api = await serverApi();
   const client = getQueryClient();

@@ -10,11 +10,6 @@ import { Label } from "@/components/ui/label";
 
 import { type Failure, FailureBox } from "./hooks";
 
-/**
- * The frame of the Accounts page's two forms, an account's weight and priority and a project's policy: a dialog that
- * cannot be closed while its write runs, its title and sentence, the fields, the hub's refusal, Cancel and Save. Its
- * content mounts each time it opens, so a new opening starts from what the hub holds.
- */
 export function FormDialog({
   open,
   onOpenChange,
@@ -85,7 +80,6 @@ export function FormDialog({
   );
 }
 
-/** A whole number field with its hint and, once the form was sent, its problem. */
 export function NumberField({
   id,
   label,

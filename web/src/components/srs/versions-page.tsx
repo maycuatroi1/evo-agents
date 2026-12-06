@@ -27,7 +27,6 @@ import { comparePair, returnedBy } from "./model";
 
 const NARROW_HIDDEN = { author: "hidden md:table-cell", reviews: "hidden lg:table-cell", created_at: "hidden sm:table-cell" };
 
-/** Two versions to compare, as a form whose button opens the comparison. */
 function ComparePicker({ project, doc }: { project: string; doc: SrsDocument }) {
   const t = useTranslations("srs.versions");
   const ids = useId();
@@ -155,11 +154,6 @@ function VersionsTable({ project, doc }: { project: string; doc: SrsDocument }) 
   );
 }
 
-/**
- * A document's versions (/p/{project}/x/srs/documents/{slug}/versions), the newest first: each with its state, why
- * it was saved, who wrote it (and the agent's run that drafted it), the reviews of its round and when, and a form that
- * compares two of them. A version's number opens its contents, its summary its review.
- */
 export function VersionsPage({ project, slug, initialError }: { project: string; slug: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("srs.versions");
   const state = useHubQuery(srsDocumentQuery(browserApi, project, slug, null), initialError);

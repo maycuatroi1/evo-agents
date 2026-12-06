@@ -4,10 +4,6 @@ import { expect, test } from "./support/fixtures";
 import { decidePath, goalsPath, itemPath, loopPath, seedLoop, seedLoopProject } from "./support/loop";
 import { open } from "./support/plans";
 
-/**
- * Review screenshots of the Goals, Loop, chain and Decisions pages, light and dark, desktop and 375 px, written to
- * E2E_SCREENSHOT_DIR. Skipped unless it is set; it asserts nothing beyond the pages being ready.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 test.describe("Loop screenshots", () => {

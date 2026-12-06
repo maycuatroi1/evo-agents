@@ -8,11 +8,6 @@ import { type Metric, MetricStrip, QuietLine } from "@/components/data/metric-st
 import { decisionsForYou, hasWork, lastFailed, oldestQueued, type Overview, runningRuns, utcDay } from "./model";
 import { Relative } from "./parts";
 
-/**
- * Home's metric strip: waiting on the visitor, running, queued, done in 7 days with its sparkline, failed in 7 days with
- * the lost ones; each cell names what is behind its number. With nothing in flight it gives way to the quiet line,
- * which still says the week's figures.
- */
 export function HomeMetrics({ overview }: { overview: Overview }) {
   const t = useTranslations("home.metrics");
   const format = useFormatter();

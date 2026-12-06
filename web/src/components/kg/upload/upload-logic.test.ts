@@ -116,7 +116,6 @@ describe("parts", () => {
 
 type Sent = { url: string; size: number; headers: Record<string, string> };
 
-/** An XMLHttpRequest that answers each PUT as `answer` says: a status, or "network" for no answer. */
 function fakeXhr(answer: (url: string, attempt: number) => number | "network") {
   const sent: Sent[] = [];
   const attempts = new Map<string, number>();
@@ -357,12 +356,11 @@ describe("uploads to resume", () => {
 
   it("keeps a record per project and upload, finds it by name, size and last change, and forgets it", () => {
     rememberUpload(record());
-    // a minute ahead: the record replaced below takes its own Date.now(), which a slow machine moves past +1 ms
     rememberUpload(
       record({ id: 2, name: "other.zip", startedAt: Date.now() + 60_000 }),
     );
     rememberUpload(record({ project: "else", id: 3 }));
-    rememberUpload(record({ label: "customer" })); // the same upload again: replaced, not added
+    rememberUpload(record({ label: "customer" }));
     expect(pendingUploads("demo").map((r) => r.id)).toEqual([2, 1]);
     expect(
       pendingFor("demo", { name: "lumen.zip", size: 10, lastModified: 5 })

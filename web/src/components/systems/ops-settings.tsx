@@ -23,7 +23,6 @@ const FIELDS: { field: OpsField; step: string; unit: "minutes" | "items" | "usd"
   { field: "ops_daily_usd", step: "0.01", unit: "usd" },
 ];
 
-/** Save the form as the system's next revision, over the revision the page read; a conflict reads the system again. */
 function useSaveOps(project: string, system: SystemOut) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -32,11 +31,6 @@ function useSaveOps(project: string, system: SystemOut) {
   });
 }
 
-/**
- * The ops of a system as a form (docs/hub.md, Agent systems): on or off, how long a batch gathers, how many items close
- * it, and what the ops threads may spend in 24 hours. An admin saves it as the system's next revision; a reader sees
- * the same values, read-only. Each field says its bounds under it, and a value out of them says so there.
- */
 export function OpsSettings({ project, system, ops, canChange }: { project: string; system: SystemOut; ops: SystemOps; canChange: boolean }) {
   const t = useTranslations("systems.ops.settings");
   const ids = useId();

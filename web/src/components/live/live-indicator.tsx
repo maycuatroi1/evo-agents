@@ -32,7 +32,6 @@ const DOT: Record<LiveState, string> = {
   offline: "bg-danger-solid",
 };
 
-/** A registered query's signal from the cache: none while it has no data yet or does not poll. */
 function signalOfQuery(client: QueryClient, entry: LiveQueryEntry): LiveSignal | null {
   const query = client.getQueryCache().get(entry.queryHash);
   if (!query || query.state.dataUpdatedAt === 0) return null;
@@ -42,7 +41,6 @@ function signalOfQuery(client: QueryClient, entry: LiveQueryEntry): LiveSignal |
   return querySignal(query.state, pollMs);
 }
 
-/** The registered entries, and a render whenever one of their queries changes in the cache. */
 function useEntries(): readonly LiveEntry[] {
   const store = useLiveStore();
   const client = useQueryClient();
@@ -58,7 +56,6 @@ function useEntries(): readonly LiveEntry[] {
   return entries;
 }
 
-/** "3s", "1.5s", "2 min": how long, in the indicator's short words. */
 function useDuration() {
   const t = useTranslations("live.duration");
   const format = useFormatter();
@@ -68,7 +65,6 @@ function useDuration() {
       : t("minutes", { value: format.number(Math.round(ms / 60_000)) });
 }
 
-/** "just now", "12s ago", "3 min ago", "2 h ago". */
 function useAgo() {
   const t = useTranslations("live.ago");
   return (seconds: number) =>
@@ -81,14 +77,6 @@ function useAgo() {
           : t("hours", { count: Math.floor(seconds / 3600) });
 }
 
-/**
- * The kit's LiveIndicator in the top bar (web/DESIGN.md, Live state): whether the page is current, from what the page
- * registered (its main query's dataUpdatedAt, fetchStatus and failures; a run's event stream; the log's Pause). Live
- * says when the last update came, Reconnecting when the next try is due and how the page reads meanwhile, Paused who
- * paused it with Resume, Offline the time of the last update with Retry now. One clock (`useNow`) ticks every second
- * for every caller. The state is a `role="status"` region holding the state's name only, so a screen reader hears a
- * change of state and not every tick of the clock. Nothing shows on a page that registered nothing.
- */
 export function LiveIndicator({ className }: { className?: string }) {
   const t = useTranslations("live");
   const client = useQueryClient();
@@ -141,8 +129,6 @@ export function LiveIndicator({ className }: { className?: string }) {
   }
 
   return (
-    // Live is how the page should be: it shows only when it is not (reconnecting, offline, paused), and stays in the page
-    // for screen readers, which the status role tells of every change.
     <div
       className={cn("flex min-w-0 items-center gap-1", state === "live" && "sr-only", className)}
       data-testid="live-indicator"

@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -132,7 +131,6 @@ describe("RegisterDialog", () => {
     renderVi(<Harness onJoined={joined} />);
 
     const dialog = screen.getByRole("dialog", { name: "Đăng ký worker" });
-    // Only the projects with the writer role (or project admin) are offered.
     const choices = await within(dialog).findByTestId("register-projects");
     expect(within(choices).getAllByRole("checkbox").map((box) => (box as HTMLInputElement).value)).toEqual(["demo", "ops"]);
 
@@ -149,7 +147,7 @@ describe("RegisterDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Tạo pairing code" }));
     expect(screen.getByText("Nhập một số nguyên từ 1 tới 16.")).toBeInTheDocument();
     expect(screen.getByText(/Label không hợp lệ: x\/y/)).toBeInTheDocument();
-    expect(api.seen.some((request) => request.method === "POST")).toBe(false); // nothing sent while the form is wrong
+    expect(api.seen.some((request) => request.method === "POST")).toBe(false);
 
     await user.clear(screen.getByLabelText("Slot"));
     await user.type(screen.getByLabelText("Slot"), "2");
@@ -174,7 +172,7 @@ describe("RegisterDialog", () => {
     expect(screen.getByTestId("register-warning")).toHaveTextContent("toàn quyền");
     expect(screen.getByTestId("pairing-waiting")).toBeInTheDocument();
 
-    machineJoined = true; // the next poll, 2 s later, finds the worker
+    machineJoined = true;
     expect(await screen.findByTestId("pairing-joined", undefined, { timeout: 5_000 })).toHaveTextContent("lab-ws-01");
     expect(await screen.findByTestId("pairing-joined-facts")).toHaveTextContent("lab-ws-01.local, Linux x86_64");
     expect(screen.getByRole("link", { name: "Mở worker" })).toHaveAttribute("href", "/workers/9");
@@ -194,7 +192,6 @@ describe("RegisterDialog", () => {
     };
     renderVi(<Harness onJoined={vi.fn()} />);
     await screen.findByTestId("register-projects");
-    // The only writable project is chosen already.
     expect(screen.getByRole("checkbox", { name: "demo" })).toBeChecked();
     await user.type(screen.getByLabelText("Tên worker"), "mac-mini");
     await user.click(screen.getByRole("tab", { name: "Chỉ dùng CLI" }));

@@ -5,11 +5,6 @@ import type { components } from "../../src/lib/api/schema";
 
 import { ADMIN_LOGIN, API_URL, DEPLOYED_BASE_URL, STACK_URL } from "./env";
 
-/**
- * Seeding through the real API, the way the CLI does it: a GitHub token from the fake, traded for a machine token
- * (POST /v1/auth/github), then project registration and grants as the hub admin. Names are unique per call so
- * tests never see each other's data and can run in parallel.
- */
 export type Account = { login: string; id: number };
 export type Registration = components["schemas"]["Registration"];
 export type Repo = components["schemas"]["Repo"];
@@ -17,13 +12,10 @@ export type Role = "reader" | "writer" | "admin";
 
 export const LEVELS = ["public", "internal", "customer", "secret"];
 
-/** The account pool a project the specs register keeps for its agents (HubAdmin.giveAccountPool). */
 export const ACCOUNT_POOL = "e2e-accounts";
 
-/** The GitHub id of the stack's hub admin (EVO_HUB_ADMINS lists its login). */
 export const ADMIN_GITHUB_ID = 90_000_001;
 
-/** The stack's hub admin, to sign in as in the browser. */
 export const ADMIN_ACCOUNT: Account = { login: ADMIN_LOGIN, id: ADMIN_GITHUB_ID };
 
 export function uniqueName(prefix: string): string {
@@ -44,7 +36,6 @@ async function stack<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** A machine token of `account`, as `evo-agents hub login` gets one. */
 export async function machineToken(account: Account): Promise<string> {
   const { token } = await stack<{ token: string }>("/github/token", account);
   const api = createApiClient({ baseUrl: API_URL });
@@ -52,10 +43,6 @@ export async function machineToken(account: Account): Promise<string> {
   return signed.token;
 }
 
-/**
- * A machine token of `account` that nobody used for `days` days: last used then, expiring 90 days after, as the hub
- * leaves an idle token (hub_stack POST /tokens/idle); its id. Using it would move both forward, so it is not returned.
- */
 export async function idleMachineToken(account: Account, days: number): Promise<number> {
   const { token } = await stack<{ token: string }>("/github/token", account);
   const api = createApiClient({ baseUrl: API_URL });
@@ -83,10 +70,8 @@ export function registration(overrides: Partial<Registration> = {}): Registratio
   };
 }
 
-/** The hub admin's Claude account in the account pools, made on first use (HubAdmin.poolAccount). */
 let adminPoolAccount: Promise<string> | null = null;
 
-/** The hub admin's view of the API, for seeding. Signs in on first use; one token per worker is enough. */
 export class HubAdmin {
   private client: Promise<ApiClient> | null = null;
 
@@ -96,20 +81,12 @@ export class HubAdmin {
     return this.client;
   }
 
-  /**
-   * Register project `name`. Its default agent (handle `name`) gets the project's account pool ACCOUNT_POOL, as an
-   * admin attaches one: the hub refuses to dispatch a run of an agent with no account pool (plan agent-dedicated-pools).
-   */
   async registerProject(name: string, overrides: Partial<Registration> = {}): Promise<void> {
     const api = await this.api();
     await call(api.PUT("/v1/projects/{project}", { params: { path: { project: name } }, body: registration(overrides) }));
     await this.giveAccountPool(name);
   }
 
-  /**
-   * List `repo` among the project's repos, in place of one of the same name, keeping the rest of what the project
-   * registered: the PUT of `evo-agents hub project register` once its harness lists the repo.
-   */
   async addRepo(project: string, repo: Repo): Promise<void> {
     const api = await this.api();
     const held = await call(api.GET("/v1/projects/{project}", { params: { path: { project } } }));
@@ -125,13 +102,6 @@ export class HubAdmin {
     await call(api.PUT("/v1/projects/{project}", { params: { path: { project } }, body }));
   }
 
-  /**
-   * Agent `handle` of `project` (its default agent unless named) with the project's account pool ACCOUNT_POOL
-   * attached, as `evo-agents hub agent account-pool HANDLE POOL` attaches one. The pool is made on first use and holds
-   * the hub admin's Claude account (poolAccount): a run of an agent with no account pool is refused at dispatch, and a
-   * node of the agent's pool claims a run only while its account pool has an account the run can use. The tests'
-   * `give_account_pool` (tests/hub/account_pool_setup.py) does the same with rows.
-   */
   async giveAccountPool(project: string, handle: string = project): Promise<void> {
     const api = await this.api();
     const pool = { project, pool: ACCOUNT_POOL };
@@ -146,12 +116,6 @@ export class HubAdmin {
     await call(api.PUT("/v1/projects/{project}/agents/{handle}/account-pool", { params: { path: { project, handle } }, body: { account_pool: ACCOUNT_POOL } }));
   }
 
-  /**
-   * The name of the hub admin's Claude account (CLAUDE_CODE_OAUTH_TOKEN, a made-up value) the account pools hold, made
-   * once per test worker. A secret names the projects whose runs get it, with the writer role on each, and the hub admin
-   * holds no grant on the projects the specs register: it names a project of its own, which no spec reads. An account
-   * pool takes the account whatever projects it names.
-   */
   private poolAccount(): Promise<string> {
     adminPoolAccount ??= this.makePoolAccount().catch((error: unknown) => {
       adminPoolAccount = null;
@@ -181,13 +145,11 @@ export class HubAdmin {
     );
   }
 
-  /** An invite link made as the hub admin: its row, with the token shown once and the link when the hub has a URL. */
   async invite(body: components["schemas"]["InviteRequest"]): Promise<components["schemas"]["InviteCreated"]> {
     const api = await this.api();
     return call(api.POST("/v1/admin/invites", { body }));
   }
 
-  /** The retention of built graphs on one project, keeping the artifacts of its `keep` newest graphs. */
   async pruneKg(project: string, keep: number) {
     const api = await this.api();
     return call(api.POST("/v1/admin/kg/prune", { body: { project, keep, dry_run: false, graph_files: false } }));

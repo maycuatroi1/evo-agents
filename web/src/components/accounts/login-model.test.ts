@@ -53,7 +53,6 @@ describe("the day a new token ends", () => {
   it("is a year from today less a day, in UTC, as hub account login sets it", () => {
     expect(defaultExpiryDay(NOW)).toBe("2027-10-13");
     expect(defaultExpiryDay(Date.parse("2026-12-31T23:59:00Z"))).toBe("2027-12-30");
-    // A leap day a year on is no day: the 1st of March less a day.
     expect(defaultExpiryDay(Date.parse("2028-02-29T12:00:00Z"))).toBe("2029-02-28");
     expect(emptyLoginForm(NOW)).toEqual({ name: "", projects: [], workers: [], pools: [], expires: "2027-10-13" });
   });

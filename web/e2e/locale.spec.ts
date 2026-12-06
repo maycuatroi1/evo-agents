@@ -4,11 +4,6 @@ import { BASE_URL } from "./support/env";
 import { expect, isDeployed, test } from "./support/fixtures";
 import { newAccount } from "./support/hub";
 
-/**
- * The UI language: English unless the visitor picked another one, which the user menu keeps in the locale cookie.
- * The browser of these specs asks for Vietnamese (Accept-Language vi-VN, from playwright.config.ts) on purpose:
- * the web does not read that header, so only the cookie turns the page Vietnamese.
- */
 test.use({ locale: "vi-VN" });
 
 test.describe("signed out", () => {

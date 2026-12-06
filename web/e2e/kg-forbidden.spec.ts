@@ -2,19 +2,14 @@ import { expect, test } from "./support/fixtures";
 import { ADMIN_ACCOUNT, newAccount } from "./support/hub";
 import { kgPath, nodePath, open, RUNBOOK, sharedKg } from "./support/kg";
 
-test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+test.use({ uiLocale: "vi" });
 
-/**
- * Who may not read a project's knowledge graph: a user without a grant on the project. A hub admin sees that the
- * project exists, so the API answers 403 and the pages show the no-access state; anyone else is told nothing about
- * the project, as for one that does not exist (404).
- */
 test.describe("knowledge graph refusals", () => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "seeds a graph through the local stack");
 
   test("a user without a grant sees the no-access page and the API answers 403", async ({ page, signInAs }) => {
     const kg = await sharedKg();
-    await signInAs(ADMIN_ACCOUNT); // the hub admin holds no grant on the project
+    await signInAs(ADMIN_ACCOUNT);
     for (const path of ["graph", "builds", "nodes?q=runbook", `node?id=${encodeURIComponent(RUNBOOK)}`]) {
       const response = await page.request.get(`/v1/kg/${kg.project}/${path}`);
       expect(response.status(), path).toBe(403);
@@ -27,7 +22,7 @@ test.describe("knowledge graph refusals", () => {
       await expect(state.getByRole("heading", { name: "Bạn không có quyền xem trang này" })).toBeVisible();
       await expect(page.getByTestId("kg-neighbours")).toHaveCount(0);
       await expect(page.getByTestId("kg-graph-in-use")).toHaveCount(0);
-      await expect(page.getByTestId("user-menu")).toBeVisible(); // the shell stays around the state
+      await expect(page.getByTestId("user-menu")).toBeVisible();
     }
   });
 

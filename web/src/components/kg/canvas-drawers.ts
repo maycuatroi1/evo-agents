@@ -6,13 +6,6 @@ import type { Theme } from "@/lib/kg/canvas-theme";
 
 import { LABEL_GAP, labelOnLeft, labelWidth } from "./canvas-labels";
 
-/**
- * How the graph canvases (./sigma-canvas.tsx) draw a node's label and the node pointed at or selected, on sigma's 2D
- * layers above the WebGL discs, in the theme's colours and font. A label goes right of its disc, or left of it near
- * the canvas's right edge (canvas-labels.ts chooses which show with the same rule).
- */
-
-/** The attributes the reducers hand the label and hover drawers, beside sigma's display data. */
 export type Drawn = NodeDisplayData & Partial<Pick<CanvasNode, "badge" | "ringColor" | "ring">> & { detail?: string };
 
 function drawPill(context: CanvasRenderingContext2D, theme: Theme, text: string, x: number, y: number, size: number, font: string) {
@@ -31,7 +24,6 @@ function drawPill(context: CanvasRenderingContext2D, theme: Theme, text: string,
   return width;
 }
 
-/** A node's name beside it, and its badge (an entity's code links) as a small pill after the name. */
 export function labelDrawer(theme: Theme): NodeLabelDrawingFunction<CanvasNode, CanvasEdge> {
   return (context, data, settings) => {
     if (!data.label) return;
@@ -50,7 +42,6 @@ export function labelDrawer(theme: Theme): NodeLabelDrawingFunction<CanvasNode, 
   };
 }
 
-/** The node pointed at or selected: a ring in its colour, its name and badge in a box, and what it is under them. */
 export function hoverDrawer(theme: Theme): NodeHoverDrawingFunction<CanvasNode, CanvasEdge> {
   return (context, data, settings) => {
     const size = settings.labelSize;

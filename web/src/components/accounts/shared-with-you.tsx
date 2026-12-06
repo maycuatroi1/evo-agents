@@ -16,7 +16,6 @@ import { type SharedAccount, sharedAccountListQuery } from "./queries";
 
 const NARROW_HIDDEN = { projects: "hidden lg:table-cell", terms: "hidden md:table-cell", runs: "hidden lg:table-cell", cost: "hidden lg:table-cell" };
 
-/** What the shares that lend an account to the visitor allow, in one line: their limits, else "no limit". */
 function useTerms() {
   const t = useTranslations("sharing.list");
   const format = useFormatter();
@@ -33,7 +32,6 @@ function useTerms() {
   };
 }
 
-/** The share of `account` that ends first, if any ends. */
 const firstEnd = (account: SharedAccount): string | null =>
   account.shares.flatMap((share) => (share.expires_at ? [share.expires_at] : [])).sort()[0] ?? null;
 
@@ -130,11 +128,6 @@ function SharedTable({ accounts, now }: { accounts: SharedAccount[]; now: number
   );
 }
 
-/**
- * The accounts other members share with the visitor (GET /v1/shared-accounts), each with its owner, the projects its
- * shares lend it on, its state, what those shares allow, and the visitor's own runs and cost with it. With
- * `hideEmpty` nothing shows while none is shared, as on the Providers tab; the Sharing tab says so instead.
- */
 export function SharedWithYou({ now, hideEmpty = false }: { now: number; hideEmpty?: boolean }) {
   const t = useTranslations("accounts.sharedWithYou");
   const { data, isError } = useQuery(sharedAccountListQuery(browserApi));

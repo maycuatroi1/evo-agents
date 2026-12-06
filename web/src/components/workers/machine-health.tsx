@@ -36,7 +36,6 @@ const MachineChart = dynamic(() => import("./machine-chart"), {
   loading: () => <Skeleton className={cn(CHART_HEIGHT, "w-full")} />,
 });
 
-/** The range of the Health card and a way to change it, kept in the URL as `?range=` (24 hours when absent). */
 export function useMachineRange(): [MachineRange, (range: MachineRange) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -55,7 +54,6 @@ function useNumber() {
   return (value: number, digits = 1) => format.number(value, { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }
 
-/** "21 h ago", "3 min ago", "2 days ago": how long before the end of the range. */
 function useAgo() {
   const t = useTranslations("workers.machine.health");
   return (at: number, end: number) => {
@@ -66,7 +64,6 @@ function useAgo() {
   };
 }
 
-/** A threshold in the legend: a short rule in its colour, then its value and what it means. */
 function LegendLine({ color, dashed, children }: { color: string; dashed?: boolean; children: ReactNode }) {
   return (
     <li className="flex items-center gap-1.5">
@@ -80,7 +77,6 @@ function LegendLine({ color, dashed, children }: { color: string; dashed?: boole
   );
 }
 
-/** One panel: the metric now in words and figures, its chart over the range, its thresholds and its peak. */
 function Panel({
   title,
   figure,
@@ -133,11 +129,6 @@ function Panel({
   );
 }
 
-/**
- * Health (web/DESIGN.md, Machine page): CPU, memory and disk over 1 hour, 24 hours or 7 days, from the samples the hub
- * records each minute and buckets (1, 5 or 30 minutes). Every value a chart shows is written beside it: the figure now,
- * the thresholds and the peak of the range, so nothing is told by colour or shape alone.
- */
 export function MachineHealth({ machine, range }: { machine: MachineDetail; range: MachineRange }) {
   const t = useTranslations("workers.machine.health");
   const tRange = useTranslations("workers.machine.range");

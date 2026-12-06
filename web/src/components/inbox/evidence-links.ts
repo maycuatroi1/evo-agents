@@ -3,21 +3,12 @@ import { problemsHref } from "@/lib/problem-links";
 
 import type { Decision } from "./queries";
 
-/**
- * A ref of a decision's evidence (`decision_asks.evidence_ref`, as the hub returns it) as a link of the web: the run
- * and its page, the files of the decision's run, a problem's evidence on the problem's page, a memory, a file of a repo
- * through the project's knowledge graph search, or an https page, which opens in a new tab. A session or a transcript
- * line has no page of its own, so it is named, not linked. Only the form is read: the hub vouches for none of it.
- */
 export type RefWords = "run" | "runEvent" | "output" | "problem" | "url" | "memory" | "code" | "codeLine" | "session" | "transcript" | "other";
 
 export type EvidenceLink = {
   ref: string;
-  /** The page it opens; null for a ref with no page. */
   href: string | null;
-  /** An https page outside the hub, opened in a new tab. */
   external: boolean;
-  /** An identifier the label shows in mono. */
   mono: boolean;
   words: RefWords;
   values: Record<string, string | number>;
@@ -36,7 +27,6 @@ function link(ref: string, words: RefWords, values: Record<string, string | numb
   return { ref, href, external: false, mono: false, words, values, ...extra };
 }
 
-/** An https URL as a short label: its host and path, cut to a line. */
 function urlWords(url: URL): string {
   const path = url.pathname === "/" ? "" : url.pathname;
   const text = `${url.host}${path}`;

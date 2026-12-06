@@ -37,7 +37,6 @@ type Props = {
   onAddGraph: (forNode: string) => void;
 };
 
-/** A draft text that goes into the spec when the field loses the focus, so typing makes one undo step, not many. */
 function LabelField({ node, disabled, onCommit }: { node: SpecNode; disabled: boolean; onCommit: (label: string) => void }) {
   const t = useTranslations("systems.designer");
   const [text, setText] = useState(node.label ?? "");
@@ -58,11 +57,6 @@ function LabelField({ node, disabled, onCommit }: { node: SpecNode; disabled: bo
   );
 }
 
-/**
- * The side panel of a selected node: its name on the canvas, what the hub finds wrong with it, its pin and Upgrade,
- * the agent's config (saving it pins the new version), the graphs an agent uses (its uses_kg edges), a way to join it
- * to another node without dragging, its edges, and Remove.
- */
 export function NodePanel({ project, node, problems, designer, canChange, slots, onAddGraph }: Props) {
   const t = useTranslations("systems.designer");
   const { spec, change, select, pin, latest } = designer;

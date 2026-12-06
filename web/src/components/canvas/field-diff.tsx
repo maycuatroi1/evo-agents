@@ -7,7 +7,6 @@ import { valueText } from "./model";
 
 type Change = { field: string; before?: unknown; after?: unknown };
 
-/** The name of a claim's field as people read it: a test card's field (`test_card.deadline`) under the card's name. */
 export function useFieldName(): (field: string) => string {
   const t = useTranslations("canvas.field");
   const tCard = useTranslations("canvas.card");
@@ -20,7 +19,6 @@ export function useFieldName(): (field: string) => string {
   };
 }
 
-/** A field's value in a diff, words for the values the pages translate (a status, a cell, a confidence). */
 export function useValueWords(): (field: string, value: unknown) => string {
   const tStatus = useTranslations("canvas.status");
   const tCell = useTranslations("canvas.cell");
@@ -36,10 +34,6 @@ export function useValueWords(): (field: string, value: unknown) => string {
   };
 }
 
-/**
- * What a rev, a proposal or a conflict changes, field by field: the field's name, then what it was struck through and
- * what it is now, each said in words for screen readers ("was", "now"); an empty side reads as None.
- */
 export function FieldChanges({ changes, testId = "field-changes" }: { changes: readonly Change[]; testId?: string }) {
   const t = useTranslations("canvas.field");
   const name = useFieldName();

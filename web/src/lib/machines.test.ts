@@ -88,7 +88,6 @@ describe("machines view: meters", () => {
     expect(memory.look).toBe("quiet");
     expect(memory.totalGb).toBe(32);
     expect(memory.usedGb).toBeCloseTo(21.4, 1);
-    // A full bar with no stall stays grey: amber only while its daemon holds runs back.
     expect(memoryMeter(machine({ memory: { total_mb: 8192, available_mb: 100, used_pct: 99, held: false } }))!.look).toBe("quiet");
     const held = machine({ states: ["held_memory"], memory: { total_mb: 32768, available_mb: 2253, used_pct: 93, stall_pct: 14, held: true } });
     expect(memoryMeter(held)).toMatchObject({ pct: 93, stall: 14, look: "warning" });
@@ -108,7 +107,6 @@ describe("machines view: meters", () => {
 
     const stopped = diskMeter(machine({ states: ["no_runs_disk"], disk: { free_gb: 18.2, total_gb: 482, reserve_gb: 20, band: "low" } }))!;
     expect(stopped).toMatchObject({ noRuns: true, look: "warning" });
-    // An older daemon that sends no total: the figure, no bar and no tick.
     expect(diskMeter(machine({ disk: { free_gb: 50, reserve_gb: 20 } }))).toMatchObject({ usedPct: null, reservePct: null });
   });
 });
@@ -148,7 +146,6 @@ describe("machines view: metric strip and fleet line", () => {
     expect(metrics).toMatchObject({ total: 4, online: 3, offline: 1, held: 2, slots: 65 + 7 + 4 + 4 });
     expect(metrics.longestOffline?.key).toBe("d");
     expect(metrics.busy.map((m) => m.key)).toEqual(["a", "c"]);
-    // The offline machine's 1 GB is as old as its last heartbeat, so it is left out.
     expect(metrics.lowestDisk?.machine.key).toBe("b");
     expect(metrics.lowestDisk?.meter.look).toBe("warning");
     expect(metrics.mostMemory?.machine.key).toBe("c");

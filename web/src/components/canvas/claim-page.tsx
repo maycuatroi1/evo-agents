@@ -28,7 +28,6 @@ import { JudgingsCard } from "./judgings";
 import { baselineHref, canvasHref } from "./links";
 import { canWrite } from "./model";
 
-/** Open a baseline of this claim at once, for another writer to decide; the toast links to its review. */
 function AskReview({ project, slug, code }: { project: string; slug: string; code: string }) {
   const t = useTranslations("canvas.claim");
   const failure = useWriteFailure();
@@ -121,12 +120,6 @@ function ClaimView({ project, slug, claim }: { project: string; slug: string; cl
   );
 }
 
-/**
- * A claim whole (/p/{project}/x/canvas/canvases/{slug}/claims/{code}): its head with its status, cell and confidence;
- * its evidence pane, the verdicts of @strategist's judging runs and its history of revs with what each changed, and
- * beside them its test card and links. A writer edits it at the rev the page read, adds and withdraws evidence, undoes
- * the current rev and asks for its review at once; a reader reads.
- */
 export function ClaimPage({ project, slug, code, initialError }: { project: string; slug: string; code: string; initialError: ApiErrorInfo | null }) {
   const state = useHubQuery(claimQuery(browserApi, project, slug, code), initialError);
   return (

@@ -12,7 +12,6 @@ import { ClaimStatusBadge, ConfidenceTag } from "./badges";
 import { claimHref } from "./links";
 import { CELL_PLACE, CELLS, isOverdue } from "./model";
 
-/** A test card's deadline as a short day, in amber with "past its deadline" once a baseline would ask about it. */
 function Deadline({ claim, today }: { claim: CanvasClaim; today: string }) {
   const t = useTranslations("canvas.claimCard");
   const format = useFormatter();
@@ -35,7 +34,6 @@ function Deadline({ claim, today }: { claim: CanvasClaim; today: string }) {
   );
 }
 
-/** How much evidence a claim has, and how much of it is real and supports it: `1/3` with a shield, said in words. */
 function EvidenceCount({ claim }: { claim: CanvasClaim }) {
   const t = useTranslations("canvas.claimCard");
   if (claim.evidence_count === 0) return null;
@@ -55,7 +53,6 @@ function EvidenceCount({ claim }: { claim: CanvasClaim }) {
   );
 }
 
-/** A claim on the canvas: its code and status, its text linking to its page, its confidence, evidence and deadline. */
 function ClaimCard({ project, slug, claim, today }: { project: string; slug: string; claim: CanvasClaim; today: string }) {
   return (
     <li
@@ -84,7 +81,6 @@ function ClaimCard({ project, slug, claim, today }: { project: string; slug: str
   );
 }
 
-/** One cell of the canvas: its number and name, how many claims it holds, its claims by place, and Add for a writer. */
 function CellBox({
   project,
   slug,
@@ -151,12 +147,6 @@ function CellBox({
   );
 }
 
-/**
- * The nine cells as Lean Canvas prints them from xl (Problem, Solution over Key metrics, the value proposition, Unfair
- * advantage over Channels, Customer segments, then Cost structure beside Revenue streams), two columns from md and one
- * on a phone. The cells come in the order Lean Canvas numbers them, which is how a screen reader and the keyboard
- * walk them; each cell's number says it on the printed layout too.
- */
 export function CanvasGrid({
   project,
   canvas,

@@ -165,21 +165,20 @@ describe("a chat's face and name", () => {
 });
 
 describe("when a row says its last message came", () => {
-  const zone = "Asia/Ho_Chi_Minh"; // UTC+7
-  const now = new Date("2026-10-20T03:00:00Z"); // 10:00 on Tuesday 20 October there
+  const zone = "Asia/Ho_Chi_Minh";
+  const now = new Date("2026-10-20T03:00:00Z");
 
   it("says the time today, the weekday within the week, the date this year, and the year before it", () => {
-    expect(listTime(new Date("2026-10-19T17:30:00Z"), now, zone)).toBe("time"); // 00:30 the same day there
-    expect(listTime(new Date("2026-10-19T16:30:00Z"), now, zone)).toBe("weekday"); // 23:30 the day before
-    expect(listTime(new Date("2026-10-14T03:00:00Z"), now, zone)).toBe("weekday"); // six days before
-    expect(listTime(new Date("2026-10-13T03:00:00Z"), now, zone)).toBe("date"); // a week before
+    expect(listTime(new Date("2026-10-19T17:30:00Z"), now, zone)).toBe("time");
+    expect(listTime(new Date("2026-10-19T16:30:00Z"), now, zone)).toBe("weekday");
+    expect(listTime(new Date("2026-10-14T03:00:00Z"), now, zone)).toBe("weekday");
+    expect(listTime(new Date("2026-10-13T03:00:00Z"), now, zone)).toBe("date");
     expect(listTime(new Date("2025-12-31T03:00:00Z"), now, zone)).toBe("year");
-    // A clock a little ahead of the visitor's: a message "after" now is today's or a date, never a weekday.
     expect(listTime(new Date("2026-10-21T03:00:00Z"), now, zone)).toBe("date");
   });
 
   it("counts the days of the page's time zone, not the browser's", () => {
-    const late = new Date("2026-10-19T23:30:00Z"); // 06:30 on the 20th there, 23:30 on the 19th in UTC
+    const late = new Date("2026-10-19T23:30:00Z");
     expect(listTime(late, now, zone)).toBe("time");
     expect(listTime(late, now, "UTC")).toBe("weekday");
   });

@@ -3,7 +3,6 @@
 import type { Info } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** A field's problem, tied to it by id for screen readers. */
 export function FieldError({ id, text, testId }: { id: string; text?: string | null; testId: string }) {
   if (!text) return null;
   return (
@@ -13,7 +12,6 @@ export function FieldError({ id, text, testId }: { id: string; text?: string | n
   );
 }
 
-/** A field's hint, tied to it by id. */
 export function Hint({ id, children }: { id: string; children: ReactNode }) {
   return (
     <p id={id} className="text-xs text-pretty text-muted-foreground">
@@ -22,7 +20,6 @@ export function Hint({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
-/** A note of the form: a warning in `attention`, or a neutral one. */
 export function Box({ tone, icon: Icon, children, testId }: { tone: "info" | "warning"; icon: typeof Info; children: ReactNode; testId?: string }) {
   return (
     <p

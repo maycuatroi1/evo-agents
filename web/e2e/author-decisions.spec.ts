@@ -7,15 +7,6 @@ import { newAccount, uniqueName } from "./support/hub";
 import { open } from "./support/plans";
 import { askDecision, runOf, runPath } from "./support/runs";
 
-/**
- * The decisions of an author run against the real API (docs/workers.md, The chat of an author run): asked before the
- * run has a plan, each is the kit's DecisionCard in the run's Chat, after the agent's message that ended the turn which
- * asked it; the owner picks with the mouse (the agent's pick chosen) and sends each card, which folds into its answer,
- * and no answer comes back as a message of the chat; the chat's status counts what still waits; the Trace's "Asked you"
- * opens the card in the Chat; the Inbox names the decision by its author run and links to no plan; another member
- * reads the card without a form. axe looks at each in light and dark, and the Chat never scrolls sideways at 375 px.
- * The specs play the worker. Pages render in English.
- */
 test.skip(isDeployed, "dispatches author runs through the local stack");
 
 const REQUEST = "Write a plan for the decisions of author runs.";
@@ -27,7 +18,6 @@ function main(page: Page) {
   return page.locator("#main");
 }
 
-/** axe on what the page shows now, in light and in dark. */
 async function axeBoth(page: Page, label: string) {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -37,7 +27,6 @@ async function axeBoth(page: Page, label: string) {
   await page.emulateMedia({ colorScheme: "light" });
 }
 
-/** The agent's turn: two decisions without a plan or a step, then the message that ends the turn, and the run waits. */
 async function askTwo(live: Parameters<typeof askDecision>[0], runId: number): Promise<[number, number]> {
   const scope = await askDecision(live, runId, SCOPE, undefined, {
     category: "scope",
@@ -73,7 +62,6 @@ test("an author run's decisions are cards in its Chat: answered with the mouse, 
   await startAuthor(live, run.id);
   const [scope, shape] = await askTwo(live, run.id);
 
-  // The Chat: the agent's message, then both cards in the order asked, and the status counts them.
   await open(page, runPath(project, run.id));
   const chat = main(page).getByTestId("run-chat");
   await expect(chat.getByTestId("run-chat-status")).toHaveText("2 decisions wait for you");
@@ -93,7 +81,6 @@ test("an author run's decisions are cards in its Chat: answered with the mouse, 
   await expect(chat.getByTestId("run-chat-end")).toBeVisible();
   await axeBoth(page, "an author run's chat with two decisions waiting");
 
-  // The Trace's "Asked you" opens the card in the Chat.
   await main(page).getByRole("tab", { name: "Trace" }).click();
   const ask = main(page).getByTestId("trace-item").filter({ hasText: SHAPE });
   await expect(ask.getByTestId("trace-ask-link")).toHaveAttribute("href", `#run-decision-${shape}`);
@@ -102,7 +89,6 @@ test("an author run's decisions are cards in its Chat: answered with the mouse, 
   await expect(main(page).locator(`#run-decision-${shape}`)).toBeFocused();
   await expect(main(page).locator(`#run-decision-${shape}`)).toBeInViewport();
 
-  // The owner picks the other option with the mouse, adds a few words and sends: the card folds into its answer.
   await first.getByText("Plan runs only", { exact: true }).click();
   await expect(first.getByRole("radio", { name: /Plan runs only/ })).toBeChecked();
   await first.getByTestId("decision-text").fill("Author runs come in the next plan.");
@@ -114,12 +100,10 @@ test("an author run's decisions are cards in its Chat: answered with the mouse, 
   await cards.nth(1).getByTestId("decision-send").click();
   await expect(cards.nth(1)).toHaveAttribute("data-state", "answered");
   await expect(chat.getByTestId("run-chat-status")).not.toContainText("decision");
-  // No answer comes back as a message of the chat.
   await expect(chat.getByTestId("run-chat-owner")).toHaveCount(0);
   expect((await chatOf(me, project, run.id)).messages.filter((message) => message.author === "owner")).toEqual([]);
   await axeBoth(page, "an author run's chat with its decisions answered");
 
-  // The Inbox names the decision by its author run and its title, and links to no plan.
   const title = (await runOf(me, project, run.id)).title;
   await open(page, `/inbox?decision=${scope}`);
   const sheet = page.getByTestId("decision-sheet");
@@ -129,10 +113,8 @@ test("an author run's decisions are cards in its Chat: answered with the mouse, 
   await expect(page.locator('a[href*="/plans/null"]')).toHaveCount(0);
   await axeBoth(page, "the Inbox's sheet with an author run's decision");
 
-  // At 375 px the Chat and its cards fit without scrolling sideways.
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, runPath(project, run.id));
-  // On a phone the Chat is on the session's own screen, opened from the run's page.
   await main(page).getByTestId("run-open-trace").click();
   await expect(main(page).getByTestId("run-detail")).toHaveAttribute("data-screen", "session");
   await expect(main(page).getByTestId("run-chat-decision")).toHaveCount(2);

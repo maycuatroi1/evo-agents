@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -27,7 +26,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 beforeAll(() => {
-  // Recharts measures its container; jsdom has no layout.
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -60,7 +58,6 @@ function day(date: string, figures: Partial<RunDay> = {}): RunDay {
   };
 }
 
-/** Three days: two done and one failed with usage, then a quiet day, then a cancelled run and a done one. */
 function stats(days: InsightRange = 30, empty = false): RunStats {
   const byDay = empty
     ? [day("2026-10-05"), day("2026-10-06"), day("2026-10-07")]
@@ -135,7 +132,6 @@ describe("InsightsPage", () => {
     expect(rows.map((row) => row.getAttribute("data-day"))).toEqual(["2026-10-07", "2026-10-06", "2026-10-05"]);
     expect(within(rows[2]).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["2", "1", "0", "0", "3"]);
     expect(within(table).getByTestId("insights-outcomes-total")).toHaveTextContent("Cả 3 ngày31015");
-    // The legend names the stack's three marks; a chart of one series (the failure rate) has none.
     expect(within(card).getByTestId("insights-outcomes-legend")).toHaveTextContent("XongThất bạiMất lease hoặc đã huỷ");
     expect(screen.queryByTestId("insights-failure-legend")).toBeNull();
   });

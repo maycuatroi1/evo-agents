@@ -10,7 +10,6 @@ import type {
   SrsVersion,
 } from "@/components/srs/api";
 
-/** Items, versions and documents for the SRS pages' unit tests: the shape of the demo-shop sample (tests/hub/fixtures/srs). */
 export function item(key: string, patch: Partial<SrsItem> = {}): SrsItem {
   return {
     key,
@@ -90,7 +89,6 @@ export function version(number: number, patch: Partial<SrsVersion> = {}): SrsVer
   };
 }
 
-/** A document whose latest version is v3 in review by alice, v2 approved, v1 superseded. */
 export function documentOf(patch: Partial<SrsDocument> = {}): SrsDocument {
   const versions = [
     version(3, { state: "in_review", round: 1, author: "alice", submitted_at: "2026-10-11T08:00:00Z" }),
@@ -115,7 +113,6 @@ export function documentOf(patch: Partial<SrsDocument> = {}): SrsDocument {
   };
 }
 
-/** A finding of demo-shop as @ba records one: open, a contradiction to decide about BR ORD1-1, shown by billing's rule. */
 export function finding(id: number, patch: Partial<SrsFinding> = {}): SrsFinding {
   return {
     id,
@@ -139,12 +136,10 @@ export function finding(id: number, patch: Partial<SrsFinding> = {}): SrsFinding
   };
 }
 
-/** A review that counts on a use case, recorded on v3 unless said otherwise. */
 export function caseReview(patch: Partial<SrsUseCaseReview> = {}): SrsUseCaseReview {
   return { reviewer: "bao", role: null, decision: "approve", body: "", version: 3, created_at: "2026-10-12T09:00:00Z", ...patch };
 }
 
-/** A use case of v3 in review that the version changes and nobody reviewed yet. */
 export function aUseCase(patch: Partial<SrsUseCase> = {}): SrsUseCase {
   return {
     key: "uc1",
@@ -163,12 +158,10 @@ export function aUseCase(patch: Partial<SrsUseCase> = {}): SrsUseCase {
   };
 }
 
-/** A use case of v3 as the review queue lists it: what its actor wants, and no open finding about it. */
 export function aQueuedCase(patch: Partial<SrsQueuedUseCase> = {}): SrsQueuedUseCase {
   return { ...aUseCase(), intent: "The customer turns a cart into an order", deciding: 0, noted: 0, held_by: null, may_review: true, ...patch };
 }
 
-/** v3 of demo-shop in review by alice as the review queue lists it: one use case to review, nothing holding it, and the visitor may review it. */
 export function queued(patch: Partial<SrsQueuedVersion> = {}): SrsQueuedVersion {
   return {
     ...version(3, { state: "in_review", round: 1, author: "alice", submitted_at: "2026-10-11T08:00:00Z", summary: "Cap a cart at 50 lines" }),

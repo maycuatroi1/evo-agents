@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -13,7 +12,6 @@ const md = messages.memories.markdown;
 
 const view = () => screen.getByTestId("tracked-markdown");
 const marks = (kind: "add" | "del") => Array.from(view().querySelectorAll(`[data-tracked="${kind}"]`));
-// A mark's text without the words it says for screen readers.
 const text = (element: Element) => (element.textContent ?? "").replace(kind(element) === "add" ? md.trackedAdded : md.trackedRemoved, "").trim();
 const kind = (element: Element) => element.getAttribute("data-tracked");
 
@@ -99,7 +97,6 @@ describe("TrackedMarkdown", () => {
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("[onerror]")).toBeNull();
-    // The only ins is the library's own mark around the added line, holding the HTML as text.
     const added = marks("add");
     expect(added).toHaveLength(1);
     expect(added[0].querySelector("ins")).toBeNull();

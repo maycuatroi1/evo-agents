@@ -26,7 +26,6 @@ import { canWrite } from "./model";
 
 const NARROW_HIDDEN = { kind: "hidden md:table-cell", created_by: "hidden lg:table-cell", created_at: "hidden sm:table-cell" };
 
-/** The tabs of the plugin's own pages: its documents, and the import for writers. */
 export function SrsTabs({ project, current, writer }: { project: string; current: "documents" | "import"; writer: boolean }) {
   const t = useTranslations("srs.documents");
   const tabs = [
@@ -113,12 +112,6 @@ function DocumentsTable({ project, documents }: { project: string; documents: Sr
   );
 }
 
-/**
- * The BA documents of a project (/p/{project}/x/srs/documents, the core plugin srs; web/DESIGN.md, Plugins): each with
- * its kind, the version approved last and the latest with its state. A writer imports Markdown from here; a reader
- * reads. The head links the review queue. An admin of the project sets the plugin's template, roles and approval policy
- * on its page in the project.
- */
 export function DocumentsPage({ project, title, initialError }: { project: string; title: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("srs.documents");
   const state = useHubQuery(srsDocumentsQuery(browserApi, project), initialError);

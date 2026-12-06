@@ -22,7 +22,6 @@ import type { Account } from "./queries";
 
 type Group = { prefix: string; provider: string; name: string; rows: ModelRow[] };
 
-/** The state a model shows: ready while one account that serves it is, else the state of the first. */
 function stateOf(row: ModelRow, states: ReadonlyMap<string, Account["state"]>): Account["state"] | "unknown" {
   const known = row.accounts.map((name) => states.get(name)).filter((state) => state !== undefined);
   return known.includes("ready") ? "ready" : (known[0] ?? "unknown");
@@ -56,12 +55,6 @@ function ModelLine({ row, state }: { row: ModelRow; state: Account["state"] | "u
   );
 }
 
-/**
- * The Models tab: every model a run of the visitor's projects may ask for, by provider, as the run names it
- * (`<prefix>/<model>`), with the runtimes that run it, the accounts and projects behind it and its state; then Claude
- * Code's own models when the visitor signs in to Claude. A model of a provider account runs through the hub's model
- * gateway, so a hub without one says so above the list.
- */
 export function ModelsTab({ accounts, onCatalog }: { accounts: Account[]; onCatalog: () => void }) {
   const t = useTranslations("accounts.provider.models");
   const projects = useQuery(projectsQuery(browserApi));

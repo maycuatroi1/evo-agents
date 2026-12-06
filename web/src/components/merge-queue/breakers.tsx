@@ -20,16 +20,11 @@ function isCause(cause: string | null): cause is BreakerCause {
   return cause !== null && (BREAKER_CAUSES as readonly string[]).includes(cause);
 }
 
-/** What tripped a breaker, in words: "a UAT check failed". */
 export function useCauseText() {
   const t = useTranslations("mergeQueue.breaker.cause");
   return (cause: string | null) => (isCause(cause) ? t(cause) : (cause ?? t("unknown")));
 }
 
-/**
- * Reset a tripped breaker, after a confirmation that says what it lets go: the paused merge requests wait for their
- * turn again, at their place, and what trips it counts from now. A toast names the merge requests ready again.
- */
 export function ResetBreaker({
   project,
   repo,
@@ -100,7 +95,6 @@ export function ResetBreaker({
   );
 }
 
-/** One banner per tripped breaker, above the queue: merges of that repo stopped, why, and Reset for an admin. */
 export function TrippedBanners({ project, breakers, admin }: { project: string; breakers: readonly MergeBreaker[]; admin: boolean }) {
   const t = useTranslations("mergeQueue.breaker");
   const cause = useCauseText();
@@ -127,7 +121,6 @@ export function TrippedBanners({ project, breakers, admin }: { project: string; 
   );
 }
 
-/** The breaker of each repo the queue passed over: its state, how often it tripped, who reset it last. */
 export function BreakersPanel({ project, breakers, admin }: { project: string; breakers: readonly MergeBreaker[]; admin: boolean }) {
   const t = useTranslations("mergeQueue.breaker");
   const cause = useCauseText();

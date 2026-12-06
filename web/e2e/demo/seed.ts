@@ -39,12 +39,6 @@ import {
 } from "./story";
 import { mayaTrace, planRunTrace, priyaTrace, TOMAS_SESSION, tomasTrace } from "./trace";
 
-/**
- * The demo seeded into the empty hub of `pnpm screenshots`, through the API as the CLI and the worker daemon send it:
- * the project and its grants, both plans, the knowledge graph (hub_stack POST /demo/kg), the three machines, three runs
- * of Checkout v2 and the plan run of Product search waiting for Maya's answer. Then the times the hub stamped while
- * this ran are set to the story's (POST /demo/retime). Answers what the images open.
- */
 export type Demo = { workers: number[]; runs: number[]; tomasRun: number; planRun: number };
 
 async function stack<T>(path: string, body: unknown): Promise<T> {
@@ -57,7 +51,6 @@ async function stack<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** The workers and runs keep looking alive: call before each page, since nothing sends their heartbeats. */
 export function keepAlive(demo: Demo): Promise<unknown> {
   return stack("/demo/keepalive", { workers: demo.workers, runs: demo.runs });
 }
@@ -68,7 +61,6 @@ function machine(spec: Machine): Promise<LiveWorker> {
   return liveWorker(spec.owner, PROJECT, spec.name, spec.slots, { report: { repos: spec.repos, models: MODELS } });
 }
 
-/** The worker of `live` claims the run just queued for it, and its agent starts. */
 async function start(live: LiveWorker, run: Run, holding: number[], session: string, repos: string[]): Promise<void> {
   const claimed = await claimRun(live);
   if (claimed?.id !== run.id) throw new Error(`${live.worker.name} claimed ${claimed?.id ?? "nothing"}, not run #${run.id}`);
@@ -76,7 +68,6 @@ async function start(live: LiveWorker, run: Run, holding: number[], session: str
   await reportState(live, run.id, { state: "running", session_id: session });
 }
 
-/** One step of Checkout v2 run by `spec`'s owner on that machine. */
 async function stepRun(live: LiveWorker, spec: Machine, step: string, model: string, session: string, holding: number[] = []): Promise<Run> {
   const [run] = await dispatch(spec.owner, PROJECT, [step], {
     plan_id: CHECKOUT_PLAN,
@@ -89,7 +80,6 @@ async function stepRun(live: LiveWorker, spec: Machine, step: string, model: str
   return run;
 }
 
-/** The times of a run: queued, leased and started `minutes` ago, its agent time counted up to NOW unless it waits. */
 function runTimes(id: number, minutes: number, extra: Record<string, unknown> = {}) {
   return {
     table: "runs",

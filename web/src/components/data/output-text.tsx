@@ -14,13 +14,6 @@ import { SafeMarkdown } from "./markdown";
 import { NoPreview } from "./output-frame";
 import { useByteSize } from "./byte-size";
 
-/**
- * A text output in the viewer: its bytes read from the hub's own origin (connect-src 'self'), the first
- * TEXT_PREVIEW_BYTES of a longer file through a byte range, then drawn by what it holds (`textKind`): Markdown through
- * SafeMarkdown (never HTML, no image loaded), JSON indented, a CSV or TSV as a table of its first CSV_ROWS rows, code
- * and plain text in mono. The hub answers every kind of text as text/plain, so nothing here runs.
- */
-
 async function readText(url: string, size: number, signal: AbortSignal): Promise<{ text: string; cut: boolean }> {
   const cut = size > TEXT_PREVIEW_BYTES;
   const response = await fetch(url, {

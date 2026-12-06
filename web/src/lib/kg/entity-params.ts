@@ -1,14 +1,7 @@
-/**
- * The entities view's bounds and its URL parameters, apart from ./entity-graph so the explorer reads `?depth=` and
- * `?limit=` without loading graphology on its first load.
- */
-
-/** The entities the default view and a focus ask for, and the bounds the hub keeps (a3). */
 export const DEFAULT_LIMIT = 150;
 export const LIMITS = [50, 150, 300, 600, 1000] as const;
 export const DEPTHS = [1, 2, 3] as const;
 export type Depth = (typeof DEPTHS)[number];
-/** The neighbours a double click opens around one entity. */
 export const EXPAND_LIMIT = 40;
 
 export function parseLimit(value: string | null | undefined): number {

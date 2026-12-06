@@ -47,7 +47,6 @@ export function PairingForm({
   projectsFailed: boolean;
   onChange: (form: Form) => void;
   onCreated: (pairing: Pairing) => void;
-  /** What the hub refused when the code was asked for, shown above the buttons. */
   alert: ReactNode;
 }) {
   const t = useTranslations("workers.register");

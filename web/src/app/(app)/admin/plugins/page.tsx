@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** The hub's store of plugins and the publishers the operator trusts, for hub admins; anyone else gets the API's 403. */
 export default async function PluginsPage() {
   const api = await serverApi();
   const client = getQueryClient();

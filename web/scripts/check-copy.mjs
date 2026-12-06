@@ -1,12 +1,3 @@
-// The rule on explanatory copy of eslint/copy.mjs, run by `pnpm lint` after check-structure:
-//
-// - every message of messages/en.json whose key names a description, subtitle, hint or intro is listed in
-//   eslint/copy-baseline.json, under `frozen` or under `carries` with its kind and why; every entry names a message;
-// - `frozen` only shrinks: against main, no key is added.
-//
-// Main is the merge base of HEAD and origin/main (or $STRUCTURE_BASE_REF), as for check-structure. `--base <file>`
-// compares against that baseline file instead of git. A main without the baseline file skips the comparison.
-// `--freeze` writes the baseline for the messages as they are, keeping `carries`: run it once, when the rule lands.
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import path from "node:path";

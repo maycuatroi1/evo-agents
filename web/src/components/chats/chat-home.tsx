@@ -22,16 +22,10 @@ import { ChatView, type UseUnder } from "./chat-view";
 import { HomeRail, HubMenuButton, TASK_PARAM } from "./home-rail";
 import { HomeTaskContext } from "./home-task-context";
 
-/** The query parameter that names the agent chosen on Home, so a reload or a shared link keeps it. */
 export const AGENT_PARAM = "agent";
 
-/** Where the visitor's projects are listed: the Projects card of Today. */
 export const TODAY_PROJECTS = "/today#projects" as Route;
 
-/**
- * The agent Home opens on: the one the address names, when the visitor may still chat with it, else the first of the
- * hub's list, which puts the agent the visitor wrote to last first. Null with no agent.
- */
 export function chosenAgent(agents: readonly ChatHomeAgent[], wanted: string | null): ChatHomeAgent | null {
   return agents.find((agent) => agent.handle === wanted) ?? agents[0] ?? null;
 }
@@ -41,7 +35,6 @@ function taskOf(value: string | null): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-/** Writes the agent and the task Home shows into the address, without a new history entry. */
 function writeAddress(handle: string, task: number | null) {
   const url = new URL(window.location.href);
   url.searchParams.set(AGENT_PARAM, handle);
@@ -50,20 +43,10 @@ function writeAddress(handle: string, task: number | null) {
   window.history.replaceState(window.history.state, "", url);
 }
 
-/** How Home draws a chat of the rail (a task, a group chat) in its main pane; the app puts its decisions and work card. */
 export type RenderTask = (chatId: number) => ReactNode;
 
 const plainTask: RenderTask = (chatId) => <ChatView key={chatId} chatId={chatId} initialError={null} />;
 
-/**
- * Home (`/`), the agent's workspace (web/DESIGN.md, Chat home): no top bar and no hub sidebar, but a rail of the agent
- * chosen (`HomeRail`: its tasks in Needs you, Running, This week and Earlier, its group chats) beside the main pane,
- * which shows the direct chat with the agent (`AgentChat`) or the task picked there (`renderTask`). The agents are the
- * ones the visitor may give work to (GET /v1/me/chat-agents); the one written to last is chosen first. `?agent=HANDLE`
- * names another and `?task=ID` the task open, both written without a new history entry. Under 768 px the rail is the
- * first screen and a task takes the whole screen, with a back control. With no agent the page says why and leads to
- * Projects; with chats off for the hub, it says so and leads to Today.
- */
 export function ChatHome({
   initialError,
   chatsOn,
@@ -83,13 +66,11 @@ export function ChatHome({
   const params = useSearchParams();
   const [wanted, setWanted] = useState<string | null>(() => params.get(AGENT_PARAM));
   const [task, setTask] = useState<number | null>(() => taskOf(params.get(TASK_PARAM)));
-  // Under 768 px the rail and the main pane take turns: a task named in the address opens on its own.
   const [view, setView] = useState<"rail" | "main">(() => (taskOf(params.get(TASK_PARAM)) === null ? "rail" : "main"));
   const [compose, setCompose] = useState(0);
   const main = useRef<HTMLElement>(null);
   const state = useHubQuery({ ...chatAgentsQuery(browserApi), enabled: chatsOn }, initialError);
 
-  // New task: the direct chat's composer takes the focus once the pane draws it.
   useEffect(() => {
     if (compose === 0) return;
     let frames = 0;
@@ -147,7 +128,6 @@ export function ChatHome({
         return (
           <div className="flex h-dvh min-h-0 w-full min-w-0" data-testid="chat-home" data-view={view}>
             <div className={cn("h-full w-full min-w-0 shrink-0 md:w-72 md:border-r md:border-sidebar-border", view === "main" && "max-md:hidden")}>
-              {/* The page's heading under 768 px, where the rail is a screen of its own; beside it the chat has its own. */}
               <h1 className="sr-only md:hidden">{t("title")}</h1>
               <HomeRail
                 agents={agents}
@@ -169,8 +149,6 @@ export function ChatHome({
               data-testid="home-main"
               data-task={task ?? undefined}
             >
-              {/* The chat's head has the back control under 768 px, the direct chat's start its own; a task card in the
-                  direct chat opens its task here. */}
               <ChatBackContext.Provider value={back}>
               <HomeTaskContext.Provider value={open}>
                 {task !== null ? (
@@ -202,10 +180,6 @@ export function ChatHome({
   );
 }
 
-/**
- * A state that stands for the whole page: the page's heading for assistive technology, the hub's menu, the state in the
- * middle, and the rail's foot (the palette, the Inbox, Today, the account) at the end, as Home has no top bar.
- */
 function Lone({ title, foot, children }: { title: string; foot: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-h-dvh w-full min-w-0 flex-col gap-4 p-3 md:p-4">

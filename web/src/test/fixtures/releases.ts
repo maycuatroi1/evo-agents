@@ -1,9 +1,5 @@
 import type { ReleaseCycle, ReleaseSchedule, ReleaseStatus, ReleaseTag } from "@/components/releases/queries";
 
-/**
- * A project's daily release for the Releases page's unit tests, the shape of GET .../releases: the schedule of
- * northwind/fleet, and cycle #7, whose cut v0.25.0 went red on one test and whose fix run is under way.
- */
 export const SCHEDULE: ReleaseSchedule = {
   repo: "fleet",
   github_repo: "northwind/fleet",

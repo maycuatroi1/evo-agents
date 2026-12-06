@@ -24,11 +24,9 @@ import { MAX_LABELS, MAX_SLOTS, MIN_SLOTS, poolQuery, type Worker } from "./quer
 import { updateWorker, type WorkerUpdate } from "./update-worker";
 import { VersionLockSwitch } from "./version-lock";
 
-/** `manifest.PLUGIN_ID` and `runs.MAX_WORKER_PLUGINS` of the API: the plugins whose runtimes a worker takes, by id. */
 const PLUGIN_ID = /^[a-z][a-z0-9-]{0,62}$/;
 const MAX_PLUGINS = 16;
 
-/** Plugin ids typed as labels are: unique, in order, each checked against the API's pattern. */
 export function parsePlugins(input: string): { plugins: string[]; invalid: string[]; tooMany: boolean } {
   const words = [...new Set(input.split(/[\s,]+/).map((word) => word.trim()).filter(Boolean))];
   const plugins = words.filter((word) => PLUGIN_ID.test(word));
@@ -39,7 +37,6 @@ type Form = { name: string; slots: string; labels: string; taints: string; plugi
 type Field = keyof Form;
 type Errors = Partial<Record<Field, string>>;
 
-/** The form as the hub holds the worker; its own labels and taints only, those of its pool being the pool's to change. */
 function formOf(worker: Worker, own: Inherited | null): Form {
   return {
     name: worker.name,
@@ -59,31 +56,16 @@ function writable(project: Project): boolean {
   return project.role === "writer" || project.role === "admin";
 }
 
-/**
- * The projects the form offers: those the worker serves, which it keeps whatever role the owner holds on them now, and
- * those the owner may add, where they hold writer. While the projects are read, or when they cannot be, the worker's
- * own are offered alone.
- */
 function projectChoices(worker: Worker, projects: Project[] | undefined): string[] {
   return [...new Set([...worker.projects, ...(projects ?? []).filter(writable).map((project) => project.name)])].sort();
 }
 
-/**
- * The owner's settings of a worker: its name, slots, labels, the plugins whose runtimes it takes and the projects it
- * serves, saved with PATCH /v1/workers/{id}, and under them the switch that locks its version, which saves as soon as it is flipped
- * (version-lock.tsx). The fields show what the hub holds until the owner types; a save sends only the fields that differ, and once the hub answers the page and
- * the list read the worker again, so the header, the Scope card and the Slots line show the new values. What the hub
- * refuses (a name taken, a value out of range, a project it may not add or still needs, the worker revoked meanwhile)
- * stays at the form until the next try.
- * Another member never gets here, and a hub admin who is not the owner sees the values in Scope, without this form.
- */
 export function WorkerSettings({ worker }: { worker: Worker }) {
   const t = useTranslations("workers.settings");
   const ids = useId();
   const failure = useWorkerFailure();
   const write = useWorkerWrite((api, body: WorkerUpdate) => updateWorker(api, worker.id, body));
   const projects = useQuery(projectsQuery(browserApi));
-  // A node's labels and taints show its pool's after its own: the form edits its own, known once the pool is read.
   const pool = useQuery({ ...poolQuery(browserApi, worker.pool ?? ""), enabled: Boolean(worker.pool) });
   const own = worker.pool ? (pool.data ? ownOf(worker, inheritedOf(pool.data)) : null) : ownOf(worker, null);
   const [edits, setEdits] = useState<Partial<Form> | null>(null);
@@ -140,12 +122,12 @@ export function WorkerSettings({ worker }: { worker: Worker }) {
     if (!sameLabels(plugins.plugins, worker.plugins)) body.plugins = plugins.plugins;
     if (!sameLabels(form.projects, [...worker.projects].sort())) body.projects = form.projects;
     if (Object.keys(body).length === 0) {
-      setEdits(null); // what was typed is what the hub holds already
+      setEdits(null);
       return;
     }
     let saved: Worker;
     try {
-      saved = await write.mutateAsync(body); // resolves once the worker queries were reloaded
+      saved = await write.mutateAsync(body);
     } catch (error) {
       // a 409 about the name or about a project the worker still needs is said at its field, not twice
       if (isApiError(error) && error.status === 409 && body.name !== undefined && /worker named/i.test(error.info.message)) {

@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -156,7 +155,6 @@ const puts = () => api.seen.filter((request) => request.method === "PUT");
 const finishes = () => api.seen.filter((request) => request.method === "POST" && request.url.endsWith("/v1/accounts/claude-sign-in/finish"));
 
 let flows = 0;
-/** POST /v1/accounts/claude-sign-in: a new flow each time, its state in the address of claude.ai. */
 function started(request: Request): Response | null {
   if (request.method !== "POST" || new URL(request.url).pathname !== "/v1/accounts/claude-sign-in") return null;
   flows += 1;
@@ -182,7 +180,6 @@ describe("LoginDialog", () => {
     renderVi(<Harness />);
 
     const dialog = screen.getByRole("dialog", { name: "Thêm tài khoản Claude" });
-    // claude-a is taken by nothing named claude: the first free name is suggested.
     expect(within(dialog).getByLabelText("Tên")).toHaveValue("claude");
     expect(within(dialog).getByTestId("login-method-web")).toHaveAttribute("aria-checked", "true");
     expect(within(dialog).queryByTestId("login-token")).toBeNull();
@@ -206,7 +203,6 @@ describe("LoginDialog", () => {
     await user.type(codeField(), "the-code#state-1");
     await user.click(add);
 
-    // Claude refused the code: the reason shows, the code is gone, and the next sign-in is a new one.
     const alert = await screen.findByTestId("account-dialog-error");
     expect(alert).toHaveTextContent("Claude không nhận mã");
     expect(codeField()).toHaveValue("");
@@ -272,7 +268,6 @@ describe("LoginDialog", () => {
     expect(screen.getByText("Dán token mà claude setup-token đã in ra.")).toBeInTheDocument();
     expect(screen.getByLabelText("Tên")).toHaveFocus();
 
-    // A git secret's name is refused; an account's name says its token will be replaced.
     await user.type(screen.getByLabelText("Tên"), "gitlab-docs");
     await user.click(add);
     expect(screen.getByTestId("login-name-error")).toHaveTextContent("không phải tài khoản Claude");
@@ -287,7 +282,7 @@ describe("LoginDialog", () => {
     await user.type(tokenField(), "sk-ant-api03-console-key");
     await user.click(add);
     expect(screen.getByTestId("login-token-error")).toHaveTextContent("ANTHROPIC_API_KEY");
-    expect(puts()).toHaveLength(0); // nothing sent while the form is wrong
+    expect(puts()).toHaveLength(0);
 
     await user.clear(tokenField());
     await user.type(tokenField(), TOKEN);
@@ -370,7 +365,6 @@ describe("LoginDialog", () => {
     expect(await screen.findByText("Đã gia hạn token của claude-a")).toBeInTheDocument();
     expect(screen.getByTestId("open-state")).toHaveTextContent("closed");
     expect(document.body.innerHTML).not.toContain(TOKEN);
-    // A renewal reads no project, worker or secret list: what it keeps is the account's own.
     expect(api.seen.some((request) => ["/v1/projects", "/v1/workers", "/v1/secrets"].includes(new URL(request.url).pathname))).toBe(false);
   });
 

@@ -19,14 +19,8 @@ import { type Memory, memoryKeys, restoreMemory } from "./queries";
 
 const LINK = "font-medium underline underline-offset-2";
 
-/** The project role that may restore an archived memory. */
 const writes = (role: string | null | undefined) => role === "writer" || role === "admin";
 
-/**
- * Where an agent's memory stands, above its content: archived by the daily upkeep (out of its runs' index until a
- * writer restores it, which a writer of the project does here), stale (a path it cites is gone), or promoted by the
- * Curator into a shared memory, linked. Nothing for an active memory or one that is no agent's.
- */
 export function MemoryStateNote({ memory, role }: { memory: Memory; role: string | null | undefined }) {
   const t = useTranslations("memories.state");
   if (!memory.agent || memory.deleted) return null;
@@ -104,7 +98,6 @@ function Restore({ memory }: { memory: Memory }) {
   );
 }
 
-/** The rows of a memory's details only an agent's memory has: its agent, linked, and when a run of it last read it. */
 export function AgentFacts({ memory }: { memory: Memory }) {
   const t = useTranslations("memories.state");
   if (!memory.agent) return null;

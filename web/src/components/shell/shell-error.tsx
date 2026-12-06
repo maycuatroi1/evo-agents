@@ -6,7 +6,6 @@ import { BrandMark } from "@/components/brand";
 import { ApiErrorState } from "@/components/states/states";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 
-/** When the API cannot say who the visitor is, there is no shell to draw: the error alone, with a retry. */
 export function ShellError({ error }: { error: ApiErrorInfo }) {
   const t = useTranslations("app");
   return (

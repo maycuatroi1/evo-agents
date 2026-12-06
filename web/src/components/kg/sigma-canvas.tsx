@@ -18,43 +18,22 @@ import { chooseLabels, LABEL_SIZE, LABEL_WEIGHT } from "./canvas-labels";
 import { reduceEdge, reduceNode, type ViewState } from "./canvas-reducers";
 import NodeRingProgram from "./node-ring";
 
-/**
- * Every canvas of the knowledge graph: the explorer's scopes (explorer-canvas.tsx), a node's page (graph-canvas.tsx)
- * and the Entities view (entity-canvas.tsx) draw with this one, sigma.js 3 (WebGL) over a graphology graph whose nodes
- * and edges carry lib/kg/canvas-graph.ts's attributes. It needs a window and WebGL, so the canvases load it with
- * next/dynamic and no server rendering. One sigma per mount; a new graph takes the places the last one had, and the
- * view is laid out again (animated, unless the reader asks for less motion) when nodes come in or the layout changes.
- *
- * Pointer: a click selects (a relation too, where the view takes `onSelectEdge`), a double click activates, the wheel
- * zooms and a drag pans. Pointing at a node lights it, its neighbours and their relations, names them, and says what
- * the node is (`describe`); everything else dims. Keyboard, on the focused canvas: arrows step through `order`, Enter
- * activates the selection, Escape clears it, + and - zoom, 0 fits; a view adds its own keys. A canvas says nothing to a
- * screen reader: each view lists the same nodes and relations beside it and follows the same selection.
- */
 export type SigmaCanvasProps = {
   graph: CanvasGraph;
   theme: Theme;
   layout: CanvasLayout;
-  /** The node the radial and tree layouts start from. */
   root: string | null;
   selected: string | null;
-  /** A node a list beside the canvas points at; lit like the one under the pointer. */
   highlight?: string | null;
   selectedEdge?: string | null;
-  /** Name every relation, not only those of what is pointed at or selected. */
   allEdgeLabels?: boolean;
-  /** The ids the arrow keys step through, in the order a list beside the canvas reads them. */
   order: readonly string[];
-  /** A node to bring to the middle of the view, with a counter so asking twice moves twice. */
   centre?: { id: string; nonce: number } | null;
-  /** What the node under the pointer is, under its name ("File, 12 edges"). */
   describe?: (id: string) => string | null;
-  /** Keys of the view, beside the canvas's own. */
   keys?: Record<string, () => void>;
   label: string;
   describedBy: string;
   testId: string;
-  /** More data-* attributes of the canvas, for tests. */
   data?: Record<string, string | number>;
   onSelect: (id: string | null) => void;
   onActivate: (id: string) => void;
@@ -86,14 +65,12 @@ export default function SigmaCanvas({
   const t = useTranslations("kg.explorer");
   const box = useRef<HTMLDivElement>(null);
   const sigma = useRef<Sigma<CanvasNode, CanvasEdge> | null>(null);
-  // The graph sigma draws now, and the layout and root it was laid out with.
   const drawn = useRef<{ graph: CanvasGraph | null; layout: CanvasLayout | null; root: string | null }>({ graph: null, layout: null, root: null });
   // What the reducers read: kept in refs so pointing at a node refreshes the canvas without a React render.
   const view = useRef<ViewState>({ hovered: null, hoveredEdge: null, selected, highlight, selectedEdge, allEdgeLabels, theme });
   const handlers = useRef({ onSelect, onActivate, onSelectEdge, describe });
   const tapped = useRef(false);
   const stopAnimation = useRef<(() => void) | null>(null);
-  // The labels canvas-labels.ts chose to show (null until the first drawing), and how to choose them again.
   const chosen = useRef<Set<string> | null>(null);
   const relabel = useRef<(stale?: boolean) => void>(() => {});
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -103,7 +80,6 @@ export default function SigmaCanvas({
     handlers.current = { onSelect, onActivate, onSelectEdge, describe };
   }, [onSelect, onActivate, onSelectEdge, describe]);
 
-  // One sigma for the life of the canvas.
   const edgeEvents = Boolean(onSelectEdge);
   useEffect(() => {
     const container = box.current;
@@ -148,7 +124,6 @@ export default function SigmaCanvas({
       chosen.current = chooseLabels(renderer, g, { ...view.current, font: view.current.theme.font });
       renderer.refresh();
     };
-    // Once a zoom or a pan settles, the labels with room show.
     renderer.getCamera().on("updated", () => {
       clearTimeout(settle);
       settle = setTimeout(() => relabel.current(), 90);
@@ -191,7 +166,6 @@ export default function SigmaCanvas({
     renderer.on("afterRender", () => {
       container.dataset.labels = String(renderer.getNodeDisplayedLabels().size);
     });
-    // The inspector opening or closing, the window or full screen: sigma follows the container's size.
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => relabel.current(true));
     observer?.observe(container);
     sigma.current = renderer;
@@ -208,7 +182,6 @@ export default function SigmaCanvas({
     };
   }, [edgeEvents]);
 
-  // The theme: the drawers, the fonts and the colours the reducers dim and light with.
   useEffect(() => {
     view.current.theme = theme;
     sigma.current?.setSettings({
@@ -221,7 +194,6 @@ export default function SigmaCanvas({
     });
   }, [theme]);
 
-  // A new graph, layout or root: the places the last graph had, then a layout when nodes came in or the layout changed.
   useEffect(() => {
     const renderer = sigma.current;
     if (!renderer) return;
@@ -258,7 +230,6 @@ export default function SigmaCanvas({
     });
   }, [graph, layout, root, reduced]);
 
-  // What the reducers read about the selection and the edge labels.
   useEffect(() => {
     Object.assign(view.current, { selected, highlight, selectedEdge, allEdgeLabels });
     relabel.current();

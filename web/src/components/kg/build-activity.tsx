@@ -12,7 +12,6 @@ import type { KgBuild } from "@/lib/kg/types";
 import { BuildStatusBadge, useDurationText } from "./badges";
 import { latestSucceeded } from "./build-status";
 
-/** What the page says above its figures: the build in flight, else the newest build when it failed, else nothing. */
 export type Activity =
   | { kind: "running" | "queued"; build: KgBuild; waiting: number }
   | { kind: "failed"; build: KgBuild }
@@ -20,7 +19,6 @@ export type Activity =
 
 export function buildActivity(builds: readonly KgBuild[]): Activity {
   const running = builds.find((build) => build.status === "running");
-  // Newest first: the oldest queued build is the next to run.
   const queued = builds.filter((build) => build.status === "queued");
   if (running) return { kind: "running", build: running, waiting: queued.length };
   const next = queued.at(-1);
@@ -29,10 +27,6 @@ export function buildActivity(builds: readonly KgBuild[]): Activity {
   return newest?.status === "failed" ? { kind: "failed", build: newest } : null;
 }
 
-/**
- * One banner, only when the builds need a word: the build running or waiting for a worker (how long, who queued it,
- * how many wait after it), or the newest build when it failed, with its error and the graph the pages still read.
- */
 export function BuildActivity({ builds, now }: { builds: readonly KgBuild[]; now: number | null }) {
   const t = useTranslations("kg.activity");
   const text = useDurationText();

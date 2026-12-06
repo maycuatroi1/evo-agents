@@ -32,7 +32,6 @@ import type { DecisionKind, KgDecision } from "@/lib/kg/types";
 
 type Write = { reason: string; base_rev: number };
 
-/** One write of a decision: the reason it needs, the revision it names, its failure in place, a toast when done. */
 function useDecisionWrite(project: string, write: (body: Write) => Promise<unknown>, done: string, onDone: () => void) {
   const t = useTranslations("kg.decisions");
   const queryClient = useQueryClient();
@@ -220,7 +219,6 @@ function Panel({ title, testId, children }: { title: string; testId: string; chi
   );
 }
 
-/** The decisions about a node, and for a writer the forms to deprecate it, merge it into another node or link it. */
 export function NodeDecisions({ project, nodeId }: { project: string; nodeId: string }) {
   const t = useTranslations("kg.decisions");
   const query = useQuery(kgDecisionsQuery(browserApi, project));
@@ -234,7 +232,6 @@ export function NodeDecisions({ project, nodeId }: { project: string; nodeId: st
   );
 }
 
-/** The decisions about a cluster's members. */
 export function ClusterDecisions({ project, ids }: { project: string; ids: readonly string[] }) {
   const t = useTranslations("kg.decisions");
   const query = useQuery(kgDecisionsQuery(browserApi, project));
@@ -247,7 +244,6 @@ export function ClusterDecisions({ project, ids }: { project: string; ids: reado
   );
 }
 
-/** The review page's share: the agents' proposals a writer accepts or rejects, and the orphans to undo. */
 export function ReviewDecisions({ project }: { project: string }) {
   const t = useTranslations("kg.decisions");
   const query = useQuery(kgDecisionsQuery(browserApi, project));

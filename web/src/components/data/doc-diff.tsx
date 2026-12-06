@@ -9,15 +9,6 @@ import { lineWords, type WordPart } from "@/lib/word-diff";
 
 import { TRACKED_TONE } from "./tracked-marks";
 
-/**
- * A git-style unified diff of a document: old and new line numbers, a sign, then the line. Every changed line says what
- * happened in words for screen readers and with a sign for the eye; the tint (`success-soft`, `danger-soft`) is the
- * third cue, never the only one (as a plan's diff, plans/plan-diff.tsx). A removed line's text is `danger` and struck
- * through. When a removed line pairs with the added line in its place (lib/word-diff.ts), the words that differ are
- * on a stronger tint of the same colour, so an edit inside a long line shows where it is. Unchanged runs keep CONTEXT
- * lines beside each change; a hidden run longer than MIN_HIDDEN lines folds into a button that shows it.
- */
-
 const CONTEXT = 3;
 const MIN_HIDDEN = 8;
 
@@ -25,12 +16,10 @@ const ROW: Record<DiffKind, string> = { same: "", add: "bg-success-soft", del: "
 const SIGN: Record<DiffKind, string> = { same: " ", add: "+", del: "−" };
 const SIGN_TONE: Record<DiffKind, string> = { same: "text-muted-foreground", add: "text-success", del: "text-danger" };
 const TEXT: Record<DiffKind, string> = { same: "", add: "", del: "text-danger line-through decoration-danger" };
-// The words of a paired line that differ: a stronger tint than the row's.
 const WORD: Record<DiffKind, string> = { same: "", add: "rounded-xs bg-success-solid/25", del: "rounded-xs bg-danger-solid/20" };
 
 type Block = { kind: "lines"; start: number; end: number } | { kind: "fold"; start: number; end: number };
 
-/** The rows as shown lines and folds: [start, end) indexes into `lines`. */
 function blocks(lines: DiffLine[]): Block[] {
   const near = new Array<boolean>(lines.length).fill(false);
   lines.forEach((line, index) => {
@@ -123,10 +112,6 @@ export function DocDiff({ lines, testId = "doc-diff" }: { lines: DiffLine[]; tes
   );
 }
 
-/**
- * What the colours of the changes mean: added, removed (struck through), unchanged. The line view shows its row tints
- * with the + and − signs; the marked view (`tracked`) shows a word as `tracked-marks.tsx` marks it in the document.
- */
 export function DocDiffLegend({ tracked = false }: { tracked?: boolean }) {
   const t = useTranslations("chats.doc");
   const items: { kind: DiffKind; label: string }[] = [

@@ -12,14 +12,8 @@ import { AccountCell, type Actions, ActionButtons, HeldByCell, LastUsedCell, NAR
 import { entryAccount, lastLeased, type ServiceEntry } from "./model";
 import { ProviderLogo } from "./provider-logo";
 
-/**
- * The service credentials: the tokens and keys a run uses for something other than the model. A row is one account,
- * or, for the accounts of one provider bound to the same projects, one line that opens into its variables, each with
- * its own Edit and Pause. No cost and no usage bars: a service account has neither.
- */
 type Props = { entries: ServiceEntry[]; shared: Set<string>; now: number } & Actions;
 
-/** The first cell of an entry with several variables: its provider, how many, and the button that opens them. */
 function GroupCell({ entry, open, onToggle }: { entry: ServiceEntry; open: boolean; onToggle: () => void }) {
   const t = useTranslations("accounts");
   const name = t(`providers.${entry.provider}`);
@@ -45,7 +39,6 @@ function GroupCell({ entry, open, onToggle }: { entry: ServiceEntry; open: boole
   );
 }
 
-/** The variables of an open entry, each as the row of one account. */
 function Variables({ entry, shared, now, ...actions }: { entry: ServiceEntry; shared: Set<string>; now: number } & Actions) {
   const t = useTranslations("accounts");
   return (

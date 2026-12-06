@@ -22,8 +22,6 @@ import { LevelPicker } from "./level-picker";
 import { type Draft, draftOf, isChanged, loweredClasses, prefBody } from "./model";
 import { type AutonomySettings, autonomyKeys, settingsQuery, writePref } from "./queries";
 
-/** What is out of the ordinary: a stop that holds the viewer, classes the ceiling lowers below the preference, or no
- * preference set at all. Nothing shows when everything is as the viewer set it. */
 function Notes({ settings }: { settings: AutonomySettings }) {
   const t = useTranslations("autonomy.settings");
   const format = useFormatter();
@@ -101,12 +99,6 @@ function SettingsForm({ settings }: { settings: AutonomySettings }) {
   );
 }
 
-/**
- * The viewer's own autonomy (plan autonomy-levels, step 7): the level their agents work at and each class's mode
- * with the source that sets it, the preference they choose up to the ceilings set above them (an option above one
- * shows dimmed, with its reason), and each class's last 30 days. A stop that holds them, or a class the ceiling
- * lowers below their preference, is flagged; nothing else is.
- */
 export function AutonomyPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("autonomy.settings");
   const state = useHubQuery(settingsQuery(browserApi), initialError);

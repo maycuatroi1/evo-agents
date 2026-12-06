@@ -259,7 +259,6 @@ function MemberView({ user, projects }: { user: AdminUser; projects: Project[] }
   );
 }
 
-/** One member: their grants (change, revoke), their live tokens (revoke) and what they did last. */
 export function AdminMember({ login, initialError }: { login: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("admin.member");
   const state = useHubQuery(adminUsersQuery(browserApi), initialError);

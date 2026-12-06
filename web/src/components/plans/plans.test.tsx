@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -148,13 +147,11 @@ describe("PlansList", () => {
     expect(hub.getByTestId("plan-current-step")).toHaveTextContent("Bước 2 trên 3: Web: plans");
     expect(hub.getByTestId("plan-current-step")).toHaveAttribute("data-status", "blocked");
     expect(hub.getByTestId("plan-steps-count")).toHaveTextContent("1/3 bước xong");
-    // A plan without a title is named by its goal's first sentence; every step done or descoped writes it faint.
     const wiring = screen.getAllByTestId("plan-row")[0];
     expect(within(wiring).getByRole("link", { name: "Nối graph vào hub." })).toBeInTheDocument();
     expect(within(wiring).getByTestId("plan-slug")).toHaveTextContent("kg-wiring");
     expect(wiring).toHaveAttribute("data-finished", "true");
     expect(within(wiring).getByTestId("plan-current-step")).toHaveTextContent("Xong cả 2 bước");
-    // The rows hold no button: the only buttons are the toolbar's.
     for (const row of screen.getAllByTestId("plan-row")) expect(within(row).queryAllByRole("button")).toEqual([]);
   });
 
@@ -189,7 +186,6 @@ describe("PlansList", () => {
   it("finds plans by goal or id", async () => {
     withClient(<PlansList project="demo" initialError={null} />, (client) => client.setQueryData(planKeys.all("demo"), summaries));
     await userEvent.type(screen.getByRole("searchbox", { name: "Tìm plan theo tên, goal hoặc mã" }), "graph");
-    // The query is committed after a 150 ms pause in typing.
     expect(await screen.findByText("Hiện 1 trên 2 plan")).toBeInTheDocument();
     expect(rows()).toEqual(["kg-wiring"]);
     expect(window.location.search).toBe("?q=graph");

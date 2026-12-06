@@ -7,11 +7,6 @@ import { pluginPageHref, projectPluginHref } from "@/lib/plugin-queries";
 import { PLUGIN } from "./api";
 import type { BoardAsk } from "./model";
 
-/**
- * Where the Tasks pages are, under the plugin's native pages (web/DESIGN.md, Plugins): /p/{project}/x/tasks/board is
- * the board of a sprint (`?sprint=` names it, `?backlog=1` asks for the tasks of no sprint) and holds each task's page
- * (`/board/T-42`) and the form of a new one (`/board/new`); /backlog, /mine and /import are the other tabs.
- */
 export { newTaskHref, taskHref };
 
 export function boardHref(project: string, of: BoardAsk = null): Route {
@@ -33,7 +28,6 @@ export function importHref(project: string): Route {
   return pluginPageHref(project, PLUGIN, "import");
 }
 
-/** The plugin's page in the project, where its admins set the prefix, statuses, types and on_steps_done. */
 export function settingsHref(project: string): Route {
   return projectPluginHref(project, PLUGIN);
 }
@@ -46,7 +40,6 @@ export function runHref(project: string, id: number): Route {
   return projectHref(project, `runs/${id}`);
 }
 
-/** Where the web shows a decision and its answer form (the inbox, as the hub's notifications link to it). */
 export function decisionHref(id: number): Route {
   return `/inbox?decision=${id}` as Route;
 }

@@ -9,50 +9,32 @@ import { isApiError } from "@/lib/api/errors";
 import { ackFrame, type BrowserEvent, browserHello, type BrowserState, browserUrl, inputFrame, parseFrame, type ScreenHeader } from "./browser-view-model";
 import { CLOSE_NORMAL, type CloseKind, closeKind } from "./terminal-model";
 
-/**
- * The page's end of a run's live browser view: one websocket on the page's own origin, open while `enabled` (the tab
- * is shown and the run's browser is up). connecting: the CSRF value is read, the socket opens and says hello; live:
- * the hub answered with LINK, which says whether the worker's end is there (frames pass only while it is); closed:
- * `end` says why. A connection lost, or a hub going away or failing, is tried again a few times, waiting longer each
- * time, with `retrying` set meanwhile.
- *
- * Each SCREEN frame goes to `onScreen`, one after the other; its ACK goes back once it is drawn (or could not be), and
- * the worker sends the next frame after it. STATE gives the mode and the tabs; a notice it carries (a URL refused)
- * shows for a while, except the one the hub's copy of the last STATE may still hold when a socket opens.
- */
 export type BrowserStatus = "idle" | "connecting" | "live" | "closed";
 export type BrowserEnd = { code: number; reason: string; kind: CloseKind };
 
 type View = { status: Exclude<BrowserStatus, "idle">; end: BrowserEnd | null; worker: boolean; state: BrowserState | null; retrying: boolean };
 
 const START: View = { status: "connecting", end: null, worker: false, state: null, retrying: false };
-/** Waits before each new try after a connection lost, then the view stays closed with Reconnect. */
 const RETRY_MS = [1_000, 2_000, 4_000, 8_000, 15_000];
 const RETRY_KINDS: ReadonlySet<CloseKind> = new Set(["lost", "shutdown", "unavailable"]);
-/** How long a notice of the broker shows. */
 export const NOTICE_MS = 8_000;
 
 type Options = {
   project: string;
   runId: number;
   enabled: boolean;
-  /** Draw a screen frame; the ACK waits for it. */
   onScreen: (header: ScreenHeader, jpeg: Uint8Array) => Promise<void>;
-  /** Whether the visitor's sign-in is older than 12 hours now, which the hub refuses with 4403 like other refusals. */
   sessionOld: () => boolean;
 };
 
 export type RunBrowser = {
   status: BrowserStatus;
   end: BrowserEnd | null;
-  /** The worker's end is connected, so frames pass. */
   worker: boolean;
   state: BrowserState | null;
   retrying: boolean;
   notice: string | null;
-  /** An event of the person; false when it cannot go now (not connected, or the worker's end is not there). */
   send: (event: BrowserEvent) => boolean;
-  /** Open the view again, after it closed. */
   reconnect: () => void;
 };
 

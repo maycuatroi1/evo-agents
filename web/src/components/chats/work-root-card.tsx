@@ -11,12 +11,6 @@ import type { WorkCard } from "@/lib/work";
 
 import { useWaitingLine, useWorkTotals, WorkStatusPill } from "./work-look";
 
-/**
- * The work card in the root thread (web/DESIGN.md, Work card): the hub's message there carries the card of the trace
- * the thread started, and each change of it comes as a `message_changed` event, so it stays live where the person
- * asked (Home, or the chat they asked in). It shows the title, the state, what the work waits for and Open work chat;
- * once done, Done with the runs, cost and time it took.
- */
 export function WorkRootCard({ work }: { work: WorkCard }) {
   const t = useTranslations("chats.work.root");
   const waitingLine = useWaitingLine();

@@ -21,7 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("compare", await documentParams(params)) };
 }
 
-/** Two versions of a document compared item by item: `from` and `to`, else the approved version and the latest. */
 export default async function SrsCompareRoute({ params, searchParams }: Props) {
   const { project, slug } = await documentParams(params);
   const query = await searchParams;

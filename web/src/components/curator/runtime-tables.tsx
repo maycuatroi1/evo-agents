@@ -10,12 +10,6 @@ import { useInsightFormat } from "./insight-format";
 import { NUMBER, Panel, PanelLine, PanelTable, TABLE_CELL, TABLE_HEAD } from "./panel";
 import type { RuntimeNight, Timing } from "./runtime-model";
 
-/**
- * The latest night's runtime and harness in detail, under the Runtime page's trends: each hook and the slowest tools
- * with their times, the always-loaded files by repo, the tools whose output filled the context most, the heaviest
- * sessions with their transcripts a click away, and the runs by kind.
- */
-
 function Head({ children, numeric = false }: { children: string; numeric?: boolean }) {
   return (
     <th scope="col" className={cn(TABLE_HEAD, numeric && "text-right")}>

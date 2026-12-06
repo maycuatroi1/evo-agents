@@ -12,10 +12,6 @@ import { type StatusLook, StatusPill } from "@/components/status/status-badge";
 import { Badge } from "@/components/ui/badge";
 import type { OpsBatch } from "@/lib/system-ops-queries";
 
-/**
- * The state of a batch of the ops queue (`ops_queue.BATCH_STATES`): gathering, waiting for its thread, settled by the
- * hub alone, with the Orchestrator in its thread, done. Only the Ops tab shows one, so the map lives here.
- */
 const BATCH_LOOKS = {
   open: { tone: "neutral", icon: Clock },
   ready: { tone: "neutral", icon: Hourglass },
@@ -62,7 +58,6 @@ function Cause({ batch }: { batch: OpsBatch }) {
 
 const NARROW_HIDDEN = { items: "hidden md:table-cell", opened: "hidden lg:table-cell" };
 
-/** The latest batches of the project's ops queue: the cause they gather, their state, items, when and their thread. */
 export function OpsBatches({ batches }: { batches: OpsBatch[] }) {
   const t = useTranslations("systems.ops.batches");
   const columns = useMemo(() => {

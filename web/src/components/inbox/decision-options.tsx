@@ -10,7 +10,6 @@ import type { Decision, DecisionOption } from "./queries";
 
 export type HeadingLevel = 2 | 3;
 
-/** The DecisionCard's question, its heading: quiet once the decision is closed. */
 export function Question({
   level,
   id,
@@ -41,10 +40,6 @@ export function Question({
 }
 
 
-/**
- * An option as the kit's radio card: the label with the agent's pick tagged, then what it does next. On the phone's
- * screen (`screen`) it has 14 px of padding, a 15 px title and a 14 px description.
- */
 export function OptionCard({
   option,
   name,
@@ -95,7 +90,6 @@ function OptionText({ option, id, screen = false }: { option: DecisionOption; id
         className={cn("flex flex-wrap items-center gap-2 font-medium text-foreground [overflow-wrap:anywhere]", screen ? "text-[15px] leading-[22px]" : "text-sm")}
       >
         {option.label}
-        {/* A space for the accessible name ("Deploy now Agent's pick"); a flex container does not draw it. */}
         {option.recommended ? <> <AgentPickTag /></> : null}
         {option.waits ? <> <WaitsTag /></> : null}
       </span>
@@ -111,7 +105,6 @@ function OptionText({ option, id, screen = false }: { option: DecisionOption; id
   );
 }
 
-/** The options as they were offered, for anyone who cannot answer, the agent's pick tagged. */
 export function OptionList({ decision, screen = false }: { decision: Decision; screen?: boolean }) {
   const t = useTranslations("inbox.answer");
   const ids = useId();

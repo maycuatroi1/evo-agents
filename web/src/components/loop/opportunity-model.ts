@@ -5,26 +5,15 @@ import {
 } from "@/lib/opportunity-queries";
 import { ANSWER_REF, LOGIN_NAME, OPPORTUNITY_LIMITS, type OpportunityWrite } from "@/lib/opportunity-writes";
 
-/**
- * The shapes of the Opportunities pages (plan opportunity-intake): the list's order (the nearest closing window first,
- * none last) and its filter in the address, the days a window has left, and the fields of the form a writer fills.
- * Pure: no React, no query.
- */
-
 export function isOpportunityStatus(value: string | null): value is OpportunityStatus {
   return value !== null && (OPPORTUNITY_STATUSES as readonly string[]).includes(value);
 }
 
-/** The list's filter from its address (`?status=open`); a status the hub does not know reads as every status. */
 export function readStatusFilter(params: { get: (name: string) => string | null }): OpportunityStatus | null {
   const status = params.get("status");
   return isOpportunityStatus(status) ? status : null;
 }
 
-/**
- * The opportunities by the end of their window, the nearest first (one already past included) and those with no date
- * last; by rank, then by code, among equal ends.
- */
 export function byClosingWindow<T extends Pick<ProjectOpportunity, "window_until" | "rank" | "number">>(opportunities: readonly T[]): T[] {
   const end = (one: T) => (one.window_until ? Date.parse(`${one.window_until}T00:00:00Z`) : Number.POSITIVE_INFINITY);
   return [...opportunities].sort((a, b) => {
@@ -40,7 +29,6 @@ export function statusCounts(opportunities: readonly Pick<ProjectOpportunity, "s
   return counts;
 }
 
-/** Whole days from `now` to the end of the window (negative once past, 0 on the last day); null without a window date. */
 export function daysLeft(windowUntil: string | null, now: number): number | null {
   if (!windowUntil) return null;
   const end = Date.parse(`${windowUntil}T00:00:00Z`);
@@ -50,14 +38,10 @@ export function daysLeft(windowUntil: string | null, now: number): number | null
   return Math.round((end - start) / 86_400_000);
 }
 
-/** The answers as people type them (commas, spaces or lines apart) into codes, each once, in order. */
 export function parseAnswers(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
 }
 
-// The form
-
-/** An opportunity as its form holds it: every field as typed, numbers as text until they are sent. */
 export type OpportunityForm = {
   statement: string;
   beneficiary: string;
@@ -84,7 +68,6 @@ export const EMPTY_OPPORTUNITY: OpportunityForm = {
   note: "",
 };
 
-/** The form of an edit: the opportunity at the revision the page read, with no note yet. */
 export function formOf(held: ProjectOpportunity): OpportunityForm {
   return {
     statement: held.statement,
@@ -110,7 +93,6 @@ function isDay(text: string): boolean {
   return date.toISOString().startsWith(text);
 }
 
-/** The fields the hub would refuse, in the form's order. */
 export function formProblems(form: OpportunityForm): OpportunityField[] {
   const wrong: OpportunityField[] = [];
   for (const field of ["statement", "beneficiary", "leverage"] as const) if (!form[field].trim()) wrong.push(field);
@@ -122,11 +104,6 @@ export function formProblems(form: OpportunityForm): OpportunityField[] {
   return wrong;
 }
 
-/**
- * The write of `form`: a new opportunity (`held` null, `if_revision` 0, so it never overwrites one another writer made)
- * or the next revision of `held` at the revision the page read, keeping its status, the reason it was closed and its
- * metric (which the form does not edit).
- */
 export function writeOf(form: OpportunityForm, held: ProjectOpportunity | null): OpportunityWrite {
   return {
     statement: form.statement.trim(),
@@ -145,7 +122,6 @@ export function writeOf(form: OpportunityForm, held: ProjectOpportunity | null):
   };
 }
 
-/** The fields a revision names as changed, in the hub's order (`opportunities.FIELDS`), for the words of its history. */
 export const REVISION_FIELDS = [
   "statement",
   "beneficiary",
@@ -165,7 +141,6 @@ export function isRevisionField(value: string): value is RevisionField {
   return (REVISION_FIELDS as readonly string[]).includes(value);
 }
 
-/** The evidence signals, in the hub's order (`opportunities.SIGNALS`): a problem's, then the opportunity's own. */
 export const EVIDENCE_SIGNALS = [
   "complaint",
   "workaround",
@@ -184,7 +159,6 @@ export const EVIDENCE_SIGNALS = [
   "idle_capacity",
 ] as const;
 
-/** The lines grouped by signal, the groups in the hub's order and the lines by number inside each; an unknown signal last. */
 export function bySignal<T extends { signal: string; number: number }>(lines: readonly T[]): { signal: string; lines: T[] }[] {
   const order = (signal: string) => {
     const at = (EVIDENCE_SIGNALS as readonly string[]).indexOf(signal);
