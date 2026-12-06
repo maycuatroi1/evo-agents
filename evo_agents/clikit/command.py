@@ -1,15 +1,5 @@
-"""Commands as objects: the one skeleton every command of evo-agents runs through.
-
-- :class:`Command` is the Command pattern with a Template Method: ``__call__`` checks the options, builds the
-  :class:`Context`, runs the command, maps a known failure to its exit status and shows the :class:`Result`. A command
-  writes ``run`` alone, plus the hooks it needs (``check``, ``failed``, ``add_arguments``).
-- :class:`Group` is a Composite: a command word holding commands and groups, which builds its own argparse subtree.
-- :class:`Arg` is an argument as a value. Options many commands share are constants (``PROJECT``), never mixins.
-
-The parser stays argparse, and ``configure`` sets the same defaults ``json_option`` sets, so ``evo-agents hub contract``
-reads a class command exactly as it reads a function. Inheritance stops at two levels: :class:`Command`, then a kind
-of command (:class:`ListCommand`) or a package's base (``evo_agents.hub.cli.base.HubCommand``).
-"""
+"""Commands as objects: the one skeleton every command of evo-agents runs through (docs/structure.md, Command
+classes)."""
 
 from __future__ import annotations
 
@@ -28,13 +18,11 @@ EXIT_USAGE = 2
 
 
 class UsageError(Exception):
-    """The options say two things, or miss one: ``error: <text>`` and exit status 2."""
+    pass
 
 
 @dataclass(frozen=True, init=False)
 class Arg:
-    """One argument of a parser, as ``add_argument`` takes it."""
-
     flags: tuple[str, ...]
     options: Mapping[str, Any]
 
@@ -47,11 +35,6 @@ class Arg:
 
 
 class CliParser(argparse.ArgumentParser):
-    """The parser of every command word. It keeps argparse's wording and status 2 (``invalid choice``,
-    ``unrecognized arguments``: evo-cli reads them), and adds what a person needs next: the usage of the deepest
-    command chosen, the close option, and up to three close commands, among the siblings and then the same word
-    elsewhere in the tree (``elsewhere``, set on every parser by :meth:`Group.parser`)."""
-
     elsewhere: suggest.Elsewhere | None = None
 
     def parse_known_args(self, args=None, namespace=None):
@@ -96,9 +79,6 @@ class CliParser(argparse.ArgumentParser):
 
 
 class Context:
-    """What one run of a command works with: its arguments and the stream it writes to. A package's context adds its
-    services as cached properties, built on first use, so a command that fails its checks touches none of them."""
-
     def __init__(self, args: argparse.Namespace, out: TextIO | None = None):
         self.args = args
         self._out = out
@@ -112,21 +92,17 @@ C = TypeVar("C", bound=Context)
 
 
 class Node(Protocol):
-    """A command or a group: something that attaches itself under a parser's subcommands."""
-
     def attach(self, subparsers: argparse._SubParsersAction) -> None: ...
 
 
 class Command(ABC, Generic[C]):
-    """One command. Subclasses set ``name``, ``help``, ``arguments`` and ``output`` and write ``run``."""
-
     name: ClassVar[str]
     help: ClassVar[str]
     arguments: ClassVar[tuple[Arg, ...]] = ()
-    output: ClassVar[JsonOutput | None] = None  # what --json prints; None: the command has no --json
+    output: ClassVar[JsonOutput | None] = None
     json_help: ClassVar[str] = "machine-readable output"
-    parser_options: ClassVar[Mapping[str, Any]] = {}  # more keywords of add_parser (description, aliases, ...)
-    examples: ClassVar[tuple[str, ...]] = ()  # command lines ``evo-agents commands`` shows
+    parser_options: ClassVar[Mapping[str, Any]] = {}
+    examples: ClassVar[tuple[str, ...]] = ()
 
     def attach(self, subparsers: argparse._SubParsersAction) -> None:
         self.configure(subparsers.add_parser(self.name, help=self.help, **self.parser_options))
@@ -140,11 +116,9 @@ class Command(ABC, Generic[C]):
         parser.set_defaults(func=self)
         parser.examples = self.examples  # type: ignore[attr-defined]
 
-    def add_arguments(self, parser: argparse.ArgumentParser) -> None:
-        """Hook: arguments that cannot be values (a mutually exclusive group, choices read at run time)."""
+    def add_arguments(self, parser: argparse.ArgumentParser) -> None: ...
 
-    def check(self, args: argparse.Namespace) -> None:
-        """Hook: raise UsageError for options that cannot go together, before any service is touched."""
+    def check(self, args: argparse.Namespace) -> None: ...
 
     @abstractmethod
     def context(self, args: argparse.Namespace) -> C: ...
@@ -153,7 +127,6 @@ class Command(ABC, Generic[C]):
     def run(self, ctx: C) -> Result: ...
 
     def failed(self, exc: Exception) -> int | None:
-        """Hook: the exit status of a failure the package knows (and its message, written to stderr); None raises it."""
         return None
 
     def __call__(self, args: argparse.Namespace) -> int:
@@ -174,8 +147,6 @@ class Command(ABC, Generic[C]):
 
 
 class ListCommand(Command[C]):
-    """A command that lists items as rows: ``fetch`` the items, turn each into a ``row`` under ``columns``."""
-
     columns: ClassVar[tuple[str, ...]]
 
     @abstractmethod
@@ -185,7 +156,6 @@ class ListCommand(Command[C]):
     def row(self, item: Any) -> tuple: ...
 
     def empty(self, ctx: C) -> str | None:
-        """What is printed when there is nothing to list."""
         return None
 
     def run(self, ctx: C) -> Result:
@@ -194,9 +164,6 @@ class ListCommand(Command[C]):
 
 
 class Group:
-    """A command word holding commands and groups (Composite); ``dest`` names the word chosen under it, ``arguments``
-    are options of the word itself (``evo-agents --version``). :meth:`parser` makes it the program's own parser."""
-
     def __init__(
         self,
         name: str,
@@ -216,8 +183,6 @@ class Group:
         self.fill(subparsers.add_parser(self.name, help=self.help, **self.options))
 
     def parser(self, elsewhere: suggest.Elsewhere | None = None) -> argparse.ArgumentParser:
-        """The parser of a program whose name is ``name`` and whose description is ``help``. ``elsewhere`` finds the
-        commands of the tree that carry a word the person mistyped (see :class:`CliParser`)."""
         parser = CliParser(prog=self.name, description=self.help, **self.options)
         self.fill(parser)
         if elsewhere is not None:

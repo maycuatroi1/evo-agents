@@ -19,12 +19,11 @@ from evo_agents.worker.interactive.tmux import Tmux, exact_target
 
 log = logging.getLogger("evo_agents.worker")
 
-RING_BYTES = 256 * 1024  # what the web terminal printed last, sent first to a browser that connects again
-HIGH_WATER = 1024 * 1024  # bytes of output waiting for the websocket before the PTY is no longer read
+RING_BYTES = 256 * 1024
+HIGH_WATER_BYTES = 1024 * 1024
 LOW_WATER = 256 * 1024
-MAX_PENDING_INPUT = 1024 * 1024  # bytes typed that the PTY has not taken yet; more is dropped
-# Run before tmux attach, on the PTY: a session of its own whose controlling terminal is the PTY, so a resize of the
-# PTY reaches tmux as SIGWINCH.
+MAX_PENDING_INPUT_BYTES = 1024 * 1024
+# A session of its own with the PTY as controlling terminal, so a PTY resize reaches tmux as SIGWINCH.
 _CONTROLLING_TTY = (
     "import fcntl, os, sys, termios\n"
     "os.setsid()\n"
@@ -34,12 +33,10 @@ _CONTROLLING_TTY = (
 
 
 class Ring:
-    """The last ``limit`` bytes of a terminal's output."""
-
     def __init__(self, limit: int = RING_BYTES):
         self.limit = limit
         self._data = bytearray()
-        self.dropped = False  # whether older output fell out
+        self.dropped = False
 
     def add(self, data: bytes) -> None:
         self._data += data
@@ -52,7 +49,6 @@ class Ring:
         return len(self._data)
 
     def snapshot(self) -> bytes:
-        """What is kept, from the start of a line when older output fell out, so the replay starts clean."""
         data = bytes(self._data)
         if self.dropped:
             newline = data.find(b"\n", 0, 4096)
@@ -71,9 +67,6 @@ def _set_size(fd: int, cols: int, rows: int) -> None:
 
 
 class Attached:
-    """``tmux attach`` of one session on a PTY of its own: what it prints comes out of ``output`` (None once it has
-    ended) and goes to ``ring``; ``write`` types into it and ``resize`` sizes it."""
-
     def __init__(self, master: int, proc, ring: Ring):
         self.master = master
         self.proc = proc
@@ -138,11 +131,10 @@ class Attached:
         self.ring.add(data)
         self.queued += len(data)
         self.output.put_nowait(data)
-        if self.queued > HIGH_WATER:
+        if self.queued > HIGH_WATER_BYTES:
             self._read_off()
 
     def sent(self, count: int) -> None:
-        """``count`` bytes of output went to the websocket."""
         self.queued -= count
         if self.queued < LOW_WATER:
             self._read_on()
@@ -150,7 +142,7 @@ class Attached:
     def write(self, data: bytes) -> None:
         if self._ended:
             return
-        room = MAX_PENDING_INPUT - len(self._pending)
+        room = MAX_PENDING_INPUT_BYTES - len(self._pending)
         if len(data) > room:
             log.warning(
                 "terminal input dropped: the terminal takes it slower than it comes", extra={"bytes": len(data) - room}
@@ -189,7 +181,7 @@ class Attached:
             self._writing = False
         if self.proc.returncode is None:
             with contextlib.suppress(ProcessLookupError):
-                self.proc.terminate()  # tmux attach detaches; the session goes on
+                self.proc.terminate()
             try:
                 await asyncio.wait_for(self.proc.wait(), 5)
             except TimeoutError:

@@ -14,7 +14,6 @@ from evo_agents.kg.cli.profile import SINK
 
 
 def quietly(command):
-    """``command`` with its stdout dropped, and its errors still on stderr."""
 
     def run(args) -> int:
         with contextlib.redirect_stdout(io.StringIO()):
@@ -47,7 +46,7 @@ class KgSemantic(KgCommand):
             values = [f"semantic_mode={args.mode}"] * bool(args.mode) + [f"semantic_model={args.model}"] * bool(
                 args.model
             )
-            quiet = argparse.Namespace(project=args.project, json=True)  # the settings it printed would come twice
+            quiet = argparse.Namespace(project=args.project, json=True)
             code = on_hub(
                 quiet, quietly(SETTINGS), set=values, undo=False, strategy=None, reason=args.reason, figures=None
             )

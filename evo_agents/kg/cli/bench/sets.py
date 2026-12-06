@@ -133,7 +133,6 @@ class BenchRun(KgCommand):
     )
 
     def summaries(self, args, outs: list[Path]) -> list[dict]:
-        """The summary of each search the run asks."""
         from evo_agents.kg import settings as kg_settings
         from evo_agents.kg.bench import datasets
 
@@ -147,7 +146,7 @@ class BenchRun(KgCommand):
         asked = sel.Asked(options.searches)
         with kg_settings.overriding(options.tuning):
             for bench in benches:
-                assert cache is not None  # a bench asked means its cache was named
+                assert cache is not None
                 sel.ask_bench(asked, cache, bench, options, graph)
             sel.ask_local(asked, local, args.project, options)
         found = [run.summary(asked.parts[s], asked.records[s], options, s) for s in options.searches]

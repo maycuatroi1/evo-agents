@@ -1,18 +1,4 @@
-"""The replay of a run's own commits on top of a branch the remote moved on, for ``gitops.push`` with a ``Replay``
-(the module docstring of ``gitops`` tells when it runs and what it never does).
-
-The commits are replayed with ``git rebase`` in a worktree of their own (``replay_commits``), the run's worktree moves
-to the result (``reset --keep``, so changes it has that the remote's commits do not touch stay), the verify the replay
-names runs again there, and the result is pushed as a fast-forward; a remote that moved on again before the push lands
-gets the same, REPLAY_TRIES times in all. When the commits do not go on top, HEAD goes to the replay's side branch and
-``push_replaying`` raises ``PushConflict``.
-
-On a default branch, a replay whose every conflicting path is a Markdown file (MARKDOWN) keeps the lines of both
-sides there (``git merge-file --union``, as the attribute ``merge=union`` does) and goes on; the push names those
-files (``Pushed.merged``). A conflict in any other file still ends in ``PushConflict``, and a branch that is not a
-default branch gets no such merge. A run whose every changed file already has that very content on the remote's tip
-(``_on_remote``) pushes nothing and ends as one whose branch has HEAD already.
-"""
+"""The replay of a run's own commits on top of a branch the remote moved on, for ``gitops.push``."""
 
 from __future__ import annotations
 
@@ -44,13 +30,13 @@ from evo_agents.worker.gitops import (
     without_hooks,
 )
 
-REPLAY_TRIES = 3  # replays of a run's commits onto a default branch the remote keeps moving on before the push lands
-MAX_CONFLICT_PATHS = 10  # paths of a replay's conflict its message names
-MARKDOWN = frozenset({".md", ".markdown"})  # suffixes of the files whose conflict a replay onto a default branch merges
+REPLAY_TRIES = 3
+MAX_CONFLICT_PATHS = 10
+MARKDOWN = frozenset({".md", ".markdown"})
 
 
 class Unreplayable(GitError):
-    """The run's commits did not replay on top of the remote's tip; the message says why (the paths of a conflict)."""
+    pass
 
 
 async def push_replaying(
@@ -64,9 +50,6 @@ async def push_replaying(
     env: Mapping[str, str] | None,
     options: Collection[str],
 ) -> Pushed:
-    """``push`` of a default branch the plan names, with ``replay``: HEAD as a fast-forward, after its own commits were
-    replayed on top of the remote's tip when the remote moved the branch on, as many as REPLAY_TRIES times. Nothing is
-    sent when the remote's tip has the content of every file the run changed already (``_on_remote``)."""
     original, onto = head, None
     merged: tuple[str, ...] = ()
     for attempt in range(1, REPLAY_TRIES + 1):
@@ -74,14 +57,14 @@ async def push_replaying(
         if before == head or (before is not None and await has_commit(cwd, before, head, branch, remote, env=env)):
             return Pushed(branch, head, default, False, (), onto, original if head != original else None)
         if before is not None and not await is_ancestor(cwd, before, head):
-            if await rev(cwd, before) is None:  # has_commit fetched it; nothing replays onto a commit not here
+            if await rev(cwd, before) is None:
                 raise GitError(f"the tip {before[:12]} of {branch} on {remote} could not be fetched to replay onto")
             if await _on_remote(cwd, before, head) and await _move(cwd, before):
                 return Pushed(branch, before, default, False, (), before, original)
             head, found = await _replay(cwd, branch, remote, before, head, original, replay, default, env=env)
             merged = tuple(dict.fromkeys((*merged, *found)))
             onto = before
-            if head == before:  # every commit of the run was on the remote's branch already, as another commit
+            if head == before:
                 return Pushed(branch, head, default, False, (), onto, original, merged)
         commits = tuple(await new_commits(cwd, before, remote))
         try:
@@ -109,10 +92,6 @@ async def _replay(
     *,
     env: Mapping[str, str] | None,
 ) -> tuple[str, tuple[str, ...]]:
-    """The commits of ``head`` that ``onto`` lacks, replayed on top of ``onto``, the worktree at ``cwd`` moved there and
-    the replay's verify run again in it; the new HEAD and the Markdown files merged keeping both sides, which only a
-    ``default`` branch gets. PushConflict, the worktree back at ``original`` and that on the side branch, when they do
-    not go on top or their verify fails."""
 
     async def conflict(why: str) -> PushConflict:
         return await _conflict(cwd, branch, remote, original, onto, why, replay, env=env)
@@ -142,14 +121,11 @@ async def _replay(
 
 
 async def _move(cwd: Path, to: str) -> bool:
-    """Whether the worktree at ``cwd`` went to ``to`` (``reset --keep``: changes it has that ``to`` does not touch stay)."""
     code, _, _ = await RunGit(cwd).arun("reset", "--quiet", "--keep", to, check=False)
     return code == 0
 
 
 async def _on_remote(cwd: Path, tip: str, head: str) -> bool:
-    """Whether ``tip`` has every file the commits of ``head`` that ``tip`` lacks change with the content ``head`` gives
-    it (a file they delete, ``tip`` lacks too): the run's work is on the remote's branch already, as other commits."""
     git = RunGit(cwd)
     code, base, _ = await git.arun("merge-base", tip, head, check=False)
     if code != 0 or not base.strip():
@@ -165,14 +141,6 @@ async def _on_remote(cwd: Path, tip: str, head: str) -> bool:
 async def replay_commits(
     cwd: Path, onto: str, head: str, scratch: Path, *, union_markdown: bool = False
 ) -> tuple[str, tuple[str, ...]]:
-    """The commits of ``head`` that ``onto`` lacks, replayed on top of ``onto`` with ``git rebase`` in a worktree of
-    their own at ``scratch``, detached and without the repository's hooks, which is removed after: the commit the
-    replay ends on, and the files merged keeping both sides. A commit whose change ``onto`` has already is dropped.
-    With ``union_markdown``, a stop whose every conflicting path is a Markdown file takes the lines of both sides there
-    and goes on. Unreplayable when one does not apply, naming the paths in conflict, and GitIdentityError, never
-    Unreplayable, when git had no identity to write the commits with; nothing of the repository's branches moves
-    either way. The commits keep their authors, and the committer is the machine's identity, WIP_IDENTITY's where it
-    has none (``identity_env``)."""
     local = {**await identity_env(cwd, without_hooks(None)), "GIT_EDITOR": "true"}
     git = RunGit(scratch)
     merged: list[str] = []
@@ -220,9 +188,6 @@ def _markdown(path: str) -> bool:
 
 
 async def _union(scratch: Path, path: str, env: Mapping[str, str]) -> bool:
-    """Resolve the conflict of ``path`` in the rebase stopped at ``scratch`` with the lines of both sides, the
-    remote's first, byte for byte as git has them, and stage it; False when it is no conflict of two contents (a file
-    one side deleted, a link, a submodule)."""
     git = RunGit(scratch)
     _, out, _ = await git.arun("--literal-pathspecs", "ls-files", "-u", "-z", "--", path, check=False, env=env)
     stages: dict[str, tuple[str, str]] = {}
@@ -278,10 +243,6 @@ async def _conflict(
     *,
     env: Mapping[str, str] | None,
 ) -> PushConflict:
-    """Put the worktree back at ``original`` and push it to the replay's side branch, never forced (a side branch
-    that has it already is left alone); the PushConflict that says so. A push to the side branch that fails raises.
-    When ``reset --keep`` will not take the worktree back, because the verify run again changed a file the remote's
-    commits brought, the worktree stays at the replayed commit with that change, and the message says so."""
     stays = ""
     if await rev(cwd, "HEAD") != original:
         code, out, err = await RunGit(cwd).arun("reset", "--quiet", "--keep", original, check=False)

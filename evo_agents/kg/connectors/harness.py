@@ -1,25 +1,6 @@
 """Builtin ``harness`` connector: the harness directory itself, working tree included.
 
-The harness is where plans, contracts, bindings and the ontology are edited, often before they are
-committed, so this connector reads the files on disk. Revisions are git blob SHAs of the content, so an
-unchanged file keeps its revision whether or not it is committed.
-
-Kinds: manifest (harness.yaml), contracts, knowledge, plan, binding, ontology, registry (other root
-YAML files such as deployments.yaml), markdown, yaml. Bindings live where knowledge.yaml's ``bindings``
-points (default ``bindings/``), so a harness whose ``bindings/`` holds another tool's format keeps it.
-
-In a harness whose harness.yaml names a hub project, the hub holds the plans and ``plans/`` only copies of them: the
-run reads the plans through ``ctx.plans``, which ``kg sync`` passes, and each plan the hub holds becomes the item of
-its copy at the hub's revision, with the hub's label and a link to its page, whatever the file on disk holds
-(``hub_plans``). A plan the hub does not list is read from disk, and so is every plan when the hub is not read.
-
-With ``history: true`` on the source (default false), a harness that is a git checkout also yields, after its files,
-the commit items of its HEAD's history as the git connector makes them (``git.history_items``): ids
-``<source>:commit:<sha>``, the paths each changed, the message as text. The run's cursor keeps where that history was
-read to under ``history`` next to the hub's ``plans``, and a run carries on the part it did not read itself, so the
-plans the hub held and the commit read survive each other's runs; a run with the same input reads only the commits
-since. A source without ``history`` reads no commit and keeps the cursor as before.
-"""
+Plans the hub holds come from the hub (``hub_plans``); ``history: true`` adds the commits of HEAD (docs/kg.md)."""
 
 from __future__ import annotations
 
@@ -87,8 +68,6 @@ def bindings_dir(harness: Harness | None) -> str:
 
 
 def own_entry(harness: Harness | None, root: Path, origin: str) -> dict:
-    """The harness.yaml entry for the harness repo itself, matched by path, then by remote, so a run
-    from a worktree still names the repo the way plans and docs do."""
     if harness is None:
         return {}
     for repo in harness.repos():
@@ -103,8 +82,6 @@ def own_entry(harness: Harness | None, root: Path, origin: str) -> dict:
 
 
 def walk(root: Path):
-    """The files under ``root``, with their paths from it; a symlink whose target is outside ``root`` is left out,
-    so the harness never reads a file of the machine through a link a repo holds."""
     inside = root.resolve()
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
@@ -116,13 +93,11 @@ def walk(root: Path):
 
 
 def checkout_state(root: Path) -> tuple[set[str], dict[str, str], str]:
-    """Of a harness that is a git checkout: the tracked paths whose content is HEAD's, the time of the last commit
-    of each path, and the origin; nothing of one that is not."""
     clean: set[str] = set()
     times: dict[str, str] = {}
     if not gitcli.is_repo(root):
         return clean, times, ""
-    try:  # each as far as it goes: a checkout without an origin still has its commit times
+    try:
         head = gitcli.resolve(root, "HEAD")
         clean = gitcli.tracked_clean(root)
         times = gitcli.last_change_times(root, head)
@@ -132,8 +107,6 @@ def checkout_state(root: Path) -> tuple[set[str], dict[str, str], str]:
 
 
 def history_head(ctx, root: Path) -> str | None:
-    """The commit whose history the run reads: HEAD of the harness checkout when the source asks for its history
-    (``history: true``); None when it does not, or when the root is no checkout or has no commit yet."""
     if ctx.source.get("history") is not True or not (root / "harness.yaml").is_file() or not gitcli.is_repo(root):
         return None
     try:
@@ -143,16 +116,12 @@ def history_head(ctx, root: Path) -> str | None:
 
 
 def prior_history(ctx) -> dict:
-    """The ``history`` part of the cursor of the source's last run when it read with the input this run has, so this
-    run reads only the commits since; {} otherwise."""
     cursor = ctx.cursor if isinstance(ctx.cursor, dict) else {}
     held = cursor.get("history")
     return held if isinstance(held, dict) and held.get("commit") and held.get("input") == git.read_input(ctx) else {}
 
 
 class HarnessConnector(SourceConnector):
-    """The files of the harness directory, the plans the hub holds and, with ``history: true``, its commits."""
-
     name = "harness"
 
     def __init__(self, ctx):
@@ -188,12 +157,11 @@ class HarnessConnector(SourceConnector):
         yield {"type": "listing", "scope": f"{sid}:file:", "complete": True, "count": count}
 
     def _files(self, from_hub: dict, clean: set[str], times: dict[str, str], origin: str, branch: str, repo_name: str):
-        """The items of the files on disk, but for the copies of the plans the hub holds; returns how many."""
         ctx, sid = self.ctx, self.ctx.source_id
         bindings = bindings_dir(ctx.harness)
         include, exclude = ctx.source.get("include"), ctx.source.get("exclude")
         assets = ctx.source.get("assets", True)
-        scip = Scip(ctx.source, self.root)  # the SCIP index of the tree, when the source's code backend reads one
+        scip = Scip(ctx.source, self.root)
         count = 0
         for full, rel in walk(self.root):
             kind = harness_kind(rel, bindings)
@@ -201,7 +169,7 @@ class HarnessConnector(SourceConnector):
             if not wanted and not (assets and not matches(rel, DEFAULT_EXCLUDE + list(exclude or []))):
                 continue
             if hub_plans.plan_copy(rel) in from_hub:
-                continue  # a copy of a plan the hub holds: the hub's revision stands for it below
+                continue
             data = full.read_bytes()
             rev_time = times.get(rel) if rel in clean else None
             rev_time = rev_time or epoch_to_iso(full.stat().st_mtime)
@@ -219,5 +187,4 @@ class HarnessConnector(SourceConnector):
 
 
 def run(ctx):
-    """The messages of a run of the harness connector over the source of ``ctx``."""
     return iter(HarnessConnector(ctx))

@@ -32,7 +32,6 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "evo_agents" / "hub" / "model" / "model_catalog.json"
 
 API_FORMATS = {"openai": "openai", "claude": "anthropic", "openai-responses": "openai-responses", "gemini": "gemini"}
-# executors that speak a protocol of their own or need more than a base URL and a key (cloud accounts, cookies)
 BAD_EXECUTORS = frozenset(
     {
         "vertex",
@@ -45,17 +44,13 @@ BAD_EXECUTORS = frozenset(
         "openai-compatible",
     }
 )
-# providers OmniRoute translates from a chat API of their own (one prompt string, an app id), not a base URL and a key
 PROPRIETARY = frozenset({"oneminai", "free-ai", "dify"})
 NOT_CHAT_SETS = frozenset({"enterprise", "imageOnly", "video"})
 NOT_USABLE_FLAGS = ("deprecated", "hiddenFromDashboard", "subscriptionRisk", "noAuth", "browserBacked", "isLocalCli")
-# providers OmniRoute hides from its dashboard because it folds them into the card of another (Kimi Code's API key into
-# its OAuth login, which the hub cannot use), kept here under a name of their own
 SHOWN_HIDDEN = {"kimi-coding-apikey": "Kimi Code"}
 ENDPOINT_TAIL = re.compile(r"/(?:chat/completions|messages|responses)/?(?:\?.*)?$")
 HINT_LIMIT = 240
-NEUTRAL = "#64748B"  # the colour of a provider OmniRoute gives none
-# the group of a provider by the family of the OmniRoute file it is in; the rest see group_of
+NEUTRAL = "#64748B"
 GROUP_OF_FAMILY = {"local": "local", "gateways": "aggregator", "beatapi": "aggregator", "inference": "inference"}
 GROUPS = ("login", "apikey", "free", "aggregator", "inference", "regional", "local", "custom")
 
@@ -114,7 +109,6 @@ EXTRA = (
 
 
 def api_root(url: str, api_format: str) -> str:
-    """The root of an API (``https://x/v1``) from the URL of its chat endpoint (``https://x/v1/chat/completions``)."""
     root = ENDPOINT_TAIL.sub("", url.strip())
     if api_format == "gemini":
         root = re.sub(r"/models/?$", "", root)
@@ -122,7 +116,6 @@ def api_root(url: str, api_format: str) -> str:
 
 
 def hint(display: dict) -> str:
-    """How to get a key: OmniRoute's authHint, else its apiHint, else a pointer to the provider's website."""
     text = " ".join((display.get("authHint") or display.get("apiHint") or "").split())
     if not text and display.get("website"):
         return f"Create an API key on {display['website']}."
@@ -134,13 +127,10 @@ def hint(display: dict) -> str:
 
 
 def text_icon(shown: dict, id: str) -> str:
-    """OmniRoute's textIcon, else the first two letters or digits of the name."""
     return shown.get("textIcon") or "".join(c for c in (shown.get("name") or id) if c.isalnum())[:2].upper()
 
 
 def group_of(row: dict) -> str:
-    """local, aggregator (the gateways family or OmniRoute's aggregator list), inference, regional, free (a free tier
-    with a key), else apikey, the first that holds."""
     family = row["family"]
     if family in GROUP_OF_FAMILY:
         return GROUP_OF_FAMILY[family]
@@ -152,8 +142,6 @@ def group_of(row: dict) -> str:
 
 
 def usable(row: dict) -> bool:
-    """A chat LLM reached by a base URL and an API key, the gateway's way: not OAuth, cookie, no-auth, search, audio,
-    image, video, cloud agent or system."""
     shown, entry = row["display"], row["registry"] or {}
     if "llm" not in (shown.get("serviceKinds") or []) or NOT_CHAT_SETS & set(row["sets"]):
         return False
@@ -194,7 +182,6 @@ def entry_of(row: dict) -> dict:
 
 
 def build(rows: list[dict], source: dict) -> dict:
-    """The catalog from the rows the bundle printed: the usable providers sorted by name, after the extra entries."""
     found = sorted((entry_of(row) for row in rows if usable(row)), key=lambda e: (e["name"].lower(), e["id"]))
     ids = [e["id"] for e in found]
     if len(set(ids)) != len(ids):

@@ -1,24 +1,5 @@
-"""The kg/1 items of one file of an uploaded archive (``evo_agents.kg.archive``), as the hub's extraction of an upload
-(``evo_agents.hub.kg.build.upload_extract``) gives them to the source of the upload.
-
-Each file is one item, ``<source>:file:<path>``, titled by its path, with ``props.path`` and ``props.bytes``:
-
-- PDF with a text layer, docx, xlsx, pptx and html: markdown, through markitdown (the ``ingest`` extra), of kind
-  ``pdf``, ``docx``, ``xlsx``, ``pptx`` or ``html``;
-- markdown, text, code and config files: their text, of the kind a git source gives them (``connectors._files``);
-- CSV and TSV: kind ``table``, with ``props.columns`` and ``props.rows``; each sheet of an xlsx is also an item of kind
-  ``table``, ``<source>:table:<path>#<sheet>``, whose parent is the workbook;
-- JSON and JSON Lines holding objects: kind ``json``, and each object (at most MAX_RECORDS of a file) an item of kind
-  ``record``, ``<source>:record:<path>#<n>``, whose parent is the file.
-
-A document's markdown is cut into sections at its headings, and a section longer than PASSAGE_CHARS into passages
-(``kg.text.split_passages``), each a fragment, so the whole of a long text is searched.
-
-What cannot be read this way is an asset (path, size and media type, never its bytes), and ``read`` says why: a PDF
-without a text layer (``no_text_layer``), a file over MAX_FILE_BYTES (``too_large``), another binary file
-(``binary``), a file whose reading took longer than ``seconds`` (``timeout``), and a file the converter failed on or
-that the ``ingest`` extra is needed for (``unreadable``). No OCR, and no content of an image, audio or video.
-"""
+"""The kg/1 items of one file of an uploaded archive (``evo_agents.kg.archive``), as the hub's extraction of an
+upload gives them to the source of the upload."""
 
 from __future__ import annotations
 
@@ -35,11 +16,11 @@ from evo_agents.kg.connectors._files import KIND_BY_SUFFIX, LANGUAGE_BY_SUFFIX
 from evo_agents.kg.text import split_markdown, split_passages
 
 MiB = 1024 * 1024
-MAX_FILE_BYTES = 64 * MiB  # a larger file is an asset
-READ_SECONDS = 120.0  # what reading one file may take
-PASSAGE_CHARS = 20_000  # a section longer than this is cut into passages
-MAX_RECORDS = 10_000  # records of one JSON file
-MAX_TABLE_CHARS = 1_000_000  # of a table's text; its rows are all counted
+MAX_FILE_BYTES = 64 * MiB
+READ_SECONDS = 120.0
+PASSAGE_CHARS = 20_000
+MAX_RECORDS = 10_000
+MAX_TABLE_CHARS = 1_000_000
 MARKITDOWN = {".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx", ".html": "html", ".htm": "html"}
 TABLES = {".csv": ",", ".tsv": "\t"}
 RECORDS = {".json", ".jsonl", ".ndjson"}
@@ -48,13 +29,11 @@ MARKDOWN_KINDS = {"markdown", *MARKITDOWN.values()}
 
 
 class Unreadable(Exception):
-    """A file that is an asset; its message is the reason."""
+    pass
 
 
 @dataclass(frozen=True)
 class Read:
-    """The items of one file, and why it is an asset when it is one (None when it was read)."""
-
     items: list[dict]
     asset: str | None = None
 
@@ -74,14 +53,12 @@ def _base(source: str, path: str, size: int, rev_time: str, kind: str) -> dict:
 
 
 def asset(source: str, path: str, size: int, rev_time: str, reason: str) -> dict:
-    """The item of a file known by its path, size and media type only."""
     item = _base(source, path, size, rev_time, "asset")
     item["props"] = {**item["props"], "media_type": media_type(path), "reason": reason}
     return item
 
 
 def fragments(text: str) -> list[dict]:
-    """``text``'s sections at its headings, each longer than PASSAGE_CHARS cut into passages."""
     found = []
     for section in split_markdown(text):
         if len(section["text"]) <= PASSAGE_CHARS:
@@ -110,7 +87,7 @@ def _converter(suffix: str):
     try:
         from markitdown import StreamInfo
         from markitdown.converters import DocxConverter, HtmlConverter, PdfConverter, PptxConverter, XlsxConverter
-    except ImportError:  # the ingest extra is not installed
+    except ImportError:
         raise Unreadable("unreadable") from None
     kind = MARKITDOWN[suffix]
     converter = {
@@ -194,7 +171,6 @@ def _sheets(source: str, path: str, data: bytes, base: dict) -> list[dict]:
 
 
 def _objects(suffix: str, text: str) -> list | None:
-    """The objects of a JSON array or a JSON Lines file; None when it holds anything else."""
     try:
         if suffix == ".json":
             found = json.loads(text)
@@ -241,7 +217,6 @@ def _text(base: dict, suffix: str, text: str) -> list[dict]:
 
 
 def _items(source: str, path: str, data: bytes, rev_time: str) -> list[dict]:
-    """The items of a file whose bytes are ``data``; Unreadable when it is an asset."""
     suffix = PurePosixPath(path).suffix.lower()
     base = _base(source, path, len(data), rev_time, "text")
     if suffix in MARKITDOWN:
@@ -258,8 +233,6 @@ def _items(source: str, path: str, data: bytes, rev_time: str) -> list[dict]:
 
 
 def _within(seconds: float, work: Callable[[], list[dict]]) -> list[dict]:
-    """``work()``, run on a thread of its own; Unreadable("timeout") when it takes longer than ``seconds``. A converter
-    cannot be stopped from outside: the thread is left to end on its own, and what it gives is dropped."""
     outcome: dict = {}
 
     def run() -> None:
@@ -281,8 +254,6 @@ def _within(seconds: float, work: Callable[[], list[dict]]) -> list[dict]:
 def read(
     source: str, path: str, size: int, rev_time: str, load: Callable[[int], bytes | None], *, seconds=READ_SECONDS
 ) -> Read:
-    """The items of the file at ``path`` of ``size`` bytes, last changed at ``rev_time``, as source ``source`` gives
-    them; ``load(limit)`` gives its bytes, or None past ``limit``. An asset when it cannot be read (see the module)."""
     data = load(MAX_FILE_BYTES) if size <= MAX_FILE_BYTES else None
     if data is None:
         return Read([asset(source, path, size, rev_time, "too_large")], "too_large")

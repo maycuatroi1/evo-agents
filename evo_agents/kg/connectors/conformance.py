@@ -1,9 +1,6 @@
 """``evo-agents kg connector test``: what every connector must satisfy before a harness relies on it.
 
-Checks: protocol (schema, order, hashes), determinism (two runs, same IDs and hashes), replay and
-permutation (the log merged in any order or twice gives one state), truncated listing (a run cut short
-derives no deletion), golden output (diffable summary), labels (a connector never lowers a label).
-"""
+Protocol, determinism, replay and permutation, truncated listing, golden output and labels (docs/kg-setup.md)."""
 
 from __future__ import annotations
 
@@ -48,7 +45,6 @@ def _collect(source: dict, harness: Harness | None, env: dict, kill_after: int |
 
 
 def summary(messages: list[dict]) -> list[dict]:
-    """The golden form of a run: stable, small, and readable in a diff."""
     out = []
     for m in messages:
         kind = m.get("type")
@@ -72,10 +68,8 @@ def summary(messages: list[dict]) -> list[dict]:
 
 
 def _truncated_listing(source: dict, harness: Harness | None, env, items: int, tmp: Path) -> Check:
-    """A full sync, then one cut short after about half its items: the cut one fails and derives no deletion."""
     project = Project(
         "conformance",
-        # Without a harness, exec connectors run where the test was started, as in the first run.
         harness or Harness(Path.cwd(), {"name": "conformance"}),
         {"project": "conformance", "sources": [source]},
         tmp / "knowledge.yaml",
@@ -85,7 +79,7 @@ def _truncated_listing(source: dict, harness: Harness | None, env, items: int, t
 
     with contextlib.closing(project.corpus()) as synced:
         full = sync_source(project, source["id"], env=env, corpus=synced)
-        synced.forget_cursor(source["id"])  # without its cursor the cut run reads everything again, as the full one did
+        synced.forget_cursor(source["id"])
         cut = sync_source(project, source["id"], kill_after=1 + items // 2, env=env, corpus=synced)
         alive = len(synced.items(source["id"]))
     ok = full.ok and not cut.ok and cut.removals == 0 and alive == full.items

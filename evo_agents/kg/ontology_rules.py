@@ -1,23 +1,4 @@
-"""The rules a project's ontology.yaml states about its graph, and a check of a snapshot (``evo_agents.kg.snapshot.core``)
-against them. A relation entry may give ``domain`` and ``range`` (the kinds of its source and its target),
-``cardinality`` (one_to_one, many_to_one, one_to_many, many_to_many) and ``acyclic: true``; a node kind entry may
-give ``keys`` (properties, or lists of them, whose values no two nodes of the kind share) and ``required_props``. A
-plain list of names states no rule, and a hub kind or relation may be named only to add rules to it
-(``evo_agents.schema.ontology.validate_ontology``).
-
-``check`` finds, over every live edge and node of a snapshot:
-
-- ``wrong_endpoint``: an edge whose source kind is not in its relation's domain or whose target kind not in its range;
-- ``cardinality``: a source with several targets of a many_to_one (or one_to_one) relation, or a target with several
-  sources of a one_to_many (or one_to_one) one;
-- ``cycle``: the nodes of a cycle of an acyclic relation, one violation per strongly connected component;
-- ``duplicate_key``: nodes of one kind with the same values of one of its keys;
-- ``missing_prop``: a node without a property its kind requires.
-
-A violation says its rule, a stable key, the nodes and edges it is about and what it found; ``review_items`` turns
-the violations into items of the review queue (``evo_agents.kg.review``), fingerprinted by rule and key so a
-dismissal holds across builds, and a check of a draft graph reads the same list. The five rules are among
-``evo_agents.kg.review.RULES``, and a build puts their items in its review queue (``evo_agents.kg.build.add_review``)."""
+"""The rules a project's ontology.yaml states about its graph, and a check of a snapshot against them."""
 
 from __future__ import annotations
 
@@ -29,8 +10,8 @@ from evo_agents.kg.review import ACTIONS as REVIEW_ACTIONS
 from evo_agents.kg.review import EVIDENCE, ONTOLOGY_RULES, fingerprint
 from evo_agents.schema.ontology import entry_name
 
-ONE_SOURCE = ("one_to_one", "one_to_many")  # a target has at most one source
-ONE_TARGET = ("one_to_one", "many_to_one")  # a source has at most one target
+ONE_SOURCE = ("one_to_one", "one_to_many")
+ONE_TARGET = ("one_to_one", "many_to_one")
 SAMPLES = 5
 ACTIONS = {rule: REVIEW_ACTIONS[rule] for rule in ONTOLOGY_RULES}
 
@@ -63,7 +44,7 @@ class Rules:
 @dataclass(frozen=True)
 class Violation:
     rule: str
-    key: str  # what it is about, stable across builds
+    key: str
     nodes: tuple[str, ...]
     edges: tuple[str, ...] = ()
     detail: dict = field(default_factory=dict)
@@ -91,14 +72,12 @@ def _kind_rule(entry: dict, name: str) -> KindRule | None:
 
 
 def _entries(ontology: dict | None, key: str) -> list[tuple[str, dict]]:
-    """The mapping entries of ``key`` with their names: the only ones that can state a rule."""
     entries = (ontology or {}).get(key) or []
     named = [(entry_name(e), e) for e in (entries if isinstance(entries, list) else []) if isinstance(e, dict)]
     return [(name, e) for name, e in named if name]
 
 
 def rules_of(ontology: dict | None) -> Rules:
-    """The rules of an ontology the schema validated (``validate_ontology``); none for a list of names."""
     relations: dict[str, RelationRule] = {}
     kinds: dict[str, KindRule] = {}
     for name, entry in _entries(ontology, "relations"):
@@ -108,9 +87,6 @@ def rules_of(ontology: dict | None) -> Rules:
         if (kind := _kind_rule(entry, name)) is not None:
             kinds[name] = kind
     return Rules(relations, kinds)
-
-
-# -- the check -------------------------------------------------------------------------------------------------------
 
 
 def _endpoints(snap, rule: RelationRule, edges: list[int]) -> list[Violation]:
@@ -148,7 +124,6 @@ def _cardinality(snap, rule: RelationRule, edges: list[int]) -> list[Violation]:
 
 
 def _components(nodes: list[int], succ: dict[int, list[int]]) -> list[list[int]]:
-    """The strongly connected components of a graph (iterative Tarjan), each with more than one node or a loop."""
     index: dict[int, int] = {}
     low: dict[int, int] = {}
     stack: list[int] = []
@@ -231,8 +206,6 @@ def _kind_violations(rule: KindRule, nodes: list[dict]) -> list[Violation]:
 
 
 def check(snap, rules: Rules, statuses: set[str] | None = None) -> list[Violation]:
-    """Every violation of ``rules`` by the live nodes and edges of ``snap``, edges of ``statuses`` only when given
-    (all of them, proposed ones too, by default), by rule then key."""
     by_rel: dict[str, list[int]] = defaultdict(list)
     for (rel, status), part in snap.partitions.items():
         if rel in rules.relations and (statuses is None or status in statuses):
@@ -253,8 +226,6 @@ def check(snap, rules: Rules, statuses: set[str] | None = None) -> list[Violatio
 
 
 def review_items(violations: list[Violation], cluster_of=None) -> list[dict]:
-    """The violations as items of the review queue (``evo_agents.kg.review``): fingerprint, rule, the level-1 cluster
-    of its first node, evidence, clusters, action and detail. ``cluster_of`` gives a node's level-1 cluster, if any."""
     items = []
     for v in violations:
         kept = list(v.nodes[:EVIDENCE])

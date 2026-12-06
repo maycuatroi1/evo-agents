@@ -1,32 +1,5 @@
-"""Clusters of a build: the graph's communities in two levels, named by their words (the optional extra ``clusters``).
-
-A build with ``graspologic-native`` installed (``pip install 'evo-ak[clusters]'``) groups its nodes into clusters and
-keeps them with the graph (``graph_model.cluster_tables``: ``clusters``, ``cluster_members``, ``cluster_links``).
-Without it the build is the same graph with no clusters, and its coverage says why (``coverage["clusters"]``).
-
-The projection clusters work on:
-
-- a Symbol counts as the File that defines it, a Section as its Document;
-- Source, Repo, Directory and Commit nodes, and the structural relations (STRUCTURAL), are left out;
-- so are the noise of a corpus: image files, and plan steps whose name recurs across plans ("Merge and release");
-- only nodes every reader of the project may read take part (``shared``): no audience, and a level and location
-  within the clearance of the project's hub sink (or, without one, the lowest clearance its sinks have). A node of a
-  narrower audience is neither a member nor a word of a label, so a cluster's name never shows what a reader may
-  not read;
-- the weight of a pair is how many edges join it; each weight is divided by the square root of the product of the two
-  degrees, and the most connected nodes (HUB_SHARE of them) are left out of the clustering and joined afterwards to
-  the cluster their edges reach most, so a few documents every plan names do not glue unrelated clusters together.
-
-Two levels come from ``hierarchical_leiden``: level 1, the clusters of the whole graph; level 2, the parts of a level-1
-cluster larger than MAX_CLUSTER_SIZE. A cluster's label is its first LABEL_WORDS words by c-TF-IDF over the names and
-paths of its members, against the other clusters of its level.
-
-Stable across builds: the seed is fixed, the clustering starts from the clusters of the previous build (``warm``), and
-a new cluster takes the id of the previous cluster of its level it matches with a Jaccard index of at least JACCARD
-(each id once, the best matches first). Any other cluster's id is a digest of its members. The same graph, the same
-previous clusters and the same parameters give the same clusters, so ``inputs`` (the algorithm's version, its
-parameters and the engine's version) is an input of the build (``evo_agents.kg.build.build_inputs``).
-"""
+"""Clusters of a build: the graph's communities in two levels, named by their words (the optional extra
+``clusters``)."""
 
 from __future__ import annotations
 
@@ -50,7 +23,7 @@ MAX_CLUSTER_SIZE = 150
 RANDOMNESS = 0.001
 ITERATIONS = 1
 USE_MODULARITY = True
-HUB_SHARE = 0.005  # the share of the most connected projected nodes left out of the clustering
+HUB_SHARE = 0.005
 LABEL_WORDS = 5
 JACCARD = 0.5
 PARAMS = {
@@ -83,18 +56,14 @@ def engine_version() -> str | None:
 
 
 def inputs() -> dict:
-    """What decides the clusters of a graph besides the graph and the previous clusters."""
     return {"version": ALGORITHM_VERSION, "params": PARAMS, "engine": engine_version() if available() else None}
 
 
 def missing() -> dict:
-    """The coverage of a build without the extra."""
     return {"computed": False, "reason": f"{ENGINE} is not installed: {INSTALL}"}
 
 
 def shared_ceiling(policy: Policy) -> tuple[int, int]:
-    """The level and location every reader of the project may read: the hub sink's clearance, else the lowest
-    clearance of the sinks the project declares, else the lowest level and location."""
     hub = policy.hub_sink()
     if hub is not None:
         return hub.level, hub.location
@@ -104,13 +73,11 @@ def shared_ceiling(policy: Policy) -> tuple[int, int]:
 
 
 def shared(node: dict, ceiling: tuple[int, int]) -> bool:
-    """Whether every reader up to ``ceiling`` reads ``node``: a reader of no audience does (``Visibility.reads``)."""
     label = node["label"]
     return Visibility.reads((label.level, label.location, label.integrity, label.audience), frozenset(), ceiling)
 
 
 def _owners(graph: Graph) -> tuple[dict[str, str], set[str]]:
-    """The File that defines each symbol, and the normal names of plan steps that recur across plans."""
     nodes = graph.nodes
     definer: dict[str, str] = {}
     step_plans: dict[str, set[str]] = defaultdict(set)
@@ -127,7 +94,6 @@ def _owners(graph: Graph) -> tuple[dict[str, str], set[str]]:
 
 
 def _projection(graph: Graph, ceiling: tuple[int, int]) -> dict[str, str | None]:
-    """Each node id to the projected node it counts as, None for one left out."""
     nodes = graph.nodes
     definer, repeated = _owners(graph)
 
@@ -157,7 +123,6 @@ def _projection(graph: Graph, ceiling: tuple[int, int]) -> dict[str, str | None]
 
 
 def project(graph: Graph, ceiling: tuple[int, int]) -> dict[tuple[str, str], int]:
-    """The projected graph: per pair of projected node ids (sorted), how many edges join them."""
     projected = _projection(graph, ceiling)
     weights: Counter = Counter()
     for e in graph.edges.values():
@@ -170,7 +135,6 @@ def project(graph: Graph, ceiling: tuple[int, int]) -> dict[tuple[str, str], int
 
 
 def compute(graph: Graph, policy: Policy, warm: Clusters | None = None) -> Clusters:
-    """The clusters of ``graph``, started from ``warm``, the previous build's. Needs the extra (``available``)."""
     import graspologic_native as gn
 
     weights = project(graph, shared_ceiling(policy))
@@ -244,7 +208,6 @@ def compute(graph: Graph, policy: Policy, warm: Clusters | None = None) -> Clust
 
 
 def coverage(found: Clusters) -> dict:
-    """What a build's coverage says of its clusters."""
     levels = Counter(c["level"] for c in found.clusters.values())
     return {
         "computed": True,
@@ -261,7 +224,6 @@ def _normal(name: str | None) -> str:
 
 
 def _hubs(degree: Counter) -> set[str]:
-    """The HUB_SHARE most connected nodes, those above the degree of the next one; none in a small graph."""
     count = int(len(degree) * HUB_SHARE)
     if count == 0:
         return set()
@@ -270,8 +232,6 @@ def _hubs(degree: Counter) -> set[str]:
 
 
 def _starting(in_edges: list[str], warm: Clusters | None) -> dict[str, int] | None:
-    """The previous level-1 clusters as the community numbers ``hierarchical_leiden`` starts from: a node the previous
-    build did not cluster starts alone."""
     if warm is None or not warm.members:
         return None
     previous = sorted({warm.members[nid][0] for nid in in_edges if nid in warm.members})
@@ -287,8 +247,6 @@ def _starting(in_edges: list[str], warm: Clusters | None) -> dict[str, int] | No
 
 
 def _join_hubs(hubs: set[str], weights: dict, top: dict[str, int], sub: dict[str, int]) -> None:
-    """Put each node left out as a hub into the cluster its edges reach most (the smallest number on a tie), and into
-    the part of that cluster they reach most."""
     reach: dict[str, Counter] = defaultdict(Counter)
     for (a, b), c in weights.items():
         reach[a][b] += c
@@ -322,8 +280,6 @@ def _previous(warm: Clusters | None, level: int) -> dict[str, set[str]]:
 
 
 def _name(groups: list[set[str]], previous: dict[str, set[str]], level: int) -> dict[frozenset, str]:
-    """An id for each group: the id of the previous cluster it matches at Jaccard JACCARD or more, the best matches
-    first and each id once; a digest of its level and members otherwise."""
     holders: dict[str, set[str]] = defaultdict(set)
     for cid, ids in previous.items():
         for nid in ids:
@@ -347,7 +303,7 @@ def _name(groups: list[set[str]], previous: dict[str, set[str]], level: int) -> 
         if key not in out:
             seed = "\x1f".join([str(level), *sorted(group)])
             cid = "c:" + sha256(seed)[7:19]
-            while cid in used:  # a previous id the digest happens to repeat
+            while cid in used:
                 seed += "\x1f"
                 cid = "c:" + sha256(seed)[7:19]
             out[key] = cid
@@ -369,8 +325,6 @@ def _labels(by_cluster: dict[str, list[str]], graph: Graph) -> dict[str, str]:
 
 
 def labels(named: dict[str, list[tuple[str | None, str | None]]]) -> dict[str, str]:
-    """The LABEL_WORDS words of each cluster with the highest c-TF-IDF against the others, joined by ", ": ``named``
-    gives each cluster's members of one level as (name, path)."""
     docs = {cid: Counter(t for name, path in members for t in _words(name, path)) for cid, members in named.items()}
     if not docs:
         return {}

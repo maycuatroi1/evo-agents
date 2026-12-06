@@ -1,30 +1,5 @@
 """Core plugins: Python packages installed beside evo-agents that declare themselves in the entry point group
-``evo_agents.plugins``.
-
-An entry point of the group names a manifest, the same object ``evo-plugin.json`` holds (``evo_agents.plugins.
-manifest``) as a dict, or a function that returns one, with ``tier: core``. Its contributions name their code with
-``python`` (``module:attribute``), which the process that uses the extension point imports when it needs it:
-
-- ``runtimes``: a runtime adapter of the worker, a subclass of ``evo_agents.worker.adapter.Adapter``;
-- ``kg_connectors``: a connector of the knowledge graph, a function of a ``ConnectorContext`` or a ``Connector`` class;
-- ``channels``, ``routes``, ``mcp_tools``, ``jobs``, ``events``: the extension points of the hub, whose processes
-  read them through ``evo_agents.hub.plugin.calls`` (``docs/plugins.md``, section Extension points); ``tables``: the
-  tables of the hub's schema the plugin owns.
-
-The registries of runtime adapters (``evo_agents.worker.adapter``) and of kg connectors (``evo_agents.kg.connectors.
-registry``) read these contributions beside their own entry point groups
-(``evo_agents.worker.adapters``, ``evo_agents.kg.connectors``), which keep working as they did. An entry point that
-does not load, does not give a manifest, gives one that is not a core plugin's, or names ``engines`` and
-``plugin_api`` this release does not run (``evo_agents.plugins.compat``) is logged and left out; a broken
-distribution never stops the process that reads the group. Installing the package is what trusts it: what runs in
-a process is what its operator, or the member who owns the machine, installed there.
-
-A core plugin that contributes agent packs ships them in its package, each in ``packs/<name>/`` beside the module its
-entry point names: ``image_bundle`` packs them with the manifest into a bundle, which the hub hands the workers of the
-runs whose profiles attach them, as it hands those of a published plugin.
-
-Standard library only.
-"""
+``evo_agents.plugins``; one that does not load is logged and left out."""
 
 from __future__ import annotations
 
@@ -80,7 +55,7 @@ def core_plugins() -> list[CorePlugin]:
     for point in points:
         try:
             manifest = _manifest(point)
-        except Exception as exc:  # the plugin's own module may raise anything while it loads
+        except Exception as exc:
             log.warning(
                 "core plugin not loaded",
                 extra={"entry_point": point.name, "value": point.value, "error": f"{type(exc).__name__}: {exc}"},
@@ -99,7 +74,7 @@ def builtin_plugins(refs: Mapping[str, str]) -> list[CorePlugin]:
         point = EntryPoint(name, value, ENTRY_POINT_GROUP)
         try:
             manifest = _manifest(point)
-        except Exception as exc:  # its module may raise anything while it loads, as a core plugin's may
+        except Exception as exc:
             log.warning(
                 "hub feature not loaded",
                 extra={"entry_point": name, "value": value, "error": f"{type(exc).__name__}: {exc}"},

@@ -1,21 +1,4 @@
-"""A run's events on disk until the hub acknowledges them.
-
-Each event gets the run's next ``seq`` (1 for the first) and is appended to ``spool/<run>.jsonl`` as one JSON line
-``{seq, at, kind, body}`` before anything is sent, so a hub that does not answer loses nothing and a daemon that
-restarts sends what was left. The hub answers a batch with ``ack_seq``, its highest seq stored with none missing below;
-``spool/<run>.ack`` keeps it, the events up to it are dropped from memory, and the file is rewritten without them
-once they take more than half of it, or emptied once everything is acknowledged. A batch is sent again from
-``ack_seq + 1`` until the hub has it all.
-
-All spools of the daemon share ``SpoolBudget``, 256 MiB of events not yet acknowledged. An event that would pass it
-is dropped and counted, never given a seq, so the seq stays without a gap; once there is room again the run gets a
-``system`` event saying how many were dropped. A body over 64 KiB of JSON is cut here as the hub would cut it
-(``runs.fit_event_body``), so a batch always fits the hub's 1 MiB. Standard library only.
-
-A run the worker ended on its own deadline while the hub did not answer (``runner.deadline``) keeps the report that
-ends it in ``spool/<run>.end`` next to its events; it is sent after them once the hub answers, by this daemon or the
-next, and the spool is removed only then.
-"""
+"""A run's events on disk until the hub acknowledges them."""
 
 from __future__ import annotations
 
@@ -31,14 +14,12 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.infra.files import JsonFile, write_atomic
 
 MAX_SPOOL_BYTES = 256 * 1024 * 1024
-BATCH_BYTES = runs.MAX_BATCH_BYTES - 64 * 1024  # room for the envelope of the batch
+BATCH_BYTES = runs.MAX_BATCH_BYTES - 64 * 1024
 FILE_MODE = 0o600
-COMPACT_BYTES = 1024 * 1024  # an acknowledged head smaller than this is not worth rewriting the file for
+COMPACT_BYTES = 1024 * 1024
 
 
 class SpoolBudget:
-    """Bytes of events not yet acknowledged, over every spool of the daemon."""
-
     def __init__(self, limit: int = MAX_SPOOL_BYTES):
         self.limit = limit
         self.used = 0
@@ -65,15 +46,12 @@ def _iso(at: datetime) -> str:
 
 
 def encode_event(seq: int, kind: str, body: dict, at: datetime) -> bytes:
-    """One spool line: the event as the hub takes it, its body cut to 64 KiB of JSON when longer."""
     fitted, _ = runs.fit_event_body(body)
     event = {"seq": seq, "at": _iso(at), "kind": kind, "body": fitted}
     return json.dumps(event, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
 
 
 def _write_all(fd: int, line: bytes, offset: int) -> None:
-    """Append ``line`` to ``fd`` whole, however many bytes each ``os.write`` takes. A write that takes none (a full
-    disk) or fails cuts the file back to ``offset`` and raises OSError, so no half line stays before the next one."""
     view = memoryview(line)
     try:
         while view:
@@ -88,8 +66,6 @@ def _write_all(fd: int, line: bytes, offset: int) -> None:
 
 
 class Spool:
-    """The events of one run not yet acknowledged by the hub."""
-
     def __init__(self, directory: Path, run_id: int, budget: SpoolBudget):
         self.run_id = int(run_id)
         self.path = Path(directory) / f"{self.run_id}.jsonl"
@@ -99,12 +75,10 @@ class Spool:
         self.entries: list[_Entry] = []
         self.ack_seq = 0
         self.last_seq = 0
-        self.dropped = 0  # events dropped since the last note of it, for want of room
+        self.dropped = 0
         self.dropped_total = 0
-        self._head = 0  # bytes of the file before the first entry not acknowledged
+        self._head = 0
         self._load()
-
-    # Reading what a previous daemon left
 
     def _load(self) -> None:
         with contextlib.suppress(OSError, ValueError):
@@ -139,22 +113,18 @@ class Spool:
         self._truncate_after_entries()
 
     def _truncate_after_entries(self) -> None:
-        """Drop whatever follows the last good line, so the next append continues the file cleanly."""
         end = self.entries[-1].offset + self.entries[-1].size if self.entries else self._head
         with contextlib.suppress(OSError):
             if self.path.stat().st_size > end:
                 os.truncate(self.path, end)
-
-    # Writing
 
     @property
     def pending(self) -> int:
         return len(self.entries)
 
     def append(self, kind: str, body: dict, at: datetime | None = None) -> int | None:
-        """Write the event and give it the next seq; None when the budget has no room for it."""
         at = at or datetime.now(UTC)
-        if self.dropped:  # say how many were lost as soon as there is room again
+        if self.dropped:
             note = {"text": f"{self.dropped} event(s) of this run were dropped: the worker's spool was full"}
             line = encode_event(self.last_seq + 1, "system", {**note, "dropped": self.dropped}, at)
             if not self._write(line):
@@ -190,10 +160,7 @@ class Spool:
         self.last_seq = seq
         return True
 
-    # Sending
-
     def batch(self, max_events: int = runs.MAX_BATCH_EVENTS, max_bytes: int = BATCH_BYTES) -> list[dict]:
-        """The next events to send, oldest first, within the hub's limits of a batch."""
         chosen: list[_Entry] = []
         total = 0
         for entry in self.entries:
@@ -211,7 +178,6 @@ class Spool:
         return events
 
     def acknowledge(self, ack_seq: int) -> int:
-        """Drop the events up to ``ack_seq``; how many were dropped."""
         if ack_seq <= self.ack_seq:
             return 0
         done = [entry for entry in self.entries if entry.seq <= ack_seq]
@@ -247,7 +213,6 @@ class Spool:
         self._head = 0
 
     def drop_all(self) -> None:
-        """Give up on the events not acknowledged: the hub will not take them."""
         for entry in self.entries:
             self.budget.give(entry.size)
         self.entries = []
@@ -255,31 +220,24 @@ class Spool:
         self._save_ack()
         self._compact()
 
-    # The report that ends the run, kept until the hub takes it
-
     def save_end(self, body: dict) -> None:
-        """Keep ``body``, the report that ends the run, until the hub takes it."""
         data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
         write_atomic(self.end_path, data, FILE_MODE)
 
     def load_end(self) -> dict | None:
-        """The report that ends the run, kept by ``save_end``; None when there is none, or it cannot be read."""
         body = JsonFile(self.end_path).read_object()
         return body if isinstance(body.get("state"), str) else None
 
     def clear_end(self) -> None:
-        """The hub took the report that ends the run, or will never take it."""
         self.end_path.unlink(missing_ok=True)
 
     def remove(self) -> None:
-        """Delete the spool's files; the run is over and the hub has all it will take."""
         self.drop_all()
         for path in (self.path, self.ack_path, self.end_path):
             path.unlink(missing_ok=True)
 
 
 def leftover_runs(directory: Path) -> list[int]:
-    """Runs whose spool a previous daemon left in ``directory``."""
     found = set()
     with contextlib.suppress(OSError):
         for path in Path(directory).iterdir():

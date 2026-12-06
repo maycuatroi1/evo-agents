@@ -1,34 +1,4 @@
-"""The classes of action (plan autonomy-levels, ``evo_agents.hub.autonomy.levels``) of a Bash command an agent runs: the
-table of patterns the worker's PreToolUse hook reads (``guards.autonomy``; ``docs/autonomy.md``, The hook of
-autonomy on the worker).
-
-Each pattern names a class and what it matched:
-
-- K9, delete or overwrite data for good: a forced push (``--force``, ``-f``, ``--force-with-lease``, a ``+`` refspec),
-  the deletion of a remote branch (``--delete``, ``-d``, a ``:branch`` refspec), DROP, TRUNCATE or a DELETE without a
-  WHERE given to an SQL client, ``rm -rf`` of a path outside the run's worktree and the system's temporary directory,
-  ``terraform destroy`` (``apply -destroy`` too), ``kubectl delete``, and the recursive deletion of a bucket
-  (``aws s3 rm --recursive``, ``aws s3 rb --force``, ``gsutil rm -r``, ``gcloud storage rm --recursive``, ``mc rm
-  --recursive``, ``rclone purge``).
-- K5, merge into a default branch: ``gh pr merge``, ``glab mr merge``, ``gh api`` of ``repos/OWNER/NAME/pulls/N/merge``, and a push to a default branch (DEFAULT_BRANCHES,
-  and those the caller names).
-- K6, deploy, publish, tag a release: a push of a tag ``v*`` (or of every tag), ``gh release create``, ``glab release
-  create``.
-- K8, credentials: ``evo-agents hub secret`` and ``hub account`` other than a read (READS).
-- K10, send out on a person's behalf: ``gh issue|pr create`` and ``glab issue|mr create`` with ``--repo``/``-R``
-  naming a repo that is not one of the run's.
-- K12, access: ``evo-agents hub admin|policy|agent|org|autonomy`` other than a read.
-
-A command is split into its simple commands at ``&&``, ``||``, ``;``, ``|`` and new lines; ``sudo``, ``env``,
-variable assignments and the like before a program are skipped, and the script of ``bash -c``, ``sh -c`` or ``zsh
--c`` is read in turn. The SQL patterns read the whole command, heredocs included, once it names an SQL client.
-
-This is a second layer, never the boundary: a command that reaches the same act another way (a script written to a
-file first, base64 piped to a shell, ``eval`` of a variable, a subshell the split does not see, an API called with
-curl) is not caught. The boundary is what the hub leases the run (K7) and the environments it may reach.
-
-Standard library only.
-"""
+"""The classes of action a Bash command falls in, read by the hook of autonomy (see docs/autonomy.md)."""
 
 from __future__ import annotations
 
@@ -42,8 +12,8 @@ from pathlib import PurePosixPath
 
 DEFAULT_BRANCHES = ("main", "master")
 READS = frozenset({"list", "ls", "show", "get", "status", "usage", "whoami", "help"})
-CREDENTIAL_GROUPS = frozenset({"secret", "account"})  # evo-agents hub <group> ...: K8
-ACCESS_GROUPS = frozenset({"admin", "policy", "agent", "org", "autonomy"})  # K12
+CREDENTIAL_GROUPS = frozenset({"secret", "account"})
+ACCESS_GROUPS = frozenset({"admin", "policy", "agent", "org", "autonomy"})
 EVO_PROGRAMS = frozenset({"evo-agents", "evo-ak"})
 SKIPPED = frozenset({"sudo", "env", "command", "nohup", "time", "exec", "builtin", "nice", "doas", "xargs"})
 SHELLS = frozenset({"bash", "sh", "zsh", "dash"})
@@ -55,15 +25,12 @@ SQL_DROP = re.compile(r"\bdrop\s+(table|database|schema|index|view|materialized\
 SQL_TRUNCATE = re.compile(r"\btruncate\b(\s+table)?\s+[\w.\"]+", re.I)
 SQL_DELETE = re.compile(r"\bdelete\s+from\s+[^;]*", re.I)
 SEPARATORS = frozenset({"&&", "||", ";", "|", "&", "\n", ";;", "|&", "(", ")"})
-# The start of a heredoc (not of a here-string, <<<): its `-`, then the delimiter, quoted or escaped or not
 HEREDOC = re.compile(r"(?<!<)<<(-?)(?!<)\s*(\\?)(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\3")
 MAX_WHAT = 200
 
 
 @dataclass(frozen=True)
 class Hit:
-    """One class a command acts in, and the words that matched (cut to MAX_WHAT characters)."""
-
     klass: str
     what: str
 
@@ -74,18 +41,16 @@ def _what(words: Iterable[str]) -> str:
 
 
 def _tokens(command: str) -> list[str]:
-    """The words and control operators of ``command``; its words split on blanks when it does not parse."""
     lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     lexer.commenters = ""
     try:
         return list(lexer)
-    except ValueError:  # an unbalanced quote
+    except ValueError:
         return command.split()
 
 
 def simple_commands(command: str) -> list[list[str]]:
-    """The simple commands of ``command``, each its words from the program on (see the module)."""
     found: list[list[str]] = []
     current: list[str] = []
     for token in _tokens(command):
@@ -101,8 +66,6 @@ def simple_commands(command: str) -> list[list[str]]:
 
 
 def steps(command: str) -> list[list[str] | str]:
-    """The simple commands of ``command`` as ``simple_commands`` gives them, with ``"("`` and ``")"`` where a
-    subshell opens and closes, so that a reader can tell where a ``cd`` inside one stops counting."""
     found: list[list[str] | str] = []
     current: list[str] = []
     for token in _tokens(command):
@@ -119,8 +82,6 @@ def steps(command: str) -> list[list[str] | str]:
 
 
 def without_heredocs(command: str) -> str:
-    """``command`` less the bodies of its heredocs, which are text (the body of a pull request, a file written with
-    ``cat``) rather than commands; the body of one a shell reads (``bash <<EOF``, ``cat <<EOF | sh``) is kept."""
     lines = command.split("\n")
     kept: list[str] = []
     index = 0
@@ -142,7 +103,6 @@ def without_heredocs(command: str) -> str:
 
 
 def _program(words: list[str]) -> list[str]:
-    """``words`` from the program on: assignments, ``sudo``, ``env`` and their options left out."""
     index = 0
     while index < len(words):
         word = words[index]
@@ -167,9 +127,6 @@ def classify(
     default_branches: Collection[str] = (),
     depth: int = 0,
 ) -> list[Hit]:
-    """The classes the Bash ``command`` acts in, each once, in the order the command reaches them. ``worktree`` is the
-    run's directory (``rm -rf`` inside it is the run's own); ``own_repos`` the run's repos as ``owner/name``, lower
-    case; ``default_branches`` the default branches the run's repos have besides DEFAULT_BRANCHES."""
     hits: list[Hit] = []
     branches = {*DEFAULT_BRANCHES, *default_branches}
     for words in simple_commands(command):
@@ -188,7 +145,6 @@ def classify(
 
 
 def shell_script(words: list[str]) -> str | None:
-    """The script of a shell called with ``-c`` (``bash -c SCRIPT``), None when it has none."""
     for index, word in enumerate(words[1:], 1):
         if word.startswith("-") and "c" in word.lstrip("-") and not word.startswith("--"):
             return words[index + 1] if index + 1 < len(words) else None
@@ -217,16 +173,15 @@ def _of(name: str, words: list[str], worktree, own_repos: Collection[str], branc
 
 
 def _git_push(words: list[str], branches: set[str]) -> list[Hit]:
-    """A push: forced or deleting (K9), to a default branch (K5), of a tag v* (K6)."""
     args = [word for word in words[1:]]
-    while args and args[0] in ("-C", "-c"):  # git -C dir / -c key=value before the subcommand
+    while args and args[0] in ("-C", "-c"):
         args = args[2:]
     if not args or args[0] != "push":
         return []
     rest = args[1:]
     flags = [word for word in rest if word.startswith("-")]
     plain = [word for word in rest if not word.startswith("-")]
-    refspecs = plain[1:]  # after the remote
+    refspecs = plain[1:]
     hits: list[Hit] = []
     forced = any(
         flag in ("--force", "-f", "--mirror", "--prune")
@@ -252,7 +207,6 @@ def _inside(path: str, roots: list[str]) -> bool:
 
 
 def _rm(words: list[str], worktree) -> list[Hit]:
-    """``rm`` recursive and forced of a path outside the worktree and the temporary directory (K9)."""
     flags = "".join(word.lstrip("-") for word in words[1:] if word.startswith("-") and not word.startswith("--"))
     long = {word for word in words[1:] if word.startswith("--")}
     recursive = "r" in flags or "R" in flags or "--recursive" in long
@@ -272,7 +226,6 @@ def _rm(words: list[str], worktree) -> list[Hit]:
 
 
 def option_of(words: list[str], *names: str) -> str | None:
-    """The value of the first of ``names`` among ``words`` (``--name VALUE`` or ``--name=VALUE``), None without one."""
     for index, word in enumerate(words):
         for name in names:
             if word == name and index + 1 < len(words):
@@ -282,11 +235,10 @@ def option_of(words: list[str], *names: str) -> str | None:
     return None
 
 
-API_MERGE = re.compile(r"(?:^|/)repos/([^/\s]+)/([^/\s]+)/pulls/(\d+)/merge/?$")  # gh api: merge a pull request
+API_MERGE = re.compile(r"(?:^|/)repos/([^/\s]+)/([^/\s]+)/pulls/(\d+)/merge/?$")
 
 
 def repo_slug(text: str) -> str:
-    """``owner/name`` of a ``--repo`` value: a slug, ``host/owner/name`` or a URL."""
     text = text.strip().lower().removesuffix(".git").rstrip("/")
     parts = [part for part in re.split(r"[/:]", text) if part]
     return "/".join(parts[-2:]) if len(parts) >= 2 else text
@@ -308,7 +260,6 @@ def _forge(words: list[str], own_repos: Collection[str]) -> list[Hit]:
 
 
 def _evo(args: list[str], words: list[str]) -> list[Hit]:
-    """``evo-agents hub <group> <verb>``: a write of credentials (K8) or of access (K12)."""
     args = [word for word in args if not word.startswith("-")]
     if len(args) < 2 or args[0] != "hub":
         return []
@@ -324,7 +275,6 @@ def _evo(args: list[str], words: list[str]) -> list[Hit]:
 
 
 def _buckets(name: str, words: list[str]) -> list[Hit]:
-    """The recursive deletion of a bucket or of what it holds (K9)."""
     rest = words[1:]
     recursive = any(word in ("-r", "-R", "--recursive") for word in rest)
     if name == "aws" and rest[:2] == ["s3", "rm"] and recursive:
@@ -345,7 +295,6 @@ def _buckets(name: str, words: list[str]) -> list[Hit]:
 
 
 def _sql(command: str) -> list[Hit]:
-    """DROP, TRUNCATE, or a DELETE without WHERE given to an SQL client (K9)."""
     if not SQL_CLIENTS.search(command):
         return []
     for pattern in (SQL_DROP, SQL_TRUNCATE):
@@ -358,8 +307,7 @@ def _sql(command: str) -> list[Hit]:
     return []
 
 
-# The environment dump (plan secrets-stay-out-of-transcripts, a3): the commands that print every variable of the shell,
-# which a run holding an env lease must not run, since the lease's value would reach the transcript.
+# A run holding an env lease must not print its environment: the lease's value would reach the transcript.
 PROC_ENVIRON = re.compile(r"/proc/[^\s/'\"]+(?:/task/[^\s/'\"]+)?/environ\b")
 WRAPPERS = SKIPPED - {"env"}
 LISTERS = frozenset({"set", "export", "declare", "typeset"})
@@ -370,8 +318,6 @@ CHECK_HINT = "check a variable without printing it: `printenv NAME | wc -c` give
 
 
 def _pipeline(command: str) -> list[tuple[list[str], list[str] | None]]:
-    """The simple commands of ``command``, each its raw words with the words of the command its output is piped
-    into (None when it is not piped)."""
     found: list[tuple[list[str], str]] = []
     current: list[str] = []
     skip = False
@@ -385,7 +331,7 @@ def _pipeline(command: str) -> list[tuple[list[str], list[str] | None]]:
         if skip:
             skip = False
         elif REDIRECT.match(token):
-            skip = REDIRECT.match(token).end() == len(token)  # `>` alone: the next word is its target
+            skip = REDIRECT.match(token).end() == len(token)
         else:
             current.append(token)
     if current:
@@ -397,8 +343,6 @@ def _pipeline(command: str) -> list[tuple[list[str], list[str] | None]]:
 
 
 def _bare(words: list[str]) -> list[str]:
-    """``words`` from the program on, ``env`` read as a wrapper too (``env -i FOO=1 printenv``): the program the
-    wrapper runs, or ``["env"]`` alone when it runs none (it prints the environment)."""
     while True:
         index = 0
         while index < len(words):
@@ -428,12 +372,10 @@ def _bare(words: list[str]) -> list[str]:
 
 
 def _counts(following: list[str] | None) -> bool:
-    """Whether the output goes into ``wc``, which prints a count."""
     return bool(following) and _base(following[0]) == "wc"
 
 
 def _names_only(following: list[str] | None) -> bool:
-    """Whether the output goes into a command that prints no value: ``wc``, or ``cut -d= -f1``."""
     if not following:
         return False
     if _counts(following):
@@ -447,10 +389,6 @@ def _names_only(following: list[str] | None) -> bool:
 
 
 def environment_dump(command: str, leased: Collection[str] = (), depth: int = 0) -> str | None:
-    """What of ``command`` prints the whole environment, or a variable named in ``leased``, to its output: ``env`` and
-    ``printenv`` without a name, ``set``, ``export`` and ``declare|typeset -p|-x`` without names, a read of
-    ``/proc/<pid>/environ``, also inside a pipeline or the script of ``bash -c``. A dump piped into ``wc`` or ``cut -d=
-    -f1`` and ``printenv NAME`` of a variable outside ``leased`` are let through. None when it has none."""
     found = PROC_ENVIRON.search(command)
     if found:
         return found.group(0)

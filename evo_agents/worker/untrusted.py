@@ -1,22 +1,4 @@
-"""Commands of code the worker does not trust: what a judge run runs of the change it judges, the plan's verify commands
-and the project's hidden checks (``evo_agents.worker.run.JudgeRun``).
-
-- ``scrubbed_env``: the environment such a command gets is the daemon's without the worker's own variables (EVO_*:
-  no EVO_WORKER_HOME, no EVO_RUN_ID), git's configuration of the run's leases (GIT_CONFIG_*), the ssh agent, any
-  variable whose name says it holds a credential (SECRET_NAME) or whose value is a URL with a password, and any value a
-  run of this daemon holds as a lease. Nothing in it leads to the worker's token or to a run's credentials.
-- ``start``: the command reaches ``/bin/sh -s`` on its standard input, never in an argument, so ``ps`` and
-  ``/proc/<pid>/cmdline`` show ``/bin/sh -s`` alone; it runs in a session and process group of its own, and its
-  environment carries a marker of its own (MARKER_VARIABLE).
-- ``kill_leftovers``: once the command ended, was stopped or ran out of time, every process it left is killed: its
-  process group and its session, and any process of this user whose environment holds its marker, which a process
-  that left the session keeps. On Linux /proc gives a process's session and environment; elsewhere ``ps -E`` shows
-  the environment of a process this user may read. [Inference] A process that both leaves the session and clears its
-  environment, or on macOS one of a binary the system protects, escapes the marker; the judge's verdict does not
-  depend on it (``evo_agents.hub.curator.judge.verdict_from_message``).
-
-Standard library only.
-"""
+"""Runs commands of code the worker does not trust in a scrubbed environment and kills what they leave."""
 
 from __future__ import annotations
 
@@ -33,7 +15,7 @@ from pathlib import Path
 from evo_agents.infra.process import ProcessGroup
 
 SHELL = "/bin/sh"
-MARKER_VARIABLE = "EVO_UNTRUSTED_MARK"  # a random value per command: each process of it inherits it
+MARKER_VARIABLE = "EVO_UNTRUSTED_MARK"
 SECRET_NAME = re.compile(
     r"TOKEN|SECRET|PASSW(?:OR)?D|PASSPHRASE|API_?KEY|PRIVATE_?KEY|CREDENTIAL|ACCESS_?KEY|COOKIE",
     re.IGNORECASE,
@@ -41,13 +23,11 @@ SECRET_NAME = re.compile(
 DROPPED_PREFIXES = ("EVO_", "GIT_CONFIG", "GIT_ASKPASS", "SSH_ASKPASS")
 DROPPED = frozenset({"SSH_AUTH_SOCK", "GPG_AGENT_INFO", "SUDO_ASKPASS", "KUBECONFIG", "DOCKER_AUTH_CONFIG"})
 URL_PASSWORD = re.compile(r"://[^/\s:@]+:[^/\s@]+@")
-SWEEP_ROUNDS = 5  # passes of kill_leftovers, as a process may fork while the one before is killed
+SWEEP_ROUNDS = 5  # a process may fork while the one before is killed
 PS_TIMEOUT = 10.0
 
 
 def scrubbed_env(base: Mapping[str, str], held: Iterable[str] = ()) -> dict[str, str]:
-    """``base`` without what leads to the worker's token or a run's credentials (see the module's docstring);
-    ``held`` are the lease values this daemon holds now."""
     values = [value for value in held if value]
     env: dict[str, str] = {}
     for key, value in base.items():
@@ -64,8 +44,6 @@ def new_marker() -> str:
 
 
 async def start(command: str, *, cwd: Path, env: Mapping[str, str], marker: str) -> asyncio.subprocess.Process:
-    """``command`` run by ``/bin/sh -s`` in ``cwd``, given on its standard input, which then closes; stdout and stderr
-    together on a pipe; a session of its own; ``marker`` in its environment."""
     proc = await asyncio.create_subprocess_exec(
         SHELL,
         "-s",
@@ -84,8 +62,6 @@ async def start(command: str, *, cwd: Path, env: Mapping[str, str], marker: str)
 
 
 async def exited(proc: asyncio.subprocess.Process, every: float = 0.05) -> int:
-    """The exit code of ``proc`` once it exited. Before Python 3.13 ``proc.wait()`` also waits for its pipes to close,
-    which a process it left in the background holds open until ``kill_leftovers`` kills it."""
     while proc.returncode is None:
         await asyncio.sleep(every)
     return proc.returncode
@@ -101,7 +77,7 @@ def _linux_leftovers(session: int, marker: bytes) -> set[int]:
         try:
             stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
             fields = stat[stat.rindex(")") + 2 :].split()  # after the command's name, which may hold spaces
-            if session in (int(fields[2]), int(fields[3])):  # its process group, or its session
+            if session in (int(fields[2]), int(fields[3])):
                 found.add(pid)
                 continue
             if marker in Path(f"/proc/{pid}/environ").read_bytes():
@@ -135,8 +111,6 @@ def _ps_leftovers(session: int, marker: str) -> set[int]:
 
 
 def leftovers(session: int, marker: str) -> set[int]:
-    """The processes of this user that ``session``'s command left: in its process group or session, or with its
-    marker in their environment."""
     if Path("/proc/self/environ").exists():
         return _linux_leftovers(session, f"{MARKER_VARIABLE}={marker}".encode())
     return _ps_leftovers(session, f"{MARKER_VARIABLE}={marker}")
@@ -157,5 +131,4 @@ def _kill_leftovers(session: int, marker: str) -> int:
 
 
 async def kill_leftovers(session: int, marker: str) -> int:
-    """Kill every process the command that led ``session`` left (see the module's docstring); how many."""
     return await asyncio.to_thread(_kill_leftovers, session, marker)

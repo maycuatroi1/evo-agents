@@ -1,33 +1,4 @@
-"""The worker's PreToolUse hook of waits: what the agent of a claude-code plan or chat run may not use to wait.
-
-A plan or chat run waits for a time or an event with ``evo-agents worker wait`` (``evo_agents.hub.server.runs.routes.run_waits``): its turn
-ends, the hub parks the run at once when the wait wakes later than ``runs.DECISION_WAIT_SECONDS``, the run holds no
-worker slot, and the session goes on, on the same worker, when the wait wakes. A wait inside the session parks
-nothing: the adapter keeps the session open while a command the agent started in the background runs, up to the run's
-time cap (``runtimes.claude_code``), and a foreground ``sleep`` holds the turn. Run #1537 of evo-agents (2026-11-04)
-held a slot of worker #23 for more than seven hours, four to five of them waiting for the CI of a tag, PyPI, builds of
-the knowledge graph on the hub and kg_init runs, with Monitor watches, loops that slept and a ``sleep 590``, and the
-worker could not self-update while it was held.
-
-``WaitGuard`` refuses, in a run of a kind the hub takes a wait of (``runner.traits.Kind.waits``: plan and chat):
-
-- the Monitor tool, a watch of a command's output, whatever it watches;
-- a Bash command, in the foreground or the background, that sleeps SLEEP_LIMIT seconds or more at once, holds a loop
-  (``while``, ``until``, ``for``) that sleeps LOOP_SLEEP seconds or more, or runs a command that blocks until something
-  elsewhere ends (WATCHERS: ``gh run watch``, ``gh pr checks --watch``, ``watch``, ``evo-agents hub run logs --follow``,
-  ``evo-agents hub run watch``).
-
-It refuses too, through ``evo_agents.worker.guards.test_runs``, a Bash command that runs a broad test selection (the whole
-suite, a directory, more than ``guards.test_runs.MAX_FILES`` files, or a ``timeout`` over ``guards.test_runs.MAX_SECONDS``), and
-through ``evo_agents.worker.guards.workspace_checks`` one that runs the checks of every package of a JavaScript workspace
-(``pnpm check`` of a root whose script runs ``turbo run typecheck``, ``turbo run`` or ``pnpm -r`` without a filter),
-read from the directory the hook says the session is in. Both read the command less the bodies of its heredocs.
-
-The refusal tells the agent to wait with ``evo-agents worker wait`` and end its turn. Work on the machine (tests, a
-build) still runs in the background as before. The thresholds are a reading of the commands such waits use, not a
-boundary: a poll kept in a script, or a sleep under another name, gets past the hook, so the plan run's prompt
-(``run_prompts.WAIT_RULE``), the chat run's (``chat_runs.WAIT_RULE``) and the execute-plan skill say the same.
-"""
+"""The PreToolUse hook of waits: what the agent of a plan or chat run may not use to wait."""
 
 from __future__ import annotations
 
@@ -41,10 +12,10 @@ from evo_agents.worker.guards import workspace_checks as broad_checks
 from evo_agents.worker.guards.command_classes import SHELLS, shell_script, simple_commands, without_heredocs
 from evo_agents.worker.runner import traits as run_kinds
 
-SLEEP_LIMIT = 120  # seconds one sleep may last before it is a wait
-LOOP_SLEEP = 5  # seconds a sleep inside a loop may last before the loop is a poll
+SLEEP_LIMIT_SECONDS = 120
+LOOP_SLEEP_SECONDS = 5
 LOOPS = frozenset({"while", "until", "for"})
-KEYWORDS = frozenset({"do", "then", "else", "elif", "{", "!", "time"})  # words before a command of a compound one
+KEYWORDS = frozenset({"do", "then", "else", "elif", "{", "!", "time"})
 WRAPPERS = frozenset({"timeout", "gtimeout", "nohup", "setsid", "stdbuf"})
 DURATION = re.compile(r"^(\d+(?:\.\d+)?)([smhd]?)$")
 UNIT_SECONDS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
@@ -70,7 +41,6 @@ def _what(words: list[str]) -> str:
 
 
 def _seconds(words: list[str]) -> float:
-    """The seconds ``sleep`` sleeps for its arguments ``words`` (GNU sleep adds them up); 0 for one it cannot read."""
     total = 0.0
     for word in words:
         found = DURATION.match(word)
@@ -81,8 +51,6 @@ def _seconds(words: list[str]) -> float:
 
 
 def _bare(words: list[str]) -> list[str]:
-    """``words`` from the command on: the keywords of a compound command and the wrappers (with their options and a
-    duration of ``timeout``) left out."""
     index = 0
     while index < len(words):
         name = PurePosixPath(words[index]).name
@@ -98,7 +66,6 @@ def _bare(words: list[str]) -> list[str]:
 
 
 def _watcher(words: list[str]) -> bool:
-    """Whether the command ``words`` blocks until something elsewhere ends (the module's WATCHERS)."""
     name = PurePosixPath(words[0]).name
     rest = words[1:]
     if name == "watch":
@@ -115,7 +82,6 @@ def _watcher(words: list[str]) -> bool:
 
 
 def waiting(command: str, depth: int = 0) -> str | None:
-    """What in the Bash ``command`` is a wait (the module's rules), as words of it; None when nothing is."""
     looped = False
     loop_sleep: list[str] | None = None
     for words in simple_commands(command):
@@ -135,9 +101,9 @@ def waiting(command: str, depth: int = 0) -> str | None:
             return _what(words)
         if name == "sleep":
             seconds = _seconds(words[1:])
-            if seconds >= SLEEP_LIMIT:
+            if seconds >= SLEEP_LIMIT_SECONDS:
                 return _what(words)
-            if seconds >= LOOP_SLEEP and loop_sleep is None:
+            if seconds >= LOOP_SLEEP_SECONDS and loop_sleep is None:
                 loop_sleep = words
     if looped and loop_sleep is not None:
         return f"a loop that runs {_what(loop_sleep)}"
@@ -146,14 +112,10 @@ def waiting(command: str, depth: int = 0) -> str | None:
 
 @dataclass
 class WaitGuard:
-    """The hook of waits of one plan or chat run (module docstring), and how it records a refusal (``record``, a text and a
-    body)."""
-
     record: Callable[[str, dict], None] = field(default=lambda text, body: None)
     run_id: int | None = None
 
     def refused(self, tool_name: str, tool_input) -> str | None:
-        """What the call of ``tool_name`` waits on, when it is a wait the run may not make; None otherwise."""
         given = tool_input if isinstance(tool_input, Mapping) else {}
         if tool_name == "Monitor":
             command = given.get("command")
@@ -163,9 +125,6 @@ class WaitGuard:
         return None
 
     def too_broad(self, tool_name: str, tool_input, cwd=None) -> tuple[str, str, str] | None:
-        """What in the call of ``tool_name``, made from directory ``cwd``, is a broad test run (``guards.test_runs.broad``)
-        or a check of a whole JavaScript workspace (``guards.workspace_checks.whole_workspace``): its rule, what it is and the
-        refusal's text; None otherwise."""
         given = tool_input if isinstance(tool_input, Mapping) else {}
         if tool_name != "Bash" or not isinstance(given.get("command"), str):
             return None
@@ -179,9 +138,6 @@ class WaitGuard:
         return None
 
     def check(self, tool_name: str, tool_input, cwd=None) -> str | None:
-        """Why the call is refused, recorded as an event of the run; None when it goes through. ``cwd`` is the
-        directory the session is in, as the hook says it. A command the guard cannot read goes through: the guard is
-        a second layer, not the boundary."""
         try:
             what = self.refused(tool_name, tool_input)
             broad = self.too_broad(tool_name, tool_input, cwd) if what is None else None
@@ -205,7 +161,6 @@ class WaitGuard:
 
 
 def claude_wait_hook(guard: WaitGuard | None):
-    """The PreToolUse callback of the Claude Agent SDK for ``guard``, or None without one."""
     if guard is None:
         return None
 
@@ -220,7 +175,6 @@ def claude_wait_hook(guard: WaitGuard | None):
 
 
 def for_run(run) -> WaitGuard | None:
-    """The hook of waits of a run of the daemon (``runner.context.Run``): a plan or chat run's, None for any other kind."""
     if not run_kinds.of(run.spec.get("kind")).waits:
         return None
     return WaitGuard(record=lambda text, body: run.note(text, wait=body), run_id=run.id)

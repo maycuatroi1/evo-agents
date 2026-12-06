@@ -1,12 +1,4 @@
-"""The probes of Git remotes a worker's daemon runs for the hub (feature remote_probes).
-
-The hub may not reach a remote in its member's own network, so while it holds the runs of a remote no worker reached
-(an outage, ``evo_agents.hub.server.runs.service.remote_outages``) the heartbeat answer of a worker that serves a
-project with a repo on it names the outage in ``remote_probes``, with an origin. The daemon runs `git ls-remote` of
-that origin in the background, with no credential and no prompt, and the next heartbeat says how it went: a remote
-that answered, even to refuse the credential or to say it has no such repository, was reached, and the hub ends the
-outage; one that could not be reached (``gitops.GitRemoteUnavailable``, or no answer in time) keeps it open.
-"""
+"""The probes of Git remotes a worker's daemon runs for the hub (feature remote_probes)."""
 
 from __future__ import annotations
 
@@ -22,15 +14,14 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("evo_agents.worker")
 
-PROBE_TIMEOUT = 60.0  # seconds a probe waits for the remote
-MAX_PROBES = 16  # the probes one answer starts at most
-ERROR_CHARS = 500  # the most characters of what a probe reports git said
+PROBE_TIMEOUT_SECONDS = 60.0
+MAX_PROBES = 16
+ERROR_CHARS = 500
 
 
 async def probe(origin: str, env: Mapping[str, str] | None = None) -> tuple[bool, str | None]:
-    """(whether the remote of ``origin`` answered, what git said when it did not)."""
     try:
-        await gitops.RunGit(None, env).arun("ls-remote", origin, "HEAD", timeout=PROBE_TIMEOUT)
+        await gitops.RunGit(None, env).arun("ls-remote", origin, "HEAD", timeout=PROBE_TIMEOUT_SECONDS)
     except gitops.GitRemoteUnavailable as exc:
         return False, str(exc)[:ERROR_CHARS]
     except gitops.GitError as exc:
@@ -43,16 +34,12 @@ async def probe(origin: str, env: Mapping[str, str] | None = None) -> tuple[bool
 
 
 class RemoteProbes:
-    """The probes of ``daemon``: started from the heartbeat answer (``take``), reported once in a heartbeat
-    (``report``)."""
-
     def __init__(self, daemon: Daemon):
         self.daemon = daemon
         self.running: set[int] = set()
         self.done: dict[int, dict] = {}
 
     def take(self, value) -> None:
-        """Start the probe of each outage of the answer's ``remote_probes`` not probed now; anything else is left."""
         if not isinstance(value, list):
             return
         for item in value[:MAX_PROBES]:
@@ -73,6 +60,5 @@ class RemoteProbes:
         log.info("remote probed", extra={"outage": outage, "host": host, "reached": ok})
 
     def report(self) -> list[dict]:
-        """What the probes that ended since the last heartbeat found, taken out: each goes in one heartbeat."""
         found, self.done = list(self.done.values()), {}
         return found

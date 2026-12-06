@@ -1,10 +1,5 @@
-"""A stand-in hub for ``evo-agents plugin test``: the plugin API of records, in memory, on a port of 127.0.0.1.
-
-It answers what the hub answers a backend that asks for records (``docs/plugins.md``, Records): the plugin's token is
-needed, the project is the one the checks run in, and every call needs ``records:use`` among the permissions the
-manifest asks for. A call outside those bounds is refused as the hub refuses it and kept in ``violations``, so that
-``plugin test`` names it. Standard library only.
-"""
+"""A stand-in hub for ``evo-agents plugin test``: the plugin API of records, in memory, on 127.0.0.1, which keeps
+every call outside the plugin's bounds in ``violations``."""
 
 from __future__ import annotations
 

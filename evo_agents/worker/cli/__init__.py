@@ -1,32 +1,4 @@
-"""``evo-agents worker``: this machine as a worker of a hub. Each command is a module of this package.
-
-- ``join --url URL --code CODE`` (``join``): trade a pairing code from the web, or a pool's join token, for a worker
-  token. ``register --name NAME --project P ... --slots N`` (``register``): register this machine directly, with the
-  machine token of ``evo-agents hub login``.
-- ``run`` (``run``): the daemon in the foreground (``daemon``). ``service install|uninstall|status`` (``service``): the
-  daemon as a background service of this user.
-- ``status`` (``status``): what this machine is to the hub, and what the daemon sees here. ``doctor [--json]``
-  (``doctor``): what this machine holds or allows that a worker should not; exit status 2 when a finding is high.
-  ``selftest --runtime NAME`` (``selftest``): a runtime's adapter on a tiny prompt.
-- ``attach N`` (``attach``): this terminal on the tmux session of run N while a person drives its agent.
-- ``drain [--resume]``, ``revoke [--force]`` (``drain``, ``revoke``), ``projects``, ``list``, ``machines`` and
-  ``pool``: the owner's controls, with the machine token.
-- ``git-credential --run N get|store|erase`` and ``env --run N`` (``git_credential``, ``env``): git's credential
-  helper for run N and the variables its leases add to its agent's environment; both need the core package only.
-- ``recovery list|restore`` (``recovery``): the work kept before a worktree or an evo-run branch was removed.
-- ``browser install|login|state`` (``browser``): the Chromium of the runs dispatched with a browser.
-- ``step``, ``ask``, ``wait``, ``notify``, ``finding``, ``propose``, ``plan``, ``put``, ``chat``, ``repo``,
-  ``triage``, ``playbook``, ``rule``, ``output``, ``backup``, ``probe``, ``merge-check``, ``curator``, ``agent``, ``escalate``,
-  ``work``, ``cron`` and ``ops``: the commands of a run's agent, a module each (``AgentCommand`` of ``base``). They read the run
-  from EVO_RUN_ID, EVO_WORKER_HOME and the run's record there (``base.AgentRunContext``), call the hub with the
-  worker's token, and refuse to run outside a run of a kind they serve.
-
-The worker token goes to ``~/.evo/worker/token`` (0600) and is never printed. A failure is one ``error:`` line on
-stderr and exit status 69, 75 or 1 (``client.exit_status``); a command lacking the worker extra says how to get it (2).
-``run`` on a machine that is not a worker, such as one revoked with ``revoke``, exits ``home.EXIT_REVOKED`` (3, or
-what EVO_WORKER_REVOKED_EXIT says), so a service does not start it again and again. ``run`` needs the extra (aiohttp)
-and so does ``join``; the others need the core package only.
-"""
+"""``evo-agents worker``: this machine as a worker of a hub. Each command is a module of this package."""
 
 from __future__ import annotations
 
@@ -77,7 +49,6 @@ from evo_agents.worker.cli.work import WORK
 
 
 def tree() -> Group:
-    """The ``worker`` group, its commands in the order ``--help`` lists them."""
     return Group(
         "worker",
         "this machine as a worker of a hub: it runs plan steps the hub hands it (not `hub worker`, the server's job "

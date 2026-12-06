@@ -52,7 +52,8 @@ evo-agents declares `en`: migration 0295 sets it on the target `github.com/maycu
 `.` and spaces separate words. A term matches the same words in a row in any case: `northwind-ops` matches
 `Northwind Ops`, `northwind_ops` and `NORTHWIND.OPS`. A term of one word of at least five characters also matches
 inside a longer word (`NorthwindCLI`, `northwindharness`), and a term of several words also matches them written
-together (`northwindops`).
+together (`northwindops`). Two words of a term may stand apart by at most three spaces, tabs or `-_./:@`
+(`GAP`), never across a line break.
 
 ## Agent handles
 

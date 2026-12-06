@@ -1,10 +1,5 @@
-"""``evo-agents worker browser state --out FILE`` (plan agent-browser, criterion a8): the cookies of the run's Chromium as a
-Playwright storageState file, for a script of the agent's that needs the session.
-
-The file holds secrets, so it goes only where no commit takes it: a relative path is relative to the run's own
-directory on the worker (``runs/<run>/``), an absolute one must lie inside that directory, and a path in a worktree
-(``worktrees/``, where the agent's repos are) or anywhere else is refused. The file is made 0600 and replaced
-atomically; a link in its place is refused. Local storage is not in it.
+"""
+``evo-agents worker browser state --out FILE``: the run's cookies as a Playwright storageState file.
 """
 
 from __future__ import annotations
@@ -28,8 +23,6 @@ SAME_SITE = {"Strict": "Strict", "Lax": "Lax", "None": "None"}
 
 
 def out_path(home: WorkerHome, run_id: int, out: str) -> Path:
-    """Where ``out`` lies for run ``run_id``; WorkerStateError for a path in a worktree, outside the run's directory
-    or at a link."""
     base = home.run_dir(run_id).resolve()
     wanted = Path(out).expanduser()
     path = (wanted if wanted.is_absolute() else base / wanted).parent.resolve() / wanted.name
@@ -43,7 +36,6 @@ def out_path(home: WorkerHome, run_id: int, out: str) -> Path:
 
 
 def storage_state(cookies: list[dict]) -> dict:
-    """``cookies`` as Storage.getCookies said them, as a Playwright storageState."""
     state = []
     for cookie in cookies:
         expires = cookie.get("expires")
@@ -63,7 +55,6 @@ def storage_state(cookies: list[dict]) -> dict:
 
 
 async def read_cookies(cdp: str) -> list[dict]:
-    """The cookies of the Chromium whose DevTools are at ``cdp`` (http://127.0.0.1:<port>)."""
     timeout = aiohttp.ClientTimeout(total=TIMEOUT)
     try:
         async with aiohttp.ClientSession(timeout=timeout) as http:
@@ -76,7 +67,6 @@ async def read_cookies(cdp: str) -> list[dict]:
 
 
 def write(path: Path, state: dict) -> None:
-    """Replace ``path`` with ``state`` as JSON, readable by its owner only."""
     temporary = path.with_name(f".{path.name}.tmp")
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, FILE_MODE)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:

@@ -1,35 +1,4 @@
-"""The worker's PreToolUse hook of networks: the agent of a run does not change the networks of the worker's machine.
-
-A worker is shared: the runs it holds and the hub's placement rely on the networks its daemon reaches (plan
-workers-know-their-networks, the label net=<name>).
-A run whose worker does not reach a host of a network of the project waits with ``evo-agents worker wait --network
-NAME`` (``evo_agents.hub.server.runs.routes.run_waits``): the run parks and goes on when the worker reaches it again,
-or on another node that reaches it after an hour.
-
-``NetworkGuard`` refuses, in every run, a Bash command that brings a VPN, an interface or a route up or down
-(``changes``):
-
-- a VPN client that connects or disconnects: ``openvpn``, ``openvpn3 session-start|session-manage``, ``openconnect``,
-  ``vpnc``, ``vpnc-disconnect``, ``pon``, ``poff``, ``wg-quick up|down``, ``wg set|setconf|addconf|syncconf``,
-  ``warp-cli connect|disconnect|mode|delete``, ``tailscale up|down|set|switch|logout``, ``zerotier-cli join|leave``,
-  ``ipsec`` and ``strongswan`` other than ``status``;
-- ``nmcli connection up|down|add|modify|delete|reload|import``, ``nmcli device connect|disconnect|set|modify|delete|
-  reapply``, ``nmcli networking on|off``, ``nmcli radio ... on|off``;
-- ``ip link|address|route|rule`` with ``add``, ``del``, ``set``, ``change``, ``replace``, ``flush`` and the like;
-  ``ifconfig IFACE up|down`` or with an address, ``ifup``, ``ifdown``, ``route add|del``;
-- ``systemctl`` (or ``service``) ``stop``, ``start``, ``restart`` and the like of a unit of VPN_UNITS, and ``kill``,
-  ``pkill`` or ``killall`` of a process of VPN_PROCESSES;
-- ``networksetup -set...`` and its other writes, ``scutil --nc start|stop|select`` (macOS).
-
-The words before the program (``sudo`` and its options, ``env``, ``timeout``, assignments) are skipped, and the script of ``bash -c`` is read in
-turn, as ``guards.command_classes`` reads them. Reads still run: ``ip addr``, ``ip route show``, ``wg show``,
-``nmcli connection show``, ``systemctl status``, ``ping``, ``curl``, ``nc -z``, ``ssh``. The refusal points to
-``worker wait --network``. Like ``guards.waits``, this is a second layer, never the boundary: a script written to a
-file first or a call under another name gets past it, so the run's prompt says the same
-(``evo_agents.hub.runs.prompts.NETWORK_RULE``).
-
-Standard library only.
-"""
+"""The PreToolUse hook that keeps a run's agent from changing the networks of the worker's machine."""
 
 from __future__ import annotations
 
@@ -61,7 +30,7 @@ NMCLI_CONNECTION_WRITES = frozenset({"up", "down", "add", "modify", "mod", "dele
 NMCLI_CONNECTION_WRITES |= {"edit", "clone", "load"}
 NMCLI_DEVICE_WRITES = frozenset({"connect", "disconnect", "set", "modify", "mod", "delete", "del", "reapply", "up"})
 NMCLI_DEVICE_WRITES |= {"down"}
-SUBCOMMAND_WRITES = {  # a VPN client, and the subcommands of it that connect, disconnect or reconfigure
+SUBCOMMAND_WRITES = {
     "wg-quick": frozenset({"up", "down", "save"}),
     "wg": frozenset({"set", "setconf", "addconf", "syncconf"}),
     "warp-cli": frozenset({"connect", "disconnect", "mode", "delete", "set-mode", "tunnel"}),
@@ -110,12 +79,10 @@ def _what(words: list[str]) -> str:
 
 
 def _args(words: list[str]) -> list[str]:
-    """The words after the program that are not options."""
     return [word for word in words[1:] if not word.startswith("-")]
 
 
 def _prefix(word: str, names, shortest: int = 1) -> bool:
-    """Whether ``word`` names one of ``names`` as ip and nmcli read an abbreviation of it."""
     return len(word) >= shortest and any(name.startswith(word) for name in names)
 
 
@@ -150,8 +117,6 @@ def _ifconfig(words: list[str]) -> bool:
 
 
 def _units(words: list[str], action_first: bool) -> bool:
-    """``systemctl ACTION UNIT...`` (``action_first``) or ``service UNIT ACTION``: an action of UNIT_ACTIONS on a unit
-    of VPN_UNITS."""
     rest = _args(words)
     if action_first:
         if not rest or rest[0] not in UNIT_ACTIONS:
@@ -162,13 +127,11 @@ def _units(words: list[str], action_first: bool) -> bool:
 
 def _kill(name: str, words: list[str]) -> bool:
     if name == "kill":
-        return False  # by process id: nothing to read
+        return False
     return any(VPN_PROCESSES.match(PurePosixPath(word).name) for word in _args(words))
 
 
 def _unwrapped(words: list[str]) -> list[str]:
-    """``words`` without a wrapper of WRAPPERS and its options and arguments before the program, such as ``timeout
-    30``."""
     while words and PurePosixPath(words[0]).name in WRAPPERS:
         rest = words[1:]
         while rest and (rest[0].startswith("-") or rest[0][:1].isdigit() or "=" in rest[0]):
@@ -178,7 +141,6 @@ def _unwrapped(words: list[str]) -> list[str]:
 
 
 def _changes(words: list[str]) -> bool:
-    """Whether the simple command ``words`` changes the networks of the machine (the module's rules)."""
     name = PurePosixPath(words[0]).name
     if any(word in READ_OPTIONS for word in words[1:2]):
         return False
@@ -210,7 +172,6 @@ def _changes(words: list[str]) -> bool:
 
 
 def changes(command: str, depth: int = 0) -> str | None:
-    """What in the Bash ``command`` changes the networks of the machine, as words of it; None when nothing does."""
     for found in simple_commands(SUDO_OPTIONS.sub(r"\1", command)):
         words = _unwrapped(found)
         if not words:
@@ -229,22 +190,16 @@ def changes(command: str, depth: int = 0) -> str | None:
 
 @dataclass
 class NetworkGuard:
-    """The hook of networks of one run (module docstring), and how it records a refusal (``record``, a text and a
-    body)."""
-
     record: Callable[[str, dict], None] = field(default=lambda text, body: None)
     run_id: int | None = None
 
     def refused(self, tool_name: str, tool_input) -> str | None:
-        """What in the call of ``tool_name`` changes the machine's networks; None when nothing does."""
         given = tool_input if isinstance(tool_input, Mapping) else {}
         if tool_name != "Bash" or not isinstance(given.get("command"), str):
             return None
         return changes(without_heredocs(given["command"]))
 
     def check(self, tool_name: str, tool_input) -> str | None:
-        """Why the call is refused, recorded as an event of the run; None when it goes through. A command the guard
-        cannot read goes through: the guard is a second layer, not the boundary."""
         try:
             what = self.refused(tool_name, tool_input)
         except Exception:
@@ -259,7 +214,6 @@ class NetworkGuard:
 
 
 def claude_network_hook(guard: NetworkGuard | None):
-    """The PreToolUse callback of the Claude Agent SDK for ``guard``, or None without one."""
     if guard is None:
         return None
 
@@ -274,5 +228,4 @@ def claude_network_hook(guard: NetworkGuard | None):
 
 
 def for_run(run) -> NetworkGuard:
-    """The hook of networks of a run of the daemon (``runner.context.Run``), whatever its kind."""
     return NetworkGuard(record=lambda text, body: run.note(text, network_guard=body), run_id=run.id)

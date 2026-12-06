@@ -1,19 +1,5 @@
-"""The licence of a paid plugin (plan plugin-market, criterion a7): ``evo-license/1``, an Ed25519 signature of its
-seller over what it grants, which a hub checks offline with the key its market's index lists for that seller.
-
-A licence grants plugin ``plugin`` of publisher ``publisher`` to the hub whose stable id is ``hub`` (``hub_identity``)
-from day ``from`` up to day ``until``, the first day it no longer covers; both are dates in UTC. ``order`` is the
-seller's order it was issued for, ``license`` its own id, ``seller`` the seller's id in the market's index and ``key``
-the id of the seller's key that signed it (``evo_agents.plugins.signing.key_id``).
-
-The token is ``base64url(payload) + "." + base64url(signature)`` without padding. The payload is the licence as JSON,
-keys sorted, no spaces, with ``v`` 1; the signature is Ed25519 over ``b"evo-license/1\\n" + payload``, so a signature
-of another kind of message never reads as a licence. ``read_license`` refuses a token that does not read, whose key
-the index does not list for its seller, whose signature is wrong, or that grants another hub or plugin.
-
-Standard library only, besides the ``cryptography`` package the signatures need, imported where they are made or
-checked.
-"""
+"""The licence of a paid plugin: ``evo-license/1``, an Ed25519 signature of its seller over what it grants, which a
+hub checks offline with the key its market's index lists for that seller."""
 
 from __future__ import annotations
 
@@ -30,8 +16,8 @@ from evo_agents.plugins.signing import SignatureUnavailable, decode_public_key, 
 
 LICENSE_FORMAT = "evo-license/1"
 VERSION = 1
-GRACE_DAYS = 7  # after ``until`` a hub keeps the plugin on, and the seller serves its bundle, this many days
-REMIND_DAYS = 7  # a hub tells its admins this many days before ``until``
+GRACE_DAYS = 7
+REMIND_DAYS = 7
 MAX_TOKEN_CHARS = 4096
 LICENSE_ID = re.compile(r"lic_[0-9a-f]{16}")
 FIELDS = ("from", "hub", "issued", "key", "license", "order", "plugin", "publisher", "seller", "until", "v")
@@ -58,7 +44,7 @@ class License:
     key: str
     valid_from: date
     valid_until: date
-    issued: str  # when the seller signed it, ISO 8601 in UTC
+    issued: str
 
     def state(self, today: date) -> str:
         """``pending`` before it starts, ``active``, ``grace`` for GRACE_DAYS after it ends, then ``lapsed``."""

@@ -43,6 +43,4 @@ KINDS: dict[str, type[RunKind]] = {
 
 
 def kind_class(spec: dict) -> type[RunKind]:
-    """The kind of the run ``spec`` claims: StepRun for kind step, and for a claim that names no kind this worker
-    knows."""
     return KINDS.get(spec.get("kind"), StepRun)

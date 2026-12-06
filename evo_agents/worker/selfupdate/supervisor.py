@@ -1,15 +1,4 @@
-"""Whether a service manager runs the daemon, and starts it again once it exits with ``home.EXIT_UPDATED``.
-
-- launchd: the job's process is a child of launchd (pid 1), and launchd sets XPC_SERVICE_NAME to its label (a
-  terminal sets 0, an app application.<id>). Its plist in ~/Library/LaunchAgents keeps it alive: KeepAlive true, or
-  {SuccessfulExit: false} as ``evo-agents worker service install`` writes it.
-- systemd: the unit's process has INVOCATION_ID set and lives in the cgroup of ``<unit>.service``
-  (/proc/self/cgroup); ``systemctl show`` of the unit (``--user`` for one of the user's manager) says Restart=on-failure
-  or always, and RestartPreventExitStatus does not list EXIT_UPDATED.
-
-Anything else is a daemon run by hand, or one its manager would leave stopped: it does not update itself, since the
-exit that puts the new install to work would end it for good.
-"""
+"""Whether launchd or systemd runs the daemon and starts it again after it exits with ``home.EXIT_UPDATED``."""
 
 from __future__ import annotations
 
@@ -29,9 +18,9 @@ CALL_TIMEOUT = 30
 
 @dataclass(frozen=True)
 class Supervision:
-    manager: str | None  # launchd or systemd; None for a daemon run by hand
-    name: str | None = None  # the job's label, or the unit
-    reason: str | None = None  # why the daemon cannot count on being started again; None when it can
+    manager: str | None
+    name: str | None = None
+    reason: str | None = None
 
 
 def detect(
@@ -43,8 +32,6 @@ def detect(
     agents: Path | None = None,
     run=None,
 ) -> Supervision:
-    """The service manager of this process; ``platform``, ``ppid``, ``cgroup`` (the text of /proc/self/cgroup),
-    ``agents`` (~/Library/LaunchAgents) and ``run`` (subprocess.run) are for tests."""
     from evo_agents.worker import platform as platforms
 
     return platforms.of(platform).supervision(env, ppid, cgroup, agents, run)
@@ -74,7 +61,6 @@ def read_cgroup() -> str:
 
 
 def unit_of(cgroup: str) -> tuple[str | None, bool]:
-    """The service unit in the text of /proc/self/cgroup, and whether a user's manager runs it."""
     for line in cgroup.splitlines():
         _, _, rest = line.partition(":")
         controllers, _, path = rest.partition(":")

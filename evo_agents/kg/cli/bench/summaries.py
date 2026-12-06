@@ -89,7 +89,6 @@ class BenchProfile(KgCommand):
     arguments = (CACHE, JSON)
 
     def run(self, ctx: KgContext) -> Result:
-        """The data profile of every graph of this extractor in the bench cache, summed by repo."""
         from evo_agents.kg.bench import datasets, graphs
 
         try:

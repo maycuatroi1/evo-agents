@@ -1,18 +1,12 @@
-"""Which commits of a repo's history are questions, and which files answer them (the filter of ``kg rank train``'s git
-labels and of the hub's starter question set, ``evo_agents.hub.kg.runs.eval_starter``).
-
-A commit's subject and body is the question; the files it changed that the graph holds are the answer. A commit of a
-bot, with fewer than ``min_words`` words once pull request numbers and ``Signed-off-by`` style trailers are taken out,
-or changing more than ``max_files`` files once lock files and generated files are left out, is no question: it says
-too little or names a sweep, not one place. The thresholds were chosen on the tune part of the bench (docs/kg-bench.md).
-"""
+"""Which commits of a repo's history are questions, and which files answer them, for ``kg rank train`` and the hub's
+starter questions."""
 
 from __future__ import annotations
 
 import re
 
-MIN_WORDS = 4  # a commit message of fewer words says too little to be a question (chosen on tune: docs/kg-bench.md)
-MAX_FILES = 8  # a commit changing more files than this is a sweep, not one place (chosen on tune)
+MIN_WORDS = 4
+MAX_FILES = 8
 BOTS = re.compile(r"\[bot\]|dependabot|renovate|pre-commit-ci|github-actions|greenkeeper", re.I)
 GENERATED = re.compile(
     r"(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|uv\.lock|Pipfile\.lock|Cargo\.lock|go\.sum|"
@@ -25,7 +19,6 @@ PR_REF = re.compile(r"\(#\d+\)|#\d+")
 
 
 def commit_label(commit: dict, held: set[str], min_words: int, max_files: int) -> tuple[str, frozenset[str]] | None:
-    """(question, answer files) of a commit, or None when it is no label (see the module)."""
     if BOTS.search(commit["author"]):
         return None
     text = PR_REF.sub(" ", commit["message"])

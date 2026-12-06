@@ -1,40 +1,4 @@
-"""The cleanup of a worker's daemon (``daemon``): at its start and every hour, the worktrees of the runs that ended go.
-
-It asks the hub which ended runs whose worktrees it keeps had their work merged (POST /v1/worker/merged) and removes
-those at once, after it committed what each worktree has not to a ref ``refs/evo-recovery/run-<id>/<folder>`` of its
-checkout and noted it in recovery.jsonl; a run it holds, a parked run, one another run went on from and a directory a
-run not ended uses stay. The worktrees of runs that ended more than 7 days ago go whatever the hub says; a parked run's
-stay 30 days, for the run that resumes it. Only the evo-run branch of a run is deleted with its worktree.
-
-The drive of the worktrees keeps ``WorkerConfig.disk_reserve_gb`` free (plan hub-steward, criterion a4). Below it, the
-cleanup removes at once the worktrees of ended runs the merged ones may go of (``_removable``: not parked, not taken
-over, not used by a run that has not ended), oldest end first and each one's uncommitted changes kept on its recovery
-ref first, until the drive is back over the reserve and its headroom (``WorkerConfig.disk_headroom_gb``,
-``home.disk_headroom`` of the reserve by default), so the free disk does not hover at the reserve (``make_room``); it
-does so whenever the drive is under that target, so what the hub's band remembers of a dip (a heartbeat under the
-reserve, a daemon restarted since) needs no memory of the daemon. The claims take no run while it stays below the
-reserve (``daemon.claims``), and the hub gives the worker none either (``Claimer.stops``) until the drive is back over
-the reserve and the headroom the heartbeat says, so a run waits or goes to another worker instead of failing at its
-checkout; over the reserve with nothing more it may remove, the heartbeat says a headroom of 0 so the band turns ok.
-
-Daemons of one machine whose homes lie side by side (``~/.evo/worker``, ``~/.evo/worker-<name>``) share a drive. When
-the worktrees of its own ended runs are gone and the drive is still below the reserve, ``make_room`` goes on in the
-sibling homes on the same drive (``_sibling_homes``): with each one's ``cleanup.lock`` taken without waiting, it removes
-the worktrees of their ended runs, oldest end first, by the same rules and keeping each one's uncommitted changes on its
-recovery ref and in that home's recovery.jsonl. A run that has not ended, a parked run, one a run went on from, and one
-that ended within ``SIBLING_GRACE`` (which its own daemon may still hold) stay. A daemon takes its own home's lock while
-it sweeps or makes room, so two never remove in one home at once.
-
-The temporary directory of each run, its agent's TMPDIR (``WorkerHome.run_tmp``), goes once the run ended more than
-``SIBLING_GRACE`` ago and is not parked (``sweep_tmp``), each hour and before ``make_room``.
-
-The container engine of the machine (``stacks``) is the other thing a run leaves on the drive. Each worktree removed
-takes the Compose stacks started from it along (``remove_worktree``). Each hour (``tend_stacks``), the running stacks
-of this daemon's runs that ended more than ``SIBLING_GRACE`` ago are stopped, and the stacks started from a worktree
-of a worker home on the machine that is gone are removed. Under the reserve and its headroom, ``make_room`` first
-removes those and prunes the engine's caches (at most once every ``ENGINE_PRUNE_EVERY``, and only when the engine keeps
-them on the drive of the worktrees), then goes on with the worktrees.
-"""
+"""The cleanup of a worker's daemon: the worktrees, temporary files and container stacks of ended runs."""
 
 from __future__ import annotations
 
@@ -60,20 +24,17 @@ if TYPE_CHECKING:
 log = logging.getLogger("evo_agents.worker")
 
 CLEANUP_EVERY = 3600.0
-# gigabytes the worktrees' drive keeps free, over WorkerConfig.disk_reserve_gb: for an operator, and for tests whose
-# machine has less free than the default
 RESERVE_VARIABLE = "EVO_WORKER_DISK_RESERVE_GB"
-KEEP_WORKTREES = timedelta(days=7)  # the sweep's: the worktrees of a run whose work merged go at the next cleanup
-KEEP_PARKED = timedelta(days=30)  # the sweep's for a parked run, whose worktrees the run that resumes it takes over
+KEEP_WORKTREES = timedelta(days=7)
+KEEP_PARKED = timedelta(days=30)
 SIBLING_GRACE = timedelta(minutes=15)  # a sibling's run that ended since may still be held by its own daemon
-LOCK_NAME = "cleanup.lock"  # in a worker's home: held by whatever removes worktrees there
-LOCK_WAIT = 60.0  # seconds a daemon waits for its own home's lock, which a sibling's making of room may hold
-MAX_MERGED_ASKED = 200  # run ids in one POST /v1/worker/merged, as the hub takes them
-ENGINE_PRUNE_EVERY = 600.0  # seconds between two prunes of the engine's caches while the drive stays short
+LOCK_NAME = "cleanup.lock"
+LOCK_WAIT = 60.0
+MAX_MERGED_ASKED = 200
+ENGINE_PRUNE_EVERY_SECONDS = 600.0
 
 
 def _paths(record: dict) -> list[Path]:
-    """The directory and worktrees a run's record names."""
     found = [record.get("dir"), record.get("worktree")]
     found += [item.get("worktree") for item in record.get("repos") or [] if isinstance(item, dict)]
     return [Path(item) for item in found if isinstance(item, str) and item]
@@ -84,12 +45,10 @@ def _parked(record: dict) -> bool:
 
 
 def _old(record: dict, now: datetime) -> bool:
-    """Whether the sweep removes a run's worktrees whatever the hub says: it ended 7 days ago, or 30 when parked."""
     return now - _finished(record, now) >= (KEEP_PARKED if _parked(record) else KEEP_WORKTREES)
 
 
 def _finished(record: dict, now: datetime) -> datetime:
-    """When a run's record says it ended, in UTC; ``now`` for one that has not, or says it unreadably."""
     try:
         finished = datetime.fromisoformat(str(record["finished_at"])) if record.get("finished_at") else now
     except ValueError:
@@ -98,7 +57,6 @@ def _finished(record: dict, now: datetime) -> datetime:
 
 
 def _goes_on_from(spec: dict) -> set:
-    """The runs whose worktrees a run of claim ``spec`` may adopt: the one it resumes and its lost attempt."""
     lost = spec.get("lost_attempt")
     lost = lost if isinstance(lost, dict) else {}
     ids = (spec.get("resume_of_run_id"), lost.get("run_id"))
@@ -106,8 +64,6 @@ def _goes_on_from(spec: dict) -> set:
 
 
 def _try_lock(root: Path) -> int | None:
-    """An open descriptor of ``root``'s ``cleanup.lock`` locked exclusively without waiting; None when another
-    holds it or it cannot be opened."""
     try:
         fd = os.open(root / LOCK_NAME, os.O_RDWR | os.O_CREAT, 0o600)
     except OSError:
@@ -119,13 +75,11 @@ def _try_lock(root: Path) -> int | None:
 
 
 def _unlock(fd: int) -> None:
-    os.close(fd)  # closing drops the lock
+    os.close(fd)
 
 
 @contextlib.asynccontextmanager
 async def _home_lock(root: Path, wait: float | None = None) -> AsyncIterator[bool]:
-    """``root``'s ``cleanup.lock`` held for the block, waited for up to ``wait`` seconds; yields True when acquired and
-    False when another process still holds it past ``wait``."""
     budget = LOCK_WAIT if wait is None else wait
     loop = asyncio.get_running_loop()
     deadline = loop.time() + budget
@@ -148,10 +102,6 @@ def _within(path: Path, directory: Path) -> bool:
 
 
 def _sibling_removable(record: dict, records: list[dict], worktrees: Path, now: datetime) -> bool:
-    """Whether the worktrees of ``record``'s run, in a sibling home whose runs are ``records`` and worktrees lie in
-    ``worktrees``, may go to make room: it ended more than ``SIBLING_GRACE`` ago, is not parked, no run went on from
-    it, each path its record names lies in ``worktrees`` and one of them is still there, and no run of that home that
-    has not ended uses one of them."""
     if not record.get("finished_at") or record.get("resumed_by") or record.get("moved_to") or _parked(record):
         return False
     if now - _finished(record, now) < SIBLING_GRACE:
@@ -168,22 +118,17 @@ def _sibling_removable(record: dict, records: list[dict], worktrees: Path, now: 
 
 
 class Cleanup:
-    """The worktrees and records of the runs of ``daemon`` that ended, and what removes them."""
-
     def __init__(self, daemon: Daemon):
         self.daemon = daemon
-        self.asks_merged = True  # until a hub before POST /v1/worker/merged answers 404
-        self.removing = asyncio.Lock()  # one sweep or making of room at a time
-        # ``make_room`` found nothing more to remove over the reserve and short of its headroom: the heartbeat says a
-        # headroom of 0 while the drive stays there (``reported_headroom_gb``), and the claims do not ask again
+        self.asks_merged = True
+        self.removing = asyncio.Lock()
         self.stalled = False
         self._engine: stacks.Engine | None = None
-        self._engine_looked = False  # whether ``engine`` looked for one
-        self._pruned_at: float | None = None  # the loop time of the last prune of the engine's caches
+        self._engine_looked = False
+        self._pruned_at: float | None = None
 
     @property
     def engine(self) -> stacks.Engine | None:
-        """The container engine the cleanup tends (``stacks.Engine.find``), looked for once; None without one."""
         if not self._engine_looked:
             self._engine, self._engine_looked = stacks.Engine.find(self.daemon.env), True
         return self._engine
@@ -205,8 +150,6 @@ class Cleanup:
             await asyncio.sleep(CLEANUP_EVERY)
 
     async def sweep_tmp(self) -> list[int]:
-        """Delete the temporary directory (``WorkerHome.run_tmp``) of each run of this daemon that ended more than
-        ``SIBLING_GRACE`` ago and is not parked, whatever becomes of its worktrees; the ids of those deleted."""
         home, now = self.daemon.home, datetime.now(UTC)
         records = await asyncio.to_thread(home.load_runs)
         done = [
@@ -224,14 +167,11 @@ class Cleanup:
         return done
 
     def free_gb(self) -> float | None:
-        """The gigabytes free on the drive of the worktrees (``health.disk``); None when they cannot be read."""
         found = health.disk(self.daemon.home.worktrees_dir)
         return None if found is None else found["free_gb"]
 
     @property
     def reserve_gb(self) -> float:
-        """The gigabytes the drive of the worktrees keeps free: $EVO_WORKER_DISK_RESERVE_GB when it holds a size of 0
-        or more, else ``WorkerConfig.disk_reserve_gb``."""
         try:
             found = float(self.daemon.env.get(RESERVE_VARIABLE) or "nan")
         except ValueError:
@@ -240,41 +180,25 @@ class Cleanup:
 
     @property
     def headroom_gb(self) -> float:
-        """The gigabytes over ``reserve_gb`` ``make_room`` frees once the drive fell below the reserve:
-        ``WorkerConfig.disk_headroom_gb``, else ``home.disk_headroom`` of the reserve."""
         headroom = self.daemon.config.disk_headroom_gb
         return float(headroom) if headroom is not None else disk_headroom(self.reserve_gb)
 
     @property
     def reported_headroom_gb(self) -> float:
-        """The headroom the heartbeat says (``health.disk.headroom_gb``), over which the hub counts the disk ok again:
-        ``headroom_gb``, or 0 while ``make_room`` stalled over the reserve and short of it with nothing more to remove,
-        so a worker over its reserve is not held low by the hub for a headroom it cannot free. Under the reserve, or
-        over the target, the stall is over."""
         free = self.free_gb()
         if free is None or not self.reserve_gb <= free < self.reserve_gb + self.headroom_gb:
             self.stalled = False
         return 0.0 if self.stalled else self.headroom_gb
 
     def under_target(self) -> bool:
-        """Whether the drive of the worktrees has less free than ``reserve_gb`` and ``headroom_gb``, the free disk
-        ``make_room`` goes on up to; not when it cannot be read."""
         free = self.free_gb()
         return free is not None and free < self.reserve_gb + self.headroom_gb
 
     def short_of_room(self) -> bool:
-        """Whether the drive of the worktrees has less free than ``reserve_gb``; not when it cannot be read."""
         free = self.free_gb()
         return free is not None and free < self.reserve_gb
 
     async def make_room(self) -> list[int]:
-        """While the drive has less free than the reserve and its headroom (``under_target``), remove the worktrees and
-        records of the ended runs whose worktrees may go (``_removable``), the run that ended first first, each one's
-        uncommitted changes kept on its recovery ref first (``_recover``); then, while still under, those of the
-        sibling homes on the same drive (``_make_room_in_siblings``); the ids removed. Before the worktrees, what the
-        container engine holds that nothing needs goes (``_engine_room``). Stalled over the reserve and short of the
-        target, the heartbeat says a headroom of 0 (``_settle``). A parked run, one a run went on from, and a directory
-        a run not ended uses stay, however short the drive."""
         if not self.under_target():
             self.stalled = False
             return []
@@ -326,25 +250,18 @@ class Cleanup:
         return removed
 
     async def expire_recovery(self, now: datetime | None = None) -> list[str]:
-        """Delete the recovery refs of this daemon's home kept for more than 60 days (``recovery.KEEP_RECOVERY``); the
-        refs deleted."""
         gone = await recovery.expire([self.daemon.home], now)
         if gone:
             log.info("recovery refs past their 60 days deleted", extra={"refs": gone})
         return gone
 
     async def _drop_recovery(self) -> None:
-        """Last resort under the reserve, with every worktree that may go gone: delete the recovery refs of this home
-        and its siblings', the oldest first, until the drive is back over the reserve and its headroom."""
         homes = [self.daemon.home, *self._sibling_homes()]
         gone = await recovery.drop_oldest(homes, lambda: not self.under_target())
         if gone:
             log.warning("recovery refs deleted, oldest first, to keep the disk reserve", extra={"refs": gone})
 
     async def _engine_room(self) -> None:
-        """While the drive is under the reserve and its headroom: remove the stacks started from worktrees that are
-        gone (``_gone_stacks``), then prune the engine's caches (``stacks.Engine.prune``) when the engine keeps them on
-        the drive of the worktrees, at most once every ENGINE_PRUNE_EVERY."""
         engine = self.engine
         if engine is None or not self.under_target():
             return
@@ -354,7 +271,9 @@ class Cleanup:
             done = await asyncio.to_thread(engine.remove, gone)
             log.info("stacks of worktrees that are gone removed to keep the disk reserve", extra=done)
         now = asyncio.get_running_loop().time()
-        if not self.under_target() or (self._pruned_at is not None and now - self._pruned_at < ENGINE_PRUNE_EVERY):
+        if not self.under_target() or (
+            self._pruned_at is not None and now - self._pruned_at < ENGINE_PRUNE_EVERY_SECONDS
+        ):
             return
         try:
             device = self.daemon.home.worktrees_dir.stat().st_dev
@@ -367,9 +286,6 @@ class Cleanup:
         log.info("the container engine's caches pruned to keep the disk reserve", extra={"freed_gb": freed})
 
     def _gone_stacks(self, found: list[stacks.Container]) -> list[stacks.Container]:
-        """The containers of ``found`` whose stack was started from a directory under the worktrees of this daemon's
-        home or of a sibling home on its drive, that directory is gone, and no directory or worktree a run of those
-        homes names that is still there holds it."""
         homes = (self.daemon.home, *self._sibling_homes())
         roots = [home.worktrees_dir for home in homes]
         candidates = [
@@ -381,9 +297,6 @@ class Cleanup:
         return [item for item in candidates if not stacks.within(item.working_dir, kept)]
 
     async def tend_stacks(self) -> dict:
-        """Stop the running stacks started from the worktrees of this daemon's runs that ended more than
-        ``SIBLING_GRACE`` ago and whose worktrees may go once merged (``_removable``, ``_still_ended``), and remove the
-        stacks of worktrees that are gone (``_gone_stacks``); {stopped, containers, images}."""
         engine = self.engine
         if engine is None:
             return {}
@@ -412,7 +325,6 @@ class Cleanup:
         return done
 
     async def _remove_stacks(self, paths: list[Path]) -> None:
-        """Remove the stacks started from ``paths`` or a directory in them (``stacks.Engine.remove``)."""
         engine = self.engine
         if engine is None or not paths:
             return
@@ -423,8 +335,6 @@ class Cleanup:
             log.info("stacks of a removed worktree removed", extra={**done, "worktrees": [str(p) for p in paths]})
 
     def engine_usage(self) -> dict | None:
-        """What the container engine holds and how much of it nothing uses (``stacks.Engine.usage``) when it keeps
-        them on the drive of the worktrees; None without an engine, or one elsewhere. Blocking: for a thread."""
         engine = self.engine
         if engine is None:
             return None
@@ -435,15 +345,10 @@ class Cleanup:
         return engine.usage() if stacks.on_drive(engine, device) else None
 
     def _settle(self) -> None:
-        """After ``make_room`` removed what it may: stalled when the drive is over the reserve and short of its
-        headroom, where the heartbeat then says a headroom of 0 (``reported_headroom_gb``); not when it is done or
-        still under the reserve, where the band is low whatever the headroom."""
         free = self.free_gb()
         self.stalled = free is not None and self.reserve_gb <= free < self.reserve_gb + self.headroom_gb
 
     def _sibling_homes(self) -> list[WorkerHome]:
-        """The other worker homes beside this daemon's (a directory named worker* in its parent with runs/ and
-        worktrees/) whose worktrees lie on the drive of this daemon's worktrees."""
         own = self.daemon.home
         try:
             device = own.worktrees_dir.stat().st_dev
@@ -465,11 +370,6 @@ class Cleanup:
         return found
 
     async def _make_room_in_siblings(self) -> list[int]:
-        """While the drive is still under the reserve and its headroom (``under_target``), remove the worktrees and
-        records of the ended runs of the sibling homes (``_sibling_homes``) whose ``cleanup.lock`` it could take
-        without waiting and whose worktrees may go (``_sibling_removable``), the run that ended first first across
-        them, each one's uncommitted changes kept on its recovery ref and in that home's recovery.jsonl first; the ids
-        removed."""
         held: list[tuple[WorkerHome, int]] = []
         removed: list[int] = []
         try:
@@ -510,9 +410,6 @@ class Cleanup:
         return removed
 
     async def sweep(self, now: datetime | None = None) -> list[int]:
-        """Remove the worktrees and records of runs that ended more than 7 days ago (30 for a parked run, ``_old``), and
-        those of ended runs whose work the hub says merged (``_merged_work``), each worktree's uncommitted changes
-        kept first (``_recover``); their ids."""
         async with self.removing, _home_lock(self.daemon.home.root) as locked:
             if not locked:
                 log.info(
@@ -548,9 +445,6 @@ class Cleanup:
         return removed
 
     def _still_ended(self, run_id: int) -> dict | None:
-        """The record of run ``run_id`` as it is on disk now, while the cleanup may still remove what it names: the run
-        ended, this daemon holds it no more, and no run this daemon holds resumes it or goes on from its lost attempt
-        (a run that went on from it already took its worktrees out of the record, ``Conversation.adopt``). Else None."""
         held = self.daemon.runs
         record = self.daemon.home.load_run(run_id)
         if record is None or run_id in held or not record.get("finished_at"):
@@ -560,9 +454,6 @@ class Cleanup:
         return record
 
     async def _merged_work(self, young: list[dict], records: list[dict]) -> set[int]:
-        """Of the runs of ``young`` (within their 7 days) whose worktrees this worker may remove (``_removable``, over
-        all its ``records``), those the hub says the work of merged (POST /v1/worker/merged); none without a hub, from
-        a hub before that route (asked once a daemon), or when it cannot answer now."""
         hub = self.daemon.hub
         if hub is None or not self.asks_merged:
             return set()
@@ -584,9 +475,6 @@ class Cleanup:
         return found
 
     def _removable(self, record: dict, records: list[dict]) -> bool:
-        """Whether ``record``'s run is one whose worktrees may go once its work merged: it ended and this daemon holds
-        it no more, it is not parked, no run went on from it (``Conversation.adopt``, ``adopt_lost``), its record names
-        a worktree, and no run that has not ended uses its directory or one of its worktrees."""
         held = self.daemon.runs
         if record["id"] in held or not record.get("finished_at") or record.get("resumed_by"):
             return False
@@ -603,11 +491,6 @@ class Cleanup:
         return True
 
     async def _recover(self, record: dict, home: WorkerHome | None = None) -> bool:
-        """Commit what each worktree of ``record``'s run has not committed to a ref of its checkout
-        (``gitops.save_wip``, ``refs/evo-recovery/run-<id>/<folder>``) and add a line for it to the worker's recovery
-        file (``WorkerHome.note_recovery``): the run, the repo, the branch, HEAD and the WIP commit. Whether every
-        worktree was kept or had nothing to keep; the run's worktrees stay when one could not be. ``home`` is the worker
-        home the run is of, this daemon's when None."""
         home = home or self.daemon.home
         run_id = record["id"]
         items = record.get("repos") if run_kinds.of(record.get("kind")).directory else [record]
@@ -644,8 +527,6 @@ class Cleanup:
         return True
 
     def _note_failure(self, home: WorkerHome, run_id: int, worktree: str, error: str) -> None:
-        """Say in the run's record why its worktree stays (``recovery_error``), for ``worker list`` and the next
-        cleanup, which tries again, ``make_room`` among them."""
         record = home.load_run(run_id)
         if record is not None and record.get("finished_at"):
             record["recovery_error"] = {"at": datetime.now(UTC).isoformat(), "worktree": worktree, "error": error[:500]}
@@ -653,14 +534,11 @@ class Cleanup:
                 home.save_run(record)
 
     async def remove_worktree(self, record: dict, home: WorkerHome | None = None) -> None:
-        """Remove a run's worktree and its evo-run branch; for a plan run, each repo's, then the run's directory. A
-        plan run whose worktrees a resumed run took over names none of them any more. The Compose stacks started from
-        them go first (``_remove_stacks``). ``home`` is the worker home the run is of, this daemon's when None."""
         home = home or self.daemon.home
         run_id = record.get("id")
         try:
             await self._remove_stacks(_paths(record))
-        except Exception:  # the engine never keeps a worktree
+        except Exception:
             log.exception("removing the stacks of a worktree failed", extra={"run_id": record.get("id")})
         if run_kinds.of(record.get("kind")).directory:
             for item in record.get("repos") or []:
@@ -690,9 +568,6 @@ class Cleanup:
     async def _keep_commits(
         self, item: dict, checkout: Path, branch: str, home: WorkerHome, run_id: int | None
     ) -> bool:
-        """Before ``branch`` goes: when it has commits no remote holds, point a recovery ref
-        (``refs/evo-recovery/run-<id>/<folder>-commits``) at its tip and note it in the home's recovery.jsonl. Whether
-        the branch may be deleted: it has nothing unpushed, or the ref is made; not when git could not say or keep it."""
         try:
             if not await gitops.unpushed_commits(checkout, branch):
                 return True

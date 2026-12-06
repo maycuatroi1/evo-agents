@@ -1,15 +1,4 @@
-"""An in-RAM inverted index that scores as SQLite's FTS5 ``bm25`` does: what ``evo_agents.kg.snapshot.text`` reads
-the full-text rows of a snapshot with, in place of ``node_fts``, ``node_fts_aud``, ``node_tri`` and ``code_fts``.
-
-- Tokens are cut as FTS5's tokenizers cut them: ``unicode61 remove_diacritics 2`` keeps runs of letters and
-  digits, lower-cased, accents removed (``words``); with ``tokenchars '_-$'`` (``code_fts``) those three join a word
-  too (``code_words``); the trigram tokenizer (``node_tri``) reads every three characters of a text.
-- A query is the subset of FTS5's syntax ``evo_agents.kg.search`` writes: quoted phrases, a phrase's last word as a
-  prefix (``"word"*``), AND, OR and parentheses, AND binding tighter than OR (``parse``).
-- A row's score is FTS5's: over the phrases of the query, IDF times f * (k1 + 1) / (f + k1 * (1 - b + b * D /
-  avgdl)), k1 1.2 and b 0.75, f the phrase's hits in each column times the column's weight, D the row's tokens, IDF
-  ln((N - n + 0.5) / (n + 0.5)) over the N rows of the table, n of which hold the phrase, or 1e-6 when that is not
-  above 0. The score is negated, lower is better, as ``bm25()`` returns it."""
+"""An in-RAM inverted index that tokenizes and scores as SQLite's FTS5 ``bm25`` does."""
 
 from __future__ import annotations
 
@@ -29,56 +18,47 @@ K1 = 1.2
 B = 0.75
 _WORD = re.compile(r"[^\W_]+")
 _CODE_WORD = re.compile(r"[\w$-]+")
-APART = "\x00"  # between the rows of a column read as one text
+APART = "\x00"
 _PAST = "\U0010ffff"  # sorts after every character a token holds: a prefix and it bound the tokens it starts
 
 
 @lru_cache(maxsize=1 << 16)
 def _bare(token: str) -> str:
-    """``token`` lower-cased, accents removed; the words of a language repeat, so each is worked out once."""
     decomposed = unicodedata.normalize("NFD", token.lower())
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
 def words(text: str) -> list[str]:
-    """The tokens ``unicode61 remove_diacritics 2`` cuts ``text`` into. An ASCII text is lower-cased whole, which
-    moves no boundary between tokens, and cut in one call: most of a graph's text is."""
     if text.isascii():
         return _WORD.findall(text.lower())
     return [t for t in (_bare(w) if not w.isascii() else w.lower() for w in _WORD.findall(text)) if t]
 
 
 def code_words(text: str) -> list[str]:
-    """The tokens of ``code_fts``'s tokenizer: ``_``, ``-`` and ``$`` inside a word."""
     if text.isascii():
         return _CODE_WORD.findall(text.lower())
     return [t for t in (_bare(w) if not w.isascii() else w.lower() for w in _CODE_WORD.findall(text)) if t]
 
 
 def trigrams(text: str) -> list[str]:
-    """The tokens of the trigram tokenizer: every three characters of ``text``, case folded."""
     low = text.lower()
     return [low[i : i + 3] for i in range(len(low) - 2)]
 
-
-# -- a query ---------------------------------------------------------------------------------------------------------
 
 _TOKEN = re.compile(r'\s*(?:(?P<phrase>"(?:[^"]|"")*")(?P<star>\*)?|(?P<op>AND|OR)\b|(?P<paren>[()]))')
 
 
 @dataclass(frozen=True)
 class Phrase:
-    text: str  # as quoted, without the quotes
+    text: str
     prefix: bool
 
 
 class QueryError(ValueError):
-    """A query this index cannot read: FTS5 would fail on it too, and a search of it gives nothing."""
+    pass
 
 
 def parse(query: str) -> tuple[list[Phrase], tuple]:
-    """The phrases of an FTS5 query in order, each as often as written, and its tree: ("p", phrase number), ("and",
-    children) or ("or", children)."""
     tokens: list[tuple[str, str]] = []
     pos = 0
     while pos < len(query):
@@ -140,7 +120,6 @@ def _atom(tokens, i: int, phrases: list[Phrase]) -> tuple[tuple, int]:
 
 
 def matching(tree: tuple, hits: Sequence[dict[int, tuple]]) -> set[int]:
-    """The rows ``tree`` matches, given each phrase's hits (row: hits per column)."""
     if tree[0] == "p":
         return set(hits[tree[1]])
     parts = [matching(child, hits) for child in tree[1]]
@@ -150,7 +129,6 @@ def matching(tree: tuple, hits: Sequence[dict[int, tuple]]) -> set[int]:
 
 
 def _cut(found: list[tuple[int, float]], k: int) -> list[tuple[int, float]]:
-    """The rows of ``found`` scoring at most the ``k``-th best score, ties at it included, by row."""
     if len(found) <= k:
         return found
     if k <= 0:
@@ -160,9 +138,6 @@ def _cut(found: list[tuple[int, float]], k: int) -> list[tuple[int, float]]:
 
 
 def _postings(rows, numbers, tokenize, columns: int) -> tuple[dict[str, array], array]:
-    """Per token of ``rows``, one flat array of records [row, c0, c1, ...] (each row numbered by ``numbers``), and
-    the tokens of each row. A dict and a tuple per (token, row) pair made the snapshot millions of objects, minutes of
-    the api's CPU to build on the hub, and gigabytes to keep."""
     postings: dict[str, array] = {}
     sizes = array("I")
     for n, row in zip(numbers, paced(rows), strict=True):
@@ -191,14 +166,6 @@ def _kept(keep, n: int) -> bool:
 
 
 class Table:
-    """The rows of one FTS5 table: per row the text of each indexed column, per token the rows and how often each
-    column holds it, each row's tokens and the table's. ``tokenize`` cuts a text as the table's tokenizer does.
-
-    The postings are one CSR over the sorted vocabulary: token ``i`` holds records ``offsets[i]`` to ``offsets[i +
-    1]``, each a row (ascending) and how often each column holds the token. With numpy they are ``docs`` (int32) and
-    ``counts`` (uint32, a row per record) and the search is vectorised (``wand_top_k``); without it one flat
-    ``array('I')`` of records [row, c0, c1, ...] the same code reads in pure Python."""
-
     def __init__(self, rows: Sequence[Sequence[str]], tokenize: Callable[[str], list[str]]):
         self.rows = tuple(tuple(r) for r in paced(rows))
         self.tokenize = tokenize
@@ -219,9 +186,8 @@ class Table:
         self.fast = _np is not None
         if self.fast:
             self._vectorise()
-        # a trigram table's texts, joined (``_substrings``): made now, not by the first search that needs them
         self.joined: list[tuple] | None = [self._joined(c) for c in range(columns)] if tokenize is trigrams else None
-        self.phrases: dict[tuple[str, bool], tuple] = {}  # the last PHRASES_HELD costly ``_phrase_arrays``
+        self.phrases: dict[tuple[str, bool], tuple] = {}
 
     def _vectorise(self) -> None:
         np = _np
@@ -238,8 +204,6 @@ class Table:
         self.flat = None
 
     def _normed(self) -> None:
-        """Each row's BM25 length norm, as ``score`` computes it: the same operations in the same order, so the same
-        float64 each row gets there."""
         np = _np
         assert np is not None
         sizes = np.frombuffer(self.sizes, dtype=np.uint32).astype(np.float64) if self.sizes else np.zeros(0)
@@ -247,9 +211,6 @@ class Table:
         self.norm = K1 * (1 - B + B * sizes / avgdl) if avgdl else np.full(len(self.rows), K1 * (1 - B))
 
     def updated(self, rows: Sequence[Sequence[str]], old: Sequence[int]) -> Table:
-        """The table of ``rows``, each of which is this table's row ``old[i]`` or, where that is -1, a new one: only
-        the new rows are cut into tokens, and the postings of the others are renumbered. The table equals one made of
-        ``rows``; without numpy, or when the rows kept are not in their order here, it is one."""
         if not self.fast or _np is None:
             return Table(rows, self.tokenize)
         from evo_agents.kg.snapshot.delta import fts as snapshot_fts_update
@@ -261,17 +222,14 @@ class Table:
         return len(self.rows)
 
     def _span(self, token: str) -> tuple[int, int]:
-        """The records of ``token``: [start, end) of the CSR, empty when no row holds it."""
         i = self.token_ids.get(token)
         return (0, 0) if i is None else (self.offsets[i], self.offsets[i + 1])
 
     def _prefixed(self, prefix: str) -> tuple[int, int]:
-        """The tokens starting with ``prefix``: a run [first, last) of the sorted vocabulary."""
         first = bisect_left(self.vocabulary, prefix)
         return first, bisect_left(self.vocabulary, prefix + _PAST, first) if prefix else len(self.vocabulary)
 
     def _held(self, token: str) -> dict[int, tuple]:
-        """Each row holding ``token``: how often each of its columns holds it."""
         start, end = self._span(token)
         if self.fast:
             return dict(zip(self.docs[start:end].tolist(), map(tuple, self.counts[start:end].tolist()), strict=True))
@@ -280,7 +238,6 @@ class Table:
         return {flat[i]: tuple(flat[i + 1 : i + width]) for i in range(start * width, end * width, width)}
 
     def _rows_of(self, token: str) -> list[int]:
-        """The rows holding ``token``, ascending."""
         start, end = self._span(token)
         if self.fast:
             return self.docs[start:end].tolist()
@@ -293,7 +250,6 @@ class Table:
         return list(self.vocabulary[first:last])
 
     def hits(self, phrase: Phrase) -> dict[int, tuple]:
-        """Each row holding ``phrase``: how often each of its columns holds it."""
         if self.fast:
             docs, counts = _phrase_arrays(self, phrase)
             return dict(zip(docs.tolist(), map(tuple, counts.tolist()), strict=True))
@@ -311,11 +267,9 @@ class Table:
         return self._sequence(tokens, prefix=phrase.prefix, text=phrase.text)
 
     def count(self, phrase: Phrase) -> int:
-        """How many rows hold ``phrase``: the n of its IDF."""
         return len(_phrase_arrays(self, phrase)[0]) if self.fast else len(self.hits(phrase))
 
     def held_by(self, phrase: Phrase, rows: Iterable[int]) -> tuple[int, dict[int, tuple]]:
-        """How many rows hold ``phrase``, and the hits per column of those of ``rows`` that do."""
         if not self.fast:
             found = self.hits(phrase)
             return len(found), {n: found[n] for n in rows if n in found}
@@ -331,7 +285,6 @@ class Table:
         return len(docs), dict(zip(wanted.tolist(), map(tuple, counts[at].tolist()), strict=True))
 
     def candidates(self, tokens: list[str], prefix: bool) -> list[int]:
-        """The rows holding every token of ``tokens`` but the last, and the last (as a prefix when ``prefix``)."""
         last = self._tokens(tokens[-1]) if prefix else [tokens[-1]]
         if self.fast:
             return _candidates(self, tokens[:-1], last)
@@ -346,10 +299,6 @@ class Table:
         return sorted(found & ends)
 
     def _sequence(self, tokens: list[str], prefix: bool, text: str) -> dict:
-        """The rows holding ``tokens`` one after the other in a column, the last as a prefix when ``prefix``, by
-        row. A row cut into trigrams holds a run of them where its text, case folded, holds ``text`` (the trigrams
-        of a query are three characters long: a prefix matches as the whole trigram): ``_substrings`` counts those
-        without cutting a row."""
         sought = text.lower()
         if self.tokenize is trigrams and APART not in sought:
             return self._substrings(sought)
@@ -361,9 +310,6 @@ class Table:
         return out
 
     def _substrings(self, sought: str) -> dict[int, tuple]:
-        """Each row whose text, case folded, holds ``sought``: how often each column does, overlaps counted. Each
-        column's texts are read as one, case folded once and kept, with APART between rows: with numpy as UTF-8
-        bytes (a valid UTF-8 text starts only at a character's first byte), searched a byte at a time."""
         if self.joined is None:
             self.joined = [self._joined(c) for c in range(self.columns)]
         if self.fast:
@@ -413,7 +359,6 @@ class Table:
         return value if value > 0 else 1e-6
 
     def score(self, n: int, hits: Sequence[dict[int, tuple]], idfs: Sequence[float], weights: Sequence[float]) -> float:
-        """FTS5's bm25 of row ``n`` for phrases with ``hits`` and ``idfs``, columns weighed by ``weights``."""
         avgdl = self.avgdl
         norm = K1 * (1 - B + B * self.sizes[n] / avgdl) if avgdl else K1 * (1 - B)
         score = 0.0
@@ -426,7 +371,6 @@ class Table:
         return -score
 
     def matching_rows(self, phrases: list[Phrase], tree: tuple, among: set[int]) -> set[int]:
-        """The rows of ``among`` that the query of ``phrases`` and ``tree`` (``parse``) matches."""
         if not self.fast:
             return matching(tree, [self.hits(p) for p in phrases]) & among
         np = _np
@@ -435,8 +379,6 @@ class Table:
         return set(_rows(self, tree, phrases, rows, {}).tolist()) if len(rows) else set()
 
     def search(self, query: str, weights: Sequence[float], keep=None) -> list[tuple[int, float]]:
-        """(row, bm25) of the rows matching ``query`` and kept by ``keep`` (a callable of a row, or a mask over the
-        rows), by row; [] for a query FTS5 cannot read."""
         try:
             phrases, tree = parse(query)
         except QueryError:
@@ -449,13 +391,6 @@ class Table:
 
 
 def wand_top_k(table: Table, query: str, weights: Sequence[float], k: int, keep=None) -> list[tuple[int, float]]:
-    """(row, bm25) of the ``k`` best rows matching ``query`` and kept by ``keep``, by row, every row tied with the
-    ``k``-th best included: exactly the rows of ``table.search`` a sort by score and any tie-break then cut to ``k``
-    can keep, each with the same score.
-
-    With numpy a query of one phrase, or of phrases ORed, adds each phrase's score into one array over the table's
-    rows (``_dense``): a pass over the phrases' postings, with no row looked up in them. Any other query, and every
-    query without numpy, scores all the rows it matches."""
     try:
         phrases, tree = parse(query)
     except QueryError:
@@ -469,26 +404,20 @@ def wand_top_k(table: Table, query: str, weights: Sequence[float], k: int, keep=
     return _exhaustive(table, phrases, tree, weights, keep, k)
 
 
-# -- the numpy path --------------------------------------------------------------------------------------------------
-
 try:
     import numpy as _np
-except ImportError:  # the search reads the postings in pure Python
+except ImportError:
     _np = None
 
-KEPT_RUN = 256  # rows a reader's callable ``keep`` is asked of at a time, best first (``_kept_best``)
+KEPT_RUN = 256
 
 
-PREFIX_SORT = 16  # a prefix whose postings are more than a 16th of the rows sums them by row instead of sorting
-PHRASES_HELD = 64  # phrases a table keeps the rows of: the stages of one query, and its audience, read them again
-PHRASE_BYTES = 32 << 20  # bytes of those rows a table keeps at most; a phrase of over a quarter of it is not kept
+PREFIX_SORT = 16
+PHRASES_HELD = 64
+PHRASE_BYTES = 32 << 20
 
 
 def _phrase_arrays(table: Table, phrase: Phrase):
-    """(rows ascending, hits per column) of the rows holding ``phrase``, as numpy arrays, read only. A phrase whose
-    rows cost more than a slice of the postings (several tokens, or a prefix several tokens start) is kept, the last
-    PHRASES_HELD of them within PHRASE_BYTES: a query reads each phrase at each of its stages
-    (``search.fts_queries``)."""
     np = _np
     assert np is not None
     tokens = table.tokenize(phrase.text)
@@ -512,7 +441,6 @@ def _phrase_arrays(table: Table, phrase: Phrase):
 
 
 def _make_room(held: dict, size: int) -> None:
-    """Let the oldest phrases of ``held`` go until one more of ``size`` bytes fits PHRASES_HELD and PHRASE_BYTES."""
     try:
         used = sum(docs.nbytes + counts.nbytes for docs, counts in list(held.values()))
         while held and (len(held) >= PHRASES_HELD or used + size > PHRASE_BYTES):
@@ -536,7 +464,6 @@ def _costly_arrays(table: Table, phrase: Phrase, tokens: list[str]):
     start, end = (table.offsets[first], table.offsets[last]) if last > first else (0, 0)
     docs, counts = table.docs[start:end].astype(np.int64), table.counts[start:end]
     if last - first > 1 and len(docs) * PREFIX_SORT > len(table.rows):
-        # postings dense enough that counting them by row beats sorting them: the same rows and sums
         held = np.flatnonzero(np.bincount(docs, minlength=len(table.rows)))
         summed = np.empty((len(held), table.columns), dtype=np.uint32)
         for c in range(table.columns):
@@ -551,7 +478,6 @@ def _costly_arrays(table: Table, phrase: Phrase, tokens: list[str]):
 
 
 def _unique(rows):
-    """``rows`` sorted, each once: by a sort, which is faster than numpy's hashing ``unique`` on these."""
     np = _np
     assert np is not None
     rows = np.sort(rows)
@@ -559,8 +485,6 @@ def _unique(rows):
 
 
 def _both(rows, other):
-    """The rows of ``rows`` that ``other`` holds too, both ascending, each once: the smaller looked up in the
-    larger, as ``np.intersect1d`` with ``assume_unique`` gives them but for the dtype, which is the smaller's."""
     np = _np
     assert np is not None
     if len(rows) > len(other):
@@ -572,7 +496,6 @@ def _both(rows, other):
 
 
 def _substring_rows(table: Table, sought: bytes):
-    """(rows ascending, hits per column) of the rows whose text, case folded, holds ``sought`` (``_substrings``)."""
     np = _np
     assert np is not None
     if table.joined is None:
@@ -591,12 +514,10 @@ def _substring_rows(table: Table, sought: bytes):
     return rows, counts
 
 
-SUBSTRING_CANDIDATES = 4000  # rows holding every trigram of a text, at most, read one by one rather than scanned
+SUBSTRING_CANDIDATES = 4000
 
 
 def _held_substring(table: Table, sought: bytes):
-    """``_substring_rows`` of a trigram table read from the rows holding every trigram of ``sought`` alone, which
-    every row holding ``sought`` is among; None when it is no such text or too many rows hold them all."""
     np = _np
     assert np is not None
     try:
@@ -610,8 +531,6 @@ def _held_substring(table: Table, sought: bytes):
 
 
 def _gram_rows(table: Table, text: str, rows):
-    """The rows (of ``rows``, sorted, when given) holding every trigram of ``text``, which every row whose text holds
-    ``text`` is among, ascending; None when ``text`` is no such text (a trigram table's, folded, without APART)."""
     grams = set(trigrams(text)) if table.tokenize is trigrams and APART not in text else set()
     if not grams or any(g != g.lower() for g in grams):
         return None
@@ -625,7 +544,6 @@ def _gram_rows(table: Table, text: str, rows):
 
 
 def _substring_among(table: Table, sought: bytes, found):
-    """``_substring_rows`` of the rows ``found`` (int64, ascending) alone: their texts read one after the other."""
     np = _np
     assert np is not None
     if table.joined is None:
@@ -633,7 +551,6 @@ def _substring_among(table: Table, sought: bytes, found):
     pattern = np.frombuffer(sought, dtype=np.uint8)
     counts = np.zeros((len(found), table.columns), dtype=np.uint32)
     for c, (whole, starts) in enumerate(table.joined):
-        # the candidates' texts, each with the APART after it, gathered as one: no match crosses an APART
         first = starts[found]
         ends = starts[np.minimum(found + 1, len(starts) - 1)]
         ends[found + 1 >= len(starts)] = len(whole)
@@ -647,7 +564,6 @@ def _substring_among(table: Table, sought: bytes, found):
 
 
 def _found_at(whole, pattern):
-    """Where ``pattern`` starts in ``whole`` (uint8 arrays), ascending, overlaps included."""
     np = _np
     assert np is not None
     if len(whole) < len(pattern):
@@ -672,7 +588,6 @@ def _candidates(table: Table, tokens: list[str], last: list[str]) -> list[int]:
 
 
 def _weighed(counts, weights: Sequence[float]):
-    """f of each row: its hits per column times the column's weight, summed in ``score``'s order."""
     np = _np
     assert np is not None
     f = np.zeros(len(counts))
@@ -682,7 +597,6 @@ def _weighed(counts, weights: Sequence[float]):
 
 
 def _scores(table: Table, rows, found: list, idfs: list[float], weights: Sequence[float]):
-    """The bm25 of each row of ``rows`` (ascending) for phrases ``found`` (``_phrase_arrays``), as ``score`` sums it."""
     np = _np
     assert np is not None
     total = np.zeros(len(rows))
@@ -697,7 +611,6 @@ def _scores(table: Table, rows, found: list, idfs: list[float], weights: Sequenc
 
 
 def _keep_rows(rows, keep):
-    """The rows of ``rows`` ``keep`` keeps: a mask over the table's rows, or a callable of one."""
     np = _np
     assert np is not None
     if keep is None or not len(rows):
@@ -718,9 +631,6 @@ def _top(rows, scores, k: int | None) -> list[tuple[int, float]]:
 
 
 def _exhaustive(table: Table, phrases, tree, weights, keep, k: int | None) -> list[tuple[int, float]]:
-    """The rows matching ``tree`` (``_rows``), kept by ``keep``, scored: each phrase's hits read for those rows alone
-    and its IDF from its count (``_count``), so a query that matches few rows costs few, and one that matches none
-    no IDF."""
     np = _np
     assert np is not None
     whole: dict[int, tuple] = {}
@@ -732,12 +642,10 @@ def _exhaustive(table: Table, phrases, tree, weights, keep, k: int | None) -> li
     return _top(rows, _scores(table, rows, found, idfs, weights), k)
 
 
-COUNTS_HELD = 1 << 16  # phrases a table keeps the count of (``_count``), at most: a few dozen bytes each
+COUNTS_HELD = 1 << 16
 
 
 def _count(table: Table, phrase: Phrase) -> int:
-    """How many rows hold ``phrase``, the n of its IDF: ``len(_phrase_arrays(...)[0])``, kept per table, so a word
-    many queries hold is counted once. A table's rows never change (an update makes a new table)."""
     np = _np
     assert np is not None
     tokens = table.tokenize(phrase.text)
@@ -754,7 +662,7 @@ def _count(table: Table, phrase: Phrase) -> int:
     counted = table.__dict__.setdefault("counted", {})
     n = counted.get(key)
     if n is None:
-        if len(tokens) == 1:  # a prefix: the rows its tokens' postings name, each once
+        if len(tokens) == 1:
             first, last = table._prefixed(tokens[0])
             start, end = (table.offsets[first], table.offsets[last]) if last > first else (0, 0)
             mark = np.zeros(len(table.rows), dtype=bool)
@@ -769,7 +677,6 @@ def _count(table: Table, phrase: Phrase) -> int:
 
 
 def _restrict(found, rows):
-    """``found`` (rows ascending, hits per column) of the rows of ``rows`` (int64, ascending) alone."""
     np = _np
     assert np is not None
     docs, counts = found
@@ -781,8 +688,6 @@ def _restrict(found, rows):
 
 
 def _within(table: Table, phrase: Phrase, rows):
-    """``_phrase_arrays`` of the rows of ``rows`` (int64, ascending) alone, read from those rows where that costs
-    less than reading the whole table: the same rows and hits."""
     np = _np
     assert np is not None
     tokens = table.tokenize(phrase.text)
@@ -832,8 +737,6 @@ def _within(table: Table, phrase: Phrase, rows):
 
 
 def _narrowed(table: Table, rows, tokens: list[str], prefix: bool):
-    """The rows of ``rows`` holding every token of ``tokens`` but the last, and the last (as a prefix when
-    ``prefix``): ``Table.candidates`` among ``rows``."""
     np = _np
     assert np is not None
     for t in tokens[:-1] if prefix else tokens:
@@ -851,10 +754,6 @@ def _narrowed(table: Table, rows, tokens: list[str], prefix: bool):
 
 
 def _rows(table: Table, tree: tuple, phrases, within, whole: dict):
-    """The rows matching ``tree`` (``parse``), of ``within`` (ascending) when given, ascending, each once. The
-    children of an AND are read from the cheapest (``_estimate``) on, each among the rows the ones before it left,
-    so no phrase of an AND is read over the whole table but the first, and none once no row is left. ``whole``
-    gets the ``_phrase_arrays`` of the phrases read whole, by number."""
     np = _np
     assert np is not None
     if tree[0] == "p":
@@ -880,7 +779,6 @@ def _rows(table: Table, tree: tuple, phrases, within, whole: dict):
 
 
 def _estimate(table: Table, tree: tuple, phrases) -> int:
-    """About how many postings reading ``tree`` takes: what ``_rows`` orders an AND's children by."""
     if tree[0] == "and":
         return min(_estimate(table, child, phrases) for child in tree[1])
     if tree[0] == "or":
@@ -897,9 +795,6 @@ def _estimate(table: Table, tree: tuple, phrases) -> int:
 
 
 def _superset(table: Table, tree: tuple, phrases, whole: dict):
-    """(rows ascending among which are all the rows matching ``tree``, whether they are those rows): for a phrase of
-    several tokens the rows holding the first (each trigram, for a trigram table), read from the postings alone;
-    else the rows matching it."""
     if tree[0] == "p":
         phrase = phrases[tree[1]]
         tokens = table.tokenize(phrase.text)
@@ -915,8 +810,6 @@ def _superset(table: Table, tree: tuple, phrases, whole: dict):
 
 
 def _dense(table: Table, phrases, weights, k: int, keep) -> list[tuple[int, float]]:
-    """``_exhaustive`` of phrases ORed: each phrase's part added into an array over the rows, row by row as
-    ``_scores`` adds it, so each row gets the same float64."""
     np = _np
     assert np is not None
     found = [_phrase_arrays(table, p) for p in phrases]
@@ -936,8 +829,6 @@ def _dense(table: Table, phrases, weights, k: int, keep) -> list[tuple[int, floa
 
 
 def _kept_best(rows, scores, k: int, keep) -> list[tuple[int, float]]:
-    """``_top`` of the rows a callable ``keep`` keeps, which is asked of the rows best first, KEPT_RUN at a time,
-    until ``k`` are kept and no row left can tie the ``k``-th: a reader's audience filter is Python, a row at a time."""
     np = _np
     assert np is not None
     order = np.argsort(scores, kind="stable")
@@ -953,15 +844,13 @@ def _kept_best(rows, scores, k: int, keep) -> list[tuple[int, float]]:
     return _top(rows[chosen], scores[chosen], k)
 
 
-RUNS = 4096  # new records up to which ``copy_kept`` copies the old ones run by run, past it through a mask
+RUNS = 4096
 
 
 def copy_kept(out, counts, held, placed) -> None:
-    """``out[free] = counts[held]``, ``free`` the rows of ``out`` not in ``placed`` (ascending): for a delta's few new
-    records, as slices of the runs between them, a fraction of the time of a boolean mask over a million rows."""
     np = _np
     assert np is not None
-    if counts.ndim > 1:  # a record as one item of its bytes: a mask over rows of 2 or 3 columns took 10 times as long
+    if counts.ndim > 1:
         whole = np.dtype((np.void, counts.dtype.itemsize * counts.shape[1]))
         out, counts = out.view(whole).reshape(-1), np.ascontiguousarray(counts).view(whole).reshape(-1)
     kept = counts if bool(held.all()) else counts[held]

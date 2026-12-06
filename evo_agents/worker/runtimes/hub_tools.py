@@ -1,26 +1,4 @@
-"""The hub's MCP server for the agent of a run of the Curator, whatever the worker's machine has configured (finding #65
-of evo-agents, proposal #28): the prompt of a review run names the hub's tools, and a worker that has no evo-hub plugin
-gave its agent none of them, so each night the agent wrote its own bridge to ``evo-agents hub mcp`` before it read
-anything. A task run of a plugin's agent type is the same (plan loop-engine, the checkpoint of step 1, answer 7): its
-task names the plugin's tools (``canvas__*``, ``srs__*``), which a run on Codex had no way to call.
-
-A run whose claim names a Curator role in ROLES (``context.run["curator"]["role"]``: the Reviewer, the Builder, the
-Judge; a replay run and a history run call none of the hub's tools, ``mcp_tools.RUN_TOOLS``), or a run of a kind
-whose agent calls the hub's tools (``runner.traits.Kind.hub_server``: a task run, always of an agent type, and a question
-run, whose prompt names the hub's tools), and whose
-agent runs on this machine (not in a container of a plugin's environment) gets SERVER, the stdio proxy ``evo-agents hub
-mcp`` of this install (``COMMAND``: this interpreter, isolated, so a checkout of evo_agents in the worktree is never imported). Inside
-a run the proxy speaks with the worker's token and X-Evo-Run (``evo_agents.hub.mcp.proxy``), so the machine needs no
-``hub login``; the hub answers the run's project alone and shows its agent only what it may call. The server gets the
-run's EVO_RUN_ID and EVO_WORKER_HOME in its environment, which Codex does not pass to a server by itself.
-
-It is left out when the session would have the hub's tools already, so they are not offered twice: Claude Code with the
-evo-hub plugin on and installed (``claude_plugins.plugin_on``), or a server named SERVER in the user's ``.claude.json``;
-Codex with a server of that name in its config; and when the run's agent profile allows no such server.
-
-The agent of a claude-code run with a config dir of its own (``claude_home``), of any kind, gets SERVER in that dir's
-``.claude.json`` (``home_server``) unless it runs in a container or its profile allows no such server.
-"""
+"""The hub's MCP server for the agent of a run that calls the hub's tools, unless its session has it already."""
 
 from __future__ import annotations
 
@@ -36,16 +14,14 @@ from evo_agents.worker.environments import Container
 from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runtimes import claude_home, profiles
 
-SERVER = SERVER_NAME  # evo-hub, as the plugin names its server
+SERVER = SERVER_NAME
 PLUGIN = "evo-hub"
-ROLES = ("reviewer", "builder", "judge")  # the Curator's runs whose agent calls the hub's tools
-PASSED = ("EVO_RUN_ID", "EVO_WORKER_HOME", "EVO_RUN_PROJECT")  # what the proxy reads inside a run
+ROLES = ("reviewer", "builder", "judge")
+PASSED = ("EVO_RUN_ID", "EVO_WORKER_HOME", "EVO_RUN_PROJECT")
 COMMAND = (sys.executable or "python3", "-I", "-m", "evo_agents", "hub", "mcp")
 
 
 def wanted(context: RunContext, profile=None) -> bool:
-    """Whether the agent of ``context`` gets the hub's MCP server from its adapter (see the module), before what the
-    runtime's own configuration holds is looked at."""
     curator = context.run.get("curator")
     role = curator.get("role") if isinstance(curator, Mapping) else None
     typed = run_kinds.of(context.run.get("kind")).hub_server
@@ -59,7 +35,6 @@ def _env(context: RunContext) -> dict[str, str]:
 
 
 def _claude_configured(env: Mapping[str, str], cwd: Path) -> bool:
-    """Whether Claude Code would give the session a hub server already: the evo-hub plugin, or one by hand."""
     if claude_plugins.plugin_on(PLUGIN, env, cwd):
         return True
     configured = env.get("CLAUDE_CONFIG_DIR")
@@ -69,7 +44,6 @@ def _claude_configured(env: Mapping[str, str], cwd: Path) -> bool:
 
 
 def claude_servers(context: RunContext, profile=None) -> dict:
-    """What ``ClaudeAgentOptions.mcp_servers`` gains for the agent of ``context``: SERVER, or nothing."""
     if not wanted(context, profile) or _claude_configured(context.env, Path(context.worktree)):
         return {}
     command, *args = COMMAND
@@ -77,8 +51,6 @@ def claude_servers(context: RunContext, profile=None) -> dict:
 
 
 def home_server(context: RunContext, profile=None) -> dict | None:
-    """SERVER as the ``.claude.json`` of a claude-code agent's config dir of its own names it (``claude_home``), for
-    a run of any kind: None when the agent runs in a container, or the run's profile allows no such server."""
     if isinstance(context.environment, Container) or not (profile is None or profile.allows_server(SERVER)):
         return None
     command, *args = COMMAND
@@ -86,8 +58,6 @@ def home_server(context: RunContext, profile=None) -> dict | None:
 
 
 def tui_args(context: RunContext, runtime: str) -> list[str]:
-    """The arguments of the ``claude`` TUI of the run of ``context``: when its agent has a config dir of its own
-    (``claude_home.isolated``), SERVER alone (``claude_home.mcp_config``), else none."""
     if not claude_home.isolated(context.run, runtime, context.env, context.worktree):
         return []
     hub = home_server(context, profiles.profile_of(context))
@@ -95,8 +65,6 @@ def tui_args(context: RunContext, runtime: str) -> list[str]:
 
 
 def codex_servers(context: RunContext, configured: Iterable[str], profile=None) -> dict:
-    """What the ``mcp_servers`` of a Codex thread's config gains for the agent of ``context``: SERVER, unless one of
-    the servers the owner's or the worktree's codex config names (``configured``) is it already."""
     if not wanted(context, profile) or SERVER in set(configured):
         return {}
     command, *args = COMMAND

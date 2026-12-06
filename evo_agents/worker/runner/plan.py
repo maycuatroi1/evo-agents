@@ -1,49 +1,4 @@
-"""A plan run (kind ``plan``, ``PlanRun``): every step of a plan not done yet, in one session, or in a session for
-each step when it was dispatched with ``session_per_step`` (``sessions``).
-
-1. ``leased``: the daemon takes the run's leases for all its repos and checks what the run needs (``access.check``),
-   among which that a credential its agent has opens a pull request in each repo on GitHub whose branch in the plan
-   is not a default branch (``pull_repos``), as the agent lands that branch through one; then it makes the directory
-   ``~/.evo/worker/worktrees/<project>-<run>`` with a worktree of each repo of the run in it (``directory``), each on
-   the branch the plan names for that repo (``evo-run/<run>/<repo>`` when that branch is checked out elsewhere; the
-   push still goes to the plan's branch), and writes the plan as claimed to ``.evo-run/plan.yaml`` there. A repo the
-   plan names no branch for fails the run before the agent starts, and so does a default branch the plan does not
-   name for the repo. Each worktree whose repo asks for a Python environment gets it (``venv``), its ``.venv/bin``
-   first on the agent's PATH. A repo the run only reads (the plan's ``context_repos``, ``runs.READ_ONLY``) is
-   checked out too, detached at origin's default branch as a review run reads it (``RunDirectory.detached``); the
-   preflight checks that git reads it, never that it pushes there or opens a pull request, and it gets no Python
-   environment.
-2. ``running``: the agent works in that directory, with EVO_RUN_ID, EVO_RUN_KIND and EVO_WORKER_HOME, and reports
-   each step itself through ``evo-agents worker step`` (which runs the step's verify commands again, commits, pushes
-   the repo's branch and sends the step report), asks its owner through ``evo-agents worker ask``, and notifies with
-   ``evo-agents worker notify``. A default branch the remote moved on gets the step's commits on top of its tip, and
-   the step's verify runs again there before the push (``gitops.Replay``); when they do not go on top, or that verify
-   fails, ``worker step`` pushes them to ``evo-run/<run>``, sends the owner the notice ``run_failed`` naming it, reports
-   nothing and leaves ``runs/<run>/push_conflict.json``, and the run fails with push_conflict once the turn ends.
-3. ``waiting``: a turn that ends with a decision of the run open moves the run to waiting (``conversation``); a run
-   the hub parks keeps its session and worktrees for the run that resumes it. The next attempt of a run the hub lost
-   on this worker goes on in the lost attempt's session and worktrees when they are still here
-   (``Conversation.adopt_lost``), with no session for each step.
-   A turn that ends with nothing to wait for while the plan as the hub holds it has steps to do sends the agent back
-   to them in its session (``Conversation.keep_going``), at most ``keep_going`` turns in a row (the claim's) without a step
-   getting done; a run whose agent still leaves steps to do then pushes as below and fails with ``steps_left``,
-   rather than ending done with its plan unfinished. A run whose owner answered a decision with an option that ends it
-   (``ends_run``, the heartbeat's ``finish``) is not sent back: its agent's last turn takes the answer and writes the
-   summary, and the run ends done with the steps left as they are, its summary naming them (``ended_by_owner``).
-4. Once a turn ends with nothing to wait for, the daemon reports ``verifying`` and commits (leaving out what a run
-   of one step leaves out) and pushes what each repo it works in has left, never forced (a default branch only when
-   the plan names it, with the notice ``push_default_branch``; a repo it only reads is noted when the agent changed
-   it, and left as it is), and reports ``done`` with the agent's summary from
-   ``.evo-run/result.json``: no verify commands run at the end, since ``evo-agents worker step`` ran each step's. A
-   default branch the remote moved on gets the run's commits on top of its tip (``gitops.Replay``); when they do not go
-   on top, they go to ``evo-run/<run>``, the owner gets the notice ``run_failed`` naming it, and the run fails with
-   push_conflict. The log and the diffs of every repo are uploaded as for a run of one step.
-
-A Builder of the Curator (``spec["curator"]["role"] == "builder"``) is a plan run whose branch ``curator/...`` is
-pushed by the daemon alone, never a default branch (``gitops.check_push``, kind ``curator``), only with a leased
-credential, and on GitLab with the push options that open a merge request into the default branch; when its agent
-reports a step done, ``evo-agents worker step`` asks the daemon to push (``PlanRun.push_for_agent``).
-"""
+"""A plan run (kind ``plan``): every step of a plan not done yet, in one session or in a session for each step."""
 
 from __future__ import annotations
 
@@ -75,13 +30,10 @@ from evo_agents.worker.runner.transitions import MAX_SUMMARY_CHARS, start_refs
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-SUMMARY_IN_ERROR = 1000  # characters of the agent's summary the error of a run that fails with steps_left keeps
+SUMMARY_IN_ERROR_CHARS = 1000
 
 
 class PlanRun(RunKind):
-    """A plan run: a worktree of each of its repos in one directory, the agent in that directory doing every step not
-    done yet, waiting for its owner's answers between its turns, and the repos pushed at its end."""
-
     traits = run_kinds.KINDS["plan"]
     chat = False
 
@@ -90,16 +42,14 @@ class PlanRun(RunKind):
         run.title = run.spec.get("title") or f"plan {run.spec.get('plan_id')}"
         self.directory = RunDirectory(run)
         self.conversation = Conversation(run, self.directory)
-        # a new session of the agent for each step (``sessions``), or None: one session for every step
         self.sessions = StepSessions(self) if run.spec.get("session_per_step") is True else None
-        self.targets: dict[str, str] = {}  # a Builder's repo -> the default branch its merge request goes into
-        self.push_lock = asyncio.Lock()  # one push of the run at a time, the daemon's own or one its agent asked for
-        if self.builder:  # its agent pushes nothing itself: `evo-agents worker step` asks the daemon
+        self.targets: dict[str, str] = {}
+        self.push_lock = asyncio.Lock()
+        if self.builder:
             run.credentials.pusher = self.push_for_agent
 
     @property
     def builder(self) -> bool:
-        """Whether this plan run is a Builder of the Curator, which pushes its branch curator/... alone."""
         return self.run.curator is not None and self.run.curator.get("role") == "builder"
 
     async def steps(self) -> None:
@@ -125,7 +75,7 @@ class PlanRun(RunKind):
         if not runs.work_repos(repos):
             raise RunFailed("the plan run names no repo to work in")
         names = [entry.get("repo") for entry in repos]
-        pushes = access.repo_names(entry.get("repo") for entry in runs.work_repos(repos))  # none it only reads
+        pushes = access.repo_names(entry.get("repo") for entry in runs.work_repos(repos))
         await access.take_credentials(run, names)
         run.check()
         verify_commands = runs.open_verify(self.plan_body())
@@ -137,7 +87,7 @@ class PlanRun(RunKind):
         if self.sessions is not None:
             await self.sessions.work(cls)
             usage = self.sessions.usage()
-            conversation = self.conversation  # the steps keep_going leaves to do are none in these cases too
+            conversation = self.conversation
             done_with = not conversation.keep_turns or run.finish_asked.is_set() or run.mode == "interactive"
             left = [] if done_with else await self.steps_to_go() or []
         else:
@@ -152,8 +102,8 @@ class PlanRun(RunKind):
         await run.reports.report("verifying")
         run.check()
         diffstat = await self.push_repos()
-        if left:  # pushed first, so what the agent did is on origin for the run that goes on
-            said = f"; its summary: {shorten(run.summary, SUMMARY_IN_ERROR)}" if run.summary else ""
+        if left:
+            said = f"; its summary: {shorten(run.summary, SUMMARY_IN_ERROR_CHARS)}" if run.summary else ""
             raise RunFailed(
                 f"the agent ended its turns with step(s) {', '.join(left)} of the plan to do and no decision open, "
                 f"{self.conversation.keep_turns} times in a row after it was sent back to the plan{said}",
@@ -163,8 +113,6 @@ class PlanRun(RunKind):
         await run.reports.end("done", diffstat=diffstat, summary=run.summary, usage=usage)
 
     async def ended_by_owner(self) -> None:
-        """The owner answered a decision of the run with an option that ends it (``Run.request_finish``): the run ends
-        done whatever steps of its plan are left, its log and its summary saying which."""
         run = self.run
         left = await self.steps_to_go()
         if left:
@@ -177,8 +125,6 @@ class PlanRun(RunKind):
         run.summary = f"{kept}\n\n{said}" if kept else said
 
     async def steps_to_go(self) -> list[str] | None:
-        """The steps of the plan as the hub holds it now that the run still has to do (``runs.steps_to_go``); None
-        when the hub did not answer the plan."""
         run = self.run
         try:
             view = await run.daemon.hub.plan(run.id)
@@ -188,14 +134,7 @@ class PlanRun(RunKind):
         body = view.get("body") if isinstance(view, dict) else None
         return runs.steps_to_go(body) if isinstance(body, dict) else None
 
-    # The directory and its worktrees
-
     async def pull_repos(self, repos: list[dict]) -> list[str]:
-        """The repos whose branch the run's agent lands through a pull request it opens itself, which the preflight
-        checks it can open (``access.opens_pull``): each one whose branch in the plan is not a default branch of the
-        repo (``origin.protected_branches``: the remote's HEAD as its checkout here last saw it, the hub's
-        default_branch, main and master), since a plan that names the default branch is pushed to it and opens none.
-        None for a Builder of the Curator, whose pull requests the hub opens."""
         if self.builder:
             return []
         run = self.run
@@ -220,11 +159,6 @@ class PlanRun(RunKind):
         return body if isinstance(body, dict) else {}
 
     async def prepare(self, repos: list[dict], cls=None) -> None:
-        """The run's directory with a worktree of each repo: the parked run's when this run resumes one and they are
-        still here, the lost attempt's when this run goes on in its session (``Conversation.adopt_lost``, which asks
-        the runtime ``cls``), else new ones, made several at a time (``RunDirectory.make_each``); and the plan as
-        claimed in .evo-run/plan.yaml. A repo without a name, a branch or a checkout here fails the run before any new
-        worktree is made. Then the Python environment of each worktree whose repo asks for one (``venv``)."""
         run, directory = self.run, self.directory
         if self.conversation.resume_of is not None:
             self.conversation.adopt()
@@ -235,10 +169,10 @@ class PlanRun(RunKind):
             directory.claim("run the plan again")
         directory.enter()
         named = gitops.plan_branches(self.plan_body())
-        for name, workspace in list(directory.workspaces.items()):  # a default branch is pushed while the plan names it
+        for name, workspace in list(directory.workspaces.items()):
             directory.workspaces[name] = dataclasses.replace(workspace, plan_branch=named.get(name))
-        wanted: dict[str, tuple[str, Path]] = {}  # repo -> its branch and checkout, for each worktree to make
-        reads: dict[str, Path] = {}  # repo -> its checkout, for each repo the run only reads
+        wanted: dict[str, tuple[str, Path]] = {}
+        reads: dict[str, Path] = {}
         for entry in repos:
             name = entry.get("repo")
             if not isinstance(name, str) or not name:
@@ -263,7 +197,7 @@ class PlanRun(RunKind):
             wanted[name] = (branch, checkout)
 
         async def make(name: str, folder: str) -> gitops.Workspace:
-            if name in reads:  # detached at origin's default branch, as a review run reads
+            if name in reads:
                 return await directory.detached(name, reads[name], folder)
             branch, checkout = wanted[name]
             return await self.make_worktree(name, branch, named.get(name), checkout, folder)
@@ -279,9 +213,6 @@ class PlanRun(RunKind):
     async def make_worktree(
         self, name: str, branch: str, plan_branch: str | None, checkout: Path, folder: str
     ) -> gitops.Workspace:
-        """A worktree of the checkout of ``name`` at ``<directory>/<folder>`` on the plan's branch for it, from
-        origin's branch when there is one (``origin``), or on evo-run/<run>/<folder> when that branch is checked out
-        elsewhere or has commits here that the start lacks."""
         run = self.run
         path = self.directory.path / folder
         async with run.daemon.repo_lock(checkout):
@@ -298,7 +229,7 @@ class PlanRun(RunKind):
                 default = gitops.check_push(branch, protected, kind=kind, plan_branch=plan_branch)
             except gitops.PushRefused as exc:
                 raise RunFailed(f"the run's branch for {name}: {exc}") from None
-            if self.builder:  # the targets in the run's order of its repos, whatever order the worktrees are made in
+            if self.builder:
                 self.targets[name] = remote_head or hub_default or "main"
                 order = [entry.get("repo") for entry in run.spec.get("repos") or [] if isinstance(entry, dict)]
                 self.targets = {**{repo: self.targets[repo] for repo in order if repo in self.targets}, **self.targets}
@@ -346,19 +277,14 @@ class PlanRun(RunKind):
         path.write_text(header + text, encoding="utf-8")
 
     def prompt(self) -> str:
-        """The run's prompt; built again here when a worktree's folder is not named as its repo. A Builder's ends with
-        the charter's protected paths (``protected_note``)."""
         folders = {name: workspace.worktree.name for name, workspace in self.directory.workspaces.items()}
         if all(name == folder for name, folder in folders.items()) and self.run.spec.get("prompt"):
             return self.run.spec["prompt"] + self.protected_note()
-        autonomy = self.run.spec.get("autonomy")  # the card of the run's autonomy, from a hub that sends one
+        autonomy = self.run.spec.get("autonomy")
         built = run_prompts.build_plan_prompt(self.plan_body(), self.run.spec.get("repos") or [], folders, autonomy)
         return built + self.protected_note()
 
     def protected_note(self) -> str:
-        """For a Builder of the Curator, the charter's protected globs its watchdog stops the run on, and what to do
-        instead of editing one: its agent was not told them, edited deploy/** or knowledge.yaml, and the run was stopped
-        with its work unpushed (runs #6305, #8852, #9123, #9369). Empty for any other run."""
         globs = [glob for glob in (self.run.curator or {}).get("protected_paths") or [] if isinstance(glob, str)]
         if not self.builder or not globs:
             return ""
@@ -371,11 +297,7 @@ class PlanRun(RunKind):
             "change it needs: the owner makes that change, or accepts a proposal that lists the file.\n"
         )
 
-    # The end
-
     async def named_branches(self) -> dict[str, str | None]:
-        """repo -> the branch the plan names for it as the hub holds it now, so a default branch is pushed only while
-        the plan still names it; as the plan was claimed when the hub does not say."""
         run = self.run
         try:
             view = await run.daemon.hub.plan(run.id)
@@ -388,12 +310,10 @@ class PlanRun(RunKind):
         return {name: workspace.plan_branch for name, workspace in self.directory.workspaces.items()}
 
     async def push_repos(self) -> dict:
-        """Commit what the agent left in each repo, and push each repo's branch whose origin lacks its commits; the
-        diffstat of the whole run."""
         total = {"files": 0, "insertions": 0, "deletions": 0}
         named = await self.named_branches()
         for name, workspace in self.directory.workspaces.items():
-            if workspace.read_only:  # one of the plan's context_repos: nothing of it is committed or pushed
+            if workspace.read_only:
                 await self.note_read_only(name, workspace)
                 continue
             stat = await self.push_repo(name, workspace, named.get(name))
@@ -402,8 +322,6 @@ class PlanRun(RunKind):
         return total
 
     async def note_read_only(self, name: str, workspace: gitops.Workspace) -> None:
-        """Say in the run's log that the agent changed ``name``, a repo the run only reads, and that the worker
-        leaves those changes in its worktree, unpushed; nothing when it changed nothing."""
         path = workspace.worktree
         if not path.is_dir():
             return
@@ -419,7 +337,6 @@ class PlanRun(RunKind):
             )
 
     async def push_repo(self, name: str, workspace: gitops.Workspace, plan_branch: str | None) -> dict:
-        """Commit what the agent left in the worktree of ``name`` and push its branch; the repo's diffstat."""
         run = self.run
         path = workspace.worktree
         if not path.is_dir():
@@ -433,7 +350,7 @@ class PlanRun(RunKind):
         head_branch = await gitops.current_branch(path)
         if head_branch != workspace.local_branch and not (
             await gitops.unpushed(path) or await gitops.unpushed(path, rev=gitops.branch_ref(workspace.local_branch))
-        ):  # the agent moved to a branch origin already has (its own PR, merged): nothing is left to push
+        ):
             run.note(f"{name} is left on {head_branch or 'a detached HEAD'} with no commit origin lacks.")
             return {"files": 0, "insertions": 0, "deletions": 0}
         if head_branch is None:
@@ -491,7 +408,6 @@ class PlanRun(RunKind):
         return stat
 
     async def note_push(self, name: str, workspace: gitops.Workspace, pushed: gitops.Pushed) -> None:
-        """Say in the run's log what the push of ``name`` did, and tell the owner of a push to a default branch."""
         run = self.run
         if pushed.onto is not None and pushed.head == pushed.onto and not pushed.changed:
             run.note(
@@ -531,9 +447,6 @@ class PlanRun(RunKind):
             run.note(f"{workspace.branch} of {name} on origin has {pushed.head[:12]} already: nothing to push.")
 
     def replay(self, name: str, workspace: gitops.Workspace) -> gitops.Replay:
-        """How the push at the run's end puts the commits of ``name`` on top of a default branch the remote moved on:
-        no verify runs again, since `evo-agents worker step` ran each done step's and pushed its commits, which the
-        remote's branch has, and a commit it pushed that the remote dropped is not put back."""
         run = self.run
         return gitops.Replay(
             scratch=self.directory.path / runs.RESULT_DIR / f"replay-{workspace.worktree.name}",
@@ -542,9 +455,6 @@ class PlanRun(RunKind):
         )
 
     async def push_for_agent(self, name: str, title: str | None) -> dict:
-        """Push the run's branch of repo ``name`` for the Builder's agent, which reported a step done and holds no
-        credential: what is committed in its worktree, to its branch curator/... alone, with the run's lease, and on
-        GitLab with the push options that open the merge request. The answer the agent's command prints, or why not."""
         run = self.run
         workspace = self.directory.workspaces.get(name)
         if not self.builder or workspace is None:
@@ -581,7 +491,7 @@ class PlanRun(RunKind):
 
             async with self.push_lock:
                 pushed = await run.credentials.with_renewal(name, pushed_branch)
-        except gitops.GitError as exc:  # PushRefused among them
+        except gitops.GitError as exc:
             return {"error": f"git push of {name} to {workspace.branch} failed: {exc}"}
         if pushed.changed:
             run.note(
@@ -599,13 +509,10 @@ class PlanRun(RunKind):
         }
 
     def forge_origin(self, name: str) -> bool:
-        """Whether the origin of ``name`` is on a forge (https or SSH), which takes a credential; a path on this
-        machine takes none."""
         urls = self.run.credentials.origins.get(name) or []
         return any(normalize_origin(url).startswith("https://") for url in urls)
 
     def push_options(self, name: str) -> list[str]:
-        """The push options of a Builder's push to GitLab, which open its merge request; none otherwise."""
         if not self.builder or self.run.curator.get("forge") != "gitlab":
             return []
         return judge.gitlab_push_options(self.targets.get(name) or "main", self.run.title)

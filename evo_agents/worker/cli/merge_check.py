@@ -1,13 +1,5 @@
-"""``evo-agents worker merge-check REPO [--pr N]``: the agent of a plan run has the hub judge the run's pull request on
-github.com at its head before it merges it, in a repo whose policy has ``merge_check`` on
-(``evo_agents.hub.server.merge.service.check``).
-
-It reads the run from EVO_RUN_ID and EVO_WORKER_HOME, as ``worker wait`` does, refuses outside a plan run of this
-worker, and calls the hub with the worker's token (POST /v1/worker/runs/{id}/merge-check) with the branch the run
-pushes in REPO. While the Judges work, the hub opens a wait of the run: the command notes it in the run's file of
-decisions, as ``worker wait`` does, and says to end the turn, so the run parks and holds no worker slot; the verdict
-comes back in this session as the message that answers the wait. When the check of that head has its verdict already,
-it prints it. A verdict holds for the head it judged alone: after another push, ask again.
+"""``evo-agents worker merge-check``: the agent of a plan run has the hub judge the run's pull request before it
+merges it.
 """
 
 from __future__ import annotations

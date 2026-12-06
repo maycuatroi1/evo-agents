@@ -1,16 +1,4 @@
-"""``evo-agents kg build``: the corpus state in, a graph snapshot out.
-
-Stages run as memoized tasks: map and structure per item, then one identifier index, then link and
-binding per item. Assembly merges facts, applies entity resolution (only declared ``same_as``),
-evaluates the provenance circuit, computes labels and checks node keys; ``build_rows`` gives the graph as the rows
-of one build (``evo_agents.kg.graph.rows``), which the hub keeps. Its coverage names, per source, what the build
-holds; for a git source that includes the commit read (``evo_agents.kg.freshness``).
-
-A build does only what changed. A link task is done again only for an item whose own text or structure changed or
-that read an entry of the identifier index that now holds something else (``Memo.run_traced``). A build whose corpus
-state and inputs (the code, the config, the cursors: ``build_inputs``) are those of the rows of the latest build is
-not done at all (``unchanged_rows``).
-"""
+"""``evo-agents kg build``: the corpus state in, a graph snapshot out, redoing only what changed."""
 
 from __future__ import annotations
 
@@ -57,12 +45,10 @@ from evo_agents.plugins.connectors import REGISTRY as CONNECTORS
 from evo_agents.schema.ontology import known_kinds, known_relations
 from evo_agents.schema.policy import Label, Policy
 
-# config: the aliases of tsconfig.json; commit and pr: the files a commit changed, the commit a pull request merged as
 STRUCTURED_KINDS = {"manifest", "contracts", "plan", "code", "markdown", "config", "commit", "pr"}
 DEFINITION_SAMPLES = 15
-# Their text reaches node_fts through symbols, docstrings, plans and steps; code and markup reach code_fts whole.
 UNSEARCHED_ITEMS = ("code", "plan", "markup")
-CODE_TEXT_ITEMS = ("code", "markup")  # the items whose text kg_search looks up words in (``kg.search``, code_fts)
+CODE_TEXT_ITEMS = ("code", "markup")
 
 
 @dataclass
@@ -77,12 +63,12 @@ class BuildReport:
     dangling_edges: int = 0
     errors: list[str] = field(default_factory=list)
     issues: list[str] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)  # coverage gaps a build survives, e.g. a missing extra
+    warnings: list[str] = field(default_factory=list)
     coverage: dict = field(default_factory=dict)
     memo: dict = field(default_factory=dict)
     seconds: float = 0.0
     verify: dict | None = None
-    skipped: bool = False  # nothing changed since build ``build_id``, which stays the latest (``unchanged_rows``)
+    skipped: bool = False
 
     def summary_line(self) -> str:
         if not self.ok:
@@ -113,16 +99,10 @@ def run_pipeline(
     entity_inbox: dict | None = None,
     entity_keys: dict | None = None,
 ) -> tuple[Graph, dict, list[str], list[str]]:
-    """The facts of the corpus, the graph made of them and its coverage. ``entity_memo`` is where the entities step
-    (``kg.entities``) keeps what its model said (the build's memo by default); ``offline`` makes that step read it
-    without calling the model: how a build is verified. ``entity_outbox`` and ``entity_inbox`` are the step's
-    ``outbox`` and ``inbox``: the requests it defers on a machine without ``claude``, the answers given elsewhere;
-    ``entity_keys`` its ``keys``, the key of a url model held in memory."""
     try:
         ontology = project.ontology
     except ProjectError as exc:
         return Graph(), {}, [str(exc)], []
-    # Without an ontology key every kind passes, as before ontologies were checked.
     kinds = known_kinds(ontology) if ontology is not None else None
     sources = {s["id"]: s for s in project.sources()}
     backends = {sid: (s.get("code") or {}).get("backend", "auto") for sid, s in sources.items()}
@@ -208,7 +188,6 @@ def run_pipeline(
 
 
 def _map_kinds(name: str | None, harness_root, kinds) -> list[str]:
-    """The kinds an entity of a map may be: the strategy's that the ontology holds, OTHER always."""
     try:
         said = [] if name is None else list(strategy.available(harness_root)[name].ontology.get("node_kinds") or [])
     except (KeyError, strategy.StrategyError):
@@ -218,7 +197,6 @@ def _map_kinds(name: str | None, harness_root, kinds) -> list[str]:
 
 
 def _nodes_of(first: Mapping[str, list[dict]], second: Mapping[str, list[dict]]) -> dict[str, list[dict]]:
-    """The node facts of each item, of the map stage and the link stage: what a map may cite."""
     return {
         item: [f for f in first.get(item, []) + second.get(item, []) if f.get("t") == "node"]
         for item in sorted({*first, *second})
@@ -226,7 +204,6 @@ def _nodes_of(first: Mapping[str, list[dict]], second: Mapping[str, list[dict]])
 
 
 def _missing_backends(backends: dict[str, str]) -> list[str]:
-    """The errors of the sources that ask for graphify's backend when graphify is not installed."""
     explicit = [sid for sid, backend in sorted(backends.items()) if backend == "graphify-ast"]
     if explicit:
         from evo_agents.kg.extract import graphify as gfy
@@ -237,7 +214,6 @@ def _missing_backends(backends: dict[str, str]) -> list[str]:
 
 
 def identifiers_of(project: Project) -> list[dict]:
-    """The identifier patterns of the project's knowledge.yaml, as the structure and link stages read them."""
     return [
         {"kind": i["kind"], "pattern": i["pattern"], **({"aliases": i["aliases"]} if i.get("aliases") else {})}
         for i in project.knowledge.get("identifiers") or []
@@ -245,7 +221,6 @@ def identifiers_of(project: Project) -> list[dict]:
 
 
 def add_units(graph: Graph, records, policy: Policy) -> dict[str, Label]:
-    """Put a unit for each item and each of its fragments in ``graph``; the label of each unit."""
     unit_labels: dict[str, Label] = {}
     for rec in records:
         r = rec.record
@@ -263,9 +238,6 @@ def add_units(graph: Graph, records, policy: Policy) -> dict[str, Label]:
 def map_items(
     records, sources: dict[str, dict], backends: dict[str, str], identifiers: list[dict], memo: Memo, body
 ) -> tuple[Packed, dict[str, tuple[Packed, str]], dict[str, list[tuple[dict, str]]]]:
-    """Map and structure, per item: the facts of both by item, the structure facts (in a Packed shared by the items)
-    and their hash by item, and the code items of each source with the extractor that read them. The facts are held
-    packed (``evo_agents.kg.packed``): as objects, those of every item were most of a build's memory."""
     identifiers_digest = sha256(canonical_json(identifiers))
     first = Packed()
     structured_of = Packed()
@@ -285,7 +257,7 @@ def map_items(
             if r["kind"] == "code":
                 code_items[rec.source].append((r, extractor))
             inputs = {"item": rec.item_id, "hash": r["hash"], "extractor": extractor}
-            if r["kind"] in ("markdown", "code"):  # a frontmatter id, a comment, is a code only if a pattern says so
+            if r["kind"] in ("markdown", "code"):
                 inputs["identifiers"] = identifiers_digest
             structured, shash = STRUCTURE.run(
                 memo,
@@ -302,7 +274,6 @@ def map_items(
 
 
 def _source_coverage(sid: str, facts: Facts, backend: str, code_items: list[tuple[dict, str]]) -> dict:
-    """The coverage of one source: its counts, samples and resolved ratio, and how its code was read."""
     s = facts.stats[sid]
     entry = {
         "id": sid,
@@ -316,8 +287,6 @@ def _source_coverage(sid: str, facts: Facts, backend: str, code_items: list[tupl
 
 
 def item_rows(records, memo: Memo, body) -> list[tuple[str, str, dict]]:
-    """(source, item id, figures) of each item for the data profile (``evo_agents.kg.profile``); an item's figures are
-    memoized by its hash, so a build that changes little reads little."""
     rows = []
     for rec in records:
         r = rec.record
@@ -332,10 +301,6 @@ def item_rows(records, memo: Memo, body) -> list[tuple[str, str, dict]]:
 
 
 def link_items(records, structure_out: dict, index: dict, memo: Memo, corpus: Corpus, body) -> Packed:
-    """Link and binding, per item, held packed as ``map_items`` holds its facts. A link task is traced
-    (``Memo.run_traced``): it runs again when its item or its structure changed, or when an entry of the index it read
-    holds something else; only then are its structure facts unpacked. A binding task is keyed by the whole index,
-    whose digest is taken only when the project has bindings."""
     held = Held(index)
     idx = None
     second = Packed()
@@ -363,7 +328,6 @@ def link_items(records, structure_out: dict, index: dict, memo: Memo, corpus: Co
 
 
 def tuning_of(project: Project) -> Tuning:
-    """What the project's settings.json tunes the build by; the defaults when it has none."""
     try:
         return read_tuning(project.root)
     except SettingsError as exc:
@@ -373,15 +337,8 @@ def tuning_of(project: Project) -> Tuning:
 def search_texts(
     graph: Graph, records, corpus: Corpus, body, notes: dict[str, list[str]], tuning: Tuning = DEFAULT_TUNING
 ) -> list[str]:
-    """Fill ``graph.texts`` and ``graph.paths``, what the full-text index holds besides names (``kg.search``): the
-    sections of a document, the text of an item that is neither code, markup nor a plan (a plan's text is on its plan
-    and step nodes), the descriptions and docstrings in ``notes``, and a requirement's code; ``graph.code``, the text
-    of a code or markup file without an audience, for ``code_fts``; the path of a node that has
-    one, a section's being its document's; and ``graph.passages``, a section or a file read whole longer than
-    the project's ``passage_from`` (``kg.settings``) cut into passages with their lines, each after the document's name and the headings
-    above it. The ids of the nodes whose body was cut (``kg.search.MAX_TEXT_CHARS``)."""
     parts: dict[str, list[str]] = defaultdict(list)
-    long: list[tuple[str, int, str, list[str]]] = []  # (node id, first line, text, context) of a body to cut
+    long: list[tuple[str, int, str, list[str]]] = []
     for rec in records:
         r = rec.record
         node = graph.nodes.get(r["id"])
@@ -392,13 +349,13 @@ def search_texts(
         elif r["kind"] not in UNSEARCHED_ITEMS:
             text = body(rec) or ""
             parts[r["id"]].append(text)
-            if node["kind"] in ("File", "Document") and len(text) > tuning.passage_from:  # lines of a file
+            if node["kind"] in ("File", "Document") and len(text) > tuning.passage_from:
                 long.append((r["id"], 1, text, [node["name"] or r["id"]]))
         if r["kind"] in CODE_TEXT_ITEMS and node["kind"] == "File" and not node["label"].audience:
             text = body(rec)
             if text:
                 graph.code[r["id"]] = text
-    for nid, first, text, context in long:  # past MAX_TEXT_CHARS, a passage would index what the body cut
+    for nid, first, text, context in long:
         prefix = " > ".join(dict.fromkeys(c for c in context if c))
         found = split_passages(text[: text_search.MAX_TEXT_CHARS], first, tuning.passage_chars)
         graph.passages.setdefault(nid, []).extend({**p, "text": f"{prefix}\n{p['text']}"} for p in found)
@@ -409,7 +366,6 @@ def search_texts(
 
 
 def _node_texts(graph: Graph, parts: dict[str, list[str]]) -> list[str]:
-    """Fill ``graph.paths`` and ``graph.texts`` from ``parts`` and each node's code; the ids of the bodies cut."""
     cut = []
     for nid, n in graph.nodes.items():
         props = n["props"]
@@ -429,8 +385,6 @@ def _node_texts(graph: Graph, parts: dict[str, list[str]]) -> list[str]:
 def _section_texts(
     graph: Graph, r: dict, node: dict, frags: list[dict], tuning: Tuning, parts: dict[str, list[str]], long: list
 ) -> None:
-    """Add the text of each fragment of a document to its section's body (the document's, without a section node),
-    and to ``long`` a fragment with lines longer than ``passage_from``."""
     heads = {f["anchor"]: f for f in frags}
     for f in frags:
         sid = f"{r['id']}#{f['anchor']}"
@@ -442,13 +396,11 @@ def _section_texts(
 
 
 def _first_line(span: str | None) -> int | None:
-    """The first line of a fragment's ``lines A-B`` span, or None."""
     found = re.match(r"lines? (\d+)", span or "")
     return int(found.group(1)) if found else None
 
 
 def _headings(frag: dict, heads: dict[str, dict]) -> list[str]:
-    """The titles of the headings above a markdown fragment, outermost first, then its own."""
     chain, seen, at = [], set(), frag
     while at is not None and at["anchor"] not in seen:
         seen.add(at["anchor"])
@@ -459,8 +411,6 @@ def _headings(frag: dict, heads: dict[str, dict]) -> list[str]:
 
 
 def multiple_definitions(graph: Graph, code_kinds: set[str]) -> dict:
-    """Codes with ``defines`` from more than one item. Design 4.6 wants one definition per code, copies
-    marked ``derived_from``. A section defines on behalf of its document, so one item counts once."""
     places: dict[str, set[str]] = defaultdict(set)
     for e in graph.edges.values():
         if e["rel"] == "defines" and graph.nodes[e["dst"]]["kind"] in code_kinds:
@@ -474,7 +424,6 @@ def multiple_definitions(graph: Graph, code_kinds: set[str]) -> dict:
 
 
 def is_structured(record: dict) -> bool:
-    """Whether the structure stage reads an item: one of STRUCTURED_KINDS, or one that declares nodes or edges."""
     return record["kind"] in STRUCTURED_KINDS or declares(record)
 
 
@@ -485,7 +434,6 @@ def memo_path(project: Project) -> Path:
 
 
 def _semantic_of(tuning):
-    """The project's semantic settings (``kg.rank.semantic``), None when they do not read."""
     try:
         return tuning.semantic_settings()
     except ValueError:
@@ -493,9 +441,6 @@ def _semantic_of(tuning):
 
 
 def build_inputs(project: Project, corpus: Corpus) -> str | None:
-    """Digest of what a build makes of the corpus state besides the state: the code (evo-agents' version, the graph
-    schema, each stage's version, the graphify it would use, the clustering's version, parameters and engine), the
-    project's knowledge.yaml and ontology, and the cursors its coverage copies (``freshness.add_reads``). None when the ontology does not load, which fails a build."""
     from evo_agents.kg.extract import graphify as gfy
 
     try:
@@ -513,16 +458,16 @@ def build_inputs(project: Project, corpus: Corpus) -> str | None:
     }
     tuning = tuning_of(project).overrides()
     chosen = {k: v for k, v in tuning.items() if k in ("passage_from", "passage_chars", "strategy", "entities")}
-    if chosen:  # only a project that set them: every other project keeps the digest it had
+    if chosen:
         parts["tuning"] = chosen
-    if "entities" in chosen:  # whether the graph has vectors decides the synonym edges of its entities
+    if "entities" in chosen:
         found = _semantic_of(tuning_of(project))
         parts["entity_synonyms"] = [found.model] if found is not None and found.indexes else None
     maps = entity_map.digest(project.root)
     if maps and "entity_map" in strategy.steps_of(
         tuning.get("strategy"), getattr(getattr(project, "harness", None), "root", None)
     ):
-        parts["entity_maps"] = maps  # the maps an agent posted (kg.entities.map): a new one is a new build
+        parts["entity_maps"] = maps
     return sha256(json.dumps(parts, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str))
 
 
@@ -536,8 +481,6 @@ def _assemble(
     entity_inbox: dict | None,
     entity_keys: dict | None,
 ) -> tuple[Graph, dict, Clusters | None] | None:
-    """The graph of the project, its coverage and the clusters ``warm_of`` gave its clustering to start from; None when
-    the pipeline reported errors, which ``report`` then holds."""
     graph, coverage, errors, issues = run_pipeline(
         project, corpus, memo, entity_outbox=entity_outbox, entity_inbox=entity_inbox, entity_keys=entity_keys
     )
@@ -566,11 +509,6 @@ def build_rows(
     entity_keys: dict | None = None,
     memo: Memo | None = None,
 ) -> tuple[BuildReport, StoreRows | None]:
-    """Build the project's graph in memory: the report and the rows of the build (``graph_rows``), None when the
-    build failed. The clustering starts from ``warm``, the clusters of the build
-    before; the corpus state the build read is the stats' ``state_digest``, for ``unchanged_rows``. The audit log
-    gets its line. The memo is the project's (``memo_path``) unless ``memo`` is given, which
-    the caller closes."""
     from evo_agents.kg.graph.rows import graph_rows
 
     started_at = utc_now()
@@ -611,9 +549,6 @@ def build_rows(
 
 
 def unchanged_rows(project: Project, rows: StoreRows | None) -> BuildReport | None:
-    """The report of the build ``rows`` hold (``build_rows``) when it was made of the corpus state the project has now,
-    with the inputs it has now: a build would make those rows again. None
-    otherwise, and without rows or a state they recorded."""
     if rows is None or not rows.summary.get("ready"):
         return None
     stats, coverage = rows.summary.get("stats") or {}, rows.summary.get("coverage") or {}
@@ -624,10 +559,10 @@ def unchanged_rows(project: Project, rows: StoreRows | None) -> BuildReport | No
         corpus.close()
     if inputs is None or stats.get("state_digest") != state or stats.get("inputs") != inputs:
         return None
-    if entities.unfinished(coverage):  # items left for a later build: this build goes on with them
+    if entities.unfinished(coverage):
         return None
     size = stats.get("size") or rows.summary
-    hashed = rows.summary.get("content_hash") or rows.content_hash  # the graph's: a keeper's may fold in more
+    hashed = rows.summary.get("content_hash") or rows.content_hash
     report = BuildReport(project.name, ok=True, content_hash=hashed, skipped=True)
     report.nodes, report.edges, report.units = size["nodes"], size["edges"], size["units"]
     report.coverage, report.warnings = coverage, coverage.get("warnings", [])
@@ -636,15 +571,11 @@ def unchanged_rows(project: Project, rows: StoreRows | None) -> BuildReport | No
 
 
 def add_curation(graph: Graph, coverage: dict) -> None:
-    """Mark the parts of ``graph`` its deprecations name (``evo_agents.kg.pipeline.curation``) and count them in
-    ``coverage["curation"]``; a graph without a deprecation keeps its coverage as it is."""
     if graph.deprecations:
         coverage["curation"] = curation.apply(graph)
 
 
 def add_clusters(project: Project, graph: Graph, coverage: dict, warm: Clusters | None) -> None:
-    """Compute ``graph``'s clusters from ``warm`` when the extra is installed (``evo_agents.kg.clusters``), and say
-    in ``coverage["clusters"]`` what came of it. A graph whose clustering fails is built without clusters."""
     if not kg_clusters.available():
         coverage["clusters"] = kg_clusters.missing()
         return
@@ -657,10 +588,6 @@ def add_clusters(project: Project, graph: Graph, coverage: dict, warm: Clusters 
 
 
 def add_review(graph: Graph, coverage: dict, ontology: dict | None = None) -> None:
-    """Compute the review items of a graph with clusters (``evo_agents.kg.review``), with those of the rules
-    ``ontology`` states (``evo_agents.kg.ontology_rules``, checked on a snapshot of the graph only when it states one),
-    and count them per rule in ``coverage["review"]``; a graph with neither has none, and its coverage says nothing of
-    them."""
     items = kg_review.compute(graph) if graph.clusters is not None else []
     rules = ontology_rules.rules_of(ontology)
     if rules.relations or rules.kinds:
@@ -674,19 +601,13 @@ def add_review(graph: Graph, coverage: dict, ontology: dict | None = None) -> No
 
 
 def verify_rows(project: Project, expected: str, *, cold: bool = False, warm: Clusters | None = None) -> dict:
-    """Rebuild from the corpus in memory and compare the graph's content hash, the one ``build_rows`` gives its rows,
-    with ``expected`` (property P1). With ``cold`` the memo starts empty too, which also checks that memoized outputs
-    are faithful. ``warm`` is the clusters the checked build started from: a build that started from the clusters of
-    the one before matches only when they are passed."""
     from evo_agents.kg import content
 
     return _rebuilt(project, expected, cold, warm, lambda graph, coverage, corpus: content.content_hash(graph))
 
 
 def _rebuilt(project: Project, expected: str, cold: bool, warm: Clusters | None, hashed) -> dict:
-    """Rebuild the project's graph offline from the corpus, starting the clustering from ``warm``, and compare
-    ``hashed(graph, coverage, corpus)`` with ``expected``; with ``cold`` the memo starts empty."""
-    opened: list = []  # closed whatever happens: an open memo holds its lock, an open corpus its file
+    opened: list = []
     try:
         memo = Memo(None) if cold else Memo(memo_path(project))
         opened.append(memo)

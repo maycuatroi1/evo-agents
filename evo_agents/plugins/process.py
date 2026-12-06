@@ -1,25 +1,5 @@
-"""One running backend of an isolated plugin, as the plugin host and ``evo-agents plugin test`` drive it over plugin/1.
-
-``BackendProcess`` starts the command ``evo_agents.plugins.environment`` builds, with exactly the environment given
-(nothing inherited), in a session and process group of its own. Its code runs with no file descriptor besides its
-three pipes: the trampoline at the head of that command closes every other one before anything else, since a loop
-may ignore ``close_fds`` (uvloop 0.23 does), and when the backend has a user of its own (``owner``), it takes it.
-Neither the start nor ``kill_user`` passes an argument the event loop's subprocess_exec may lack (uvloop takes no
-``user``, ``group`` or ``extra_groups``), so both work on any loop the host runs. ``call`` writes one request and
-waits for its response at most
-``timeout`` seconds: ``BackendTimeout`` when none comes, ``BackendGone`` when the process ends or closes its stdout
-first, ``protocol.RemoteError`` for the error it answers. A line on stdout that is no plugin/1 response is kept in
-``violations``; the last lines of stderr in ``stderr_tail``, each cut at STDERR_LINE characters. ``stop`` asks the
-backend to shut down, closes its stdin, then sends SIGTERM and SIGKILL to its whole process group; when the backend
-has a user of its own, it then kills every process of that user (``kill_user``), so a child that left the group with
-setsid() goes too. The host does that itself, as root: it stops every process of the user, then kills them all
-(``sweep_user``), and no process of the plugin may signal, renice or pin the host. A killer under a user of its own
-then goes after what the sweep could not catch; it is killed after KILLER_WAIT, and ``kill_user`` gives up after
-KILL_DEADLINE in all, so a stop never waits on it for long. ``reap_zombies`` reaps what a backend made the host's child
-with clone(CLONE_PARENT), which the event loop never waits for.
-
-Standard library only (asyncio).
-"""
+"""One running backend of an isolated plugin, driven over plugin/1, and the killing of every process of a plugin's
+user when it stops (docs/plugins.md, Crashes, hangs and restarts)."""
 
 from __future__ import annotations
 
@@ -42,19 +22,19 @@ from evo_agents.plugins import protocol
 from evo_agents.plugins.environment import CLOSE_FDS, TAKE_USER, Identity, killer_uid
 
 STDERR_LINES = 40
-STDERR_LINE = 500  # characters kept of one line of stderr
+STDERR_LINE = 500
 MAX_VIOLATIONS = 20
-STOP_GRACE = 5.0  # seconds a backend has to exit after shutdown
-KILL_WAIT = 2.0  # seconds after SIGTERM before SIGKILL
-KILL_ROUNDS = 10  # kill(-1) rounds before kill_user gives up on a user that keeps forking
-KILLER_WAIT = 10.0  # seconds one killer may take, its Python's start included, on a CPU the plugin keeps busy
-KILL_DEADLINE = 30.0  # seconds kill_user goes on in all; its callers try again later, so one stop never waits long
-FREEZE_PASSES = 200  # passes of sweep_user over /proc before it kills what it holds, all stopped or not
-FREEZE_PAUSE = 0.002  # seconds between two passes
-SETTLE = 1.0  # seconds the processes a sweep killed have to end before a killer goes after what is left
-HELD_STATES = ("T", "t")  # stopped, or stopped by a tracer: runs no code of the plugin until let go
-AWAKE_STATES = ("R", "S")  # running, or asleep where a signal wakes it; a pass that finds none ends the stopping
-KILLER = (  # real and saved user the killer's own, effective user the plugin's, then kill(-1); never as root
+STOP_GRACE = 5.0
+KILL_WAIT = 2.0
+KILL_ROUNDS = 10
+KILLER_WAIT = 10.0
+KILL_DEADLINE = 30.0
+FREEZE_PASSES = 200
+FREEZE_PAUSE = 0.002
+SETTLE = 1.0
+HELD_STATES = ("T", "t")
+AWAKE_STATES = ("R", "S")
+KILLER = (  # real user the killer's own, effective user the plugin's, so kill(-1) reaches only the plugin; never root
     "import os, sys\n" + CLOSE_FDS + TAKE_USER + "close_fds()\n"
     "killer, uid, sig = (int(arg) for arg in sys.argv[1:4])\n"
     "if killer == uid:\n"
@@ -62,14 +42,14 @@ KILLER = (  # real and saved user the killer's own, effective user the plugin's,
     "take_user(killer, uid, killer, killer)\n"
     "try:\n"
     "    os.kill(-1, sig)\n"
-    "except ProcessLookupError:\n"  # no process but itself and pid 1: nothing to kill
+    "except ProcessLookupError:\n"
     "    pass\n"
 )
 PROC = Path("/proc")
 
 log = logging.getLogger(__name__)
 
-_STARTED: weakref.WeakSet[BackendProcess] = weakref.WeakSet()  # the backends started here, which the loop waits for
+_STARTED: weakref.WeakSet[BackendProcess] = weakref.WeakSet()
 
 
 class BackendGone(RuntimeError):
@@ -140,7 +120,7 @@ class BackendProcess:
             while True:
                 try:
                     line = await self.proc.stdout.readline()
-                except ValueError:  # a line over MAX_LINE: the stream cannot be read further
+                except ValueError:
                     self._violation(f"a line over {protocol.MAX_LINE} bytes")
                     break
                 if not line:
@@ -217,9 +197,9 @@ class BackendProcess:
             if not await self._wait(KILL_WAIT):
                 self._signal_group(signal.SIGKILL)
                 await self.proc.wait()
-        else:  # the process is gone; what it started in its group goes with it
+        else:
             self._signal_group(signal.SIGKILL)
-        if self.owner is not None:  # and what left the group, under the plugin's user
+        if self.owner is not None:
             await kill_user(self.owner)
         for task in self._readers:
             task.cancel()
@@ -240,8 +220,6 @@ def _status(pid: Path) -> dict[str, str]:
 
 
 def _status_at(directory: int) -> dict[str, str]:
-    """/proc/<pid>/status read through a descriptor of /proc/<pid>, so it is that process's even once its pid is free
-    again; empty when the process is gone."""
     try:
         descriptor = os.open("status", os.O_RDONLY | os.O_CLOEXEC, dir_fd=directory)
     except OSError:
@@ -258,16 +236,11 @@ def _state(status: dict[str, str]) -> str:
 
 
 def _belongs(status: dict[str, str], uid: int) -> bool:
-    """Whether the process's real or saved user is ``uid``: those are the processes of the plugin, the ones the kernel
-    lets a process of that user signal and counts in its RLIMIT_NPROC. A killer has the plugin's user as its effective
-    one only, and is not one of them."""
     ids = status.get("Uid", "").split()
     return len(ids) >= 3 and str(uid) in (ids[0], ids[2])
 
 
 def _alive(status: dict[str, str]) -> bool:
-    """Whether the process may still run code: not a zombie, unless its first thread exited while others of it run
-    (its status then says Z, and Threads counts them)."""
     if not status:
         return False
     if _state(status) not in ("Z", "X"):
@@ -305,9 +278,6 @@ def _open_proc(pid: int) -> int | None:
 
 
 def _send(directory: int, pid: int, sig: int) -> bool:
-    """Send ``sig`` to the process ``directory`` (its /proc directory, a pidfd for the kernel) holds; False when it is
-    gone or may not be signalled. A pid freed and taken again by another process never gets the signal. Without
-    pidfd_send_signal (an older kernel, or a seccomp profile that refuses it), the pid, once its status still reads."""
     try:
         signal.pidfd_send_signal(directory, sig)
         return True
@@ -336,7 +306,7 @@ def sweep_user(uid: int) -> int:
     SIGKILL can be neither caught nor blocked. It needs no new process, so a service at its pids limit still kills."""
     if uid <= 0 or not PROC.is_dir():
         return 0
-    held: dict[int, int] = {}  # pid -> descriptor of /proc/<pid>
+    held: dict[int, int] = {}
     try:
         for _ in range(FREEZE_PASSES):
             awake = 0
@@ -349,14 +319,14 @@ def sweep_user(uid: int) -> int:
                 if not (_belongs(status, uid) and _alive(status)):
                     os.close(directory)
                     held.pop(pid, None)
-                    awake += not fresh  # a process held before is gone: its pid may hold a new one next pass
+                    awake += not fresh
                     continue
                 held[pid] = directory
                 if _state(status) not in HELD_STATES and _send(directory, pid, signal.SIGSTOP):
                     awake += _state(status) in AWAKE_STATES
             if not awake:
                 break
-            time.sleep(FREEZE_PAUSE)  # for the processes just stopped to reach their stop
+            time.sleep(FREEZE_PAUSE)
         for pid, directory in held.items():
             _send(directory, pid, signal.SIGKILL)
         return len(held)
@@ -366,7 +336,6 @@ def sweep_user(uid: int) -> int:
 
 
 async def _off_loop(work, *args):
-    """``work`` in a thread of the loop's executor, or here when no thread can start (a service at its pids limit)."""
     loop = asyncio.get_running_loop()
     try:
         running = loop.run_in_executor(None, work, *args)
@@ -376,7 +345,6 @@ async def _off_loop(work, *args):
 
 
 async def _gone(uid: int, seconds: float) -> bool:
-    """Whether /proc shows no process of ``uid`` within ``seconds``: the processes just killed take a moment to end."""
     deadline = time.monotonic() + seconds
     while processes_of(uid):
         if time.monotonic() >= deadline:
@@ -406,7 +374,7 @@ async def kill_user(owner: Identity) -> bool:
         if PROC.is_dir() and not processes_of(owner.uid):
             return True
         await _off_loop(sweep_user, owner.uid)
-        if not PROC.is_dir():  # nothing to look at (not Linux): the killer's word is all there is
+        if not PROC.is_dir():
             return killer is not None and await _kill_round(killer, owner, KILLER_WAIT) == 0
         if await _gone(owner.uid, min(SETTLE, deadline - time.monotonic())):
             return True
@@ -424,7 +392,6 @@ async def kill_user(owner: Identity) -> bool:
 
 
 async def _kill_round(real: int, owner: Identity, wait: float) -> int | None:
-    """One killer, waited for at most ``wait`` seconds: its exit code, None when it could not start or did not end."""
     try:
         killer = await asyncio.create_subprocess_exec(
             sys.executable,
@@ -482,7 +449,7 @@ def reap_zombies(uid: int) -> list[int]:
         status = _status(PROC / str(pid))
         if _state(status) != "Z" or status.get("PPid", "").strip() != me or not _belongs(status, uid):
             continue
-        with contextlib.suppress(ChildProcessError):  # not this process's child after all
+        with contextlib.suppress(ChildProcessError):
             if os.waitpid(pid, os.WNOHANG)[0] == pid:
                 reaped.append(pid)
     return reaped

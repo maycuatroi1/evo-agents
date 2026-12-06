@@ -1,14 +1,4 @@
-"""Structure facts of the ``scip`` code backend: what ``props.scip`` of a code item (``extract.scip_index``) says,
-as facts for the link stage.
-
-The symbols of the file come from the base extractor (``python-ast``, ``graphify-ast``) when it made any; their
-nodes are only named here, by an ``ident`` of type ``scip`` (SCIP symbol -> node), so a use in another file finds
-them. A file the base extractor read as nothing (TypeScript without graphify) gets its Symbol nodes from the index's
-definitions. Each use the index resolved is a ``ref`` of type ``scip`` that the link stage resolves through those
-idents, ``introspected`` at confidence 1: a ``calls`` edge from a function to a function or method, a ``references``
-edge for any other use (a type, a variable, a use at the top of the file, from the file), and an ``implements`` edge
-from a symbol to each one the index says it implements.
-"""
+"""Structure facts of the ``scip`` code backend: what ``props.scip`` of a code item says, as facts for the link stage."""
 
 from __future__ import annotations
 
@@ -20,7 +10,6 @@ STATUS = "introspected"
 
 
 def _known(facts: list[dict], path: str) -> dict[str, str]:
-    """Qualified name -> Symbol node, of the symbols the base extractor made for ``path``."""
     prefix = f"{path}::"
     return {
         f["key"][len(prefix) :]: f["node"]
@@ -30,7 +19,6 @@ def _known(facts: list[dict], path: str) -> dict[str, str]:
 
 
 def _own_symbols(record: dict, source_id: str, defs: list, unit_of, known: dict[str, str]) -> list[dict]:
-    """The Symbol nodes of the index's functions, methods and classes when the base extractor made none."""
     facts: list[dict] = []
     for symbol, qual, line, end in defs:
         kind = symbol_kind(symbol)
@@ -51,7 +39,6 @@ def _own_symbols(record: dict, source_id: str, defs: list, unit_of, known: dict[
 
 
 def scip_facts(record: dict, source_id: str, base: list[dict]) -> list[dict]:
-    """The facts ``props.scip`` adds to what the base extractor found in the same file (``base``)."""
     data = (record.get("props") or {}).get("scip") or {}
     path = (record.get("props") or {}).get("path") or ""
     item_id = record["id"]

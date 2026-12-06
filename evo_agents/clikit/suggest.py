@@ -1,7 +1,5 @@
-"""What the parser says when a command line is wrong: the usage of the deepest command chosen, and a few safe
-suggestions. A command that destroys something (``remove``, ``delete``, ...) is suggested only for a word that is
-one character away from it, so a typo never leads to it by more than a slip of the finger.
-"""
+"""What the parser says when a command line is wrong: the usage of the deepest command chosen and a few safe
+suggestions, a destructive one only for a word one character away from it."""
 
 from __future__ import annotations
 
@@ -13,20 +11,17 @@ from collections.abc import Callable, Iterable, Iterator
 MAX_SUGGESTIONS = 3
 DESTRUCTIVE_VERBS = frozenset({"remove", "delete", "revoke", "drop", "prune"})
 
-# (path of words above the wrong one, the wrong word, the non-option words typed after it) -> command lines
 Elsewhere = Callable[[tuple[str, ...], str, tuple[str, ...]], list[str]]
 
 _INVALID_CHOICE = re.compile(r"invalid choice: '([^']*)'")
 
 
 def is_destructive(path: str | Iterable[str]) -> bool:
-    """Whether the last word of a command path, or one of its dash-separated parts, is a destructive verb."""
     words = path.split() if isinstance(path, str) else list(path)
     return bool(words) and any(part in DESTRUCTIVE_VERBS for part in words[-1].split("-"))
 
 
 def distance(a: str, b: str) -> int:
-    """The edit distance of two words (insert, delete, replace)."""
     previous = list(range(len(b) + 1))
     for i, ca in enumerate(a, 1):
         row = [i]
@@ -37,7 +32,6 @@ def distance(a: str, b: str) -> int:
 
 
 def safe(typed: str, candidate: str) -> bool:
-    """A candidate command word may be suggested for ``typed``: a destructive one only within one character."""
     return not is_destructive([candidate]) or distance(typed, candidate) <= 1
 
 
@@ -49,7 +43,6 @@ def subparsers_of(parser: argparse.ArgumentParser) -> dict[str, argparse.Argumen
 
 
 def command_tree(parser: argparse.ArgumentParser) -> Iterator[tuple[tuple[str, ...], argparse.ArgumentParser]]:
-    """Every command word of the parser's tree, groups and commands, as (path, parser); the root is not listed."""
 
     def walk(node, path):
         for name, child in subparsers_of(node).items():
@@ -65,7 +58,6 @@ def similar_words(bad: str, choices: Iterable[str]) -> list[str]:
 
 
 def flag_hint(extras: list[str], parser: argparse.ArgumentParser) -> str:
-    """``did you mean`` for the unknown options among ``extras``, empty when none is close to an option of ``parser``."""
     known = [flag for action in parser._actions for flag in action.option_strings]
     found = []
     for extra in extras:

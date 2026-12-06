@@ -1,33 +1,5 @@
-"""Which commit each git source of a graph read, how far that commit is behind the remote's default branch, and the
-links to the source at that commit.
-
-The git connector ends a run with a cursor naming what it read (``evo_agents.kg.connectors.git.read_cursor``)::
-
-    {"commit": "<sha>", "ref": "HEAD", "at": "2026-10-30T13:54:33Z", "base": "origin/main", "behind": 3,
-     "url": "https://github.com/o/r/commit/<sha>",
-     "blob": {"branch": "https://github.com/o/r/blob/main/", "commit": "https://github.com/o/r/blob/<sha>/"}}
-
-A build copies that read into the source's entry of its coverage (``add_reads``), so a graph says what it holds
-wherever it is read. That includes the hub, which merges the run logs of every machine and has no checkout: there the
-cursor of the newest run counts (``Corpus.record_cursor``). ``behind`` is counted when the source syncs, from the
-clone's remote-tracking branch, without fetching; ``at`` says when, so a tool says the count is of then
-(``describe``): a sync that finds the ref still at the commit read keeps no log, and the hub has no newer count to
-show; ``kg status`` and the SessionStart note show the hub's. A source whose clone has no such branch has no ``base``
-and no ``behind``; a cursor written before ``at`` existed has none either.
-
-An item links to its file by branch (its ``uri``), because a link by commit would change every item's hash on every
-commit. The tools show the link at the commit read instead (``Links``), so the lines of a span match what it opens.
-
-A source the hub's core plugins keep (``evo_agents.hub.kg.sources.plugins``) may end with a cursor naming the newest item it
-gave, ``{"item": "<id>", "at": "<time>"}``, such as the newest message of the chats; a build copies it as the
-source's read too, which kg_status shows (``describe``) and ``reads`` leaves out, since it names no commit. An
-uploaded archive's source (``evo_agents.hub.kg.sources.uploads``) names its upload so, with the upload's label as
-``"label": "<level>[/<location>]"``.
-
-Cursors come from connectors, and on the hub from any member's push: a value that does not look like a commit, a ref
-or an https link is dropped, so no text of theirs reaches a tool's answer or the SessionStart note; an item's cursor
-keeps only an id and a time that look like one.
-"""
+"""Which commit each git source of a graph read, how far it is behind the remote's default branch, and links to the
+source at that commit."""
 
 from __future__ import annotations
 
@@ -40,9 +12,9 @@ ITEM = re.compile(ID_PATTERN)
 TIME = re.compile(TIME_PATTERN)
 REF = re.compile(r"[A-Za-z0-9._/@^~{}-]{1,200}")
 URL = re.compile(r"https://[^\s\"'<>]{1,500}")
-LABEL = re.compile(r"[a-z0-9_-]{1,40}(/[A-Za-z0-9_.-]{1,80})?")  # an upload's label, level/location
-SHORT = 7  # characters of a SHA shown
-FIELDS = ("commit", "ref", "at", "base", "behind", "url")  # what a read shows; ``blob`` stays inside the build
+LABEL = re.compile(r"[a-z0-9_-]{1,40}(/[A-Za-z0-9_.-]{1,80})?")
+SHORT = 7
+FIELDS = ("commit", "ref", "at", "base", "behind", "url")
 
 
 def _ref(value) -> str | None:
@@ -65,8 +37,6 @@ def _item_read(cursor: dict) -> dict | None:
 
 
 def read_of(cursor) -> dict | None:
-    """The read a source's cursor names, as the git connector writes it, or the newest item a plugin's source gave;
-    None for any other cursor."""
     if isinstance(cursor, dict) and "item" in cursor:
         return _item_read(cursor)
     if not isinstance(cursor, dict) or not isinstance(cursor.get("commit"), str) or not SHA.fullmatch(cursor["commit"]):
@@ -86,7 +56,6 @@ def read_of(cursor) -> dict | None:
 
 
 def add_reads(coverage: dict, corpus) -> None:
-    """Put into each source's entry of a build's coverage the read its cursor in ``corpus`` names, if any."""
     for entry in coverage.get("sources", []):
         read = read_of(corpus.cursor(entry["id"]))
         if read is not None:
@@ -94,8 +63,6 @@ def add_reads(coverage: dict, corpus) -> None:
 
 
 def reads(coverage: dict | None) -> list[dict]:
-    """The reads a build's coverage holds, one per source that has one: source, commit, ref, at, base, behind, url
-    (``at`` None for a read older than the field)."""
     out = []
     for entry in (coverage or {}).get("sources", []):
         read = entry.get("read")
@@ -111,9 +78,6 @@ def _behind(read: dict) -> str | None:
 
 
 def describe(read: dict) -> str:
-    """One read in words: ``1550c7a of HEAD at <time>, 3 behind origin/main then``, the sync's count, without the time
-    for a read older than ``at``; or
-    ``plugin.chats:message:812 at <time>``, and ``upload.docs:upload:7 at <time>, label internal`` for an upload."""
     if "commit" not in read:
         label = f", label {read['label']}" if read.get("label") else ""
         return f"{read.get('item')} at {read.get('at')}{label}"
@@ -129,10 +93,6 @@ def describe(read: dict) -> str:
 
 
 def brief(found: list[dict]) -> str | None:
-    """The reads on one line for the SessionStart note, names and numbers only. It counts the sources and names
-    only those not known to be current, since the note reaches every session: ``commits read: 16 sources, 13
-    current; behind: app 1550c7a (3 behind origin/main)``, and ``commits read: 16 sources, all current`` when none
-    is behind. A source whose clone had no branch to count against is listed under ``behind unknown``."""
     if not found:
         return None
     behind = [r for r in found if _behind(r) and r["behind"] > 0]
@@ -150,8 +110,6 @@ def brief(found: list[dict]) -> str | None:
 
 
 class Links:
-    """Turns a source's file link by branch into the link at the commit the source read, from a build's coverage."""
-
     def __init__(self, coverage: dict | None):
         self.prefixes: dict[str, tuple[str, str]] = {}
         for entry in (coverage or {}).get("sources", []):
@@ -164,14 +122,12 @@ class Links:
         return cls(store.build_row()["coverage"])
 
     def at_commit(self, uri, source) -> str | None:
-        """``uri`` at the commit its source read; any other link as it is."""
         prefixes = self.prefixes.get(source) if isinstance(source, str) else None
         if not isinstance(uri, str) or prefixes is None or not uri.startswith(prefixes[0]):
             return uri
         return prefixes[1] + uri[len(prefixes[0]) :]
 
     def node(self, n: dict) -> dict:
-        """Node ``n`` with its ``uri`` at the commit its source read."""
         props = n["props"]
         uri = self.at_commit(props.get("uri"), props.get("source"))
         return n if uri == props.get("uri") else {**n, "props": {**props, "uri": uri}}

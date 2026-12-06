@@ -23,7 +23,6 @@ def _ratio(text: str) -> float:
 
 
 def ratio(flag: str, text: str) -> Arg:
-    """The option ``flag`` of a share from 0 to 1."""
     return Arg(flag, type=_ratio, metavar="R", help=text)
 
 

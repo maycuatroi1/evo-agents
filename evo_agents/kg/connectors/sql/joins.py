@@ -1,24 +1,6 @@
 """Join keys a database does not declare, inferred from the values of its columns (``config.infer_joins``).
 
-A pair of columns is a candidate when the target is the one-column primary key of a table (a unique column), the
-source is a column of a table that no declared foreign key holds and that is not its own table's one-column primary
-key, and both have one type family (integer or text); a column of a table may reference its own table's key. For
-each pair:
-
-- the SAMPLE smallest distinct values of the source, at least MIN_VALUES of them, are looked up in the target: the
-  share found is the pair's containment, which must reach CONTAINMENT;
-- decoys measure how much of that is chance: the sample shifted by each of the integers -SHIFT..-1 and 1..SHIFT (an
-  integer pair), and the sample of an unrelated column of the same family (the first, by id, of a table that is
-  neither the source's nor the target's) looked up in the target. The pair's decoy is the highest of those shares, and
-  its containment must be at least RATIO times it, so a source of small integers that falls in a dense range of ids
-  shifted as much as not is no key;
-- a ``JOIN ... LIMIT 1`` of the two columns must give a row, else the same join of both sides cast to text must.
-
-Values are read through the connection into this process's memory and go nowhere else: an inferred key carries its
-two columns, its containment and its decoy, never a value, and an error on a pair is counted, never shown, since a
-driver's message may quote a value. At most MAX_PAIRS pairs are tried, in the order of their ids, so a run is
-deterministic.
-"""
+Values stay in this process's memory: a key carries its containment and decoy, never a value (docs/kg-setup.md)."""
 
 from __future__ import annotations
 
@@ -28,13 +10,13 @@ from dataclasses import dataclass
 
 from evo_agents.kg.connectors.sql.engines import Catalog, Table
 
-SAMPLE = 100  # the smallest distinct values of a source that are looked up
-MIN_VALUES = 3  # a source with fewer distinct values says nothing
-CONTAINMENT = 0.9  # the share of the sample the target must hold
-RATIO = 3.0  # how many times the decoy's share the containment must be
-SHIFT = 5  # integer decoys: the sample shifted by -SHIFT..-1 and 1..SHIFT
-MAX_PAIRS = 2000  # pairs tried in one run
-CHUNK = 500  # values bound in one IN (...)
+SAMPLE = 100
+MIN_VALUES = 3
+CONTAINMENT = 0.9
+RATIO = 3.0
+SHIFT = 5
+MAX_PAIRS = 2000
+CHUNK = 500
 
 INTEGER = re.compile(r"^((tiny|small|medium|big)?int(eger)?[0-9]*|int[248]|(small|big)?serial)\b")
 TEXT = re.compile(r"^((n)?(var)?char|character|(tiny|medium|long)?text|citext|clob|string|uuid)\b")
@@ -42,7 +24,7 @@ TEXT = re.compile(r"^((n)?(var)?char|character|(tiny|medium|long)?text|citext|cl
 
 @dataclass(frozen=True)
 class Inferred:
-    table: Table  # the source's table
+    table: Table
     column: str
     ref_schema: str
     ref_table: str
@@ -65,9 +47,9 @@ class Col:
 @dataclass
 class Report:
     found: list[Inferred]
-    tried: int  # pairs looked up
-    failed: int  # pairs an error stopped
-    capped: bool  # MAX_PAIRS cut the candidates
+    tried: int
+    failed: int
+    capped: bool
 
 
 def family(type_name: str) -> str | None:
@@ -80,7 +62,6 @@ def family(type_name: str) -> str | None:
 
 
 def candidates(catalog: Catalog) -> tuple[list[Col], list[Col]]:
-    """The sources and the targets of a catalog, each in the order of their keys."""
     sources, targets = [], []
     for table in catalog.tables:
         if table.type != "table":
@@ -111,8 +92,6 @@ def _normal(value, fam: str):
 
 
 class Reader:
-    """The few queries inference needs, on a DB-API connection of ``engine``."""
-
     def __init__(self, conn, engine: str):
         self.conn = conn
         self.engine = engine
@@ -151,7 +130,6 @@ class Reader:
         return self.samples[col.key]
 
     def held(self, target: Col, values: set) -> set:
-        """Which of ``values`` the target holds."""
         c = self.name(target.name)
         found = set()
         ordered = sorted(values)
@@ -183,7 +161,6 @@ def _shifted(sample: list) -> dict[int, list]:
 
 
 def _unrelated(pool: list[Col], source: Col, target: Col, reader: Reader) -> list:
-    """The sample of the first column of the pool, of the pair's family, in a table neither of the pair's."""
     tables = {(source.table.schema, source.table.name), (target.table.schema, target.table.name)}
     for col in pool:
         if col.family == source.family and (col.table.schema, col.table.name) not in tables:
@@ -219,7 +196,6 @@ def pairs(sources: list[Col], targets: list[Col]) -> Iterator[tuple[Col, Col]]:
 
 
 def infer(conn, catalog: Catalog) -> Report:
-    """The join keys of ``catalog`` its values show, read through ``conn``, a DB-API connection of its engine."""
     reader = Reader(conn, catalog.engine)
     sources, targets = candidates(catalog)
     pool = sorted([*sources, *targets], key=lambda c: c.key)

@@ -10,7 +10,7 @@ from pathlib import Path
 from evo_agents.infra import git as infra_git
 
 FETCH_TIMEOUT = 120.0
-COMMIT_START = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})? ")  # %H and the space before %P, as a history record opens
+COMMIT_START = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})? ")
 ISO_TIME = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})([+-])(\d+):(\d{2})$")
 
 
@@ -19,10 +19,6 @@ class GitError(infra_git.GitError, RuntimeError):
 
 
 class Clone(infra_git.Git):
-    """Git in a clone of a source, waiting as long as git takes. Output is read as UTF-8 with bad bytes replaced: a
-    history holds commits in Latin-1 (sympy), which must not stop a sync. GitError naming the command and the clone
-    when git fails; the OSError itself when git cannot start."""
-
     def __init__(self, repo: Path):
         super().__init__(repo)
 
@@ -45,7 +41,6 @@ def is_repo(path: Path) -> bool:
 
 
 def fetch(repo: Path, remote: str, branch: str, timeout: float = FETCH_TIMEOUT) -> None:
-    """Update ``<remote>/<branch>`` from the remote, never prompting for credentials."""
     refspec = f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}"
     try:
         result = infra_git.Git(repo, timeout=timeout, env=infra_git.NO_PROMPT).run(
@@ -68,7 +63,6 @@ def resolve(repo: Path, ref: str) -> str:
 
 
 def ls_tree(repo: Path, commit: str) -> list[tuple[str, str]]:
-    """(blob sha, path) for every file at a commit."""
     out = Clone(repo).text("ls-tree", "-r", "-z", "--full-tree", commit)
     entries = []
     for record in out.split("\0"):
@@ -82,7 +76,6 @@ def ls_tree(repo: Path, commit: str) -> list[tuple[str, str]]:
 
 
 def cat_blobs(repo: Path, shas: list[str]) -> dict[str, bytes]:
-    """Read many blobs through one ``git cat-file --batch`` process."""
     if not shas:
         return {}
     unique = list(dict.fromkeys(shas))
@@ -103,8 +96,6 @@ def cat_blobs(repo: Path, shas: list[str]) -> dict[str, bytes]:
 
 
 def iso_time(text: str) -> str:
-    """A time of ``%cI`` as the protocol takes it. A few old commits hold an offset no clock has (psf/requests has
-    one at +518:00), which ``%cI`` prints as is: such a time is moved to UTC, the same instant."""
     text = text.strip()
     m = ISO_TIME.match(text)
     if not m or (len(m[3]) == 2 and int(m[3]) <= 23):
@@ -115,7 +106,6 @@ def iso_time(text: str) -> str:
 
 
 def last_change_times(repo: Path, commit: str) -> dict[str, str]:
-    """Committer time of the latest commit touching each path, from one walk of the history."""
     out = Clone(repo).text("log", "--format=%x00%cI", "--name-only", "--no-renames", commit)
     times: dict[str, str] = {}
     current = None
@@ -128,11 +118,6 @@ def last_change_times(repo: Path, commit: str) -> dict[str, str]:
 
 
 def history(repo: Path, commit: str, since: str | None = None) -> list[dict]:
-    """The commits reachable from ``commit`` and not from ``since``, newest first, each
-    ``{sha, parents, time, author_email, message, paths}``: the committer time, the author's email as the commit object
-    holds it (``%ae``, never mapped through a ``.mailmap``, which the working tree may hold half-edited; ``""`` when the
-    commit names none), the message (``%B``, stripped) and the paths it changed, a merge's against its first parent, a
-    rename as a delete and an add. GitError when ``since`` is not a commit of the clone."""
     # \x01 opens a commit, \x02 separates its fields, \x03 ends the message: the paths follow, a line each.
     args = ["-c", "core.quotePath=false", "log", "--format=%x01%H %P%x02%cI%x02%ae%x02%B%x03", "--name-only"]
     args += ["--no-renames", "--diff-merges=first-parent", commit]
@@ -164,7 +149,6 @@ def history(repo: Path, commit: str, since: str | None = None) -> list[dict]:
 
 
 def is_ancestor(repo: Path, older: str, newer: str) -> bool:
-    """Whether ``older`` is ``newer`` or one of its ancestors. GitError when either is not a commit of the clone."""
     result = Clone(repo).run("merge-base", "--is-ancestor", older, newer, check=False, binary=True)
     if result.returncode not in (0, 1):
         said = result.stderr.decode("utf-8", "replace").strip()
@@ -177,7 +161,6 @@ def commit_time(repo: Path, commit: str) -> str:
 
 
 def remote_head(repo: Path, remote: str = "origin") -> str | None:
-    """The default branch of ``remote`` as the clone recorded it (``refs/remotes/<remote>/HEAD``), or None."""
     try:
         name = Clone(repo).text("symbolic-ref", "--quiet", "--short", f"refs/remotes/{remote}/HEAD").strip()
     except GitError:
@@ -187,8 +170,6 @@ def remote_head(repo: Path, remote: str = "origin") -> str | None:
 
 
 def behind(repo: Path, commit: str, base: str) -> int | None:
-    """How many commits ``base`` (a remote-tracking branch such as ``origin/main``) has that ``commit`` lacks, as the
-    clone has them now: no fetch. None when the clone has no such branch or either commit is missing."""
     try:
         return int(Clone(repo).text("rev-list", "--count", f"{commit}..refs/remotes/{base}").strip())
     except (GitError, ValueError, OSError):
@@ -196,7 +177,6 @@ def behind(repo: Path, commit: str, base: str) -> int | None:
 
 
 def tracked_clean(repo: Path) -> set[str]:
-    """Tracked paths whose working-tree content equals HEAD."""
     changed = set(Clone(repo).text("diff", "--name-only", "HEAD").splitlines())
     tracked = set(Clone(repo).text("ls-files").splitlines())
     return tracked - changed
@@ -206,13 +186,11 @@ _REMOTE = re.compile(r"^(?:https?://(?:[^@/]+@)?|git@|ssh://git@)([^/:]+)[:/](.+
 
 
 def remote_key(origin: str) -> tuple[str, str] | None:
-    """(host, project) of a remote, the same for its https and ssh spellings."""
     m = _REMOTE.match(origin.strip())
     return (m.group(1).lower(), m.group(2).lower()) if m else None
 
 
 def web_url(origin: str, branch: str, path: str) -> str | None:
-    """Browser URL of a file on its forge, keyed by branch so it does not change with every commit."""
     m = _REMOTE.match(origin.strip())
     if not m:
         return None
@@ -223,7 +201,6 @@ def web_url(origin: str, branch: str, path: str) -> str | None:
 
 
 def commit_url(origin: str, sha: str) -> str | None:
-    """Browser URL of one commit on its forge."""
     m = _REMOTE.match(origin.strip())
     if not m:
         return None

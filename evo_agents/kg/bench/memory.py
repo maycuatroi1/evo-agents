@@ -1,36 +1,5 @@
-"""The memory benches of ``kg bench``: LongMemEval (its cleaned S variant) and MemoryAgentBench, as chats in a graph.
-
-A *case* is one haystack, built into one graph: a LongMemEval question's ~50 sessions, or one context of
-MemoryAgentBench with the questions asked on it. ``fetch`` downloads the files at the revisions pinned here
-(``SOURCES``, both sets MIT) into the bench cache, never a repo, and reads them into ``cases.jsonl``, one case a line::
-
-    {"bench", "id", "dataset", "ability", "sessions": [{"date", "turns": [{"role", "content"}]}],
-     "questions": [{"id", "question", "type", "answers": [session index, ...] | null, "unmatched"}]}
-
-Graph. Each session becomes a chat of the hub's graph, the way the hub's chats go into it
-(``evo_agents.hub.server.chats.service.graph``, which this package does not import): a Chat item, one ChatThread item
-rooted at its first turn, and a ChatMessage item per turn, named ``#<id> <author> <time>``, its text the turn's content
-and its props ``chat``, ``thread``, ``seq``, ``author_kind`` (person for the user, agent for the assistant), ``author``
-and ``sent_at``. A context of MemoryAgentBench that is not a list of sessions (documents, a novel, a list of facts) is
-one chat whose messages are its chunks of at most CHUNK_CHARS, cut at a blank line, else a line end. The items reach the
-build through an in-process connector (``connector``) reading the case's items file, labelled public as the code graphs
-are, without an audience.
-
-Scoring, as LongMemEval's ``print_retrieval_metrics.py`` does: a question whose id has ``_abs`` (abstention) is left
-out; kg_search is asked the question verbatim with its largest limit (LIMIT), each result counted for the session
-its chat, thread or message is in, the sessions in the order they first come; ``recall_all@k`` is 1 when every answer
-session is among the first k, ``recall_any@k`` when one is, ``ndcg_any@k`` as the set's ``eval_utils.ndcg``. The
-answer sessions are LongMemEval's ``answer_session_ids``, and in MemoryAgentBench's ``longmemeval_s*`` contexts the
-sessions its ``haystack_sessions`` name for each question, matched to the context's sessions by their turns (one
-that matches none stays an answer no ranking finds, counted as ``unmatched``). The other datasets of
-MemoryAgentBench give no evidence to score retrieval by: their graphs are built and the summary says
-``no retrieval labels`` for them, rather than labels made up here.
-
-Parts. A question's part is ``repo_split`` of ``longmemeval/<question id>`` (MemoryAgentBench's ``longmemeval_s*``
-questions are LongMemEval's, and fall in the same part), a context's unscored questions take its case's part. A case
-is built when one of its scored questions is in a part asked for; a case without labels is always built, since nothing
-of it is scored.
-"""
+"""The memory benches of ``kg bench``: LongMemEval (its cleaned S variant) and MemoryAgentBench, as chats in a graph
+(docs/kg-bench.md, "Memory sets")."""
 
 from __future__ import annotations
 
@@ -56,7 +25,7 @@ LONGMEMEVAL = "longmemeval"
 MEMORYAGENTBENCH = "memoryagentbench"
 MEMORY_BENCHES = (LONGMEMEVAL, MEMORYAGENTBENCH)
 MAB_ACCURATE = "accurate_retrieval"
-MAB_FORGETTING = "conflict_resolution"  # selective forgetting: FactConsolidation
+MAB_FORGETTING = "conflict_resolution"
 MAB_REVISION = "7ea066982b140a19337e17e60d45d4076e042faf"
 SOURCES: dict[str, tuple[Source, ...]] = {
     LONGMEMEVAL: (
@@ -70,7 +39,6 @@ SOURCES: dict[str, tuple[Source, ...]] = {
     ),
 }
 MAB_ABILITY = {SOURCES[MEMORYAGENTBENCH][0].file: MAB_ACCURATE, SOURCES[MEMORYAGENTBENCH][1].file: MAB_FORGETTING}
-# LongMemEval's question types by the ability the paper groups them under; abstention (`_abs` ids) is not scored
 ABILITIES = {
     "single-session-user": "information_extraction",
     "single-session-assistant": "information_extraction",
@@ -79,10 +47,10 @@ ABILITIES = {
     "knowledge-update": "knowledge_update",
     "temporal-reasoning": "temporal_reasoning",
 }
-ITEMS_VERSION = "items1"  # the shape of the items: a change builds every memory graph again
+ITEMS_VERSION = "items1"
 SOURCE_ID = "mem"
-CHUNK_CHARS = 2048  # a chunk of a context that is not sessions: about 512 tokens
-LIMIT = 25  # kg_search's largest limit
+CHUNK_CHARS = 2048
+LIMIT = 25
 KS = (5, 10)
 PRIMARY = "recall_all@5"
 METRICS = tuple(f"{m}@{k}" for k in KS for m in ("recall_all", "recall_any", "ndcg_any"))
@@ -105,11 +73,7 @@ def is_abstention(question_id: str) -> bool:
 
 
 def question_part(question_id: str) -> str:
-    """The part of a question (see the module), the same in both sets."""
     return repo_split(f"longmemeval/{question_id}")
-
-
-# -- reading the sets ----------------------------------------------------------------------------------------------
 
 
 def _turns(session) -> list[dict]:
@@ -121,7 +85,6 @@ def _turn_key(session) -> tuple:
 
 
 def read_longmemeval(path: Path) -> tuple[list[dict], dict]:
-    """A case per question of LongMemEval S: its haystack, its one question, the indices of its answer sessions."""
     cases, skipped = [], {}
     for row in datasets.read_rows(path):
         qid = str(row.get("question_id") or "")
@@ -158,8 +121,6 @@ def read_longmemeval(path: Path) -> tuple[list[dict], dict]:
 
 
 def chunks(text: str, size: int = CHUNK_CHARS) -> list[str]:
-    """``text`` cut into pieces of at most ``size`` characters, at a blank line where one is near, else a line end,
-    else anywhere; no piece is blank."""
     out, rest = [], text
     while rest:
         if len(rest) <= size:
@@ -178,7 +139,6 @@ def chunks(text: str, size: int = CHUNK_CHARS) -> list[str]:
 
 
 def context_sessions(context: str) -> list[dict] | None:
-    """The sessions of a MemoryAgentBench context that lists them (``['Chat Time: ...', [turns], ...]``), else None."""
     if not context.lstrip().startswith("["):
         return None
     try:
@@ -200,7 +160,6 @@ def _slug(text: str) -> str:
 
 
 def read_memoryagentbench(paths: dict[str, Path]) -> tuple[list[dict], dict]:
-    """A case per context of the accurate retrieval and selective forgetting files (``paths``: file -> path)."""
     cases, skipped = [], {}
     for file, path in paths.items():
         ability = MAB_ABILITY[file]
@@ -253,8 +212,6 @@ def read_memoryagentbench(paths: dict[str, Path]) -> tuple[list[dict], dict]:
 
 
 def fetch(bench: str, cache: Path, *, mirror: Path | None = None, force: bool = False) -> dict:
-    """Download the files of ``bench`` at their pinned revisions, read them into cases.jsonl and write fetched.json,
-    which it returns (``datasets.fetch`` for a memory set)."""
     files, paths = [], {}
     for source in SOURCES[bench]:
         target = datasets.raw_path(cache, bench, source)
@@ -304,11 +261,7 @@ def load_cases(cache: Path, bench: str) -> list[dict]:
         raise BenchError(f"{bench} is not fetched: run `evo-agents kg bench fetch {bench}`") from None
 
 
-# -- the graph of a case -------------------------------------------------------------------------------------------
-
-
 def case_part(case: dict) -> str:
-    """The part of a case's unscored questions: of its first labelled question, else of its id."""
     for q in case["questions"]:
         if q["answers"] is not None:
             return question_part(q["id"])
@@ -320,7 +273,6 @@ def part_of(case: dict, question: dict) -> str:
 
 
 def stand_in(case: dict) -> Task:
-    """The case as the Task the graph cache names, sizes and evicts graphs by (``graphs.Layout``)."""
     return Task(
         bench=case["bench"],
         id=case["id"],
@@ -333,7 +285,6 @@ def stand_in(case: dict) -> Task:
 
 
 def _when(date: str | None, fallback: int) -> str:
-    """A session's date as kg/1 time; a session without one counts days from 2000-01-01, in its order."""
     found = DATE.search(date or "")
     if found:
         y, mo, d, h, mi = (int(x) for x in found.groups())
@@ -343,8 +294,6 @@ def _when(date: str | None, fallback: int) -> str:
 
 
 def items(case: dict) -> list[dict]:
-    """The kg/1 items of a case (see the module), unfinished: chats are numbered from 1 in session order, messages
-    from 1 across the case, so a result's id names its session (``session_of_node``)."""
     out, message = [], 0
     label = {"level": "public", "integrity": "U"}
     for number, session in enumerate(case["sessions"], 1):
@@ -394,7 +343,6 @@ def items(case: dict) -> list[dict]:
 
 
 def connector(ctx):
-    """The in-process connector of a case's graph: the items of the file its source names, as kg/1 messages."""
     from evo_agents.kg.protocol import finalize_item, hello
 
     yield hello("bench-memory", ITEMS_VERSION, list_complete=True, rev_exact=True)
@@ -443,8 +391,6 @@ def write_harness(lay: graphs.Layout, case: dict) -> Path:
 def build_case(
     lay: graphs.Layout, case: dict, *, room: graphs.Room = graphs.DEFAULT_ROOM, keep: frozenset[str] = frozenset()
 ) -> graphs.Built:
-    """The graph of a case: reused when built with this extractor and ITEMS_VERSION, else built once ``make_room``
-    made room for it (``graphs.build_graph`` for a memory case). DiskFull goes up to the caller."""
     return build_stand_in(lay, stand_in(case), lambda: write_harness(lay, case), room=room, keep=keep)
 
 
@@ -457,9 +403,6 @@ def build_stand_in(
     keep: frozenset[str] = frozenset(),
     check=None,
 ) -> graphs.Built:
-    """``build_case`` for any graph of a harness with an items file: ``write()`` makes the harness of ``task``.
-    ``check(report)``, when given, says why a build that succeeded is still not the graph to mark built (None: it
-    is)."""
     if lay.built(task):
         with contextlib.suppress(OSError):
             os.utime(lay.project_dir(task) / graphs.MARKER)
@@ -486,7 +429,7 @@ def build_stand_in(
                 return graphs.Built(task, False, time.monotonic() - start, unfinished)
     except BenchError as exc:
         return graphs.Built(task, False, time.monotonic() - start, str(exc))
-    except Exception as exc:  # a build that crashes fails its case, not the set's whole run
+    except Exception as exc:
         return graphs.Built(
             task, False, time.monotonic() - start, f"build crashed: {type(exc).__name__}: {str(exc)[:200]}"
         )
@@ -494,19 +437,16 @@ def build_stand_in(
     marker = {"repo": task.repo, "commit": task.commit, "extractor": lay.extractor, "seconds": seconds}
     size = graphs.tree_bytes(lay.project_dir(task))
     (lay.project_dir(task) / graphs.MARKER).write_text(json.dumps({**marker, "bytes": size}) + "\n", encoding="utf-8")
-    (lay.harness(task) / "items.jsonl").unlink(missing_ok=True)  # the graph holds them now; the cache keeps cases.jsonl
+    (lay.harness(task) / "items.jsonl").unlink(missing_ok=True)
     with (lay.base / "builds.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({**marker, "bench": task.bench}) + "\n")
     return graphs.Built(task, False, seconds)
 
 
-# -- scoring -------------------------------------------------------------------------------------------------------
-
 _NODE = re.compile(rf"{SOURCE_ID}:(chat|thread|message):(\d+)")
 
 
 def session_of_node(node_id: str, message_session: list[int]) -> int | None:
-    """The index of the session a result is in: its chat, its thread's chat, or its message's (``items``)."""
     found = _NODE.search(node_id or "")
     if not found:
         return None
@@ -521,7 +461,6 @@ def message_sessions(case: dict) -> list[int]:
 
 
 def ndcg_any(ranked: list[int], answers: set[int], k: int) -> float:
-    """``eval_utils.ndcg`` of LongMemEval over sessions: relevance 1 for an answer session."""
     gains = [1.0 if s in answers else 0.0 for s in ranked[:k]]
     dcg = sum(g / math.log2(i + 2) for i, g in enumerate(gains))
     ideal = sum(1 / math.log2(i + 2) for i in range(min(k, len(answers))))
@@ -529,7 +468,6 @@ def ndcg_any(ranked: list[int], answers: set[int], k: int) -> float:
 
 
 def session_metrics(ranked: list[int], answers: list[int], unmatched: int = 0) -> dict:
-    """The metrics of one question (see the module); an answer session no graph holds (``unmatched``) is never found."""
     wanted = set(answers)
     metrics = {}
     for k in KS:
@@ -550,7 +488,6 @@ def ranked_sessions(nodes: list[dict], message_session: list[int]) -> list[int]:
 
 
 def ask(session, text: str, limit: int = LIMIT) -> tuple[list[dict], int, float, str | None]:
-    """kg_search asked ``text``: its result nodes, tokens, milliseconds and error."""
     start = time.perf_counter()
     result = session.call("kg_search", {"query": text, "limit": limit})
     ms = (time.perf_counter() - start) * 1000
@@ -596,7 +533,6 @@ def scored(case: dict, question: dict) -> bool:
 
 
 def ask_case(cache: Path, case: dict, options: Options) -> dict:
-    """Build a case's graph and ask each of its labelled questions in ``options.parts``: its records and build."""
     lay = graphs.layout(cache)
     task = stand_in(case)
     built = build_case(lay, case, room=options.room, keep=frozenset({lay.name(task)}))
@@ -631,7 +567,6 @@ def ask_case(cache: Path, case: dict, options: Options) -> dict:
 
 
 def ask_case_kept(cache: Path, case: dict, options: Options) -> dict:
-    """``ask_case``, its answer kept in the cache so a run that dies goes on from the cases it finished."""
     from evo_agents.kg.bench.run import ranking_digest
 
     lay = graphs.layout(cache)
@@ -649,7 +584,6 @@ def ask_case_kept(cache: Path, case: dict, options: Options) -> dict:
     shard = lay.base / "shards" / f"mem-{hashlib.sha256(key.encode()).hexdigest()[:20]}.json"
     found = JsonFile(shard).read()
     if found is not None:
-        # answered before: its graph is reused, not built by this run
         return {**found, "built": False, "reused": True, "seconds": 0.0}
     out = ask_case(cache, case, options)
     if not out["failed"]:
@@ -659,8 +593,6 @@ def ask_case_kept(cache: Path, case: dict, options: Options) -> dict:
 
 
 def wanted(case: dict, parts) -> bool:
-    """Whether a case is built: one of its questions is in a part asked for and is scored, or it has no labels, so
-    that nothing of it is scored and its graph is built whatever its part."""
     labelled = [q for q in case["questions"] if q["answers"] is not None]
     if not labelled:
         return True
@@ -668,7 +600,6 @@ def wanted(case: dict, parts) -> bool:
 
 
 def select(cache: Path, bench: str, options: Options) -> tuple[list[dict], dict | None]:
-    """The cases of ``bench`` to build, sampled (by the seed) when asked or when building them would pass max_hours."""
     cases = [c for c in load_cases(cache, bench) if wanted(c, options.parts)]
     size, why = options.sample, f"--sample {options.sample}" if options.sample is not None else None
     if size is None and options.max_hours is not None:
@@ -730,14 +661,11 @@ def _mean(values) -> float | None:
 
 
 def numbers(records: list[dict]) -> dict:
-    """n and the mean of every metric of ``records`` (asked, not skipped)."""
     mine = [r for r in records if r["skipped"] is None]
     return {"n": len(mine), **{m: _mean(r["metrics"].get(m) for r in mine) for m in METRICS}}
 
 
 def part_numbers(records: list[dict], by: str = "language") -> dict:
-    """A part of a set: n, the primary metric, tokens, p95, every metric, and the same per question type and ability
-    (``languages`` names the question types, as the code sets' languages, so ``show`` and ``compare`` read it)."""
     mine = [r for r in records if r["skipped"] is None]
     types: dict[str, list[dict]] = {}
     abilities: dict[str, list[dict]] = {}
@@ -760,8 +688,6 @@ def part_numbers(records: list[dict], by: str = "language") -> dict:
 
 
 def dataset_rows(cases: list[dict], results: dict[str, dict], parts) -> dict:
-    """Per dataset of a set: its cases, questions, sessions and messages, the graphs built, and how retrieval was
-    scored: the metrics per part, or NO_LABELS."""
     out: dict[str, dict] = {}
     for case in cases:
         row = out.setdefault(
@@ -795,8 +721,6 @@ def dataset_rows(cases: list[dict], results: dict[str, dict], parts) -> dict:
 
 
 def run_memory(cache: Path, bench: str, options: Options) -> tuple[dict, list[dict]]:
-    """Build the graphs of the selected cases of ``bench`` and ask their scored questions: the set's part of the
-    summary and its task records."""
     cases, picked = select(cache, bench, options)
     results = _asked_all(cache, cases, options)
     by_id = {r["case"]: r for r in results}
@@ -832,7 +756,6 @@ def run_memory(cache: Path, bench: str, options: Options) -> tuple[dict, list[di
 
 
 def build_memory(cache: Path, bench: str, options: Options) -> tuple[list[dict], list[graphs.Built]]:
-    """Build the graphs of the selected cases of ``bench``, scoring nothing."""
     lay = graphs.layout(cache)
     cases, _ = select(cache, bench, options)
     say = options.progress or (lambda line: None)

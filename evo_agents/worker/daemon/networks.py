@@ -1,12 +1,4 @@
-"""The probes of the networks of the projects a worker takes runs for (plan workers-know-their-networks).
-
-The heartbeat answer names in ``networks`` each network of a project the worker takes runs for, with its host:port
-targets. The daemon connects to each target with TCP alone, sending nothing past the handshake and no credential,
-waiting at most ``CONNECT_TIMEOUT``, and closes the connection; it probes again every ``PROBE_EVERY``, in the
-background, so a slow probe never holds up a heartbeat. Each heartbeat reports the latest probe of every network the
-last answer named: green when every target took the connection, else red with why (dns, timeout, refused, no_route,
-or the errno's name). The hub gives the worker the label net=<name> while that probe is green and fresh.
-"""
+"""TCP probes of the networks of the projects a worker takes runs for."""
 
 from __future__ import annotations
 
@@ -24,17 +16,16 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("evo_agents.worker")
 
-CONNECT_TIMEOUT = 5.0  # seconds a connection to a target may take, its name resolved
-PROBE_EVERY = 60.0  # seconds between probes; the hub counts a probe older than 5 minutes as none
-MAX_NETWORKS = 200  # the networks one answer names, at most (runs.MAX_PROBED_NETWORKS)
-MAX_TARGETS = 20  # the targets of one network, at most (runs.MAX_NETWORK_TARGETS)
-AT_ONCE = 16  # the connections a probe holds open at once
+CONNECT_TIMEOUT_SECONDS = 5.0
+PROBE_EVERY_SECONDS = 60.0
+MAX_NETWORKS = 200
+MAX_TARGETS = 20
+AT_ONCE = 16
 GREEN, RED = "green", "red"
 NO_ROUTE = {errno.EHOSTUNREACH, errno.ENETUNREACH, getattr(errno, "EHOSTDOWN", errno.EHOSTUNREACH)}
 
 
 def split_target(target: str) -> tuple[str, int]:
-    """(host, port) of ``host:port``, ``[::1]:22`` for an address of IPv6; ValueError when it is not one."""
     host, sep, port = target.rpartition(":")
     if not sep or not host or not port.isdigit() or not 0 < int(port) < 65536:
         raise ValueError(f"not host:port: {target}")
@@ -42,7 +33,6 @@ def split_target(target: str) -> tuple[str, int]:
 
 
 def error_of(exc: BaseException) -> str:
-    """Why a connection was not made, as the hub names it: dns, timeout, refused, no_route, or the errno's name."""
     if isinstance(exc, socket.gaierror):
         return "dns"
     if isinstance(exc, TimeoutError):
@@ -59,9 +49,7 @@ def error_of(exc: BaseException) -> str:
     return errno.errorcode.get(code, "error").lower() if isinstance(code, int) else "error"
 
 
-async def connect(target: str, timeout: float = CONNECT_TIMEOUT) -> str | None:
-    """None when a TCP connection to ``target`` was made within ``timeout``, else why not (``error_of``). Nothing is
-    sent: the connection is closed as soon as the handshake ends."""
+async def connect(target: str, timeout: float = CONNECT_TIMEOUT_SECONDS) -> str | None:
     try:
         host, port = split_target(target)
     except ValueError:
@@ -80,7 +68,6 @@ async def connect(target: str, timeout: float = CONNECT_TIMEOUT) -> str | None:
 
 
 def asked(value) -> list[dict]:
-    """The networks of the answer's ``networks``, {project, name, targets}; anything else is left out."""
     found = []
     for item in value[:MAX_NETWORKS] if isinstance(value, list) else ():
         if not isinstance(item, dict):
@@ -94,8 +81,7 @@ def asked(value) -> list[dict]:
     return found
 
 
-async def probe(networks: list[dict], timeout: float = CONNECT_TIMEOUT) -> list[dict]:
-    """The heartbeat's report of ``networks`` (``asked``): each target connected to once, ``AT_ONCE`` at a time."""
+async def probe(networks: list[dict], timeout: float = CONNECT_TIMEOUT_SECONDS) -> list[dict]:
     gate = asyncio.Semaphore(AT_ONCE)
     targets = sorted({t for network in networks for t in network["targets"]})
 
@@ -126,10 +112,9 @@ async def probe(networks: list[dict], timeout: float = CONNECT_TIMEOUT) -> list[
 
 
 class NetworkProbes:
-    """The network probes of ``daemon``: the networks of the last answer (``take``), probed in the background at most
-    every ``PROBE_EVERY``, and the latest probe of each in every heartbeat (``report``)."""
-
-    def __init__(self, daemon: Daemon | None = None, every: float = PROBE_EVERY, timeout: float = CONNECT_TIMEOUT):
+    def __init__(
+        self, daemon: Daemon | None = None, every: float = PROBE_EVERY_SECONDS, timeout: float = CONNECT_TIMEOUT_SECONDS
+    ):
         self.daemon = daemon
         self.every = every
         self.timeout = timeout
@@ -139,8 +124,6 @@ class NetworkProbes:
         self.probed_at: float | None = None
 
     def take(self, value) -> None:
-        """The networks of the answer's ``networks``; a probe starts when none runs and the networks changed or the
-        last one is ``every`` old. An answer without any (a hub before them, or no network) stops the probes."""
         networks = asked(value)
         changed = networks != self.networks
         self.networks = networks
@@ -162,6 +145,5 @@ class NetworkProbes:
             log.info("networks unreachable", extra={"networks": red})
 
     def report(self) -> list[dict]:
-        """The latest probe of each network the last answer named; each heartbeat sends it again until the next."""
         held = {(n["project"], n["name"]) for n in self.networks}
         return [report for key, report in self.latest.items() if key in held]

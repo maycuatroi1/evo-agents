@@ -1,13 +1,6 @@
 """Check that the hub's image holds the versions of uv.lock and nothing else (.github/workflows/images.yml).
 
-    docker run --rm IMAGE pip freeze --all > freeze.txt
-    uv export --frozen --no-emit-project --no-dev --no-hashes --extra hub-server ... > locked.txt
-    python scripts/image_matches_lock.py freeze.txt locked.txt deploy/hub/core-plugins.txt
-
-Every distribution of the image must be a line of the export at the same version (a name the lock pins twice, under
-two markers, may be either), a core plugin of core-plugins.txt at its version, or evo-ak and the virtualenv's pip.
-Exit 1 naming each one that is not: the Dockerfile resolved something again instead of installing the lock.
-"""
+Usage: ``image_matches_lock.py FREEZE LOCKED CORE_PLUGINS``; exit 1 names each distribution the lock does not pin."""
 
 from __future__ import annotations
 
@@ -16,7 +9,7 @@ import sys
 from pathlib import Path
 
 PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?==([^\s;\\]+)")
-OWN = {"evo-ak", "pip"}  # the package built from the checkout, and the venv's pip
+OWN = {"evo-ak", "pip"}
 
 
 def normalize(name: str) -> str:
@@ -24,7 +17,6 @@ def normalize(name: str) -> str:
 
 
 def pins(path: Path) -> dict[str, set[str]]:
-    """name -> the versions the requirements file pins it at."""
     found: dict[str, set[str]] = {}
     for line in path.read_text().splitlines():
         match = PIN.match(line.strip())

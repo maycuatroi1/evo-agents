@@ -23,7 +23,6 @@ from evo_agents.worker.home import WorkerStateError
 
 
 def carried(args) -> dict:
-    """What a proposal carries in place of the others: its draft plan, its promotion or its system change."""
     if args.plan_file:
         return {"plan": plan_file(args.plan_file)}
     if args.promote_file:
@@ -32,7 +31,6 @@ def carried(args) -> dict:
 
 
 def proposal_body(args) -> dict:
-    """The proposal ``worker propose`` records, once what it rests on is given."""
     paths = []
     for text in args.path or []:
         found = split_target(text)
@@ -66,7 +64,6 @@ def proposal_body(args) -> dict:
 
 
 def proposed_lines(answer: dict) -> list[str]:
-    """What ``worker propose`` prints of the hub's answer."""
     if answer.get("state") == "dropped":
         return [
             f"Proposal #{answer.get('id')} was dropped: it repeats proposal #{answer.get('duplicate_of')}, which the "

@@ -1,21 +1,5 @@
-"""A history run (kind ``history``, ``HistoryRun``): the night's reading of the project's sessions and runs with a cheap
-model, which writes a facet of each that has none (``evo_agents.hub.curator.history``).
-
-The claim names how the run reads its batches and hands it the run's own key, which only this object holds. Once it
-holds its leases (the runtime's login, as the charter's env_secrets give it; it has no repo), the run works in a new
-empty directory of its own, and asks the hub for batch after batch (POST /v1/worker/runs/{id}/history/next, with the
-key): up to ``history.BATCH_ITEMS`` items, the latest first, each an excerpt cut around its errors and corrections.
-Each batch is one new session of the agent, with the run's runtime and model, on the batch's prompt
-(``history.facet_prompt``), at most ``history.BATCH_TURNS`` turns, and what is left of the run's caps; its last message
-ends with the facets as one JSON object (``history.facets_of``). The worker posts each facet, and why an item got none
-(POST .../history/report).
-
-The run stops at its caps rather than failing on them: before a session, when what is left of its cost, time or turns
-(the smallest share) is no more than the largest share a session took so far, it starts none; and a session a cap
-stops ends the run, the items of its batch left for the next night. Once the facets are written, or ``history.NAMING_SHARE`` of the caps is all
-that is left, it asks the hub for the groups of facets that have no name yet, has the model name them in one more
-session (``history.naming_prompt``) and posts the names; then it goes on with the facets while the caps let it. It
-ends done with the usage of every session added up, having pushed nothing.
+"""A history run (kind ``history``): the night's reading of the project's sessions and runs with a cheap model, which
+writes a facet of each.
 """
 
 from __future__ import annotations
@@ -42,8 +26,6 @@ if TYPE_CHECKING:
 
 
 class Turns:
-    """The turns of one session of the agent, from its usage events."""
-
     def __init__(self):
         self.turns = 0
 
@@ -57,14 +39,11 @@ def _cost(usage) -> float:
 
 
 class HistoryRun(RunKind):
-    """A history run: batches of excerpts read by the agent in sessions of their own, each batch's facets posted, then
-    the new groups of facets named; nothing pushed."""
-
     traits = run_kinds.KINDS["history"]
     chat = False
-    watches = False  # its directory holds no repo: the watchdog compares no protected path, only the caps
-    uploads_diff = False  # it changes nothing of the project
-    leaves_branch = False  # it checks out no branch of a checkout
+    watches = False
+    uploads_diff = False
+    leaves_branch = False
 
     def __init__(self, run: Run):
         self.run = run
@@ -74,18 +53,18 @@ class HistoryRun(RunKind):
         run.title = run.spec.get("title") or "history"
         self.directory = RunDirectory(run)
         self.conversation = Conversation(run, self.directory, after_turn=self.no_more)
-        self.total = curator.budget_of(run.spec) or {}  # the run's caps, which its sessions share
+        self.total = curator.budget_of(run.spec) or {}
         self.spent_usd = 0.0
         self.turns = 0
-        self.used: list[float] = []  # the share of the caps each session took
+        self.used: list[float] = []
         self.usages: list = []
         self.counts = {"stored": 0, "stale": 0, "failed": 0, "named": 0}
         self.batches = 0
         self.waiting: int | None = None
-        self.capped: str | None = None  # the cap that stopped a session, which ends the run
+        self.capped: str | None = None
 
     async def no_more(self) -> list[dict]:
-        return []  # the agent of a batch has one turn: nobody answers it
+        return []
 
     async def steps(self) -> None:
         run = self.run
@@ -106,10 +85,7 @@ class HistoryRun(RunKind):
             await self.facets(cls, keep=0.0)
         await self.end()
 
-    # The caps
-
     def room(self) -> float:
-        """The share of the run's caps still left: of its cost, its agent time and its turns, the smallest."""
         run, total, shares = self.run, self.total, []
         if total.get("max_usd"):
             shares.append(1 - self.spent_usd / total["max_usd"])
@@ -120,8 +96,6 @@ class HistoryRun(RunKind):
         return min(shares) if shares else 1.0
 
     def fits(self, keep: float) -> bool:
-        """Whether one more session fits in what is left, ``keep`` of the caps set aside: what is left is at least
-        what the largest session took so far, and at least the cost a run starts with."""
         if self.capped is not None:
             return False
         if self.total.get("max_usd") is not None and self.total["max_usd"] - self.spent_usd < curator.MIN_RUN_USD:
@@ -129,8 +103,6 @@ class HistoryRun(RunKind):
         return self.room() - max(self.used, default=0.0) > keep
 
     def session_budget(self) -> dict | None:
-        """The caps of the next session: what is left of the run's cost and turns (at most BATCH_TURNS), and its agent
-        time, which counts across the run."""
         if not self.total:
             return None
         found = {key: self.total.get(key) for key in curator.BUDGET_KEYS}
@@ -140,17 +112,13 @@ class HistoryRun(RunKind):
         found["max_turns"] = self.batch_turns if turns is None else max(1, min(self.batch_turns, turns - self.turns))
         return {**found, "spent_usd": 0.0, "spent_seconds": 0.0}
 
-    # The sessions
-
     async def ask(self, cls, prompt: str) -> str | None:
-        """One new session of the agent on ``prompt``: its last message, or None when a cap of the run stopped it,
-        which ends the run (``capped``)."""
         run = self.run
         before = self.room()
         budget = self.session_budget()
         if budget is not None:
             run.spec["budget"] = budget
-        run.watchdog.spent_usd = 0.0  # a new session, whose cost starts at nothing
+        run.watchdog.spent_usd = 0.0
         turns = Turns()
         run.listeners.append(turns)
         usage, message = None, None
@@ -173,7 +141,6 @@ class HistoryRun(RunKind):
         return message
 
     async def facets(self, cls, *, keep: float) -> bool:
-        """Batches of facets while one fits in what is left beyond ``keep`` of the caps; whether nothing waits."""
         while self.fits(keep):
             self.run.check()
             batch = await self.call("next", {"clusters": False})
@@ -197,7 +164,6 @@ class HistoryRun(RunKind):
         return False
 
     async def name(self, cls) -> None:
-        """Have the model name the groups of facets that have no name yet, when one more session fits."""
         if not self.fits(0.0):
             return
         batch = await self.call("next", {"clusters": True})
@@ -211,8 +177,6 @@ class HistoryRun(RunKind):
         if names:
             await self.report({"names": [{"key": key, **name} for key, name in sorted(names.items())]})
 
-    # The hub
-
     async def call(self, what: str, body: dict) -> dict:
         run = self.run
         hub = run.daemon.hub
@@ -222,8 +186,7 @@ class HistoryRun(RunKind):
             await wait_or(run.daemon.hard_stop, seconds)
             run.check()
 
-        # A slow or redeployed hub fails one call, not the night's run: tried again with the backoff. A report sent
-        # twice is the same: a facet of the same fingerprint is stored again, a named group stays named.
+        # a slow or redeployed hub fails one call, not the night's run; a report sent twice stores nothing new
         policy = replace(hub_retry(OUTAGE_TRIES), retry_on=lambda exc: isinstance(exc, HubProblem) and transient(exc))
         try:
             return await policy.acall(lambda: send(run.id, body, run.history_key), sleep=pause)
@@ -238,7 +201,6 @@ class HistoryRun(RunKind):
             self.waiting = found["waiting"]
 
     async def end(self) -> None:
-        """End the run done, with the usage of every session added up."""
         run, counts = self.run, self.counts
         said = (
             f"Wrote {counts['stored']} facet(s) of the model in {self.batches} batch(es) and named "

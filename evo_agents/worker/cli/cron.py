@@ -1,14 +1,4 @@
-"""``evo-agents worker cron create --name NAME --cron EXPR [--timezone ZONE] --prompt TEXT``: the agent of a chat run
-sets up a cron job of kind agent that messages it in this chat on a schedule (``docs/hub.md``, Cron jobs;
-``evo_agents.hub.server.cron.service.offers``).
-
-It reads the run from EVO_RUN_ID and EVO_WORKER_HOME, as ``worker work set`` does, refuses outside a chat run of this
-worker, and calls the hub with the worker's token (POST /v1/worker/runs/{id}/cron-jobs). The hub makes the job at once,
-owned by the person the run acts for, when they let their runs reach ``runs``; otherwise it offers the job in the
-thread for a writer of the project to create. A refusal (a cron that does not read or fires more often than every 15
-minutes, a zone the hub does not know, a name taken, an open offer in the thread already) is one ``error:`` line on
-stderr with the reason and exit status 1, so the agent fixes it and asks again.
-"""
+"""``evo-agents worker cron create``: the agent of a chat run sets up a cron job that messages it in this chat."""
 
 from __future__ import annotations
 
@@ -23,7 +13,7 @@ class CronCreate(AgentCommand):
     name = "create"
     words = "cron create"
     help = "set up a cron job that messages this agent in this chat on a schedule"
-    kinds = None  # any run's agent reaches it; ``chat_only`` refuses another kind than chat
+    kinds = None
     parser_options = {
         "description": "Set up a recurring job of kind agent: at each fire the hub posts PROMPT to you in a new "
         "thread of this chat. It is made at once when the person this run acts for lets their runs reach runs, and "

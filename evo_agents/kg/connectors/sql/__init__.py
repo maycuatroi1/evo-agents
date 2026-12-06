@@ -1,32 +1,6 @@
 """The builtin connector ``sql``: the schema of a Postgres, MySQL 8 or SQLite database as kg/1 items.
 
-A source names its database by a DSN (``postgresql://``, ``mysql://``, ``sqlite:///path``): ``config.dsn``, or the
-environment variable ``config.dsn_env`` (default ``SQL_DSN``) that the source's ``credentials`` fill from ``evo cred``,
-which is where a DSN holding a password belongs. ``config.database`` names the database in the graph (default: the
-engine's name for it, a SQLite file's stem); ``config.schemas`` keeps only the schemas it lists.
-
-One run reads the whole schema (``engines``) and gives:
-
-- ``<source>:sql_database:<db>``, kind ``sql_database``, a Database node;
-- ``<source>:sql_schema:<db>/<schema>``, kind ``sql_schema``, a DatabaseSchema node, child of its database;
-- ``<source>:sql_table:<db>/<schema>/<table>``, kind ``sql_table``, a Table node for a table or a view
-  (``props.table_type``), child of its schema; its text lists its columns, primary key and foreign keys, a view's text
-  holds its query, and each column is a fragment whose anchor is its name. The item declares (``props.graph``) a
-  Column node ``<source>:sql_column:<db>/<schema>/<table>/<column>`` for each column, on that column's fragment, with
-  its type, whether it is nullable and whether it is in the primary key; the edge ``has_column`` from the table to
-  it; and ``references`` from a column to the column its declared foreign key names.
-
-With ``config.infer_joins: true`` (default false) the run also reads values, to infer the join keys the database does
-not declare (``joins``): each is a ``references`` edge of the table's ``props.graph`` with status ``proposed``, below
-``resolved``, so kg_impact does not walk it and ranking gives it no weight, and its props carry only its containment
-and its decoy, never a value; the column's line names it. A writer who agrees takes a ``link`` decision of the same
-edge (``kg_decisions``), which makes it declared. Without the flag the connector reads no row.
-
-Then one complete listing of each kind, so a table dropped from the database becomes a tombstone at the next run. An
-item holds no row of a table and nothing that changes without a schema change: its revision is the hash of what it
-says, and its time the epoch, since no engine keeps when a schema last changed. The connector sets no label: an item
-carries the source's, never a lower one.
-"""
+It never reads a row unless ``config.infer_joins`` is on (docs/kg-setup.md, A SQL database's schema)."""
 
 from __future__ import annotations
 
@@ -45,8 +19,6 @@ DATABASE, SCHEMA, TABLE, COLUMN = "sql_database", "sql_schema", "sql_table", "sq
 
 
 def config_of(source: dict) -> dict:
-    """The source's ``config``; the keys an ad hoc ``kg connector test --builtin sql --config`` puts at its top also
-    count."""
     found = {key: source[key] for key in CONFIG_KEYS if key in source}
     config = source.get("config")
     return {**found, **(config if isinstance(config, dict) else {})}
@@ -143,8 +115,6 @@ def table_item(sid: str, catalog: Catalog, table: Table, inferred: list[Inferred
 
 
 def catalog_items(sid: str, catalog: Catalog, inferred: list[Inferred] = ()) -> Iterator[dict]:
-    """The items of a catalog, with the join keys ``inferred`` from its values, then the complete listing of each
-    kind."""
     db, engine = catalog.database, catalog.engine
     database_id = f"{sid}:{DATABASE}:{db}"
     text = f"database {db} ({engine}), schemas: {', '.join(catalog.schemas) or 'none'}"
@@ -161,8 +131,6 @@ def catalog_items(sid: str, catalog: Catalog, inferred: list[Inferred] = ()) -> 
 
 
 class SqlConnector(SourceConnector):
-    """The schema of the database the source's DSN names."""
-
     name: ClassVar[str] = "sql"
 
     def dsn(self, config: dict) -> str:

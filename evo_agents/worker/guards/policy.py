@@ -1,15 +1,4 @@
-"""The worker's part of the core plugin guard (``docs/guard.md``): it keeps the hub's policy of private names and puts
-the guards of ``evo_agents.guard_check`` in front of every run.
-
-- The heartbeat answer's ``settings.guard`` is the digest of the hub's policy, empty when it guards nothing. When it
-  differs from the policy the worker holds, the daemon fetches GET /v1/worker/guard/policy and writes it to
-  ``<home>/guard/policy.json`` (``take``), or removes the file for an empty digest. The daemon's environment names the
-  file in EVO_GUARD_POLICY from its start, so its own pushes (``gitops.send``) and every run's agent read it.
-- ``check_push`` refuses a push of the daemon's own (``gitops.send``) that sends a name to a guarded repo.
-- ``agent_env`` gives a run's agent, while the policy guards something, the ``gh`` shim in front of its PATH
-  (``<home>/guard/bin/gh``), and ``authorship.hook_script`` has the run's git hooks check commit messages and pushes.
-  A run in a container of an environment gets neither: its git and PATH are the image's.
-"""
+"""The worker's part of the core plugin guard: the hub's policy of private names (see docs/guard.md)."""
 
 from __future__ import annotations
 
@@ -43,7 +32,6 @@ def bin_dir(root: Path) -> Path:
 
 
 def held_digest(root: Path) -> str:
-    """The digest of the policy the worker holds, empty for none."""
     try:
         data = json.loads(policy_path(root).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -52,7 +40,6 @@ def held_digest(root: Path) -> str:
 
 
 def write(root: Path, data: dict) -> None:
-    """Keep the policy the hub answered, after checking it reads; ValueError for one that does not."""
     Policy.from_json(data)
     JsonFile(policy_path(root), mode=0o644, durable=False, separators=(",", ":")).write(data)
 
@@ -62,13 +49,10 @@ def clear(root: Path) -> None:
 
 
 def shim_text() -> str:
-    """The ``gh`` shim: this machine's Python runs ``evo_agents.guard_check gh`` with the arguments (``-I``: a
-    checkout's own files never stand in for evo_agents)."""
     return f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -I -m evo_agents.guard_check gh "$@"\n'
 
 
 def shim(root: Path) -> Path:
-    """The directory of the ``gh`` shim, written when missing or stale."""
     directory = bin_dir(root)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "gh"
@@ -80,15 +64,12 @@ def shim(root: Path) -> Path:
 
 
 def on(env: dict[str, str]) -> bool:
-    """Whether the policy ``env`` names guards something now."""
     from evo_agents.guard_check import load
 
     return load(env.get(ENV)) is not None
 
 
 def agent_env(env: dict[str, str], root: Path) -> dict[str, str]:
-    """What a run's agent gets for the guard, after ``env``: the shim first on PATH while the policy guards something;
-    nothing otherwise."""
     if not on(env):
         return {}
     directory = shim(root)
@@ -96,8 +77,6 @@ def agent_env(env: dict[str, str], root: Path) -> dict[str, str]:
 
 
 async def take(hub, root: Path, digest: str) -> bool:
-    """Bring the policy the worker holds to the hub's ``digest``: fetch and keep it, or remove it for an empty digest;
-    whether it changed. A fetch that fails leaves the one held, for the next heartbeat to try again."""
     if digest == held_digest(root):
         return False
     if not digest:
@@ -114,8 +93,6 @@ async def take(hub, root: Path, digest: str) -> bool:
 
 
 def heard(running: asyncio.Task | None, hub, root: Path, settings) -> asyncio.Task | None:
-    """The fetch of the policy for the digest a heartbeat's ``settings`` carry (``settings.guard``; a hub before 0192
-    sends none, which leaves the policy held): a new task for a digest new to the worker, else ``running``."""
     digest = settings.get("guard") if isinstance(settings, dict) else None
     if not isinstance(digest, str) or hub is None or (running is not None and not running.done()):
         return running
@@ -132,9 +109,6 @@ async def _fetch(hub, root: Path, digest: str) -> None:
 
 
 def check_push(cwd: Path, source: str, branch: str, remote: str, env: Mapping[str, str] | None) -> None:
-    """``gitops.PushRefused`` when the remote is a repo the policy EVO_GUARD_POLICY of ``env`` guards and a commit
-    ``source`` would send holds a private name, in its message, a path or a line it adds, or, for a repo that declares
-    a language, a message in another: every push of the daemon goes through it (``gitops.send``)."""
     from evo_agents import guard_check
     from evo_agents.worker.gitops import PushRefused
 

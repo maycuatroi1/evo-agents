@@ -1,19 +1,4 @@
-"""The broad test runs of a plan run: what the agent of a claude-code plan run may not run as a test while it works.
-
-The step's verify runs once through the worker (``evo-agents worker step KEY verify``), the Judge of the merge check
-runs the verify of every done step again on the pull request merged with its base, and the full CI runs on the release
-tag. Run #1642 of evo-agents (2026-11-05) still spent about 115 of its 173 minutes in tests: a selection of 19 hub test
-files took 26 minutes, four commands were killed at their timeout with no result, and run #1675 ran the whole suite
-for 28 minutes to guess what two hidden checks wanted.
-
-``broad`` reads a Bash command and names the first pytest run in it that is broad: one that names no test file or node
-(the whole suite, or the suite less what ``--ignore`` leaves out), a directory or a glob, more than MAX_FILES files, or
-one ``timeout`` lets run longer than MAX_SECONDS. ``--collect-only``, ``--last-failed`` and the like name nothing and
-pass. A word that is a shell variable is not read. As ``guards.waits``, this is a second layer, not a boundary: a suite
-run from a script gets past it, so the plan run's prompt (``record_rule``) says the same.
-
-Standard library only.
-"""
+"""The broad pytest runs the agent of a plan run may not start while it works."""
 
 from __future__ import annotations
 
@@ -22,14 +7,13 @@ from pathlib import PurePosixPath
 
 from evo_agents.worker.guards.command_classes import SHELLS, shell_script, simple_commands
 
-MAX_FILES = 10  # test files one pytest command may name
-MAX_SECONDS = 600  # what a `timeout` around a pytest command may allow
+MAX_FILES = 10
+MAX_SECONDS = 600
 TIMEOUTS = frozenset({"timeout", "gtimeout"})
 DURATION = re.compile(r"^(\d+(?:\.\d+)?)([smhd]?)$")
 UNIT_SECONDS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
-REDIRECT = re.compile(r"^(\d*|&)(>>?|<)$")  # a redirection whose target is the next word
-REDIRECTED = re.compile(r"^(\d*|&)(>>?|<)\S")  # one with its target in the same word (2>/dev/null)
-# Options of pytest (and its plugins this repo uses) whose value is the next word when not given with "="
+REDIRECT = re.compile(r"^(\d*|&)(>>?|<)$")
+REDIRECTED = re.compile(r"^(\d*|&)(>>?|<)\S")
 VALUED = frozenset(
     {
         "-k",
@@ -59,7 +43,6 @@ VALUED = frozenset(
         "--cov-report",
     }
 )
-# Options with which pytest runs no broad selection although it names none
 NARROW = frozenset(
     {"--collect-only", "--co", "--last-failed", "--lf", "--version", "-V", "-h", "--help", "--fixtures", "--markers"}
 )
@@ -85,8 +68,6 @@ def _seconds(word: str) -> float | None:
 
 
 def _pytest_at(words: list[str]) -> int | None:
-    """The index of the word ``pytest`` that starts the arguments of a pytest run in ``words``: the program itself
-    (``pytest``, ``.venv/bin/pytest``, ``uv run pytest``) or the module of ``python -m pytest``; None without one."""
     for index, word in enumerate(words):
         name = PurePosixPath(word).name
         if name in ("pytest", "py.test") and (index == 0 or words[index - 1] in ("-m", "run", "exec") or "/" in word):
@@ -95,7 +76,6 @@ def _pytest_at(words: list[str]) -> int | None:
 
 
 def _allowed_seconds(words: list[str]) -> float | None:
-    """The seconds a ``timeout`` before the pytest run in ``words`` allows it; None without one."""
     for index, word in enumerate(words):
         if PurePosixPath(word).name not in TIMEOUTS:
             continue
@@ -107,7 +87,6 @@ def _allowed_seconds(words: list[str]) -> float | None:
 
 
 def _selection(args: list[str]) -> tuple[list[str], bool]:
-    """(the test paths and nodes ``args`` of pytest name, whether an option there narrows a run that names none)."""
     named: list[str] = []
     narrow = False
     skip = False
@@ -127,7 +106,6 @@ def _selection(args: list[str]) -> tuple[list[str], bool]:
 
 
 def _broad_run(words: list[str]) -> str | None:
-    """What makes the pytest run in the simple command ``words`` broad; None when it has none or it is narrow."""
     at = _pytest_at(words)
     if at is None:
         return None
@@ -141,8 +119,6 @@ def _broad_run(words: list[str]) -> str | None:
 
 
 def _broad_selection(args: list[str]) -> str | None:
-    """What makes the selection of the pytest arguments ``args`` broad; None when it names few files or nodes, or what
-    it names cannot be read."""
     named, narrow = _selection(args)
     if not named:
         return None if narrow else "the whole suite"
@@ -160,7 +136,6 @@ def _broad_selection(args: list[str]) -> str | None:
 
 
 def broad(command: str, depth: int = 0) -> str | None:
-    """What in the Bash ``command`` is a broad test run (the module's rules); None when nothing is."""
     for words in simple_commands(command):
         if not words:
             continue

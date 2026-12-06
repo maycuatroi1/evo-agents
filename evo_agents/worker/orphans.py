@@ -1,20 +1,4 @@
-"""The agents a daemon leaves behind when it dies, and how the next daemon stops them.
-
-A run's agent runs in a process group of its own (the rule of ``evo_agents.worker.adapter``), so it outlives a daemon
-killed with SIGKILL, by a person or by a service manager whose stop timeout ran out while the daemon waited for its
-runs. Nothing reads such an agent any more, yet it can go on working in its worktree, and a new attempt of its run may
-start next to it. So the daemon notes, in ``runs/<run>/agent.json`` (``WorkerHome.save_agent``), the agent each run
-starts: the pid of the leader of its process group, the group, and the leader's start time as ``ps`` prints it
-(``describe``); the file stays until the run ends on this machine. A daemon that starts treats every such file as an
-orphan, asks the hub about those runs in its first heartbeat (``daemon.Daemon``), and stops the group (``stop``):
-SIGTERM to the group and to the groups of the leader's descendants, then SIGKILL to what is left after STOP_GRACE
-seconds. A leader whose pid now belongs to a process that started at another time is not the agent: nothing is sent.
-An agent that ran in a container of a plugin's environment (``containers`` in agent.json) also has what is left of its
-run's containers removed through the engine (``evo_agents.worker.environments.remove_containers``), since a container
-can outlive the engine's client the process group held.
-
-Standard library only.
-"""
+"""The agents a daemon leaves behind when it dies, and how the next daemon stops them."""
 
 from __future__ import annotations
 
@@ -29,14 +13,12 @@ from evo_agents.infra.process import ProcessGroup
 from evo_agents.worker.environments import find_engine, remove_containers
 from evo_agents.worker.runtimes.common import descendants, kill_group
 
-STOP_GRACE = 10.0  # seconds an orphan's process group has to end on SIGTERM before SIGKILL
+STOP_GRACE_SECONDS = 10.0
 POLL = 0.1
 PS_TIMEOUT = 10.0
 
 
 def process_start(pid: int) -> str | None:
-    """When process ``pid`` started, as ``ps -o lstart=`` prints it (to the second); None when there is no such
-    process or ``ps`` cannot tell."""
     if pid <= 1:
         return None
     try:
@@ -55,8 +37,6 @@ def process_start(pid: int) -> str | None:
 
 
 def describe(pid: int | None) -> dict:
-    """What agent.json holds for an agent whose process group ``pid`` leads (None when the adapter does not say):
-    ``pid``, ``pgid`` and ``started``, each null when unknown, and when this was noted."""
     pgid = started = None
     if isinstance(pid, int) and pid > 1:
         with contextlib.suppress(OSError):
@@ -73,7 +53,6 @@ def describe(pid: int | None) -> dict:
 
 
 def group_alive(pgid: int) -> bool:
-    """Whether the process group ``pgid`` has a process this user may signal."""
     return ProcessGroup(pgid).alive()
 
 
@@ -86,7 +65,6 @@ def _alive(pid: int) -> bool:
 
 
 def _target(agent: dict) -> tuple[int | None, str | None]:
-    """The process group to stop for ``agent`` (an agent.json), or None with why not."""
     pid, pgid, started = agent.get("pid"), agent.get("pgid"), agent.get("started")
     if not isinstance(pgid, int) or pgid <= 1 or pgid == os.getpgrp():
         return None, "no process group was noted"
@@ -100,7 +78,6 @@ def _target(agent: dict) -> tuple[int | None, str | None]:
 
 
 def _remove_containers(agent: dict) -> str:
-    """Remove what is left of the containers agent.json ``agent`` names; a phrase for the log, empty for none."""
     found = agent.get("containers")
     if not isinstance(found, dict) or not isinstance(found.get("run"), int) or not isinstance(found.get("worker"), str):
         return ""
@@ -111,10 +88,7 @@ def _remove_containers(agent: dict) -> str:
     return f"; {removed} container(s) of environment {found.get('environment')} removed" if removed else ""
 
 
-async def stop(agent: dict, grace: float = STOP_GRACE) -> str:
-    """Stop the process group of the agent ``agent`` (an agent.json) describes, its leader's descendants in other
-    groups included: SIGTERM, then SIGKILL after ``grace`` seconds; and remove what is left of its run's containers.
-    What happened, as a phrase for the log."""
+async def stop(agent: dict, grace: float = STOP_GRACE_SECONDS) -> str:
     stopped = await _stop_group(agent, grace)
     return stopped + await asyncio.to_thread(_remove_containers, agent)
 

@@ -1,42 +1,4 @@
-"""The agent packs of a run on this worker (``docs/workers.md``, Agent packs): built from the bundles the claim hands,
-then given to the agent's runtime in its own form.
-
-A run whose profile attaches agent packs (``evo_agents.plugins.agent_packs``) carries them in its claim
-(``RunSpec.packs``): each pack at the version of its plugin the profile pins, with a presigned GET of that version's
-bundle, its size and its SHA-256. Before the agent starts, the daemon builds them (``build``) into
-``runs/<run>/packs/<plugin>/<pack>/``, emptied first: it downloads each bundle once, checks its size and SHA-256 against
-the claim, reads it whole (``bundle.read_bundle``, which checks every pack it declares), checks that it is the plugin
-and version the claim names and that it declares the pack, and that the owner of this worker accepted the plugin;
-then it writes the pack's files with their modes, leaves out its ``.mcp.json``, and writes the
-``.claude-plugin/plugin.json`` of a Claude Code plugin named ``<plugin>.<pack>`` (``Pack.claude_name``). Two packs
-that name the same MCP server fail the build. Anything wrong fails the run with cause runtime before its agent starts.
-
-What each runtime gets (``Adapter.pack_refusal`` refuses, before the agent starts, a pack holding what the runtime
-cannot load, saying which):
-
-- Claude Code takes every kind: each pack's directory as a local plugin (the ``plugins`` option of claude-agent-sdk,
-  ``--plugin-dir``), which brings its skills (``<plugin>.<pack>:<skill>``), subagents and hooks; its MCP servers by
-  their own names in ``mcp_servers`` (``claude_servers``), not as the plugin's, whose servers Claude Code names
-  ``plugin:<plugin>:<server>`` where a profile's ``allowedMcpServers`` cannot name them.
-- opencode takes skills, MCP servers and instructions: OPENCODE_CONFIG_CONTENT gains ``skills.paths`` with each pack's
-  ``skills/`` and an ``mcp`` entry for each server, ``local`` or ``remote`` (``opencode_env``).
-- Codex takes skills, stdio and http MCP servers, and instructions: the app-server's ``skills/extraRoots/set`` names
-  each pack's ``skills/`` (``skill_roots``), and the thread's ``config`` an ``mcp_servers`` entry for each server
-  (``codex_servers``).
-- The runtimes of plugins (ACP) take none.
-
-A pack's instructions follow the profile's in the system prompt of every runtime (``with_instructions``). On the skill
-and tool axes of the run's profile a pack counts as named: an allowlist of the skill axis gains its skills, as the
-runtime names them (``skill_names``), and one of the tool axis ``mcp:<server>`` for each of its servers
-(``evo_agents.hub.profiles``; ``evo_agents.worker.runtimes.profiles.with_packs``). Checked against Claude Code 2.1.296,
-opencode 1.18.34 and codex-cli 0.153.4, each listing the skills and connecting the MCP servers of a pack built so.
-
-A run with a browser also gets the pack of the core plugin browser, built from this installation (``build(...,
-browser=True)``; ``BROWSER_PACK``), whose Playwright server names the run's Chromium through ``${EVO_BROWSER_CDP}``
-(``Pack.variables``); a runtime that loads no MCP server refuses it.
-
-Standard library only.
-"""
+"""Builds a run's agent packs from the claim's bundles for its runtime (docs/workers.md, Agent packs)."""
 
 from __future__ import annotations
 
@@ -54,21 +16,19 @@ from evo_agents.hub.client import HubError
 from evo_agents.plugins import agent_packs, bundle, core
 from evo_agents.plugins.manifest import ManifestError, read_manifest
 
-PACKS_DIR = "packs"  # under runs/<run>
-KINDS = agent_packs.KINDS  # what a runtime that loads every component of a pack names as its ``pack_kinds``
+PACKS_DIR = "packs"
+KINDS = agent_packs.KINDS
 TRANSPORTS = agent_packs.TRANSPORTS
 CLAUDE_MANIFEST = ".claude-plugin/plugin.json"
-LEFT_OUT = (agent_packs.MCP_FILE,)  # handed to the runtime through its own configuration
+LEFT_OUT = (agent_packs.MCP_FILE,)
 DIR_MODE = 0o700
 CONFIG_CONTENT = "OPENCODE_CONFIG_CONTENT"
 CLAUDE_CODE = "claude-code"
-BROWSER_PLUGIN = (
-    "browser"  # the core plugin whose pack every run with a browser gets (``evo_agents.core_plugins.browser``)
-)
+BROWSER_PLUGIN = "browser"
 BROWSER_MODULE = "evo_agents.core_plugins.browser"
 BROWSER_PACK = agent_packs.pack_name(BROWSER_PLUGIN, "browser")
 NO_BROWSER_HINT = "dispatch the run without browser"
-BROWSER_VARIABLE = "EVO_BROWSER_CDP"  # the DevTools endpoint of the run's browser, in the args of the pack's server
+BROWSER_VARIABLE = "EVO_BROWSER_CDP"
 KIND_WORDS = {
     "skills": "skills",
     "agents": "subagents",
@@ -80,21 +40,17 @@ INSTRUCTIONS_NOTE = "The instructions of agent pack {pack} (version {version}):\
 
 
 class PackFailed(RuntimeError):
-    """A pack the claim names that this worker cannot build; the run fails with the message."""
+    pass
 
 
 @dataclass(frozen=True)
 class Pack:
-    """An agent pack built for a run, in ``root``."""
-
-    pack: str  # <plugin>/<name>
+    pack: str
     plugin: str
     name: str
     version: str
     root: Path
     components: agent_packs.Components
-    # ``${NAME}`` in the pack's MCP servers that the run gives a value to: the DevTools endpoint of its browser
-    # (``BROWSER_VARIABLE``). Set by the run before each agent starts; no part of the pack's identity.
     variables: dict[str, str] = field(default_factory=dict, compare=False, repr=False)
 
     @property
@@ -103,22 +59,14 @@ class Pack:
 
     @property
     def claude_name(self) -> str:
-        """The name of the Claude Code plugin the pack is built as, which its skills and subagents go under: the
-        plugin's id and the pack's name, joined by a dot, which neither holds."""
         return f"{self.plugin}.{self.name}"
 
     def servers(self) -> tuple[agent_packs.Server, ...]:
-        """The pack's MCP servers, ``${CLAUDE_PLUGIN_ROOT}`` replaced by its directory and the run's ``variables``."""
         return tuple(server.rooted(str(self.root)).with_variables(self.variables) for server in self.components.servers)
 
     def skill_names(self, runtime: str) -> list[str]:
-        """The pack's skills as ``runtime`` names them: ``<plugin>.<pack>:<skill>`` on Claude Code, the skill's own
-        name elsewhere."""
         prefix = f"{self.claude_name}:" if runtime == CLAUDE_CODE else ""
         return [f"{prefix}{skill.name}" for skill in self.components.skills]
-
-
-# Building
 
 
 def build(
@@ -129,11 +77,6 @@ def build(
     fetch: Callable[[str, int], bytes] | None = None,
     browser: bool = False,
 ) -> tuple[Pack, ...]:
-    """The packs of ``tickets`` (the claim's ``packs``), built in ``directory``, emptied first; ``accepted`` is the
-    plugins the owner of this worker accepted, None to skip that check; ``fetch`` downloads a bundle
-    (``skill_sync.get_bundle`` when None). With ``browser`` (the run has a browser), the pack of the core plugin browser
-    comes too, built from this installation's own package: the run's profile need not attach it, and one that does
-    gets it once. PackFailed saying what is wrong."""
     fetch = fetch or skill_sync.get_bundle
     tickets = list(tickets)
     if directory.exists():
@@ -161,8 +104,7 @@ def build(
 
 
 def _browser_bundle() -> tuple[dict, bundle.Contents]:
-    """The ticket and the contents of the pack of the core plugin browser, from the package this worker runs."""
-    # By name, as the entry point of the plugin names it: the worker holds no static import of a core plugin
+    # By name: the worker holds no static import of a core plugin.
     source = importlib.import_module(BROWSER_MODULE)
     where = "the agent pack of the core plugin browser, which every run with a browser gets,"
     try:
@@ -273,11 +215,7 @@ def _check_servers(packs: Iterable[Pack]) -> None:
             seen[server.name] = pack.pack
 
 
-# What the run's log and the runtimes get
-
-
 def summary(packs: Iterable[Pack]) -> str:
-    """The packs built, for the run's log."""
     parts = []
     for pack in packs:
         kinds = ", ".join(KIND_WORDS[kind] for kind in pack.components.kinds())
@@ -286,9 +224,6 @@ def summary(packs: Iterable[Pack]) -> str:
 
 
 def refusal(packs: Iterable[Pack], runtime: str, *, kinds: Iterable[str], transports: Iterable[str]) -> str | None:
-    """Why ``runtime``, which loads the components ``kinds`` and MCP servers over ``transports``, cannot load
-    ``packs``: the first pack that holds something else, or two that name the same skill where the runtime does not
-    tell them apart; None when it can."""
     kinds, transports = set(kinds), set(transports)
     seen: dict[str, str] = {}
     for pack in packs:
@@ -312,17 +247,14 @@ def refusal(packs: Iterable[Pack], runtime: str, *, kinds: Iterable[str], transp
 
 
 def skill_names(packs: Iterable[Pack], runtime: str) -> list[str]:
-    """The skills of ``packs`` as ``runtime`` names them."""
     return [name for pack in packs for name in pack.skill_names(runtime)]
 
 
 def server_names(packs: Iterable[Pack]) -> list[str]:
-    """The MCP servers of ``packs``, by name."""
     return [server.name for pack in packs for server in pack.components.servers]
 
 
 def with_instructions(text: str, packs: Iterable[Pack]) -> str:
-    """``text``, what the system prompt says, and the instructions of each pack that has some after it."""
     added = [
         INSTRUCTIONS_NOTE.format(pack=pack.pack, version=pack.version, text=pack.components.instructions)
         for pack in packs
@@ -332,18 +264,14 @@ def with_instructions(text: str, packs: Iterable[Pack]) -> str:
 
 
 def skill_roots(packs: Iterable[Pack]) -> list[str]:
-    """The ``skills/`` directory of each pack that has skills."""
     return [str(pack.root / agent_packs.SKILLS_DIR) for pack in packs if pack.components.skills]
 
 
 def claude_servers(packs: Iterable[Pack]) -> dict:
-    """The MCP servers of ``packs`` as claude-agent-sdk's ``mcp_servers`` takes them."""
     return {server.name: server.claude() for pack in packs for server in pack.servers()}
 
 
 def claude_options(packs: Iterable[Pack]) -> dict:
-    """What claude-agent-sdk's ``ClaudeAgentOptions`` gains for ``packs``: each one's directory as a local plugin
-    (``plugins``, ``--plugin-dir``), and their MCP servers (``mcp_servers``); nothing for none."""
     packs = list(packs)
     if not packs:
         return {}
@@ -355,7 +283,6 @@ def claude_options(packs: Iterable[Pack]) -> dict:
 
 
 def opencode_server(server: agent_packs.Server) -> dict:
-    """An MCP server as opencode's ``mcp`` takes it."""
     if server.transport == "stdio":
         found = {"type": "local", "command": [server.command, *server.args]}
         if server.env:
@@ -368,8 +295,6 @@ def opencode_server(server: agent_packs.Server) -> dict:
 
 
 def opencode_env(env: Mapping[str, str], packs: Iterable[Pack]) -> dict[str, str]:
-    """The environment of the run's ``opencode serve`` with ``packs``: OPENCODE_CONFIG_CONTENT gains their skill
-    directories in ``skills.paths`` and their servers in ``mcp``, over what it held; ``env`` as it is without packs."""
     packs = list(packs)
     if not packs:
         return dict(env)
@@ -391,7 +316,6 @@ def opencode_env(env: Mapping[str, str], packs: Iterable[Pack]) -> dict[str, str
 
 
 def codex_servers(packs: Iterable[Pack]) -> dict:
-    """The MCP servers of ``packs`` as the ``mcp_servers`` of a Codex thread's ``config`` takes them."""
     found = {}
     for pack in packs:
         for server in pack.servers():

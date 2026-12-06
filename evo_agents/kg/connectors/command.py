@@ -17,9 +17,6 @@ DEFAULT_TIMEOUT = 1800
 
 
 class CommandConnector(Connector):
-    """Adapter for an external command. A command that cannot start raises ConnectorError to the caller, as an unknown
-    connector does; how it ended is in ``returncode`` and ``stderr_tail``."""
-
     def __iter__(self) -> Iterator[dict]:
         return self.messages()
 
@@ -51,7 +48,7 @@ class CommandConnector(Connector):
         except OSError as exc:
             raise ConnectorError(f"cannot start {command[0]!r}: {exc}") from exc
         stdout, stderr = proc.stdout, proc.stderr
-        assert stdout is not None and stderr is not None  # both piped
+        assert stdout is not None and stderr is not None
 
         def drain() -> None:
             for line in stderr:

@@ -1,7 +1,5 @@
-"""The decisions a run's agent asks its owner (``evo-agents worker ask``, ``evo_agents.worker.cli.ask``): the options,
-the credential request and the approval a question carries, checked as the hub would check them; and the note of a
-decision or a wait in the run's file of decisions, which the daemon waits on (``note_decision``), for every command
-that ends in one. A problem is a WorkerStateError, which the command prints as one ``error:`` line.
+"""The decisions a run's agent asks its owner (``evo-agents worker ask``), checked as the hub checks them,
+and their note in the run's file of decisions.
 """
 
 from __future__ import annotations
@@ -19,8 +17,6 @@ from evo_agents.worker.home import WorkerHome, WorkerStateError
 
 
 def credential_request(args) -> dict | None:
-    """The credential request of ``worker ask`` (``--env-var``, ``--secret-name``, ``--hub-account``), as the hub takes
-    it; None when the agent asks none. Refused as the hub would refuse it, before it is asked."""
     env_var, secret_name = getattr(args, "env_var", None), getattr(args, "secret_name", None)
     hub_account = bool(getattr(args, "hub_account", False))
     if env_var is None and secret_name is None and not hub_account:
@@ -45,8 +41,6 @@ def credential_request(args) -> dict | None:
 
 
 def asked_approval(category: str, ref: str) -> dict:
-    """The approval ``worker ask --pull`` binds its decision to: the pull request's head and scope as gh reads them in
-    the run's directory (``pull_heads``)."""
     if category != "merge":
         raise WorkerStateError("--pull binds a merge approval to a pull request's head: use --category merge")
     bound = pull_heads.read(ref, None, Path.cwd())
@@ -56,7 +50,6 @@ def asked_approval(category: str, ref: str) -> dict:
 
 
 def asked_options(args) -> list[dict]:
-    """The options of ``worker ask`` that asks no credential: 2 to 6, each with a key of its own."""
     options = [decision_option(text) for text in args.option or []]
     keys = [option["key"] for option in options]
     fewest, most = runs.DECISION_OPTIONS
@@ -78,8 +71,6 @@ def asked_options(args) -> list[dict]:
 
 
 def note_decision(home: WorkerHome, run_id: int, decision_id, *, credential: bool = False) -> int:
-    """Note decision ``decision_id`` of run ``run_id`` in the run's file of decisions, which the daemon waits on; its
-    id. A credential request is noted as one, so the daemon takes the run's leases again once it is answered."""
     if not isinstance(decision_id, int):
         raise HubError("the hub did not answer with the decision's id")
     line = {"id": decision_id, "asked_at": datetime.now(UTC).isoformat(timespec="seconds")}
@@ -92,6 +83,5 @@ def note_decision(home: WorkerHome, run_id: int, decision_id, *, credential: boo
 
 
 def noted_decision(home: WorkerHome, run_id: int, answer, *, credential: bool = False) -> int:
-    """The id of the decision the hub answered with (``answer``), noted in the run's file of decisions."""
     decision_id = answer.get("id") if isinstance(answer, dict) else None
     return note_decision(home, run_id, decision_id, credential=credential)

@@ -1,25 +1,4 @@
-"""The cluster map of a project's knowledge graph as one reader sees it: its level-1 clusters, one cluster with its
-subclusters, members and neighbours, and the compact whole graph the map's "all nodes and edges" view draws.
-
-A build stores its clusters over the nodes every reader of the project may read (``evo_agents.kg.clusters``), but a
-reader below that sees fewer, so nothing stored is shown as it is. Every member goes through the session's ``Visibility`` and
-everything shown is counted again over the visible members alone: a cluster's size and kinds, the weight of a link
-between two clusters (the visible edges joining their visible members, as clusters project them), and a cluster's
-label, its c-TF-IDF words recomputed over the names and paths of visible members against the other visible clusters
-of its level. A cluster with no visible member is absent, so a reader learns neither its id, nor its label, nor its
-size. A build without clusters, and a reader who sees none, get an empty map and the reason.
-
-The whole graph is every visible node, at most a cap of them by id, and every visible edge between two of them, as
-index pairs into the node list, with the level-1 cluster each node counts in (a Symbol in its file's, a Section in
-its document's), so the map can colour it.
-
-Counting a view walks every member and every member edge of the build, seconds on a graph of tens of thousands of
-nodes, and the explorer of the web asks for the map, a cluster and the whole graph in a row. ``ViewCache`` keeps the
-last views computed, each by the artifact it read and everything ``Visibility.label`` compares with, so two readers who
-see differently never share one.
-
-Blocking, like ``evo_agents.hub.kg.serve.web``: called from a WebSession method in the api's thread.
-"""
+"""The cluster map of a project's knowledge graph as one reader sees it, recounted over the visible members alone."""
 
 from __future__ import annotations
 
@@ -34,8 +13,8 @@ from evo_agents.kg.pacing import paced
 from evo_agents.kg.snapshot.core import SnapshotView
 from evo_agents.kg.visibility import Visibility
 
-WHOLE_NODES = 20_000  # most nodes the whole-graph view takes
-VIEWS_KEPT = 8  # views ViewCache keeps, the latest used first
+WHOLE_NODES = 20_000
+VIEWS_KEPT = 8
 NO_VISIBLE = "no cluster of this graph has a member you can read"
 NO_CLUSTERS = "this build has no clusters"
 
@@ -44,17 +23,14 @@ V = TypeVar("V")
 
 @dataclass
 class View:
-    """The clusters of build b as one reader sees them."""
-
     reason: str | None = None
-    nodes: list[dict] = field(default_factory=list)  # visible members, by id
-    clusters: dict[str, dict] = field(default_factory=dict)  # visible clusters of both levels
-    links: dict[tuple[int, str, str], int] = field(default_factory=dict)  # (level, a, b), a < b: visible edges
-    pairs: dict[tuple[str, str], int] = field(default_factory=dict)  # (member, member), sorted: visible edges
+    nodes: list[dict] = field(default_factory=list)
+    clusters: dict[str, dict] = field(default_factory=dict)
+    links: dict[tuple[int, str, str], int] = field(default_factory=dict)
+    pairs: dict[tuple[str, str], int] = field(default_factory=dict)
 
 
 def view(store: SnapshotView, visibility: Visibility) -> View:
-    """The visible clusters of build b, recounted and renamed over their visible members."""
     stored = store.clusters()
     if stored is None:
         coverage = store.build_row()["coverage"].get("clusters") or {}
@@ -97,10 +73,6 @@ def view(store: SnapshotView, visibility: Visibility) -> View:
 
 
 class ViewCache(Generic[V]):
-    """The last ``kept`` views, by a key that names the artifact read and the reader's view of it (the clearance, the
-    audience and whether the build holds nothing above them). A view is never changed once made, so callers share it.
-    Concurrent misses of the same key wait on one computation instead of racing on the GIL."""
-
     def __init__(self, kept: int = VIEWS_KEPT):
         self.kept = kept
         self._views: OrderedDict[Hashable, V] = OrderedDict()
@@ -169,14 +141,11 @@ def _member(n: dict) -> dict:
 
 
 def _edges(found: View, ids: list[str]) -> list[list[int]]:
-    """The visible member edges between two of ``ids``, as [index, index, weight] into ``ids``."""
     index = {nid: i for i, nid in enumerate(ids)}
     return [[index[a], index[z], w] for (a, z), w in sorted(found.pairs.items()) if a in index and z in index]
 
 
 def cluster_map(found: View, with_nodes: bool) -> dict:
-    """The level-1 clusters, largest first, the links between them, and (``with_nodes``) every visible member with
-    its clusters and the visible edges between members."""
     top = sorted((c for c in found.clusters.values() if c["level"] == 1), key=lambda c: (-c["size"], c["id"]))
     links = sorted(
         ({"a": a, "b": z, "weight": w} for (level, a, z), w in found.links.items() if level == 1),
@@ -195,8 +164,6 @@ def cluster_map(found: View, with_nodes: bool) -> dict:
 
 
 def cluster_detail(found: View, cid: str) -> dict | None:
-    """One visible cluster of either level: its subclusters, its visible members, the visible edges between them and
-    the clusters of its level its members' edges reach; None when no member of it is visible."""
     if cid not in found.clusters:
         return None
     level = found.clusters[cid]["level"]
@@ -213,9 +180,6 @@ def cluster_detail(found: View, cid: str) -> dict | None:
 
 
 def whole(store: SnapshotView, visibility: Visibility, limit: int, found: View | None = None) -> dict:
-    """Every visible node, at most ``limit`` by id, with the level-1 cluster it counts in, and the visible edges between
-    two of them as [source index, target index, type index into ``rels``]. ``found`` is the reader's view of build b,
-    counted here when not given."""
     found = found if found is not None else view(store, visibility)
     top = {n["id"]: n["cluster"] for n in found.nodes}
     nodes, edges = store.live_graph()

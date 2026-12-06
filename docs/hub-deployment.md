@@ -622,6 +622,19 @@ read route every second and prints the 5xx, connection errors, lost claims and s
 EVO_HUB_TOKEN=... python scripts/deploy_probe.py --url https://hub.lumenops.example --duration 600 > probe.json
 ```
 
+Each probe goes in a thread of its own, so a held request never delays the next one. With `--version` the probe stops
+`--settle` seconds after `/v1/health` reports that version. Over both routes it counts:
+
+- `5xx`: answers 500 to 599, from the api or from the proxy (502 and 503 while no api serves);
+- `not_routed`: 404 from `/v1/health/live`, which a proxy answers while no container of the api is routed to;
+- `connection_errors`: refused, reset or unresolved connections, and requests past `--timeout`;
+- `lost_claims`: runs of `--run` that went to `lost`, or back to `queued` from a state a worker holds: a claim or a
+  lease the deploy broke;
+- `switch_seconds`: from the first request that failed or took more than `--slow` seconds to the end of the last one;
+  `held_max_seconds` is the longest request, which a proxy that holds requests during the swap stretches.
+
+It exits 0 whatever it measured, 2 on a wrong argument; the token is sent as a bearer and never printed.
+
 Measured on 2026-12-04 on one machine, with Traefik v3.6 and the route above, the hub image and an empty graph; each
 switch stops the api and starts a new one under the same alias, while the probe runs through Traefik:
 

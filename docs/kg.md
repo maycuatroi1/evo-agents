@@ -1029,6 +1029,15 @@ Edges a build left out, the names that matched several nodes or none, are scored
 parsed edges: `kg links propose` proposes the likely ones to the hub, where a writer or the Curator accepts or rejects
 each ([docs/kg-links.md](kg-links.md)).
 
+`kg links calibrate` proposes the entities step's `synonym_threshold` from pairs a person can trust. True pairs are
+the names a model merged (`merged_from` edges a writer did not undo), or the pairs of a file given. Decoys come in two
+kinds: shuffled (each name of a true pair paired with a name of another pair) and random (two entities of one kind).
+For each cosine on a grid it measures the share of true pairs and of decoys at or above it, and proposes the lowest
+cosine whose true share is nonzero and at least a fixed ratio of the larger decoy share. Only the embedder runs, so
+the same graph and seed give the same numbers. Names fold into one entity when they match after case, accents, spaces
+and punctuation are folded, when one is the singular of the other in its last word, or when the model gave one as an
+alias of the other.
+
 ## The optimize loop
 
 Each project with a night shift and a knowledge config on the hub gets a KG optimize run a night, inside the charter's

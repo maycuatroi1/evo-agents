@@ -1,7 +1,4 @@
-"""``evo-agents worker wait``: the agent of a plan or chat run waits for a time, an event of the hub or a network of the
-project its worker reaches again, rather than ask the owner when it came (POST /v1/worker/runs/{id}/waits). The wait
-is noted in the run's file of decisions, as a decision is, so the run parks without its agent until it wakes.
-"""
+"""``evo-agents worker wait``: the agent of a run waits for a time, an event of the hub or a network to come back."""
 
 from __future__ import annotations
 
@@ -16,7 +13,6 @@ from evo_agents.worker.runner.decisions import noted_decision
 
 
 def wait_body(args) -> dict:
-    """The wait ``worker wait`` opens, once its options agree."""
     network = args.network
     if args.until is None and args.on is None and network is None:
         raise WorkerStateError(

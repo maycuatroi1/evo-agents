@@ -1,17 +1,4 @@
-"""What a heartbeat answer says of the worker itself (``daemon``, ``daemon.heartbeat``).
-
-- Whether to drain: no new claims while it does.
-- The worker's settings as the hub holds them (slots, name, labels, plugins), which its owner may change from the web.
-  When they differ from config.json, the daemon takes them in memory, writes config.json again (the other fields as
-  they are on disk) and logs the old and new values: more slots are claimed at the next turn of the claim loop, and
-  fewer stop no run, the daemon only claims nothing until it holds fewer runs than the new slots. An answer without
-  settings (a hub before schema 0026) changes nothing, and one without plugins (a hub before 0039) leaves them.
-- The declarations of the runtimes of the plugins its owner accepted (``plugin_runtimes``): each one, of a plugin of
-  config.json's plugins, gets its adapter of ACP (``acp.adapter_class``), and the next heartbeat looks for their
-  programs and reports them beside the core's runtimes.
-- For the self-update, the hub's read of nightly and its owner's Update now; the owner's Install browser
-  (``daemon.browser``) and the graphs to keep fresh (``daemon.kg``).
-"""
+"""What a heartbeat answer says of the worker itself: drain, settings, plugin runtimes and its owner's requests."""
 
 from __future__ import annotations
 
@@ -35,8 +22,6 @@ def _strings(value) -> bool:
 
 
 def settings_of(value) -> dict | None:
-    """The worker settings of a heartbeat answer, {"slots", "name", "labels"}, "plugins" when the hub sends them
-    (0039), "version_locked" (0048) and "projects" (evo-ak 0.31.2), or None when they are not as the hub sends them."""
     if not isinstance(value, dict):
         return None
     slots, name, labels = value.get("slots"), value.get("name"), value.get("labels")
@@ -53,7 +38,7 @@ def settings_of(value) -> dict | None:
         if not isinstance(value["version_locked"], bool):
             return None
         found["version_locked"] = value["version_locked"]
-    if "projects" in value:  # a worker serves one project at least: none is a hub that sent no list
+    if "projects" in value:
         if not _strings(value["projects"]):
             return None
         if value["projects"]:
@@ -62,17 +47,13 @@ def settings_of(value) -> dict | None:
 
 
 class WorkerState:
-    """Takes what heartbeat answers say of ``daemon``'s worker into the daemon and its config.json."""
-
     def __init__(self, daemon: Daemon):
         self.daemon = daemon
         self.settings_unread = False
-        self.declarations_unread: set[str] = set()  # the errors of declarations logged already
-        self.guarding: asyncio.Task | None = None  # the fetch of the hub's guard policy, while it runs
+        self.declarations_unread: set[str] = set()
+        self.guarding: asyncio.Task | None = None
 
     def take(self, answer: dict) -> None:
-        """What a heartbeat answer says of the worker itself: whether to drain, its settings when the hub sends them,
-        and for the self-update, the hub's read of nightly and its owner's Update now."""
         daemon = self.daemon
         drain = bool(answer.get("drain"))
         if drain != daemon.draining:
@@ -86,23 +67,19 @@ class WorkerState:
             daemon.updater.hear_lock(None)
         daemon.updater.hear_answer(answer.get("nightly"), answer.get("update_now"))
         daemon.browser.take(answer.get("browser_install"))
-        if answer.get("doctor_now"):  # the hub asks for a doctor report now (doctor_report.report_loop)
+        if answer.get("doctor_now"):
             daemon.doctor_due.set()
         self._take_plugin_runtimes(answer.get("plugin_runtimes"))
         if daemon.graphs.on:
             daemon.graphs.take_duties(answer.get("kg_sync"))
         probes = getattr(daemon, "remote_probes", None)
-        if probes is not None:  # the remotes of an outage the hub asks it to probe (``daemon.probes``)
+        if probes is not None:
             probes.take(answer.get("remote_probes"))
         networks = getattr(daemon, "network_probes", None)
-        if networks is not None:  # the networks of its projects the hub asks it to probe (``daemon.networks``)
+        if networks is not None:
             networks.take(answer.get("networks"))
 
     def _take_plugin_runtimes(self, value) -> None:
-        """The declarations of the runtimes of the plugins the owner accepted, as the answer carries them: each one of
-        a plugin of the config's plugins gets its adapter of ACP, looked for at the next heartbeat when they changed. A
-        declaration this daemon cannot read is logged once and left out; an answer without any (a hub before 0039)
-        leaves none."""
         daemon = self.daemon
         found: dict[str, AcpRuntime] = {}
         for item in value if isinstance(value, list) else []:
@@ -119,19 +96,15 @@ class WorkerState:
             return
         daemon.plugin_runtimes = found
         daemon.plugin_adapters = {name: adapter_class(declaration) for name, declaration in found.items()}
-        daemon.look_again(runtimes=True)  # looked for at the next heartbeat
+        daemon.look_again(runtimes=True)
         log.info("runtimes of plugins declared", extra={"runtimes": sorted(found)})
 
     def _take_settings(self, settings) -> None:
-        """Take the worker's settings the hub sent (slots, name, labels, plugins, version_locked, projects) when they
-        differ from the config: in memory, and in config.json, read again so a field set by hand since the start
-        (checkouts) stays. New projects have the checkouts looked at again at the next turn. Settings this daemon
-        cannot read are logged and left, and leave the lock unknown."""
         daemon = self.daemon
         wanted = settings_of(settings)
         daemon.updater.hear_lock(None if wanted is None else wanted.get("version_locked"))
         if wanted is None:
-            if not self.settings_unread:  # once, not at each heartbeat
+            if not self.settings_unread:
                 self.settings_unread = True
                 log.warning("the hub sent worker settings this daemon cannot read", extra={"got": settings})
             return
@@ -143,23 +116,22 @@ class WorkerState:
         changed = {key: {"old": old[key], "new": wanted[key]} for key in wanted if old[key] != wanted[key]}
         log.info("worker settings changed on the hub", extra={"changed": changed})
         if "slots" in changed:
-            daemon.slot_free.set()  # more slots: the claim loop claims at once
+            daemon.slot_free.set()
         if "projects" in changed:
-            daemon.look_again(checkouts=True)  # the checkouts of the projects it serves now
+            daemon.look_again(checkouts=True)
 
     def _save(self, wanted: dict, *, projects_changed: bool) -> None:
-        """The settings ``wanted`` in memory and in config.json."""
         daemon = self.daemon
         for key, value in wanted.items():
             setattr(daemon.config, key, value)
         try:
             on_disk = daemon.home.load_config()
-        except Exception:  # an unreadable config.json: write the one in memory, which holds the new settings
+        except Exception:
             on_disk = daemon.config
         for key, value in wanted.items():
             setattr(on_disk, key, value)
         if projects_changed:
-            daemon.config.repos = on_disk.repos  # those `worker projects` on this machine read for new projects
+            daemon.config.repos = on_disk.repos
         try:
             daemon.home.save(on_disk)
         except OSError as exc:

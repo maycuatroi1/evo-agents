@@ -70,7 +70,7 @@ class KgEval(KgCommand):
         try:
             overrides = repo_overrides(args.repo)
             question_set = ev.load_set(args.questions)
-        except ValueError as exc:  # QuestionError is one
+        except ValueError as exc:
             raise Failed(str(exc), 2) from exc
         questions = question_set.part(args.split)
         if not questions:

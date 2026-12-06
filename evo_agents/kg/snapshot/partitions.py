@@ -14,10 +14,6 @@ from evo_agents.kg.snapshot import csr as snapshot_csr
 
 @dataclass(frozen=True)
 class Partition:
-    """The edges of one (relation, status), as CSR: the edges out of node i are ``out_edges[out_start[i]:out_start[i +
-    1]]`` by (dst, edge id), those into it ``in_edges[in_start[i]:in_start[i + 1]]`` by (src, edge id); each an edge
-    number of the snapshot."""
-
     rel: str
     status: str
     out_start: array
@@ -36,8 +32,6 @@ class Partition:
 
 
 def _csr(count: int, keys: list[tuple[int, int, int]]) -> tuple[array, array]:
-    """(start, edges) of the CSR index of ``keys`` (node number, other end's number, edge number) over ``count``
-    nodes, each node's edges by the other end, then the edge."""
     start = array("I", [0] * (count + 1))
     for node, _, _ in paced(keys):
         start[node + 1] += 1

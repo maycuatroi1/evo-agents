@@ -7,8 +7,6 @@ NOTHING = "nothing changed"
 
 
 class ProposalError(Exception):
-    """Why a proposal cannot be made, decided or rolled back, with the HTTP status a route answers; nothing changed."""
-
     def __init__(self, status: int, message: str):
         super().__init__(message)
         self.status = status

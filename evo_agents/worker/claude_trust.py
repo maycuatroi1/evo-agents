@@ -13,13 +13,10 @@ from evo_agents.infra.files import write_atomic
 
 
 class TrustError(Exception):
-    """The state file cannot be read as a JSON object, so it is left as it is."""
+    pass
 
 
 def trust_folder(path: Path, folders: Iterable[str]) -> bool:
-    """Set ``projects[<folder>].hasTrustDialogAccepted`` to true in Claude Code's state file ``path`` for each of
-    ``folders``, keeping every other key; whether the file changed. The file is replaced atomically, with its mode,
-    and through a symbolic link to where it points. A file that is not a JSON object raises TrustError untouched."""
     target = Path(os.path.realpath(path))
     try:
         text = target.read_text(encoding="utf-8")

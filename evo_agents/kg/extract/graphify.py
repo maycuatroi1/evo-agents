@@ -1,15 +1,4 @@
-"""``graphify-ast`` code backend: graphify's tree-sitter extractors (Apache-2.0), called per file.
-
-Optional: ``pip install 'evo-ak[graphify]'``. graphify extracts one file at a time; this module
-maps its nodes to symbols (qualified names built from its contains and method edges) and keeps its
-same-file calls, and gives the upper-case names a JS or TS module's top level declares symbols of kind
-``constant``. Relative JS and TS imports are resolved here from the import specifiers, because a
-single-file run of graphify cannot see the target file. The calls graphify left unresolved become
-``xrefs``: each with the ``via`` entries ``xref.call_via`` derives from the file's own imports, which the
-link stage resolves against the identifier index. A class carries its ``bases`` the same way, and a call
-through ``this``, ``self`` or ``super`` a reference the link stage looks up along the class's chain
-(``extract.classes``).
-"""
+"""``graphify-ast`` code backend: graphify's tree-sitter extractors (Apache-2.0), called per file."""
 
 from __future__ import annotations
 
@@ -23,9 +12,7 @@ from evo_agents.kg.extract import classes, xref
 
 JS_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
 IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["'](\.{1,2}/[^"']+)["']""")
-# A JS or TS module constant: an upper-case name a top-level const, let or var declares (``export const STALL_MS``).
 CONSTANT = re.compile(r"^(?:export\s+)?(?:const|let|var)\s+(_?[A-Z][A-Z0-9_]*)\s*[:=]", re.MULTILINE)
-# Extractors of their own that mark no node ``_callable``: their definitions are found by shape instead.
 STRUCTURAL = {"extract_go", "extract_rust", "extract_bash"}
 
 
@@ -67,13 +54,11 @@ def _line(location: str | None) -> int:
 
 
 def _end_line(location: str | None) -> int | None:
-    """The last line of a ``L12-L40`` (or ``L12-40``) source location, None when it names one line."""
     m = re.match(r"L(\d+)-L?(\d+)", location or "")
     return int(m.group(2)) if m and int(m.group(2)) > int(m.group(1)) else None
 
 
 def import_candidates(text: str, path: str) -> list[list[str]]:
-    """Possible target paths for each relative import of a JS or TS file."""
     if PurePosixPath(path).suffix not in JS_SUFFIXES:
         return []
     base = posixpath.dirname(path)
@@ -89,8 +74,6 @@ def import_candidates(text: str, path: str) -> list[list[str]]:
 
 
 def _run(text: str, path: str) -> tuple[dict, Path, bool] | None:
-    """graphify's result for one file written alone to a temporary directory, the path it saw, and whether
-    its extractor is one that marks no ``_callable`` nodes."""
     from graphify import extract as gx
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -108,14 +91,10 @@ def _run(text: str, path: str) -> tuple[dict, Path, bool] | None:
 
 
 def _in_file(source_file: object, path: str) -> bool:
-    """Whether graphify's ``source_file`` names the file at ``path``. graphify writes ``str(path)`` of the
-    file it ran on, an OS path, so its separators are backslashes on Windows; ``path`` is a repo path."""
     return str(source_file).replace("\\", "/").endswith("/" + path.replace("\\", "/"))
 
 
 def _defines(node: dict, path: str, structural: bool) -> bool:
-    """A definition of this file: marked ``_callable`` by graphify's engine, or, for an extractor that marks
-    nothing, a node of this file with a location that is neither its file nor its script entry point."""
     if node.get("_callable"):
         return True
     if not structural or not node.get("source_location") or not _in_file(node.get("source_file"), path):
@@ -166,8 +145,6 @@ def _symbols(result: dict, target: Path, path: str, structural: bool) -> tuple[l
 
 
 def constants(text: str, path: str, symbols: list[dict]) -> list[dict]:
-    """A symbol of kind ``constant`` for each upper-case name the top level of a JS or TS module declares (CONSTANT),
-    at its first declaration, as the python extractor gives module constants; not a name a symbol already holds."""
     if PurePosixPath(path).suffix not in JS_SUFFIXES:
         return []
     held = {sym["qualname"] for sym in symbols}
@@ -183,8 +160,6 @@ def constants(text: str, path: str, symbols: list[dict]) -> list[dict]:
 
 
 def _xrefs(result: dict, quals: dict[str, str], members: classes.Members, members_calls: list[dict]) -> list[dict]:
-    """The calls graphify could not resolve in the file, each with the ``via`` its imports give it, then the
-    calls through ``this`` or ``super`` taken back from graphify's own matches, and Ruby's ``super``."""
     out, seen = [], set()
     found = []
     for call in result.get("raw_calls") or []:
@@ -201,8 +176,6 @@ def _xrefs(result: dict, quals: dict[str, str], members: classes.Members, member
 
 
 def _calls(result: dict, quals: dict[str, str], members: classes.Members) -> tuple[list[dict], list[dict]]:
-    """The calls graphify resolved in the file, and, as references for the link stage, those of them that
-    went through ``super`` or ``this`` to a method graphify matched by name alone."""
     calls, through = [], []
     for e in result.get("edges", []):
         if e.get("relation") != "calls" or e["source"] not in quals or e["target"] not in quals:
@@ -217,13 +190,6 @@ def _calls(result: dict, quals: dict[str, str], members: classes.Members) -> tup
 
 
 def extract(text: str, path: str) -> dict | None:
-    """Return {"symbols", "calls", "imports": [[candidate paths]], "xrefs"} or None.
-
-    xrefs: {caller, line, via}, a call into another file with the evidence ``xref.call_via`` found for it,
-    or a call through this, self or super (``extract.classes``). A symbol of a file that declares a
-    package or namespace carries it as ``package``, an index key; a class with bases carries ``bases``, a
-    ``via`` list per base, nearest first.
-    """
     ran = _run(text, path)
     if ran is None:
         return None

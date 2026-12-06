@@ -18,8 +18,6 @@ from evo_agents.kg.pipeline.link_forms import (
 
 
 class PathResolver:
-    """The path resolution of a ``Linker``: what it reads of the item it links, which ``Linker`` sets."""
-
     index: dict
     repo: str | None
     path: str
@@ -29,8 +27,6 @@ class PathResolver:
     fixture: bool
 
     def _at(self, key: str, as_dir: bool, keep=None) -> tuple[list[dict], bool]:
-        """Index entries at one path that ``keep`` accepts, and whether they are directories: files when
-        any is accepted, else directories. A path written with a trailing slash only names directories."""
         for table in ("dir",) if as_dir else ("path", "dir"):
             entries = [e for e in self.index[table].get(key, []) if keep is None or keep(e)]
             if entries:
@@ -38,7 +34,6 @@ class PathResolver:
         return [], False
 
     def path_target(self, path: str, repo: str | None, guess: bool = False) -> tuple[str | None, str]:
-        """``_path_target``, and for a module ``x.py`` it finds nothing at, the package ``x/__init__.py`` it became."""
         found = self._path_target(path, repo, guess)
         if found[0] is None and path.endswith(".py") and posixpath.basename(path) != "__init__.py":
             package = self._path_target(f"{path[:-3]}/__init__.py", repo, guess)
@@ -47,9 +42,6 @@ class PathResolver:
         return found
 
     def unseen(self, path: str, text: str, span: tuple[int, int], step_repo: str | None) -> tuple[str | None, str]:
-        """What a path ``path_target`` found dangling names after all, by what the text around it says (the module
-        docstring): the file of the tree it is of, ``outside`` for a tree no source reads, a placeholder or a fixture's
-        text, ``past`` for a file the history read in a dated item; else still ``dangling``."""
         tree = self.tree_of(text, span) or step_repo
         if tree and tree != self.repo:
             if tree not in self.index["read_repos"]:
@@ -58,7 +50,7 @@ class PathResolver:
             if found[0] is not None:
                 return found
         moved = PLAN_FILE.search(path)
-        if moved:  # a plan closed or reopened since: plans/active/x.yaml is now plans/completed/x.yaml
+        if moved:
             other = "completed" if moved.group(2) == "active" else "active"
             found = self.path_target(f"{path[: moved.start(2)]}{other}/{moved.group(3)}", None)
             if found[0] is not None:
@@ -70,8 +62,6 @@ class PathResolver:
         return None, "dangling"
 
     def tree_of(self, text: str, span: tuple[int, int]) -> str | None:
-        """The tree a path at ``span`` of ``text`` is written of: the last segment of the last ``cd`` before it whose
-        subshell is still open, else a repo of harness.yaml named next to it or in the first cell of its table row."""
         before = text[: span[0]]
         line = before[before.rfind("\n") + 1 :].lstrip()
         if line.startswith("|"):
@@ -94,14 +84,6 @@ class PathResolver:
         return None
 
     def _path_target(self, path: str, repo: str | None, guess: bool = False) -> tuple[str | None, str]:
-        """The file or directory a path names, and how: ``parsed`` relative to this item's directory or with its repo,
-        ``resolved`` as written from a repo's root, ``ambiguous`` or ``dangling`` when it finds two or none. With
-        ``guess`` (a path in prose), a path not found as written is also tried ``resolved``: relative to a directory
-        above this item's, under a package root of a repo (``_package_roots``), then as the end of one file's path,
-        in this item's repo before any other; a path from a root (``/x/y.md``), as the end of one file's path in this
-        item's repo alone (``_site_path``). A path still not found whose directory no directory of the project ends
-        with is ``outside``, as a URL of an unknown host is: it names a file of another tree (``.evo-run/plan.yaml``,
-        ``icons/x.svg`` of a vendored package), not a missing file of this one."""
         as_dir = path.endswith("/")
         if not repo and self.base_dir and not path.startswith("/"):
             relative = posixpath.normpath(posixpath.join(self.base_dir, path))
@@ -125,14 +107,11 @@ class PathResolver:
             found = self._site_path(key, as_dir) if path.startswith("/") else self._guess_path(key, as_dir)
             parent = posixpath.dirname(key.rstrip("/"))
             if found[1] == "dangling" and parent and parent not in self.index["dirsuffix"]:
-                return None, "outside"  # no directory of the project ends so: a path of another tree
+                return None, "outside"
             return found
         return None, "dangling"
 
     def _site_path(self, key: str, as_dir: bool) -> tuple[str | None, str]:
-        """A path written from the root of a site or a docs bundle (``/master-plan/x.md`` for ``docs/master-plan/x.md``
-        when the bundle's root is ``docs/``): the one file of this item's repo whose path ends with it, those under a
-        directory above this item first (a fixture's copy of the bundle is another site)."""
         if as_dir or not self.repo:
             return None, "dangling"
         found = [e for e in self.index["pathsuffix"].get(key, []) if e.get("repo") == self.repo]
@@ -143,10 +122,9 @@ class PathResolver:
         return (target, "resolved") if target else (None, "ambiguous")
 
     def _guess_path(self, key: str, as_dir: bool) -> tuple[str | None, str]:
-        """A path written short: the one match of the first way that finds any (``path_target``)."""
         found: list[dict] = []
         directory = posixpath.dirname(self.base_dir) if self.base_dir else ""
-        while directory and not found:  # the directories above this item's, nearest first
+        while directory and not found:
             found, _ = self._at(f"{directory}/{key}", as_dir, lambda e: e.get("repo") == self.repo)
             directory = posixpath.dirname(directory)
         if not found:
@@ -158,7 +136,7 @@ class PathResolver:
         if not found and not as_dir:
             entries = self.index["pathsuffix"].get(key, [])
             found = [e for e in entries if self.repo and e.get("repo") == self.repo] or entries
-            if len(found) > 1 and self.touched:  # a commit's message names a file it changed
+            if len(found) > 1 and self.touched:
                 found = [e for e in found if e["path"] in self.touched] or found
         if not found:
             return None, "dangling"
@@ -166,7 +144,6 @@ class PathResolver:
         return (target, "resolved") if target else (None, "ambiguous")
 
     def _at_roots(self, key: str, as_dir: bool) -> tuple[list[dict], bool]:
-        """Entries at ``key`` under a package root of any repo other than this item's."""
         found: list[dict] = []
         for repo in self.index["roots"]:
             if repo == self.repo:

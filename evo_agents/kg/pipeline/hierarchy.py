@@ -1,17 +1,5 @@
-"""Class hierarchy of one build: each class's bases resolved through the identifier index, the chain a
-member is looked up along, and the ``inherits`` and ``overrides`` edges of one item.
-
-The structure stage gives a class its bases as ``via`` lists, the evidence a call carries (see
-``extract.xref``). ``resolve`` runs once a build, after the index has learnt every definition: a base links
-when the first ``via`` entry that finds a class finds exactly one; a base it cannot find (a class of a
-library, a name without evidence) drops out of the chain. A class's chain is its C3 linearization, Python's
-method resolution order, which for single inheritance is the class, its parent, the parent's parent and so
-on; when the bases admit no such order, the rest follows depth first. ``member`` walks the chain:
-``self.m()`` reaches the nearest class that defines ``m``, ``super().m()`` the nearest after the class.
-
-A method overrides, for each base of its class, the nearest method of the same name up that base's chain.
-An edge is ``parsed`` when both ends are in one file, else ``resolved``.
-"""
+"""Class hierarchy of one build: each class's bases resolved through the identifier index, its C3 chain,
+and the ``inherits`` and ``overrides`` edges of one item."""
 
 from __future__ import annotations
 
@@ -21,9 +9,6 @@ from evo_agents.kg.pipeline.stages import edge
 
 
 def resolve(index: dict, classes: list[dict], resolver: Callable) -> None:
-    """Set ``index["bases"]`` (class -> its resolved bases, nearest first) and ``index["mro"]`` (class ->
-    its chain) from the ``symbol`` idents of classes with bases. ``resolver(file, repo, path)`` gives an
-    object whose ``definitions(kind, value, qual, target)`` resolves one ``via`` entry from that file."""
     contexts: dict[tuple, object] = {}
     bases: dict[str, tuple[str, ...]] = {}
     for f in sorted(classes, key=lambda f: f["node"]):
@@ -44,7 +29,6 @@ def resolve(index: dict, classes: list[dict], resolver: Callable) -> None:
 
 
 def _base(ctx, via: list[list], target: dict, classes: dict) -> str | None:
-    """The one class the first ``via`` entry that finds a class finds; None when it finds two."""
     for kind, value, qual in via:
         found = sorted({d for d in ctx.definitions(kind, value, qual, target) if d in classes})
         if found:
@@ -53,7 +37,6 @@ def _base(ctx, via: list[list], target: dict, classes: dict) -> str | None:
 
 
 def _linearize(cls: str, bases: dict, memo: dict, active: set) -> tuple[str, ...]:
-    """C3: the class, then a merge of its bases' chains that keeps each chain's order and the bases' own."""
     if cls in memo:
         return memo[cls]
     if cls in active:  # a cycle through names that resolve to each other: stop here
@@ -64,7 +47,7 @@ def _linearize(cls: str, bases: dict, memo: dict, active: set) -> tuple[str, ...
     out = [cls]
     while any(seqs):
         head = next((s[0] for s in seqs if s and not any(s[0] in t[1:] for t in seqs)), None)
-        if head is None:  # no C3 order: the rest, depth first
+        if head is None:
             out += [c for s in seqs for c in s]
             break
         out.append(head)
@@ -75,8 +58,6 @@ def _linearize(cls: str, bases: dict, memo: dict, active: set) -> tuple[str, ...
 
 
 def find_member(index: dict, cls: str, name: str, skip: bool = False) -> tuple[str, str] | None:
-    """The method ``name`` of the nearest class on ``cls``'s chain that defines it, and that class's file;
-    ``skip`` starts after ``cls`` itself, as ``super`` does."""
     chain = index["mro"].get(cls, (cls,))
     for c in chain[1:] if skip else chain:
         where = index["classes"].get(c)
@@ -87,8 +68,6 @@ def find_member(index: dict, cls: str, name: str, skip: bool = False) -> tuple[s
 
 
 def item_facts(item_id: str, structure: list[dict], index: dict) -> list[dict]:
-    """``inherits`` from each class of one item to its bases, ``overrides`` from each method of those
-    classes to the method it overrides up each base's chain."""
     nodes = {f["id"]: f for f in structure if f["t"] == "node"}
     out: dict[tuple, dict] = {}
     for f in structure:

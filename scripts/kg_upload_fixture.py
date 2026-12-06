@@ -42,7 +42,6 @@ ITEMS = ["lantern", "rope", "buoy", "compass", "ledger", "oar"]
 
 
 def pdf(lines: list[str]) -> bytes:
-    """A one-page PDF; with ``lines``, a text layer in Helvetica, without, a filled square only."""
     if lines:
         shown = " ".join(f"({line}) Tj 0 -16 Td" for line in lines)
         content = f"BT /F1 12 Tf 72 720 Td {shown} ET".encode("latin-1")
@@ -78,7 +77,6 @@ def _zip(entries: dict[str, bytes]) -> bytes:
 
 
 def docx(paragraphs: list[str]) -> bytes:
-    """A minimal Word document, written by hand: its parts are XML in a zip."""
     body = "".join(f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>" for text in paragraphs)
     word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     rels = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
@@ -106,7 +104,6 @@ def docx(paragraphs: list[str]) -> bytes:
 
 
 def _fixed_zip(data: bytes) -> bytes:
-    """A zip-based office file with every entry dated FIXED, so the same seed gives the same bytes."""
     with zipfile.ZipFile(io.BytesIO(data)) as source:
         return _zip({info.filename: source.read(info) for info in source.infolist()})
 
@@ -129,7 +126,7 @@ def xlsx(rng: random.Random) -> bytes | None:
         crews.append([f"crew-{n + 1}", rng.choice(["dawn", "dusk", "night"])])
     workbook.properties.created = workbook.properties.modified = FIXED_TIME.replace(tzinfo=None)
     out = io.BytesIO()
-    # ExcelWriter, not workbook.save: save_workbook sets properties.modified to now, so each second gave other bytes
+    # not workbook.save: save_workbook sets properties.modified to now, so the bytes change every second
     ExcelWriter(workbook, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED)).save()
     return _fixed_zip(out.getvalue())
 
@@ -152,7 +149,6 @@ def pptx() -> bytes | None:
 
 
 def png(rng: random.Random) -> bytes:
-    """An 8 by 8 RGB image of random colours."""
     rows = b"".join(b"\0" + bytes(rng.randrange(256) for _ in range(24)) for _ in range(8))
 
     def chunk(kind: bytes, data: bytes) -> bytes:
@@ -163,7 +159,6 @@ def png(rng: random.Random) -> bytes:
 
 
 def files(seed: int) -> dict[str, bytes]:
-    """The archive's files by path, from ``seed``."""
     rng = random.Random(seed)
     orders = [["order", "depot", "item", "quantity"]]
     orders += [[f"NW-{1000 + n}", rng.choice(CITIES), rng.choice(ITEMS), str(rng.randint(1, 90))] for n in range(12)]
@@ -196,8 +191,6 @@ def files(seed: int) -> dict[str, bytes]:
 
 
 def without_utf8_flag(data: bytes, name: str) -> bytes:
-    """``data``, a zip, with the UTF-8 flag of entry ``name`` cleared in its local header and its central directory:
-    its name stays UTF-8 bytes, as tools that never set the flag write it."""
     out = bytearray(data)
     encoded = name.encode()
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -216,16 +209,12 @@ def without_utf8_flag(data: bytes, name: str) -> bytes:
 
 
 def padding(seed: int, mib: int) -> dict[str, bytes]:
-    """``mib`` MiB of random recordings from ``seed``, in files of at most 16 MiB: binary assets that make the archive
-    as large as a trial upload needs."""
     rng = random.Random(seed)
     sizes = [16] * (mib // 16) + ([mib % 16] if mib % 16 else [])
     return {f"media/recording-{n + 1:03d}.bin": rng.randbytes(size << 20) for n, size in enumerate(sizes)}
 
 
 def write(out_dir: Path, seed: int = 7, fmt: str = "zip", pad_mib: int = 0) -> Path:
-    """Write the archive of ``seed`` into ``out_dir``, as a zip or a tgz, with ``pad_mib`` MiB of binary padding; its
-    path."""
     out_dir.mkdir(parents=True, exist_ok=True)
     found = files(seed) | padding(seed, pad_mib)
     if fmt == "zip":

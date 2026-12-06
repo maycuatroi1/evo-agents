@@ -1,32 +1,5 @@
 """``evo-agents worker agent ask|answer|forward|read``: the agent of a chat run works with the agents and the
-knowledge of other projects (``evo_agents.hub.server.agents.service.asks``,
-``evo_agents.hub.server.agents.service.reads``).
-
-- ``agent ask HANDLE TEXT`` asks agent HANDLE, of another project, for work or knowledge of its project
-  (``chat_runs.ASK_COMMAND``; POST /v1/worker/runs/{id}/agent/asks). The hub queues the run of HANDLE for the person at
-  the origin of the chain, one hop further, and opens a wait of this run that the end of that run answers: the command
-  notes the wait in the run's file of decisions, as ``worker wait`` does, and says to end the turn, so the run parks
-  and holds no worker; the answer, or why the run asked failed, comes back in this session as the message that
-  answers the wait. The brief flags (``--goal``, ``--output``, ``--bounds``, ``--done-when``, ``--ref``) head the prompt
-  of the run asked; ``--reason`` says why an agent of an agent system asks an agent off its interacts edges, which the
-  hub refuses without one. ``--priority`` (runs.PRIORITIES, medium unless given) is the priority of the run asked: a
-  worker claims its queued runs by it, and a run asked of an agent whose nodes are all busy waits in that queue for a
-  free slot.
-- ``agent answer --outcome met|not_met [--left TEXT]`` records, before the final answer, the outcome of the work an
-  ask, a mention or a reassignment handed this run's session, with what is still to do when it is not met (POST
-  /v1/worker/runs/{id}/agent/answer): the answer the asking run gets opens with it, and the work card shows it. The hub
-  refuses it in a session no agent handed work.
-- ``agent forward --run RUN`` posts the last answer of run RUN, of the same trace, verbatim into this run's thread
-  (POST /v1/worker/runs/{id}/agent/forwards).
-- ``agent read PROJECT TOOL [TEXT]`` reads the knowledge graph or the memories of another project that the person at
-  the origin of the chain reads (``chat_runs.READ_COMMAND``; POST /v1/worker/runs/{id}/agent/reads). TOOL is
-  kg-search, kg-context, memory-search or memory-get, as the evo-hub tool of the same name reads its own project. It
-  prints what the hub lets into the run: the items the hub sink of the run's project clears, then one line on how many
-  were left out and why.
-
-Each reads the run from EVO_RUN_ID and EVO_WORKER_HOME, as ``worker chat`` does, refuses outside a chat run of this
-worker (``chat_only``), and calls the hub with the worker's token. A refusal of the hub is one ``error:`` line on
-stderr and exit status 1.
+knowledge of other projects.
 """
 
 from __future__ import annotations
@@ -45,7 +18,7 @@ from evo_agents.worker.runner.decisions import note_decision
 
 ROUTE = "agent/asks"
 ANSWER_ROUTE = "agent/answer"
-OUTCOMES = ("met", "not_met")  # evo_agents.hub.server.systems.service.work_status.OUTCOMES
+OUTCOMES = ("met", "not_met")
 FORWARD_ROUTE = "agent/forwards"
 READ_ROUTE = "agent/reads"
 BRIEF = (
@@ -55,13 +28,12 @@ BRIEF = (
     "done_when",
     "refs",
     "reason",
-)  # the optional fields of an ask, as the hub names them
+)
 TOOLS = ("kg-search", "kg-context", "memory-search", "memory-get")
 READ_KEYS = ("project", "tool", "text", "shown", "withheld", "why")
 
 
 def chat_only(ctx: AgentRunContext, what: str) -> None:
-    """Refuse, before anything else, outside a chat run of this worker: only the agent of a chat run ``what``."""
     kind = ctx.kind
     if not run_kinds.of(kind).talks:
         article = "an" if kind[:1] in "aeiou" else "a"
@@ -74,13 +46,10 @@ def chat_only(ctx: AgentRunContext, what: str) -> None:
 
 
 def chat_failed(exc: Exception) -> int | None:
-    """The exit status of a failure of a chat run's command: every refusal of the hub is 1, and the worker extra is
-    named as ``worker chat`` names it."""
     return failure(exc, "chat", hub_failed=EXIT_FAILED)
 
 
 def ask_payload(args, handle: str, body: str) -> dict:
-    """The body of the ask: the handle and text, and the brief fields, reason and priority only when given."""
     payload: dict = {"handle": handle, "body": body}
     for name in (*BRIEF, "priority"):
         value = getattr(args, name, None)
@@ -90,7 +59,6 @@ def ask_payload(args, handle: str, body: str) -> dict:
 
 
 def read_body(args) -> dict:
-    """The body of ``agent read``: the project, the tool and what it looks for."""
     tool = args.tool.replace("-", "_")
     body: dict = {"project": args.project, "tool": tool, "limit": args.limit}
     if getattr(args, "graph", None):
@@ -111,14 +79,11 @@ def read_body(args) -> dict:
 
 
 def read_json(answer: dict) -> dict:
-    """What ``--json`` prints of the hub's answer: its READ_KEYS, each null when the hub left it out."""
     return {key: answer.get(key) for key in READ_KEYS}
 
 
 @dataclass(frozen=True)
 class OneLine(Result):
-    """A result whose ``--json`` is one line of JSON, as ``agent read`` has always printed it."""
-
     def show(self, out: TextIO, as_json: bool) -> None:
         if as_json:
             print(json.dumps(self.data, ensure_ascii=False), file=out)
@@ -130,7 +95,7 @@ class AgentAsk(AgentCommand):
     name = "ask"
     words = "agent ask"
     help = "ask agent HANDLE of another project for work or knowledge of its project; ends in a wait for its answer"
-    kinds = None  # any run's agent reaches it; ``chat_only`` refuses another kind than chat
+    kinds = None
     parser_options = {
         "description": "Ask agent HANDLE, of another project, for work or knowledge this run cannot reach. Its run "
         "works for the person at the origin of the chain, one hop further; this run waits for its answer: end your "
@@ -189,7 +154,6 @@ class AgentAsk(AgentCommand):
 
 
 def answer_payload(args) -> dict:
-    """The body of ``agent answer``: the outcome, and what is left when given."""
     return {"outcome": args.outcome, **({"left": args.left} if args.left else {})}
 
 
@@ -197,7 +161,7 @@ class AgentAnswer(AgentCommand):
     name = "answer"
     words = "agent answer"
     help = "record the outcome of the work another agent handed you, before your final answer"
-    kinds = None  # any run's agent reaches it; ``chat_only`` refuses another kind than chat
+    kinds = None
     parser_options = {
         "description": "When an ask, a mention or a reassignment of another agent handed this session its work: before "
         "the final answer, record whether it met what was asked (met or not_met), with --left naming what is still to "
@@ -228,7 +192,7 @@ class AgentForward(AgentCommand):
     name = "forward"
     words = "agent forward"
     help = "post the last answer of run RUN of your trace verbatim into this run's thread"
-    kinds = None  # any run's agent reaches it; ``chat_only`` refuses another kind than chat
+    kinds = None
     parser_options = {
         "description": "Post the last answer of run RUN, a run of the same trace of your agent system that has ended, "
         "verbatim into this run's thread, files and interactive answers included: it shows as written by RUN's agent "
@@ -260,7 +224,7 @@ class AgentRead(AgentCommand):
     name = "read"
     words = "agent read"
     help = "read the knowledge graph or the memories of another project, within what this run's project lets in"
-    kinds = None  # any run's agent reaches it; ``chat_only`` refuses another kind than chat
+    kinds = None
     parser_options = {
         "description": "Read the knowledge graph (kg-search, kg-context) or the memories (memory-search, memory-get) "
         "of another project that the person at the origin of the chain reads. The hub leaves out what the hub sink of "

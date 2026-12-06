@@ -1,19 +1,5 @@
 """Class hierarchy evidence for the graphify code backend: each class's bases, and the calls made through
-``this``, ``self`` or ``super``.
-
-graphify reports a class's supertypes as ``inherits``, ``implements`` and ``mixes_in`` edges, to a node of
-the same file or to a bare name (Ruby's ``include`` as a raw call marked ``is_mixin``), and none for JS and
-TS, whose ``extends`` and ``implements`` clauses are read off the class header here. Each base becomes a
-list of ``via`` entries, as a call does: ``["local", "", qualname]`` first when this file defines the
-name, then what the file's imports and packages put in scope (``xref.name_via``).
-
-A call through ``this`` or ``self`` becomes ``["self", class, name]``, one through ``super``
-``["super", class, name]``: the link stage looks ``name`` up along the chain of ``class``, a class of this
-file. graphify gives the receiver for Java, C# and Python; for the other languages it gives none, and the
-call's line says which keyword the call went through. graphify resolves ``super.m()`` inside the file to
-the class's own ``m``; such an edge becomes a ``super`` reference instead. A bare call in a method of a
-Java, Kotlin, C# or Swift class may be a member the class inherits, so its ``via`` tries that first.
-"""
+``this``, ``self`` or ``super``."""
 
 from __future__ import annotations
 
@@ -21,7 +7,7 @@ import re
 
 from evo_agents.kg.extract import xref
 
-SUPERTYPES = {"mixes_in": 0, "inherits": 1, "implements": 2}  # a trait's methods come before the parent's
+SUPERTYPES = {"mixes_in": 0, "inherits": 1, "implements": 2}
 JS_FAMILY = {"typescript", "javascript", "vue"}
 IMPLICIT_THIS = {"java", "kotlin", "csharp", "swift"}
 SELF_RECEIVERS = {"this", "self", "$this"}
@@ -33,7 +19,6 @@ JS_CLASS = re.compile(
 )
 JS_INTERFACE = re.compile(rf"\binterface\s+([A-Za-z_$][\w$]*)\s*{GENERIC}\s*extends\s+([^{{;]+?)\s*\{{")
 THIS_DOT, SUPER_DOT = r"\bthis\s*\.\s*", r"\bsuper\s*\.\s*"
-# Per language, the patterns a member's name follows in a call through this or self, and through super.
 KEYWORDS: dict[str, tuple[str, str | None]] = {
     **dict.fromkeys(("typescript", "javascript", "vue", "java"), (THIS_DOT, SUPER_DOT)),
     "kotlin": (r"\bthis(?:@\w+)?\s*\.\s*", r"\bsuper(?:<[\w.]+>)?(?:@\w+)?\s*\.\s*"),
@@ -57,7 +42,6 @@ def _strip_generics(text: str) -> str:
 
 
 def _names(clause: str | None) -> list[list[str]]:
-    """``A, ns.B<T>`` -> [[A], [ns, B]]."""
     out = []
     for part in _strip_generics(clause or "").split(","):
         part = part.strip()
@@ -67,9 +51,6 @@ def _names(clause: str | None) -> list[list[str]]:
 
 
 class Members:
-    """One file's classes: where a method belongs, what each class extends, and the calls through
-    ``this``, ``self`` and ``super`` of its methods."""
-
     def __init__(self, text: str, path: str, symbols: list[dict], scopes: xref.Scopes):
         self.lang = xref.language(path) or ""
         self.lines = text.splitlines()
@@ -85,12 +66,9 @@ class Members:
     def line(self, number: int) -> str:
         return self.lines[number - 1] if 0 < number <= len(self.lines) else ""
 
-    # -- bases -------------------------------------------------------------------------------------
-
     def bases(self, result: dict, quals: dict[str, str]) -> dict[str, list[list[list]]]:
-        """Each class's bases, nearest first, as ``via`` lists; a base without evidence is left out."""
         if self.lang == "go":
-            return {}  # Go has no inheritance: embedding a struct is not subclassing it
+            return {}
         found = self._js_bases() if self.lang in JS_FAMILY else self._graph_bases(result, quals)
         out = {}
         for qual, chains in found.items():
@@ -142,10 +120,7 @@ class Members:
             out[owner] = [*reversed(modules), *out.get(owner, [])]
         return {owner: [c for c in chains if c and all(c)] for owner, chains in out.items()}
 
-    # -- calls through this, self and super ---------------------------------------------------------
-
     def _has(self, pattern: str | None, line_no: int, name: str) -> bool:
-        """Whether the line calls ``name`` through the keyword ``pattern`` matches."""
         if not pattern:
             return False
         if (pattern, line_no) not in self._called:
@@ -153,7 +128,6 @@ class Members:
         return name in self._called[pattern, line_no]
 
     def call_vias(self, call: dict, caller: str, line_no: int) -> list[list[list]]:
-        """The ``via`` lists of one raw call graphify could not resolve in the file."""
         cls, name = self.owner.get(caller), call.get("callee") or ""
         if call.get("is_mixin") or not name:
             return []
@@ -171,15 +145,10 @@ class Members:
             return [[[kind, cls, name]] for kind in kinds]
         via = xref.call_via(call, self.scopes)
         if cls and self.lang in IMPLICIT_THIS and not call.get("is_member_call") and not named:
-            via = [["self", cls, name], *via]  # a bare call in a method: a member, inherited or not, comes first
+            via = [["self", cls, name], *via]
         return [via] if via else []
 
     def member_edge(self, caller: str, callee: str, line_no: int) -> tuple[list[list[list]], bool]:
-        """For a call graphify resolved in the file: the references to look up along the caller's class
-        chain instead, and whether graphify's edge also stands. graphify matches a member by its name in the
-        file, so it takes ``super.m()`` for the class's own ``m`` and ``this.m()`` for an ``m`` of any class
-        of the file. A call the line makes through super, or through this to a method of another class,
-        goes to the chain; the edge stands when the line also calls the name another way."""
         cls = self.owner.get(caller)
         if not cls:
             return [], True
@@ -191,15 +160,13 @@ class Members:
             vias.append([["self", cls, name]])
         if not vias:
             return [], True
-        bare = line_no != self.lines_of.get(callee) and self._bare(self.line(line_no), name)  # not its header
+        bare = line_no != self.lines_of.get(callee) and self._bare(self.line(line_no), name)
         return vias, (through_this and own) or bare
 
     def _bare(self, line: str, name: str) -> bool:
         return re.search(rf"(?<![\w$.>:]){re.escape(name)}\s*\(", line) is not None
 
     def ruby_supers(self) -> list[dict]:
-        """``super`` in a Ruby method calls the method of the same name up the chain; graphify reports none.
-        A method's body runs from its ``def`` line to the line before the next definition."""
         if self.lang != "ruby":
             return []
         starts = sorted({s["line"] for s in self.symbols})
@@ -217,8 +184,6 @@ class Members:
 
 
 def _reference(edge: dict, node: dict) -> list[str]:
-    """The name a supertype edge points to outside the file: graphify's label, with the qualifier C# and
-    Ruby keep in the edge's metadata."""
     meta = edge.get("metadata") or {}
     if meta.get("ruby_superclass_ref"):
         return re.split(r"::", meta["ruby_superclass_ref"].lstrip(":"))

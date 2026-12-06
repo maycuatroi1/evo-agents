@@ -1,10 +1,4 @@
-"""The moves of a run reported to the hub, and its log and diff uploaded once it ended.
-
-A hub that does not answer holds nothing up: each report is sent again with the backoff until the hub answers, or
-says the run is no longer this worker's. Every event is sent before the report that ends the run. The reports that the
-agent runs and the one that ends the run say its model (``Agent.model_fields``). After the last
-report the log (the run's events) and the diff are uploaded as blobs when the hub has a blob store.
-"""
+"""The moves of a run reported to the hub, and its log and diff uploaded once it ended."""
 
 from __future__ import annotations
 
@@ -22,20 +16,16 @@ from evo_agents.worker.runner.transitions import bare_report, end_fields, report
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-LOG_LIMIT = 64 * 1024 * 1024  # the run-log blob
-DIFF_LIMIT = gitops.DIFF_BYTES  # the run-diff blob
+LOG_LIMIT_BYTES = 64 * 1024 * 1024
+DIFF_LIMIT = gitops.DIFF_BYTES
 
 
 class Reports:
-    """The run's reports, one at a time."""
-
     def __init__(self, run: Run):
         self.run = run
         self.lock = asyncio.Lock()
 
     async def report(self, state: str, *, only_from: tuple[str, ...] | None = None, **fields) -> dict:
-        """Report a move, sending it again until the hub answers. ``only_from``: send it only while the run is in one
-        of these states, which a report queued behind another may no longer be."""
         run = self.run
         body = report_body(state, fields)
         async with self.lock:
@@ -73,8 +63,6 @@ class Reports:
                 return answer if isinstance(answer, dict) else {}
 
     async def _resend_later(self, exc: HubProblem, state: str, backoff: Backoff) -> None:
-        """Wait the backoff, or the hub's Retry-After, before the report of ``state`` goes again; give up once the
-        daemon is stopping and the hub has not answered a few times."""
         run = self.run
         if run.daemon.hard_stop.is_set() and backoff.failures >= HARD_STOP_TRIES:
             raise RunGone(f"the daemon stopped before the hub took the report of {state}") from None
@@ -99,8 +87,6 @@ class Reports:
             run.request_stop("gone")
 
     async def end(self, state: str, **fields) -> None:
-        """Send the profiles of the run's browser identities (``Agent.save_browser``), the run's outputs
-        (``Outputs.settle``) and every event, then the report that ends the run."""
         run = self.run
         await run.agent.save_browser()
         await run.outputs.settle()
@@ -113,13 +99,11 @@ class Reports:
         log.info("run ended", extra={"run_id": run.id, "state": state, "error": fields.get("error")})
 
     async def upload(self, diff: bytes) -> None:
-        """Upload the run's log and ``diff`` to the hub's blob store; a hub without one, or a failure, is logged
-        only."""
         run = self.run
         payloads: dict[str, bytes] = {}
         items = []
         with contextlib.suppress(OSError):
-            if 0 < run.log_path.stat().st_size <= LOG_LIMIT:
+            if 0 < run.log_path.stat().st_size <= LOG_LIMIT_BYTES:
                 payloads["run-log"] = run.log_path.read_bytes()
         if 0 < len(diff) <= DIFF_LIMIT:
             payloads["run-diff"] = diff

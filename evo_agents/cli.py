@@ -1,9 +1,4 @@
-"""Command line entry point: ``evo-agents``. :func:`tree` is the whole command line as one ``Group`` of
-``evo_agents.clikit``: the ``harness`` commands, written here, then the tree of each package's ``cli``.
-
-``main`` answers ``evo-agents kg hook ...`` before building any of it: Claude Code runs ``kg hook post-search`` after
-every grep, so that hook loads no parser at all, and the other hooks only their own.
-"""
+"""Command line entry point: ``evo-agents``, built as one ``evo_agents.clikit`` ``Group`` by :func:`tree`."""
 
 from __future__ import annotations
 
@@ -25,8 +20,6 @@ WORKER_ON_WINDOWS = (
 
 
 def _verify_issues(plan: dict) -> list:
-    """A warning for each step not done whose verify cannot be one shell command line, as the hub refuses a new one
-    (``evo_agents.hub.plans.core.unrunnable_verify``); a warning, since a plan the hub holds keeps an older one."""
     from evo_agents.hub.plans.core import VERIFY_RULE, unrunnable_verify
     from evo_agents.schema import Issue
 
@@ -37,8 +30,6 @@ def _verify_issues(plan: dict) -> list:
 
 
 class HarnessCommand(Command[Context]):
-    """A command of ``evo-agents harness``, on the harness around the current directory or the paths it is given."""
-
     def context(self, args: argparse.Namespace) -> Context:
         return Context(args)
 
@@ -52,7 +43,6 @@ class HarnessCommand(Command[Context]):
 
 
 def report_lines(report, verbose: bool) -> list[str]:
-    """What the terminal prints of the validation of one file."""
     from evo_agents.schema import errors
 
     errs = errors(report.issues)
@@ -119,7 +109,6 @@ class Init(HarnessCommand):
 
 
 def _node_help(root: argparse.ArgumentParser) -> dict[tuple[str, ...], str]:
-    """The help line of every command word, which argparse keeps in the pseudo-action of the parent's subparsers."""
     found: dict[tuple[str, ...], str] = {}
 
     def walk(node: argparse.ArgumentParser, path: tuple[str, ...]) -> None:
@@ -135,7 +124,6 @@ def _node_help(root: argparse.ArgumentParser) -> dict[tuple[str, ...], str]:
 
 
 def _command_entry(path: tuple[str, ...], parser: argparse.ArgumentParser, help: str) -> dict:
-    """One command as ``evo-agents commands`` shows it, read from the parser the contract reads."""
     positionals, options = [], []
     for action in parser._actions:
         if isinstance(action, (argparse._HelpAction, argparse._VersionAction, argparse._SubParsersAction)):
@@ -168,7 +156,6 @@ def _command_entry(path: tuple[str, ...], parser: argparse.ArgumentParser, help:
 
 
 def command_entries(root: argparse.ArgumentParser) -> list[dict]:
-    """Every command (a word with no command below it) of ``root``, in the tree's order."""
     helps = _node_help(root)
     nodes = list(command_tree(root))
     parents = {path[:-1] for path, _ in nodes}
@@ -215,24 +202,19 @@ class Commands(Command[Context]):
 
 
 def elsewhere_in(root: argparse.ArgumentParser):
-    """The ``elsewhere`` of the parsers: the commands of ``root`` that carry a word someone mistyped under another
-    one (``worker curator show`` leads to ``hub curator proposal show``), at most three, a destructive one only for
-    a word one character away from its own."""
     index: list[tuple[str, ...]] = []
 
     def hint(path: tuple[str, ...], bad: str, rest: tuple[str, ...]) -> list[str]:
         if not index:
             index.extend(p for p, _ in command_tree(root))
-        typed = (*path, bad, *rest)  # `worker curator show`: the commands that end like it and hold its other words
-        # what the commands under the word that was typed say of themselves: a tie goes to the candidate whose own
-        # words (`proposal`) that text uses
+        typed = (*path, bad, *rest)
         about = " ".join(text for words, text in _node_help(root).items() if words[: len(path)] == path).lower()
         found = []
         for candidate in index:
             if candidate[-1] != typed[-1] or not safe(typed[-1], candidate[-1]):
                 continue
             above = iter(candidate[:-1])
-            shared = sum(1 for word in typed[1:-1] if word in above)  # inner words, in order
+            shared = sum(1 for word in typed[1:-1] if word in above)
             if shared and candidate != typed:
                 named = sum(1 for word in candidate[:-1] if word not in typed and word in about)
                 found.append((-shared, -named, len(candidate), candidate))
@@ -245,8 +227,6 @@ HARNESS = Group("harness", "write, read and validate harness manifests", (Valida
 
 
 def tree() -> Group:
-    """The whole command line: ``harness``, then the knowledge graph's, the hub's, the worker's and the plugins'
-    commands, each package's tree imported when the parser is built."""
     from evo_agents.hub.cli import tree as hub
     from evo_agents.kg.cli import tree as kg
     from evo_agents.plugins.cli import tree as plugin
@@ -283,8 +263,6 @@ def _utf8_streams() -> None:
 
 
 def _run_lease_env(run_id: int, environ: Mapping[str, str]) -> Mapping[str, str] | None:
-    """What run N's socket adds to its agent's environment (``evo-agents worker env --run N``), for the Claude Code
-    calls of the knowledge graph, which imports no worker (``evo_agents.kg.claude_code.use_lease_env``)."""
     from evo_agents.worker.credentials import commands as credential_commands
 
     return credential_commands.lease_env(run_id, environ=environ)
@@ -294,13 +272,13 @@ def main(argv: list[str] | None = None) -> int:
     _utf8_streams()
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:3] == ["kg", "hook", "post-search"]:
-        # Claude Code runs this one after every grep: it loads neither the parsers of other commands nor the harness.
-        from evo_agents.hub.kg.client.grep_hook import main as post_search  # asks the hub (evo_agents.kg.post_search)
+        # Claude Code runs this after every grep, so it loads no parser.
+        from evo_agents.hub.kg.client.grep_hook import main as post_search
 
         def run() -> int:
             return post_search(argv[3:])
     elif argv[:2] == ["kg", "hook"]:
-        from evo_agents.kg.cli.hook import run_hook  # the parsers of the other hooks only
+        from evo_agents.kg.cli.hook import run_hook
 
         def run() -> int:
             return run_hook(argv[2:])
@@ -309,7 +287,7 @@ def main(argv: list[str] | None = None) -> int:
         if argv[:1] == ["hub"]:
             from evo_agents.hub.cli.extensions import refreshed
 
-            if refreshed(argv):  # a command a plugin added since the list was kept: read the hub's list again
+            if refreshed(argv):
                 parser = build_parser()
         args = parser.parse_args(argv)
         from evo_agents.kg import claude_code

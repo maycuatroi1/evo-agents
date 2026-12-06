@@ -1,13 +1,4 @@
-"""``evo-agents worker backup --target WHAT --location WHERE [--made-at ISO] [--restore COMMAND]``: the command of a
-run's agent, of any kind and runtime, that records a backup it made before deleting or overwriting data (plan
-autonomy-levels, criterion a9, the floor S2).
-
-It sends the backup to the hub with the worker's token (``POST /v1/worker/runs/{id}/backups``), which writes it to the
-run's log and to the audit (``autonomy.backup``), then keeps it in the run's ``backups.jsonl`` on this worker, where the
-hook of autonomy reads it (``guards.autonomy.fresh_backup``): a command of K9 runs only after a backup made within the
-last 24 hours. ``--made-at`` is when the backup was made, with its time zone (now when absent); a time in the future is
-refused. A failure is one ``error:`` line on stderr and exit status 1, and nothing is kept.
-"""
+"""``evo-agents worker backup``: a run's agent records a backup it made before deleting or overwriting data."""
 
 from __future__ import annotations
 
@@ -22,7 +13,6 @@ from evo_agents.worker.home import WorkerStateError
 
 
 def made_at(raw: str | None) -> datetime:
-    """``--made-at`` as a time with its zone; now when absent; WorkerStateError for one that does not read."""
     if raw is None:
         return datetime.now(UTC)
     found = instant(raw.strip())
@@ -37,7 +27,7 @@ def made_at(raw: str | None) -> datetime:
 
 class Backup(AgentCommand):
     name = "backup"
-    kinds = None  # a run of any kind
+    kinds = None
     hub_failed = EXIT_FAILED
     help = (
         "inside a run: record a backup you made before deleting or overwriting data; a command that deletes data for "
@@ -62,7 +52,7 @@ class Backup(AgentCommand):
         if args.restore:
             body["restore"] = args.restore
         config, token = ctx.config, ctx.token
-        from evo_agents.worker import hubapi  # without the worker extra this fails as it always did
+        from evo_agents.worker import hubapi
 
         async def send() -> dict:
             async with hubapi.new_session() as session:

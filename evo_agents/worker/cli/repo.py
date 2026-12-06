@@ -1,12 +1,4 @@
-"""``evo-agents worker repo open REPO`` (``chat_runs.OPEN_COMMAND``), which only a chat run's agent uses.
-
-It asks the daemon, on the run's socket (``credentials.commands.ask_open``), to open repo REPO of the project in a chat
-run of this worker: the daemon asks the hub to add it to the run, takes the leases that cover it, fetches its checkout
-and makes its worktree on the run's branch in the run's directory (``runner.chat``). It prints the worktree's path
-alone, the same path for a repo open already. It holds no token and calls no hub itself, so it needs the core package
-only; a repo this worker has no checkout of, one the project does not list, or a run that is not a chat run of this
-worker is one ``error:`` line and exit status 1.
-"""
+"""``evo-agents worker repo open REPO``: a chat run's agent has the daemon open a repo of the project for it."""
 
 from __future__ import annotations
 
@@ -19,7 +11,7 @@ from evo_agents.worker.home import WorkerStateError
 class RepoOpen(AgentCommand):
     name = "open"
     words = "repo open"
-    kinds = None  # any run of this worker; one of another kind than chat is refused below, in its own words
+    kinds = None
     hub_failed = EXIT_FAILED
     help = (
         "have the worker add a repo of the project to the chat run and make its worktree; prints the worktree's path, "

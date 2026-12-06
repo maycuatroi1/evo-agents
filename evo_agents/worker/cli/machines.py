@@ -1,7 +1,4 @@
-"""``evo-agents worker machines``: the machines the workers of the hub this machine is signed in to run on, as GET
-/v1/machines lists them (``docs/workers.md``, Machines). One line each: its key and hostname, its states (healthy when
-it has none), its workers online, the slots they hold, its CPU, memory and free disk, and its last heartbeat; then
-what needs a person. It needs ``hub login`` only, not a worker on this machine."""
+"""``evo-agents worker machines``: the machines the workers of the hub this machine is signed in to run on."""
 
 from __future__ import annotations
 
@@ -29,7 +26,6 @@ def _ago(at: str | None, now: datetime) -> str:
 
 
 def describe(machine: dict, now: datetime) -> str:
-    """The line of one machine of GET /v1/machines."""
     counts, slots, disk = machine["worker_counts"], machine["slots"], machine.get("disk") or {}
     free = "?" if disk.get("free_gb") is None else f"{disk['free_gb']:.0f} GB free"
     return (

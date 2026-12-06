@@ -1,10 +1,4 @@
-"""The proposals of @builder of kind ``goal`` (``proposals``): where one applies, how it is checked, applied and
-rolled back, as its ``RecordKind`` (``records``).
-
-A proposal names a goal of the project (``target.goal``, its code or alias) or none, for a new one whose code the hub
-picks when it is proposed and keeps in the target. Its version is the goal's revision, 0 for a new one. Rolling back a
-new goal closes it (dropped).
-"""
+"""The proposals of @builder of kind ``goal``: where one applies, how it is checked, applied and rolled back."""
 
 from __future__ import annotations
 

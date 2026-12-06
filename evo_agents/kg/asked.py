@@ -1,28 +1,5 @@
-"""What agents asked before they read a node: the words of the kg_search queries whose results led to it, learned from
-the hub's labels (``evo_agents.hub.kg.store.labels``) and written into the graph as the ``node_asked`` index
-(``graph_rows.with_asked``), which the search (``evo_agents.kg.snapshot.text``) reads as one more column of the text a
-node matches.
-
-A label is one kg_search and what the agent did next: the files of its results it read or edited (clicks, each with
-the rank it had), and the files it opened after a grep that followed the search, which no result named (the search
-missed them). Each such file is a node the query's words lead to, weighed:
-
-- a click by the inverse of the propensity of its rank (``propensities``), the chance an agent looks that far down:
-  a click at rank 1 says little about the node beyond its rank, one at rank 5 more. The propensity is the cascade
-  model's, read from the labels themselves: the share of the searches showing rank k whose first click was not above
-  k (an agent reads down until it clicks); with exploration labels enough (``explore``: a never-clicked candidate put
-  at rank 4 or 5 at random), the ratio of rank 5 to rank 4 is that of the clicks on those candidates, which the cascade
-  estimate cannot tell from relevance. Floored at PROPENSITY_FLOOR, so one click weighs at most 1 / PROPENSITY_FLOOR;
-- a file opened after a grep by GREP_WEIGHT, more than any click: the search missed what the agent needed;
-- each by its age, halved every HALF_LIFE_DAYS days.
-
-A node keeps its MAX_WORDS heaviest words, each repeated by its weight up to MAX_REPEAT (``match`` reads the repeats as
-term frequency), and a prior the search multiplies its score by, 1 to PRIOR_MAX by the node's whole weight, which
-decays the same way. A row holds the labels of one sensitivity label (level, location, audience) only, and carries it:
-a search reads only the rows its clearance and audience allow, so the words of a search reach only a sink its label
-allows. A label whose query repeats a holdout question of the project's eval set (``holdout``) is left out, so the
-eval does not learn its own answers.
-"""
+"""The node_asked index: the words of past kg_search queries that led agents to a node, learned from the hub's labels
+and weighed by rank propensity and age."""
 
 from __future__ import annotations
 
@@ -37,22 +14,20 @@ from evo_agents.kg import refs
 from evo_agents.kg import search as text_search
 
 HALF_LIFE_DAYS = 30.0
-PROPENSITY_FLOOR = 0.2  # a click weighs at most 1 / PROPENSITY_FLOOR = 5
-GREP_WEIGHT = 6.0  # a file opened after a grep that followed the search: more than any click
-MAX_WORDS = 24  # the words a node keeps, heaviest first
-MAX_REPEAT = 8  # the most times a word is written in a node's row
-PRIOR_MAX = 1.2  # the most a node's score is multiplied by for being clicked
-PRIOR_SCALE = 3.0  # the weight at which the prior has gone 63% of the way to PRIOR_MAX
-MIN_PROPENSITY_LABELS = 30  # labels with results the cascade estimate needs; below, 1 / rank
-MIN_EXPLORED = 50  # explored results at each of ranks 4 and 5 the exploration ratio needs
+PROPENSITY_FLOOR = 0.2
+GREP_WEIGHT = 6.0
+MAX_WORDS = 24
+MAX_REPEAT = 8
+PRIOR_MAX = 1.2
+PRIOR_SCALE = 3.0
+MIN_PROPENSITY_LABELS = 30
+MIN_EXPLORED = 50
 EXPLORE_RANKS = (4, 5)
 MAX_RANK = 25
-HOLDOUT_OVERLAP = 0.8  # a query holding this share of a holdout question's words repeats it
+HOLDOUT_OVERLAP = 0.8
 
 
 def terms(text: str) -> list[str]:
-    """The words of ``text`` as the asked index holds them and a query reads them: each word and camelCase part of
-    two letters or more, lower case without accents, but the stop words, once each in order."""
     found = []
     for word in text_search.query_words(text):
         for term in (word, *text_search.camel_parts(word)):
@@ -63,15 +38,11 @@ def terms(text: str) -> list[str]:
 
 
 def fts_query(text: str) -> str | None:
-    """The FTS5 query of ``text`` against the asked index: any of its ``terms``; None when it has none."""
     found = terms(text)
     return " OR ".join('"' + t.replace('"', '""') + '"' for t in found) if found else None
 
 
 def match(words: list[str], text: str) -> float:
-    """How well a row's asked ``text`` matches a query's ``words`` (``terms``), from 0 to 1: each word of the query
-    the row holds counts log(1 + its repeats), over what every word at MAX_REPEAT would. Not BM25: the index holds a
-    few hundred short rows whose words repeat across them, where BM25's inverse document frequency reads near 0."""
     if not words:
         return 0.0
     counts: dict[str, int] = {}
@@ -82,7 +53,6 @@ def match(words: list[str], text: str) -> float:
 
 
 def prior(weight: float) -> float:
-    """The multiplier of a node clicked with total ``weight``: 1 for none, approaching PRIOR_MAX."""
     return 1.0 + (PRIOR_MAX - 1.0) * (1.0 - math.exp(-max(weight, 0.0) / PRIOR_SCALE))
 
 
@@ -92,10 +62,6 @@ def decay(age_days: float) -> float:
 
 @dataclass(frozen=True)
 class Label:
-    """One search's label as the build reads it: the query, its results and clicks (each a dict with ``id``,
-    ``rank``, ``path``; an explored result also ``explored``, the rank it was put at, and ``p``, its chance), the files opened after its grep, when it was searched, and its
-    sensitivity label as the graph's integers (level, location, audience as ``label_aud`` stores it, or None)."""
-
     query: str
     results: list[dict] = field(default_factory=list)
     clicks: list[dict] = field(default_factory=list)
@@ -108,8 +74,6 @@ class Label:
 
 @dataclass(frozen=True)
 class Row:
-    """One row of the asked index: a node, the sensitivity label of the labels it holds, its prior and its words."""
-
     node_id: str
     level: int
     location: int
@@ -129,18 +93,14 @@ def _first_click(label: Label) -> int | None:
 
 
 def _explored(label: Label) -> tuple[int, str] | None:
-    """(rank, id) of the result exploration put in the label, if any."""
     for result in label.results:
-        rank = _rank({"rank": result.get("explored")})  # the rank printed, which mentions can make the label's differ
+        rank = _rank({"rank": result.get("explored")})
         if rank in EXPLORE_RANKS and isinstance(result.get("p"), (int, float)) and isinstance(result.get("id"), str):
             return rank, result["id"]
     return None
 
 
 def propensities(labels: Iterable[Label]) -> dict[int, float]:
-    """The chance an agent looks at rank k of a search's results, k from 1 to MAX_RANK, non-increasing and at least
-    PROPENSITY_FLOOR: the cascade estimate (the module's docstring), 1 / k while fewer than MIN_PROPENSITY_LABELS
-    labels have results, and the exploration ratio for rank 5 once MIN_EXPLORED explorations came at ranks 4 and 5."""
     labels = [label for label in labels if label.results]
     shown, reached = defaultdict(int), defaultdict(int)
     explored, explored_clicks = defaultdict(int), defaultdict(int)
@@ -169,8 +129,6 @@ def propensities(labels: Iterable[Label]) -> dict[int, float]:
 
 
 def repeats_holdout(query: str, holdout: list[set[str]]) -> bool:
-    """Whether ``query`` repeats one of the ``holdout`` questions (their ``terms``): it holds HOLDOUT_OVERLAP of the
-    question's words, and they are at least half of its own."""
     words = set(terms(query))
     if not words:
         return False
@@ -178,10 +136,6 @@ def repeats_holdout(query: str, holdout: list[set[str]]) -> bool:
 
 
 class Nodes:
-    """How a label's ids and paths name the graph's nodes: an id as the text printed it or as stored (``refs``), and a
-    path by the File or Document node whose path it ends with, the longest such path when several, none when two of
-    that length are."""
-
     def __init__(self, known: set[str], paths: Mapping[str, list[str]]):
         self.known = known
         self.paths = paths
@@ -203,7 +157,6 @@ class Nodes:
 
 
 def rows(labels: Iterable[Label], nodes: Nodes, now: datetime, holdout: Iterable[str] = ()) -> list[Row]:
-    """The rows of the asked index the labels give (the module's docstring), ordered by node and label."""
     labels = list(labels)
     held = [set(terms(q)) for q in holdout]
     labels = [label for label in labels if not repeats_holdout(label.query, held)]
@@ -241,5 +194,4 @@ def rows(labels: Iterable[Label], nodes: Nodes, now: datetime, holdout: Iterable
 
 
 def audience_text(audience) -> str | None:
-    """An audience as ``label_aud`` stores it: None for none, else the JSON of its sorted principals."""
     return json.dumps(sorted(audience)) if audience else None

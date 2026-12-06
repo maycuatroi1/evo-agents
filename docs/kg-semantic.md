@@ -30,6 +30,7 @@ finds sections and steps that talk about the subject more often than the code, s
 | `on` | write the vectors | by words and by meaning, fused |
 
 `index` exists to measure: one build answers by words and by both, so the two runs differ in the ranking alone.
+The engine's own builds, off the hub, read the mode from `<kg home>/<project>/semantic.json`.
 
 `evo-agents kg semantic` reads and sets the mode on the hub (`kg serve`, `kg status` and the other reads of `kg` ask the
 hub too); nothing is kept or embedded on this machine:

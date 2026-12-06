@@ -1,18 +1,4 @@
-"""A command run (kind ``command``, ``CommandRun``, ``evo_agents.hub.command_runs``): the shell command line of a cron
-job, run with the machine's shell and no agent.
-
-The daemon takes the run's leases for its one repo, when it names one (every lease a run of its owner gets for that
-repo, less the model accounts the hub never leases it), checks it reads that repo, and makes the directory
-``~/.evo/worker/worktrees/<project>-<run>`` with a worktree of the repo detached at origin's default branch; a run with
-no repo gets that directory empty. There it runs the command line with ``$SHELL -c`` (else /bin/sh), in a session of
-its own, with the environment the daemon gives any run's commands (``Agent.env``) but no model's key, and stdin closed.
-Each line of its stdout and stderr goes to the run's log as an ``output`` event, at most
-``command_runs.MAX_OUTPUT_LINES`` lines of at most ``command_runs.MAX_LINE_CHARS`` characters. Exit 0 reports
-``done``; any other code fails the run with cause ``command_failed``. A cancel, or the run's timeout, which counts from
-the command's start, stops the command's whole process group (SIGTERM, then SIGKILL) and ends the run as any stopped
-run ends: a timeout fails it. The daemon commits and pushes nothing the command left; its worktree goes with the
-cleanup of old runs.
-"""
+"""A command run (kind ``command``): the shell command line of a cron job, run with the machine's shell and no agent."""
 
 from __future__ import annotations
 
@@ -34,34 +20,29 @@ from evo_agents.worker.runner.kind import RunKind
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-POLL = 0.5  # seconds between two checks of the run (cancel, timeout) while the command runs
-GRACE = 5.0  # seconds the command's processes have to end after SIGTERM, before SIGKILL
-CHUNK = 64 * 1024  # bytes read of a stream at a time
+POLL_SECONDS = 0.5
+GRACE = 5.0
+CHUNK_BYTES = 64 * 1024
 
 
 def shell_of(env: dict[str, str]) -> str:
-    """The machine's shell: ``SHELL`` of the run's environment when it names a program, else /bin/sh."""
     shell = env.get("SHELL") or ""
     return shell if os.path.isabs(shell) and os.access(shell, os.X_OK) else "/bin/sh"
 
 
 class CommandRun(RunKind):
-    """A command run: the cron job's command line in a worktree of its repo, or in an empty directory, its output to the
-    run's log and its exit code the run's end."""
-
     traits = run_kinds.KINDS["command"]
     chat = False
-    leaves_branch = False  # its worktree is detached: no branch to leave; it stays until the cleanup of old runs
+    leaves_branch = False
 
     def __init__(self, run: Run):
         self.run = run
         run.title = run.spec.get("title") or f"command run of {run.spec.get('project')}"
         self.directory = RunDirectory(run)
-        self.lines = 0  # lines of output logged
-        self.dropped = 0  # lines past MAX_OUTPUT_LINES, counted only
+        self.lines = 0
+        self.dropped = 0
 
     def repo(self) -> str | None:
-        """The repo the command runs in: the one entry of the run's repos; None when it names none."""
         names = access.repo_names(
             entry.get("repo") for entry in self.run.spec.get("repos") or [] if isinstance(entry, dict)
         )
@@ -82,7 +63,7 @@ class CommandRun(RunKind):
             f"{where}, timeout {run.timeout_s // 60} min. The machine's shell runs it; no agent, no model."
         )
         run.check()
-        await access.take_credentials(run, [repo] if repo else [])  # cloning the repo first when it lacks one
+        await access.take_credentials(run, [repo] if repo else [])
         run.check()
         if repo:
             await access.check(run, [repo], path=access.run_path(run))
@@ -105,20 +86,17 @@ class CommandRun(RunKind):
         await run.reports.end("done", summary=summary)
 
     def env(self) -> dict[str, str]:
-        """The command's environment: the one the daemon gives any run's commands, with no model's key."""
         env = self.run.agent.env()
         for key in MODEL_ENV_VARS:
             env.pop(key, None)
         return env
 
     async def execute(self, command: str, cwd: Path) -> int:
-        """Run ``command`` in ``cwd`` and log its output; its exit code. Stopped, with its processes gone, when the run
-        is cancelled or its timeout passes first."""
         run = self.run
         env = self.env()
         shell = shell_of(env)
         await run.reports.report("running", only_from=("leased",))
-        run.agent_starts()  # the timeout counts from the command's start
+        run.agent_starts()
         process = await asyncio.create_subprocess_exec(
             shell,
             "-c",
@@ -139,7 +117,7 @@ class CommandRun(RunKind):
             while True:
                 run.check()
                 with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(asyncio.shield(process.wait()), POLL)
+                    await asyncio.wait_for(asyncio.shield(process.wait()), POLL_SECONDS)
                 if process.returncode is not None:
                     break
         except (Stopped, asyncio.CancelledError) as exc:
@@ -155,7 +133,6 @@ class CommandRun(RunKind):
         return process.returncode
 
     async def kill(self, process: asyncio.subprocess.Process) -> None:
-        """End the command's process group: SIGTERM, then, past GRACE, SIGKILL of whatever is left of it."""
 
         async def ended(seconds: float) -> bool:
             with contextlib.suppress(TimeoutError):
@@ -166,19 +143,18 @@ class CommandRun(RunKind):
         await ended(GRACE)
 
     async def read(self, stream: asyncio.StreamReader | None, name: str) -> None:
-        """Log each line of ``stream`` (stdout or stderr, ``name``) as it comes."""
         if stream is None:
             return
         held = b""
         while True:
-            chunk = await stream.read(CHUNK)
+            chunk = await stream.read(CHUNK_BYTES)
             if not chunk:
                 break
             held += chunk
             *lines, held = held.split(b"\n")
             for line in lines:
                 self.log(name, line)
-            if len(held) > command_runs.MAX_LINE_CHARS * 4:  # a line with no end yet: log what came of it
+            if len(held) > command_runs.MAX_LINE_CHARS * 4:
                 self.log(name, held)
                 held = b""
         if held:
@@ -195,7 +171,6 @@ class CommandRun(RunKind):
         self.run.event("output", {"stream": name, "line": text})
 
     def summary(self, code: int) -> str:
-        """What the run's end says: the exit code, and the lines of output logged and left out."""
         ended = f"exited {code}" if code >= 0 else f"was killed by signal {-code}"
         said = f"{self.lines} line(s) of output"
         if self.dropped:

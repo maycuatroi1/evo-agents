@@ -1,11 +1,6 @@
-"""What each kind of run may do, declared once (``Kind``) and read by name (``of``), with no import of the kinds' own
-classes: the daemon's run kinds (``runner.kinds``) each declare theirs (``RunKind.traits``), and the commands of a
-run's agent (``evo_agents.worker.cli``), which know the kind only by EVO_RUN_KIND, read the same.
-
-A kind says what it pushes (``push_rules``), whether its agent may run in a container, whether someone at this machine
-answers its agent's questions, whether the hub takes its waits, whether its prompts are the owner's words, whether its
-leases stay out of its agent's reach, which commands of a run's agent it uses, whether its record names a directory of
-worktrees, and, in words, what its agent does instead of a command it does not use (``refusal``)."""
+"""What each kind of run may do, declared once (``Kind``) and read by name (``of``), with no import of the
+kinds' classes.
+"""
 
 from __future__ import annotations
 
@@ -21,7 +16,6 @@ def _article(kind: str) -> str:
 
 
 def kinds_of(kinds: tuple[str, ...]) -> str:
-    """The runs of ``kinds`` in words: "a plan run", "a plan run or an author run"."""
     return " or ".join(f"{_article(kind)} {kind} run" for kind in kinds)
 
 
@@ -33,26 +27,22 @@ ONE_STEP = (
 
 @dataclass(frozen=True)
 class Kind:
-    """What a kind of run may do (see the module)."""
-
     name: str
-    refuses: str = ONE_STEP  # why a command its agent does not use refuses it: {run}, {command}, {kinds}, {result}
+    refuses: str = ONE_STEP
     pushes: PushRule = push_rules.OTHER
-    container: bool = False  # its agent needs no command of this daemon, so it may run in a container
-    answered: bool = True  # someone at this machine answers its agent's question tool
-    waits: bool = False  # the hub takes its waits: the wait guard refuses its watches, and its session has no Monitor
-    verbatim: bool = False  # its prompts are the owner's words: an @handle or @path in them never reads a file
-    guarded: bool = False  # its agent never holds a push credential: only the daemon's own git gets its leases
-    hub_server: bool = False  # its agent calls the hub's tools (``runtimes.hub_tools``), whoever runs it
-    talks: bool = False  # its agent talks in the run's chat (``worker chat``, ``worker agent``)
-    asks_in_chat: bool = False  # its agent ends its turn with a message to the member once it asked its decisions
-    parks: bool = False  # it waits for its owner between turns, and the hub may park it
-    builds: bool = False  # its agent may be the Builder of a Curator's change (``worker curator drop``)
-    directory: bool = True  # its record names a directory with a worktree of each repo; else one worktree, or none
+    container: bool = False
+    answered: bool = True
+    waits: bool = False
+    verbatim: bool = False
+    guarded: bool = False
+    hub_server: bool = False
+    talks: bool = False
+    asks_in_chat: bool = False
+    parks: bool = False
+    builds: bool = False
+    directory: bool = True
 
     def refusal(self, run_id: int, command: str, kinds: tuple[str, ...]) -> str:
-        """Why `evo-agents worker COMMAND`, which only the agent of a run of ``kinds`` uses, refuses run ``run_id`` of
-        this kind."""
         return self.refuses.format(run=run_id, command=command, kinds=kinds_of(kinds), result=runs.RESULT_FILE)
 
 
@@ -133,18 +123,15 @@ KINDS = {
         ),
     )
 }
-CURATOR = "curator"  # not a kind of run: what a run of the Curator pushes as (``gitops.check_push``)
+CURATOR = "curator"
 CONTAINER_KINDS = tuple(name for name, kind in KINDS.items() if kind.container)
 
 
 def of(name: str | None) -> Kind:
-    """The kind named ``name``; a run of one step's for a name this worker does not know, as ``runner.kinds``
-    runs it."""
     return KINDS.get(name or "step") or KINDS["step"]
 
 
 def push_rule(name: str) -> PushRule:
-    """What a run of kind ``name`` pushes; for CURATOR, a Builder's or an evolve run's."""
     if name == CURATOR:
         return push_rules.CURATOR
     found = KINDS.get(name)
@@ -152,8 +139,6 @@ def push_rule(name: str) -> PushRule:
 
 
 def kind_refusal(run_id: int, kind: str, kinds: tuple[str, ...], command: str) -> str:
-    """Why `evo-agents worker COMMAND`, which only the agent of a run of ``kinds`` uses, refuses run ``run_id`` of
-    ``kind``."""
     if kinds in (("review",), ("author",)):
         return (
             f"run {run_id} is {_article(kind)} {kind} run: only the agent of {_article(kinds[0])} {kinds[0]} run uses "
