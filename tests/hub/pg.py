@@ -1,8 +1,10 @@
 """Postgres for the hub tests."""
 
 import functools
+import hashlib
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -173,6 +175,13 @@ AWAY = "_away"
 END_EVERY = 0.05
 TEMPLATE_EVERY = 10
 WHOLE_CHAIN_KEY = 0x65766F2D63686E
+OWNER_PREFIX = "evo_hub_test_"
+OWNER_NAME = re.compile(
+    rf"^{OWNER_PREFIX}(?:(?P<at>[0-9a-f]{{8}})_(?P<host>[0-9a-f]{{6}})_(?P<pid>[0-9a-f]+)_)?[0-9a-f]{{12}}$"
+)
+HOST = hashlib.sha256(socket.gethostname().encode()).hexdigest()[:6]
+STALE_AFTER_SECONDS = 6 * 60 * 60
+PID_PROBE_SENDS_CTRL_C = os.name == "nt"
 
 
 @dataclass(frozen=True)
@@ -225,10 +234,16 @@ def wait_ready(timeout: float = READY_TIMEOUT) -> None:
             time.sleep(0.5)
 
 
-def _new_owner(conn) -> tuple[str, str]:
+def owner_name(at: float | None = None, pid: int | None = None, host: str = HOST) -> str:
+    at = time.time() if at is None else at
+    pid = os.getpid() if pid is None else pid
+    return f"{OWNER_PREFIX}{int(at):08x}_{host}_{pid:x}_{secrets.token_hex(6)}"
+
+
+def _new_owner(conn, name: str | None = None) -> tuple[str, str]:
     from psycopg import sql
 
-    name = f"evo_hub_test_{secrets.token_hex(6)}"
+    name = name or owner_name()
     password = f"Pw{secrets.token_hex(16)}"
     conn.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(sql.Identifier(name), sql.Literal(password)))
     return name, password
@@ -244,11 +259,11 @@ def _database(name: str, password: str) -> Database:
     return Database(name, password, dsn, make_conninfo(DSN, dbname=name))
 
 
-def create_database() -> Database:
+def create_database(name: str | None = None) -> Database:
     from psycopg import sql
 
     with admin() as conn:
-        name, password = _new_owner(conn)
+        name, password = _new_owner(conn, name)
         conn.execute(sql.SQL("CREATE DATABASE {} OWNER {}").format(sql.Identifier(name), sql.Identifier(name)))
     return _database(name, password)
 
@@ -406,6 +421,89 @@ def drop_database(db: Database) -> None:
         conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(db.name)))
         conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(db.name + AWAY)))
         conn.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(db.name)))
+
+
+def _alive(pid: int) -> bool:
+    if PID_PROBE_SENDS_CTRL_C:
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
+
+
+def _created(conn, oid: int) -> float | None:
+    from sqlalchemy import func, literal, select
+
+    stat = func.pg_stat_file(f"base/{oid}/PG_VERSION", literal(True)).table_valued("modification")
+    modified = conn.execute(select(stat.c.modification)).scalar_one_or_none()
+    return modified.timestamp() if modified else None
+
+
+def _stale(conn, name: str, oid: int | None, now: float) -> bool:
+    match = OWNER_NAME.match(name)
+    if match is None:
+        return False
+    if match["at"] is None:
+        created = _created(conn, oid) if oid is not None else None
+        return created is not None and now - created > STALE_AFTER_SECONDS
+    if now - int(match["at"], 16) > STALE_AFTER_SECONDS:
+        return True
+    return match["host"] == HOST and not _alive(int(match["pid"], 16))
+
+
+def sweep_stale(now: float | None = None, only: frozenset[str] | None = None) -> list[str]:
+    from psycopg import errors, sql
+    from sqlalchemy import Text, column, select, table
+    from sqlalchemy.exc import OperationalError
+
+    now = time.time() if now is None else now
+    databases = table("pg_database", column("oid"), column("datname", Text))
+    roles = table("pg_roles", column("rolname", Text))
+    activity = _activity()
+    try:
+        with admin_engine().connect() as conn:
+            oids = dict(
+                conn.execute(
+                    select(databases.c.datname, databases.c.oid).where(
+                        databases.c.datname.startswith(OWNER_PREFIX, autoescape=True)
+                    )
+                ).all()
+            )
+            owners = set(
+                conn.execute(
+                    select(roles.c.rolname).where(roles.c.rolname.startswith(OWNER_PREFIX, autoescape=True))
+                ).scalars()
+            )
+            busy = set(
+                conn.execute(
+                    select(activity.c.datname).where(activity.c.datname.startswith(OWNER_PREFIX, autoescape=True))
+                ).scalars()
+            )
+            names = owners | {name.removesuffix(AWAY) for name in oids}
+            if only is not None:
+                names &= only
+            stale = [
+                name
+                for name in sorted(names)
+                if not busy & {name, name + AWAY} and _stale(conn, name, oids.get(name, oids.get(name + AWAY)), now)
+            ]
+    except OperationalError:
+        return []
+    dropped = []
+    with admin() as conn:
+        for name in stale:
+            try:
+                for database in (name, name + AWAY):
+                    conn.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(database)))
+                conn.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(name)))
+            except (errors.ObjectInUse, errors.DependentObjectsStillExist):
+                continue
+            dropped.append(name)
+    return dropped
 
 
 def backends(name: str) -> int:

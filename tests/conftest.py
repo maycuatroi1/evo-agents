@@ -101,6 +101,15 @@ def _shard():
     return index, total
 
 
+def pytest_sessionstart(session):
+    if hasattr(session.config, "workerinput") or not os.environ.get("EVO_HUB_TEST_DSN", "").strip():
+        return
+    if all(importlib.util.find_spec(name) for name in ("psycopg", "sqlalchemy")):
+        from tests.hub import pg
+
+        pg.sweep_stale()
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config, items):
     shard = _shard()
