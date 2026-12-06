@@ -34,7 +34,6 @@ NO_ROUTE = {errno.EHOSTUNREACH, errno.ENETUNREACH, getattr(errno, "EHOSTDOWN", e
 
 
 def split_target(target: str) -> tuple[str, int]:
-    """(host, port) of ``host:port``, ``[::1]:22`` for an address of IPv6; ValueError when it is not one."""
     host, sep, port = target.rpartition(":")
     if not sep or not host or not port.isdigit() or not 0 < int(port) < 65536:
         raise ValueError(f"not host:port: {target}")
@@ -42,7 +41,6 @@ def split_target(target: str) -> tuple[str, int]:
 
 
 def error_of(exc: BaseException) -> str:
-    """Why a connection was not made, as the hub names it: dns, timeout, refused, no_route, or the errno's name."""
     if isinstance(exc, socket.gaierror):
         return "dns"
     if isinstance(exc, TimeoutError):
@@ -60,8 +58,6 @@ def error_of(exc: BaseException) -> str:
 
 
 async def connect(target: str, timeout: float = CONNECT_TIMEOUT) -> str | None:
-    """None when a TCP connection to ``target`` was made within ``timeout``, else why not (``error_of``). Nothing is
-    sent: the connection is closed as soon as the handshake ends."""
     try:
         host, port = split_target(target)
     except ValueError:
@@ -80,7 +76,6 @@ async def connect(target: str, timeout: float = CONNECT_TIMEOUT) -> str | None:
 
 
 def asked(value) -> list[dict]:
-    """The networks of the answer's ``networks``, {project, name, targets}; anything else is left out."""
     found = []
     for item in value[:MAX_NETWORKS] if isinstance(value, list) else ():
         if not isinstance(item, dict):
@@ -95,7 +90,6 @@ def asked(value) -> list[dict]:
 
 
 async def probe(networks: list[dict], timeout: float = CONNECT_TIMEOUT) -> list[dict]:
-    """The heartbeat's report of ``networks`` (``asked``): each target connected to once, ``AT_ONCE`` at a time."""
     gate = asyncio.Semaphore(AT_ONCE)
     targets = sorted({t for network in networks for t in network["targets"]})
 
@@ -126,9 +120,6 @@ async def probe(networks: list[dict], timeout: float = CONNECT_TIMEOUT) -> list[
 
 
 class NetworkProbes:
-    """The network probes of ``daemon``: the networks of the last answer (``take``), probed in the background at most
-    every ``PROBE_EVERY``, and the latest probe of each in every heartbeat (``report``)."""
-
     def __init__(self, daemon: Daemon | None = None, every: float = PROBE_EVERY, timeout: float = CONNECT_TIMEOUT):
         self.daemon = daemon
         self.every = every
@@ -139,8 +130,6 @@ class NetworkProbes:
         self.probed_at: float | None = None
 
     def take(self, value) -> None:
-        """The networks of the answer's ``networks``; a probe starts when none runs and the networks changed or the
-        last one is ``every`` old. An answer without any (a hub before them, or no network) stops the probes."""
         networks = asked(value)
         changed = networks != self.networks
         self.networks = networks
@@ -162,6 +151,5 @@ class NetworkProbes:
             log.info("networks unreachable", extra={"networks": red})
 
     def report(self) -> list[dict]:
-        """The latest probe of each network the last answer named; each heartbeat sends it again until the next."""
         held = {(n["project"], n["name"]) for n in self.networks}
         return [report for key, report in self.latest.items() if key in held]

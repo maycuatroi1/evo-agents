@@ -38,7 +38,6 @@ TASK = Kind("task", "task/pulls", "as a draft pull request", "let the plugin han
 
 
 def _named_branches(repos, branch: str) -> dict[str, str]:
-    """The repos of the run whose entry names a branch other than the run's ``branch``: the branch its task names."""
     named = {}
     for entry in repos or []:
         if isinstance(entry, dict) and isinstance(entry.get("repo"), str) and isinstance(entry.get("branch"), str):
@@ -48,7 +47,6 @@ def _named_branches(repos, branch: str) -> dict[str, str]:
 
 
 def _bases(repos) -> dict[str, str]:
-    """The repos of the run whose entry names a base: the branch of origin its worktree starts from."""
     found = {}
     for entry in repos or []:
         if isinstance(entry, dict) and isinstance(entry.get("repo"), str) and isinstance(entry.get("base"), str):
@@ -58,10 +56,6 @@ def _bases(repos) -> dict[str, str]:
 
 
 class TaskRun(RunKind):
-    """A task run: a writable worktree of each repo of its project this worker has a checkout of, on the run's branch,
-    the agent's turn on the task, and the next turns while a decision it asked waits for its answer, and the branch of
-    each repo it changed pushed at its end, with the hub told so for the draft pull request."""
-
     traits = run_kinds.KINDS["task"]
     chat = False
     leaves_branch = False  # its worktrees stay on the run's branch until the cleanup of old runs: the next attempt
@@ -134,13 +128,9 @@ class TaskRun(RunKind):
         )
 
     async def after_turn(self) -> list[dict]:
-        """After each turn: while a decision the agent asked is open, the run waits for its answer, which starts the
-        next turn (``Conversation.wait_for_owner``; Parked once the hub parks it); none open ends the turns."""
         return await self.conversation.wait_for_owner(self.conversation.open_asked())
 
     def prompt(self) -> str:
-        """The run's prompt, with where each repo's worktree is when a folder is not named as its repo, and the repos
-        this worker has no checkout of."""
         prompt = self.run.spec.get("prompt") or ""
         extra = self.work.where()
         return runs.clip(prompt + "\n".join(extra) + ("\n" if extra else ""), runs.MAX_PROMPT_BYTES)

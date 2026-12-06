@@ -26,8 +26,6 @@ if TYPE_CHECKING:
 
 
 class Watchdog:
-    """What a run spent against its budget, and why the watchdog stopped it (``reason``)."""
-
     def __init__(self, run: Run, budget: dict):
         self.run = run
         self.budget = budget
@@ -37,7 +35,6 @@ class Watchdog:
         self.spent_before = budget.get("spent_seconds") or 0.0  # agent time a parked run this one resumes used
 
     def saw(self, kind: str, body: dict) -> None:
-        """An event of the run: a usage update carries the session's running cost."""
         if kind != "usage_update":
             return
         cost = body.get("cost") if isinstance(body.get("cost"), dict) else {}
@@ -46,9 +43,6 @@ class Watchdog:
             self.cost_seen = max(self.cost_seen, float(amount))
 
     async def watch(self, watched: Iterable[tuple[str, Path, str]]) -> str | None:
-        """For a run of the Curator, after a heartbeat: compare each of the ``watched`` worktrees (repo, worktree, the
-        commit it started at) with the charter's protected paths, and the agent time and cost with the run's caps;
-        stop the run when one is passed (``reason`` says why). Why it stopped the run, or None."""
         run = self.run
         if run.curator is None or run.ended or run.stop_reason is not None:
             return None

@@ -25,8 +25,6 @@ class ToolError(Exception):
 
 
 class SessionView:
-    """The state of a session and its checks of what it may read; the tools are ``evo_agents.kg.serve.core.Session``."""
-
     def __init__(self, project: Project | None, sink: str, *, error: str | None = None):
         self.project = project
         self.sink = sink
@@ -66,11 +64,8 @@ class SessionView:
                 except KeyError as exc:
                     self.error = str(exc.args[0])
 
-    # -- the reader ------------------------------------------------------------------------------
-
     @property
     def clearance(self) -> tuple[int, int] | None:
-        """The (level, location) the session's sink may read; None for a session with an error."""
         return self.visibility.clearance
 
     @clearance.setter
@@ -79,7 +74,6 @@ class SessionView:
 
     @property
     def audience(self) -> frozenset[str]:
-        """The principals the reader is (``evo_agents.schema.policy``)."""
         return self.visibility.audience
 
     @audience.setter
@@ -87,8 +81,6 @@ class SessionView:
         self.visibility = replace(self.visibility, audience=audience)
 
     def named_scope(self, graph) -> GraphScope | None:
-        """The scope of the named graph a call passes as ``graph``: None for none or ``default`` (every source).
-        Raises ToolError for a name the session does not know."""
         if graph is None or (isinstance(graph, str) and graph.strip() in ("", DEFAULT_GRAPH)):
             return None
         name = graph.strip() if isinstance(graph, str) else graph
@@ -97,7 +89,6 @@ class SessionView:
         raise ToolError(self.unknown_graph(str(graph)))
 
     def unknown_graph(self, name: str) -> str:
-        """The error of a call naming a graph the session does not know."""
         return (
             f"no knowledge graph named {name!r} here: named graphs are kept on the hub (`evo-agents hub kg graph "
             f"list`); {DEFAULT_GRAPH!r} reads every source"
@@ -112,26 +103,20 @@ class SessionView:
         return f"{lvl}{'' if loc == 'any' else '/' + loc},{integrity}{audience}"
 
     def saw(self, label: tuple) -> None:
-        """Join ``label`` to what the current call reveals (``read``)."""
         assert self.project is not None, ANSWERS_NOTHING
         seen = Label.of(label, frozenset({self.project.name}))
         self.read = seen if self.read is None else self.read.join(seen)
 
     def store(self) -> SnapshotView:
-        """The graph this call reads, as the session's reader reads it (``Visibility.reading``): when the highest
-        label of its build is within the clearance and its audiences within the session's, every element is visible,
-        and ``visibility`` answers so without comparing labels."""
         store = self._graph()
         assert self.clearance is not None, ANSWERS_NOTHING
         self.visibility = self.visibility.reading(store)
         return store
 
     def _graph(self) -> SnapshotView:
-        """The graph this call reads, of a ready build: the subclass's. This machine holds none."""
         raise self.no_graph()
 
     def no_graph(self) -> ToolError:
-        """What a call answers when this machine holds no graph of the project."""
         assert self.project is not None, ANSWERS_NOTHING
         return ToolError(
             f"project {self.project.name!r} has no graph on this machine: graphs are built on the hub,"
@@ -139,8 +124,6 @@ class SessionView:
         )
 
     def lookup(self, store: SnapshotView, node_id: str) -> dict | None:
-        """A visible node by its stored id, its readable id (``refs.stored``) or an alias; None alike for a missing
-        node and a hidden one."""
         if not isinstance(node_id, str) or not node_id:
             return None
         n = None
@@ -154,11 +137,6 @@ class SessionView:
         return n if n is not None and self.visibility.shows(n) else None
 
     def locked(self, store: SnapshotView, node_id: str) -> dict | None:
-        """The node ``node_id`` names when it is above the clearance and asks to show as locked (``props.locked``, as
-        the docs plugin's typed nodes do): of the reader's audience and the named graph the call reads, but of a level
-        or location the clearance does not reach. None for any other, a missing node among them. Only its id, kind
-        and label may be answered of it: the audience of the reader leaves out the nodes of a space they are not in
-        before this is asked (``SnapshotView.node``)."""
         if not isinstance(node_id, str) or not node_id:
             return None
         n = next((x for x in (store.node(c) for c in stored(node_id)) if x is not None), None)

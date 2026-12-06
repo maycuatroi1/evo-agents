@@ -57,8 +57,6 @@ CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 @dataclass(frozen=True)
 class Limits:
-    """What one upload may hold (see the module)."""
-
     max_total: int = MAX_TOTAL
     max_entries: int = MAX_ENTRIES
     max_ratio: float = MAX_RATIO
@@ -67,8 +65,6 @@ class Limits:
 
 @dataclass
 class _Walk:
-    """What the walk of one upload has taken so far, across its nested archives."""
-
     limits: Limits
     skipped: Counter
     spool: Path
@@ -85,9 +81,6 @@ class _Walk:
 
 @dataclass(frozen=True)
 class Entry:
-    """A regular file of an archive: its path, size and modification time (UTC, ISO), and its bytes through
-    ``open``. A tar is one stream: read an entry before taking the next."""
-
     path: str
     size: int
     mtime: str
@@ -97,7 +90,6 @@ class Entry:
         return self._opener()
 
     def read(self, limit: int) -> bytes | None:
-        """The entry's bytes, None when it holds more than ``limit``."""
         if self.size > limit:
             return None
         with self.open() as handle:
@@ -106,14 +98,11 @@ class Entry:
 
 
 def archive_kind(name: str) -> str | None:
-    """The suffix of the archive format ``name`` has (one of ARCHIVE_SUFFIXES), None for another file."""
     lower = name.lower()
     return next((suffix for suffix in ARCHIVE_SUFFIXES if lower.endswith(suffix)), None)
 
 
 def safe_path(name: str) -> str | None:
-    """``name`` as a relative POSIX path inside the archive, in NFC; None when it is absolute, has a drive letter, a
-    ``..`` part or a control character. ``.`` parts, empty parts and a trailing slash go."""
     name = unicodedata.normalize("NFC", name.replace("\\", "/"))
     if name.startswith("/") or DRIVE.match(name) or CONTROL.search(name):
         return None
@@ -124,8 +113,6 @@ def safe_path(name: str) -> str | None:
 
 
 def zip_name(info: zipfile.ZipInfo) -> str:
-    """The name of a zip entry: zipfile reads one without the UTF-8 flag as cp437; when those bytes are UTF-8, they
-    were meant as UTF-8."""
     if info.flag_bits & UTF8_FLAG:
         return info.filename
     try:
@@ -142,7 +129,6 @@ def _zip_time(info: zipfile.ZipInfo) -> str:
 
 
 def _take(walk: _Walk, path: str, size: int) -> bool:
-    """Whether the walk takes a file of ``path`` and ``size``; counts the reason when not."""
     if path in walk.seen:
         walk.skip("duplicate", path)
         return False
@@ -184,7 +170,6 @@ def _tar_problem(member: tarfile.TarInfo) -> str | None:
 
 
 def _nested(walk: _Walk, entry: Entry, depth: int) -> Iterator[Entry]:
-    """The entries of the archive ``entry`` is, spooled to a temporary file; ``depth``: its own depth."""
     if depth > walk.limits.max_depth:
         walk.skip("depth", entry.path)
         return
@@ -257,10 +242,6 @@ def walk(
     spool: Path | None = None,
     noted: list | None = None,
 ) -> Iterator[Entry]:
-    """Each regular file of the archive at ``path``, in the order the archive holds them, nested archives opened in
-    place (see the module); ``skipped`` counts what was not taken, by reason, and ``noted``, when given, gets the
-    first MAX_NOTED of them as ``{"path", "reason"}``. ``spool``: where a nested archive is spooled, the system's
-    temporary directory by default."""
     state = _Walk(limits or Limits(), skipped, Path(spool or tempfile.gettempdir()), noted)
     yield from _archive(state, path, "", 0)
 

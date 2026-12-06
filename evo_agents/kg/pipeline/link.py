@@ -90,13 +90,11 @@ FIXTURE_DIRS = frozenset({"fixtures", "evals", "mocks"})  # test data and eval s
 
 
 def _segments(path: str) -> set[str]:
-    """The directory names of a path and its file's stem: what a document named ``srs-plugin.md`` may be about."""
     *dirs, name = path.lower().split("/")
     return {*dirs, posixpath.splitext(name)[0]}
 
 
 def _shared(a: list[str], b: list[str]) -> int:
-    """How many leading segments two paths share."""
     n = 0
     for x, y in zip(a, b, strict=False):
         if x != y:
@@ -106,13 +104,10 @@ def _shared(a: list[str], b: list[str]) -> int:
 
 
 class Claims:
-    """The spans of one text that a mention took: a later form overlapping one of them is not read again."""
-
     def __init__(self):
         self.taken: list[tuple[int, int]] = []
 
     def __call__(self, m) -> bool:
-        """Take the span of a match (or a ``(start, end)`` pair) unless it overlaps one taken: whether it did."""
         a, b = m if isinstance(m, tuple) else m.span()
         if self.overlaps(a, b):
             return False
@@ -123,7 +118,6 @@ class Claims:
         return any(a < y and x < b for x, y in self.taken)
 
     def add(self, span: tuple[int, int]) -> None:
-        """Take a span whether or not it overlaps one taken."""
         self.taken.append(span)
 
 
@@ -160,8 +154,6 @@ class Linker(RefResolver):
         self.url_prefixes = index["url_prefix"]
         self.patterns = [(i["kind"], re.compile(i["pattern"]), i.get("aliases") or {}) for i in index["identifiers"]]
 
-    # -- recording ------------------------------------------------------------------------------
-
     def _link(
         self, src: str, target: str, unit: str, start: int, status: str, form: str, field: str, rel: str = "mentions"
     ) -> None:
@@ -192,14 +184,9 @@ class Linker(RefResolver):
             self.samples[outcome].append(text[:120])
 
     def _missed(self, status: str, text: str) -> None:
-        """Count a mention that found no target: ambiguous when it found two, else dangling."""
         self._count(status if status in ("ambiguous", "dangling") else "dangling", text)
 
-    # -- scanning -------------------------------------------------------------------------------
-
     def _commits(self, src: str, unit: str, text: str, field: str, claim, repo: str | None) -> None:
-        """``repo@sha``, and a bare SHA in evidence: the commit read when one has it, else a Commit node of the
-        mention's own."""
         for m in REPO_SHA.finditer(text):
             if not claim(m):
                 continue
@@ -233,10 +220,6 @@ class Linker(RefResolver):
             self._link(src, commit, unit, m.start(), "parsed", "commit", field)
 
     def nearest(self, candidates: list[dict]) -> str | None:
-        """The one symbol of several with the name a mention gives: those of this item's repo first, then those a
-        commit changed, then those sharing the most leading directories with this item (the same package), then those
-        under a directory or in a file the item's own name names (``docs/srs-plugin.md``: ``srs``). None when that
-        still leaves two."""
         nodes = {e["node"]: e for e in candidates}
         if len(nodes) > 1 and self.repo:
             nodes = {n: e for n, e in nodes.items() if e.get("repo") == self.repo} or nodes
@@ -254,8 +237,6 @@ class Linker(RefResolver):
         return next(iter(nodes)) if len(nodes) == 1 else None
 
     def _pulls(self, src: str, unit: str, text: str, field: str, claim, repo: str | None) -> None:
-        """A pull request a source read: ``owner/repo#57`` and ``repo#57`` (parsed), "PR #57" in the text of a step
-        of that repo (resolved)."""
         for pattern, status in ((GITHUB_PULL, "parsed"), (PLAN_STEP, "parsed"), (PULL_WORD, "resolved")):
             for m in pattern.finditer(text):
                 if pattern is PULL_WORD:
@@ -270,8 +251,6 @@ class Linker(RefResolver):
     def scan(
         self, src: str, unit: str, text: str, field: str = "text", heading: str | None = None, repo: str | None = None
     ) -> None:
-        """Link the mentions of ``text``, each form in turn; a span one form took is not read by a later one.
-        ``repo`` is the repo of the plan step the text is of."""
         step_repo = repo
         claim = Claims()
         for m in DOI.finditer(text):
@@ -293,7 +272,6 @@ class Linker(RefResolver):
         self._names(src, unit, text, field, claim)
 
     def _md_links(self, src: str, unit: str, text: str, field: str, claim: Claims, step_repo: str | None) -> None:
-        """The target of a Markdown link: a path as written, else written short, else what ``unseen`` makes of it."""
         for m in MD_LINK.finditer(text):
             target_text = unquote(m.group(1)).split("#", 1)[0]
             if not target_text or "://" in target_text or target_text.startswith("mailto:"):
@@ -315,7 +293,6 @@ class Linker(RefResolver):
                 self._missed(status, target_text)
 
     def _urls(self, src: str, unit: str, text: str, field: str, claim: Claims) -> None:
-        """A URL of an item; one in a collection an item's URL is in that matches none is dangling."""
         for m in URL.finditer(text):
             url = normalize_url(m.group(0))
             if not claim(m):
@@ -330,8 +307,6 @@ class Linker(RefResolver):
     def _qualified_symbols(
         self, src: str, unit: str, text: str, field: str, claim: Claims, step_repo: str | None
     ) -> str | None:
-        """``repo:path::Symbol`` and ``path::Symbol``, the path also written short. Returns the repo of the last one
-        taken (None for one without a repo), or ``step_repo`` when none is."""
         last = step_repo
         for m in QUALIFIED_SYMBOL.finditer(text):
             if not claim(m):
@@ -368,14 +343,12 @@ class Linker(RefResolver):
                 self._link(src, target, unit, m.start(), "parsed", "step", field)
 
     def _spaced_target(self, path: str, repo: str | None) -> tuple[str | None, str]:
-        """A path whose names hold spaces: a file of ``repo`` as written, else of any repo."""
         target, status = self.path_target(path, repo) if repo else (None, "dangling")
         if target is None:
             target, status = self.path_target(path, None)
         return target, status
 
     def _spaced_paths(self, src: str, unit: str, text: str, field: str, claim: Claims, repo: str | None) -> None:
-        """A path whose file name holds spaces, linked only when it is a file of the project."""
         for m in SPACED_PATH.finditer(text):
             if " " not in m.group(1):
                 continue
@@ -385,7 +358,6 @@ class Linker(RefResolver):
                 self._link(src, target, unit, m.start(), status, "path", field)
 
     def _spaced_dir_paths(self, src: str, unit: str, text: str, field: str, claim: Claims, repo: str | None) -> None:
-        """A path whose directories hold spaces: the longest tail of it that is a file of the project."""
         for m in SPACED_DIR_PATH.finditer(text):
             whole = m.group(1)
             for start in SPACED_START.finditer(whole):
@@ -400,7 +372,6 @@ class Linker(RefResolver):
                     break
 
     def _repo_paths(self, src: str, unit: str, text: str, field: str, claim: Claims) -> None:
-        """``repo:path`` of a repo of harness.yaml; one of a repo no source reads is outside and not counted."""
         for m in REPO_PATH.finditer(text):
             repo, path = m.group(1), m.group(2)
             if repo not in self.index["repo"] or not claim(m):
@@ -415,8 +386,6 @@ class Linker(RefResolver):
                 self._missed(status, m.group(0))
 
     def _paths(self, src: str, unit: str, text: str, field: str, claim: Claims, step_repo: str | None) -> None:
-        """A path, under a repo when its first segment names one, else written short; else what ``unseen`` makes of
-        it."""
         for m in PATH.finditer(text):
             path = m.group(1)
             first, _, rest = path.partition("/")
@@ -435,7 +404,6 @@ class Linker(RefResolver):
                 self._missed(status, m.group(0))
 
     def _root_docs(self, src: str, unit: str, text: str, field: str, claim: Claims, step_repo: str | None) -> None:
-        """A document at a repo's root named in capitals: of the step's repo, then of the item's; else not counted."""
         for m in ROOT_DOC.finditer(text):
             if claim.overlaps(m.start(), m.end()):
                 continue
@@ -454,8 +422,6 @@ class Linker(RefResolver):
                 self._link(src, target, unit, m.start(), "resolved", "path", field)
 
     def _symbol_names(self, src: str, unit: str, text: str, field: str, claim: Claims) -> None:
-        """A node id in backticks, else a name written as code there: the one symbol of that name ``nearest`` finds,
-        outside tests for a text that is not a test's."""
         for m in BACKTICK.finditer(text):
             inner = m.group(1).strip().rstrip("()")
             if claim.overlaps(m.start(), m.end()):
@@ -482,7 +448,6 @@ class Linker(RefResolver):
             # a name only constants of several modules hold (`CACHE`, `LOOP`) names none of them: not counted
 
     def _names(self, src: str, unit: str, text: str, field: str, claim: Claims) -> None:
-        """A registered repo, seam or plan name, four characters or more."""
         for m in TOKEN.finditer(text):
             name = m.group(1)
             if len(name) < 4 or claim.overlaps(m.start(), m.end()):
@@ -496,9 +461,6 @@ class Linker(RefResolver):
                     break
 
     def scan_codes(self, src: str, unit: str, text: str, field: str, heading: str | None = None, claim=None) -> None:
-        """The codes of the identifiers in ``text``: a node for each, and an edge from ``src``, ``defines`` when the
-        heading names it, else ``mentions``. A code that is an alias of another (a use case's old number) is the node of
-        the code it stands for, so a mention of either reaches the one node."""
         for kind, pattern, aliases in self.patterns:
             for m in pattern.finditer(text):
                 if claim is not None and not claim(m):
@@ -519,7 +481,6 @@ class Linker(RefResolver):
 
 
 def link_item(record: dict, fragments: list[dict], body: str | None, structure: list[dict], index: dict) -> list[dict]:
-    """Mentions in one item's text, plus resolution of the references its structure stage left open."""
     item_id = record["id"]
     props = record.get("props") or {}
     defined = frozenset((f["src"], f["dst"]) for f in structure if f["t"] == "edge" and f["rel"] == "defines")
@@ -562,6 +523,5 @@ def link_item(record: dict, fragments: list[dict], body: str | None, structure: 
 def link_traced(
     record: dict, fragments: list[dict], body: str | None, structure: list[dict], index: dict
 ) -> tuple[list[dict], list[list]]:
-    """``link_item`` and the entries of the index it read, for ``Memo.run_traced``."""
     reads = Reads(index)
     return link_item(record, fragments, body, structure, reads), reads.keys()

@@ -16,7 +16,6 @@ from evo_agents.worker.runner.decisions import noted_decision
 
 
 def wait_body(args) -> dict:
-    """The wait ``worker wait`` opens, once its options agree."""
     network = args.network
     if args.until is None and args.on is None and network is None:
         raise WorkerStateError(

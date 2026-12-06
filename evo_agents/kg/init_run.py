@@ -46,12 +46,7 @@ class DecisionError(ValueError):
     pass
 
 
-# -- when to ask again --------------------------------------------------------------------------------------------
-
-
 def major(profile: Mapping) -> set[str]:
-    """What a profile says the project is made of at SHARE of its content lines: ``language:python``,
-    ``text:vi`` (natural language, by characters: its lines are not counted) and ``class:prose``."""
     lines = int(profile.get("lines") or 0)
     found: set[str] = set()
     if lines:
@@ -68,16 +63,12 @@ def major(profile: Mapping) -> set[str]:
 
 
 def mostly_prose(profile: Mapping | None) -> bool:
-    """Whether prose holds PROSE_SHARE or more of the profile's content lines."""
     lines = int((profile or {}).get("lines") or 0)
     prose = (((profile or {}).get("classes") or {}).get("prose") or {}).get("lines") or 0
     return bool(lines) and int(prose) / lines >= PROSE_SHARE
 
 
 def changed(before: Mapping | None, after: Mapping | None) -> list[str]:
-    """Why the profile ``after`` moved far enough from ``before``, the profile of the last run, to ask the Curator
-    again: a source was added, something reached SHARE that had not, or the content lines changed by HALF or more. []
-    when it did not, and when there is no ``after``; the whole profile counts as new without a ``before``."""
     if not after:
         return []
     if not before:
@@ -99,8 +90,6 @@ def changed(before: Mapping | None, after: Mapping | None) -> list[str]:
 
 
 def suits(profile: Mapping, strategies: Mapping[str, object]) -> list[str]:
-    """The names of the strategies whose ``suits`` classes are a major part of the profile, in the order given; every
-    strategy that suits nothing in particular (empty ``suits``) is a candidate too."""
     classes = {k.split(":", 1)[1] for k in major(profile) if k.startswith("class:")}
     out = []
     for name, s in strategies.items():
@@ -110,12 +99,7 @@ def suits(profile: Mapping, strategies: Mapping[str, object]) -> list[str]:
     return out
 
 
-# -- the prompt ---------------------------------------------------------------------------------------------------
-
-
 def cleared(samples: Iterable[tuple[str, object]], allows) -> list[str]:
-    """The names of ``samples`` ((name, label) pairs) that ``allows(label)`` lets the run's sink see, at most
-    MAX_SAMPLES: a name above the sink's clearance never reaches a prompt."""
     return [name for name, label in samples if allows(label)][:MAX_SAMPLES]
 
 
@@ -141,10 +125,6 @@ def prompt_lines(
     tools: str = "",
     prose: bool = False,
 ) -> list[str]:
-    """What the Curator reads of project ``project``. ``strategies`` are ``Strategy.to_json`` of the candidates;
-    ``measures`` the figures {"current": {"words", "meaning", "candidates": {name: figures}}}; ``samples`` names of
-    nodes the run's sink may see (the caller filtered them by label): nothing else of any item's text is here.
-    ``prose``: the project is mostly prose (``mostly_prose``), so the entities step starts on."""
     lines = [
         f"# KG init of project {project}",
         "You are the Curator. Decide, for this project's knowledge graph, which strategy and settings fit the data, "
@@ -215,11 +195,7 @@ DECISION_HELP = (
 )
 
 
-# -- the decision -------------------------------------------------------------------------------------------------
-
-
 def extract_json(text: str) -> dict:
-    """The JSON object in an agent's final message: the last fenced block, else the outermost braces."""
     marker = "```json"
     if marker in text:
         body = text.rsplit(marker, 1)[1].split("```", 1)[0]
@@ -292,7 +268,6 @@ def _changes_ok(changes) -> bool:
 
 
 def _reason_problems(out: dict) -> list[str]:
-    """That each part given has a reason citing figures, and that every reason is well formed."""
     problems = []
     reasons = out.get("reasons")
     if reasons is not None and not isinstance(reasons, list):
@@ -313,10 +288,6 @@ def _reason_problems(out: dict) -> list[str]:
 
 
 def parse_decision(data, *, prose: bool = False, entities_now: bool = False, harness_root: Path | None = None) -> dict:
-    """``data`` as a validated decision, or DecisionError naming every problem. Settings and strategies are checked by
-    their own modules; here the shape, the sources and that each part has a reason with numbers. For a project that is
-    mostly prose (``prose``), whose settings run the entities step or not (``entities_now``), a decision that leaves
-    the step off needs the figures ENTITY_FIGURES (``entities_kept``); ``harness_root`` finds a custom strategy."""
     if isinstance(data, str):
         data = extract_json(data)
     if not isinstance(data, dict):
@@ -341,7 +312,6 @@ def parse_decision(data, *, prose: bool = False, entities_now: bool = False, har
 
 
 def entities_after(decision: Mapping, entities_now: bool, harness_root: Path | None = None) -> bool:
-    """Whether the entities step runs once ``decision`` is applied to settings that run it or not (``entities_now``)."""
     from evo_agents.kg import strategy as kg_strategy
 
     on = entities_now
@@ -357,8 +327,6 @@ def entities_after(decision: Mapping, entities_now: bool, harness_root: Path | N
 
 
 def entities_kept(decision: Mapping, entities_now: bool, harness_root: Path | None = None) -> list[str]:
-    """The problem of a decision for prose that leaves the entities step off without tune figures that show it worse
-    (ENTITY_FIGURES, the one without the step the higher); none when the step stays on or the figures say so."""
     if entities_after(decision, entities_now, harness_root):
         return []
     on, off = ENTITY_FIGURES
@@ -379,8 +347,6 @@ def _number(value) -> bool:
 
 
 def figures(row: Mapping | None) -> dict | None:
-    """The figures of the ``kg_search`` row of an evaluation (n, hit@5 in percent, tokens per hit, p95 in ms); None
-    without a row that asked anything."""
     if not isinstance(row, Mapping) or not isinstance(row.get("n"), int) or row["n"] <= 0:
         return None
 
@@ -403,5 +369,4 @@ def digest(path: Path) -> str:
 
 
 def manifest(files: Mapping[str, Path]) -> list[dict]:
-    """The input files of a run, each with its SHA-256: {"name", "path", "sha256"}."""
     return [{"name": name, "path": str(p), "sha256": digest(p)} for name, p in sorted(files.items())]

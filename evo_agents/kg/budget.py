@@ -19,8 +19,6 @@ CONTEXT_MIN_LINE = 40  # below this much room no edge line fits: kg_context stop
 
 @dataclass(frozen=True)
 class Budget:
-    """A budget of ``tokens`` and the UTF-8 bytes it holds, BYTES_PER_TOKEN to a token."""
-
     tokens: int
 
     @property
@@ -29,25 +27,19 @@ class Budget:
 
     @staticmethod
     def tokens_in(size: int) -> int:
-        """The tokens ``size`` UTF-8 bytes take, rounded up."""
         return math.ceil(size / BYTES_PER_TOKEN)
 
     @classmethod
     def tokens_of(cls, text: str) -> int:
-        """The tokens ``text`` takes: its UTF-8 bytes over BYTES_PER_TOKEN, rounded up."""
         return cls.tokens_in(len(text.encode()))
 
 
 def line_size(line: str) -> int:
-    """What a line of text costs in a budget: its UTF-8 bytes and the newline after it."""
     return len(line.encode("utf-8")) + 1
 
 
 @dataclass
 class Room:
-    """The bytes kg_context's node and edge lines may take, the nodes and edges it put in them, and those it reached
-    that did not fit. ``beyond`` is true when it stopped with nodes still to expand."""
-
     size: int
     used: int = 0
     nodes: dict[str, dict] = field(default_factory=dict)

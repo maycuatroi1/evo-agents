@@ -79,9 +79,6 @@ SUMMARY_IN_ERROR = 1000  # characters of the agent's summary the error of a run 
 
 
 class PlanRun(RunKind):
-    """A plan run: a worktree of each of its repos in one directory, the agent in that directory doing every step not
-    done yet, waiting for its owner's answers between its turns, and the repos pushed at its end."""
-
     traits = run_kinds.KINDS["plan"]
     chat = False
 
@@ -99,7 +96,6 @@ class PlanRun(RunKind):
 
     @property
     def builder(self) -> bool:
-        """Whether this plan run is a Builder of the Curator, which pushes its branch curator/... alone."""
         return self.run.curator is not None and self.run.curator.get("role") == "builder"
 
     async def steps(self) -> None:
@@ -163,8 +159,6 @@ class PlanRun(RunKind):
         await run.reports.end("done", diffstat=diffstat, summary=run.summary, usage=usage)
 
     async def ended_by_owner(self) -> None:
-        """The owner answered a decision of the run with an option that ends it (``Run.request_finish``): the run ends
-        done whatever steps of its plan are left, its log and its summary saying which."""
         run = self.run
         left = await self.steps_to_go()
         if left:
@@ -177,8 +171,6 @@ class PlanRun(RunKind):
         run.summary = f"{kept}\n\n{said}" if kept else said
 
     async def steps_to_go(self) -> list[str] | None:
-        """The steps of the plan as the hub holds it now that the run still has to do (``runs.steps_to_go``); None
-        when the hub did not answer the plan."""
         run = self.run
         try:
             view = await run.daemon.hub.plan(run.id)
@@ -188,14 +180,7 @@ class PlanRun(RunKind):
         body = view.get("body") if isinstance(view, dict) else None
         return runs.steps_to_go(body) if isinstance(body, dict) else None
 
-    # The directory and its worktrees
-
     async def pull_repos(self, repos: list[dict]) -> list[str]:
-        """The repos whose branch the run's agent lands through a pull request it opens itself, which the preflight
-        checks it can open (``access.opens_pull``): each one whose branch in the plan is not a default branch of the
-        repo (``origin.protected_branches``: the remote's HEAD as its checkout here last saw it, the hub's
-        default_branch, main and master), since a plan that names the default branch is pushed to it and opens none.
-        None for a Builder of the Curator, whose pull requests the hub opens."""
         if self.builder:
             return []
         run = self.run
@@ -220,11 +205,6 @@ class PlanRun(RunKind):
         return body if isinstance(body, dict) else {}
 
     async def prepare(self, repos: list[dict], cls=None) -> None:
-        """The run's directory with a worktree of each repo: the parked run's when this run resumes one and they are
-        still here, the lost attempt's when this run goes on in its session (``Conversation.adopt_lost``, which asks
-        the runtime ``cls``), else new ones, made several at a time (``RunDirectory.make_each``); and the plan as
-        claimed in .evo-run/plan.yaml. A repo without a name, a branch or a checkout here fails the run before any new
-        worktree is made. Then the Python environment of each worktree whose repo asks for one (``venv``)."""
         run, directory = self.run, self.directory
         if self.conversation.resume_of is not None:
             self.conversation.adopt()
@@ -279,9 +259,6 @@ class PlanRun(RunKind):
     async def make_worktree(
         self, name: str, branch: str, plan_branch: str | None, checkout: Path, folder: str
     ) -> gitops.Workspace:
-        """A worktree of the checkout of ``name`` at ``<directory>/<folder>`` on the plan's branch for it, from
-        origin's branch when there is one (``origin``), or on evo-run/<run>/<folder> when that branch is checked out
-        elsewhere or has commits here that the start lacks."""
         run = self.run
         path = self.directory.path / folder
         async with run.daemon.repo_lock(checkout):
@@ -346,8 +323,6 @@ class PlanRun(RunKind):
         path.write_text(header + text, encoding="utf-8")
 
     def prompt(self) -> str:
-        """The run's prompt; built again here when a worktree's folder is not named as its repo. A Builder's ends with
-        the charter's protected paths (``protected_note``)."""
         folders = {name: workspace.worktree.name for name, workspace in self.directory.workspaces.items()}
         if all(name == folder for name, folder in folders.items()) and self.run.spec.get("prompt"):
             return self.run.spec["prompt"] + self.protected_note()
@@ -356,9 +331,6 @@ class PlanRun(RunKind):
         return built + self.protected_note()
 
     def protected_note(self) -> str:
-        """For a Builder of the Curator, the charter's protected globs its watchdog stops the run on, and what to do
-        instead of editing one: its agent was not told them, edited deploy/** or knowledge.yaml, and the run was stopped
-        with its work unpushed (runs #6305, #8852, #9123, #9369). Empty for any other run."""
         globs = [glob for glob in (self.run.curator or {}).get("protected_paths") or [] if isinstance(glob, str)]
         if not self.builder or not globs:
             return ""
@@ -371,11 +343,7 @@ class PlanRun(RunKind):
             "change it needs: the owner makes that change, or accepts a proposal that lists the file.\n"
         )
 
-    # The end
-
     async def named_branches(self) -> dict[str, str | None]:
-        """repo -> the branch the plan names for it as the hub holds it now, so a default branch is pushed only while
-        the plan still names it; as the plan was claimed when the hub does not say."""
         run = self.run
         try:
             view = await run.daemon.hub.plan(run.id)
@@ -388,8 +356,6 @@ class PlanRun(RunKind):
         return {name: workspace.plan_branch for name, workspace in self.directory.workspaces.items()}
 
     async def push_repos(self) -> dict:
-        """Commit what the agent left in each repo, and push each repo's branch whose origin lacks its commits; the
-        diffstat of the whole run."""
         total = {"files": 0, "insertions": 0, "deletions": 0}
         named = await self.named_branches()
         for name, workspace in self.directory.workspaces.items():
@@ -402,8 +368,6 @@ class PlanRun(RunKind):
         return total
 
     async def note_read_only(self, name: str, workspace: gitops.Workspace) -> None:
-        """Say in the run's log that the agent changed ``name``, a repo the run only reads, and that the worker
-        leaves those changes in its worktree, unpushed; nothing when it changed nothing."""
         path = workspace.worktree
         if not path.is_dir():
             return
@@ -419,7 +383,6 @@ class PlanRun(RunKind):
             )
 
     async def push_repo(self, name: str, workspace: gitops.Workspace, plan_branch: str | None) -> dict:
-        """Commit what the agent left in the worktree of ``name`` and push its branch; the repo's diffstat."""
         run = self.run
         path = workspace.worktree
         if not path.is_dir():
@@ -491,7 +454,6 @@ class PlanRun(RunKind):
         return stat
 
     async def note_push(self, name: str, workspace: gitops.Workspace, pushed: gitops.Pushed) -> None:
-        """Say in the run's log what the push of ``name`` did, and tell the owner of a push to a default branch."""
         run = self.run
         if pushed.onto is not None and pushed.head == pushed.onto and not pushed.changed:
             run.note(
@@ -531,9 +493,6 @@ class PlanRun(RunKind):
             run.note(f"{workspace.branch} of {name} on origin has {pushed.head[:12]} already: nothing to push.")
 
     def replay(self, name: str, workspace: gitops.Workspace) -> gitops.Replay:
-        """How the push at the run's end puts the commits of ``name`` on top of a default branch the remote moved on:
-        no verify runs again, since `evo-agents worker step` ran each done step's and pushed its commits, which the
-        remote's branch has, and a commit it pushed that the remote dropped is not put back."""
         run = self.run
         return gitops.Replay(
             scratch=self.directory.path / runs.RESULT_DIR / f"replay-{workspace.worktree.name}",
@@ -542,9 +501,6 @@ class PlanRun(RunKind):
         )
 
     async def push_for_agent(self, name: str, title: str | None) -> dict:
-        """Push the run's branch of repo ``name`` for the Builder's agent, which reported a step done and holds no
-        credential: what is committed in its worktree, to its branch curator/... alone, with the run's lease, and on
-        GitLab with the push options that open the merge request. The answer the agent's command prints, or why not."""
         run = self.run
         workspace = self.directory.workspaces.get(name)
         if not self.builder or workspace is None:
@@ -599,13 +555,10 @@ class PlanRun(RunKind):
         }
 
     def forge_origin(self, name: str) -> bool:
-        """Whether the origin of ``name`` is on a forge (https or SSH), which takes a credential; a path on this
-        machine takes none."""
         urls = self.run.credentials.origins.get(name) or []
         return any(normalize_origin(url).startswith("https://") for url in urls)
 
     def push_options(self, name: str) -> list[str]:
-        """The push options of a Builder's push to GitLab, which open its merge request; none otherwise."""
         if not self.builder or self.run.curator.get("forge") != "gitlab":
             return []
         return judge.gitlab_push_options(self.targets.get(name) or "main", self.run.title)

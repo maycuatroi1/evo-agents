@@ -28,7 +28,6 @@ ERROR_CHARS = 500  # the most characters of what a probe reports git said
 
 
 async def probe(origin: str, env: Mapping[str, str] | None = None) -> tuple[bool, str | None]:
-    """(whether the remote of ``origin`` answered, what git said when it did not)."""
     try:
         await gitops.RunGit(None, env).arun("ls-remote", origin, "HEAD", timeout=PROBE_TIMEOUT)
     except gitops.GitRemoteUnavailable as exc:
@@ -43,16 +42,12 @@ async def probe(origin: str, env: Mapping[str, str] | None = None) -> tuple[bool
 
 
 class RemoteProbes:
-    """The probes of ``daemon``: started from the heartbeat answer (``take``), reported once in a heartbeat
-    (``report``)."""
-
     def __init__(self, daemon: Daemon):
         self.daemon = daemon
         self.running: set[int] = set()
         self.done: dict[int, dict] = {}
 
     def take(self, value) -> None:
-        """Start the probe of each outage of the answer's ``remote_probes`` not probed now; anything else is left."""
         if not isinstance(value, list):
             return
         for item in value[:MAX_PROBES]:
@@ -73,6 +68,5 @@ class RemoteProbes:
         log.info("remote probed", extra={"outage": outage, "host": host, "reached": ok})
 
     def report(self) -> list[dict]:
-        """What the probes that ended since the last heartbeat found, taken out: each goes in one heartbeat."""
         found, self.done = list(self.done.values()), {}
         return found

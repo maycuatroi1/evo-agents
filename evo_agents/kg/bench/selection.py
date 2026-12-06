@@ -12,12 +12,10 @@ from pathlib import Path
 
 
 def names(text: str | None) -> list[str]:
-    """The names of a comma-separated list, blanks left out."""
     return [n.strip() for n in (text or "").split(",") if n.strip()]
 
 
 def benches(given: list[str] | None) -> list[str]:
-    """The sets ``given`` names (``noncode`` standing for the non-code sets), the code benches when none is."""
     from evo_agents.kg.bench.datasets import CODE_BENCHES, NONCODE_BENCHES, NONCODE_GROUP, BenchError
     from evo_agents.kg.bench.memory import MEMORY_BENCHES
 
@@ -30,7 +28,6 @@ def benches(given: list[str] | None) -> list[str]:
 
 
 def memory_options(options):
-    """The options of a memory set (evo_agents.kg.bench.memory), from those of a run or build."""
     from evo_agents.kg.bench import memory
     from evo_agents.kg.bench.datasets import BenchError
 
@@ -49,8 +46,6 @@ def memory_options(options):
 
 
 def tuning_file(path: str | None) -> dict | None:
-    """The search settings of ``--settings FILE`` (a json object of kg.settings keys, or {"settings": {...}}); a key
-    that needs a build of the graphs (or the semantic mode, which --search sets) is refused."""
     if not path:
         return None
     from evo_agents.kg import settings as kg_settings
@@ -73,7 +68,6 @@ def tuning_file(path: str | None) -> dict | None:
 
 
 def graph_of(args):
-    """The corpus graph of ``--strategy`` and ``--entities``; None without --strategy."""
     from evo_agents.kg.bench import corpus
     from evo_agents.kg.bench.datasets import BenchError
 
@@ -96,7 +90,6 @@ def graph_of(args):
 
 
 def options_of(args):
-    """The options of a build or a run (evo_agents.kg.bench.run), from its arguments."""
     from evo_agents.kg.bench import graphs, run
     from evo_agents.kg.bench.tasks import HOLDOUT, TEST, TUNE
 
@@ -127,7 +120,6 @@ def options_of(args):
 
 
 def local_sets(entries: list[str] | None) -> list[tuple[str, Path]]:
-    """The local question sets of ``--set NAME=QUESTIONS.jsonl``."""
     from evo_agents.kg.bench.datasets import CODE_BENCHES, BenchError
 
     out = []
@@ -142,7 +134,6 @@ def local_sets(entries: list[str] | None) -> list[tuple[str, Path]]:
 
 
 def extraction_cost(summary: dict, graph) -> None:
-    """A summary asked on strategy graphs: the graph it names, and the cost of their entities step in ``cost``."""
     if graph is None:
         return
     summary["settings"]["graph"] = {"strategy": graph.found().name, "digest": graph.digest()}
@@ -155,8 +146,6 @@ def extraction_cost(summary: dict, graph) -> None:
 
 
 class Asked:
-    """The parts and records a run gathers, by search, set after set."""
-
     def __init__(self, searches: tuple[str, ...]):
         self.parts: dict[str, dict] = {s: {} for s in searches}
         self.records: dict[str, list[dict]] = {s: [] for s in searches}
@@ -167,7 +156,6 @@ class Asked:
 
 
 def ask_bench(asked: Asked, cache: Path, bench: str, options, graph) -> None:
-    """Ask the selected tasks of bench set ``bench`` on their graphs, each search of ``options``."""
     from evo_agents.kg.bench import corpus, datasets, memory, run
 
     if graph is not None and not corpus.is_corpus(bench):
@@ -189,7 +177,6 @@ def ask_bench(asked: Asked, cache: Path, bench: str, options, graph) -> None:
 
 
 def ask_local(asked: Asked, local: list[tuple[str, Path]], project_name: str | None, options) -> None:
-    """Ask the local sets on a build in memory of the corpus of ``project_name`` on this machine."""
     from evo_agents.kg.bench import rows_file, run
     from evo_agents.kg.eval.core import load_set, project_checkouts
     from evo_agents.kg.project import resolve_project
@@ -211,7 +198,6 @@ def ask_local(asked: Asked, local: list[tuple[str, Path]], project_name: str | N
 
 
 def profile_repos(lay) -> dict[str, dict]:
-    """The data profile of every graph of this extractor in the bench cache of layout ``lay``, summed by repo."""
     from evo_agents.kg import profile as kg_profile
     from evo_agents.kg.bench import graphs, rows_file
 

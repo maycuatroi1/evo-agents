@@ -55,8 +55,6 @@ class Process:
 
 
 def processes() -> dict[int, Process]:
-    """Every process of the machine that runs, as ``ps`` lists them (a zombie, which waits for its parent to read
-    its end, does not run); empty when it cannot."""
     try:
         listing = subprocess.run(
             ["ps", "-A", "-o", "pid=,ppid=,pgid=,stat=,lstart="],
@@ -77,8 +75,6 @@ def processes() -> dict[int, Process]:
 
 
 def task_of(pid: int) -> str | None:
-    """The id of the command of Claude Code whose output file process ``pid`` writes; None when it writes none, or
-    it cannot be read."""
     for fd in (1, 2):
         with contextlib.suppress(OSError):
             found = TASK_OUTPUT.search(os.readlink(f"/proc/{pid}/fd/{fd}"))
@@ -88,7 +84,6 @@ def task_of(pid: int) -> str | None:
 
 
 def under(table: Mapping[int, Process], roots) -> set[int]:
-    """The processes of ``roots`` that run, with every process under them in ``table``."""
     children: dict[int, list[int]] = {}
     for pid, process in table.items():
         children.setdefault(process.parent, []).append(pid)
@@ -113,9 +108,6 @@ def _signal(pid: int) -> None:
 
 @dataclass
 class TaskReaper:
-    """The processes of each command of one session (the module's docstring). ``root`` gives the pid of the CLI,
-    whose process group the launcher made; the others are the module's functions, for a test to replace."""
-
     root: Callable[[], int | None]
     table: Callable[[], dict[int, Process]] = processes
     task_of: Callable[[int], str | None] = task_of
@@ -128,7 +120,6 @@ class TaskReaper:
     lock: threading.Lock = field(default_factory=threading.Lock)  # note and reap run in threads of their own
 
     def see(self, subtype: str, data) -> list[str]:
-        """Follow a system message of the CLI; the commands it reports stopped, whose processes ``reap`` kills."""
         if not isinstance(data, Mapping):
             return []
         task = data.get("task_id")
@@ -148,7 +139,6 @@ class TaskReaper:
         return [task]
 
     def note(self) -> None:
-        """Note the processes under the shell of each command that runs (the module's docstring)."""
         root = self.root()
         if not self.enabled or root is None:
             return
@@ -164,14 +154,12 @@ class TaskReaper:
                         noted[each] = table[each].started
 
     def reap(self, task: str, last: bool = True) -> int:
-        """Kill what is left of the command ``task``; the processes signalled. ``last`` forgets what was noted."""
         with self.lock:
             found = self.noted.pop(task, None) if last else self.noted.get(task)
             noted = dict(found or {})
         return self._kill(noted)
 
     def reap_all(self) -> int:
-        """Kill what is left of every command noted, at the end of the session; the processes signalled."""
         noted: dict[int, str] = {}
         with self.lock:
             for processes_of_task in self.noted.values():

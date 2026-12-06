@@ -14,8 +14,6 @@ PRINCIPAL = r"^(chat:[1-9][0-9]*|grant:[a-z0-9][a-z0-9_.-]*:[A-Za-z0-9][A-Za-z0-
 
 
 def canonical_json(value) -> bytes:
-    """The byte form every hash in kg/1 is computed over. Connectors in other languages must match it:
-    keys sorted, no insignificant whitespace, UTF-8 without escaping non-ASCII characters."""
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 

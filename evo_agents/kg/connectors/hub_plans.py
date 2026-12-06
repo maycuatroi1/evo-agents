@@ -32,7 +32,6 @@ HELD = ("area", "revision", "digest", "label", "updated_at", "url")  # what the 
 
 
 def plan_copy(rel: str) -> str | None:
-    """The plan id of ``plans/<area>/<id>.yaml``; None for any other path."""
     parts = rel.split("/")
     if len(parts) == 3 and parts[0] == "plans" and parts[1] in AREAS and parts[2].endswith(".yaml"):
         return parts[2][: -len(".yaml")]
@@ -40,7 +39,6 @@ def plan_copy(rel: str) -> str | None:
 
 
 def held_plans(cursor, project: str) -> dict:
-    """What the cursor of the source's last run that read the hub keeps of each plan of ``project``."""
     found = cursor.get("plans") if isinstance(cursor, dict) else None
     if not isinstance(found, dict) or found.get("project") != project or not isinstance(found.get("held"), dict):
         return {}
@@ -48,8 +46,6 @@ def held_plans(cursor, project: str) -> dict:
 
 
 def known_copies(root: Path, project: str, held: dict) -> dict[str, dict]:
-    """The plans whose copy on disk is, as the hub wrote it, the revision ``held`` names (its hub key and the digest
-    of what it holds): what the hub's revision gave, with the copy's text."""
     found = {}
     for plan_id, entry in sorted(held.items()):
         if entry.get("area") not in AREAS:
@@ -67,8 +63,6 @@ def known_copies(root: Path, project: str, held: dict) -> dict[str, dict]:
 
 
 def read(ctx, root: Path):
-    """The plans the run takes from the hub, by id, and the cursor it ends with (None when the hub was not read);
-    ``({}, None)`` in a harness without a hub project. Yields a warning when the hub could not be read."""
     project = hub_project(ctx.harness)
     if project is None:
         return {}, None
@@ -97,8 +91,6 @@ def _time(value) -> str | None:
 
 
 def item(sid: str, plan: dict, repo_name: str) -> dict:
-    """The item of a plan the hub holds: the text of its copy at the hub's revision, the hub's label (level, location
-    and integrity: kg/1 labels name no projects), the link to its page and the time of the revision."""
     rel = f"plans/{plan['area']}/{plan['plan_id']}.yaml"
     text = plan["text"]
     rev_time = _time(plan.get("updated_at")) or epoch_to_iso(0)

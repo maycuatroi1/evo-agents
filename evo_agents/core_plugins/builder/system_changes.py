@@ -102,8 +102,6 @@ def _graphs(given: object, problems: list[str]) -> list[dict]:
 
 
 def parts(change: Change) -> tuple[dict, list[AgentCreate], list[dict]]:
-    """The spec, the agents and the named graphs ``change`` sets; ProposalError (422) naming what is wrong with their
-    shape."""
     problems = [
         f"{name}: a system proposal sets spec, agents and graphs alone"
         for name in sorted(change.sets)
@@ -125,7 +123,6 @@ def parts(change: Change) -> tuple[dict, list[AgentCreate], list[dict]]:
 
 
 def _named(spec: dict) -> tuple[set[str], set[str]]:
-    """The handles and the graphs the nodes of ``spec`` name."""
     nodes = spec.get("nodes")
     if not isinstance(nodes, list):
         nodes = []
@@ -135,7 +132,6 @@ def _named(spec: dict) -> tuple[set[str], set[str]]:
 
 
 def _with_new(refs: system_store.Refs, agents: list[AgentCreate], graphs: list[dict]) -> system_store.Refs:
-    """``refs`` as they would be once ``agents`` (at version 1) and ``graphs`` are made."""
     profiles = {**refs.profiles, **{a.handle: system_spec.ProfileRef(1) for a in agents}}
     return replace(refs, profiles=profiles, graphs=refs.graphs | {g["name"] for g in graphs})
 
@@ -145,7 +141,6 @@ def _spec_problems(problems: list[system_spec.Problem]) -> list[str]:
 
 
 async def _taken(conn: AsyncConnection, handles: list[str]) -> set[str]:
-    """Those of ``handles`` an agent of the hub, a deleted one included, or a project has already."""
     if not handles:
         return set()
     ap, p = tables.agent_profiles, tables.projects
@@ -172,7 +167,6 @@ async def _make_graph(w: Writing, graph: dict) -> None:
 
 
 def described(change: Change, target: Target) -> str:
-    """What a system proposal changes on the canvas, in a sentence for its thread."""
     spec = change.sets.get("spec")
     if not isinstance(spec, dict):
         spec = {}
@@ -204,11 +198,7 @@ def described(change: Change, target: Target) -> str:
 
 
 class SystemKind(ProposalKind):
-    """An agent system: its version is the system's revision, and approving makes the agents and the graphs the
-    proposal brings before it writes the spec."""
-
     async def locate(self, conn: AsyncConnection, access: ProjectAccess, change: Change, lock: bool) -> Target:
-        """System ``target.system`` as it is now, or a new system of that slug when the project has none."""
         slug = _slug(change)
         held = await system_store.one(conn, access.project_id, slug, lock=lock)
         if held is None:
@@ -240,7 +230,6 @@ class SystemKind(ProposalKind):
         refuse(problems)
 
     async def write(self, w: Writing, body: Any, note: str, via: str) -> int:
-        """Write spec ``body``, checked and pinned against the project now, as the system's next revision; that one."""
         slug = _slug(w.change)
         held = await system_store.one(w.conn, w.access.project_id, slug, lock=True)
         refs = await system_store.refs(w.conn, w.access.project_id)
@@ -252,7 +241,6 @@ class SystemKind(ProposalKind):
         return await agent_systems.write_spec(w.conn, w.user, w.access, slug, spec, held, refs)
 
     async def apply(self, w: Writing) -> int:
-        """Make the agents and the graphs, then write the spec as the system's next revision; that revision."""
         spec_in, agents, graphs = parts(w.change)
         for agent in agents:
             try:
@@ -264,8 +252,6 @@ class SystemKind(ProposalKind):
         return await self.write(w, spec_in, w.note, f" proposal={w.proposal_id}")
 
     async def roll_back(self, w: Writing) -> int:
-        """The system's next revision, a copy of revision ``applied - 1``; a system the proposal made is deleted
-        (0)."""
         slug, before = _slug(w.change), w.version - 1
         held = await system_store.one(w.conn, w.access.project_id, slug, lock=True)
         assert held is not None  # located at the applied revision

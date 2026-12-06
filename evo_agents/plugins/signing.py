@@ -149,9 +149,6 @@ def sha256_of(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-# The publishers an operator trusts
-
-
 def decode_public_key(text: str) -> bytes:
     altchars = b"-_" if "-" in text or "_" in text else None  # base64url, as some tools print keys
     try:
@@ -190,9 +187,6 @@ def parse_publishers(text: str | None) -> tuple[Publisher, ...]:
     return tuple(found.values())
 
 
-# Envelopes
-
-
 def sign_ed25519(data: bytes, private_key: bytes) -> dict:
     """The envelope of an Ed25519 signature of ``data`` by ``private_key``, its 32-byte seed."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -229,7 +223,6 @@ def read_signature(text: str | bytes) -> dict:
 
 
 def _checked_envelope(signature) -> tuple[str, str]:
-    """The kind and SHA-256 of an envelope; SignatureError ``malformed`` when it is not one."""
     if not isinstance(signature, dict):
         raise SignatureError("malformed", "a signature is a JSON object")
     kind, sha256 = signature.get("kind"), signature.get("sha256")
@@ -241,9 +234,6 @@ def _checked_envelope(signature) -> tuple[str, str]:
     if not isinstance(signature.get(payload), expected):
         raise SignatureError("malformed", f"{article} {kind} signature carries its {payload}")
     return kind, sha256
-
-
-# Checking
 
 
 def verify(
@@ -340,11 +330,7 @@ def _verify_sigstore(data: bytes, bundle: dict, publisher: Publisher, check: Sig
     )
 
 
-# Sigstore
-
-
 def _der_utf8(raw: bytes) -> str:
-    """The text of a DER UTF8String."""
     if len(raw) < 2 or raw[0] != 0x0C:
         return raw.decode("utf-8", "replace")
     length, start = raw[1], 2

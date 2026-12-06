@@ -86,8 +86,6 @@ CLIENT_INFO = {"name": "evo-agents", "title": "evo-agents worker", "version": __
 
 
 class AcpError(RuntimeError):
-    """The agent answered a request with an error."""
-
     def __init__(self, method: str, error: object):
         message = error.get("message") if isinstance(error, Mapping) else None
         super().__init__(f"{method}: {message or error}")
@@ -96,14 +94,10 @@ class AcpError(RuntimeError):
 
 
 class AgentGone(RuntimeError):
-    """The agent's stdout ended: it exited, or closed it."""
+    pass
 
 
 class Connection:
-    """JSON-RPC 2.0 with the agent over its stdin and stdout, one message a line: the requests of the client and their
-    answers, the notifications of the agent (``on_notification``, called in order as they come) and its requests
-    (``on_request``, answered in a task of their own)."""
-
     def __init__(
         self,
         reader: asyncio.StreamReader,
@@ -122,7 +116,6 @@ class Connection:
         self._read_task = asyncio.create_task(self._read())
 
     async def request(self, method: str, params: dict, timeout: float | None = None):
-        """The result of ``method``; AcpError for the agent's error, AgentGone once the agent ended."""
         if self.gone is not None:
             raise AgentGone(self.gone)
         number = next(self._ids)
@@ -218,7 +211,6 @@ class Connection:
 
 
 def events_of(update: Mapping) -> list[AgentEvent]:
-    """The hub's events for one ``session/update`` of the agent."""
     kind = update.get("sessionUpdate")
     if kind == "user_message_chunk":
         return []
@@ -228,7 +220,6 @@ def events_of(update: Mapping) -> list[AgentEvent]:
 
 
 def model_option(options) -> str | None:
-    """The id of the agent's config option of category model, among the ``configOptions`` it sent; None for none."""
     for option in options if isinstance(options, list) else ():
         if isinstance(option, Mapping) and option.get("category") == "model" and isinstance(option.get("id"), str):
             return option["id"]
@@ -236,8 +227,6 @@ def model_option(options) -> str | None:
 
 
 def permission_choice(options) -> dict:
-    """The outcome of a ``session/request_permission``: its first option that allows once, else always; cancelled when
-    it offers neither."""
     listed = [option for option in options if isinstance(option, Mapping)] if isinstance(options, list) else []
     for kind in ALLOW_KINDS:
         for option in listed:
@@ -247,15 +236,11 @@ def permission_choice(options) -> dict:
 
 
 class AcpAdapter(QueueAdapter):
-    """An ACP agent; ``adapter_class`` makes the subclass of one runtime, with its declaration."""
-
     declaration: ClassVar[AcpRuntime]
     interactive = False
 
     @classmethod
     def detect(cls) -> Detection:
-        """Available when the declaration's program is on PATH (or an absolute path to an executable); an ACP agent has
-        no version option the protocol names, so none is reported."""
         program = cls.declaration.program
         if shutil.which(program) is None:
             return Detection(
@@ -319,8 +304,6 @@ class AcpAdapter(QueueAdapter):
         self.agent_info: dict = {}
         self.loaded = False  # the session went on from context.resume_session
 
-    # Starting
-
     async def _open(self) -> None:
         declaration = self.declaration
         environment = self.context.environment
@@ -368,7 +351,6 @@ class AcpAdapter(QueueAdapter):
             raise RuntimeError(f"the agent did not answer {method} within {timeout:g}s") from None
 
     async def _new_or_loaded(self, can_load: bool):
-        """Start the session, or load the one the run goes on with; the config options the agent sent, if any."""
         cwd = str(Path(self.context.worktree).resolve())
         resume = self.context.resume_session
         if resume and can_load:
@@ -389,7 +371,6 @@ class AcpAdapter(QueueAdapter):
         return found.get("configOptions")
 
     def _model(self) -> str | None:
-        """The run's model, else the first its agent profile allows; None: the agent's own choice."""
         asked = self.context.run.get("model") if isinstance(self.context.run, Mapping) else None
         if isinstance(asked, str) and asked.strip():
             return asked.strip()
@@ -412,8 +393,6 @@ class AcpAdapter(QueueAdapter):
     def _first_prompt(self) -> list[dict]:
         note = profiles.with_instructions(HEADLESS_NOTE, profiles.profile_of(self.context))
         return [text_block(note), text_block(self.context.prompt)]
-
-    # The agent's side
 
     def _notified(self, method: str, params: dict) -> None:
         if method != "session/update" or self._loading:
@@ -457,8 +436,6 @@ class AcpAdapter(QueueAdapter):
                     return
                 self._stderr.append(line.decode(errors="replace").rstrip())
 
-    # The turns
-
     async def _prompt(self, blocks: list[dict]) -> str | None:
         self._turn_text = []
         result = await self._conn.request("session/prompt", {"sessionId": self._session, "prompt": blocks})
@@ -489,7 +466,6 @@ class AcpAdapter(QueueAdapter):
         self.outcome = self._outcome()
 
     async def _exited(self) -> None:
-        """The agent failed: wait a moment for its exit code and its last lines of stderr, which go to the run's log."""
         process = self._process
         if process is not None:
             with contextlib.suppress(TimeoutError):
@@ -545,7 +521,6 @@ class AcpAdapter(QueueAdapter):
 
 
 def adapter_class(declaration: AcpRuntime) -> type[AcpAdapter]:
-    """The adapter of the runtime ``declaration`` names, carrying the declaration."""
     name = "Acp_" + "".join(ch if ch.isalnum() else "_" for ch in declaration.runtime)
     return type(
         name, (AcpAdapter,), {"declaration": declaration, "runtime": declaration.runtime, "binary": declaration.program}

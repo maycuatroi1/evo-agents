@@ -25,7 +25,6 @@ USER_AGENT = f"evo-agents-worker/{__version__}"
 
 
 def ws_url(hub_url: str, run_id: int) -> str:
-    """The worker's end of run ``run_id``'s terminal on the hub at ``hub_url`` (https -> wss, http -> ws)."""
     scheme, _, rest = hub_url.partition("://")
     socket_scheme = {"https": "wss", "http": "ws"}.get(scheme.lower())
     if socket_scheme is None:
@@ -34,9 +33,6 @@ def ws_url(hub_url: str, run_id: int) -> str:
 
 
 class WebTerminal:
-    """The worker's end of one run's web terminal: connections to the hub's relay, one at a time, each joined to
-    ``tmux attach`` of the run's session on a PTY; the output ring outlives them, for the next browser."""
-
     def __init__(self, run_id: int, tmux: Tmux, *, allowed: bool, worker: str, config_path: Path | None = None):
         self.run_id = int(run_id)
         self.name = session_name(run_id)
@@ -54,7 +50,6 @@ class WebTerminal:
         return self._task is not None and not self._task.done()
 
     def open(self, http, hub_url: str, token: str) -> bool:
-        """Connect to the hub's relay, unless a connection is open already; whether one starts."""
         if self.connected:
             return False
         self._closing = asyncio.Event()
@@ -62,7 +57,6 @@ class WebTerminal:
         return True
 
     async def close(self) -> None:
-        """End the connection open now, if any (the run left the terminal)."""
         task = self._task
         if task is None or task.done():
             return

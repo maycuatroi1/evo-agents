@@ -34,8 +34,6 @@ TEST_DIRS = frozenset({"test", "tests"})
 
 
 def is_test_path(path: str) -> bool:
-    """Whether ``path`` is a test's: under a ``test`` or ``tests`` directory, ``test_*.py``, ``*_test.py`` or
-    ``conftest.py``."""
     pure = PurePosixPath(path)
     name = pure.name
     return (
@@ -45,8 +43,6 @@ def is_test_path(path: str) -> bool:
         or name == "conftest.py"
     )
 
-
-# What a build covers, and its files against the default branch
 
 MAX_FILES = 50_000  # files of one git source a build keeps; past that the list is cut and says so
 SAMPLES = 5  # paths, sessions and runs an entry names
@@ -84,7 +80,6 @@ ENTITY_COUNTS = (
 
 
 def positive_int(value) -> int:
-    """``value`` when it is a number above 0, as an int; 0 otherwise (a bool, a string, None)."""
     return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0 else 0
 
 
@@ -93,16 +88,12 @@ def ratio(part: int, whole: int) -> float:
 
 
 def git_sources(knowledge: Mapping | None) -> list[dict]:
-    """The sources of a knowledge config that the git connector reads, in its order."""
     sources = (knowledge or {}).get("sources") if isinstance(knowledge, Mapping) else None
     return [
         source
         for source in sources or []
         if isinstance(source, dict) and source.get("connector") == GIT and isinstance(source.get("id"), str)
     ]
-
-
-# A build
 
 
 def _mentions(entry: Mapping) -> dict:
@@ -113,8 +104,6 @@ def _mentions(entry: Mapping) -> dict:
 
 
 def build_coverage(coverage: Mapping | None, reach: Mapping | None, *, skipped: bool) -> dict:
-    """What ``kg_builds.coverage`` keeps of a build's coverage (``evo_agents.kg.build``), with ``reach``, the call
-    reach of its graph (``evo_agents.kg.graph.rows.call_reach``)."""
     coverage = coverage if isinstance(coverage, Mapping) else {}
     sources = []
     for entry in coverage.get("sources") or []:
@@ -160,9 +149,6 @@ def build_coverage(coverage: Mapping | None, reach: Mapping | None, *, skipped: 
 
 
 def source_files(project) -> dict[str, dict]:
-    """For each git source of ``project`` (``evo_agents.kg.project.Project``), what its corpus holds now: the commit
-    its cursor names (None without one), its files {path: revision} by path, at most MAX_FILES, and whether the list
-    was cut."""
     corpus = project.corpus()
     try:
         found = {}
@@ -186,12 +172,7 @@ def source_files(project) -> dict[str, dict]:
         corpus.close()
 
 
-# Against the default branch
-
-
 def read_by(source: Mapping, path: str) -> bool:
-    """Whether the git source ``source`` reads the file at ``path`` of its tree: as an item of its own, or with
-    ``assets: false`` only as one it selects."""
     include, exclude, allow = source.get("include"), source.get("exclude"), source.get("allow")
     if source.get("assets", True) is False:
         return selected(path, include, exclude, allow)
@@ -199,8 +180,6 @@ def read_by(source: Mapping, path: str) -> bool:
 
 
 def compare_files(source: Mapping, tree: Mapping[str, str], held: Mapping[str, str]) -> dict:
-    """The files of a default branch's ``tree`` ({path: blob SHA}) that ``source`` reads, against those the graph
-    ``held``: how many each has, and the paths missing, stale and deleted, counted and the first SAMPLES of each."""
     branch = {path: sha for path, sha in tree.items() if read_by(source, path)}
     missing = sorted(set(branch) - set(held))
     deleted = sorted(set(held) - set(branch))
@@ -216,9 +195,6 @@ def compare_files(source: Mapping, tree: Mapping[str, str], held: Mapping[str, s
 
 
 def off_paths(source: Mapping, tree: Mapping[str, str], held: Mapping[str, str]) -> dict:
-    """The paths ``compare_files`` counts as missing, stale and deleted, each list sorted, MAX_OFF_PATHS of them in
-    all, and whether there were more (``cut``): what the tier rules read of a path whose file the graph lacks or holds
-    older than the default branch (``evo_agents.hub.server.changes.service.tiers``)."""
     branch = {path: sha for path, sha in tree.items() if read_by(source, path)}
     found = {
         "missing": sorted(set(branch) - set(held)),
@@ -233,8 +209,6 @@ def off_paths(source: Mapping, tree: Mapping[str, str], held: Mapping[str, str])
 
 
 def file_evidence(repo: str | None, samples: Mapping) -> list[str]:
-    """Evidence a finding can cite for the files of ``samples`` (``compare_files``): ``code:REPO:PATH``, the missing
-    first, at most SAMPLES."""
     if not repo:
         return []
     paths = [path for key in ("missing", "stale", "deleted") for path in samples.get(key) or []]

@@ -44,32 +44,20 @@ from evo_agents.plugins import config as plugin_config
 AGENT_FIELDS = ("name", "description", "instructions", "packs")
 
 
-# A layer, of the hub's settings or of a plugin's config
-
-
 class LayerKind(ProposalKind):
-    """A setting kept in layers with versions, where version 0 is no layer: applying checks the change again under the
-    lock, and rolling back writes a copy of version ``applied - 1``, or unsets what the layer holds."""
-
     async def apply(self, w: Writing) -> int:
         await self.check(w.conn, w.access, w.change, w.target, w.hub_version)
         return await super().apply(w)
 
     async def copy(self, w: Writing, before: int) -> int:
-        """The layer's next version, a copy of version ``before``."""
         raise NotImplementedError
 
     async def clear(self, w: Writing) -> int:
-        """The layer's next version, which unsets all it holds."""
         raise NotImplementedError
 
     async def roll_back(self, w: Writing) -> int:
-        """The next version of the layer, a copy of version ``applied - 1``; version 0 is no layer."""
         before = w.version - 1
         return await self.copy(w, before) if before >= 1 else await self.clear(w)
-
-
-# Branding and features: a layer of the hub's settings
 
 
 def _no_problems(sets: dict, after: dict) -> list[str]:
@@ -141,9 +129,6 @@ class SettingsKind(LayerKind):
 SETTINGS = SettingsKind()
 
 
-# The config of a plugin: its layer of the project or of an agent profile
-
-
 async def _profile(conn: AsyncConnection, access: ProjectAccess, handle: str, *, lock: bool = False) -> Profile:
     profile = await by_handle(conn, handle, lock=lock)
     if profile is None or profile.project_id != access.project_id or profile.deleted_at is not None:
@@ -160,8 +145,6 @@ class ConfigKind(LayerKind):
         return target.config
 
     async def locate(self, conn: AsyncConnection, access: ProjectAccess, change: Change, lock: bool) -> Target:
-        """The layer of the config ``change`` names as it is now; ``lock``: one write of the plugin's config at a
-        time."""
         name, handle = change.target["plugin"], change.target.get("agent")
         if lock:
             await installed_row(conn, access, name, lock=True)
@@ -211,13 +194,7 @@ class ConfigKind(LayerKind):
 CONFIG = ConfigKind()
 
 
-# An agent profile of the project
-
-
 class AgentKind(ProposalKind):
-    """An agent profile: its version is the profile's, and approving writes the columns the change sets as its next
-    one."""
-
     def profile(self, target: Target) -> Profile:
         assert target.profile is not None  # located for agent
         return target.profile
@@ -235,7 +212,6 @@ class AgentKind(ProposalKind):
     async def body(
         self, conn: AsyncConnection, access: ProjectAccess, change: Change, target: Target, hub_version: str
     ) -> dict:
-        """The columns ``change`` sets on the profile of ``target``, checked as an edit of the profile is."""
         extra = sorted(set(change.sets) - set(AGENT_FIELDS))
         if extra or change.unset:
             raise ProposalError(
@@ -278,7 +254,6 @@ class AgentKind(ProposalKind):
         return version
 
     async def restored(self, w: Writing, before: int) -> tuple[Any, str]:
-        """The columns of the change as version ``before`` of the profile had them, those that differ from now."""
         profile, access, target = self.profile(w.target), w.access, w.target
         held = await version_rules(w.conn, profile.id, before)
         if held is None:
@@ -300,12 +275,7 @@ class AgentKind(ProposalKind):
 AGENT_PROFILE = AgentKind()
 
 
-# The autonomy policy of the project
-
-
 class PolicyKind(ProposalKind):
-    """The autonomy policy: its version is the policy's revision, and revision 0 is no policy."""
-
     async def locate(self, conn: AsyncConnection, access: ProjectAccess, change: Change, lock: bool) -> Target:
         row = await policy_store.newest(conn, access.project_id)
         body = {} if row is None else dict(row.body)
@@ -315,7 +285,6 @@ class PolicyKind(ProposalKind):
     async def body(
         self, conn: AsyncConnection, access: ProjectAccess, change: Change, target: Target, hub_version: str
     ) -> dict:
-        """The policy ``change`` makes of the revision ``target`` holds, checked as a write of the policy is."""
         assert target.policy is not None  # located for policy
         body, problems = autonomy.with_changes(target.policy, change.sets, change.unset)
         if not problems:

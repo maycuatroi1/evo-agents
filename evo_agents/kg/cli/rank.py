@@ -11,12 +11,10 @@ from evo_agents.kg.cli.base import Failed, KgCommand, KgContext
 
 
 def say(text: str) -> None:
-    """A line of progress, on stderr as it happens."""
     print(text, file=sys.stderr, flush=True)
 
 
 def gather_rows(args, cache: Path, sets: tuple[str, ...], groups_path: Path) -> None:
-    """Write the rows of the labels to ``groups_path``: the bench's, its repos' history, plan steps and clicks."""
     from evo_agents.kg.bench import rank_train
     from evo_agents.kg.bench.tasks import load_tasks
 

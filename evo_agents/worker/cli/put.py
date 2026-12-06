@@ -14,7 +14,6 @@ from evo_agents.worker.home import WorkerStateError
 
 
 def put_lines(answer: dict) -> list[str]:
-    """What ``worker put`` prints of the hub's answer."""
     plan_text = f"plan {answer.get('plan_id')} of project {answer.get('project')}"
     if answer.get("created"):
         lines = [f"Created {plan_text} on the hub at revision {answer.get('revision')}."]

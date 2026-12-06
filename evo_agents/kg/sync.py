@@ -93,7 +93,6 @@ def _guard(source: dict, alive: int, removed: int, listed: int) -> str | None:
 
 
 def count_item(result: SyncResult, item: dict) -> None:
-    """Count an item into the run, with the secrets its connector redacted from it, by kind (``props.redactions``)."""
     result.items += 1
     redactions = (item.get("props") or {}).get("redactions")
     if not isinstance(redactions, dict):
@@ -108,14 +107,11 @@ def count_item(result: SyncResult, item: dict) -> None:
 
 
 def source_lineage(source: dict) -> str:
-    """Digest of where ``source`` reads from: its config without the keys in NOT_LINEAGE. Run logs hold only the
-    digest, so the config itself still never leaves the machine."""
     where = {key: value for key, value in source.items() if key not in NOT_LINEAGE}
     return sha256(json.dumps(where, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str))
 
 
 def _open_log(project: Project, corpus: Corpus, source: dict, run_id: str) -> LogWriter:
-    """Start the log of run ``run_id`` of ``source``; its header names the source's lineage and the run's epoch."""
     lineage = source_lineage(source)
     header = {
         "source": source["id"],
@@ -128,14 +124,12 @@ def _open_log(project: Project, corpus: Corpus, source: dict, run_id: str) -> Lo
 
 
 def _merge_run(corpus: Corpus, writer: LogWriter) -> None:
-    """Merge the records of a sync into the state and record the lineage it read, in the caller's transaction."""
     header = writer.header
     corpus.merge(writer.records, header["run_id"])
     corpus.record_lineage(header["source"], header["lineage"], header["epoch"], header["run_id"])
 
 
 def _record_run(corpus: Corpus, result: SyncResult, connector: str, version: str | None, started: str) -> str:
-    """Insert the run's row; return its finished_at, which the audit line repeats."""
     detail = {k: v for k, v in result.to_json().items() if k not in ("source", "run_id", "status")}
     finished = utc_now()
     corpus.record_run(
@@ -152,8 +146,6 @@ def _record_run(corpus: Corpus, result: SyncResult, connector: str, version: str
 
 
 def _finish(project: Project, corpus: Corpus, result: SyncResult, connector: str, version, started: str, then=None):
-    """Commit the run: ``then()``, what the caller writes with it, and its row in the runs table, in one
-    transaction; then its line in the audit log."""
     with corpus.transaction():
         if then is not None:
             then()
@@ -170,10 +162,6 @@ def _finish(project: Project, corpus: Corpus, result: SyncResult, connector: str
 
 
 def read_already(last_ok: bool, ctx: ConnectorContext, result: SyncResult) -> bool:
-    """Whether a git source whose last run was ok (``last_ok``) would read the commit and config its cursor names
-    (``connectors.git.read_already``). Such a sync reads nothing: no log, no change to the state or the cursor, and
-    ``result`` is ok and ``unchanged``. When it fetched and found something new, the run that follows does not fetch
-    again."""
     if ctx.source.get("connector") != "git" or not last_ok:
         return False
     from evo_agents.kg.connectors import git
@@ -188,9 +176,6 @@ def read_already(last_ok: bool, ctx: ConnectorContext, result: SyncResult) -> bo
 
 
 class Known(Protocol):
-    """What a sync reads of the items a source holds already: a corpus here, or the state the hub holds of the source
-    (``evo_agents.hub.kg.client.sync``)."""
-
     def to_log_record(self, message: dict) -> dict: ...
 
     def get(self, item_id: str) -> ItemRecord | None: ...
@@ -199,7 +184,6 @@ class Known(Protocol):
 
 
 def _read(run: ConnectorRun, checker: StreamChecker, corpus: Known, writer: LogWriter, result: SyncResult, states):
-    """Log every message of the run and count it into ``result``; append each state message to ``states``."""
     for message in run:
         problems = checker.feed(message)
         if problems:
@@ -232,8 +216,6 @@ def _read(run: ConnectorRun, checker: StreamChecker, corpus: Known, writer: LogW
 
 
 def _removals(corpus: Known, source: dict, checker: StreamChecker, writer: LogWriter, result: SyncResult) -> list:
-    """Tombstones for the items a complete listing no longer names, written to the log, unless the deletion guard
-    holds them back: the rows of ``held`` for those."""
     held_rows = []
     for listing in checker.listings:
         if not listing.get("complete"):
@@ -263,7 +245,6 @@ def _removals(corpus: Known, source: dict, checker: StreamChecker, writer: LogWr
 
 
 def _listed(checker: StreamChecker) -> list[str]:
-    """The scopes a run listed completely, each of which it worked out the removals of."""
     return sorted({listing["scope"] for listing in checker.listings if listing.get("complete")})
 
 
@@ -276,9 +257,6 @@ def read_run(
     states: list[dict],
     kill_after: int | None = None,
 ) -> list:
-    """Run the connector of ``ctx`` into ``writer``'s log, its removals and its run_end included, and count it into
-    ``result``, whose status it sets; append each state message to ``states``. Returns the rows of the removals the
-    deletion guard held back, as ``_removals``."""
     run = ConnectorRun(ctx, kill_after=kill_after)
     try:
         _read(run, checker, corpus, writer, result, states)
@@ -322,11 +300,6 @@ def sync_source(
     plans=None,
     force: bool = False,
 ) -> SyncResult:
-    """Run one source's connector into the corpus. The run gets a row in the runs table and a line in the
-    project's audit log, once its state is committed. A git source whose commit and config are those its last ok
-    run read is not read again (``read_already``), unless ``force``: the worker's sync reads it again when the runs
-    of other machines it merged changed what the source holds (``evo_agents.worker.kg_sync``). ``plans`` reads the
-    plans of the hub for a harness source (``ConnectorContext.plans``)."""
     source = project.source(source_id)
     corpus = corpus or project.corpus()
     started_clock = time.monotonic()
@@ -369,11 +342,6 @@ def sync_source(
 
 
 def merge_pulled(corpus: Corpus, path: Path) -> int:
-    """Merge the log at ``path``, of a run that another machine wrote and the hub holds, into ``corpus``, which keeps
-    it in its log: its records with the run's epoch, as the hub's build merges them, and its lineage when its epoch is
-    above the recorded one (``Corpus.adopt_lineage``). Its cursor is not taken: a source's cursor stays that of the
-    last run read here, so whether the source moved is still asked of the commit read here. Returns how many items
-    changed; 0 for a file that is not the log of a run."""
     run_id, records = corpus.run_records(path)
     if not run_id:
         return 0
@@ -387,8 +355,6 @@ def merge_pulled(corpus: Corpus, path: Path) -> int:
 
 
 def accept_removals(project: Project, source_id: str, corpus: Corpus | None = None) -> int:
-    """Apply deletions a guard held back. Only items still alive and not seen since the held run go. The tombstones
-    take the source's current epoch, which no record of the source exceeds."""
     corpus = corpus or project.corpus()
     held = corpus.held(source_id)
     if not held:
@@ -447,11 +413,7 @@ def log_dir(project: Project) -> Path:
     return project.root / "log"
 
 
-# -- refresh intervals: kg sync --due [--all] ---------------------------------------------------------
-
-
 def parse_refresh(value) -> int:
-    """A source's ``refresh`` in seconds: a positive number and a unit s, m, h or d (``30m``, ``1h``, ``1d``)."""
     match = REFRESH_RE.fullmatch(value) if isinstance(value, str) else None
     if not match or int(match.group(1)) == 0:
         raise ValueError(f"refresh {value!r} is not a positive number followed by s, m, h or d, like 30m or 6h")
@@ -459,7 +421,6 @@ def parse_refresh(value) -> int:
 
 
 def last_ok_here(corpus: Corpus) -> Callable[[str], str | None]:
-    """When the last ok run of a source finished, as the corpus here records it."""
 
     def finished(source: str) -> str | None:
         last = corpus.runs(source, limit=1, status="ok")
@@ -471,11 +432,6 @@ def last_ok_here(corpus: Corpus) -> Callable[[str], str | None]:
 def due_sources(
     project: Project, corpus: Corpus | None = None, now: dt.datetime | None = None, *, last_ok=None
 ) -> list[str]:
-    """Sources that declare ``refresh`` and either never had an ok run or whose last ok run finished at least
-    ``refresh`` ago, less a slack of DUE_SLACK_SECONDS (at most a tenth of the interval). A source without
-    ``refresh`` is never due; a failed run does not reset the clock. ``last_ok(source)`` says when the last ok run of
-    a source finished, None when there is none: the hub's state of the source for ``kg sync --due``
-    (``evo_agents.hub.kg.client.sync``), ``corpus`` by default."""
     if last_ok is None:
         last_ok = last_ok_here(corpus or project.corpus())
     now = now or dt.datetime.now(dt.UTC)
@@ -499,8 +455,6 @@ def due_sources(
 
 @dataclass
 class ProjectSync:
-    """What ``kg sync --due`` did for one project (``evo_agents.hub.kg.client.sync.sync_due``)."""
-
     project: str
     harness: str
     due: list[str] = field(default_factory=list)
@@ -530,9 +484,6 @@ class ProjectSync:
 
 @dataclass
 class HubBuild:
-    """The build of a project's graph on the hub that ``kg sync --build`` asked for and waited on, as the hub answers it
-    (GET /v1/kg/{project}/builds/{id}); ``error`` when asking or waiting failed."""
-
     build: dict | None = None
     error: str | None = None
     warnings: list[str] = field(default_factory=list)
@@ -553,7 +504,6 @@ class HubBuild:
 
 
 def indexed_projects(home: Path | None = None) -> list[tuple[str, Path]]:
-    """Projects in projects.json whose harness root still exists, by name."""
     found = []
     for name, entry in sorted(read_index(home).items()):
         root = entry.get("harness_root") if isinstance(entry, dict) else None

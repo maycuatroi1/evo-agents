@@ -33,10 +33,6 @@ WORKTREE_FIGURES = "worktree-figures.json"  # in .evo-run/ of a review run's dir
 
 
 class ReviewRun(RunKind):
-    """A review run: a worktree of each of its repos (none for the KG init of a project with no repo), detached at the commit origin's default branch has, the agent
-    reading in their directory and writing findings and proposals through ``evo-agents worker finding|propose``, and
-    nothing committed or pushed at its end."""
-
     traits = run_kinds.KINDS["review"]
     chat = False
     uploads_diff = False  # it changes nothing
@@ -75,8 +71,6 @@ class ReviewRun(RunKind):
         await run.reports.end("done", summary=run.summary, usage=run.outcome.usage if run.outcome else None)
 
     async def count_figures(self) -> None:
-        """Count what lives in the worktrees' files (``figures.scan``) into .evo-run/worktree-figures.json, and say
-        how much in the run's log."""
         run = self.run
         worktrees = {name: workspace.worktree for name, workspace in self.directory.workspaces.items()}
         try:
@@ -95,8 +89,6 @@ class ReviewRun(RunKind):
         )
 
     def prompt(self) -> str:
-        """The run's prompt, with where each repo's worktree is when a folder is not named as its repo, and the file
-        of the worktrees' figures."""
         prompt = self.run.spec.get("prompt") or ""
         moved = self.directory.moved()
         extra = [

@@ -113,7 +113,6 @@ _SEPARATORS = re.compile(r"[_.-]")
 
 
 def redact_file(text: str, path: str) -> tuple[str, dict[str, int]]:
-    """``text`` of the file at ``path`` with each secret replaced by ``[redacted:<kind>]``, and the count by kind."""
     found: Counter[str] = Counter()
     style = file_style(path)
     text = PEM_BLOCK.sub(lambda m: _pem(m, found), text)
@@ -126,9 +125,6 @@ def redact_file(text: str, path: str) -> tuple[str, dict[str, int]]:
 
 
 def file_style(path: str) -> str:
-    """``code``, where a bare value after ``=`` is an expression; ``config`` (config files, shell scripts), where it is
-    a literal and a plain word under an upper-case name may be a password; ``doc`` (documents), where it is a
-    literal too."""
     pure = PurePosixPath(path)
     kind = KIND_BY_SUFFIX.get(pure.suffix.lower())
     if pure.suffix.lower() == ".sh" or kind in ("yaml", "config") or pure.name in CONFIG_NAMES:
@@ -137,9 +133,6 @@ def file_style(path: str) -> str:
 
 
 def is_literal_secret(value: str, *, plain_ok: bool = False) -> bool:
-    """Whether ``value``, given to a name that says it holds a secret, is the secret itself rather than a reference
-    to it, a placeholder, or words that describe it. ``plain_ok``: a plain word counts, as under ``DB_PASSWORD`` in a
-    config file."""
     if not value or value.startswith(MARKER_PREFIX) or any(c.isspace() for c in value):
         return False
     if any(pattern.search(value) for pattern in NOT_SECRET):
@@ -150,7 +143,6 @@ def is_literal_secret(value: str, *, plain_ok: bool = False) -> bool:
 
 
 def name_kind(name: str) -> str:
-    """The kind of secret a variable or key holds, by the last word of its name."""
     letters = re.sub(r"[^a-z]", "", name.lower())
     if letters.endswith("privatekey"):
         return "private_key"

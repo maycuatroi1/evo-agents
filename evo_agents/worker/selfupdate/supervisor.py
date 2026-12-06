@@ -43,8 +43,6 @@ def detect(
     agents: Path | None = None,
     run=None,
 ) -> Supervision:
-    """The service manager of this process; ``platform``, ``ppid``, ``cgroup`` (the text of /proc/self/cgroup),
-    ``agents`` (~/Library/LaunchAgents) and ``run`` (subprocess.run) are for tests."""
     from evo_agents.worker import platform as platforms
 
     return platforms.of(platform).supervision(env, ppid, cgroup, agents, run)
@@ -74,7 +72,6 @@ def read_cgroup() -> str:
 
 
 def unit_of(cgroup: str) -> tuple[str | None, bool]:
-    """The service unit in the text of /proc/self/cgroup, and whether a user's manager runs it."""
     for line in cgroup.splitlines():
         _, _, rest = line.partition(":")
         controllers, _, path = rest.partition(":")

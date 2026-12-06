@@ -36,7 +36,6 @@ class Entry:
 
 
 def read_ignores(path: Path, today: dt.date) -> tuple[list[Entry], list[str]]:
-    """The entries of the ignore file and the problems of its lines (each a workflow command)."""
     entries, problems = [], []
     if not path.exists():
         return entries, problems
@@ -64,7 +63,6 @@ def read_ignores(path: Path, today: dt.date) -> tuple[list[Entry], list[str]]:
 
 
 def web(report: dict, ignored: set[str], annotate_only: bool) -> int:
-    """The advisories of a `pnpm audit --json` report: exit 1 on a critical one the ignore file does not hold."""
     if "advisories" not in report:
         print(f"::error::pnpm audit gave no advisories: {json.dumps(report)[:500]}")
         return 1

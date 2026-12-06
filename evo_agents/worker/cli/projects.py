@@ -23,8 +23,6 @@ from evo_agents.worker.membership import checkout_lines, object_of, owner_hub, r
 
 
 def target_of(ctx: WorkerContext) -> tuple[Hub, int, WorkerHome | None, WorkerConfig | None]:
-    """(the hub as the owner, the worker's id, this machine's worker home and config or None): the worker
-    ``--worker`` names among the workers of the hub this machine is signed in to, else this machine's worker."""
     if ctx.args.worker is None:
         config = ctx.home.load_config()
         return owner_hub(config), config.worker_id, ctx.home, config

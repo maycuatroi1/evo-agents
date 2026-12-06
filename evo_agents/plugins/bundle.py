@@ -115,7 +115,6 @@ def path_problem(path: str) -> str | None:
 
 
 def _check_paths(files: list[str], directories: Iterable[str] = ()) -> None:
-    """BundleError when two entries share a path ignoring case, or an entry is inside a file."""
     seen: dict[str, str] = {}
     paths = [*files, *directories]
     for path in paths:
@@ -151,9 +150,6 @@ def _manifest_of(files: Iterable[Entry]) -> Manifest:
     return manifest
 
 
-# Packing
-
-
 def _walk(root: Path, base: str = "") -> Iterable[tuple[str, os.DirEntry]]:
     with os.scandir(root) as found:
         entries = sorted(found, key=lambda entry: entry.name)
@@ -168,7 +164,6 @@ def _walk(root: Path, base: str = "") -> Iterable[tuple[str, os.DirEntry]]:
 
 
 def _read_file(where: Path, left: int) -> tuple[bytes, bool]:
-    """At most ``left`` + 1 bytes of the regular file ``where``, and whether it is executable."""
     fd = os.open(where, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     with os.fdopen(fd, "rb") as handle:
         info = os.fstat(handle.fileno())
@@ -244,12 +239,7 @@ def compress(files: Iterable[Entry]) -> bytes:
     return buffer.getvalue()
 
 
-# Reading
-
-
 class _Bounded(io.RawIOBase):
-    """Reads ``source`` and raises BundleError once more than ``limit`` bytes came out of it."""
-
     def __init__(self, source, limit: int):
         self.source, self.left = source, limit
 

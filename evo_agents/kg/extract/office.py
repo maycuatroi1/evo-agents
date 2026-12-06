@@ -48,13 +48,11 @@ MARKDOWN_KINDS = {"markdown", *MARKITDOWN.values()}
 
 
 class Unreadable(Exception):
-    """A file that is an asset; its message is the reason."""
+    pass
 
 
 @dataclass(frozen=True)
 class Read:
-    """The items of one file, and why it is an asset when it is one (None when it was read)."""
-
     items: list[dict]
     asset: str | None = None
 
@@ -74,14 +72,12 @@ def _base(source: str, path: str, size: int, rev_time: str, kind: str) -> dict:
 
 
 def asset(source: str, path: str, size: int, rev_time: str, reason: str) -> dict:
-    """The item of a file known by its path, size and media type only."""
     item = _base(source, path, size, rev_time, "asset")
     item["props"] = {**item["props"], "media_type": media_type(path), "reason": reason}
     return item
 
 
 def fragments(text: str) -> list[dict]:
-    """``text``'s sections at its headings, each longer than PASSAGE_CHARS cut into passages."""
     found = []
     for section in split_markdown(text):
         if len(section["text"]) <= PASSAGE_CHARS:
@@ -194,7 +190,6 @@ def _sheets(source: str, path: str, data: bytes, base: dict) -> list[dict]:
 
 
 def _objects(suffix: str, text: str) -> list | None:
-    """The objects of a JSON array or a JSON Lines file; None when it holds anything else."""
     try:
         if suffix == ".json":
             found = json.loads(text)
@@ -241,7 +236,6 @@ def _text(base: dict, suffix: str, text: str) -> list[dict]:
 
 
 def _items(source: str, path: str, data: bytes, rev_time: str) -> list[dict]:
-    """The items of a file whose bytes are ``data``; Unreadable when it is an asset."""
     suffix = PurePosixPath(path).suffix.lower()
     base = _base(source, path, len(data), rev_time, "text")
     if suffix in MARKITDOWN:
@@ -258,8 +252,6 @@ def _items(source: str, path: str, data: bytes, rev_time: str) -> list[dict]:
 
 
 def _within(seconds: float, work: Callable[[], list[dict]]) -> list[dict]:
-    """``work()``, run on a thread of its own; Unreadable("timeout") when it takes longer than ``seconds``. A converter
-    cannot be stopped from outside: the thread is left to end on its own, and what it gives is dropped."""
     outcome: dict = {}
 
     def run() -> None:
@@ -281,8 +273,6 @@ def _within(seconds: float, work: Callable[[], list[dict]]) -> list[dict]:
 def read(
     source: str, path: str, size: int, rev_time: str, load: Callable[[int], bytes | None], *, seconds=READ_SECONDS
 ) -> Read:
-    """The items of the file at ``path`` of ``size`` bytes, last changed at ``rev_time``, as source ``source`` gives
-    them; ``load(limit)`` gives its bytes, or None past ``limit``. An asset when it cannot be read (see the module)."""
     data = load(MAX_FILE_BYTES) if size <= MAX_FILE_BYTES else None
     if data is None:
         return Read([asset(source, path, size, rev_time, "too_large")], "too_large")

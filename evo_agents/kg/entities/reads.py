@@ -15,7 +15,6 @@ from evo_agents.kg.visibility import Visibility
 
 
 def node_rows(view, ceiling: tuple[int, int] | None, kinds=()) -> Iterator[tuple]:
-    """(node_id, kind, name, props) of the nodes of ``view`` of ``kinds`` (every kind when empty) the reader sees."""
     wanted = set(kinds)
     for n in view.snap.nodes:
         if (not wanted or n["kind"] in wanted) and Visibility.reads(Visibility.policy(n), view.reader, ceiling):
@@ -24,15 +23,12 @@ def node_rows(view, ceiling: tuple[int, int] | None, kinds=()) -> Iterator[tuple
 
 
 def edge_rows(view, ceiling: tuple[int, int] | None, rel: str) -> Iterator[tuple[str, str]]:
-    """(src, dst) of the edges of ``view`` with ``rel`` the reader sees."""
     for e in view.snap.edges:
         if e["rel"] == rel and Visibility.reads(Visibility.policy(e), view.reader, ceiling):
             yield e["src"], e["dst"]
 
 
 def item_rows(view, ceiling: tuple[int, int] | None) -> Iterator[tuple]:
-    """(item_id, rev, hash, visible) of the whole-item units of ``view`` by item id, visible 1 when the reader sees the
-    unit and 0 when it is above the ceiling."""
     for row in sorted((r for r in view.snap.units.values() if r[2] == ""), key=lambda r: r[1]):
         # a unit without a level or location is read as the lowest, as ``SnapshotView.unit_spans`` reads it
         seen = within(view.reader, row[7]) and Visibility.reads((row[8] or 0, row[9] or 0), view.reader, ceiling)
@@ -40,8 +36,6 @@ def item_rows(view, ceiling: tuple[int, int] | None) -> Iterator[tuple]:
 
 
 def cluster_rows(view) -> list[tuple]:
-    """(cluster_id, level, node_id) of each member of a cluster of ``view``, by cluster and node; empty for a graph
-    built without clusters."""
     found = view.snap.found
     if found is None:
         return []

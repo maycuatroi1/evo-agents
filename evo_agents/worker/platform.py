@@ -21,8 +21,6 @@ from pathlib import Path
 
 
 class Platform:
-    """The system named ``name`` (a value of ``sys.platform``); see the module."""
-
     macos = False
     linux = False
     keychain = False  # the macOS keychain may keep Claude Code's login
@@ -34,7 +32,6 @@ class Platform:
         self.name = name
 
     def manager(self, run=None, sleep=None, agent: str = ""):
-        """The service manager that keeps the daemon of ``agent`` running (``service.Manager``)."""
         from evo_agents.worker.service import ServiceError
 
         raise ServiceError(
@@ -43,23 +40,19 @@ class Platform:
         )
 
     def supervision(self, env: Mapping[str, str], ppid: int | None, cgroup: str | None, agents: Path | None, run):
-        """The service manager of this process (``selfupdate.supervisor.Supervision``)."""
         from evo_agents.worker.selfupdate.supervisor import Supervision
 
         return Supervision(None, reason=f"no service manager this daemon knows on {self.name}")
 
     def clock_through_sleep(self) -> int | None:
-        """The id of the clock that counts on while the machine sleeps; None for none."""
         return None
 
     def power(self):
-        """The power assertions of this system (``power.Power``); PowerUnavailable where it has none."""
         from evo_agents.worker.power import PowerUnavailable
 
         raise PowerUnavailable(f"the daemon makes power assertions on macOS only, not on {self.name}")
 
     def playwright_cache(self, env: Mapping[str, str]) -> Path:
-        """This user's cache directory of Playwright's browsers."""
         return Path(env.get("XDG_CACHE_HOME") or "~/.cache").expanduser() / "ms-playwright"
 
 
@@ -114,7 +107,6 @@ class Linux(Platform):
 
 
 def of(name: str | None = None) -> Platform:
-    """The system named ``name``, this one (``sys.platform``) by default."""
     name = sys.platform if name is None else name
     if name == "darwin":
         return MacOS(name)

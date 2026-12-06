@@ -45,8 +45,6 @@ KEY = "timing_ms"  # the key of the phases in a result's structuredContent
 
 
 class CallTiming:
-    """The seconds each phase of one call took, summed when a phase runs twice."""
-
     def __init__(self, started: float | None = None):
         self.started = time.perf_counter() if started is None else started
         self.phases: dict[str, float] = {}
@@ -55,7 +53,6 @@ class CallTiming:
         self.phases[name] = self.phases.get(name, 0.0) + max(seconds, 0.0)
 
     def ms(self, *, total: bool = True) -> dict[str, float]:
-        """The phases in milliseconds, ``pack`` derived from ``tool``, and ``total`` until now when asked."""
         phases = dict(self.phases)
         if "tool" in phases:
             phases["pack"] = max(phases["tool"] - phases.get("search", 0.0) - phases.get("walk", 0.0), 0.0)
@@ -64,7 +61,6 @@ class CallTiming:
         return {name: round(seconds * 1000, 3) for name, seconds in phases.items()}
 
     def header(self, **extra: float) -> str:
-        """The phases as a Server-Timing header's value, ``extra`` (in milliseconds) added."""
         shown = {**self.ms(), **extra}
         return ", ".join(f"{name};dur={value:.3f}" for name, value in shown.items())
 
@@ -78,8 +74,6 @@ def current() -> CallTiming | None:
 
 @contextmanager
 def timing(started: float | None = None) -> Iterator[CallTiming]:
-    """A ``CallTiming`` that ``phase`` records into while the block runs; ``started``: when the request arrived, a
-    ``time.perf_counter()`` reading."""
     found = CallTiming(started)
     token = _current.set(found)
     try:
@@ -90,7 +84,6 @@ def timing(started: float | None = None) -> Iterator[CallTiming]:
 
 @contextmanager
 def phase(name: str) -> Iterator[None]:
-    """Time the block as phase ``name`` of the current call; nothing outside ``timing()``."""
     found = _current.get()
     if found is None:
         yield
@@ -103,7 +96,6 @@ def phase(name: str) -> Iterator[None]:
 
 
 def attach(result: dict, found: CallTiming | None) -> dict:
-    """``result`` with ``found``'s phases under KEY in its structuredContent, when it has one."""
     data = result.get("structuredContent") if isinstance(result, dict) else None
     if found is None or not isinstance(data, dict):
         return result

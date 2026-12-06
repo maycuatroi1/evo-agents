@@ -51,8 +51,6 @@ HOLDOUT_OVERLAP = 0.8  # a query holding this share of a holdout question's word
 
 
 def terms(text: str) -> list[str]:
-    """The words of ``text`` as the asked index holds them and a query reads them: each word and camelCase part of
-    two letters or more, lower case without accents, but the stop words, once each in order."""
     found = []
     for word in text_search.query_words(text):
         for term in (word, *text_search.camel_parts(word)):
@@ -63,15 +61,11 @@ def terms(text: str) -> list[str]:
 
 
 def fts_query(text: str) -> str | None:
-    """The FTS5 query of ``text`` against the asked index: any of its ``terms``; None when it has none."""
     found = terms(text)
     return " OR ".join('"' + t.replace('"', '""') + '"' for t in found) if found else None
 
 
 def match(words: list[str], text: str) -> float:
-    """How well a row's asked ``text`` matches a query's ``words`` (``terms``), from 0 to 1: each word of the query
-    the row holds counts log(1 + its repeats), over what every word at MAX_REPEAT would. Not BM25: the index holds a
-    few hundred short rows whose words repeat across them, where BM25's inverse document frequency reads near 0."""
     if not words:
         return 0.0
     counts: dict[str, int] = {}
@@ -82,7 +76,6 @@ def match(words: list[str], text: str) -> float:
 
 
 def prior(weight: float) -> float:
-    """The multiplier of a node clicked with total ``weight``: 1 for none, approaching PRIOR_MAX."""
     return 1.0 + (PRIOR_MAX - 1.0) * (1.0 - math.exp(-max(weight, 0.0) / PRIOR_SCALE))
 
 
@@ -92,10 +85,6 @@ def decay(age_days: float) -> float:
 
 @dataclass(frozen=True)
 class Label:
-    """One search's label as the build reads it: the query, its results and clicks (each a dict with ``id``,
-    ``rank``, ``path``; an explored result also ``explored``, the rank it was put at, and ``p``, its chance), the files opened after its grep, when it was searched, and its
-    sensitivity label as the graph's integers (level, location, audience as ``label_aud`` stores it, or None)."""
-
     query: str
     results: list[dict] = field(default_factory=list)
     clicks: list[dict] = field(default_factory=list)
@@ -108,8 +97,6 @@ class Label:
 
 @dataclass(frozen=True)
 class Row:
-    """One row of the asked index: a node, the sensitivity label of the labels it holds, its prior and its words."""
-
     node_id: str
     level: int
     location: int
@@ -129,7 +116,6 @@ def _first_click(label: Label) -> int | None:
 
 
 def _explored(label: Label) -> tuple[int, str] | None:
-    """(rank, id) of the result exploration put in the label, if any."""
     for result in label.results:
         rank = _rank({"rank": result.get("explored")})  # the rank printed, which mentions can make the label's differ
         if rank in EXPLORE_RANKS and isinstance(result.get("p"), (int, float)) and isinstance(result.get("id"), str):
@@ -138,9 +124,6 @@ def _explored(label: Label) -> tuple[int, str] | None:
 
 
 def propensities(labels: Iterable[Label]) -> dict[int, float]:
-    """The chance an agent looks at rank k of a search's results, k from 1 to MAX_RANK, non-increasing and at least
-    PROPENSITY_FLOOR: the cascade estimate (the module's docstring), 1 / k while fewer than MIN_PROPENSITY_LABELS
-    labels have results, and the exploration ratio for rank 5 once MIN_EXPLORED explorations came at ranks 4 and 5."""
     labels = [label for label in labels if label.results]
     shown, reached = defaultdict(int), defaultdict(int)
     explored, explored_clicks = defaultdict(int), defaultdict(int)
@@ -169,8 +152,6 @@ def propensities(labels: Iterable[Label]) -> dict[int, float]:
 
 
 def repeats_holdout(query: str, holdout: list[set[str]]) -> bool:
-    """Whether ``query`` repeats one of the ``holdout`` questions (their ``terms``): it holds HOLDOUT_OVERLAP of the
-    question's words, and they are at least half of its own."""
     words = set(terms(query))
     if not words:
         return False
@@ -178,10 +159,6 @@ def repeats_holdout(query: str, holdout: list[set[str]]) -> bool:
 
 
 class Nodes:
-    """How a label's ids and paths name the graph's nodes: an id as the text printed it or as stored (``refs``), and a
-    path by the File or Document node whose path it ends with, the longest such path when several, none when two of
-    that length are."""
-
     def __init__(self, known: set[str], paths: Mapping[str, list[str]]):
         self.known = known
         self.paths = paths
@@ -203,7 +180,6 @@ class Nodes:
 
 
 def rows(labels: Iterable[Label], nodes: Nodes, now: datetime, holdout: Iterable[str] = ()) -> list[Row]:
-    """The rows of the asked index the labels give (the module's docstring), ordered by node and label."""
     labels = list(labels)
     held = [set(terms(q)) for q in holdout]
     labels = [label for label in labels if not repeats_holdout(label.query, held)]
@@ -241,5 +217,4 @@ def rows(labels: Iterable[Label], nodes: Nodes, now: datetime, holdout: Iterable
 
 
 def audience_text(audience) -> str | None:
-    """An audience as ``label_aud`` stores it: None for none, else the JSON of its sorted principals."""
     return json.dumps(sorted(audience)) if audience else None

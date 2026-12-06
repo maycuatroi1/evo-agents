@@ -61,7 +61,6 @@ READ_KEYS = ("project", "tool", "text", "shown", "withheld", "why")
 
 
 def chat_only(ctx: AgentRunContext, what: str) -> None:
-    """Refuse, before anything else, outside a chat run of this worker: only the agent of a chat run ``what``."""
     kind = ctx.kind
     if not run_kinds.of(kind).talks:
         article = "an" if kind[:1] in "aeiou" else "a"
@@ -74,13 +73,10 @@ def chat_only(ctx: AgentRunContext, what: str) -> None:
 
 
 def chat_failed(exc: Exception) -> int | None:
-    """The exit status of a failure of a chat run's command: every refusal of the hub is 1, and the worker extra is
-    named as ``worker chat`` names it."""
     return failure(exc, "chat", hub_failed=EXIT_FAILED)
 
 
 def ask_payload(args, handle: str, body: str) -> dict:
-    """The body of the ask: the handle and text, and the brief fields, reason and priority only when given."""
     payload: dict = {"handle": handle, "body": body}
     for name in (*BRIEF, "priority"):
         value = getattr(args, name, None)
@@ -90,7 +86,6 @@ def ask_payload(args, handle: str, body: str) -> dict:
 
 
 def read_body(args) -> dict:
-    """The body of ``agent read``: the project, the tool and what it looks for."""
     tool = args.tool.replace("-", "_")
     body: dict = {"project": args.project, "tool": tool, "limit": args.limit}
     if getattr(args, "graph", None):
@@ -111,14 +106,11 @@ def read_body(args) -> dict:
 
 
 def read_json(answer: dict) -> dict:
-    """What ``--json`` prints of the hub's answer: its READ_KEYS, each null when the hub left it out."""
     return {key: answer.get(key) for key in READ_KEYS}
 
 
 @dataclass(frozen=True)
 class OneLine(Result):
-    """A result whose ``--json`` is one line of JSON, as ``agent read`` has always printed it."""
-
     def show(self, out: TextIO, as_json: bool) -> None:
         if as_json:
             print(json.dumps(self.data, ensure_ascii=False), file=out)
@@ -189,7 +181,6 @@ class AgentAsk(AgentCommand):
 
 
 def answer_payload(args) -> dict:
-    """The body of ``agent answer``: the outcome, and what is left when given."""
     return {"outcome": args.outcome, **({"left": args.left} if args.left else {})}
 
 

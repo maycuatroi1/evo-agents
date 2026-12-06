@@ -26,8 +26,6 @@ def might_define(text: str) -> bool:
 
 
 def definitions(text: str, path: str) -> list[dict]:
-    """``{"name", "form", "line", "qualname", "schema"}`` for each table the file defines: ``qualname`` is the class
-    that defines it (None for a Core ``Table`` outside a class), ``schema`` a literal ``schema=`` of a Core table."""
     if not might_define(text):
         return []
     try:
@@ -58,7 +56,6 @@ def _walk(body: list[ast.stmt], classes: list[str], path: str, core: bool, djang
 
 
 def _calls(stmt: ast.stmt):
-    """The calls of one statement, not those inside a nested class or function (``_walk`` reaches them itself)."""
     todo = [stmt]
     while todo:
         node = todo.pop()
@@ -119,7 +116,6 @@ def _truthy(node: ast.AST | None) -> bool:
 
 
 def _is_model(cls: ast.ClassDef) -> bool:
-    """A class whose base is written ``Model`` or ``<something>.Model``: Django's, in a file that names django."""
     for base in cls.bases:
         name = base.id if isinstance(base, ast.Name) else base.attr if isinstance(base, ast.Attribute) else None
         if name == "Model":
@@ -128,7 +124,6 @@ def _is_model(cls: ast.ClassDef) -> bool:
 
 
 def _app_label(path: str) -> str | None:
-    """The directory of ``models.py`` (or of the ``models/`` package) a model is in: Django's default app label."""
     parts = PurePosixPath(path).parts
     for i in range(len(parts) - 1, 0, -1):
         stem = parts[i][:-3] if parts[i].endswith(".py") else parts[i]

@@ -15,10 +15,6 @@ from evo_agents.kg.snapshot import text as snapshot_text
 
 @dataclass(frozen=True)
 class StoreRows:
-    """What a snapshot is made of, the rows of one build: its content hash, its live node and edge rows
-    (NODE_COLUMNS, EDGE_COLUMNS), its full-text rows keyed as ``node_fts_rows`` keeps them (folded), the folded text
-    of its code by file node id, and its top label and audience."""
-
     content_hash: str
     nodes: tuple[tuple, ...]
     edges: tuple[tuple, ...]
@@ -48,7 +44,6 @@ UNIT_KEYS = ("unit", "item", "anchor", "rev", "hash", "source", "span")
 
 
 def asked_order(rows) -> tuple[tuple, ...]:
-    """Asked rows in one order whatever read them: by node, then by the JSON of the rest (an audience may be None)."""
     return tuple(sorted((tuple(r) for r in rows), key=lambda r: (r[0], json.dumps(r[1:]))))
 
 
@@ -56,7 +51,6 @@ CLUSTER, MEMBER, LINK = "k", "m", "l"  # the kinds of a ``cluster_rows`` row
 
 
 def cluster_rows(found: Clusters | None) -> tuple[tuple, ...]:
-    """``found`` as rows: (CLUSTER, id, its dict), (MEMBER, node id, [top, sub]), (LINK, [level, a, b], weight)."""
     if found is None:
         return ()
     rows: list[tuple] = [(CLUSTER, cid, c) for cid, c in found.clusters.items()]
@@ -66,12 +60,10 @@ def cluster_rows(found: Clusters | None) -> tuple[tuple, ...]:
 
 
 def cluster_order(rows) -> tuple[tuple, ...]:
-    """``cluster_rows`` rows in one order whatever read them: by kind, then by the JSON of the key."""
     return tuple(sorted(rows, key=lambda r: (r[0], json.dumps(r[1]))))
 
 
 def rows_clusters(rows) -> Clusters | None:
-    """The clusters of ``cluster_rows`` rows; None without a cluster, as ``SnapshotView.clusters``."""
     out = Clusters()
     for kind, key, value in paced(rows):
         if kind == CLUSTER:
@@ -84,7 +76,6 @@ def rows_clusters(rows) -> Clusters | None:
 
 
 def rows_vectors(rows: StoreRows) -> snapshot_text.Vectors | None:
-    """The vectors of ``rows`` (``StoreRows.vectors``), None without them."""
     from evo_agents.kg.rank import semantic
 
     if not rows.vectors or not rows.vector_info:
@@ -102,6 +93,5 @@ def rows_vectors(rows: StoreRows) -> snapshot_text.Vectors | None:
 
 
 def vector_reader(dim: int):
-    """What reads the bytes of a vector of ``dim`` half floats, as kg_embeddings keeps it, into an ``array("f")``."""
     unpack = struct.Struct(f"<{dim}e").unpack
     return lambda data: array("f", unpack(bytes(data)))

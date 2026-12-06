@@ -26,7 +26,6 @@ NO_RECOMMENDED = (
 
 
 def ask_body(ctx: AgentRunContext, request: dict | None) -> dict:
-    """The decision ``worker ask`` asks: its question, options and what else it carries, checked."""
     args = ctx.args
     if request is None:
         options = asked_options(args)
@@ -57,7 +56,6 @@ def ask_body(ctx: AgentRunContext, request: dict | None) -> dict:
 
 
 def asked_lines(answer: dict, decision_id: int, question: str, request: dict | None, kind: str) -> list[str]:
-    """What ``worker ask`` prints once the hub took the decision."""
     if request is not None and answer.get("state") == "answered":  # the hub found the owner's secret and answered
         return [
             f"Decision #{decision_id} was answered by the hub at once: {answer.get('answer_text') or ''}".rstrip(),

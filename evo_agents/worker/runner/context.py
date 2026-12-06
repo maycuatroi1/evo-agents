@@ -51,8 +51,6 @@ SENDER_GRACE = 30.0  # seconds the events left have to reach the hub once the ru
 
 
 def _own_keys(curator: dict | None) -> tuple[str | None, str | None, str | None, str | None]:
-    """The judge, replay, history and probe keys of a run of the Curator, taken out of its spec (None for another
-    run)."""
     if curator is None:
         return None, None, None, None
     kinds = ("judge", "replay", "history", "probe")
@@ -60,7 +58,6 @@ def _own_keys(curator: dict | None) -> tuple[str | None, str | None, str | None,
 
 
 def _evolve_key(spec: dict, curator: dict | None) -> str | None:
-    """The key of an evolve run, taken out of its spec: its role's (``curator.evolve_key``), else the spec's own."""
     found = curator.pop("evolve_key", None) if curator is not None else None
     own = spec.pop("evolve_key", None)
     return found or own
@@ -72,9 +69,6 @@ def _curator_of(spec: dict) -> dict | None:
 
 
 class Run:
-    """One run on this worker, from the claim to its last report: its state and log, what the heartbeat asks of it,
-    the parts every kind shares, and its kind (``kind``)."""
-
     def __init__(self, daemon: RunHost, spec: dict):
         self.daemon = daemon
         self.spec = spec
@@ -143,10 +137,7 @@ class Run:
         home.save_run(self.record)
         self.kind: RunKind = kind_class(spec)(self)
 
-    # Events
-
     def event(self, kind: str, body: dict, at: datetime | None = None) -> None:
-        """Spool an event of the run and write it to its log, redacted as a session's digest is (``credentials.redact``)."""
         at = at or now()
         self.watchdog.saw(kind, body)  # the session's running cost, for the watchdog of a run of the Curator
         for listen in self.listeners:
@@ -168,20 +159,14 @@ class Run:
             self.log_bytes += len(line)
 
     def agent_event(self, event: AgentEvent) -> None:
-        """An event of the run's agent, headless or in a terminal: the files the adapter took out of it go to the
-        run's outputs (``Outputs.take``), and its body, which links to them, to the run's log."""
         self.event(event.kind, self.outputs.take(event), event.at)
 
     @functools.cached_property
     def outputs(self) -> Outputs:
-        """The run's outputs on their way to the hub (``runner.outputs``)."""
         return Outputs(self)
 
     def note(self, text: str, **extra) -> None:
-        """A ``system`` event: what the daemon does with the run."""
         self.event("system", {"text": text, **extra})
-
-    # Control from the heartbeat and the daemon
 
     def request_stop(self, reason: str) -> None:
         if self.stop_reason is None:
@@ -196,7 +181,6 @@ class Run:
             await asyncio.to_thread(verify_jobs.stop_all, self.daemon.home.run_dir(self.id) / verify_jobs.JOBS_DIR)
 
     def check(self) -> None:
-        """Stopped when the run was asked to stop or ran out of time."""
         if self.stop_reason is not None:
             raise Stopped(self.stop_reason)
         if self.loop.time() > self.deadline:
@@ -204,47 +188,35 @@ class Run:
             raise Stopped("timeout")
 
     def spawn(self, coro) -> asyncio.Task:
-        """Run ``coro`` next to the run, cancelled once the run is over here; its task."""
         task = asyncio.create_task(coro)
         self._background.add(task)
         task.add_done_callback(self._background.discard)
         return task
 
     def unsupported(self, what: str, why: str) -> None:
-        """The owner asked for something this worker cannot do: say so once in the run's log."""
         if what in self.unsupported_noted:
             return
         self.unsupported_noted.add(what)
         self.note(f"The owner asked for a {what}; this worker cannot do it ({why}), so the run goes on.")
 
     def request_takeover(self) -> None:
-        """The heartbeat says the owner asked to drive the agent in a terminal (``Agent.request_takeover``)."""
         self.agent.request_takeover()
 
     def request_handback(self) -> None:
-        """The heartbeat says the owner asked to let the agent go on headless (``Agent.request_handback``)."""
         self.agent.request_handback()
 
     def open_terminal(self) -> None:
-        """The heartbeat says a browser waits for the run's terminal (``Terminal.open_web``)."""
         self.agent.terminal.open_web()
 
     def inbox_waits(self) -> None:
-        """The heartbeat counts messages of the owner in the inbox: hand them to the agent, and wake a run that waits
-        for its owner's answer."""
         self.inbox_arrived.set()
         self.spawn(self.inbox.deliver())
 
     def renew_credentials(self) -> None:
-        """The heartbeat says the hub lost the run while this worker was silent and gave it back: the leases the loss
-        ended, the GitHub tokens among them revoked, are taken again (``RunCredentials.renew``)."""
         self.note("The hub lost the run while this worker was silent and gave it back; its leases are taken again.")
         self.spawn(self.credentials.renew())
 
     def request_park(self) -> None:
-        """The heartbeat says the hub parked the run, or that a new run resumes it. A run of a kind that parks stops
-        its agent at the end of its turn, and keeps its session and worktrees; another run is no longer this
-        worker's."""
         if not self.kind.parks:
             self.request_stop("gone")
             return
@@ -263,10 +235,6 @@ class Run:
         return self.kind.parks and self.park_asked.is_set()
 
     def request_finish(self) -> None:
-        """The heartbeat says the owner ended the chat of an author run, or, for a run of another kind, answered a
-        decision of the run with an option that ends it (``ends_run``): it ends done once the agent's turn is over,
-        which for a run without a chat takes the answer first (``Conversation.wait_for_answer``), never sent back to
-        the steps of its plan (``Conversation.keep_going``)."""
         if self.ended or self.finish_asked.is_set():
             return
         log.info("finish asked", extra={"run_id": self.id, "phase": self.agent.phase})
@@ -280,26 +248,18 @@ class Run:
             )
 
     async def watch(self) -> str | None:
-        """For a run of the Curator, after a heartbeat: the watchdog (``Watchdog.watch``) over its worktrees."""
         return await self.watchdog.watch(self.kind.watched())
 
-    # Time
-
     def agent_starts(self) -> None:
-        """The run's timeout counts from the first start of its agent."""
         if not self.agent_started:
             self.agent_started = True
             self.deadline = self.loop.time() + self.timeout_s
 
     def agent_seconds(self) -> float:
-        """The agent time the run has used, as its timeout counts it: none before its agent first started, and none
-        while it waits for its owner's answer, whose time moves the deadline back once the wait is over."""
         if not self.agent_started:
             return 0.0
         clock = self.waiting_since if self.waiting_since is not None else self.loop.time()
         return max(self.timeout_s - max(self.deadline - clock, 0.0), 0.0)
-
-    # The run
 
     async def main(self) -> None:
         sender = asyncio.create_task(self.sender.run())
@@ -310,7 +270,6 @@ class Run:
             await self._wind_down(sender)
 
     async def _work(self) -> None:
-        """The run's steps, its last report and its uploads; bounded by its local deadline (``deadline.bounded``)."""
         try:
             await self._go()
             if self.ended:
@@ -352,9 +311,6 @@ class Run:
             await self.reports.end(ending.state, **ending.fields)
 
     async def _wind_down(self, sender: asyncio.Task) -> None:
-        """The run is over here: it ended, was parked, or the daemon stops. Its leases go back, its events go to the
-        hub, and its worktrees leave the plan's branches. Each part is done whatever the one before it raised (a full
-        disk raises OSError in many of them): the leases go back, finished_at is written and the branches are let go."""
         for task in list(self._background):
             task.cancel()
         await self._part("the run's web terminal was not closed", self.agent.terminal.close_web)
@@ -399,14 +355,10 @@ class Run:
         await self._part("the run's branches were not let go", self.kind.release_branch)
 
     async def _stop_scope(self) -> None:
-        """Stop the scopes of the run's agent (``run_scope``), and every process in them, unless the run is parked:
-        the background jobs a parked run waits for go on in its scope until a run resumes it."""
         if not self.parked:
             await run_scope.stop(self.id, self.daemon.env)
 
     async def _move_keys(self) -> None:
-        """Move the private keys the run left under ~/.ssh to ~/.evo/keys-of-runs/run-<id> (``run_keys``), and say so
-        in its log, naming the run and the paths, never what a key holds."""
         env = self.daemon.env
         moved = await asyncio.to_thread(
             run_keys.move_keys, self.ssh_before, run_keys.ssh_dir(env), run_keys.keys_root(env), self.id
@@ -424,7 +376,6 @@ class Run:
         log.warning("moved the private keys a run left under ~/.ssh", extra={"run_id": self.id, "keys": keys})
 
     async def _part(self, failed: str, part) -> None:
-        """Await ``part()`` of the teardown; what it raises is logged as ``failed`` and the teardown goes on."""
         try:
             await part()
         except Exception:

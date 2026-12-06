@@ -34,8 +34,6 @@ _CONTROLLING_TTY = (
 
 
 class Ring:
-    """The last ``limit`` bytes of a terminal's output."""
-
     def __init__(self, limit: int = RING_BYTES):
         self.limit = limit
         self._data = bytearray()
@@ -52,7 +50,6 @@ class Ring:
         return len(self._data)
 
     def snapshot(self) -> bytes:
-        """What is kept, from the start of a line when older output fell out, so the replay starts clean."""
         data = bytes(self._data)
         if self.dropped:
             newline = data.find(b"\n", 0, 4096)
@@ -71,9 +68,6 @@ def _set_size(fd: int, cols: int, rows: int) -> None:
 
 
 class Attached:
-    """``tmux attach`` of one session on a PTY of its own: what it prints comes out of ``output`` (None once it has
-    ended) and goes to ``ring``; ``write`` types into it and ``resize`` sizes it."""
-
     def __init__(self, master: int, proc, ring: Ring):
         self.master = master
         self.proc = proc
@@ -142,7 +136,6 @@ class Attached:
             self._read_off()
 
     def sent(self, count: int) -> None:
-        """``count`` bytes of output went to the websocket."""
         self.queued -= count
         if self.queued < LOW_WATER:
             self._read_on()

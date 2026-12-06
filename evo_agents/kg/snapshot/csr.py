@@ -13,7 +13,6 @@ except ImportError:  # the snapshot then makes its indexes in pure Python
 
 
 def _array(values) -> array:
-    """``values`` (a numpy array of integers below 2**32) as an ``array('I')``."""
     assert _np is not None
     out = array("I")
     out.frombytes(values.astype(_np.uint32).tobytes())
@@ -21,10 +20,6 @@ def _array(values) -> array:
 
 
 def _side(count: int, node, other, edges, ascending: bool = False) -> tuple[array, array]:
-    """(start, edges) of the CSR index of the edges ``edges`` by their end ``node``, each node's by ``other`` end,
-    then by edge number. When ``edges`` ascend, the edge number is the order of ties already: (node, other) as one
-    key is sorted with each one's position, or not at all when it ascends with them, as the ends of edges in
-    ``edge_order`` do."""
     np = _np
     assert np is not None
     if ascending and count < 2**31:
@@ -44,8 +39,6 @@ def _side(count: int, node, other, edges, ascending: bool = False) -> tuple[arra
 
 
 def index(count: int, src: array, dst: array, groups) -> dict | None:
-    """Per (relation, status) of ``groups`` (its edge numbers), (out_start, out_edges, in_start, in_edges) over
-    ``count`` nodes, as ``snapshot.partitions_of`` makes them; None without numpy."""
     if _np is None:
         return None
     s = _np.frombuffer(src, dtype=_np.uint32).astype(_np.int64) if len(src) else _np.zeros(0, dtype=_np.int64)

@@ -46,8 +46,6 @@ UNCOVERED_SHOWN = (
 
 
 def in_repo(node: dict, repo: str | None) -> bool:
-    """Whether ``node`` is of ``repo``, a source of the project or its git repo: the source its readable id starts
-    with, or the repo its props name (a file's ``repo``, a symbol's key). Any node when ``repo`` is None."""
     if repo is None:
         return True
     props = node.get("props") or {}
@@ -62,7 +60,6 @@ def in_repo(node: dict, repo: str | None) -> bool:
 
 
 def file_of(node: dict) -> tuple[str | None, str]:
-    """(repo, path) of the file a node is or lies in, by its props; the node's id for a node of no path."""
     props = node.get("props") or {}
     key = props.get("key")
     repo = props.get("repo") or (key[0] if isinstance(key, list) and key and isinstance(key[0], str) else None)
@@ -71,8 +68,6 @@ def file_of(node: dict) -> tuple[str | None, str]:
 
 
 def file_part(ref: str) -> str:
-    """The file a readable id lies in: ``app:a/b.py`` of ``app:a/b.py::Search.run`` and of ``app:a/b.py#setup``,
-    the id itself for a file and any other node."""
     for sep in ("::", "#"):
         if sep in ref:
             return ref.split(sep, 1)[0]
@@ -80,11 +75,6 @@ def file_part(ref: str) -> str:
 
 
 def grouped(refs: list[str], shown: list[tuple[str, list[str]]]) -> list[str]:
-    """The lines of each result (``shown``: the readable id of the hit that mentions it, "" for one found by its
-    words, then its lines, in the results' order), those of a symbol or section whose file an earlier result lies in
-    moved under the last line of that file's, its id written from ``::`` or ``#`` on (``  [::Search.run] lines
-    4-9``): the file's path is printed once. A node a hit mentions goes under the hit, wherever that went, even when
-    a file the query's terms found (``KgSearch._with_terms``) took a place between them."""
     blocks: dict[str, list[str]] = {}
     current = None  # the block the last hit went to
     for ref, (source, own) in zip(refs, shown, strict=True):
@@ -102,9 +92,6 @@ def grouped(refs: list[str], shown: list[tuple[str, list[str]]]) -> list[str]:
 
 
 def spread_files(results: list[dict]) -> list[dict]:
-    """``results`` with a node of a file one before it lies in, and a chat message past the first CHAT_LEAD, moved
-    from the first FULL_LINES to just after them, in its order, so the results shown whole name as many files as they
-    can; the file's line keeps it under it (``grouped``)."""
     head: list[dict] = []
     later: list[dict] = []
     files: set = set()
@@ -122,22 +109,16 @@ def spread_files(results: list[dict]) -> list[dict]:
 
 
 def names_step(results: list[dict], query: str) -> bool:
-    """Whether the first result is a plan step ``query`` names by its title: the files it mentions follow it, and
-    are what the reader asks for, so the code its English terms find (``KgSearch._with_terms``) takes no place
-    among them."""
     return bool(results) and results[0]["kind"] == "PlanStep" and same_words(results[0]["name"] or "", query)
 
 
 def code_where(numbers: list[int]) -> str | None:
-    """The lines of a code hit as a result line names them: ``line 12`` or ``lines 12, 40, 88``."""
     if not numbers:
         return None
     return f"line {numbers[0]}" if len(numbers) == 1 else "lines " + ", ".join(str(n) for n in numbers)
 
 
 class KgSearch(Tool):
-    """kg_search."""
-
     name = "kg_search"
 
     def run(self, query: str, kinds: list | None = None, limit: int = 10, repo: str | None = None) -> tuple[str, dict]:
@@ -201,9 +182,6 @@ class KgSearch(Tool):
 
     @staticmethod
     def _uncovered(store: SnapshotView, query: str, results: list[dict], code: dict[str, list[int]]) -> list[str]:
-        """The words of ``query`` that no shown result holds: in its name, path or body (whole, as a prefix or as a
-        substring), in the code lines of a listed file, or, for a word the glossary translates, by an English term it
-        gives. [] when every word is held or nothing is shown."""
         if not results:
             return []
         ids = [n["id"] for n in results]
@@ -222,10 +200,6 @@ class KgSearch(Tool):
     def _with_terms(
         self, store: SnapshotView, query: str, terms: list[str], results: list[dict], limit: int, repo: str | None
     ) -> list[dict]:
-        """``results`` with, after their first TERM_LEAD, the TERM_SLOTS visible files (TERM_KINDS) a search of
-        ``query``'s ASCII words and its English ``terms`` (``glossary``) ranks first, each of a file none before it
-        lies in, moved up when ``results`` held it lower, cut at ``limit``. A question asked in Vietnamese finds the documents and plans written in it by its own words, and
-        the code, named and commented in English, by the terms."""
         lead = results[:TERM_LEAD]
         files = {file_of(n) for n in lead}
         words = [w for w in query_words(query) if w.isascii()]  # the English words the query holds already
@@ -254,15 +228,12 @@ class KgSearch(Tool):
 
     @staticmethod
     def _stood_names(store: SnapshotView, stood: dict[str, list[str]]) -> dict[str, str]:
-        """For each result that stands for matched entities, their names as its line shows them."""
         entity = store.nodes(sorted({e for why in stood.values() for e in why}))
         return {nid: ", ".join(entity[e]["name"] if e in entity else e for e in why) for nid, why in stood.items()}
 
     def _search_hits(
         self, store: SnapshotView, query: str, kinds: list | None, limit: int, repo: str | None
     ) -> list[dict]:
-        """The visible nodes of ``repo`` the ranking puts first, the node an id in ``query`` names before them, read
-        further when the clearance left out some of the first."""
         vector = semantic.query_vector(store, query, self.session.semantic)
         ids = None if kinds or repo else self._ranked(store, query, limit, vector)
         if ids is None:
@@ -286,8 +257,6 @@ class KgSearch(Tool):
         return hits
 
     def _ranked(self, store: SnapshotView, query: str, limit: int, vector) -> list[str]:
-        """The ids a search of any kind and repo ranks first: by the project's walk, else by locate's reading of the
-        text and meaning matches, else in their order."""
         scored = store.search_scored(
             query, limit=max(limit * 4, 30), deprecated=self.visibility.deprecated, vector=vector
         )
@@ -313,11 +282,6 @@ class KgSearch(Tool):
         limit: int | None = None,
         uncovered: list[str] | None = None,
     ) -> list[str]:
-        """The text of kg_search: a header with the label most results have, their status unless it is SHARED_STATUS,
-        the count of results only when it is short of ``limit`` (the build is in the structured result), and a line
-        for each result, the first FULL_LINES whole and the others by id alone, the nodes of one file under the first
-        of them (``grouped``); ``stood`` names the entities a document stands for; ``uncovered`` the words of the query no
-        shown result holds, at most UNCOVERED_SHOWN of them, in place of "none holds all N words"."""
         stood = stood or {}
         words = len(query_words(query))
         # No result holds the whole query: the header says so, and the results stay at ``limit``, since
@@ -358,7 +322,6 @@ class KgSearch(Tool):
         return lines + grouped([readable(n["id"]) for n in results], shown)
 
     def _plain_search(self, store: SnapshotView, query: str, kinds: list | None, limit: int) -> tuple[str, dict]:
-        """kg_search by plain BM25: the nodes in its order, no mention, cut or exploring; the passages matched."""
         if self.session.plain_files:
             from evo_agents.kg.rank import filebm25
 
@@ -392,8 +355,6 @@ class KgSearch(Tool):
         }
 
     def _seen_beyond(self, store: SnapshotView, ids: list[str], wanted: int, search) -> list[dict]:
-        """Up to ``wanted`` nodes the reader sees that ``search(n)`` ranks past ``ids``, reading 4 times as many
-        candidates each round, up to SEARCH_REACH: the label filter runs before the cut, not after it."""
         known, out = set(ids), []
         want = max(len(ids), wanted) * 4
         while len(out) < wanted:
@@ -410,9 +371,6 @@ class KgSearch(Tool):
     def _with_code(
         self, store: SnapshotView, query: str, results: list[dict], limit: int, repo: str | None
     ) -> tuple[list[dict], dict[str, list[int]]]:
-        """``results`` with the visible files whose code or markup holds the most words of ``query`` that read as a
-        search of code (``search.code_words``) after its first CODE_LEAD, those already listed left in their place,
-        cut at ``limit``; and the lines of each listed file that hold the words."""
         words = code_words(query)
         if not words:
             return results, {}
@@ -429,8 +387,6 @@ class KgSearch(Tool):
         return merged, {n["id"]: store.code_lines(n["id"], words) for n in merged if n["id"] in held}
 
     def _explore(self, store: SnapshotView, results: list, hits: list, via: dict) -> tuple[int, float] | None:
-        """With an explorer, maybe put a hit past ``results`` that no agent read after a search yet at rank 4 or 5 of
-        them, in place, the last result dropped when that makes one more: (its rank, the chance it had), else None."""
         if self.session.explorer is None:
             return None
         shown = {n["id"] for n in results}

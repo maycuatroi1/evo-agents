@@ -13,11 +13,6 @@ _last = 0
 
 
 def uuid7() -> str:
-    """Time-ordered UUIDv7, strictly increasing within this process.
-
-    Run IDs take part in the corpus merge order, so two runs started in the same millisecond must still
-    compare in the order they started.
-    """
     global _last
     ms = time.time_ns() // 1_000_000
     rand = int.from_bytes(os.urandom(10), "big")
@@ -32,8 +27,6 @@ def uuid7() -> str:
 
 
 def uuid7_time(value: str) -> dt.datetime | None:
-    """The time a UUIDv7 such as a run id holds (its first 48 bits, milliseconds since the epoch); None for any other
-    value."""
     try:
         parsed = uuid.UUID(value)
     except (ValueError, TypeError, AttributeError):
@@ -48,12 +41,10 @@ def utc_now() -> str:
 
 
 def utc_text(moment: dt.datetime) -> str:
-    """``moment`` in the format of ``utc_now``, which sorts as text in time order."""
     return moment.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 def parse_utc(value: str) -> dt.datetime:
-    """ISO 8601, with or without a trailing Z, as an aware UTC datetime. A naive value is taken as UTC."""
     parsed = dt.datetime.fromisoformat(value)
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=dt.UTC)
@@ -61,15 +52,12 @@ def parse_utc(value: str) -> dt.datetime:
 
 
 def normalize_time(value: str | None) -> str:
-    """ISO 8601 to a fixed-width UTC string that sorts correctly as text. Empty stays empty."""
     if not value:
         return ""
     return parse_utc(value).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 def rev_key(rev: str | None) -> str:
-    """Revisions that are plain integers are ordered and compare numerically. Anything else (a git blob
-    SHA, an etag) carries no order: it compares equal here, so the run that observed it decides."""
     if rev and rev.isdigit():
         return "n" + rev.zfill(30)
     return ""

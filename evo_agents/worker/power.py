@@ -58,27 +58,22 @@ _THROUGH_SLEEP = _through_sleep_id(sys.platform)
 
 
 def clock_through_sleep() -> float:
-    """Seconds on a clock that goes on while the machine sleeps, which time.monotonic does not."""
     if _THROUGH_SLEEP is None:
         return time.time()
     return time.clock_gettime(_THROUGH_SLEEP)
 
 
 class PowerUnavailable(Exception):
-    """No power assertion can be made here, and why."""
+    pass
 
 
 class Power(Protocol):
-    """Power assertions: ``hold`` makes them and returns what ``release`` lets go of."""
-
     def hold(self, name: str) -> list[int]: ...
 
     def release(self, held: list[int]) -> None: ...
 
 
 class MacPower:
-    """IOKit's power assertions (IOPMAssertionCreateWithName, IOPMAssertionRelease), through ctypes."""
-
     def __init__(self):
         try:
             iokit = ctypes.CDLL(ctypes.util.find_library("IOKit") or IOKIT)
@@ -136,14 +131,10 @@ class MacPower:
 
 
 def power_for(platform: str | None = None) -> Power:
-    """The power assertions of ``platform`` (this one by default); PowerUnavailable where it has none."""
     return platforms.of(platform or None).power()
 
 
 class KeepAwake:
-    """The power assertions of the daemon, held while it holds at least one run (``update``) and let go at its stop
-    (``close``). Where they cannot be made, that is logged once and the daemon goes on."""
-
     def __init__(self, name: str, power: Callable[[], Power] = power_for):
         self.name = f"{ASSERTION_NAME} {name}: holding runs"[:MAX_NAME_CHARS]
         self._power_for = power
@@ -156,8 +147,6 @@ class KeepAwake:
         return self._held is not None
 
     def update(self, runs: int) -> None:
-        """The daemon holds ``runs`` runs now: hold the assertions when it holds one, let them go when none. It never
-        raises: a run starts or ends whatever becomes of the assertions."""
         try:
             if runs > 0 and self._held is None:
                 self._hold()
@@ -198,9 +187,6 @@ class KeepAwake:
 
 
 class WakeWatch:
-    """Notices that the machine slept from the turns of the daemon's loops; ``wall`` and ``monotonic`` are the clocks
-    (time.time and time.monotonic; tests pass their own)."""
-
     def __init__(
         self,
         *,
@@ -217,9 +203,6 @@ class WakeWatch:
         self._slept_until = float("-inf")  # on the wall clock: the end of the last sleep logged
 
     def turn(self, loop: str) -> float | None:
-        """Loop ``loop`` begins a turn. The seconds the machine slept since its previous turn when the wall clock
-        passed the monotonic one by more than the slack, which holds claims for ``hold`` seconds from now; else
-        None."""
         wall, monotonic = self.wall(), self.monotonic()
         previous = self._turns.get(loop)
         self._turns[loop] = (wall, monotonic)
@@ -246,5 +229,4 @@ class WakeWatch:
         return slept
 
     def hold_left(self) -> float:
-        """Seconds until the daemon claims again after the last sleep noticed; 0 when it may claim now."""
         return max(0.0, self._hold_until - self.monotonic())

@@ -54,7 +54,6 @@ class Tally:
 
 
 def fetch(url: str, token: str | None, timeout: float) -> tuple[int | None, bytes]:
-    """(status, body) of a GET, or (None, error name) when no answer came."""
     request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"} if token else {})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:

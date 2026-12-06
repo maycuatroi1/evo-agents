@@ -21,9 +21,6 @@ from evo_agents.worker.gitops import PROTECTED, PushRefused
 
 
 class PushRule:
-    """Whether a push of a kind of run to ``branch`` goes to a default branch of the repo (one of ``protected``): False
-    when it does not, True when it does and the rule lets it; PushRefused otherwise."""
-
     replays = False  # a push to a branch the remote moved on replays the run's commits on its tip (``git_replay``)
 
     def check(
@@ -39,8 +36,6 @@ class PushesNothing(PushRule):
 
 @dataclass(frozen=True)
 class OwnBranches(PushRule):
-    """Only branches of its own, never a default branch; ``named`` also lets the branch its task names for the repo."""
-
     who: str  # who pushes them, "a chat run"
     whose: str  # whose branches they are, "a chat run"
     form: str  # their form, "chat/<run>"

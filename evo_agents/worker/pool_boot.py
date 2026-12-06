@@ -20,7 +20,6 @@ SETTINGS_MARK = "# evo-bootstrap settings:"
 
 
 def join_secret(args) -> tuple[str | None, str | None]:
-    """(code, token) of ``worker join``: its --code, or its --token, else EVO_JOIN_TOKEN; exactly one of them."""
     token = args.token
     if args.code is not None and token is not None:
         raise HubError("give --code or --token, not both: a pairing code and a join token each join a machine alone")
@@ -35,15 +34,12 @@ def join_secret(args) -> tuple[str | None, str | None]:
 
 
 def bootstrap_script() -> str:
-    """The text of deploy/worker/bootstrap.sh, as the package ships it."""
     return resources.files("evo_agents.worker").joinpath(BOOTSTRAP).read_text(encoding="utf-8")
 
 
 def render_user_data(
     url: str, token: str | None, script: str | None = None, agent_tokens: dict[str, str] | None = None
 ) -> str:
-    """The bootstrap script as cloud-init user-data: its settings line replaced with the hub and the join token, or,
-    with ``agent_tokens`` (handle to the join token of that agent's pool), the hub and one node per agent."""
     script = bootstrap_script() if script is None else script
     lines = script.splitlines(keepends=True)
     marks = [index for index, line in enumerate(lines) if line.startswith(SETTINGS_MARK)]

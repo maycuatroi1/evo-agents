@@ -59,11 +59,10 @@ GRAPH_GB = 1.0  # the room a build is taken to need before any graph of the extr
 
 
 class DiskFull(BenchError):
-    """No room for the next build: the reserve cannot be kept even with every graph not in use evicted."""
+    pass
 
 
 def extractor() -> str:
-    """Digest of what a bench graph is made with; a change of it builds the graphs again (see the module)."""
     from evo_agents.kg import text
     from evo_agents.kg.bench.rows_file import ROWS_FORMAT
     from evo_agents.kg.connectors import git, gitcli
@@ -113,12 +112,9 @@ class Layout:
         return f"{slug(task.repo)}-{task.commit[:12].lower()}"
 
     def memo(self, repo: str) -> Path:
-        """The memo of the repo's builds, a directory of its own, shared by the repo's snapshots."""
         return self.base / "memo" / slug(repo)
 
     def vectors(self, repo: str) -> Path:
-        """The vectors of the repo's snapshots, by the digest of a row's text: a snapshot embeds only the rows no
-        other snapshot of the repo had (with the API backend, that is what is paid for)."""
         return self.base / "vectors" / f"{slug(repo)}.vectors"
 
     def harness(self, task: Task) -> Path:
@@ -136,14 +132,8 @@ def layout(cache: Path) -> Layout:
     return Layout(cache, extractor())
 
 
-# -- room ----------------------------------------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Room:
-    """What the graphs may take of the cache's disk (see the module): a cap on them (None: none) and a reserve of free
-    space no build goes under."""
-
     cap_gb: float | None = CAP_GB
     reserve_gb: float | None = None  # None: RESERVE_GB, or RESERVE_SHARE of a smaller disk
 
@@ -158,8 +148,6 @@ DEFAULT_ROOM = Room()
 
 @dataclass
 class Cached:
-    """A graph in the cache, of any extractor: its project, when a run last used it, and its size."""
-
     project: Path
     used: float
     bytes: int
@@ -171,7 +159,6 @@ class Cached:
 
 
 def tree_bytes(path: Path) -> int:
-    """What the files under ``path`` take on disk, the marker aside: writing the size into it changes no size."""
     total = 0
     for root, _, files in os.walk(path):
         for name in files:
@@ -187,7 +174,6 @@ def tree_bytes(path: Path) -> int:
 
 
 def remove_tree(path: Path) -> None:
-    """Delete ``path`` and what is under it, read-only files too (git's packs on Windows); what stays is ignored."""
 
     def writable(func, name, _exc) -> None:
         with contextlib.suppress(OSError):
@@ -201,7 +187,6 @@ def remove_tree(path: Path) -> None:
 
 
 def disk_usage(path: Path):
-    """The disk ``path`` is on: total, used and free bytes."""
     return shutil.disk_usage(path)
 
 
@@ -214,7 +199,6 @@ def _marker(project: Path) -> dict | None:
 
 
 def _sized(project: Path, marker: dict) -> int:
-    """The graph's size from its marker; a marker written before markers held it gets it, its mtime (last use) kept."""
     size = marker.get("bytes")
     if isinstance(size, int):
         return size
@@ -230,8 +214,6 @@ def _sized(project: Path, marker: dict) -> int:
 
 
 def cached(lay: Layout) -> list[Cached]:
-    """Every graph under the cache's kg directory, of this extractor or another, built or not (a build in flight or
-    one that died has no marker: its last use is the newest mtime of its files)."""
     found = []
     for home in sorted((lay.cache / "kg").glob("*/home")):
         current = home.parent.name == lay.extractor
@@ -254,7 +236,6 @@ def cached(lay: Layout) -> list[Cached]:
 
 
 def _need(task: Task, found: list[Cached]) -> int:
-    """The room the task's build is taken to need: the mean graph of its repo, else of the extractor, else GRAPH_GB."""
     mine = [g.bytes for g in found if g.current]
     repo = [g.bytes for g in found if g.current and g.name.rsplit("-", 1)[0] == slug(task.repo)]
     sizes = repo or mine
@@ -262,8 +243,6 @@ def _need(task: Task, found: list[Cached]) -> int:
 
 
 def _evict(graph: Cached) -> None:
-    """Delete a graph, its marker first so no run takes it for built meanwhile; an extractor left with no graph goes
-    whole (its memo, harness and shards were for graphs no run builds any more)."""
     (graph.project / MARKER).unlink(missing_ok=True)
     remove_tree(graph.project)
     base = graph.project.parent.parent
@@ -276,9 +255,6 @@ def _evict(graph: Cached) -> None:
 
 
 def make_room(lay: Layout, task: Task, room: Room, keep: frozenset[str] = frozenset()) -> list[Cached]:
-    """Evict graphs until the task's build fits under the cap and leaves the reserve free (see the module): another
-    extractor's first, then the least recently used, never one in ``keep`` (names of this extractor's graphs) nor one
-    used within GRACE. Raises DiskFull when the reserve cannot be kept; going over the cap only evicts what it can."""
     lay.base.mkdir(parents=True, exist_ok=True)
     found = cached(lay)
     need = _need(task, found)
@@ -311,11 +287,6 @@ WARM_CHUNK = 8 << 20
 
 
 def warm(project: Path) -> int:
-    """Read a graph's files once, so a search times the ranking of a graph a server holds open and not a cold disk.
-
-    A served graph is read from memory after its first questions; a bench task opens a graph it may have built hours
-    and 100 GB of other graphs before, so its first search would time the disk (docs/kg-bench.md, p95 latency).
-    Returns the bytes read."""
     read = 0
     with contextlib.suppress(OSError), (project / ROWS).open("rb") as fh:
         while chunk := fh.read(WARM_CHUNK):
@@ -325,7 +296,6 @@ def warm(project: Path) -> int:
 
 @contextlib.contextmanager
 def bench_home(home: Path):
-    """EVO_KG_HOME set to the bench's kg home while a build or a run reads it, then put back."""
     before = os.environ.get("EVO_KG_HOME")
     os.environ["EVO_KG_HOME"] = str(home)
     try:
@@ -338,8 +308,6 @@ def bench_home(home: Path):
 
 
 class _BenchGit(Git):
-    """Git of the bench's clones: never prompting, BenchError when it runs over GIT_TIMEOUT."""
-
     def __init__(self, directory: Path | None = None):
         super().__init__(directory, timeout=GIT_TIMEOUT, env=NO_PROMPT, encoding=None, errors="strict")
 
@@ -350,7 +318,6 @@ class _BenchGit(Git):
 
 
 def ensure_commit(lay: Layout, task: Task, git_url: str = GITHUB_URL) -> Path:
-    """The bare clone of the task's repo, holding its base commit: cloned or fetched as needed."""
     clone = lay.clone(task.repo)
     if not clone.is_dir():
         clone.parent.mkdir(parents=True, exist_ok=True)
@@ -367,8 +334,6 @@ def ensure_commit(lay: Layout, task: Task, git_url: str = GITHUB_URL) -> Path:
 
 
 def write_harness(lay: Layout, task: Task, clone: Path) -> Path:
-    """The harness of the task's graph: one git source at the base commit, labelled public (``build_graph`` gives the
-    build the memo of its repo)."""
     root = lay.harness(task)
     root.mkdir(parents=True, exist_ok=True)
     name = lay.name(task)
@@ -412,9 +377,6 @@ class Built:
 def build_graph(
     lay: Layout, task: Task, *, git_url: str = GITHUB_URL, room: Room = DEFAULT_ROOM, keep: frozenset[str] = frozenset()
 ) -> Built:
-    """The graph of the task's repo at its base commit: reused when built with this extractor (its last use noted),
-    else synced and built once ``make_room`` made room for it, ``keep`` and the task's own graph never evicted.
-    DiskFull goes up to the caller: no task can be asked once the disk is short."""
     if lay.built(task):
         with contextlib.suppress(OSError):
             os.utime(lay.project_dir(task) / MARKER)
@@ -456,7 +418,6 @@ def build_graph(
 
 
 def prune_graph(lay: Layout, task: Task) -> None:
-    """Delete the graph of the task's repo and commit, and its harness: ``run --prune`` keeps only graphs in flight."""
     forget()  # the snapshot held in memory may be this graph's
     (lay.project_dir(task) / MARKER).unlink(missing_ok=True)
     remove_tree(lay.project_dir(task))
@@ -464,14 +425,12 @@ def prune_graph(lay: Layout, task: Task) -> None:
 
 
 def prune_repo(lay: Layout, repo: str) -> None:
-    """Delete the bare clone of ``repo``, the memo of its builds and its cache of vectors."""
     remove_tree(lay.clone(repo))
     remove_tree(lay.memo(repo))
     lay.vectors(repo).unlink(missing_ok=True)
 
 
 def build_seconds(lay: Layout, bench: str) -> float | None:
-    """The mean time a build of ``bench`` took with this extractor (any set's when it has none yet); None before any."""
     try:
         rows = [json.loads(line) for line in (lay.base / "builds.jsonl").read_text().splitlines() if line.strip()]
     except FileNotFoundError:
@@ -481,7 +440,6 @@ def build_seconds(lay: Layout, bench: str) -> float | None:
 
 
 def snapshots(tasks: list[Task]) -> list[Task]:
-    """One task per repo and commit: the graphs ``tasks`` need."""
     seen: dict[tuple[str, str], Task] = {}
     for task in tasks:
         seen.setdefault((task.repo.lower(), task.commit.lower()), task)
@@ -489,7 +447,6 @@ def snapshots(tasks: list[Task]) -> list[Task]:
 
 
 def estimate(lay: Layout, bench: str, tasks: list[Task]) -> float | None:
-    """Hours the graphs of ``tasks`` not built yet would take, at the mean of the builds so far; None before any."""
     mean = build_seconds(lay, bench)
     if mean is None:
         return None

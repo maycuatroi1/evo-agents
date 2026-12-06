@@ -44,8 +44,6 @@ V = TypeVar("V")
 
 @dataclass
 class View:
-    """The clusters of build b as one reader sees them."""
-
     reason: str | None = None
     nodes: list[dict] = field(default_factory=list)  # visible members, by id
     clusters: dict[str, dict] = field(default_factory=dict)  # visible clusters of both levels
@@ -54,7 +52,6 @@ class View:
 
 
 def view(store: SnapshotView, visibility: Visibility) -> View:
-    """The visible clusters of build b, recounted and renamed over their visible members."""
     stored = store.clusters()
     if stored is None:
         coverage = store.build_row()["coverage"].get("clusters") or {}
@@ -97,10 +94,6 @@ def view(store: SnapshotView, visibility: Visibility) -> View:
 
 
 class ViewCache(Generic[V]):
-    """The last ``kept`` views, by a key that names the artifact read and the reader's view of it (the clearance, the
-    audience and whether the build holds nothing above them). A view is never changed once made, so callers share it.
-    Concurrent misses of the same key wait on one computation instead of racing on the GIL."""
-
     def __init__(self, kept: int = VIEWS_KEPT):
         self.kept = kept
         self._views: OrderedDict[Hashable, V] = OrderedDict()
@@ -169,14 +162,11 @@ def _member(n: dict) -> dict:
 
 
 def _edges(found: View, ids: list[str]) -> list[list[int]]:
-    """The visible member edges between two of ``ids``, as [index, index, weight] into ``ids``."""
     index = {nid: i for i, nid in enumerate(ids)}
     return [[index[a], index[z], w] for (a, z), w in sorted(found.pairs.items()) if a in index and z in index]
 
 
 def cluster_map(found: View, with_nodes: bool) -> dict:
-    """The level-1 clusters, largest first, the links between them, and (``with_nodes``) every visible member with
-    its clusters and the visible edges between members."""
     top = sorted((c for c in found.clusters.values() if c["level"] == 1), key=lambda c: (-c["size"], c["id"]))
     links = sorted(
         ({"a": a, "b": z, "weight": w} for (level, a, z), w in found.links.items() if level == 1),
@@ -195,8 +185,6 @@ def cluster_map(found: View, with_nodes: bool) -> dict:
 
 
 def cluster_detail(found: View, cid: str) -> dict | None:
-    """One visible cluster of either level: its subclusters, its visible members, the visible edges between them and
-    the clusters of its level its members' edges reach; None when no member of it is visible."""
     if cid not in found.clusters:
         return None
     level = found.clusters[cid]["level"]
@@ -213,9 +201,6 @@ def cluster_detail(found: View, cid: str) -> dict | None:
 
 
 def whole(store: SnapshotView, visibility: Visibility, limit: int, found: View | None = None) -> dict:
-    """Every visible node, at most ``limit`` by id, with the level-1 cluster it counts in, and the visible edges between
-    two of them as [source index, target index, type index into ``rels``]. ``found`` is the reader's view of build b,
-    counted here when not given."""
     found = found if found is not None else view(store, visibility)
     top = {n["id"]: n["cluster"] for n in found.nodes}
     nodes, edges = store.live_graph()

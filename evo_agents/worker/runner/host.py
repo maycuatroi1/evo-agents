@@ -19,8 +19,6 @@ if TYPE_CHECKING:
 
 
 class RunHost(Protocol):
-    """The daemon as its runs use it."""
-
     @property
     def home(self) -> WorkerHome: ...
     @property

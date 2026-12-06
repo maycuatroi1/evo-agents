@@ -21,7 +21,6 @@ def _article(kind: str) -> str:
 
 
 def kinds_of(kinds: tuple[str, ...]) -> str:
-    """The runs of ``kinds`` in words: "a plan run", "a plan run or an author run"."""
     return " or ".join(f"{_article(kind)} {kind} run" for kind in kinds)
 
 
@@ -33,8 +32,6 @@ ONE_STEP = (
 
 @dataclass(frozen=True)
 class Kind:
-    """What a kind of run may do (see the module)."""
-
     name: str
     refuses: str = ONE_STEP  # why a command its agent does not use refuses it: {run}, {command}, {kinds}, {result}
     pushes: PushRule = push_rules.OTHER
@@ -51,8 +48,6 @@ class Kind:
     directory: bool = True  # its record names a directory with a worktree of each repo; else one worktree, or none
 
     def refusal(self, run_id: int, command: str, kinds: tuple[str, ...]) -> str:
-        """Why `evo-agents worker COMMAND`, which only the agent of a run of ``kinds`` uses, refuses run ``run_id`` of
-        this kind."""
         return self.refuses.format(run=run_id, command=command, kinds=kinds_of(kinds), result=runs.RESULT_FILE)
 
 
@@ -138,13 +133,10 @@ CONTAINER_KINDS = tuple(name for name, kind in KINDS.items() if kind.container)
 
 
 def of(name: str | None) -> Kind:
-    """The kind named ``name``; a run of one step's for a name this worker does not know, as ``runner.kinds``
-    runs it."""
     return KINDS.get(name or "step") or KINDS["step"]
 
 
 def push_rule(name: str) -> PushRule:
-    """What a run of kind ``name`` pushes; for CURATOR, a Builder's or an evolve run's."""
     if name == CURATOR:
         return push_rules.CURATOR
     found = KINDS.get(name)
@@ -152,8 +144,6 @@ def push_rule(name: str) -> PushRule:
 
 
 def kind_refusal(run_id: int, kind: str, kinds: tuple[str, ...], command: str) -> str:
-    """Why `evo-agents worker COMMAND`, which only the agent of a run of ``kinds`` uses, refuses run ``run_id`` of
-    ``kind``."""
     if kinds in (("review",), ("author",)):
         return (
             f"run {run_id} is {_article(kind)} {kind} run: only the agent of {_article(kinds[0])} {kinds[0]} run uses "

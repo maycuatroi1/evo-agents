@@ -55,7 +55,6 @@ class Tuning:
 
     @property
     def bm25(self) -> tuple[float, float, float, float, float]:
-        """The weights of node_fts's columns: node_id, kind, name, path, body."""
         return (0.0, 0.0, self.bm25_name, self.bm25_path, self.bm25_body)
 
     def semantic_settings(self) -> semantic.Settings:
@@ -65,7 +64,6 @@ class Tuning:
         return {f.name: getattr(self, f.name) for f in fields(self)}
 
     def overrides(self) -> dict:
-        """The keys whose value is not the default."""
         base = Tuning()
         return {k: v for k, v in self.to_json().items() if v != getattr(base, k)}
 
@@ -147,7 +145,6 @@ _CHECKS = {
 
 
 def _number(key: str, value):
-    """``value`` as the number ``key`` holds, in its range."""
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         raise SettingsError(f"{key} must be a number")
     try:
@@ -165,7 +162,6 @@ def _number(key: str, value):
 
 
 def _check(key: str, value):
-    """``value`` as the type ``key`` holds, or SettingsError saying what is wrong."""
     if key not in KEYS:
         raise SettingsError(f"{key} is not a KG setting: {', '.join(KEYS)}")
     check = _CHECKS.get(key)
@@ -173,7 +169,6 @@ def _check(key: str, value):
 
 
 def parse_value(key: str, text: str):
-    """The value of ``--set KEY=VALUE``: json when it reads as json (numbers, null), else the text itself."""
     try:
         value = json.loads(text)
     except ValueError:
@@ -182,7 +177,6 @@ def parse_value(key: str, text: str):
 
 
 def of(data: dict | None, base: Tuning = DEFAULT) -> Tuning:
-    """``base`` with the keys of ``data`` set; SettingsError for an unknown key or a value out of range."""
     if data is None:
         return base
     if not isinstance(data, dict):
@@ -191,8 +185,6 @@ def of(data: dict | None, base: Tuning = DEFAULT) -> Tuning:
 
 
 def rebuild_keys(before: Tuning, after: Tuning) -> list[str]:
-    """The keys that differ between ``before`` and ``after`` and need a new build to take effect (semantic_mode counts
-    when it moves to or from off: vectors are written or dropped by a build)."""
     changed = [k for k in KEYS if getattr(before, k) != getattr(after, k)]
     out = [k for k in changed if k in BUILD_KEYS]
     if "semantic_mode" in changed and "off" in (before.semantic_mode, after.semantic_mode):
@@ -208,11 +200,7 @@ def diff(before: Tuning, after: Tuning) -> dict:
     }
 
 
-# -- on this machine ----------------------------------------------------------------------------------------------
-
-
 def read_file(root: Path) -> dict:
-    """The overrides the project's settings.json holds, {} without one."""
     path = Path(root) / SETTINGS_FILE
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -226,8 +214,6 @@ def read_file(root: Path) -> dict:
 
 
 def read(root: Path) -> Tuning:
-    """The project's tuning: the defaults, then semantic.json (mode and model), then settings.json. A value that is not
-    valid is an error naming the file."""
     base = DEFAULT
     try:
         chosen = semantic.read_settings(root)
@@ -242,8 +228,6 @@ def read(root: Path) -> Tuning:
 
 
 def write(root: Path, tuning: Tuning, *, reason: str | None = None, figures: dict | None = None) -> Tuning:
-    """Keep ``tuning``: the semantic mode and model in semantic.json, the other overrides in settings.json, and a line of
-    settings-history.jsonl with what the file held before, the reason and the figures cited."""
     import time
 
     root = Path(root)
@@ -277,29 +261,20 @@ def history(root: Path) -> list[dict]:
 
 
 def undo(root: Path) -> Tuning | None:
-    """Put back what the last change replaced (the change itself is a line of history, so a second undo undoes the
-    undo); None when nothing was ever changed."""
     found = history(root)
     if not found:
         return None
     return write(root, of(found[-1]["before"]), reason="undo")
 
 
-# -- one run under another tuning ---------------------------------------------------------------------------------
-
 _OVERRIDE: list[Tuning] = []
 
 
 def override_of(project=None) -> Tuning | None:
-    """The tuning a run asked for (``overriding``), which every store opened meanwhile uses in place of the project's."""
     return _OVERRIDE[-1] if _OVERRIDE else None
 
 
 class overriding:
-    """``with overriding(overrides):`` stores opened by project read search settings from ``overrides`` (a dict of
-    keys, or None for none) on top of the defaults, whatever the project's files hold: how ``kg bench run --settings``
-    and the hub's measure ask a candidate. Build keys cannot be tried this way (``rebuild_keys``)."""
-
     def __init__(self, overrides: dict | None):
         self.tuning = None if not overrides else of(overrides)
 

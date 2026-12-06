@@ -64,8 +64,6 @@ TOOL_KINDS = {
 
 
 def text_of(content) -> str | None:
-    """The text of a tool result's content: a string, or a list of content blocks, its images left out
-    (``tool_result`` takes them out as files)."""
     if content is None:
         return None
     if isinstance(content, str):
@@ -80,9 +78,6 @@ def text_of(content) -> str | None:
 
 
 def _image_of(block) -> ToolImage | None:
-    """The image of a block of a tool's result, ``{"type": "image", "source": {"type": "base64", "media_type",
-    "data"}}``, as Claude Code gives a browser's screenshot or a Read of an image file; None for any other block, and
-    for one whose type or bytes do not decode."""
     source = block.get("source") if isinstance(block, dict) and block.get("type") == "image" else None
     if not isinstance(source, dict) or source.get("type") != "base64" or not isinstance(source.get("data"), str):
         return None
@@ -95,15 +90,10 @@ def _image_of(block) -> ToolImage | None:
 
 
 def thinking_event(text: str, signature) -> AgentEvent:
-    """A thinking block's text: the agent's words when it is a narration (``digest.is_narration``), else a thought."""
     return (message_chunk if digest.is_narration(signature) else thought_chunk)(text)
 
 
 def tool_result(call_id: str, status: str, content) -> AgentEvent:
-    """The ``tool_call_update`` of a tool's result, headless (``events_of``) or from the transcript of a session a
-    person drives (``interactive.claude_transcript_events``): its text as before, and each image of it, once per
-    SHA-256, a file of the event (``AgentEvent.files``) that its content links to (``outputs.output_link``) instead of
-    holding the base64. The run sends those files as outputs of source tool (``runner.outputs``)."""
     event = tool_update(call_id, status, text_of(content))
     found = (_image_of(block) for block in (content if isinstance(content, list) else []))
     images = {image.sha256: image for image in found if image is not None}
@@ -122,10 +112,6 @@ def _true(value) -> bool:
 
 
 class Background:
-    """The commands the agent runs in the background, from what Claude Code reports of them (the module's docstring):
-    each Bash call with ``run_in_background`` until its result names its task or says it did not start, and each task
-    the CLI reports running in the background until it reports its end."""
-
     def __init__(self) -> None:
         self.calls: dict[str, str | None] = {}  # tool_use_id -> task id; None until the CLI names the task
         self.running: dict[str, str] = {}  # task id -> description, of the tasks running in the background
@@ -133,11 +119,9 @@ class Background:
 
     @property
     def pending(self) -> bool:
-        """Whether a command the agent started in the background may still run."""
         return bool(self.calls) or bool(self.running)
 
     def see(self, message) -> list[str]:
-        """Follow ``message`` of the SDK; the ids of the background tasks whose end it reports first."""
         from claude_agent_sdk import types as sdk
 
         if isinstance(message, sdk.AssistantMessage):
@@ -210,7 +194,6 @@ class Background:
         self.running[task] = description if isinstance(description, str) and description else known or ""
 
     def _end(self, task: str, info: dict, tool_use_id=None) -> bool:
-        """Note the end of ``task``; whether it is the first news of the end of a background command."""
         tracked = task in self.running or task in self.calls.values() or tool_use_id in self.calls
         description = self.running.pop(task, None)
         for call, known in list(self.calls.items()):
@@ -225,7 +208,6 @@ class Background:
         return True
 
     def describe(self, task: str) -> str:
-        """One line on a background task that ended, for FOLLOW_UP."""
         info = self.ended.get(task, {})
         line = f"- {info.get('summary') or info.get('description') or task} ({info.get('status') or 'ended'})"
         if info.get("output_file"):
@@ -234,7 +216,6 @@ class Background:
 
 
 def opens_turn(message) -> bool:
-    """Whether ``message`` comes from a turn: the CLI's init at the start of one, or the agent's own message."""
     from claude_agent_sdk import types as sdk
 
     if isinstance(message, (sdk.AssistantMessage, sdk.StreamEvent)):
@@ -243,7 +224,6 @@ def opens_turn(message) -> bool:
 
 
 def unix_time(value) -> str | None:
-    """A unix time of the CLI as ISO 8601 in UTC; None for anything else."""
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
         return None
     try:
@@ -253,8 +233,6 @@ def unix_time(value) -> str | None:
 
 
 def limit_of_text(text: str | None) -> dict | None:
-    """The limit an error of the agent's turn names, when it reads as the account's usage limit: ``{status:
-    rejected}``, with resets_at when the text carries the reset as a unix time; None otherwise."""
     if not text or not USAGE_LIMIT.search(text):
         return None
     found = RESET_STAMP.search(text)
@@ -263,15 +241,12 @@ def limit_of_text(text: str | None) -> dict | None:
 
 
 def auth_failure_of(text: str | None) -> str | None:
-    """The error of the agent's turn, on one line, when it reads as its account failing to authenticate (the API
-    refused its token); None otherwise."""
     if not text or not AUTH_FAILURE.search(text):
         return None
     return " ".join(text.split())[:AUTH_CHARS]
 
 
 def _raw_of(message) -> dict:
-    """A message of the SDK as the CLI wrote it, as far as the SDK keeps it."""
     data = getattr(message, "data", None)
     if isinstance(data, dict):
         return data
@@ -284,9 +259,6 @@ def _raw_of(message) -> dict:
 
 
 def context_of(message) -> int | None:
-    """The tokens of the context a message of the model read, as its usage counts them (``digest.context_tokens``:
-    input, cache creation and cache read); None for any other message, one of a subagent (``parent_tool_use_id``),
-    whose context is its own, and one no model sent."""
     from claude_agent_sdk import types as sdk
 
     if not isinstance(message, sdk.AssistantMessage) or message.parent_tool_use_id is not None:
@@ -297,8 +269,6 @@ def context_of(message) -> int | None:
 
 
 def first_request_of(message) -> dict | None:
-    """The FIRST_REQUEST keys of the run's usage from a message ``context_of`` reads, the first of which is the agent's
-    first request: the tokens it read from the cache and wrote to it. None for any other message."""
     if context_of(message) is None:
         return None
     usage = message.usage
@@ -306,7 +276,6 @@ def first_request_of(message) -> dict | None:
 
 
 def _block_events(block) -> list[AgentEvent]:
-    """The hub's events for one content block of an ``assistant`` message."""
     from claude_agent_sdk import types as sdk
 
     if isinstance(block, sdk.TextBlock):
@@ -332,9 +301,6 @@ def _block_events(block) -> list[AgentEvent]:
 
 
 def parent_of(message) -> str | None:
-    """The id of the tool call (Agent, or Task before Claude Code renamed it) that started the subagent ``message`` is
-    of: its ``parent_tool_use_id``, which the CLI sets on the messages a subagent sends, in the foreground or the
-    background, and on none of the main agent's. None for a message of the main agent."""
     parent = getattr(message, "parent_tool_use_id", None)
     if parent is None and isinstance(getattr(message, "data", None), dict):  # a message the SDK keeps raw
         parent = message.data.get("parent_tool_use_id")
@@ -342,8 +308,6 @@ def parent_of(message) -> str | None:
 
 
 def events_of(message) -> list[AgentEvent]:
-    """The hub's events for one message of ``ClaudeSDKClient.receive_messages()``; each event of a subagent's message
-    names the tool call that started the subagent (``parent_of``, ``common.with_parent``)."""
     parent = parent_of(message)
     return [with_parent(event, parent) for event in _events_of(message)]
 

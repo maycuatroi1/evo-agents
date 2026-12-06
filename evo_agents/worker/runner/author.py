@@ -50,12 +50,6 @@ if TYPE_CHECKING:
 
 
 class AuthorRun(RunKind):
-    """An author run: the skills its claim names downloaded and checked, a worktree of each of its repos this worker
-    has a checkout of, detached at origin's default branch, the skills written for the agent in the run's directory,
-    the agent writing a plan from its owner's request and talking with the owner in the run's chat, waiting for the
-    owner's reply after each turn (parked when it waits too long, and resumed in the same session and directory), and
-    nothing committed or pushed at its end, once the owner ended the chat."""
-
     traits = run_kinds.KINDS["author"]
     chat = True
     uploads_diff = False  # it changes nothing
@@ -127,8 +121,6 @@ class AuthorRun(RunKind):
         await run.reports.end("done", summary=run.summary, usage=run.outcome.usage if run.outcome else None)
 
     async def prepare(self, held: list[dict], bundles: list[tuple[dict, skills.Contents]]) -> None:
-        """The run's directory: new read-only worktrees of the repos ``held`` with the skills written in it, or the
-        parked run's, adopted."""
         run, directory = self.run, self.directory
         if directory.path is None:
             await directory.prepare_detached(held)
@@ -139,19 +131,12 @@ class AuthorRun(RunKind):
             (directory.path / runs.RESULT_DIR).mkdir(mode=0o700, exist_ok=True)
             directory.save()
 
-    # The chat
-
     async def post_chat(self) -> None:
-        """Post the agent's last message of the turn to the run's chat (``conversation.post_last_message``)."""
         said = await post_last_message(self.run)
         if said is not None:
             self.last_said = said
 
     async def after_turn(self) -> list[dict]:
-        """After each turn of the agent: its last message to the chat, then what starts its next turn: the owner's
-        messages it has not had, at once, when they hold a reply in the chat or answer every decision the agent asked
-        and has no answer to; else, unless the owner ended the chat, what the run waits for: those answers, or a
-        reply. None when the run ends."""
         run = self.run
         await self.post_chat()
         asked = self.conversation.open_asked()
@@ -188,12 +173,7 @@ class AuthorRun(RunKind):
             run.note("The owner ended the chat: the run ends done.")
         return messages
 
-    # The repos and the skills
-
     def held_repos(self, repos: list[dict]) -> list[dict]:
-        """The repos of the run this worker has a checkout of; RunFailed without one of the first, the harness. The
-        others are best effort: one without a checkout here, or that the project lists no origin for, is noted and left
-        out (``access.leaves_out``), while the harness goes on to the preflight, which fails on it without an origin."""
         run = self.run
         harness = repos[0].get("repo")
         if not isinstance(harness, str) or run.daemon.checkout_for(run.project, harness) is None:
@@ -213,8 +193,6 @@ class AuthorRun(RunKind):
         return held
 
     async def fetch_skills(self) -> list[tuple[dict, skills.Contents]]:
-        """Each skill the claim names, downloaded through its presigned GET and checked (size, SHA-256, contents) as
-        ``hub skills sync`` checks it; RunFailed when one is wrong or author.AUTHOR_SKILL is not among them."""
         wanted = author.AUTHOR_SKILL
         items = [item for item in self.run.spec.get("skills") or [] if isinstance(item, dict)]
         if not any(str(item.get("name") or "").lower() == wanted.lower() for item in items):
@@ -231,7 +209,6 @@ class AuthorRun(RunKind):
         return found
 
     async def fetch_skill(self, item: dict) -> skills.Contents:
-        """The skill ``item`` of the claim names, downloaded and checked; RunFailed when it is wrong."""
         name, version = str(item.get("name") or ""), item.get("version")
         problem = skills.name_problem(name)
         if problem:
@@ -254,7 +231,6 @@ class AuthorRun(RunKind):
             raise RunFailed(f"the bundle of skill {name} (version {version}) is not a skill: {exc}") from None
 
     def write_skills(self, bundles: list[tuple[dict, skills.Contents]]) -> None:
-        """Write each skill under author.SKILLS_DIR of the run's directory, where the agent's runtime finds it."""
         directory = self.directory.path
         base = directory.joinpath(*author.SKILLS_DIR.split("/"))
         try:
@@ -269,8 +245,6 @@ class AuthorRun(RunKind):
         self.run.note(f"Wrote {written} in {directory}.")
 
     def prompt(self) -> str:
-        """The run's prompt, with where each repo's worktree is when a folder is not named as its repo, and the repos
-        this worker has no checkout of."""
         prompt = self.run.spec.get("prompt") or ""
         moved = self.directory.moved()
         extra = []

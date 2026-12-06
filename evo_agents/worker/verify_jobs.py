@@ -54,8 +54,6 @@ DIR_MODE = 0o700
 
 
 class StillRunning(Exception):
-    """The wait on a job ran out while it still runs."""
-
     def __init__(self, record: dict):
         super().__init__(f"the verify (job {str(record.get('key', '?'))[:12]}) still runs")
         self.record = record
@@ -70,8 +68,6 @@ def key_of(repo: str, tree: str, commands: list[str]) -> str:
 
 
 async def tree_of(path: Path, scratch: Path) -> str:
-    """The tree ``git add -A`` would stage in the worktree at ``path``, leaving out RUN_COMMIT_EXCLUDES, written with a
-    copy of its index in ``scratch``, so its own index stays as it is."""
     _, out, _ = await gitops.RunGit(path).arun("rev-parse", "--git-path", "index")
     index = Path(out.strip())
     index = index if index.is_absolute() else path / index
@@ -87,9 +83,6 @@ async def tree_of(path: Path, scratch: Path) -> str:
         return out.strip()
     finally:
         copy.unlink(missing_ok=True)
-
-
-# Records
 
 
 def read(path: Path) -> dict | None:
@@ -122,8 +115,6 @@ def lock(directory: Path):
 
 
 def alive(record: dict) -> bool:
-    """Whether the process of a running job is still there: its pid started when the job noted; a job that has not
-    noted its pid yet only within SPAWN_GRACE of its start."""
     from evo_agents.worker.orphans import process_start
 
     pid = record.get("pid")
@@ -134,7 +125,6 @@ def alive(record: dict) -> bool:
 
 
 def passed(directory: Path, repo: str, tree: str, commands: list[str]) -> dict | None:
-    """The latest job that passed with ``commands`` in ``repo`` on ``tree``, or that left ``tree``; None."""
     found = [
         record
         for _, record in records(directory)
@@ -149,8 +139,6 @@ def passed(directory: Path, repo: str, tree: str, commands: list[str]) -> dict |
 def start(
     directory: Path, repo: str, worktree: Path, tree: str, commands: list[str], venv: str | None
 ) -> tuple[dict, bool]:
-    """The job of ``commands`` in ``repo`` on ``tree``: the one that passed or still runs (False), else a new one
-    (True), started once the jobs running on another tree of ``repo`` were stopped."""
     key = key_of(repo, tree, commands)
     path = directory / f"{key}.json"
     with lock(directory):
@@ -178,8 +166,6 @@ def start(
 
 
 def launch(path: Path, log: Path) -> None:
-    """Start the job of record ``path``, its output to ``log``, in a session of its own, through a shell that starts
-    it in the background and ends at once, so the job is nobody's child."""
     with open(log, "wb") as out:
         os.chmod(log, FILE_MODE)
         done = subprocess.run(
@@ -196,7 +182,6 @@ def launch(path: Path, log: Path) -> None:
 
 
 def stop(path: Path, record: dict, *, why: str) -> None:
-    """Stop a running job's process group (SIGTERM, then SIGKILL after STOP_GRACE) and mark it stopped."""
     pgid = record.get("pgid")
     if isinstance(pgid, int) and pgid > 1 and alive(record):
         ProcessGroup(pgid).stop(STOP_GRACE, lambda seconds: _ended(record, seconds))
@@ -206,7 +191,6 @@ def stop(path: Path, record: dict, *, why: str) -> None:
 
 
 def _ended(record: dict, seconds: float) -> bool:
-    """Whether the job of ``record`` ended within ``seconds``, looking every tenth of a second."""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline and alive(record):
         time.sleep(0.1)
@@ -214,7 +198,6 @@ def _ended(record: dict, seconds: float) -> bool:
 
 
 def stop_all(directory: Path, why: str = "the run ended") -> int:
-    """Stop every job still running in ``directory``; how many."""
     if not directory.is_dir():
         return 0
     stopped = 0
@@ -227,8 +210,6 @@ def stop_all(directory: Path, why: str = "the run ended") -> int:
 
 
 async def wait(path: Path, timeout: float | None) -> dict:
-    """The job's record once it no longer runs; StillRunning when ``timeout`` seconds pass first. A job whose
-    process is gone without a result is marked stopped."""
     loop = asyncio.get_running_loop()
     deadline = None if timeout is None else loop.time() + max(0.0, timeout)
     looked = loop.time()
@@ -266,20 +247,13 @@ HOW = {
 
 
 def describe(record: dict, how: str) -> str:
-    """The evidence line of the verify a step's report carries: which job, on which tree, and ``how`` ``done`` came
-    by its result (a key of HOW)."""
     return (
         f"Verify by the worker: job {str(record.get('key'))[:12]} on tree {str(record.get('tree'))[:12]}, started "
         f"{record.get('started_at')}, {took(record)} of commands; {HOW.get(how, how)}."
     )
 
 
-# The job's own process
-
-
 async def run(path: Path) -> int:
-    """Run the job of record ``path``: note its pid, make the repo's Python environment again when the daemon made
-    it, run the commands, and note the result, unless the record names another job by then."""
     from evo_agents.worker.home import WorkerStateError
     from evo_agents.worker.orphans import process_start
     from evo_agents.worker.step import verify as step_verify

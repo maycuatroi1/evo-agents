@@ -60,15 +60,11 @@ def _resolve_relative(path: str, module: str | None, level: int) -> str | None:
 
 
 class _Env:
-    """The names imports bind in one scope: ``names[local] = (module, member)``, member None for a module
-    bound as a whole; ``stars`` are modules imported with ``*``."""
-
     def __init__(self, names: dict | None = None, stars: tuple = ()):
         self.names: dict[str, tuple[str, str | None]] = dict(names or {})
         self.stars: tuple[str, ...] = stars
 
     def child(self, func: ast.AST, path: str) -> _Env:
-        """The scope of a function: its own imports added, names it assigns or takes as parameters removed."""
         env = _Env(self.names, self.stars)
         for name in _assigned(func):
             env.names.pop(name, None)
@@ -95,9 +91,6 @@ class _Env:
                 self.names[alias.asname or alias.name] = (base, alias.name)
 
     def via(self, chain: list[str]) -> list[list[str]]:
-        """``[module, qualname]`` pairs a call through the name chain ``a.b.f`` may reach, the longest module
-        first: ``from m import C`` then ``C.f()`` gives (m, C.f); ``import a`` then ``a.b.f()`` gives
-        (a.b, f) and (a, b.f)."""
         head, rest = chain[0], chain[1:]
         if head not in self.names:
             return [["module", m, head] for m in self.stars] if not rest else []
@@ -112,7 +105,6 @@ class _Env:
 
 
 def _imports_in(body: list) -> list:
-    """Import statements of a block and of the blocks nested in it (if, try, with), not of nested defs."""
     out = []
     for node in body:
         if isinstance(node, (ast.Import, ast.ImportFrom)):
@@ -124,7 +116,6 @@ def _imports_in(body: list) -> list:
 
 
 def _assigned(func: ast.AST) -> set[str]:
-    """Names a function binds itself: parameters, assignment and loop targets. They hide an import."""
     args = func.args
     names = {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
     names |= {a.arg for a in (args.vararg, args.kwarg) if a}
@@ -170,8 +161,6 @@ class _Extractor:
                 self.collect_import(node, top)
 
     def constants(self, body: list) -> None:
-        """A symbol of kind ``constant`` for each upper-case name the module's top level assigns, at its first
-        assignment; not a name a def of the file holds or an alias."""
         for node in body:
             if not isinstance(node, (ast.Assign, ast.AnnAssign)):
                 continue
@@ -222,8 +211,6 @@ class _Extractor:
         self.visit_body(node.body, anchor, qual, None, inner, scope)
 
     def base_via(self, base: ast.expr, name: str, parent: str | None, env: _Env) -> list[list[str]]:
-        """``via`` entries of one base of a class: a class of this file (in the enclosing class's body, or
-        at the top), else what the imports bind."""
         while isinstance(base, ast.Subscript):  # Generic[T], Base[int]
             base = base.value
         chain = dotted(base)
@@ -265,9 +252,6 @@ class _Extractor:
             self.constructor(call, chain, env, here)
 
     def reference(self, call: dict, node: ast.Attribute, cls: str | None, env: _Env, types: dict) -> None:
-        """A method read without a call, ``self.m`` or ``x.p``: found as the call ``self.m()`` or ``x.p()`` would be.
-        Most such reads are of data attributes and find nothing; the link stage keeps only those that find a function
-        (a property, a method passed on), never a class. ``self.a`` looks up the chain only when the class has bases."""
         member = super_member(node, cls) if cls else None
         chain = dotted(node)
         if member:
@@ -295,8 +279,6 @@ class _Extractor:
             self.add_xref(call, self.typing.named_callee(chain, env, cls, types))
 
     def constructor(self, call: dict, chain: list[str], env: _Env, types: dict) -> None:
-        """A call of a class, ``C(...)``, runs the ``__init__`` nearest up the chain of ``C``. Only a name written
-        as a class is tried; the link stage keeps it when the name is a class."""
         if not chain[-1].lstrip("_")[:1].isupper() or chain[0] in types or chain[0] in ("self", "cls"):
             return
         if chain[0] in self.top_names:
@@ -342,14 +324,6 @@ class _Extractor:
 
 
 def extract(text: str, path: str) -> dict | None:
-    """Return {"symbols", "imports", "calls", "xrefs", ["doc"]} or None if the file does not parse; doc is the
-    module's docstring.
-
-    symbols: {qualname, name, kind (class|function|method), top (top-level anchor), line, parent, [bases],
-    [returns], [items], [doc]}
-    imports: {module, top}; calls: {caller, callee, line, top}; xrefs: {caller, line, top, via};
-    [aliases]: {name: qualname} of module-level ``name = f`` for a def ``f`` of the file
-    """
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):

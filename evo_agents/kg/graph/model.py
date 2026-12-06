@@ -65,8 +65,6 @@ def edge_id(src: str, rel: str, dst: str) -> str:
 
 @dataclass
 class Graph:
-    """An assembled graph, ready to write: plain dicts keyed by id."""
-
     nodes: dict[str, dict] = field(default_factory=dict)
     edges: dict[str, dict] = field(default_factory=dict)
     derivations: dict[str, list[dict]] = field(default_factory=dict)  # elem id -> [{units, needs}]
@@ -89,18 +87,12 @@ class Graph:
 
 @dataclass
 class Clusters:
-    """The clusters of a graph (``evo_agents.kg.clusters``): each cluster's level (1 or 2), parent (a level-2 cluster's
-    level-1 cluster), label, size and members by kind; each member's level-1 cluster and level-2 cluster, if any; and
-    the weight of the edges between two clusters of a level, keyed (level, a, b) with a < b."""
-
     clusters: dict[str, dict] = field(default_factory=dict)
     members: dict[str, tuple[str, str | None]] = field(default_factory=dict)
     links: dict[tuple[int, str, str], float] = field(default_factory=dict)
 
 
 def key_conflicts(graph: Graph) -> dict[tuple[str, str], list[str]]:
-    """Keys that more than one node of the graph would hold, under the same predicate as the nodes_key
-    index. Checked before writing, so a violation names its nodes instead of surfacing as an IntegrityError."""
     holders: dict[tuple[str, str], list[str]] = defaultdict(list)
     for nid, n in graph.nodes.items():
         key = (n.get("props") or {}).get("key")
@@ -110,14 +102,11 @@ def key_conflicts(graph: Graph) -> dict[tuple[str, str], list[str]]:
 
 
 def label_columns(label) -> dict:
-    """The label columns of a row: ``label_aud`` only when the label names an audience, so a row without one keeps
-    the content it had before audiences came."""
     columns = {"label_lvl": label.level, "label_loc": label.location, "label_int": label.integrity}
     return {**columns, "label_aud": json.dumps(sorted(label.audience))} if label.audience else columns
 
 
 def stored_audience(text: str | None) -> frozenset[str]:
-    """The audience a ``label_aud`` holds; the highest for one that cannot be read."""
     if text is None:
         return frozenset()
     try:
@@ -127,8 +116,6 @@ def stored_audience(text: str | None) -> frozenset[str]:
 
 
 def within(reader: frozenset[str], text: str | None) -> bool:
-    """Whether the audience a ``label_aud`` holds is within ``reader``; for the audience of a full-text row of an
-    element with guards, a list of audiences (``row_audience``), whether one of them is."""
     if text is not None and text.startswith("[["):
         try:
             found = json.loads(text)
@@ -139,14 +126,11 @@ def within(reader: frozenset[str], text: str | None) -> bool:
 
 
 def guard_columns(x: dict) -> dict:
-    """The ``label_guards`` column of the row of an element with guards (``evo_agents.kg.assembly``), none for one of
-    one atom, so its row keeps the content it had before guards came."""
     guards = x.get("guards")
     return {"label_guards": guards_text(guards)} if guards else {}
 
 
 def guards_text(guards) -> str:
-    """``label_guards`` as JSON text: each atom by its label columns, with the props of its branch."""
     rows = []
     for label, props in guards:
         lvl, loc, integrity, audience = (
@@ -158,8 +142,6 @@ def guards_text(guards) -> str:
 
 
 def stored_guards(text: str | None) -> tuple[tuple[tuple, dict], ...] | None:
-    """The guards a ``label_guards`` holds, each (label as a snapshot keeps it, props); None for none. One that cannot
-    be read is one guard no reader passes (fail closed)."""
     if text is None:
         return None
     try:
@@ -173,10 +155,6 @@ def stored_guards(text: str | None) -> tuple[tuple[tuple, dict], ...] | None:
 
 
 def read_as(x: dict, reader: frozenset[str], ceiling: tuple[int, int] | None) -> dict | None:
-    """Element ``x`` of a snapshot as a reader of audience ``reader`` reads it: with no guards, ``x`` itself; with
-    guards, a copy without them, with the label and props of the guard ``Visibility.pick`` picks: the first whose
-    audience is within ``reader`` and whose level and location are at most ``ceiling`` (any level when None), else the
-    first whose audience is; None when no guard's audience is within ``reader``."""
     guards = x.get("guards")
     if not guards:
         return x
@@ -188,8 +166,6 @@ def read_as(x: dict, reader: frozenset[str], ceiling: tuple[int, int] | None) ->
 
 
 def row_audience(n: dict) -> str | None:
-    """The audience a full-text row of node ``n`` ends with: its label's, or for a node with guards the list of their
-    audiences, read by ``within`` as one of them; none when the node or one guard has none."""
     guards = n.get("guards")
     if guards:
         audiences = sorted({tuple(sorted(label.audience)) for label, _ in guards})
@@ -202,7 +178,6 @@ def row_content(row: dict) -> str:
 
 
 def graph_tables(graph: Graph) -> dict[str, dict[str, dict]]:
-    """The rows ``graph`` puts in each graph table, by key: what ``diff_graph`` writes and ``kg.content`` hashes."""
     units = {uid: {"unit_id": uid, **u} for uid, u in graph.units.items()}
     derivs = {}
     for elem, ds in graph.derivations.items():
@@ -252,7 +227,6 @@ def edge_columns(eid: str, e: dict) -> dict:
 
 
 def graph_stats(graph: Graph) -> dict:
-    """The ``size``, ``top_label`` and ``top_audience`` a build of ``graph`` records in its ``stats``."""
     return {"size": size_of(graph), "top_label": top_label_of(graph), **top_audience_of(graph)}
 
 
@@ -261,14 +235,12 @@ def size_of(graph: Graph) -> dict:
 
 
 def top_label_of(graph: Graph) -> list[int]:
-    """The highest level and the highest location among the labels of ``graph``'s nodes, edges and units."""
     pairs = [(e["label"].level, e["label"].location) for e in (*graph.nodes.values(), *graph.edges.values())]
     pairs += [(u["label_lvl"], u["label_loc"]) for u in graph.units.values()]
     return [max((p[0] for p in pairs), default=0), max((p[1] for p in pairs), default=0)]
 
 
 def top_audience_of(graph: Graph) -> dict:
-    """``top_audience``, the join of the audiences of ``graph``'s nodes, edges and units, when one of them has one."""
     found = frozenset()
     elements = (*graph.nodes.values(), *graph.edges.values())
     labels = [label for e in elements for label in ([g for g, _ in e["guards"]] if e.get("guards") else [e["label"]])]
@@ -280,7 +252,6 @@ def top_audience_of(graph: Graph) -> dict:
 
 
 def cluster_tables(found: Clusters) -> dict[str, dict[str, dict]]:
-    """The rows ``found`` puts in each cluster table, by key: what a build writes and ``kg.content`` hashes."""
     links = {}
     for (level, a, c), w in found.links.items():
         link_id = f"{level}\x1f{a}\x1f{c}"
@@ -305,7 +276,6 @@ def cluster_tables(found: Clusters) -> dict[str, dict[str, dict]]:
 
 
 def review_table(items: list[dict]) -> dict[str, dict]:
-    """The rows of ``review_items`` for ``items``, by fingerprint."""
     return {
         item["fingerprint"]: {
             "fingerprint": item["fingerprint"],
@@ -321,9 +291,6 @@ def review_table(items: list[dict]) -> dict[str, dict]:
 
 
 def search_rows(graph: Graph) -> tuple[list[tuple], list[tuple[str, tuple]]]:
-    """The full-text rows of ``graph``: every row as the digest reads it, and each keyed as ``node_fts_rows`` keeps it.
-    A row of a node with an audience ends with it. A passage's row is its node's (id, kind, name, path) with the
-    passage's text as body, keyed ``search.passage_key``."""
     rows: list[tuple] = []
     keyed: list[tuple[str, tuple]] = []
     for nid, n in sorted(graph.nodes.items()):
@@ -342,18 +309,14 @@ def search_rows(graph: Graph) -> tuple[list[tuple], list[tuple[str, tuple]]]:
 
 
 def code_digest(code: dict[str, str]) -> str | None:
-    """The digest of what ``code_fts`` holds for ``code``; None when it holds nothing."""
     return sha256(canonical_json(sorted((nid, sha256(text)) for nid, text in code.items()))) if code else None
 
 
 def searched_digest(rows: list[tuple], code: str | None) -> str:
-    """The digest of what the full-text index holds: its rows and the digest of its code."""
     return sha256(canonical_json(rows if code is None else {"nodes": rows, "code": code}))
 
 
 def tri_row(row) -> tuple:
-    """A row of ``node_tri`` from one of ``node_fts`` (rowid, node id, kind, name, path): the name without the parts
-    of its camelCase words ``search.index_text`` added, which substrings find, and both in ``search.tri_text``."""
     rowid, node_id, kind, name, path = row
     name = str(name or "").split("\n", 1)[0]
     return (rowid, node_id, kind, text_search.tri_text(name), text_search.tri_text(path or ""))

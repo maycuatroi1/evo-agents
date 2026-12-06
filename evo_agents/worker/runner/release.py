@@ -44,14 +44,10 @@ AGAIN = "let the release cycle queue its run again"
 
 
 async def _no_more_turns() -> list[dict]:
-    """A release run is one turn: nobody writes to its agent."""
     return []
 
 
 class ReleaseRun(RunKind):
-    """A release run: a writable worktree of the schedule's repo at the commit the release starts from, one headless
-    turn of the agent, and HEAD pushed to release/<version> at its end, with the hub told so for the landing."""
-
     traits = run_kinds.KINDS["release"]
     chat = False
 
@@ -97,7 +93,6 @@ class ReleaseRun(RunKind):
         )
 
     async def prepare(self, name: str, start: str) -> None:
-        """The run's directory with a writable worktree of ``name`` at ``start``, and .evo-run/ for the result."""
         directory = self.directory
         directory.claim(AGAIN)
         directory.enter()
@@ -106,8 +101,6 @@ class ReleaseRun(RunKind):
         directory.save()
 
     async def make_worktree(self, name: str, folder: str, start: str) -> gitops.Workspace:
-        """A worktree of ``name`` at ``<directory>/<folder>``, on a branch of the run at commit ``start``, which the
-        checkout has once origin is fetched (or once that commit is fetched by its name)."""
         run = self.run
         checkout = run.daemon.checkout_for(run.project, name)
         path = self.directory.path / folder
@@ -157,8 +150,6 @@ class ReleaseRun(RunKind):
         )
 
     def prompt(self) -> str:
-        """The run's prompt, with where the worktree is when its folder is not named as its repo, and the absolute path
-        of the result file: an agent that changed into the repo's worktree otherwise writes it there."""
         prompt = self.run.spec.get("prompt") or ""
         moved = self.directory.moved()
         extra = ["", "Worktree folders that are not named as their repo:", *moved] if moved else []
@@ -167,8 +158,6 @@ class ReleaseRun(RunKind):
         return runs.clip(prompt + "\n".join(extra) + "\n", runs.MAX_PROMPT_BYTES)
 
     def result_path(self) -> Path:
-        """Where the agent wrote .evo-run/result.json: the run's directory, or else the repo's worktree, whose copy
-        is moved out so the daemon's commit does not take it."""
         path = self.directory.path / runs.RESULT_FILE
         if path.exists() or path.is_symlink():
             return path
@@ -186,8 +175,6 @@ class ReleaseRun(RunKind):
         return path
 
     def read_version(self) -> tuple[str, str | None]:
-        """The version and the Decision line the agent wrote in .evo-run/result.json; RunFailed without a version
-        X.Y.Z, so nothing is pushed."""
         run = self.run
         path = self.result_path()
         if path.is_symlink() or not path.is_file():
@@ -214,7 +201,6 @@ class ReleaseRun(RunKind):
         return version, decision or None
 
     async def push_release(self, version: str, decision: str | None) -> dict:
-        """Commit what the agent left and push HEAD to release/<version>, then tell the hub; the diffstat."""
         run = self.run
         ((name, workspace),) = self.directory.workspaces.items()
         path = workspace.worktree
@@ -270,8 +256,6 @@ class ReleaseRun(RunKind):
         return await gitops.diffstat(path, workspace.base)
 
     async def tell_hub(self, body: dict) -> None:
-        """Tell the hub the run pushed ``body``'s branch, trying a few times; RunFailed when it does not take it or
-        does not answer, since nothing lands then."""
         run, branch = self.run, body["branch"]
         try:
             await hub_retry(HARD_STOP_TRIES + 1).acall(

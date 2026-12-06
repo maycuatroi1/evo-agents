@@ -83,18 +83,14 @@ def engine_version() -> str | None:
 
 
 def inputs() -> dict:
-    """What decides the clusters of a graph besides the graph and the previous clusters."""
     return {"version": ALGORITHM_VERSION, "params": PARAMS, "engine": engine_version() if available() else None}
 
 
 def missing() -> dict:
-    """The coverage of a build without the extra."""
     return {"computed": False, "reason": f"{ENGINE} is not installed: {INSTALL}"}
 
 
 def shared_ceiling(policy: Policy) -> tuple[int, int]:
-    """The level and location every reader of the project may read: the hub sink's clearance, else the lowest
-    clearance of the sinks the project declares, else the lowest level and location."""
     hub = policy.hub_sink()
     if hub is not None:
         return hub.level, hub.location
@@ -104,13 +100,11 @@ def shared_ceiling(policy: Policy) -> tuple[int, int]:
 
 
 def shared(node: dict, ceiling: tuple[int, int]) -> bool:
-    """Whether every reader up to ``ceiling`` reads ``node``: a reader of no audience does (``Visibility.reads``)."""
     label = node["label"]
     return Visibility.reads((label.level, label.location, label.integrity, label.audience), frozenset(), ceiling)
 
 
 def _owners(graph: Graph) -> tuple[dict[str, str], set[str]]:
-    """The File that defines each symbol, and the normal names of plan steps that recur across plans."""
     nodes = graph.nodes
     definer: dict[str, str] = {}
     step_plans: dict[str, set[str]] = defaultdict(set)
@@ -127,7 +121,6 @@ def _owners(graph: Graph) -> tuple[dict[str, str], set[str]]:
 
 
 def _projection(graph: Graph, ceiling: tuple[int, int]) -> dict[str, str | None]:
-    """Each node id to the projected node it counts as, None for one left out."""
     nodes = graph.nodes
     definer, repeated = _owners(graph)
 
@@ -157,7 +150,6 @@ def _projection(graph: Graph, ceiling: tuple[int, int]) -> dict[str, str | None]
 
 
 def project(graph: Graph, ceiling: tuple[int, int]) -> dict[tuple[str, str], int]:
-    """The projected graph: per pair of projected node ids (sorted), how many edges join them."""
     projected = _projection(graph, ceiling)
     weights: Counter = Counter()
     for e in graph.edges.values():
@@ -170,7 +162,6 @@ def project(graph: Graph, ceiling: tuple[int, int]) -> dict[tuple[str, str], int
 
 
 def compute(graph: Graph, policy: Policy, warm: Clusters | None = None) -> Clusters:
-    """The clusters of ``graph``, started from ``warm``, the previous build's. Needs the extra (``available``)."""
     import graspologic_native as gn
 
     weights = project(graph, shared_ceiling(policy))
@@ -244,7 +235,6 @@ def compute(graph: Graph, policy: Policy, warm: Clusters | None = None) -> Clust
 
 
 def coverage(found: Clusters) -> dict:
-    """What a build's coverage says of its clusters."""
     levels = Counter(c["level"] for c in found.clusters.values())
     return {
         "computed": True,
@@ -261,7 +251,6 @@ def _normal(name: str | None) -> str:
 
 
 def _hubs(degree: Counter) -> set[str]:
-    """The HUB_SHARE most connected nodes, those above the degree of the next one; none in a small graph."""
     count = int(len(degree) * HUB_SHARE)
     if count == 0:
         return set()
@@ -270,8 +259,6 @@ def _hubs(degree: Counter) -> set[str]:
 
 
 def _starting(in_edges: list[str], warm: Clusters | None) -> dict[str, int] | None:
-    """The previous level-1 clusters as the community numbers ``hierarchical_leiden`` starts from: a node the previous
-    build did not cluster starts alone."""
     if warm is None or not warm.members:
         return None
     previous = sorted({warm.members[nid][0] for nid in in_edges if nid in warm.members})
@@ -287,8 +274,6 @@ def _starting(in_edges: list[str], warm: Clusters | None) -> dict[str, int] | No
 
 
 def _join_hubs(hubs: set[str], weights: dict, top: dict[str, int], sub: dict[str, int]) -> None:
-    """Put each node left out as a hub into the cluster its edges reach most (the smallest number on a tie), and into
-    the part of that cluster they reach most."""
     reach: dict[str, Counter] = defaultdict(Counter)
     for (a, b), c in weights.items():
         reach[a][b] += c
@@ -322,8 +307,6 @@ def _previous(warm: Clusters | None, level: int) -> dict[str, set[str]]:
 
 
 def _name(groups: list[set[str]], previous: dict[str, set[str]], level: int) -> dict[frozenset, str]:
-    """An id for each group: the id of the previous cluster it matches at Jaccard JACCARD or more, the best matches
-    first and each id once; a digest of its level and members otherwise."""
     holders: dict[str, set[str]] = defaultdict(set)
     for cid, ids in previous.items():
         for nid in ids:
@@ -369,8 +352,6 @@ def _labels(by_cluster: dict[str, list[str]], graph: Graph) -> dict[str, str]:
 
 
 def labels(named: dict[str, list[tuple[str | None, str | None]]]) -> dict[str, str]:
-    """The LABEL_WORDS words of each cluster with the highest c-TF-IDF against the others, joined by ", ": ``named``
-    gives each cluster's members of one level as (name, path)."""
     docs = {cid: Counter(t for name, path in members for t in _words(name, path)) for cid, members in named.items()}
     if not docs:
         return {}

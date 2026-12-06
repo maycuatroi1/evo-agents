@@ -69,13 +69,10 @@ REFUSED_URL = "the URL box opens http and https addresses only"
 
 
 def mode(state: str, login: bool) -> str:
-    """The mode of the browser of a run in ``state``: human while a person drives the run (interactive), or while it
-    waits on a login decision (``login``, as the hub said); agent otherwise."""
     return frames.HUMAN if state == "interactive" or (login and state == "waiting") else frames.AGENT
 
 
 def ws_url(hub_url: str, run_id: int) -> str:
-    """The worker's end of run ``run_id``'s live view on the hub at ``hub_url`` (https -> wss, http -> ws)."""
     scheme, _, rest = hub_url.partition("://")
     socket_scheme = {"https": "wss", "http": "ws"}.get(scheme.lower())
     if socket_scheme is None:
@@ -91,13 +88,10 @@ def scheme_of(url: str) -> str:
 
 
 def allowed(url: str) -> bool:
-    """Whether a tab on ``url`` stays open while a person drives the browser; a tab that has none yet does."""
     return not url or scheme_of(url) in ALLOWED_SCHEMES
 
 
 def openable(text: str) -> str | None:
-    """The URL the viewer's URL box asks for, with https when it names no scheme; None for a scheme but http and
-    https, or no host."""
     url = text.strip()
     if not url:
         return None
@@ -114,7 +108,6 @@ _START_OF_FRAME = frozenset({0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xC
 
 
 def jpeg_size(data: bytes) -> tuple[int, int] | None:
-    """The width and height a JPEG's start of frame says; None for bytes that are not a JPEG with one."""
     index = 2 if data[:2] == b"\xff\xd8" else len(data)
     while index + 9 <= len(data) and data[index] == 0xFF:
         marker = data[index + 1]
@@ -131,12 +124,10 @@ def jpeg_size(data: bytes) -> tuple[int, int] | None:
 
 
 class CdpError(Exception):
-    """A DevTools command that failed or did not answer, or the DevTools socket closed."""
+    pass
 
 
 class Cdp:
-    """The browser's DevTools socket, shared by the commands (``call``) and the events ``read`` hands on."""
-
     def __init__(self, socket: aiohttp.ClientWebSocketResponse):
         self.socket = socket
         self.last = 0
@@ -144,7 +135,6 @@ class Cdp:
         self.closed = False
 
     async def call(self, method: str, params: dict | None = None, *, session: str | None = None) -> dict:
-        """Send a command, to a tab's ``session`` or to the browser, and wait for its result."""
         if self.closed:
             raise CdpError(f"{method}: the browser's DevTools socket closed")
         self.last += 1
@@ -166,8 +156,6 @@ class Cdp:
         return result.get("result") or {}
 
     async def read(self, on_event: Callable[[str, dict, str | None], None]) -> None:
-        """Hand each answer to its command and each event to ``on_event(method, params, session)`` until the socket
-        closes; the commands still waiting then fail."""
         try:
             async for message in self.socket:
                 if message.type != aiohttp.WSMsgType.TEXT:
@@ -189,10 +177,6 @@ class Cdp:
 
 
 class LiveView:
-    """The broker of run ``run_id``'s browser, whose DevTools socket is ``devtools``
-    (ws://127.0.0.1:<port>/devtools/browser/<id>), to the hub at ``hub_url`` over ``http`` with the worker's
-    ``token``. ``state_of()`` is the run's state now, of which the mode follows (``mode``)."""
-
     def __init__(self, run_id: int, devtools: str, http, hub_url: str, token: str, state_of: Callable[[], str]):
         self.run_id = run_id
         self.devtools = devtools
@@ -244,8 +228,6 @@ class LiveView:
             "open": self._open,
         }
 
-    # Start and stop
-
     def start(self) -> None:
         if self._task is None:
             self._task = asyncio.create_task(self._serve(), name=f"browser-view-{self.run_id}")
@@ -255,7 +237,6 @@ class LiveView:
         return self._task is not None and not self._task.done()
 
     async def stop(self) -> None:
-        """Close the end on the hub with CLOSED and the DevTools socket, within STOP_GRACE seconds."""
         task = self._task
         if task is None or task.done():
             return
@@ -290,7 +271,6 @@ class LiveView:
             log.info("browser view ended", extra={"run_id": self.run_id, "screens": self.seq})
 
     async def _until_closed(self, reader: asyncio.Task) -> None:
-        """Serve the hub until the broker stops, the browser closes or the hub refuses this end."""
         linked = asyncio.create_task(self._hub_loop())
         ticker = asyncio.create_task(self._tick())
         closing = asyncio.create_task(self.closing.wait())
@@ -303,7 +283,6 @@ class LiveView:
             await self._end_tasks(linked, ticker, closing)
 
     async def _end_tasks(self, *tasks: asyncio.Task) -> None:
-        """Cancel ``tasks``, or every task the broker spawned, and wait for them."""
         ending = list(tasks or self.tasks)
         for task in ending:
             task.cancel()
@@ -329,16 +308,12 @@ class LiveView:
                     await self._refresh()
 
     async def _refresh(self) -> None:
-        """Read the tabs' titles again: Chromium says when a tab's URL changes, not when its title does."""
         for info in (await self.cdp.call("Target.getTargets")).get("targetInfos") or ():
             if info.get("targetId") in self.tabs:
                 self._changed({"targetInfo": info}, None)
         await self._publish()
 
-    # The hub
-
     async def _hub_loop(self) -> None:
-        """Hold the end on the hub, connecting again after a drop, until the hub refuses it."""
         loop = asyncio.get_running_loop()
         delay = RECONNECT_FIRST
         while not self.closing.is_set():
@@ -381,7 +356,6 @@ class LiveView:
         return None
 
     async def _linked(self, socket: aiohttp.ClientWebSocketResponse) -> int | None:
-        """Serve one connection to the hub; the code it closed with."""
         self.hub, self.sent = socket, None
         self.connections += 1
         log.info("browser view connected", extra={"run_id": self.run_id})
@@ -440,8 +414,6 @@ class LiveView:
         with contextlib.suppress(CdpError):
             await self._uncast()
 
-    # The mode and what the viewer sees
-
     async def _check_mode(self) -> None:
         now = mode(self.state_of(), self.login)
         if now == self.mode:
@@ -466,7 +438,6 @@ class LiveView:
             return frames.message(frames.STATE, body)
 
     async def _publish(self, notice: str | None = None) -> None:
-        """Send STATE when it changed, or to say ``notice``."""
         data = self._state(notice)
         if notice is None and data == self.sent:
             return
@@ -487,9 +458,6 @@ class LiveView:
             await self.cdp.call("Page.stopScreencast", session=self.session)
 
     def _frame(self, params: dict, session: str | None) -> None:
-        """A screencast frame, or a still (no ``sessionId``: Chromium waits on no ack for it): sent to the viewer when
-        it drew the last one, held until it did otherwise, and acked to Chromium once the viewer drew it, so the viewer
-        sets the pace."""
         number = params.get("sessionId")
         tab = self.tabs.get(self.active or "")
         shown = tab is not None and (self.mode == frames.AGENT or allowed(tab["url"]))
@@ -503,16 +471,10 @@ class LiveView:
             self._show(session, number, params)
 
     def _visibility(self, params: dict, session: str | None) -> None:
-        """The tab watched went to the background, or was there when its screencast started: Chromium paints it no
-        more, so the viewer gets a still of it."""
         if params.get("visible") is False and session == self.session and self.casting:
             self._spawn(self._still(session))
 
     async def _still(self, session: str) -> None:
-        """One picture of the tab watched while it is in the background, sent as a screen frame with nothing to ack to
-        Chromium; its header gives its size in pixels, the CSS pixels of the worker's Chromium (scale factor 1). The
-        broker brings no tab forward for it, since that would send the agent's tab to the background; a picture over
-        MAX_WIDTH x MAX_HEIGHT (a screen the agent emulates) is dropped."""
         shot = await self.cdp.call("Page.captureScreenshot", {"format": "jpeg", "quality": QUALITY}, session=session)
         data = shot.get("data") or ""
         try:
@@ -545,8 +507,6 @@ class LiveView:
         self._spawn(self._send(data))
 
     def _acked(self, seq) -> None:
-        """The viewer drew screen frame ``seq`` (or ACK_WAIT passed): send the frame held, and Chromium may send the
-        next."""
         if self.unacked is not None and isinstance(seq, int) and seq >= self.unacked[0]:
             held, self.held = self.held, None
             self._ack_waiting()
@@ -554,7 +514,6 @@ class LiveView:
                 self._show(*held)
 
     def _ack_waiting(self) -> None:
-        """Ack to Chromium the frames the viewer has not drawn: it sends none of this tab, or the viewer left."""
         waiting, held, self.unacked, self.held = self.unacked, self.held, None, None
         if self.ack_timer is not None:
             self.ack_timer.cancel()
@@ -566,8 +525,6 @@ class LiveView:
     async def _ack(self, session: str | None, number) -> None:
         if session is not None and number is not None:
             await self.cdp.call("Page.screencastFrameAck", {"sessionId": number}, session=session)
-
-    # The tabs
 
     def _on_event(self, method: str, params: dict, session: str | None) -> None:
         handler = self._events.get(method)
@@ -586,7 +543,6 @@ class LiveView:
         self.ready = True
 
     def _seen(self, info: dict) -> bool:
-        """Note a page of the browser, or what changed of it; whether it is one."""
         if info.get("type") != "page" or not info.get("targetId"):
             return False
         tab = self.tabs.setdefault(info["targetId"], {"opener": info.get("openerId")})
@@ -626,7 +582,6 @@ class LiveView:
             self._ack_waiting()
 
     async def _gone(self, target_id: str, tab: dict) -> None:
-        """A tab closed: when it was the one watched, watch the one that opened it, or the last one."""
         if target_id == self.active and not self.closing.is_set():
             self.active = self.session = None
             self.casting = False
@@ -639,8 +594,6 @@ class LiveView:
         await self._publish()
 
     async def _watch(self, target_id: str, *, front: bool = False) -> None:
-        """Watch the tab ``target_id``: attach to it, and screencast it while someone views; ``front`` brings it to
-        the front."""
         async with self.watch_lock:
             if target_id not in self.tabs:
                 return
@@ -661,7 +614,6 @@ class LiveView:
         await self._publish()
 
     async def _close_tab(self, target_id: str) -> None:
-        """Close a tab on a scheme a person may not see, opening a blank one first when it is the last."""
         tab = self.tabs.get(target_id)
         if tab is None:
             return
@@ -675,8 +627,6 @@ class LiveView:
             await self.cdp.call("Target.closeTarget", {"targetId": target_id})
         allowed_text = ", ".join(sorted(ALLOWED_SCHEMES))
         await self._publish(f"a tab on {scheme}: was closed; while you drive, tabs stay open on {allowed_text}")
-
-    # The viewer's events
 
     async def _input(self, event: dict) -> None:
         kind = event["type"]
@@ -728,7 +678,6 @@ class LiveView:
         await self._page("Input.dispatchKeyEvent", params)
 
     async def _text(self, event: dict) -> None:
-        """Text an input method composed, or text pasted: typed as it is, never as keys."""
         if event["text"]:
             await self._page("Input.insertText", {"text": event["text"]})
 

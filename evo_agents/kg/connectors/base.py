@@ -43,12 +43,10 @@ class ConnectorContext:
 
 
 class ConfigError(ValueError):
-    """The source's configuration does not let the connector read it: no checkout, an unknown repo or ref."""
+    pass
 
 
 class Connector(ABC):
-    """One run of a connector over the source of ``ctx``."""
-
     def __init__(self, ctx: ConnectorContext):
         self.ctx = ctx
         self.exception: str | None = None
@@ -62,13 +60,10 @@ class Connector(ABC):
             self.exception = f"{type(exc).__name__}: {exc}"
 
     @abstractmethod
-    def messages(self) -> Iterator[dict]:
-        """The kg/1 messages of the run, ``hello`` first and ``closed`` last."""
+    def messages(self) -> Iterator[dict]: ...
 
 
 class SourceConnector(Connector):
-    """A builtin connector: ``name`` in its hello, the features ``features`` adds, and the messages of ``items``."""
-
     name: ClassVar[str]
 
     def features(self) -> dict:
@@ -85,13 +80,10 @@ class SourceConnector(Connector):
         yield {"type": "closed", "status": "ok"}
 
     @abstractmethod
-    def items(self) -> Iterator[dict]:
-        """The messages between hello and closed: items, logs, the cursor's state and the listing."""
+    def items(self) -> Iterator[dict]: ...
 
 
 class FunctionConnector(Connector):
-    """Adapter for a connector that is a function of a ConnectorContext yielding every message of its run."""
-
     def __init__(self, ctx: ConnectorContext, run: Callable[[ConnectorContext], Iterable[dict]]):
         super().__init__(ctx)
         self.run = run

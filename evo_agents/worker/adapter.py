@@ -142,9 +142,6 @@ def _line(text: str, limit: int) -> str:
 
 
 def clean_models(names) -> list[str] | None:
-    """``names`` as the hub takes them: one line of at most MAX_MODEL_CHARS each, in order, each once, at most
-    MAX_RUNTIME_MODELS of them and MAX_MODELS_BYTES as JSON; None when none is left. A name that does not fit is left
-    out, never cut."""
     if not names:
         return None
     found: list[str] = []
@@ -166,8 +163,6 @@ def clean_models(names) -> list[str] | None:
 
 @dataclass(frozen=True)
 class Detection:
-    """A runtime as the heartbeat reports it: ``{available, version, reason}``, and ``models`` when it lists any."""
-
     available: bool
     version: str | None = None
     reason: str | None = None
@@ -195,8 +190,6 @@ def _now() -> datetime:
 
 @dataclass(frozen=True)
 class ToolImage:
-    """An image an adapter took out of a tool's result, which the run sends as an output of source tool."""
-
     media_type: str
     data: bytes = field(repr=False)
     sha256: str = ""
@@ -207,15 +200,11 @@ class ToolImage:
 
     @property
     def name(self) -> str:
-        """The output's name: ``image-<12 hex of its SHA-256>`` and the extension of its type."""
         return f"image-{self.sha256[:12]}{outputs.suffix(self.media_type)}"
 
 
 @dataclass(frozen=True)
 class AgentEvent:
-    """One event of the agent, in one of the worker's event kinds, with a JSON object as its body, and the files the
-    adapter took out of it (``files``), which its body links to."""
-
     kind: str
     body: dict
     at: datetime = field(default_factory=_now)
@@ -223,7 +212,6 @@ class AgentEvent:
 
     @property
     def raw(self) -> dict | None:
-        """What the runtime wrote, as it wrote it, of an ``output`` event; None for any other event."""
         found = self.body.get("raw") if self.kind == OUTPUT and isinstance(self.body, dict) else None
         return found if isinstance(found, dict) else None
 
@@ -238,8 +226,6 @@ class AgentEvent:
 
 @dataclass(frozen=True)
 class RunContext:
-    """What an adapter gets for one run."""
-
     run: Mapping  # the run as the claim answered it: id, project, plan_id, step_key, title, runtime, mode, ...
     worktree: Path  # where the agent works; its cwd
     prompt: str
@@ -265,18 +251,15 @@ class RunContext:
 
 
 class AgentFinished(RuntimeError):
-    """``send`` after the agent took its last input: nothing would read the message, so it stays in the inbox."""
+    pass
 
 
 class ProfileRefused(RuntimeError):
-    """``start`` found that the runtime would give the agent what the run's agent profile leaves out; the agent did
-    not start, and the run fails with the message."""
+    pass
 
 
 @dataclass
 class Outcome:
-    """How the agent ended."""
-
     completed: bool  # its last turn ended normally (the runtime's end-of-turn event came), not interrupted or failed
     error: str | None = None  # why not, in a sentence
     usage: dict | None = None  # tokens and cost as the runtime counts them, for the run's record
@@ -288,8 +271,6 @@ class Outcome:
 
 
 class Adapter(abc.ABC):
-    """One runtime. A subclass names its ``runtime`` and ``binary``, and implements the run methods."""
-
     runtime: ClassVar[str]
     binary: ClassVar[str]
     interactive: ClassVar[bool] = False  # whether it can hand its session to a person in a terminal (``tui``)
@@ -311,46 +292,30 @@ class Adapter(abc.ABC):
 
     @classmethod
     def detect(cls) -> Detection:
-        """The runtime on this machine: ``binary`` on PATH and its ``--version``."""
         return probe_binary(cls.binary)
 
     @classmethod
     def models(cls) -> list[str] | None:
-        """The models the runtime offers on this machine, as a run's ``model`` would name them, when the runtime lets
-        them be read; None when it does not. Called only for a runtime ``detect`` found available."""
         return None
 
     @classmethod
     def tui(cls, context: RunContext, session_id: str | None) -> Tui:
-        """The runtime's terminal UI on the session ``session_id``, or on a new session that starts on
-        ``context.prompt`` when it is None; only for an adapter whose ``interactive`` is true."""
         raise NotImplementedError(f"the {cls.runtime} adapter cannot hand its session to a terminal")
 
     @classmethod
     def has_session(cls, env: Mapping[str, str], session_id: str) -> bool:
-        """Whether this machine still holds the record of the runtime's session ``session_id``, as an agent with the
-        environment ``env`` would find it to go on in it (``RunContext.resume_session``); False for a runtime that
-        cannot tell, whose run then starts a new session rather than one that may fail to load."""
         return False
 
     @classmethod
     def tells_sessions(cls, env: Mapping[str, str]) -> bool:
-        """Whether ``has_session`` can tell, for an agent with the environment ``env``, that a session is not here: a
-        run that goes on in a session it does not find then starts a new one rather than fail to load it."""
         return False
 
     @classmethod
     def environment_notes(cls, context: RunContext) -> list[str]:
-        """What the runtime's agent, headless or in its terminal UI, does not get of ``context.env`` and why, as lines
-        for the run's log; the daemon writes each once a run, as a ``system`` event, once the agent has started."""
         return []
 
     @classmethod
     def profile_refusal(cls, run: Mapping) -> str | None:
-        """Why the adapter cannot apply the agent profile of ``run`` (the run as the claim answered it) in the
-        session, in a sentence for the run's error; None when it can, or the profile changes nothing. An adapter that
-        does not override it applies no profile, so it refuses every one that limits tool, skill or model or has
-        instructions."""
         profile = run.get("profile") if isinstance(run, Mapping) else None
         if not isinstance(profile, Mapping):
             return None
@@ -364,10 +329,6 @@ class Adapter(abc.ABC):
 
     @classmethod
     def pack_refusal(cls, built: tuple) -> str | None:
-        """Why the runtime cannot load the agent packs ``built`` (``evo_agents.worker.packs.Pack``) the run's profile
-        attaches, in a sentence for the run's error: a component or a transport it does not take, or two skills it
-        would name alike; None when it can, and always for a run with none. The daemon asks once the packs are built,
-        before the agent starts, and fails the run with cause runtime."""
         if not built:
             return None
         if not cls.pack_kinds:
@@ -379,60 +340,42 @@ class Adapter(abc.ABC):
 
     @classmethod
     def environment_refusal(cls, context: RunContext) -> str | None:
-        """Why the agent of this run cannot start with ``context.env``, in a sentence for the run's error: a variable
-        it needs that neither the run's leases nor the worker's environment set; None when it can. The daemon asks
-        before each start of the agent, and fails the run with cause credentials."""
         return None
 
     @classmethod
     def login_refusal(cls, context: RunContext) -> str | None:
-        """Why the runtime may not start the agent of this run with the login this machine has, in a sentence for the
-        run's error; None when it may. The daemon asks before each start of the agent, off its event loop. Claude Code
-        refuses a run of the Curator without a Claude subscription login (plan decision 14 of the curator-agent
-        plan)."""
         return None
 
     def __init__(self, context: RunContext):
         self.context = context
 
     @abc.abstractmethod
-    async def start(self) -> None:
-        """Start the agent on the prompt in the worktree; return once it runs."""
+    async def start(self) -> None: ...
 
     @abc.abstractmethod
-    async def send(self, text: str) -> None:
-        """Hand the agent a message of the owner, now or at the end of its turn; AgentFinished once the agent takes
-        no more input."""
+    async def send(self, text: str) -> None: ...
 
     @abc.abstractmethod
-    async def stop_at_turn_boundary(self) -> None:
-        """Let the current turn finish, then end the agent."""
+    async def stop_at_turn_boundary(self) -> None: ...
 
     @abc.abstractmethod
-    async def interrupt(self) -> None:
-        """Stop the agent and its tools now."""
+    async def interrupt(self) -> None: ...
 
     @property
     @abc.abstractmethod
-    def session_id(self) -> str | None:
-        """The runtime's id of the session, once known."""
+    def session_id(self) -> str | None: ...
 
     @abc.abstractmethod
-    def events(self) -> AsyncIterator[AgentEvent]:
-        """The agent's events in order, until its process has ended."""
+    def events(self) -> AsyncIterator[AgentEvent]: ...
 
     @abc.abstractmethod
-    async def wait(self) -> Outcome:
-        """How the agent ended; called once the events have ended."""
+    async def wait(self) -> Outcome: ...
 
     def group_pid(self) -> int | None:
-        """The pid of the leader of the agent's process group, once the agent runs; None when the adapter cannot
-        tell. The adapters of ``evo_agents.worker.runtimes`` read it from the file their launcher writes."""
         return None
 
 
 def probe_binary(binary: str, *, path: str | None = None, timeout: float = VERSION_TIMEOUT) -> Detection:
-    """Whether ``binary`` is on PATH and answers ``--version``; available when it does."""
     found = shutil.which(binary, path=path)
     if found is None:
         return Detection(False, None, f"{binary} is not on PATH")
@@ -463,8 +406,6 @@ def _parse_spec(spec: str) -> tuple[str, str]:
 
 
 def adapter_specs(env: Mapping[str, str] | None = None) -> dict[str, str]:
-    """runtime -> "module:Class" from BUILTIN, the core plugins, the entry points and EVO_WORKER_ADAPTERS, later ones
-    winning."""
     env = os.environ if env is None else env
     specs = dict(BUILTIN)
     specs.update(python_contributions("runtimes"))
@@ -481,8 +422,6 @@ def adapter_specs(env: Mapping[str, str] | None = None) -> dict[str, str]:
 
 
 def builtin_class(runtime: str | None) -> type[Adapter] | None:
-    """The adapter class this package ships for ``runtime`` (``BUILTIN``), for what it can do; None for another
-    runtime, or one whose module does not load."""
     spec = BUILTIN.get(runtime or "")
     if spec is None:
         return None
@@ -494,13 +433,10 @@ def builtin_class(runtime: str | None) -> type[Adapter] | None:
 
 
 def runtime_can(runtime: str | None, capability: str) -> bool:
-    """Whether the adapter this package ships for ``runtime`` has ``capability``, one of its boolean class attributes;
-    False for a runtime it ships none for."""
     return bool(getattr(builtin_class(runtime), capability, False))
 
 
 def load_adapters(env: Mapping[str, str] | None = None) -> dict[str, type[Adapter]]:
-    """The adapter class of each runtime that has one; a spec that does not load is logged and left out."""
     loaded: dict[str, type[Adapter]] = {}
     for runtime, spec in adapter_specs(env).items():
         try:
@@ -517,8 +453,6 @@ def load_adapters(env: Mapping[str, str] | None = None) -> dict[str, type[Adapte
 
 
 def command_output(binary: str, *args: str, timeout: float = MODELS_TIMEOUT) -> str | None:
-    """What ``binary args`` prints on stdout, with stdin ``/dev/null``, when it exits 0 within ``timeout``; None when
-    it is not on PATH, fails or takes longer."""
     found = shutil.which(binary)
     if found is None:
         return None
@@ -546,7 +480,6 @@ def _models_of(cls: type[Adapter], runtime: str) -> tuple[str, ...] | None:
 
 
 def _detected(cls: type[Adapter], runtime: str) -> Detection:
-    """``cls.detect()``, with the models its ``models`` lists when the runtime is available."""
     try:
         detection = cls.detect()
     except Exception as exc:  # an adapter's bug must not stop the heartbeat
@@ -558,9 +491,6 @@ def _detected(cls: type[Adapter], runtime: str) -> Detection:
 
 
 def steady(detection: Detection, previous: Mapping | None) -> dict:
-    """The heartbeat's report of ``detection``, or ``previous``, the last report of the runtime, when its --version
-    timed out and ``previous`` had it available: a loaded machine must not take a runtime off the worker, or the hub
-    refuses the agents of its pool for no runtime while the machine is only slow."""
     if detection.timed_out and isinstance(previous, Mapping) and previous.get("available") is True:
         return dict(previous)
     return detection.report()
@@ -569,8 +499,6 @@ def steady(detection: Detection, previous: Mapping | None) -> dict:
 def detect_adapters(
     adapters: Mapping[str, type[Adapter]], *, previous: Mapping[str, Mapping] | None = None
 ) -> dict[str, dict]:
-    """The heartbeat's report of each runtime of ``adapters`` (the runtimes of plugins), by name; ``previous`` is
-    the last look's (``steady``)."""
     last = previous or {}
     return {runtime: steady(_detected(cls, runtime), last.get(runtime)) for runtime, cls in adapters.items()}
 
@@ -581,10 +509,6 @@ def detect_runtimes(
     path: str | None = None,
     previous: Mapping[str, Mapping] | None = None,
 ) -> dict[str, dict]:
-    """The heartbeat's ``runtimes``: each of the three, from its adapter's ``detect`` when it has one, with the models
-    its ``models`` lists when the runtime is available; a runtime without an adapter is unavailable even when its
-    binary is there. A runtime whose --version timed out keeps its report of ``previous``, the last look's
-    (``steady``)."""
     last = previous or {}
     found: dict[str, dict] = {}
     for runtime in runs.RUNTIMES:

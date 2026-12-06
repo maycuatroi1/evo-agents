@@ -35,8 +35,6 @@ def _strings(value) -> bool:
 
 
 def settings_of(value) -> dict | None:
-    """The worker settings of a heartbeat answer, {"slots", "name", "labels"}, "plugins" when the hub sends them
-    (0039), "version_locked" (0048) and "projects" (evo-ak 0.31.2), or None when they are not as the hub sends them."""
     if not isinstance(value, dict):
         return None
     slots, name, labels = value.get("slots"), value.get("name"), value.get("labels")
@@ -62,8 +60,6 @@ def settings_of(value) -> dict | None:
 
 
 class WorkerState:
-    """Takes what heartbeat answers say of ``daemon``'s worker into the daemon and its config.json."""
-
     def __init__(self, daemon: Daemon):
         self.daemon = daemon
         self.settings_unread = False
@@ -71,8 +67,6 @@ class WorkerState:
         self.guarding: asyncio.Task | None = None  # the fetch of the hub's guard policy, while it runs
 
     def take(self, answer: dict) -> None:
-        """What a heartbeat answer says of the worker itself: whether to drain, its settings when the hub sends them,
-        and for the self-update, the hub's read of nightly and its owner's Update now."""
         daemon = self.daemon
         drain = bool(answer.get("drain"))
         if drain != daemon.draining:
@@ -99,10 +93,6 @@ class WorkerState:
             networks.take(answer.get("networks"))
 
     def _take_plugin_runtimes(self, value) -> None:
-        """The declarations of the runtimes of the plugins the owner accepted, as the answer carries them: each one of
-        a plugin of the config's plugins gets its adapter of ACP, looked for at the next heartbeat when they changed. A
-        declaration this daemon cannot read is logged once and left out; an answer without any (a hub before 0039)
-        leaves none."""
         daemon = self.daemon
         found: dict[str, AcpRuntime] = {}
         for item in value if isinstance(value, list) else []:
@@ -123,10 +113,6 @@ class WorkerState:
         log.info("runtimes of plugins declared", extra={"runtimes": sorted(found)})
 
     def _take_settings(self, settings) -> None:
-        """Take the worker's settings the hub sent (slots, name, labels, plugins, version_locked, projects) when they
-        differ from the config: in memory, and in config.json, read again so a field set by hand since the start
-        (checkouts) stays. New projects have the checkouts looked at again at the next turn. Settings this daemon
-        cannot read are logged and left, and leave the lock unknown."""
         daemon = self.daemon
         wanted = settings_of(settings)
         daemon.updater.hear_lock(None if wanted is None else wanted.get("version_locked"))
@@ -148,7 +134,6 @@ class WorkerState:
             daemon.look_again(checkouts=True)  # the checkouts of the projects it serves now
 
     def _save(self, wanted: dict, *, projects_changed: bool) -> None:
-        """The settings ``wanted`` in memory and in config.json."""
         daemon = self.daemon
         for key, value in wanted.items():
             setattr(daemon.config, key, value)

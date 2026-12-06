@@ -212,8 +212,6 @@ def _base(word: str) -> str:
 
 
 def _bare(words: list[str]) -> list[str]:
-    """``words`` from the program on: ``timeout`` with its options and duration, the wrappers of WRAPPERS with their
-    options, and redirections left out."""
     index = 0
     while index < len(words):
         name = _base(words[index])
@@ -236,7 +234,6 @@ def _bare(words: list[str]) -> list[str]:
 
 
 def _resolve(here: Path | None, target: str | None) -> Path | None:
-    """The directory ``target`` names from ``here``; None when it cannot be told (a variable, ``-``, no ``here``)."""
     if not target or "$" in target or "`" in target or target == "-":
         return None
     if target.startswith("~"):
@@ -252,7 +249,6 @@ def _cd(here: Path | None, args: list[str]) -> Path | None:
 
 
 def _package(here: Path | None) -> tuple[Path, dict] | None:
-    """The directory of the package.json nearest ``here`` (itself or above), and what it holds."""
     directory = here
     for _ in range(MAX_UP):
         if directory is None:
@@ -271,7 +267,6 @@ def _package(here: Path | None) -> tuple[Path, dict] | None:
 
 
 def _is_root(directory: Path) -> bool:
-    """Whether ``directory`` is the root of a workspace."""
     if any((directory / name).is_file() for name in ROOT_FILES):
         return True
     found = _package(directory)
@@ -292,13 +287,10 @@ def _workspace_root(here: Path | None) -> Path | None:
 
 
 def _filtered(values: list[str]) -> bool:
-    """Whether the values of the filter options of a command narrow it: one that only leaves packages out does not."""
     return any(value and not value.startswith("!") for value in values)
 
 
 def _options(args: list[str], valued: frozenset[str]) -> tuple[dict[str, list[str]], list[int]]:
-    """The options of ``args`` (name to values, ``--name=value`` split) and the indexes of its words that are not
-    options; every word after ``--`` is one of those."""
     options: dict[str, list[str]] = {}
     plain: list[int] = []
     index = 0
@@ -323,19 +315,15 @@ def _options(args: list[str], valued: frozenset[str]) -> tuple[dict[str, list[st
 
 
 def _values(options: dict[str, list[str]], *names: str) -> list[str] | None:
-    """The values of the options ``names``; None when none of them is given."""
     found = [value for name in names for value in options.get(name, [])]
     return found if any(name in options for name in names) else None
 
 
 class _Reader:
-    """One reading of a command (``whole_workspace``): the scripts already read, so that one calling itself ends."""
-
     def __init__(self) -> None:
         self.read: set[tuple[Path, str]] = set()
 
     def command(self, command: str, here: Path | None, depth: int) -> str | None:
-        """What in ``command``, run from ``here``, runs the checks of every package; None when nothing does."""
         if depth > MAX_DEPTH:
             return None
         saved: list[Path | None] = []
@@ -363,7 +351,6 @@ class _Reader:
         return None
 
     def run(self, words: list[str], here: Path | None, depth: int) -> str | None:
-        """What in the simple command ``words`` runs the checks of every package; None when nothing does."""
         if depth > MAX_DEPTH or not words:
             return None
         name = _base(words[0])
@@ -411,8 +398,6 @@ class _Reader:
         return None
 
     def script(self, here: Path | None, name: str, depth: int) -> str | None:
-        """What the script ``name`` of the package.json nearest ``here`` runs that checks every package; None when
-        it runs nothing such, or there is no such script."""
         found = _package(here)
         if found is None:
             return None
@@ -552,7 +537,6 @@ class _Reader:
 
 
 def _turbo(words: list[str]) -> str | None:
-    """``words`` when ``turbo`` runs tasks in every package (no filter, not ``--affected``); None otherwise."""
     args = words[1:]
     options, plain = _options(args, frozenset({"--filter", "-F"}))
     if _filtered(_values(options, "--filter", "-F") or []) or "--affected" in options:
@@ -565,7 +549,5 @@ def _turbo(words: list[str]) -> str | None:
 
 
 def whole_workspace(command: str, cwd: str | os.PathLike | None = None) -> str | None:
-    """What in the Bash ``command``, run from ``cwd``, runs the checks of every package of a JavaScript workspace (the
-    module's rules); None when nothing does."""
     here = Path(os.path.normpath(cwd)) if cwd else None
     return _Reader().command(command, here, 0)

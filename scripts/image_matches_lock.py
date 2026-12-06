@@ -24,7 +24,6 @@ def normalize(name: str) -> str:
 
 
 def pins(path: Path) -> dict[str, set[str]]:
-    """name -> the versions the requirements file pins it at."""
     found: dict[str, set[str]] = {}
     for line in path.read_text().splitlines():
         match = PIN.match(line.strip())

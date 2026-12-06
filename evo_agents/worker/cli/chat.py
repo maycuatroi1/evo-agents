@@ -146,7 +146,6 @@ class ChatRead(ChatCommand):
 
 
 def agent_dir(ctx: AgentRunContext) -> Path:
-    """The directory of the run's agent, as the run's record notes it; WorkerStateError before the run has one."""
     record = ctx.home.load_run(ctx.run_id) or {}
     where = record.get("dir") or record.get("worktree")
     if not isinstance(where, str) or not where:
@@ -155,9 +154,6 @@ def agent_dir(ctx: AgentRunContext) -> Path:
 
 
 def fetch_files(ctx: AgentRunContext, messages: list) -> tuple[str, bool]:
-    """The files of ``messages`` (as chat/read answers them) saved under ``.evo-run/inbox/chat-<message id>/`` of the
-    agent's directory (``attachments.save_files``): the text that lists them, message by message, and whether one
-    was not saved."""
     api = hubapi()
     try:
         from evo_agents.worker import attachments

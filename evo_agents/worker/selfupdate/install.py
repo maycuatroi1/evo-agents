@@ -41,9 +41,6 @@ PIPX_METADATA = "pipx_metadata.json"  # what pipx writes into each environment i
 
 @dataclass(frozen=True)
 class Identity:
-    """What lies in an install now: the name of evo-ak's dist-info directory (its version) and the commit it was built
-    from. Another daemon's update, or a person's, changes it under a running daemon."""
-
     dist_info: str | None
     commit: str | None
 
@@ -62,18 +59,14 @@ class Install:
 
     @property
     def from_git(self) -> bool:
-        """Whether uv installed it from the repo, at a commit."""
         return self.kind == GIT
 
     @property
     def from_pypi(self) -> bool:
-        """Whether uv installed it from PyPI, at a version."""
         return self.kind == PYPI
 
     @property
     def requirement_extras(self) -> str:
-        """The extras of the requirement an update installs: the receipt's, and the worker extra whether it lists it
-        or not."""
         return f"[{','.join(sorted({*self.extras, WORKER_EXTRA}))}]"
 
     def identity(self) -> Identity:
@@ -81,7 +74,6 @@ class Install:
 
 
 def dist_info(prefix: Path) -> Path | None:
-    """evo-ak's dist-info directory in the environment at ``prefix``, or None."""
     found = sorted(prefix.glob("lib/python*/site-packages/evo_ak-*.dist-info"))
     return found[-1] if found else None
 
@@ -100,7 +92,6 @@ def read_identity(prefix: Path) -> Identity:
 
 
 def version_of(identity: Identity) -> str | None:
-    """0.22.0 of evo_ak-0.22.0.dist-info."""
     name = identity.dist_info or ""
     if not name.startswith("evo_ak-") or not name.endswith(".dist-info"):
         return None
@@ -112,7 +103,6 @@ def _normalized(name) -> str:
 
 
 def repo_of(url: str) -> str:
-    """The repository of a git URL as a receipt writes it, without ``git+``, the revision and ``.git``."""
     base = url.removeprefix("git+").split("#", 1)[0].split("?", 1)[0].rstrip("/")
     head, _, last = base.rpartition("/")
     if "@" in last:  # .../evo-agents@nightly, as pip writes a revision
@@ -121,7 +111,6 @@ def repo_of(url: str) -> str:
 
 
 def _kind(requirement: dict) -> tuple[str, str | None]:
-    """The source of evo-ak's requirement in a receipt, and why it cannot be updated."""
     if requirement.get("editable"):
         return "editable", f"an editable install of {requirement['editable']}"
     for key in ("directory", "path"):
@@ -138,7 +127,6 @@ def _kind(requirement: dict) -> tuple[str, str | None]:
 
 
 def _parse_receipt(data) -> tuple[dict | None, str | None]:
-    """evo-ak's requirement in a receipt, or why the receipt does not allow an update."""
     tool = data.get("tool") if isinstance(data, dict) else None
     if not isinstance(tool, dict):
         return None, "the receipt has no [tool] table"
@@ -156,7 +144,6 @@ def _parse_receipt(data) -> tuple[dict | None, str | None]:
 
 
 def _commands(data) -> dict[str, Path]:
-    """The commands uv put on the PATH for the tool, by name."""
     found = {}
     for item in data["tool"].get("entrypoints") or []:
         if isinstance(item, dict) and isinstance(item.get("name"), str) and isinstance(item.get("install-path"), str):
@@ -165,11 +152,6 @@ def _commands(data) -> dict[str, Path]:
 
 
 def without_receipt(prefix: Path) -> str:
-    """Why the environment at ``prefix``, which has no receipt, cannot be updated, and the commands that make it a uv
-    tool install the daemon can update, said before the path, which a heartbeat may clip. pipx and uv both put
-    commands in ~/.local/bin by default, so once pipx's install is gone the service's absolute path names uv's
-    evo-agents and a restart is enough; a venv made by pip has a path of its own, which the service names until it is
-    installed again."""
     if (prefix / PIPX_METADATA).is_file():
         return (
             f"installed with pipx, not `uv tool install`: run `pipx uninstall {PACKAGE}` and `{REINSTALL}` while the "
@@ -182,13 +164,10 @@ def without_receipt(prefix: Path) -> str:
 
 
 def here() -> Install:
-    """The install this Python runs from."""
     return read_install(Path(sys.prefix), getattr(sys, "_base_executable", None) or sys.executable)
 
 
 def read_install(prefix: Path, python: str | None) -> Install:
-    """The install whose environment is ``prefix``, made from the interpreter ``python``
-    (``sys._base_executable``)."""
     prefix = Path(prefix)
     identity = read_identity(prefix)
     facts = {"version": version_of(identity), "commit": identity.commit, "python": python}
@@ -219,7 +198,6 @@ def read_install(prefix: Path, python: str | None) -> Install:
 
 
 def find_uv(path: str | None) -> str | None:
-    """uv on ``path`` (the service's PATH), else in the places installers put it; None when it is in neither."""
     found = shutil.which("uv", path=path) if path else None
     if found:
         return found

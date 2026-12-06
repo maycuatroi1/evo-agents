@@ -25,7 +25,6 @@ MAIN = "__main__"  # runs the command line when imported
 
 
 def lazy_import_problems(module: pkgutil.ModuleInfo) -> list[str]:
-    """The imports of evo_agents in one module, at any depth, that name a module or a name that does not exist."""
     spec = importlib.util.find_spec(module.name)
     if spec is None or not spec.origin or not spec.origin.endswith(".py"):
         return []

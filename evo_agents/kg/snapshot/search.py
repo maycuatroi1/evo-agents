@@ -21,7 +21,6 @@ REPO_POOL = 12  # with a repo, candidates ranked per result asked (serve_search.
 
 
 def in_repo(node: dict, repo: str | None) -> bool:
-    """Whether ``node`` is of ``repo`` (``serve_search.in_repo``); any node when ``repo`` is None."""
     if repo is None:
         return True
     props = node.get("props") or {}
@@ -36,8 +35,6 @@ def in_repo(node: dict, repo: str | None) -> bool:
 
 
 class SnapshotSearch:
-    """kg_search of one reader on a snapshot: ``clearance`` (level, location), ``audience`` the principals it is."""
-
     def __init__(
         self,
         snap: Snapshot,
@@ -59,9 +56,6 @@ class SnapshotSearch:
     def search(
         self, query: str, kinds: list | None = None, limit: int = 10, repo: str | None = None
     ) -> tuple[list[dict], dict]:
-        """The result nodes of kg_search, best first, and what it says of them: ``mentioned_by`` (a node a hit
-        mentions: that hit), ``entities`` (a document: the matched entities it stands for), ``code`` (a file whose code
-        holds the query's words: the lines that do)."""
         view = self.view
         limit = max(1, min(int(limit), 25))
         kinds = [kinds] if isinstance(kinds, str) else kinds
@@ -143,15 +137,11 @@ class SnapshotSearch:
 
 
 def node_json(n: dict) -> dict:
-    """A result node as kg_search's structured content holds it, its label as (level, location, integrity)."""
     keys = ("id", "kind", "name", "status", "conf", "props", "aliases")
     return {**{k: n.get(k) for k in keys}, "label": list(n["label"][:3])}
 
 
 class SnapshotSession:
-    """A session of ``kg serve`` on a snapshot for ``evo_agents.kg.bench``: ``call`` answers kg_search as a local
-    session's does, with one line per result."""
-
     def __init__(self, search: SnapshotSearch):
         self.searcher = search
 

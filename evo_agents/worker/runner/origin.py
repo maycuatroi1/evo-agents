@@ -25,10 +25,6 @@ RUN_REPO_BRANCH = "evo-run/{id}/{folder}"  # a plan run's worktree of a repo who
 
 
 async def fetch(run: Run, checkout: Path, *, repo: str | None = None, setup: str | None = None) -> None:
-    """Fetch origin in ``checkout`` (of ``repo``, which the note names, for a run whose repos are fetched several at a
-    time) with the run's credentials; RunFailed when git cannot, with the cause credentials when the remote refused it
-    for want of a credential, else checkout. ``setup`` is the step of the run's setup the note starts
-    (``chat_runs.SETUP_FIELD``), for a run whose thread shows it."""
     extra = {"repo": repo} if repo else {}
     run.note(f"Fetching origin in {checkout}.", **extra, **({"setup": setup} if setup else {}))
     try:
@@ -40,7 +36,6 @@ async def fetch(run: Run, checkout: Path, *, repo: str | None = None, setup: str
 
 
 async def start_point(checkout: Path, refs: Iterable[str]) -> tuple[str | None, str | None]:
-    """The first of ``refs`` the checkout has, and its commit; (None, None) when it has none."""
     for ref in refs:
         base = await gitops.rev(checkout, ref)
         if base is not None:
@@ -49,8 +44,6 @@ async def start_point(checkout: Path, refs: Iterable[str]) -> tuple[str | None, 
 
 
 async def side_or_branch(checkout: Path, branch: str, base: str, side: str) -> tuple[str, str | None]:
-    """The local branch a worktree of ``checkout`` starting at ``base`` works on: ``branch``, or ``side`` when
-    ``branch`` is checked out in another worktree or has commits here that ``base`` lacks; and why it is ``side``."""
     in_use = await gitops.branches_in_worktrees(checkout)
     local = await gitops.rev(checkout, f"refs/heads/{branch}")
     fits = branch not in in_use and (local is None or await gitops.is_ancestor(checkout, local, base))
@@ -58,6 +51,4 @@ async def side_or_branch(checkout: Path, branch: str, base: str, side: str) -> t
 
 
 def protected_branches(remote_head: str | None, hub_default: str | None) -> set[str]:
-    """The default branches of a repo, which a run never pushes unless its plan names one: the remote's HEAD, the
-    hub's default_branch, main and master."""
     return {name for name in (remote_head, hub_default, *gitops.PROTECTED) if name}

@@ -71,27 +71,19 @@ REFUSED = re.compile(
 
 @dataclass(frozen=True)
 class Problem:
-    """One check that did not pass: its cause (``runs.PREFLIGHT_CAUSES``) and what it says, naming the repo or the
-    program."""
-
     cause: str
     message: str
 
 
 def is_local(url: str) -> bool:
-    """Whether ``url`` names a repository on this machine (a path, or file://), which takes no credential."""
     return not normalize_origin(url).startswith("https://")
 
 
 def refused(text: str) -> bool:
-    """Whether git's message says the remote refused it for want of a credential."""
     return bool(REFUSED.search(text or ""))
 
 
 async def can_reach(checkout: Path, run_id: int, *, push: bool, env: Mapping[str, str]) -> tuple[str, str] | None:
-    """None when git can read origin from ``checkout`` (and push to it, with ``push``) with ``env``, or when the remote
-    gave no clear answer; else (``read`` or ``push``, the end of git's message), the remote having refused it for want
-    of a credential."""
     questions = [("read", ("ls-remote", "--quiet", "origin", "HEAD"))]
     if push:
         target = PROBE_BRANCH.format(id=run_id)
@@ -107,17 +99,11 @@ async def can_reach(checkout: Path, run_id: int, *, push: bool, env: Mapping[str
     return None
 
 
-# Pull requests on GitHub
-
-
 class Unclear(Exception):
-    """gh or GitHub gave no clear answer to the pull request check: the run goes on, with a note saying so."""
+    pass
 
 
 async def gh_token(env: Mapping[str, str], *, login: bool = True) -> tuple[str | None, str]:
-    """The token gh takes for github.com with ``env``, and where it comes from: GH_TOKEN, else GITHUB_TOKEN, else (with
-    ``login``) gh's own login on this machine, ``gh``; (None, why gh has none) without one. Unclear when gh did not
-    answer. The token never leaves this function but in its result."""
     for name in TOKEN_VARIABLES:
         value = (env.get(name) or "").strip()
         if value:
@@ -156,10 +142,6 @@ async def gh_token(env: Mapping[str, str], *, login: bool = True) -> tuple[str |
 
 
 async def pull_refusal(owner: str, repo: str, token: str) -> str | None:
-    """What keeps ``token`` from opening a pull request in ``owner/repo`` on GitHub, as a message goes on after the
-    token's name; None when it can. Unclear when GitHub gave no clear answer. An installation token of a GitHub App is
-    asked to open one with an empty body, which GitHub refuses with 403 for want of pull_requests: write and with 422
-    when the token has it; any other token is asked for the repo, read only (see the module's docstring)."""
     where = f"{owner}/{repo}"
     if token.startswith(INSTALLATION_TOKEN):
         status, headers, body = await github_call("POST", f"/repos/{owner}/{repo}/pulls", token, {})
@@ -189,7 +171,6 @@ async def pull_refusal(owner: str, repo: str, token: str) -> str | None:
 
 
 def _refusal(status: int, headers: Mapping[str, str], body, where: str) -> str:
-    """What a refusal of GitHub says the token lacks; Unclear for any answer that is not one."""
     if status == 401:
         return f"is not valid (GitHub answered 401: {_said(body)})"
     if status == 404:
@@ -211,9 +192,6 @@ def _said(body) -> str:
 async def github_call(
     method: str, path: str, token: str, body: dict | None = None
 ) -> tuple[int, dict[str, str], object]:
-    """GitHub's answer to one call of its API at ``path`` with ``token``: the status, the headers (names in lower case)
-    and the body read as JSON (None when it is not); Unclear when GitHub did not answer. The token goes only into the
-    Authorization header of a request to GITHUB_API_URL, and a redirect is not followed."""
     return await asyncio.to_thread(_github_call, method, path, token, body)
 
 
@@ -258,9 +236,6 @@ def _github_call(method: str, path: str, token: str, body: dict | None) -> tuple
 
 
 def missing_programs(commands: Iterable[str], path: str | None) -> list[tuple[str, str]]:
-    """(program, command) for each program ``commands`` call (``judge.programs``) that is not on ``path`` (the run's
-    PATH; the shell's default one when the run has none), in order, each program once; an absolute path counts when it
-    is an executable file."""
     found: list[tuple[str, str]] = []
     seen: set[str] = set()
     search = path if path is not None else os.defpath
@@ -281,10 +256,6 @@ def missing_programs(commands: Iterable[str], path: str | None) -> list[tuple[st
 def verify_problems(
     commands: Iterable[str | tuple[str | None, str]], path: str | None, *, what: str = "verify command"
 ) -> list[Problem]:
-    """A ``missing_tool`` problem for each verify of ``commands``, a command or a (step key, command) pair, that is not
-    runnable as a shell command (``shell_problem``), naming the words that are no programs and any program it also
-    calls that ``path`` lacks; then one for each program of the others not on ``path``, each program once. Each names
-    the command, after "step <key>: " when its step is known."""
     found: list[Problem] = []
     seen: set[str] = set()
     for item in commands:
@@ -309,8 +280,6 @@ def verify_problems(
 
 
 def hidden_problems(checks: list[str], path: str | None) -> list[Problem]:
-    """A ``missing_tool`` problem for each hidden check that calls a program not on ``path``, naming the check by its
-    place alone: neither its command nor its program leaves the daemon's memory."""
     return [
         Problem(
             "missing_tool",
@@ -322,7 +291,6 @@ def hidden_problems(checks: list[str], path: str | None) -> list[Problem]:
 
 
 def summary(problems: list[Problem]) -> str:
-    """The error of a run its preflight failed: each problem, the agent not started."""
     said = "; ".join(problem.message for problem in problems)
     return f"preflight: {said}; the agent did not start"
 
@@ -332,6 +300,5 @@ def _cut(text: str, limit: int) -> str:
 
 
 def _tail(text: str, limit: int = 300) -> str:
-    """git's message on one line, its end when it is long."""
     text = " ".join(text.split())
     return text if len(text) <= limit else "..." + text[-limit:]

@@ -26,8 +26,6 @@ GIVEN_KEPT = 2000  # nodes of a session the discount remembers
 
 
 class Reach:
-    """The nodes within ``hops`` of the seeds with the relevance and the edge each came by."""
-
     def __init__(self) -> None:
         self.relevance: dict[str, float] = {}
         self.parent: dict[str, dict] = {}
@@ -36,18 +34,13 @@ class Reach:
 
 
 class ContextPack(Tool):
-    """The part of kg_context that fills the budget past the seeds (``evo_agents.kg.serve.walk.KgContext``)."""
-
     def _adjacent(self, store: SnapshotView, cache: dict, nid: str, limit: int) -> list[tuple[str, dict]]:
-        """(other end, edge) of the visible edges of ``nid``, read once per call."""
         if nid not in cache:
             found = [e for e in store.edges_of(nid, limit=limit) if self.visibility.seen(e)]
             cache[nid] = [(e["dst"] if e["src"] == nid else e["src"], e) for e in found]
         return cache[nid]
 
     def _reach(self, store: SnapshotView, seeds: dict[str, dict], hops: int, cache: dict) -> Reach:
-        """Best-first from the seeds: relevance 1 at a seed, and across an edge the relevance of its end times its
-        status over ``ln(2 + degree)`` of the end it left, so a hub passes on little but is still read."""
         reach = Reach()
         heap = []
         for sid, node in seeds.items():
@@ -76,7 +69,6 @@ class ContextPack(Tool):
         return reach
 
     def _walked(self, store: SnapshotView, query, room: Room, walk, reach: Reach) -> None:
-        """Add the nodes the walk settles on (``evo_agents.kg.rank.ppr``) to the reach, scored by its probability."""
         scored = (
             store.search_scored(str(query), limit=walk.seeds, deprecated=self.visibility.deprecated) if query else []
         )
@@ -110,7 +102,6 @@ class ContextPack(Tool):
         return items, weights
 
     def _bridged(self, store: SnapshotView, room: Room, cache: dict, reach: Reach) -> dict[str, dict]:
-        """Take the nodes that join the seeds into ``room``; the edges that did are returned by id."""
         seeds = list(room.nodes)
 
         def near(nid: str):
@@ -137,7 +128,6 @@ class ContextPack(Tool):
         return {eid: by_id[eid] for eid in edge_ids if eid in by_id}
 
     def _context_pack(self, store: SnapshotView, query, room: Room, hops: int, walk, given: Counter) -> None:
-        """Fill ``room`` past its seeds: bridge them, then the nodes of best marginal gain per byte."""
         cache: dict = {}
         walking = walk is not None and walk.context  # the walk's weights decide what is reached, not the hops
         reach = self._reach(store, dict(room.nodes), 0 if walking else hops, cache)
@@ -165,8 +155,6 @@ class ContextPack(Tool):
         self._pack_edges(room, cache, core)
 
     def _pack_edges(self, room: Room, cache: dict, core: dict[str, dict]) -> None:
-        """The edges between the nodes of ``room``: those that joined it or bridged the seeds first, then the
-        strongest."""
         every = {e["id"]: e for links in cache.values() for _, e in links}
         inside = [e for e in every.values() if e["src"] in room.nodes and e["dst"] in room.nodes]
         inside.sort(
@@ -181,14 +169,11 @@ class ContextPack(Tool):
                 room.left_edges.add(e["id"])
 
     def _given_before(self, key: tuple) -> Counter:
-        """The nodes given before the kg_context ``key`` asks: those of the calls before it, so the same call again
-        (a retry) reads what it read the first time."""
         if self.session.last_context is not None and self.session.last_context[0] == key:
             return self.session.last_context[1]
         return self.session.given
 
     def _remember(self, room: Room, key: tuple, before: Counter) -> None:
-        """The nodes this kg_context gave count against later ones of the session (``context_pack.repeat_discount``)."""
         self.session.last_context = (key, before)
         after = Counter(before)
         after.update(list(room.nodes))

@@ -51,7 +51,6 @@ def trigger() -> str:
 
 
 def append(root: Path, line: dict) -> None:
-    """Append one line to the audit log under the project directory ``root`` with a single write."""
     path = audit_path(root)
     data = (json.dumps(line, ensure_ascii=False) + "\n").encode("utf-8")
     try:

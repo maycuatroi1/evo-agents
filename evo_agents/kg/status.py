@@ -20,13 +20,11 @@ DERIVED_FROM_HINT = (
 
 
 def code_line(code: dict) -> str:
-    """What the code backend of one source did: code items per extractor, ``none`` shown as no symbols."""
     used = ", ".join(f"{'no symbols' if name == 'none' else name} {n}" for name, n in code["extractors"].items())
     return f"code backend {code['backend']}: {code['items']} item(s); {used}"
 
 
 def cluster_line(clusters: dict | None) -> str:
-    """What the build's coverage says of its clusters (``evo_agents.kg.clusters``)."""
     if clusters is None:
         return "clusters: none, the build predates them: evo-agents hub kg health shows the hub's"
     if not clusters.get("computed"):
@@ -54,8 +52,6 @@ def _human_age(seconds: float | None) -> str:
 
 
 def render_brief(status: dict) -> str:
-    """The SessionStart note: the snapshot's age and size, the commit each git source read, what failed. Names and
-    counts only. The hub's kg_status names no source run, so its note says none failed or held."""
     graph = status.get("graph")
     sources = status.get("sources") or []
     stale = [
@@ -85,7 +81,6 @@ def render_brief(status: dict) -> str:
 
 
 def multiple_lines(multiple: dict | None) -> list[str]:
-    """The codes defined in two or more places, with the hint and the samples of the build's coverage."""
     if not multiple or not multiple["codes"]:
         return []
     lines = ["", f"codes defined in two or more places: {multiple['codes']}; {multiple['hint']}"]

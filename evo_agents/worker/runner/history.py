@@ -42,8 +42,6 @@ if TYPE_CHECKING:
 
 
 class Turns:
-    """The turns of one session of the agent, from its usage events."""
-
     def __init__(self):
         self.turns = 0
 
@@ -57,9 +55,6 @@ def _cost(usage) -> float:
 
 
 class HistoryRun(RunKind):
-    """A history run: batches of excerpts read by the agent in sessions of their own, each batch's facets posted, then
-    the new groups of facets named; nothing pushed."""
-
     traits = run_kinds.KINDS["history"]
     chat = False
     watches = False  # its directory holds no repo: the watchdog compares no protected path, only the caps
@@ -106,10 +101,7 @@ class HistoryRun(RunKind):
             await self.facets(cls, keep=0.0)
         await self.end()
 
-    # The caps
-
     def room(self) -> float:
-        """The share of the run's caps still left: of its cost, its agent time and its turns, the smallest."""
         run, total, shares = self.run, self.total, []
         if total.get("max_usd"):
             shares.append(1 - self.spent_usd / total["max_usd"])
@@ -120,8 +112,6 @@ class HistoryRun(RunKind):
         return min(shares) if shares else 1.0
 
     def fits(self, keep: float) -> bool:
-        """Whether one more session fits in what is left, ``keep`` of the caps set aside: what is left is at least
-        what the largest session took so far, and at least the cost a run starts with."""
         if self.capped is not None:
             return False
         if self.total.get("max_usd") is not None and self.total["max_usd"] - self.spent_usd < curator.MIN_RUN_USD:
@@ -129,8 +119,6 @@ class HistoryRun(RunKind):
         return self.room() - max(self.used, default=0.0) > keep
 
     def session_budget(self) -> dict | None:
-        """The caps of the next session: what is left of the run's cost and turns (at most BATCH_TURNS), and its agent
-        time, which counts across the run."""
         if not self.total:
             return None
         found = {key: self.total.get(key) for key in curator.BUDGET_KEYS}
@@ -140,11 +128,7 @@ class HistoryRun(RunKind):
         found["max_turns"] = self.batch_turns if turns is None else max(1, min(self.batch_turns, turns - self.turns))
         return {**found, "spent_usd": 0.0, "spent_seconds": 0.0}
 
-    # The sessions
-
     async def ask(self, cls, prompt: str) -> str | None:
-        """One new session of the agent on ``prompt``: its last message, or None when a cap of the run stopped it,
-        which ends the run (``capped``)."""
         run = self.run
         before = self.room()
         budget = self.session_budget()
@@ -173,7 +157,6 @@ class HistoryRun(RunKind):
         return message
 
     async def facets(self, cls, *, keep: float) -> bool:
-        """Batches of facets while one fits in what is left beyond ``keep`` of the caps; whether nothing waits."""
         while self.fits(keep):
             self.run.check()
             batch = await self.call("next", {"clusters": False})
@@ -197,7 +180,6 @@ class HistoryRun(RunKind):
         return False
 
     async def name(self, cls) -> None:
-        """Have the model name the groups of facets that have no name yet, when one more session fits."""
         if not self.fits(0.0):
             return
         batch = await self.call("next", {"clusters": True})
@@ -210,8 +192,6 @@ class HistoryRun(RunKind):
         names = history.names_of(message, [group["key"] for group in groups], [item["key"] for item in named])
         if names:
             await self.report({"names": [{"key": key, **name} for key, name in sorted(names.items())]})
-
-    # The hub
 
     async def call(self, what: str, body: dict) -> dict:
         run = self.run
@@ -238,7 +218,6 @@ class HistoryRun(RunKind):
             self.waiting = found["waiting"]
 
     async def end(self) -> None:
-        """End the run done, with the usage of every session added up."""
         run, counts = self.run, self.counts
         said = (
             f"Wrote {counts['stored']} facet(s) of the model in {self.batches} batch(es) and named "

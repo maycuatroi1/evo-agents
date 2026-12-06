@@ -32,16 +32,12 @@ FIRST_TIME = epoch_to_iso(0)  # the revision time of an item that gives none
 
 @dataclass(frozen=True)
 class Replaced:
-    """What ``replace_source`` wrote: its run (None when nothing changed), the items written and those removed."""
-
     run_id: str | None
     written: int
     removed: int
 
 
 def _record(corpus: Corpus, item: dict, known) -> dict:
-    """The log record of ``item`` (its text moved into blobs) with its hash as its revision, at a time no earlier than
-    that of ``known``, the record or tombstone it replaces (None for an item the corpus never held)."""
     record = corpus.to_log_record({**item, "rev": item["hash"], "rev_time": item.get("rev_time") or FIRST_TIME})
     if known is not None:
         held = known.record.get("rev_time") or FIRST_TIME
@@ -51,7 +47,6 @@ def _record(corpus: Corpus, item: dict, known) -> dict:
 
 
 def replace_source(corpus: Corpus, source: str, items: list[dict], *, connector: str, project: str) -> Replaced:
-    """Make ``items`` everything source ``source`` holds in ``corpus`` (see the module); what was written."""
     held = {record.item_id: record for record in corpus.items(source, include_deleted=True)}
     records = []
     for item in sorted(items, key=lambda found: found["id"]):
@@ -86,7 +81,6 @@ def replace_source(corpus: Corpus, source: str, items: list[dict], *, connector:
 
 
 def drop_sources(corpus: Corpus, prefix: str, keep: set[str], *, connector: str, project: str) -> list[str]:
-    """Remove every item of each source whose id starts with ``prefix`` and is not in ``keep``; those sources."""
     dropped = [source for source in corpus.sources() if source.startswith(prefix) and source not in keep]
     for source in dropped:
         replace_source(corpus, source, [], connector=connector, project=project)
@@ -94,7 +88,6 @@ def drop_sources(corpus: Corpus, prefix: str, keep: set[str], *, connector: str,
 
 
 def keep_cursor(corpus: Corpus, source: str, cursor) -> bool:
-    """Make ``cursor`` (None: none) the cursor of source ``source`` in ``corpus``; whether it changed."""
     if corpus.cursor(source) == cursor:
         return False
     with corpus.transaction():

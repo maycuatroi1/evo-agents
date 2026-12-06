@@ -31,9 +31,6 @@ MAX_EXPANDED = 200  # nodes a bridge search reads the neighbours of
 
 @dataclass(frozen=True)
 class Item:
-    """A candidate: its token cost (bytes of its lines), its relevance to the question (seed relevance or the walk's
-    score, 0 to 1) and the facets it touches."""
-
     id: str
     cost: int
     relevance: float
@@ -41,13 +38,10 @@ class Item:
 
 
 def repeat_discount(times: int) -> float:
-    """What a node given ``times`` times before is worth now: 1 for a new one, REPEAT_DISCOUNT ** times."""
     return REPEAT_DISCOUNT ** max(int(times), 0)
 
 
 class Objective:
-    """f(S) as nodes join S: ``gain`` is the marginal gain of one more, ``add`` puts it in."""
-
     def __init__(self, given: Mapping[str, int] | None = None, facet_weights: Mapping[str, float] | None = None):
         self.given = given or {}
         self.weights = facet_weights or {}
@@ -82,10 +76,6 @@ def pack_subgraph(
     facet_weights: Mapping[str, float] | None = None,
     forced: Iterable[Item] = (),
 ) -> list[str]:
-    """The ids, in the order chosen, of the items whose costs fit ``budget`` and whose objective is highest by the
-    cost-effective greedy: the best ``gain / cost`` first, a stale gain refreshed lazily (it can only have fallen),
-    then the better of that set and the best single item that fits. ``forced`` items are already in S (the seeds):
-    they shape the gains and cost nothing here."""
     pool = {item.id: item for item in items}
     base = Objective(given, facet_weights)
     for item in forced:
@@ -126,7 +116,6 @@ def _greedy(pool: Mapping[str, Item], objective: Objective, budget: int) -> tupl
 
 
 def step_cost(degree: int) -> float:
-    """What a path pays to enter a node of ``degree`` edges: ln(2 + degree), the soft hub penalty."""
     return math.log(2 + max(degree, 0))
 
 
@@ -137,10 +126,6 @@ def bridge(
     max_cost: float,
     max_expanded: int = MAX_EXPANDED,
 ) -> tuple[list[str], list[str]]:
-    """(nodes, edge ids) of a tree that joins the seeds it can through paths of at most ``max_cost`` each, grown from
-    the first seed: the seed nearest the tree joins by its shortest path (Dijkstra, ``step_cost`` per node entered).
-    A seed no path of ``max_cost`` reaches stays out (the prize is not worth it). ``neighbours(u)`` gives
-    ``(other node, edge id)``. The nodes exclude the seeds."""
     if len(seeds) < 2:
         return [], []
     tree, rest, given = {seeds[0]}, set(seeds[1:]), set(seeds)
@@ -161,7 +146,6 @@ def bridge(
 
 
 def _nearest(tree, rest, neighbours, degree, max_cost: float, max_expanded: int) -> tuple[list[str], list[str]] | None:
-    """The cheapest path from ``tree`` to a node of ``rest``: (nodes after the tree, the edge ids into each), or None."""
     best: dict[str, float] = {nid: 0.0 for nid in tree}
     back: dict[str, tuple[str, str]] = {}
     heap = [(0.0, nid) for nid in sorted(tree)]

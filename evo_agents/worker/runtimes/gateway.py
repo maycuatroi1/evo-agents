@@ -64,7 +64,6 @@ CLAUDE_MODELS = (
 
 
 def lease_of(leases: Iterable[Lease]) -> Lease | None:
-    """The run's gateway lease: kind gateway, with a route, a token and a model; None for a run without one."""
     for lease in leases:
         if lease.kind == GATEWAY and lease.base_url and lease.value and lease.model:
             return lease
@@ -72,14 +71,11 @@ def lease_of(leases: Iterable[Lease]) -> Lease | None:
 
 
 def anthropic_root(base_url: str) -> str:
-    """ANTHROPIC_BASE_URL for the route ``base_url``: the hub, since Claude Code adds ``/v1/messages`` itself."""
     root = base_url.rstrip("/")
     return root.removesuffix("/v1")
 
 
 def agent_env(lease: Lease, base_env: Mapping[str, str]) -> dict[str, str]:
-    """What gateway lease ``lease`` adds to the agent's environment (see the module); ``base_env`` is the daemon's,
-    whose OPENCODE_CONFIG_CONTENT the provider is merged into."""
     model, url = str(lease.model), str(lease.base_url)
     env = {MODEL: model, URL: url}
     if lease.api_format == ANTHROPIC:
@@ -99,17 +95,14 @@ def agent_env(lease: Lease, base_env: Mapping[str, str]) -> dict[str, str]:
 
 
 def drops(lease: Lease | None, env_var: str | None) -> bool:
-    """Whether an env lease of ``env_var`` stays out of the agent's environment beside gateway lease ``lease``."""
     return lease is not None and lease.api_format == ANTHROPIC and env_var in CLAUDE_DROPPED
 
 
 def active(context: RunContext) -> bool:
-    """Whether the run of ``context`` runs through the gateway: a lease set MODEL in its agent's environment."""
     return MODEL in context.leased and bool(context.env.get(MODEL))
 
 
 def opencode_content(url: str, model: str, own: str) -> str:
-    """OPENCODE_CONFIG_CONTENT with provider PROVIDER, merged into ``own`` (the daemon's, when it is a JSON object)."""
     try:
         content = json.loads(own) if own.strip() else {}
     except ValueError:
@@ -126,7 +119,6 @@ def opencode_content(url: str, model: str, own: str) -> str:
 
 
 def opencode_model(context: RunContext) -> str | None:
-    """The model of an opencode session of a gateway run, ``PROVIDER/<model>``; None for any other run."""
     return f"{PROVIDER}/{context.env[MODEL]}" if active(context) else None
 
 
@@ -135,14 +127,12 @@ def codex_provider(context: RunContext) -> dict:
 
 
 def codex_config(context: RunContext) -> dict:
-    """What the Codex thread's config gains for a gateway run: its model provider; nothing for any other run."""
     if not active(context):
         return {}
     return {"model_provider": PROVIDER, "model_providers": {PROVIDER: codex_provider(context)}}
 
 
 def codex_args(context: RunContext) -> list[str]:
-    """``codex_config`` as ``-c`` options of the terminal UI, each value TOML."""
     if not active(context):
         return []
     table = ", ".join(f"{key} = {json.dumps(value)}" for key, value in codex_provider(context).items())

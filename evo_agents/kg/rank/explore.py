@@ -29,9 +29,6 @@ class Explorer:
     rng: random.Random = field(default_factory=random.Random)
 
     def pick(self, results: list, candidates: list) -> tuple[int, int, float] | None:
-        """(index of the candidate drawn from ``candidates``, the rank it goes to, the chance it had to go there), or
-        None when this search does not explore: the draw missed, there are fewer than RANKS[0] - 1 results to put it
-        after, or no candidate."""
         rate = RATE if self.rate is None else self.rate
         if rate <= 0 or self.rng.random() >= rate:
             return None
@@ -45,7 +42,6 @@ class Explorer:
 
 
 def marked(text: str) -> tuple[int, float, str] | None:
-    """(rank, chance, readable id) of the explored candidate a kg_search result names, or None."""
     found = MARKED.search(str(text or ""))
     if found is None:
         return None

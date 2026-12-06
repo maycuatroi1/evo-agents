@@ -43,9 +43,6 @@ if TYPE_CHECKING:
 
 
 async def ensure(run: Run, repos: Iterable, *, best_effort: bool = False) -> None:
-    """Set up a checkout of each of ``repos`` this worker has none of (see the module's docstring); with
-    ``best_effort``, one that cannot be set up is noted and left out, for a run that goes on without it (a chat run,
-    a task run), rather than failing the run."""
     names = list(dict.fromkeys(name for name in repos if isinstance(name, str) and name))
     missing = [name for name in names if run.daemon.checkout_for(run.project, name) is None]
     late = [name for name in names if name not in missing and not run.credentials.origins.get(name)]
@@ -67,7 +64,6 @@ async def ensure(run: Run, repos: Iterable, *, best_effort: bool = False) -> Non
 
 
 def _source(run: Run, name: str) -> dict:
-    """Where repo ``name`` comes from: the hub's answer to the leases, else what config.json keeps of the project."""
     found = dict(run.credentials.sources.get(name) or {})
     for entry in (run.daemon.config.repos.get(run.project) or {}).get("repos") or []:
         if isinstance(entry, dict) and entry.get("name") == name:
@@ -123,14 +119,11 @@ async def _one(run: Run, name: str) -> None:
 
 
 async def _adopt(run: Run, name: str, path: Path) -> None:
-    """Take the work tree at ``path`` as the worker's checkout of ``name``, its origin handed the run's leases."""
     await _reach(run, name, path)
     run.daemon.add_checkout(run.project, name, path)
 
 
 async def _reach(run: Run, name: str, path: Path | None) -> None:
-    """Hand the run's leases to the origin of the work tree at ``path``, the worker's checkout of ``name``, so the
-    run's git fetches it with them rather than with the machine's own credentials."""
     if path is None:
         return
     urls: list[str] = []

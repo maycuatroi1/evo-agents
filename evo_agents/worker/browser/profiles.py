@@ -60,13 +60,11 @@ COOKIE_KEYS = ("name", "value", "domain", "path", "secure", "httpOnly", "sameSit
 
 
 class DevToolsFailed(Exception):
-    """A Chromium that did not start, or a DevTools command that failed or did not answer."""
+    pass
 
 
 @dataclass
 class Identity:
-    """One browser identity of the run, as the hub handed it."""
-
     id: int
     name: str
     domains: tuple[str, ...]
@@ -79,8 +77,6 @@ class Identity:
 
 
 def owns(domains: Iterable[str], cookie_domain: str) -> bool:
-    """Whether a cookie of ``cookie_domain`` (``.example.com`` or ``example.com``) is of one of ``domains``: the
-    domain itself or a subdomain of it."""
     host = cookie_domain.lstrip(".").lower()
     return any(host == domain or host.endswith("." + domain) for domain in domains)
 
@@ -91,13 +87,11 @@ def _major(version: str | None) -> int | None:
 
 
 def newer(saved_by: str | None, installed: str) -> bool:
-    """Whether a profile saved by Chromium ``saved_by`` comes from a later major version than ``installed``."""
     saved, here = _major(saved_by), _major(installed)
     return saved is not None and here is not None and saved > here
 
 
 def cookie_param(cookie: dict) -> dict:
-    """``cookie`` as Storage.getCookies said it, as Storage.setCookies takes it: a session cookie stays one."""
     param = {key: cookie[key] for key in COOKIE_KEYS if cookie.get(key) is not None}
     expires = cookie.get("expires")
     if not cookie.get("session") and isinstance(expires, int | float) and expires > 0:
@@ -106,8 +100,6 @@ def cookie_param(cookie: dict) -> dict:
 
 
 class DevTools:
-    """One DevTools websocket of a Chromium: a command to the browser, or to a page with ``session``."""
-
     def __init__(self, socket: aiohttp.ClientWebSocketResponse):
         self.socket = socket
         self.last = 0
@@ -130,14 +122,12 @@ class DevTools:
         return answer.get("result") or {}
 
     async def close_browser(self) -> None:
-        """Browser.close: Chromium ends writing its profile and exits, and the socket closes with it."""
         with contextlib.suppress(aiohttp.ClientError, asyncio.TimeoutError, OSError):
             await self.socket.send_json({"id": self.last + 1, "method": "Browser.close", "params": {}})
 
 
 @contextlib.asynccontextmanager
 async def devtools(cdp: str, socket: str) -> AsyncIterator[DevTools]:
-    """The DevTools of the browser at ``cdp`` (http://127.0.0.1:<port>), over its websocket ``socket``."""
     url = cdp.replace("http://", "ws://", 1) + socket
     try:
         async with aiohttp.ClientSession() as http, http.ws_connect(url, max_msg_size=0) as connected:
@@ -147,7 +137,6 @@ async def devtools(cdp: str, socket: str) -> AsyncIterator[DevTools]:
 
 
 async def exited(process: subprocess.Popen, timeout: float) -> bool:
-    """Wait at most ``timeout`` seconds for ``process`` to exit; whether it did."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     while loop.time() < deadline:
@@ -159,8 +148,6 @@ async def exited(process: subprocess.Popen, timeout: float) -> bool:
 
 @contextlib.asynccontextmanager
 async def own_chromium(installed: Installed, profile: Path, log_path: Path, env) -> AsyncIterator[DevTools]:
-    """A Chromium of its own on ``profile``, for as long as the block takes: closed with Browser.close at its end so
-    it ends writing the profile, and killed with what is left of its group in any case."""
     process = await asyncio.to_thread(
         chromium.start,
         installed.executable,
@@ -187,8 +174,6 @@ async def own_chromium(installed: Installed, profile: Path, log_path: Path, env)
 
 
 class Profiles:
-    """The browser identities of the run of ``session`` (``ids``, in the order of its dispatch)."""
-
     def __init__(self, session: BrowserSession, ids: Iterable[int]):
         self.session = session
         self.ids = [int(identity_id) for identity_id in ids]
@@ -201,7 +186,6 @@ class Profiles:
 
     @property
     def login_url(self) -> str | None:
-        """The page a login session opens: the first identity's login URL."""
         return self.identities[0].login_url if self.identities else None
 
     @property
@@ -213,8 +197,6 @@ class Profiles:
         return notes
 
     async def prepare(self, installed: Installed) -> None:
-        """Ask the hub for each identity and lay out its profile; RunFailed with cause environment when it hands
-        one not."""
         self.installed = installed
         for identity_id in self.ids:
             self.identities.append(await self._lease(identity_id))
@@ -250,7 +232,6 @@ class Profiles:
         return identity
 
     async def _unpack(self, identity: Identity, directory: Path) -> bool:
-        """Unpack ``identity``'s profile into ``directory``; whether there was one and it unpacked."""
         archive, identity.archive = identity.archive, None
         if archive is None:
             return False
@@ -268,7 +249,6 @@ class Profiles:
         return True
 
     async def cannot_open(self, identity: Identity, cause: str, why: str) -> None:
-        """The run goes on without ``identity``'s profile: the hub sets it needs_login, and the run's log says so."""
         self.notes.append(
             f"Browser: the profile of browser identity {identity.name} does not open on this worker ({why}); the "
             "run goes on without what it was signed into, and the identity waits for a new login."
@@ -299,8 +279,6 @@ class Profiles:
         identity.cookies = [cookie for cookie in cookies if owns(identity.domains, cookie.get("domain", ""))]
 
     async def unopenable(self) -> bool:
-        """The run's Chromium did not start on the first identity's profile and started without it: say so; whether
-        there was such a profile."""
         if not self.unpacked:
             return False
         self.unpacked = False
@@ -308,7 +286,6 @@ class Profiles:
         return True
 
     async def restore(self) -> None:
-        """Set the cookies of the identities after the first in the run's Chromium, which listens now."""
         cookies = [cookie_param(cookie) for identity in self.identities[1:] for cookie in identity.cookies]
         if not cookies:
             return
@@ -320,7 +297,6 @@ class Profiles:
             self.notes.append("Browser: the cookies of the run's other browser identities were not set in Chromium.")
 
     async def save(self) -> None:
-        """Send each identity's profile back to the hub, once, from the run's Chromium, which this closes."""
         session = self.session
         process = session.process
         if self.saved or not self.identities or process is None or process.poll() is not None or not session.cdp:
@@ -403,7 +379,6 @@ class Profiles:
 
 
 async def _keep_only(tools: DevTools, domains: tuple[str, ...], cookies: list[dict]) -> bool:
-    """Delete from the browser every cookie of ``cookies`` outside ``domains``; whether none is left."""
     foreign = [cookie for cookie in cookies if not owns(domains, cookie.get("domain", ""))]
     if not foreign:
         return True

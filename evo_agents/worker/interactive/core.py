@@ -111,19 +111,7 @@ HELP_TIMEOUT = 20.0  # seconds for `codex --help`
 HOOK_TRUST_FLAG = "--dangerously-bypass-hook-trust"
 
 
-# The runtimes' terminal UIs
-
-
 class Tui:
-    """A runtime's terminal UI on a run's session, for a person to drive in tmux.
-
-    ``prepare`` readies what the UI needs and returns what it did, as lines for the run's log; ``command`` is the
-    UI's argv for tmux session ``name`` and ``environment`` its variables (``drop_env``, the class's or the UI's own,
-    unset); ``logs`` follows the session while the person drives it, until ``logs_done`` is set, or is None when the
-    runtime keeps no record this daemon reads (the terminal is logged then); ``close`` releases what ``prepare`` took.
-    ``session_id`` is the session's id once it is known; it may become known only once the UI has started a new
-    session."""
-
     runtime: ClassVar[str] = ""
     program: ClassVar[str] = ""
     drop_env: tuple[str, ...] = ()
@@ -136,7 +124,6 @@ class Tui:
 
     @property
     def binary(self) -> str:
-        """The runtime's program on the agent's PATH."""
         return common.which(self.program, self.context.env)
 
     def setting(self, key: str) -> str | None:
@@ -144,7 +131,6 @@ class Tui:
 
     @property
     def prompt(self) -> str:
-        """The run's prompt as an argument: never one an option parser could take for an option."""
         text = self.context.prompt
         return " " + text if text.startswith("-") else text
 
@@ -165,10 +151,6 @@ class Tui:
 
 
 class ClaudeCodeTui(Tui):
-    """``claude --resume ID --dangerously-skip-permissions --remote-control evo-run-N``, shown in the Claude apps; a
-    new session gets ``--session-id`` and the prompt, each the run's model and effort. A lease's CLAUDE_CODE_OAUTH_TOKEN
-    drops ``--remote-control`` and the daemon's ANTHROPIC_API_KEY (``claude_code.dropped_env``); ``hub_tools.tui_args``."""
-
     runtime = "claude-code"
     program = "claude"
     drop_env = claude_code.DROPPED_ENV
@@ -232,10 +214,6 @@ class ClaudeCodeTui(Tui):
 
 
 class CodexTui(Tui):
-    """``codex resume ID --dangerously-bypass-approvals-and-sandbox -C WORKTREE``, with
-    ``--dangerously-bypass-hook-trust`` when this codex lists it, so the UI does not stop at "Hooks need review";
-    a new session is ``codex`` with the same flags and the run's prompt, its id read from the rollout it starts."""
-
     runtime = "codex"
     program = "codex"
 
@@ -300,8 +278,6 @@ class CodexTui(Tui):
         return argv
 
     def _new_rollout(self) -> tuple[Path, int] | None:
-        """The rollout the UI started for a new session: in the folders of the days since the start, written since,
-        whose ``session_meta`` names the worktree. Its id becomes the session's."""
         sessions = codex_home(self.context.env) / "sessions"
         since = self.started_at - 5
         days = {time.strftime("%Y/%m/%d", time.localtime(moment)) for moment in (since, time.time())}
@@ -337,10 +313,6 @@ class CodexTui(Tui):
 
 
 class OpencodeWatcher(opencode.OpencodeAdapter):
-    """The opencode adapter's reading of a session's event stream, on a server the terminal UI shares, while a
-    person drives the session: it never ends the session, hands it no prompt but the run's first one for a new
-    session, and leaves the server running when it stops."""
-
     def __init__(self, context: RunContext, server: opencode.Server, first_prompt: str | None):
         super().__init__(context)
         self._given = server
@@ -395,7 +367,6 @@ class OpencodeWatcher(opencode.OpencodeAdapter):
             await self._http.close()
 
     async def halt(self) -> None:
-        """Stop reading the session, and end ``events``."""
         task = self._task
         if task is not None and not task.done():
             task.cancel()
@@ -404,11 +375,6 @@ class OpencodeWatcher(opencode.OpencodeAdapter):
 
 
 class OpencodeTui(Tui):
-    """``opencode attach URL --session ID --dir WORKTREE`` on an ``opencode serve`` of its own (127.0.0.1, a free port,
-    a random password the UI reads from OPENCODE_SERVER_PASSWORD). A new session is created on that server and
-    handed the run's prompt before the UI attaches. The log follows the server's event stream, as the headless adapter
-    reads it, and permissions are answered as there (once), so the UI runs with the same rights."""
-
     runtime = "opencode"
     program = "opencode"
 
@@ -418,7 +384,6 @@ class OpencodeTui(Tui):
         self.watcher: OpencodeWatcher | None = None
 
     async def start_server(self) -> opencode.Server:
-        """``opencode serve`` for the UI; a test hands it a server of its own."""
         env = opencode.compaction_env(self.context.env, self.context.worktree)  # prunes as the headless one does
         return await opencode.start_server(self.binary, str(self.context.worktree), env)
 

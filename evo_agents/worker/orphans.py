@@ -35,8 +35,6 @@ PS_TIMEOUT = 10.0
 
 
 def process_start(pid: int) -> str | None:
-    """When process ``pid`` started, as ``ps -o lstart=`` prints it (to the second); None when there is no such
-    process or ``ps`` cannot tell."""
     if pid <= 1:
         return None
     try:
@@ -55,8 +53,6 @@ def process_start(pid: int) -> str | None:
 
 
 def describe(pid: int | None) -> dict:
-    """What agent.json holds for an agent whose process group ``pid`` leads (None when the adapter does not say):
-    ``pid``, ``pgid`` and ``started``, each null when unknown, and when this was noted."""
     pgid = started = None
     if isinstance(pid, int) and pid > 1:
         with contextlib.suppress(OSError):
@@ -73,7 +69,6 @@ def describe(pid: int | None) -> dict:
 
 
 def group_alive(pgid: int) -> bool:
-    """Whether the process group ``pgid`` has a process this user may signal."""
     return ProcessGroup(pgid).alive()
 
 
@@ -86,7 +81,6 @@ def _alive(pid: int) -> bool:
 
 
 def _target(agent: dict) -> tuple[int | None, str | None]:
-    """The process group to stop for ``agent`` (an agent.json), or None with why not."""
     pid, pgid, started = agent.get("pid"), agent.get("pgid"), agent.get("started")
     if not isinstance(pgid, int) or pgid <= 1 or pgid == os.getpgrp():
         return None, "no process group was noted"
@@ -100,7 +94,6 @@ def _target(agent: dict) -> tuple[int | None, str | None]:
 
 
 def _remove_containers(agent: dict) -> str:
-    """Remove what is left of the containers agent.json ``agent`` names; a phrase for the log, empty for none."""
     found = agent.get("containers")
     if not isinstance(found, dict) or not isinstance(found.get("run"), int) or not isinstance(found.get("worker"), str):
         return ""
@@ -112,9 +105,6 @@ def _remove_containers(agent: dict) -> str:
 
 
 async def stop(agent: dict, grace: float = STOP_GRACE) -> str:
-    """Stop the process group of the agent ``agent`` (an agent.json) describes, its leader's descendants in other
-    groups included: SIGTERM, then SIGKILL after ``grace`` seconds; and remove what is left of its run's containers.
-    What happened, as a phrase for the log."""
     stopped = await _stop_group(agent, grace)
     return stopped + await asyncio.to_thread(_remove_containers, agent)
 

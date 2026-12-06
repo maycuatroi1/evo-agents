@@ -28,8 +28,6 @@ log = logging.getLogger("evo_agents.worker")
 
 
 class Claims:
-    """The claim loop of ``daemon``, and the start and end of each run it claims."""
-
     def __init__(self, daemon: Daemon):
         self.daemon = daemon
         self.claiming = False
@@ -63,8 +61,6 @@ class Claims:
                 await asyncio.sleep(delay)
 
     async def _held(self) -> bool:
-        """Whether this turn claims nothing, after it waited: the machine slept, the daemon drains or holds as many
-        runs as it has slots, or its install updates."""
         daemon = self.daemon
         daemon.wake.turn("claim")
         left = daemon.wake.hold_left()
@@ -95,9 +91,6 @@ class Claims:
         return False
 
     async def _short_of_memory(self) -> bool:
-        """Whether the memory of the daemon's cgroup chain or machine stalls, or has too little room for a run
-        (``memory_room``): no run is claimed then, so none fails before its agent starts. Said in the log once each
-        time it starts and ends; the heartbeat says no free slot meanwhile."""
         config = self.daemon.config
         try:
             room = await asyncio.to_thread(memory_room.read_room)
@@ -120,10 +113,6 @@ class Claims:
         return why is not None
 
     async def _short_of_room(self) -> bool:
-        """Whether the drive of the worktrees stays under ``disk_reserve_gb`` once the cleanup removed the worktrees
-        of the ended runs it may (``Cleanup.make_room``, run under the reserve, and over it short of its headroom
-        unless it stalled there): no run is claimed then, so none fails at its checkout. Said in the log once each
-        time it starts and ends."""
         cleaner = self.daemon.cleaner
         if not cleaner.short_of_room() and (cleaner.stalled or not cleaner.under_target()):
             short = False
@@ -146,7 +135,6 @@ class Claims:
         return short
 
     async def _claim(self, backoff: Backoff) -> tuple[dict | None, float]:
-        """One claim: the run it got, if any, and how long to wait before the next one."""
         assert self.daemon.hub is not None  # made as the daemon starts
         try:
             spec = await self.daemon.hub.claim()
@@ -168,12 +156,10 @@ class Claims:
         return spec, 0.0
 
     def install_idle(self) -> None:
-        """Let the other daemons of the install update it, once this one neither claims nor holds a run."""
         if not self.daemon.runs and not self.claiming:
             self.daemon.updater.idle()
 
     async def _refuse(self, spec: dict) -> None:
-        """Fail a claimed run the daemon cannot even start, so it does not wait for its lease to run out."""
         assert self.daemon.hub is not None
         with contextlib.suppress(HubProblem, KeyError, TypeError, ValueError):
             error = f"the worker {self.daemon.config.name} could not start the run"

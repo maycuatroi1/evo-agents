@@ -81,19 +81,11 @@ def normalize_url(url: str) -> str:
     return url.rstrip("/")
 
 
-# ---------------------------------------------------------------------------------------------
-# map
-
-
 def directory_id(repo: str, path: str) -> str:
     return f"dir:{repo}:{path}"
 
 
 def _directories(item_id: str, repo: str, path: str, unit: str) -> list[dict]:
-    """A Directory for every ancestor of one file below the repo root (the root is its Source), each
-    ``child_of`` the next. Every item under a directory derives it from its own unit, so assembly ORs
-    those derivations: the directory lives while any item under it does, and each item's map stays its
-    own memo entry."""
     facts = []
     child = item_id
     for parent in map(str, list(PurePosixPath(path).parents)[:-1]):
@@ -167,10 +159,6 @@ def map_item(record: dict, source_id: str, directories: bool = False) -> list[di
             facts.append(edge(sid, "part_of", parent, [funit]))
             facts.append({"t": "ident", "type": "id", "key": sid, "node": sid})
     return facts
-
-
-# ---------------------------------------------------------------------------------------------
-# structure
 
 
 def _yaml(text: str):
@@ -249,8 +237,6 @@ def _step_text(step: dict) -> list[tuple[str, str]]:
 
 
 def _plan_problems(pid: str, data: dict, unit: str) -> list[dict]:
-    """The plan ``addresses`` each problem of its hub project it names (``problems``): the node the hub's source of
-    problems declares (``evo_agents.hub.kg.sources.problems``), which the edge needs, so without it there is no edge."""
     found = data.get("problems") if isinstance(data.get("problems"), list) else []
     facts = []
     for code in found:
@@ -311,8 +297,6 @@ def _plan(item_id: str, data: dict, unit: str) -> list[dict]:
 
 
 def _commit(item_id: str, record: dict, unit: str) -> list[dict]:
-    """A commit read from a git source's history: the files it changed, and its SHA for the link stage, which links
-    a mention of the commit (``repo@sha``, a bare SHA in evidence) and a pull request's merge commit to it."""
     props = record.get("props") or {}
     repo, sha = props.get("repo"), props.get("sha")
     if not isinstance(sha, str):
@@ -325,8 +309,6 @@ def _commit(item_id: str, record: dict, unit: str) -> list[dict]:
 
 
 def _pull(item_id: str, record: dict, unit: str) -> list[dict]:
-    """A pull request of a repo on GitHub: the keys a mention names it by (``repo#57`` with the repo's name in
-    harness.yaml, ``owner/repo#57``, "PR #57" in a step of that repo) and the commit that merged it."""
     props = record.get("props") or {}
     repo, number = props.get("repo"), props.get("number")
     if type(number) is not int:
@@ -342,13 +324,11 @@ def _pull(item_id: str, record: dict, unit: str) -> list[dict]:
 
 
 def frontmatter(text: str) -> tuple[str, int] | None:
-    """The YAML block a markdown file opens with, between ``---`` lines, and the line number closing it."""
     m = FRONTMATTER.match(text)
     return (m.group(1), text.count("\n", 0, m.end()) + 1) if m else None
 
 
 def _frontmatter_unit(record: dict, last_line: int) -> str:
-    """The ``_preamble`` fragment owns the frontmatter unless a ``# comment`` line in it split the preamble."""
     for frag in record.get("fragments", []):
         if frag["anchor"] == "_preamble":
             end = (frag.get("span") or "").rpartition("-")[2]
@@ -358,8 +338,6 @@ def _frontmatter_unit(record: dict, last_line: int) -> str:
 
 
 def _markdown(record: dict, text: str, identifiers: Sequence[dict]) -> list[dict]:
-    """A frontmatter ``id`` that fully matches an identifier pattern makes the document the place its code
-    is defined. A copy names its original in ``derived_from`` and defines nothing (design 4.6)."""
     found = frontmatter(text) if identifiers else None
     if found is None:
         return []
@@ -395,8 +373,6 @@ BLOCK_COMMENT_MARKER = {suffix: "/*" for suffix, marker in COMMENT_MARKERS.items
 
 
 def _comment_lines(text: str, suffix: str) -> dict[int, str]:
-    """The comments of a source file, by line number: what follows a line comment marker, and the lines of a
-    ``/* ... */`` block. A marker inside a string counts as one, so the text may hold a little more than comments."""
     markers = [m for m in (COMMENT_MARKERS.get(suffix), BLOCK_COMMENT_MARKER.get(suffix)) if m]
     found: dict[int, str] = {}
     inside = False
@@ -423,9 +399,6 @@ def _comment_lines(text: str, suffix: str) -> dict[int, str]:
 
 
 def _comments(record: dict, text: str, identifiers: Sequence[dict]) -> list[dict]:
-    """The comments of a source file that hold a code of an identifier (a use case's, say), as one text for the link
-    stage with each comment on its line of the file, so a mention sits where it was written; the link stage reads
-    only the codes in it. None of the file's other text is read."""
     path = (record.get("props") or {}).get("path") or ""
     suffix = PurePosixPath(path).suffix.lower()
     if not identifiers or suffix not in COMMENT_MARKERS:
@@ -443,7 +416,6 @@ TSCONFIG_NAMES = ("tsconfig.json", "jsconfig.json")
 
 
 def _jsonc(text: str):
-    """JSON with the comments and trailing commas tsconfig files allow; None when it still does not parse."""
     out, i, n = [], 0, len(text)
     while i < n:
         ch = text[i]
@@ -469,8 +441,6 @@ def _jsonc(text: str):
 
 
 def _tsconfig(record: dict, text: str) -> list[dict]:
-    """The module aliases of a ``tsconfig.json`` (``baseUrl`` and ``paths``), as an ident the link stage
-    reads to resolve a non-relative import of a file under its directory. ``extends`` is not followed."""
     props = record.get("props") or {}
     path = props.get("path") or ""
     data = _jsonc(text)
@@ -490,13 +460,10 @@ def _tsconfig(record: dict, text: str) -> list[dict]:
 
 
 def declares(record: dict) -> bool:
-    """Whether an item declares nodes or edges of its own (``props.graph``)."""
     return isinstance((record.get("props") or {}).get("graph"), dict)
 
 
 def _declared_unit(record: dict, entry: dict, what: str) -> tuple[str | None, dict | None]:
-    """The unit that owns a fact an item declares: the fragment its ``anchor`` names, else the whole item; an issue
-    instead when it names a fragment the item does not have."""
     anchor = entry.get("anchor")
     if anchor is None:
         return item_unit(record["id"]), None
@@ -534,15 +501,6 @@ def _declared_edge(record: dict, entry) -> list[dict]:
 
 
 def declared(record: dict) -> list[dict]:
-    """The nodes and edges an item declares in ``props.graph``: ``{"nodes": [{id, kind, name, props?, anchor?}],
-    "edges": [{src, rel, dst, anchor?, status?, props?}]}``. Each is ``declared`` and lives on the fragment its ``anchor`` names, else on
-    the whole item, so it carries that unit's label; an edge also needs both its ends, so one to a node no source gives
-    is dropped as dangling. An edge the item only guesses says ``status: proposed`` (``evo_agents.kg.connectors.sql``
-    infers join keys so): below ``resolved``, kg_impact does not walk it, and a writer's ``link`` decision of it makes it
-    declared. A node's label is the meet over every derivation of it: a mention of its code in a public
-    document shows it to a sink that clears public, with the name and props of whichever derivation came first. So a
-    source declares of a node what any mention could show (a code), and keeps its content in its own fragments, which
-    keep its label. An entry that is not one is an issue in coverage, never fatal."""
     graph = (record.get("props") or {}).get("graph")
     if not isinstance(graph, dict):
         return []
@@ -560,8 +518,6 @@ def declared(record: dict) -> list[dict]:
 def structure_item(
     record: dict, source_id: str, text: str | None, code_backend: str = "auto", identifiers: Sequence[dict] = ()
 ) -> list[dict]:
-    """What one item says beyond its own node: the nodes and edges it declares (``declared``), then what its kind
-    holds."""
     return declared(record) + _structure_of_kind(record, source_id, text, code_backend, identifiers)
 
 
@@ -596,8 +552,6 @@ def _structure_of_kind(
 
 
 def _table_definitions(record: dict, source_id: str, text: str) -> list[dict]:
-    """An ``ident`` per table a Python file defines (``extract.tabledefs``), which a Table node of a database finds its
-    code by (``_table_reference``). Nothing, and no parse, for a file with no mark of a table."""
     path = (record.get("props") or {}).get("path") or ""
     if not path.endswith(".py") or not tabledefs.might_define(text):
         return []
@@ -622,8 +576,6 @@ def _table_definitions(record: dict, source_id: str, text: str) -> list[dict]:
 
 
 def _table_reference(record: dict, unit: str) -> list[dict]:
-    """The Table node of a database looks for the code that defines it: the link stage resolves this reference
-    against the tables the index learned from code."""
     props = record.get("props") or {}
     if not props.get("table"):
         return []

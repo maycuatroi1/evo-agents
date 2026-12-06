@@ -16,7 +16,6 @@ from evo_agents.kg.project import ProjectError
 
 
 def run_lines(results) -> list[str]:
-    """What a person reads of the runs of a sync, one source after the other."""
     lines = []
     for r in results:
         mark = "OK  " if r.ok else "FAIL"
@@ -44,7 +43,6 @@ def run_lines(results) -> list[str]:
 
 
 def due_lines(outcome) -> list[str]:
-    """What a person reads of the sync of one project's due sources."""
     # Everything goes to stdout: under launchd both streams share schedule.log, and stdout is buffered.
     if outcome.skipped:
         return [f"project {outcome.project}: skipped, {outcome.skipped}"]
@@ -60,15 +58,12 @@ def due_lines(outcome) -> list[str]:
 
 
 def syncer(project):
-    """The sync of ``project`` against the hub this machine is signed in to (``evo_agents.hub.kg.client.sync``)."""
     from evo_agents.hub.kg.client.sync import hub_sync
 
     return hub_sync(project, plans=hub_plans())
 
 
 def hub_plans():
-    """What the harness connector reads the plans of the hub through, in a harness whose harness.yaml names a hub
-    project (``ConnectorContext.plans``); on a machine not signed in to a hub it reads the copies in plans/."""
     from evo_agents.hub.kg.client.plans import reader
 
     return reader()
@@ -136,7 +131,6 @@ class KgSync(KgCommand):
         return shown(ctx, outcome.to_json(), Text(*due_lines(outcome)), 0 if outcome.ok else 1)
 
     def due_all(self, ctx: KgContext) -> Result:
-        """``kg sync --due --all``: sync every project the hub takes a run of from this machine."""
         from evo_agents.hub.client import Hub, HubError, load_credentials
         from evo_agents.hub.kg.client.remote import local_projects
         from evo_agents.hub.kg.client.sync import sync_all_due

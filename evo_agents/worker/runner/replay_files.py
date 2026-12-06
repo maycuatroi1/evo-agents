@@ -31,9 +31,6 @@ _SHELL_SAFE = re.compile(r"[A-Za-z0-9._/@%+=:,-]+")  # a path the shell takes as
 
 
 def localized(command: str, places: Mapping[str, Path]) -> str:
-    """``command`` with each path into a developer's checkout of a repo of ``places`` (``~/github/<repo>``, under
-    ``$HOME`` or a home directory, at most three folders deep) written as where that repo is here, ``places[repo]``, so
-    a step's verify runs on what it ran on for the step. A place the shell would split into words is left out."""
     names = sorted((name for name, path in places.items() if _SHELL_SAFE.fullmatch(str(path))), key=len, reverse=True)
     if not names:
         return command
@@ -42,9 +39,6 @@ def localized(command: str, places: Mapping[str, Path]) -> str:
 
 
 class _ReplayGit(Git):
-    """``git -C cwd`` of a replay in ``env``, never prompting and in the C locale; bytes out. gitops.GitError when it
-    fails or gives no answer within GIT_TIMEOUT."""
-
     def __init__(self, cwd: Path, env: Mapping[str, str]):
         super().__init__(cwd, timeout=GIT_TIMEOUT, env={**env, **NO_PROMPT, "LC_ALL": "C"}, inherit=False)
 
@@ -63,15 +57,12 @@ class _ReplayGit(Git):
 
 
 async def commit_of(checkout: Path, name: str, env: Mapping[str, str]) -> str | None:
-    """The full name of commit ``name`` in ``checkout``, or None when it has no such commit."""
     named = await _ReplayGit(checkout, env).arun("rev-parse", "--verify", "--quiet", f"{name}^{{commit}}", check=False)
     found = named.stdout.strip()
     return found if named.ok and replay.SHA.match(found) else None
 
 
 async def base_commit(checkout: Path, commits: Iterable[str], env: Mapping[str, str]) -> str | None:
-    """The base commit of a task whose step made ``commits`` (``replay.base_of``): the first parent of the oldest of
-    those the checkout has; None when it has none of them, or the oldest has no parent."""
     found = []
     for name in commits:
         full = await commit_of(checkout, name, env)
@@ -84,8 +75,6 @@ async def base_commit(checkout: Path, commits: Iterable[str], env: Mapping[str, 
 
 
 async def harness_of(checkout: Path, default: str, head: str, env: Mapping[str, str]) -> list[str]:
-    """The harness paths (``replay.harness_path``) the change at ``head`` touches since its merge base with
-    ``default``."""
     out = await _ReplayGit(checkout, env).raw("merge-base", default, head)
     base = out.decode().strip()
     out = await _ReplayGit(checkout, env).raw("diff", "-z", "--name-only", "--no-renames", base, head)
@@ -93,13 +82,11 @@ async def harness_of(checkout: Path, default: str, head: str, env: Mapping[str, 
 
 
 async def files_under(checkout: Path, ref: str, directory: str, env: Mapping[str, str]) -> list[str]:
-    """The paths of the files under ``directory`` at commit ``ref``."""
     out = await _ReplayGit(checkout, env).raw("ls-tree", "-r", "-z", "--name-only", ref, "--", directory)
     return [path for path in out.decode(errors="surrogateescape").split("\0") if path]
 
 
 def _target(root: Path, path: str) -> Path | None:
-    """Where ``path`` goes under ``root``; None when a part of the way is a symbolic link or leaves ``root``."""
     target = root
     for part in Path(path).parts:
         if part in ("", ".", "..") or target.is_symlink():
@@ -109,9 +96,6 @@ def _target(root: Path, path: str) -> Path | None:
 
 
 async def write_at(checkout: Path, ref: str, pairs: Iterable[tuple[str, str]], root: Path, env: Mapping[str, str]):
-    """Write, for each (path at ``ref``, path under ``root``) of ``pairs``, the file as commit ``ref`` of ``checkout``
-    has it, executable when it is there, or remove it when that commit has none; a link or a submodule is left out.
-    The paths written."""
     written = []
     for source, dest in pairs:
         target = _target(root, dest)
@@ -137,9 +121,6 @@ async def write_at(checkout: Path, ref: str, pairs: Iterable[tuple[str, str]], r
 
 
 def write_texts(texts: Mapping[str, str | None], root: Path, executable: str | None = None) -> list[str]:
-    """Write, for each path under ``root`` of ``texts``, its text, or remove the file when the text is None: the files
-    a plugin's probe arm places (``probes.arms_problem`` checked them). A file under ``executable`` is made executable;
-    a path whose way is a symbolic link or leaves ``root`` is left out. The paths written."""
     written = []
     for dest, text in sorted(texts.items()):
         target = _target(root, dest)
@@ -157,7 +138,6 @@ def write_texts(texts: Mapping[str, str | None], root: Path, executable: str | N
 
 
 async def standalone(checkout: Path, base: str, path: Path, env: Mapping[str, str]) -> None:
-    """A new repository at ``path`` with the history of ``checkout`` up to commit ``base``, checked out there."""
     path.mkdir(parents=True)
     git = _ReplayGit(path, env)
     await git.arun("init", "--quiet")
@@ -166,7 +146,6 @@ async def standalone(checkout: Path, base: str, path: Path, env: Mapping[str, st
 
 
 async def commit_all(path: Path, message: str, env: Mapping[str, str]) -> str:
-    """Commit what the work tree at ``path`` changed, when it changed anything; the commit HEAD is at then."""
     await _ReplayGit(path, env).arun("add", "--all")
     if not (await _ReplayGit(path, env).arun("diff", "--cached", "--quiet", check=False)).ok:
         await _ReplayGit(path, env).arun(*AUTHOR, "commit", "--quiet", "--no-verify", "-m", message)
@@ -174,15 +153,11 @@ async def commit_all(path: Path, message: str, env: Mapping[str, str]) -> str:
     return out.decode().strip()
 
 
-# The git of a probe run (``evo_agents.worker.runner.probe``), which lays its arms out with the functions above
-
-
 def _names(out: bytes) -> list[str]:
     return [path for path in out.decode(errors="surrogateescape").split("\0") if path]
 
 
 async def changed_between(checkout: Path, old: str, new: str, env: Mapping[str, str]) -> list[str]:
-    """Every path the commits from ``old`` to ``new`` of ``checkout`` touch."""
     out = await _ReplayGit(checkout, env).raw("diff", "-z", "--name-only", "--no-renames", old, new)
     return _names(out)
 
@@ -193,7 +168,6 @@ async def merge_base(checkout: Path, one: str, other: str, env: Mapping[str, str
 
 
 async def first_parent_before(checkout: Path, ref: str, when: str, env: Mapping[str, str]) -> str | None:
-    """The commit of ``ref``'s first-parent line that was its tip at ``when`` (ISO 8601): the newest one made before."""
     found = await _ReplayGit(checkout, env).arun(
         "rev-list", "-1", "--first-parent", f"--before={when}", ref, check=False
     )
@@ -203,9 +177,6 @@ async def first_parent_before(checkout: Path, ref: str, when: str, env: Mapping[
 async def without_diff(
     checkout: Path, tip: str, old: str, new: str, paths: list[str], scratch: Path, env: Mapping[str, str]
 ) -> str:
-    """A commit of ``checkout`` whose tree is ``tip``'s less the diff of ``paths`` from ``old`` to ``new``, applied in
-    reverse in an index of its own under ``scratch``: neither the checkout's work tree nor its index is touched, and
-    no ref names the commit. GitError, with git's words, when the diff no longer comes off ``tip``."""
     scratch.mkdir(parents=True, exist_ok=True)
     patch, index = scratch / "change.diff", scratch / "index"
     diff = await _ReplayGit(checkout, env).raw(
@@ -226,8 +197,6 @@ async def without_diff(
 
 
 async def changed_since(path: Path, start: str, env: Mapping[str, str]) -> list[str]:
-    """The files of the repository at ``path`` its work tree changed since commit ``start``, committed or not, and
-    those it added that no rule ignores; sorted."""
     out = await _ReplayGit(path, env).raw("diff", "-z", "--name-only", "--no-renames", start)
     others = await _ReplayGit(path, env).raw("ls-files", "-z", "--others", "--exclude-standard")
     return sorted({*_names(out), *_names(others)})

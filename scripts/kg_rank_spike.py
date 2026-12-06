@@ -26,9 +26,6 @@ HELD: dict = {}  # per snapshot (keyed by id(snap)): the walk CSR, the deprecate
 
 
 def walk_csr(snap, walk) -> dict:
-    """Per node, its edges either way that the walk follows (weight > 0, not to itself): the heaviest first, then by
-    the other end's number (numbers follow id order, so this is ppr's id tie-break), then by edge number. Arrays
-    ``start`` (n + 1), ``other``, ``edge``, ``w``."""
     key = (id(snap), "csr", walk.conf_floor, walk.entity_code)
     if key in HELD:
         return HELD[key]
@@ -67,9 +64,6 @@ def walk_csr(snap, walk) -> dict:
 
 
 def reader_masks(store, visibility) -> tuple[np.ndarray, np.ndarray]:
-    """Per node and per edge, whether the reader sees it, as ``visibility.seen`` decides: its policy within the
-    reader's audience and clearance (``Sight.within``, gathered by policy number), and not deprecated unless asked.
-    A named graph (``visibility.scope``) would add a membership mask the same way."""
     snap = store.snap
     key = (id(snap), "mask", store.reader, visibility.clearance, visibility.sees_all, visibility.deprecated)
     if key in HELD:
@@ -97,7 +91,6 @@ def reader_masks(store, visibility) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _gather(start: np.ndarray, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(positions, owner) of the CSR entries of ``rows``, in row order."""
     s = start[rows]
     lens = start[rows + 1] - s
     total = int(lens.sum())
@@ -108,7 +101,6 @@ def _gather(start: np.ndarray, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray
 
 
 def subgraph(csr, node_ok, edge_ok, seeds: dict[int, float], walk, hops: int):
-    """ppr.subgraph over arrays: (its node numbers, sorted; a, b, w of its edges both ways, the heaviest per pair)."""
     start, other, edge, wt, n = csr["start"], csr["other"], csr["edge"], csr["w"], csr["n"]
     held = np.zeros(n, bool)
     seed_nums = np.fromiter(seeds, np.int64, len(seeds))
@@ -170,7 +162,6 @@ def subgraph(csr, node_ok, edge_ok, seeds: dict[int, float], walk, hops: int):
 
 
 def walk_scores(nodes, a, b, w, seeds: dict[int, float], walk) -> tuple[np.ndarray, np.ndarray]:
-    """ppr.personalized over the subgraph as a sparse matrix: (reached node numbers, their scores)."""
     total = sum(seeds.values())
     if len(nodes) == 0 or total <= 0:
         return np.zeros(0, np.int64), np.zeros(0)
@@ -200,7 +191,6 @@ def degree(nodes, a) -> np.ndarray:
 
 
 def _seeds(snap, csr, node_ok, edge_ok, base: dict[str, float], walk) -> dict[int, float]:
-    """ppr.seed by node number."""
     index = snap.index
     best = sorted((i for i in base if base[i] > 0), key=lambda i: (-base[i], i))[: walk.seeds]
     best = [i for i in best if index.get(i) is not None and node_ok[index[i]]]
@@ -228,7 +218,6 @@ def _seeds(snap, csr, node_ok, edge_ok, base: dict[str, float], walk) -> dict[in
 
 
 def array_order(store, scored, walk, visibility) -> list[str]:
-    """ppr.order over arrays, the same list."""
     snap = store.snap
     csr = walk_csr(snap, walk)
     node_ok, edge_ok = reader_masks(store, visibility)

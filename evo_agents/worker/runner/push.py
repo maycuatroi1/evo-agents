@@ -25,9 +25,6 @@ MAX_LEFT_OUT_LISTED = 200  # and lists in its body
 
 
 async def commit(run: Run, path: Path, repo: str | None = None) -> bool:
-    """Commit what the agent left in the work tree at ``path`` as ``run #N: <title>``, and say in the run's log
-    which files the commit leaves out (``gitops.commit_run``); whether a commit was made. The commit of a run that is
-    its agent's work has the agent as author and the run's origin as co-author (``authorship``)."""
     message = f"run #{run.id}: {run.title}"
     author = authorship.agent_author(run.spec, authorship.hub_url(run))
     full = authorship.commit_message(run.spec, message)  # the co-author when the agent is author; the run's trailers
@@ -50,7 +47,6 @@ async def commit(run: Run, path: Path, repo: str | None = None) -> bool:
 
 
 async def send_notice(run: Run, body: dict, what: str) -> None:
-    """Send the run's owner the notice ``body``, about ``what``; one the hub does not take is logged."""
     try:
         await hub_retry(HARD_STOP_TRIES + 1).acall(
             lambda: run.daemon.hub.notice(run.id, body),  # pyright: ignore[reportOptionalMemberAccess]

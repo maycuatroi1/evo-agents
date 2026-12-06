@@ -108,13 +108,11 @@ NOT_FOUND = re.compile(r"^\s*(\S+) => not found", re.MULTILINE)
 
 
 class InstallError(WorkerStateError):
-    """Chromium could not be installed; ``str`` says why and what to do."""
+    pass
 
 
 @dataclass(frozen=True)
 class Installed:
-    """What state.json says of the Chromium the daemon starts."""
-
     executable: str
     version: str
     sandbox: bool
@@ -124,7 +122,6 @@ class Installed:
     )
 
     def report(self) -> dict:
-        """What a heartbeat says of it (``runs.models.browser.BrowserReport`` on the hub)."""
         return {"chromium": self.version, "display": DISPLAY, "max": self.max, "sandbox": self.sandbox}
 
 
@@ -133,7 +130,6 @@ def directory(home: WorkerHome) -> Path:
 
 
 def read(home: WorkerHome) -> Installed | None:
-    """What state.json says, while the binary it names is there; None when nothing is installed."""
     try:
         data = json.loads((directory(home) / STATE).read_text(encoding="utf-8"))
         installed = Installed(**data)
@@ -147,14 +143,11 @@ def read(home: WorkerHome) -> Installed | None:
 
 
 def report(home: WorkerHome) -> dict | None:
-    """What the daemon's heartbeat says of its Chromium, with the feature browser; None for no Chromium."""
     installed = read(home)
     return None if installed is None else installed.report()
 
 
 def problems(home: WorkerHome, path: str | None) -> list[preflight.Problem]:
-    """The preflight of a run dispatched with browser: Chromium installed on this worker, and node on ``path`` (the
-    run's PATH) for the agent's browser tools."""
     found = []
     if read(home) is None:
         found.append(
@@ -174,11 +167,7 @@ def problems(home: WorkerHome, path: str | None) -> list[preflight.Problem]:
     return found
 
 
-# Where Playwright keeps Chromium
-
-
 def cache_root(env: Mapping[str, str]) -> Path:
-    """Playwright's cache of browsers: $PLAYWRIGHT_BROWSERS_PATH, else this user's cache directory."""
     named = env.get(CACHE_VARIABLE)
     if named and named != "0":
         return Path(named).expanduser()
@@ -186,7 +175,6 @@ def cache_root(env: Mapping[str, str]) -> Path:
 
 
 def locate(env: Mapping[str, str]) -> Path | None:
-    """The Chromium binary of ``PLAYWRIGHT`` in its cache, once its download completed; None before."""
     build = cache_root(env) / BUILD
     if not (build / "INSTALLATION_COMPLETE").exists():
         return None
@@ -198,8 +186,6 @@ def locate(env: Mapping[str, str]) -> Path | None:
 
 
 def download(env: Mapping[str, str], say: Callable[[str], None], *, quiet: bool = False) -> Path:
-    """Have Playwright download Chromium into its cache; the binary. ``quiet`` keeps its progress off this process's
-    output (the daemon's log), and the end of it in the error of a download that fails."""
     npx = shutil.which("npx", path=env.get("PATH"))
     if npx is None:
         raise InstallError(
@@ -227,9 +213,6 @@ def download(env: Mapping[str, str], say: Callable[[str], None], *, quiet: bool 
     return found
 
 
-# What the binary needs and does here
-
-
 def _run(command: list[str], env: Mapping[str, str], **options) -> subprocess.CompletedProcess:
     return subprocess.run(
         command, env=dict(env), stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, **options
@@ -237,7 +220,6 @@ def _run(command: list[str], env: Mapping[str, str], **options) -> subprocess.Co
 
 
 def missing_libraries(executable: Path, env: Mapping[str, str], libraries: str | None) -> list[str]:
-    """The shared libraries ``ldd`` finds missing for ``executable`` with ``libraries`` on LD_LIBRARY_PATH."""
     if shutil.which("ldd") is None:
         return []
     done = _run(["ldd", str(executable)], chromium.environment(env, libraries), timeout=COMMAND_TIMEOUT)
@@ -247,8 +229,6 @@ def missing_libraries(executable: Path, env: Mapping[str, str], libraries: str |
 def linux_libraries(
     executable: Path, home: WorkerHome, env: Mapping[str, str], say: Callable[[str], None]
 ) -> str | None:
-    """The directory of the libraries unpacked for Chromium on Linux, fetching them when ``ldd`` finds some missing;
-    None when it needs none (and on macOS)."""
     if not platforms.of().linux:
         return None
     root = directory(home) / LIBRARIES
@@ -279,7 +259,6 @@ def linux_libraries(
 
 
 def fonts_config(root: Path) -> str:
-    """The fontconfig file of a machine without one: the fonts unpacked under ``root``, and their cache there too."""
     fonts, cache = escape(str(root / "usr" / "share" / "fonts")), escape(str(root / "fontconfig-cache"))
     return (
         '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">\n<fontconfig>\n'
@@ -288,7 +267,6 @@ def fonts_config(root: Path) -> str:
 
 
 def chromium_version(executable: Path, env: Mapping[str, str], libraries: str | None) -> str:
-    """The version ``--version`` prints, such as 153.0.8010.12."""
     done = _run([str(executable), "--version"], chromium.environment(env, libraries), timeout=COMMAND_TIMEOUT)
     found = VERSION.search(done.stdout.strip())
     if done.returncode != 0 or found is None:
@@ -301,8 +279,6 @@ def chromium_version(executable: Path, env: Mapping[str, str], libraries: str | 
 def starts(
     executable: Path, version: str, env: Mapping[str, str], libraries: str | None, *, sandbox: bool
 ) -> tuple[bool, str]:
-    """Whether Chromium starts here as a run starts it (``sandbox`` or --no-sandbox) and writes its DevTools port in
-    time, and the end of its log when it does not."""
     with tempfile.TemporaryDirectory(prefix="evo-browser-probe-") as scratch:
         profile, log = Path(scratch) / "profile", Path(scratch) / "chromium.log"
         process = chromium.start(
@@ -322,8 +298,6 @@ def starts(
 
 
 def available_memory() -> int | None:
-    """The bytes of memory available for new processes: MemAvailable on Linux, free, inactive and speculative pages on
-    macOS; None when unknown."""
     with contextlib.suppress(OSError, ValueError, subprocess.SubprocessError):
         if platforms.of().macos:
             out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=10, check=False).stdout
@@ -337,15 +311,10 @@ def available_memory() -> int | None:
 
 
 def default_max(cores: int | None = None, memory: int | None = None) -> int:
-    """How many browsers at once a worker of ``cores`` and ``memory`` bytes available holds: one per core but one and
-    per 1.5 GiB, at least one."""
     cores = cores if cores is not None else (os.cpu_count() or 1)
     memory = memory if memory is not None else available_memory()
     by_memory = int(memory / GIB // GIB_PER_BROWSER) if memory is not None else cores
     return max(1, min(cores - 1, by_memory, MAX_BROWSERS))
-
-
-# The install
 
 
 def write(home: WorkerHome, installed: Installed) -> None:
@@ -363,9 +332,6 @@ def install(
     say: Callable[[str], None] = print,
     quiet: bool = False,
 ) -> tuple[Installed, bool]:
-    """Chromium installed for the daemon of ``home``, and whether this changed anything: nothing when state.json
-    already says what it would write. ``quiet`` keeps the download's progress off this process's output, as the
-    daemon's install of an owner's Install browser does."""
     if max_browsers is not None and not 1 <= max_browsers <= MAX_BROWSERS:
         raise InstallError(f"--max takes 1 to {MAX_BROWSERS} browsers at once, not {max_browsers}")
     held, found = read(home), locate(env)

@@ -30,8 +30,6 @@ LOG_TIMEOUT = 60.0
 
 
 def leaked(log: str, values: Collection[str]) -> str | None:
-    """The first commit of ``log`` (``git log -p --format=MARK%H%n%B``) whose message or added lines hold one of
-    ``values``; None when none does."""
     secrets = [value for value in values if len(value) >= MIN_VALUE_CHARS]
     if not secrets:
         return None
@@ -47,7 +45,6 @@ def leaked(log: str, values: Collection[str]) -> str | None:
 
 
 async def leaked_commit(cwd: Path, source: str, remote: str, values: Collection[str]) -> str | None:
-    """The first commit ``source`` would send to ``remote`` that holds one of ``values``."""
     if not any(len(value) >= MIN_VALUE_CHARS for value in values):
         return None
     from evo_agents.worker.gitops import RunGit
@@ -60,7 +57,6 @@ async def leaked_commit(cwd: Path, source: str, remote: str, values: Collection[
 
 
 async def check(cwd: Path, source: str, remote: str) -> None:
-    """PushRefused when a commit ``source`` would send to ``remote`` holds the value of one of the run's leases."""
     from evo_agents.worker.credentials import core as credentials
     from evo_agents.worker.gitops import PushRefused
 

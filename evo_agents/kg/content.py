@@ -32,13 +32,11 @@ def _span(span: str | None) -> tuple[int, str]:
 
 
 def searched(graph: Graph) -> str:
-    """The digest of what the full-text index of ``graph`` holds."""
     rows, _ = search_rows(graph)
     return searched_digest(rows, code_digest(graph.code))
 
 
 def content_hash(graph: Graph) -> str:
-    """The content hash of a build of ``graph``."""
     tables = graph_tables(graph)
     parts: list = [
         SCHEMA_VERSION,

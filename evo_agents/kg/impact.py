@@ -16,8 +16,6 @@ COVERAGE_NAMES = {"calls_across_files": "calls across files", "inheritance": "in
 
 @dataclass
 class Impact:
-    """What one kg_impact call found, as its text and its structured result render it."""
-
     build: int
     depth: int
     limit: int = 20  # dependents the text lists per hop (documents: doc_limit); the rest are counted
@@ -33,19 +31,15 @@ class Impact:
 
     @property
     def doc_limit(self) -> int:
-        """Documents the text lists: a quarter as many as dependents per hop, since they are only to re-check."""
         return max(1, self.limit // 4)
 
 
 def seed_coverage(seeds: Iterable[dict]) -> list[dict]:
-    """The coverage rows (``extract.languages``) of the languages of the code among the seeds: a symbol or file
-    seed has its file's path, from which its language follows."""
     languages = {language_of(str(n["props"].get("path") or "")) for n in seeds}
     return [{"language": lang, **coverage_of(lang)} for lang in sorted(languages - {None})]
 
 
 def coverage_line(row: dict) -> str:
-    """One line per language: each table's yes or no, the reason of a no, and what a yes still misses."""
     parts = []
     for key, name in COVERAGE_NAMES.items():
         cell = row[key]
@@ -66,9 +60,6 @@ def _diff_path(header: str, prefix: str) -> str | None:
 
 
 def diff_lines(diff: str) -> dict[str, set[int]]:
-    """The files a unified diff touches and their changed lines. A removed line counts in the old numbering
-    and an added one in the new, each with its neighbour in the other numbering, so the lines name the
-    right symbols whether the graph was built before the change or after it."""
     files: dict[str, set[int]] = {}
     old_path = None
     current: set[int] | None = None
@@ -104,8 +95,6 @@ def diff_lines(diff: str) -> dict[str, set[int]]:
 
 
 def path_candidates(path: str, files: list[dict]) -> list[dict]:
-    """The files a bare path can name: those with exactly that path, else those sharing its longest
-    suffix at a directory boundary (a diff may be taken from a parent or a child directory)."""
     exact = [f for f in files if f["props"]["path"] == path]
     if exact:
         return exact

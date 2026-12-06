@@ -127,7 +127,6 @@ def _admin(access: ProjectAccess, user: Principal, doing: str) -> None:
 
 
 def pattern_of(given: str) -> str:
-    """``given`` as a stored pattern: a URL or a slug becomes ``host/owner/repo``; 422 for one that is not a repo."""
     value = given.strip()
     if not any(c in value for c in "*?"):
         value = private_names.repo_key(value)
@@ -183,9 +182,6 @@ async def _targets(conn: AsyncConnection, access: ProjectAccess, row_id: int | N
         )
         for r in rows
     ]
-
-
-# The project's lists
 
 
 @router.get("/{project}/terms", response_model=list[GuardTerm], responses=REFUSALS)
@@ -308,9 +304,6 @@ async def check(request: Request, project: ProjectName, body: GuardCheckIn, user
     if body.repo is not None and guarded:
         hits += private_names.language_hits(body.text, found.language(body.repo), limit=50)
     return GuardCheckOut(guarded=guarded, hits=[GuardCheckHit(found=h.found, context=h.context) for h in hits])
-
-
-# The hub's policy
 
 
 @policy_router.get("/v1/guard/policy", response_model=GuardPolicy, responses={304: {"description": "unchanged"}})

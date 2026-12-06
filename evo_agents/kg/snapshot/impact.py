@@ -21,8 +21,6 @@ def shows(reader: SnapshotSearch, node: dict) -> bool:
 
 
 def seeds_of(reader: SnapshotSearch, ids: list[str], paths: list[str], found: Impact) -> None:
-    """Put in ``found.seeds`` the visible nodes of ``ids`` and the one visible file or document of each
-    ``repo:path``; the others go to ``missing`` and ``unmatched``."""
     view = reader.view
     nodes = view.nodes(ids)
     for nid in ids:
@@ -50,7 +48,6 @@ def seeds_of(reader: SnapshotSearch, ids: list[str], paths: list[str], found: Im
 
 
 def _seed_edges(reader: SnapshotSearch, found: Impact, nid: str) -> list[dict]:
-    """The edges into a seed of the relations and statuses impact follows, up to IMPACT_SEED_EDGES."""
     query = (nid, WALKED_RELS, IMPACT_STATUSES, reader.clearance)
     edges = reader.view.edges_into(*query, limit=IMPACT_SEED_EDGES)
     total = reader.view.count_into(*query)
@@ -60,8 +57,6 @@ def _seed_edges(reader: SnapshotSearch, found: Impact, nid: str) -> list[dict]:
 
 
 def edges_back(reader: SnapshotSearch, found: Impact, nid: str, hop: int) -> list[dict]:
-    """The visible edges into ``nid`` impact follows, mentions included, never weaker than resolved; a reached node
-    with more than HUB_DEGREE edges is marked a hub and gives none."""
     if hop == 0:
         edges = _seed_edges(reader, found, nid)
     else:
@@ -81,7 +76,6 @@ def edges_back(reader: SnapshotSearch, found: Impact, nid: str, hop: int) -> lis
 
 
 def walk_back(reader: SnapshotSearch, found: Impact) -> None:
-    """Walk back from the seeds: whoever has an edge into a reached node depends on it (``KgImpact._walk_back``)."""
     frontier = sorted(found.seeds)
     for hop in range(found.depth + 1):
         step: dict[str, tuple] = {}
@@ -113,7 +107,6 @@ def impact(
     depth: int = 2,
     limit: int = 20,
 ) -> Impact:
-    """What a change to ``ids`` and ``paths`` reaches within ``depth`` hops, as kg_impact finds it."""
     found = Impact(build=reader.view.snap.build, depth=max(1, min(int(depth), 3)), limit=limit)
     seeds_of(reader, list(ids or []), list(paths or []), found)
     walk_back(reader, found)
@@ -127,7 +120,6 @@ def impact(
 
 
 def impact_data(found: Impact) -> dict:
-    """The structured result of kg_impact (``KgImpact._impact_data``) without the text's ``left_out``."""
     return {
         "build": found.build,
         "depth": found.depth,

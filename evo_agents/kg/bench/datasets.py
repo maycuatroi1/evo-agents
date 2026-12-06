@@ -88,7 +88,6 @@ SOURCES: dict[str, tuple[Source, ...]] = {
     MULOCBENCH: (Source("somethingone/MULocBench", "a456004b54a4f537c22bde84993457585ebf7387", "all_data_card.jsonl"),),
 }
 
-# -- the non-code sets ---------------------------------------------------------------------------------------------
 # Seven sets of text, not code (docs/kg-bench.md). LongMemEval and MemoryAgentBench keep their sources in memory.py
 # (a graph a haystack); the five here are corpora, one graph each (corpus.py). Every dataset here has a license that
 # allows the use; a set with none that does is not used. The cache is outside any repo as the code sets' is.
@@ -171,10 +170,7 @@ NUMBER = re.compile(r"/(\d+)/?$")
 
 
 class BenchError(RuntimeError):
-    """A bench command that cannot go on; the message says why and what to do."""
-
-
-# -- the cache -----------------------------------------------------------------------------------------------------
+    pass
 
 
 def _work_tree_of(path: Path) -> Path | None:
@@ -191,8 +187,6 @@ def _work_tree_of(path: Path) -> Path | None:
 
 
 def cache_dir(given: str | Path | None = None) -> Path:
-    """The bench cache: ``given``, else $EVO_KG_BENCH_CACHE, else DEFAULT_CACHE. Never inside a git work tree, so no
-    repo ever holds a set's data (ContextBench names no license)."""
     path = Path(given or os.environ.get(CACHE_ENV) or DEFAULT_CACHE).expanduser().resolve()
     tree = _work_tree_of(path)
     if tree is not None:
@@ -208,9 +202,6 @@ def data_dir(cache: Path, bench: str) -> Path:
 
 def raw_path(cache: Path, bench: str, source: Source) -> Path:
     return data_dir(cache, bench) / "raw" / source.dataset.replace("/", "__") / source.revision / source.file
-
-
-# -- fetching ------------------------------------------------------------------------------------------------------
 
 
 def _sha256(path: Path) -> str:
@@ -245,8 +236,6 @@ def _download(source: Source, target: Path, mirror: Path | None) -> None:
 
 
 def fetch(bench: str, cache: Path, *, mirror: Path | None = None, force: bool = False) -> dict:
-    """Download the files of ``bench`` at their pinned revisions (a file already there is kept unless ``force``),
-    read them into tasks.jsonl and write fetched.json, which it returns."""
     files = []
     for source in SOURCES[bench]:
         target = raw_path(cache, bench, source)
@@ -288,15 +277,10 @@ def fetched_info(cache: Path, bench: str) -> dict | None:
 
 
 def revision(bench: str) -> dict[str, str]:
-    """The revision of each dataset ``bench`` is read from, as the summary names them."""
     return {s.dataset: s.revision for s in SOURCES[bench]}
 
 
-# -- reading rows --------------------------------------------------------------------------------------------------
-
-
 def read_rows(path: Path) -> list[dict]:
-    """The rows of a parquet (with the bench extra), JSON Lines or JSON list file."""
     if path.suffix == ".parquet":
         try:
             import pyarrow.parquet as pq
@@ -315,13 +299,11 @@ def _source_rows(cache: Path, bench: str, source: Source) -> list[dict]:
 
 
 def instance_key(instance_id: str) -> str:
-    """The SWE-bench instance a task comes from, as every set can name it."""
     key = instance_id.strip().lower()
     return key.removeprefix("instance_")
 
 
 def language_of(paths) -> str:
-    """The language most of ``paths`` are written in, by suffix; ``other`` when none is known."""
     counts: dict[str, int] = {}
     for path in paths:
         name = LANGUAGES.get(PurePosixPath(path).suffix.lower())
@@ -331,7 +313,6 @@ def language_of(paths) -> str:
 
 
 def merge_ranges(lines: list[tuple[str, int, int]]) -> list[list]:
-    """Closed ranges per path, sorted, the ones that touch or overlap made one."""
     merged: list[list] = []
     for path, first, last in sorted(lines):
         if merged and merged[-1][0] == path and first <= merged[-1][2] + 1:
@@ -381,14 +362,10 @@ def _usable(task: dict, skipped: dict) -> bool:
     return True
 
 
-# -- the sets ------------------------------------------------------------------------------------------------------
-
-
 WORKSPACE = re.compile(r"^/workspace/[^/]+/")
 
 
 def strip_workspace(path: str) -> str:
-    """ContextBench writes some answers as /workspace/OWNER__REPO__VERSION/PATH: the repo's own path is PATH."""
     return WORKSPACE.sub("", path)
 
 
@@ -457,8 +434,6 @@ def read_swe_explore(cache: Path) -> tuple[list[dict], dict]:
 
 
 def patch_answers(patch: str) -> tuple[list[str], list[tuple[str, int, int]]]:
-    """The files a unified diff changes that exist before it, and the lines it changes there: a removed line, or for
-    an insertion the line before it (line 1 at the top of a file)."""
     files: list[str] = []
     lines: list[tuple[str, int, int]] = []
     path: str | None = None
@@ -528,7 +503,6 @@ def _loc_dict(value) -> dict:
 
 
 def _loc_qualname(key: str) -> str | None:
-    """``('Class', 'func', 12)`` of MuLocBench's ``Loc`` as ``Class.func``; None for ``(None, None, None)``."""
     try:
         parts = ast.literal_eval(key)
     except (ValueError, SyntaxError):

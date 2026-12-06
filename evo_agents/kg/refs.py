@@ -86,8 +86,6 @@ class UnknownArgument(Exception):
 
 
 def readable(node_id: str) -> str:
-    """The id the text shows for ``node_id``: ``source:path``, ``source:path#section`` or ``source:path::symbol``
-    for a file, a section and a symbol, else the id itself."""
     if node_id.startswith(_SYMBOL):
         rest = node_id[len(_SYMBOL) :]
         source, sep, path = rest.partition(":")
@@ -99,8 +97,6 @@ def readable(node_id: str) -> str:
 
 
 def stored(ref: str) -> list[str]:
-    """The stored ids ``ref`` may stand for, in the order to try them: ``ref`` itself first, then the symbol and
-    the file (or section) a readable id names."""
     out = [ref]
     source, sep, rest = ref.partition(":")
     if not sep or not rest or source in RESERVED or rest.startswith("file:"):
@@ -112,14 +108,10 @@ def stored(ref: str) -> list[str]:
 
 
 def path_like(ref: str) -> bool:
-    """Whether ``ref``, which names no node, may be a path (``a/b.py``, ``repo:a/b.py``) rather than an id: it has a
-    slash or a dot, no ``::`` and no prefix of another kind's id. An id is never read as a path, so a call that names
-    a hidden node gets no answer that repeats it."""
     return ("/" in ref or "." in ref) and "::" not in ref and ref.partition(":")[0] not in RESERVED
 
 
 def named_by(ref: str, name) -> bool:
-    """Whether ``ref`` already ends with ``name`` after a separator, so a line need not print the name again."""
     name = name.rstrip("/") if isinstance(name, str) else ""
     if not name or not ref.endswith(name) or len(ref) == len(name):
         return False
@@ -127,9 +119,6 @@ def named_by(ref: str, name) -> bool:
 
 
 def arguments(tool: str, args: dict, known: set[str], lists: set[str]) -> dict:
-    """``args`` with the names of ALIASES[tool] read as the tool's own. ``known`` are the tool's argument names,
-    ``lists`` those that take a list: one string given for them becomes a list of one. An own name wins over an alias
-    of it, except for a list, which takes both. Raises UnknownArgument for any other name, listing the known ones."""
     out = {key: value for key, value in args.items() if key in known}
     aliases = ALIASES.get(tool, {})
     for key, value in args.items():

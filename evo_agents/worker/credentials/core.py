@@ -156,15 +156,7 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-# The run's side, in the daemon
-
-
 class RunCredentials:
-    """The leases of one run in the daemon's memory, its socket, and what its git and agent get of them.
-
-    ``note`` writes a ``system`` event of the run. ``agent_vars`` is what the leases add to the agent's environment
-    (``env`` leases and the git configuration); ``git_vars`` what they add to the environment of the run's git."""
-
     def __init__(
         self,
         run_id: int,
@@ -204,13 +196,9 @@ class RunCredentials:
 
     @property
     def withheld(self) -> frozenset[str]:
-        """The variables of the agent's environment that come from the leases: a pane's script never holds them."""
         return frozenset(self.agent_vars)
 
     def pane_command(self) -> str | None:
-        """What a pane's script evaluates for the variables in ``withheld``; None when the run holds none. For a
-        guarded run the command carries a ticket the socket takes for one ``op env`` within PANE_TICKET_SECONDS, so
-        each pane gets a command of its own."""
         if not self.agent_vars:
             return None
         command = env_command(self.run_id)
@@ -222,11 +210,7 @@ class RunCredentials:
         self._pane_tickets[ticket] = now + PANE_TICKET_SECONDS
         return f"{ENV_TICKET_VARIABLE}={ticket} {command}"
 
-    # Taking
-
     async def take(self, hub, origins: Mapping[str, Sequence[str]], *, stop: asyncio.Event | None = None) -> None:
-        """Ask the hub for the run's leases and hand them to the run's git and agent: ``origins`` are the URLs of the
-        remote origin of each repo's checkout here, as their configuration writes them."""
         from evo_agents.worker.hubapi import Refused, Unreachable, hub_retry
 
         self.hub = hub
@@ -274,7 +258,6 @@ class RunCredentials:
         )
 
     def _keep(self, answer) -> None:
-        """Hold the leases of the hub's answer, every value masked from now on."""
         leases = []
         items = answer.get("leases") if isinstance(answer, dict) else None
         for item in items if isinstance(items, list) else []:
@@ -295,14 +278,10 @@ class RunCredentials:
 
     @property
     def gateway(self) -> Lease | None:
-        """The run's gateway lease (``gateway.lease_of``): its model runs through the hub's gateway route."""
         return gateway.lease_of(self.leases)
 
     @property
     def unleased(self) -> dict[str, str]:
-        """The repos the hub leased nothing for, each with its reason. A lease whose url_prefix covers one of them
-        does not answer for it: a GitHub token is ``github-app:<owner>`` for the whole owner, but GitHub made it for
-        the repos the hub leased it for alone."""
         found: dict[str, str] = {}
         for item in self.missing:
             repo = str(item.get("repo") or "")
@@ -312,8 +291,6 @@ class RunCredentials:
 
     @property
     def unlisted(self) -> dict[str, str]:
-        """The repos the hub named missing without an origin, which the project lists none for, each with the hub's
-        reason: no credential can be leased for them, and the run's preflight fails on them."""
         found: dict[str, str] = {}
         for item in self.missing:
             repo = str(item.get("repo") or "")
@@ -322,8 +299,6 @@ class RunCredentials:
         return found
 
     async def _serve_leases(self) -> None:
-        """Hand the leases held to the run's git and agent (``_hand_over``) and answer for them on the run's socket,
-        opened when it is not yet; a socket that does not open leaves git to the machine's own credentials."""
         self._hand_over(self.origins)
         if not self.leases or self._server is not None:
             return
@@ -341,8 +316,6 @@ class RunCredentials:
             self.git_vars = {}
 
     def _hand_over(self, origins: Mapping[str, Sequence[str]]) -> None:
-        """What the run's agent and git get: the env leases, and the git configuration of the leased origins, those of
-        the repos the hub leased nothing for left out (``unleased``)."""
         env: dict[str, str] = {}
         route = self.gateway
         for lease in self.leases:
@@ -376,8 +349,6 @@ class RunCredentials:
 
     @contextlib.contextmanager
     def ticketed(self, base: Mapping[str, str]):
-        """The environment of one git command of the daemon, ``base`` with the run's git configuration; for a guarded
-        run, with a ticket the socket takes for ``op git`` while the block runs and never after."""
         env = {**base, **self.git_vars}
         if not self.guarded or not self.git_vars:
             yield env
@@ -390,8 +361,6 @@ class RunCredentials:
             self._tickets.discard(ticket)
 
     def _note_missing(self, origins: Mapping[str, Sequence[str]], only: Collection[str] | None = None) -> None:
-        """A ``system`` event for each origin of the run git reaches with the machine's credentials: of every repo of
-        the hub's answer and of ``origins``, or of those of ``only``."""
         said: set[str] = set()
         for item in self.missing:
             repo = str(item.get("repo") or "")
@@ -408,11 +377,7 @@ class RunCredentials:
                     said.add(repo)
                     self.note(MISSING_NOTE.format(origin=url, reason=NOT_COVERED), repo=repo, origin=url)
 
-    # The socket
-
     async def _open_for_agent(self, without: str) -> None:
-        """Open the run's socket for what its agent asks the daemon, leases or not; ``without`` says what the agent
-        cannot do when it does not open."""
         if self._server is not None:
             return
         try:
@@ -456,7 +421,6 @@ class RunCredentials:
                 await writer.wait_closed()
 
     async def answer(self, request: dict) -> dict:
-        """The socket's answer to one request (see the module's docstring)."""
         op = request.get("op")
         if op == "git":
             if self.guarded and not self._ticket_ok(request.get("ticket")):
@@ -490,11 +454,9 @@ class RunCredentials:
         return {"error": "the socket answers op git, op env, op push, op open and op leaks"}
 
     def _ticket_ok(self, ticket) -> bool:
-        """Whether ``ticket`` is one of a git command of the daemon that runs now."""
         return isinstance(ticket, str) and any(secrets.compare_digest(ticket, held) for held in self._tickets)
 
     def _pane_ticket_ok(self, ticket) -> bool:
-        """Whether ``ticket`` is one of a pane of the run, not used yet and not past its time; it is used up."""
         if not isinstance(ticket, str):
             return False
         now = time.monotonic()
@@ -505,7 +467,6 @@ class RunCredentials:
         return ends > now
 
     async def _push(self, request: dict) -> dict:
-        """A Builder's agent asks the daemon to push the run's branch of a repo (``pusher``)."""
         repo, title = request.get("repo"), request.get("title")
         if self.pusher is None:
             return {
@@ -519,8 +480,6 @@ class RunCredentials:
             return {"error": f"the push of {repo} took more than {PUSH_TIMEOUT:g}s"}
 
     async def _open_repo(self, request: dict) -> dict:
-        """A chat run's agent asks the daemon to open a repo of the project (``opener``): the worktree's ``path``, or
-        ``error``."""
         repo = request.get("repo")
         if self.opener is None:
             return {"error": "this run opens no repo for its agent: only a chat run's agent opens the repos it needs"}
@@ -535,8 +494,6 @@ class RunCredentials:
             return {"error": f"opening {repo.strip()} failed: {type(exc).__name__}: {exc}"}
 
     async def git_lease(self, request: Mapping) -> Lease | None:
-        """The git lease for the URL of a request of git's helper, asked for again first when it is a GitHub token
-        near its end."""
         protocol, host = str(request.get("protocol") or ""), str(request.get("host") or "")
         path = str(request.get("path") or "")
         if protocol != "https" or not host:  # a lease never goes over plain http, whatever the hub's prefix covers
@@ -556,8 +513,6 @@ class RunCredentials:
         return same[0] if len(same) == 1 else None
 
     async def refresh(self) -> None:
-        """Ask again for the leases when a GitHub token among them nears its end; the old ones stay when the hub does
-        not answer, since they work until they end."""
         async with self._lock:
             if self.hub is None or not any(lease.needs_refresh(_now()) for lease in self.leases):
                 return
@@ -573,15 +528,11 @@ class RunCredentials:
             log.info("credentials asked for again", extra={"run_id": self.run_id, "leases": len(self.leases)})
 
     def covers(self, repo: str) -> bool:
-        """Whether a git lease of the run covers the origin of ``repo``'s checkout, a repo the hub leased nothing for
-        never (``unleased``)."""
         if repo in self.unleased:
             return False
         return any(covering(self.leases, url) is not None for url in self.origins.get(repo) or ())
 
     async def renew(self) -> bool:
-        """Give the run's leases back and take them again: the hub revokes the GitHub tokens held, so the ask makes
-        new ones, and a secret comes with its value as it is now. Whether the hub answered both."""
         from evo_agents.worker.hubapi import HubProblem
 
         async with self._lock:
@@ -599,9 +550,6 @@ class RunCredentials:
             return True
 
     async def swap(self) -> bool:
-        """Ask again for the run's leases once the hub moved one of them to another account (``runner.limits``): the
-        new value replaces the old in memory, in what the agent and git get, and on the run's socket, masked like
-        every value. Whether the hub answered."""
         from evo_agents.worker.hubapi import HubProblem
 
         async with self._lock:
@@ -618,18 +566,10 @@ class RunCredentials:
             return True
 
     def reach(self, repo: str, urls: Sequence[str]) -> None:
-        """Hand the run's git the leases for ``repo`` at ``urls`` too, the origin of a checkout of it made since the
-        leases were taken (``evo_agents.worker.runner.clones``): the hub leased for every repo of the run already."""
         self.origins[repo] = list(urls)
         self._hand_over(self.origins)
 
     async def add(self, repo: str, urls: Sequence[str]) -> None:
-        """Take the run's leases again once the hub added ``repo`` to the run (a repo a chat run's agent opened),
-        ``urls`` the origin of its checkout here: the hub leases for the run's repos, so the leases now cover it, and
-        the run's git gets its configuration (``_hand_over``; a guarded run's agent gets no credential, whatever the
-        repos). When the hub does not answer or refuses, the leases held stay, ``repo`` is one the hub leased nothing
-        for (``unleased``: a GitHub token of its owner was made for the other repos), and git reaches it with this
-        machine's own credentials, as the note says."""
         from evo_agents.worker.hubapi import HubProblem, Refused
 
         async with self._lock:
@@ -653,11 +593,6 @@ class RunCredentials:
         self._note_missing({repo: list(urls)}, only=(repo,))
 
     async def with_renewal(self, repo: str, push: Callable[[], Awaitable[T]]) -> T:
-        """``push()``, a push of the daemon to ``repo``'s origin; when the origin refuses its credential and a lease of
-        the run covers it, the leases are taken again once (``renew``) and ``push()`` runs once more. A repo the hub
-        leased nothing for (``unleased``) is asked for again the same way, since its project may list it by now, and
-        pushed once more only when a lease covers it then; otherwise its failure names the hub's reason. The second
-        failure, like any other, goes to the caller."""
         from evo_agents.worker.gitops import GitAuthError
 
         try:
@@ -688,10 +623,7 @@ class RunCredentials:
                 raise
         return await push()
 
-    # Giving back
-
     async def close(self) -> None:
-        """Stop answering on the socket and remove it."""
         server, self._server = self._server, None
         if server is not None:
             server.close()
@@ -701,7 +633,6 @@ class RunCredentials:
             self.path.unlink(missing_ok=True)
 
     async def release(self, *, stop: asyncio.Event | None = None, tries: int = RELEASE_TRIES) -> None:
-        """Close the socket, give the leases back to the hub and forget them, values included (``forget``); once."""
         await self.close()
         self.leases, self.agent_vars, self.git_vars = [], {}, {}
         self._pane_tickets.clear()

@@ -37,7 +37,6 @@ def _cut(text: str) -> str:
 
 
 def _files(root: Path, pattern: str):
-    """The files of ``root`` matching ``pattern`` (rglob), outside SKIPPED_DIRS, at most MAX_FILES, sorted."""
     found = []
     for path in root.rglob(pattern):
         parts = path.relative_to(root).parts
@@ -50,7 +49,6 @@ def _files(root: Path, pattern: str):
 
 
 def open_items(text: str) -> list[tuple[int, str]]:
-    """(line, text) of each open item of a markdown report (see the module's docstring)."""
     found: list[tuple[int, str]] = []
     under: int | None = None  # the level of the heading of open work the lines are under
     fence = False
@@ -79,7 +77,6 @@ def open_items(text: str) -> list[tuple[int, str]]:
 
 
 def scan(worktrees: dict[str, Path]) -> dict:
-    """The figures of the worktrees ``worktrees`` maps each repo to: reports and learned_skills."""
     reports, skills = [], []
     for repo, root in sorted(worktrees.items()):
         if not root.is_dir():

@@ -33,7 +33,6 @@ def browsers(text: str) -> int:
 
 
 def enter(ctx: AgentRunContext) -> None:
-    """Read the run of EVO_RUN_ID, the worker's config and token first, so a command refuses outside it."""
     ctx.run_id  # noqa: B018
     ctx.config  # noqa: B018
     ctx.token  # noqa: B018
@@ -73,7 +72,6 @@ class Install(WorkerCommand):
 
 
 def login_here(ctx: AgentRunContext) -> Result:
-    """``login NAME``: the identity signed in on this machine, in a window, without a run."""
     from evo_agents.worker.browser import local as local_login
 
     args = ctx.args

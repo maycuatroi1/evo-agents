@@ -66,9 +66,6 @@ def load_summary(path: Path | str) -> dict:
 
 
 def merge(summaries: list[dict], ledger: Path | str | None = None) -> dict:
-    """One summary from several of the same run's search, extractor and settings, each holding other sets (a pass
-    a set). The sets and tasks add up. With ``ledger`` (the API embeddings' spend, JSON lines) a hybrid summary
-    names where its vectors came from and the cost carries what they cost."""
     first = summaries[0]
     names = [name for s in summaries for name in s["benches"]]
     if len(set(names)) != len(names):
@@ -144,7 +141,6 @@ class Paired:
 
 
 def bootstrap(diffs: list[float], resamples: int = BOOTSTRAP, seed: int = SEED) -> tuple[float, float, float, float]:
-    """The mean of ``diffs``, the standard error and the 95% interval of the mean, by resampling with ``seed``."""
     n = len(diffs)
     if n == 0:
         return 0.0, 0.0, 0.0, 0.0
@@ -157,8 +153,6 @@ def bootstrap(diffs: list[float], resamples: int = BOOTSTRAP, seed: int = SEED) 
 
 
 def pair(before: dict, after: dict, bench: str, split: str, arms: tuple[str, str] | None = None) -> Paired:
-    """The tasks of ``bench`` in ``split`` both summaries ran, paired; with ``arms`` the records of the first arm in
-    ``before`` against those of the second in ``after`` (the ``method`` of a ``kg bench lift`` record is its arm)."""
     metric = after["benches"][bench]["primary"]
     if before["benches"][bench]["primary"] != metric:
         raise BenchError(f"{bench}: the summaries score it on {before['benches'][bench]['primary']} and {metric}")
@@ -238,8 +232,6 @@ def compare(
     tokens_drop: float | None = None,
     arms: tuple[str, str] | None = None,
 ) -> Verdict:
-    """The paired comparison of two summaries on ``split``, with the checks asked for (see the module); ``arms``
-    pairs two arms of ``kg bench lift`` summaries, which may be the same file."""
     common = [b for b in after.get("benches", {}) if b in before.get("benches", {})]
     if not common:
         raise BenchError("the two summaries have no set in common")
@@ -291,9 +283,6 @@ def compare(
     return verdict
 
 
-# -- show ----------------------------------------------------------------------------------------------------------
-
-
 def show_lines(summary: dict) -> list[str]:
     head = summary.get("evo_ak") or {}
     out = [
@@ -338,7 +327,6 @@ def check(
     curator_agrees: int | None = None,
     base: Path | str | None = None,
 ) -> list[tuple[str, bool, str]]:
-    """The checks ``show`` was asked for (see the module), each (name, passed, detail)."""
     checks: list[tuple[str, bool, str]] = []
     split = split or summary.get("split")
     benches = summary.get("benches", {})
@@ -373,16 +361,12 @@ def check(
     return checks
 
 
-# -- the Curator's choice ------------------------------------------------------------------------------------------
-
 CURATOR_MIN_CANDIDATES = 4
 HELD_OUT = (HOLDOUT, TEST)
 _HELD_OUT_WORD = re.compile(r"(?<![a-z])(holdout|test)(?![a-z])", re.IGNORECASE)
 
 
 def held_out_input(entry: dict, base: Path | str | None = None) -> str | None:
-    """Why the input file ``entry`` of a Curator run is one the run must not read (or None): its part is holdout or
-    test, its name or path says so, or its SHA-256 is not that of the file it names."""
     if entry.get("part") in HELD_OUT:
         return f"part {entry['part']}"
     for key in ("name", "path"):
@@ -405,8 +389,6 @@ def _tasks_of(candidate: dict, split: str) -> dict[str, float]:
 
 
 def agreement(entry: dict, split: str) -> dict:
-    """How far the Curator's config of one set is from the best candidate on ``split``: the tasks every candidate ran
-    are paired, ``gap`` is best minus Curator (mean), ``se`` the standard error of that paired difference."""
     candidates = entry.get("candidates") or []
     chosen = (entry.get("chosen") or {}).get("candidate")
     named = {c.get("name"): c for c in candidates}
@@ -435,7 +417,6 @@ def agreement(entry: dict, split: str) -> dict:
 def curator_checks(
     summary: dict, require: list[str], split: str | None, need: int, base: Path | str | None = None
 ) -> list[tuple[str, bool, str]]:
-    """The checks of ``--curator-agrees`` (see the module)."""
     out: list[tuple[str, bool, str]] = []
     block = (summary.get("curator") or {}).get("benches") or {}
     split = split or (summary.get("curator") or {}).get("split") or HOLDOUT

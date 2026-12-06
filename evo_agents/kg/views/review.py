@@ -28,7 +28,6 @@ Degrees = Callable[[SnapshotView, list[str]], dict[str, int]]  # visible edges o
 
 
 def visible_items(store: SnapshotView, visibility: Visibility) -> list[dict]:
-    """The stored items of build b the reader sees, cut to what they see, as ``review.visible_item`` makes them."""
     items = store.review_items()
     if not items:
         return []
@@ -58,8 +57,6 @@ def _edge_visible(store: SnapshotView, visibility: Visibility, src: str, rel: st
 
 
 def queue(store: SnapshotView, visibility: Visibility, degrees: Degrees) -> dict:
-    """Build b's review queue as the reader sees it: ``items``, most important first within each rule (RULES order),
-    each with its nodes (id, kind, name), cluster and cluster label; and ``reason`` when there is none to show."""
     stored = store.review_items()
     if not stored and store.clusters() is None:
         return {"computed": False, "reason": NO_REVIEW, "items": []}
@@ -94,6 +91,5 @@ def queue(store: SnapshotView, visibility: Visibility, degrees: Degrees) -> dict
 
 
 def open_counts(store: SnapshotView, visibility: Visibility, dismissed: set[str]) -> dict[str, int]:
-    """Per rule, the items of build b the reader sees that no one dismissed."""
     items = [item for item in visible_items(store, visibility) if item["fingerprint"] not in dismissed]
     return review.counts(items)

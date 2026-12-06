@@ -54,20 +54,16 @@ SECRET = re.compile(r"(sk-ant-[A-Za-z0-9_-]+|sk-[A-Za-z0-9_-]{16,}|Bearer\s+\S+)
 
 
 class ClaudeError(RuntimeError):
-    """A call that failed for a reason a later call does not undo."""
+    pass
 
 
 class ClaudeStop(ClaudeError):
-    """The login is missing or refused, or a limit was reached: stop here, go on later. ``kind`` is login or
-    rate_limit."""
-
     def __init__(self, kind: str, message: str):
         super().__init__(message)
         self.kind = kind
 
 
 def uses(command) -> bool:
-    """Whether the argv ``command`` runs this command (or ``claude`` itself): a mapping that must name a sink."""
     if not isinstance(command, (list, tuple)) or not command:
         return False
     argv = [str(a) for a in command]
@@ -82,7 +78,6 @@ def uses(command) -> bool:
 
 
 def binary(env: Mapping[str, str] | None = None) -> str | None:
-    """The claude executable of this machine; None without one."""
     env = os.environ if env is None else env
     named = env.get(BINARY_ENV)
     if named:
@@ -103,19 +98,11 @@ _lease_env: LeaseEnv | None = None  # how run_login asks a run's socket; the com
 
 
 def use_lease_env(lookup: LeaseEnv | None) -> None:
-    """Set how ``run_login`` asks run N's socket what its leases add to the environment. The knowledge graph imports
-    no worker, so the command line (``evo_agents.cli``) hands it the worker's ``credentials.commands.lease_env``;
-    without one, ``run_login`` asks nothing."""
     global _lease_env
     _lease_env = lookup
 
 
 def run_login(env: Mapping[str, str]) -> dict[str, str]:
-    """The login of the run this process belongs to, when ``env`` lacks it: Claude Code keeps CLAUDE_CODE_OAUTH_TOKEN
-    out of the shell of its tools, so ``evo-agents hub kg entities`` run by a run's agent would start ``claude``
-    logged out. The run's socket gives it back (``op env``, as ``evo-agents worker env --run N`` does, through the
-    lookup ``use_lease_env`` set), and only that variable is taken. {} outside a run, with the variable set already,
-    with no lookup set, or when the socket answers nothing."""
     raw = str(env.get(RUN_VARIABLE) or "").strip()
     lookup = _lease_env
     if env.get(LOGIN_VARIABLE) or not raw.isdigit() or lookup is None:
@@ -129,7 +116,6 @@ def run_login(env: Mapping[str, str]) -> dict[str, str]:
 
 
 def with_run_login(env: Mapping[str, str]) -> dict[str, str]:
-    """``env`` with the run's login added when it lacks one (``run_login``)."""
     return {**env, **run_login(env)}
 
 
@@ -189,7 +175,6 @@ def answer(
     env: Mapping[str, str] | None = None,
     runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> dict:
-    """The model's answer to ``request`` with its ``usage``. ClaudeStop or ClaudeError when the call fails."""
     from evo_agents.kg.entities import merge as entity_merge
     from evo_agents.kg.entities.mapping import EntitiesError, parse_answer, prompt
 
@@ -241,7 +226,6 @@ def answer(
 
 
 def main(argv_: Sequence[str] | None = None, *, stdin=None, stdout=None) -> int:
-    """The command: one request on stdin, one answer on stdout. 0, STOP_EXIT or 1."""
     stdin, stdout = stdin or sys.stdin, stdout or sys.stdout
     try:
         request = json.loads(stdin.read())

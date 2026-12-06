@@ -240,8 +240,6 @@ def _status(pid: Path) -> dict[str, str]:
 
 
 def _status_at(directory: int) -> dict[str, str]:
-    """/proc/<pid>/status read through a descriptor of /proc/<pid>, so it is that process's even once its pid is free
-    again; empty when the process is gone."""
     try:
         descriptor = os.open("status", os.O_RDONLY | os.O_CLOEXEC, dir_fd=directory)
     except OSError:
@@ -258,16 +256,11 @@ def _state(status: dict[str, str]) -> str:
 
 
 def _belongs(status: dict[str, str], uid: int) -> bool:
-    """Whether the process's real or saved user is ``uid``: those are the processes of the plugin, the ones the kernel
-    lets a process of that user signal and counts in its RLIMIT_NPROC. A killer has the plugin's user as its effective
-    one only, and is not one of them."""
     ids = status.get("Uid", "").split()
     return len(ids) >= 3 and str(uid) in (ids[0], ids[2])
 
 
 def _alive(status: dict[str, str]) -> bool:
-    """Whether the process may still run code: not a zombie, unless its first thread exited while others of it run
-    (its status then says Z, and Threads counts them)."""
     if not status:
         return False
     if _state(status) not in ("Z", "X"):
@@ -305,9 +298,6 @@ def _open_proc(pid: int) -> int | None:
 
 
 def _send(directory: int, pid: int, sig: int) -> bool:
-    """Send ``sig`` to the process ``directory`` (its /proc directory, a pidfd for the kernel) holds; False when it is
-    gone or may not be signalled. A pid freed and taken again by another process never gets the signal. Without
-    pidfd_send_signal (an older kernel, or a seccomp profile that refuses it), the pid, once its status still reads."""
     try:
         signal.pidfd_send_signal(directory, sig)
         return True
@@ -366,7 +356,6 @@ def sweep_user(uid: int) -> int:
 
 
 async def _off_loop(work, *args):
-    """``work`` in a thread of the loop's executor, or here when no thread can start (a service at its pids limit)."""
     loop = asyncio.get_running_loop()
     try:
         running = loop.run_in_executor(None, work, *args)
@@ -376,7 +365,6 @@ async def _off_loop(work, *args):
 
 
 async def _gone(uid: int, seconds: float) -> bool:
-    """Whether /proc shows no process of ``uid`` within ``seconds``: the processes just killed take a moment to end."""
     deadline = time.monotonic() + seconds
     while processes_of(uid):
         if time.monotonic() >= deadline:
@@ -424,7 +412,6 @@ async def kill_user(owner: Identity) -> bool:
 
 
 async def _kill_round(real: int, owner: Identity, wait: float) -> int | None:
-    """One killer, waited for at most ``wait`` seconds: its exit code, None when it could not start or did not end."""
     try:
         killer = await asyncio.create_subprocess_exec(
             sys.executable,

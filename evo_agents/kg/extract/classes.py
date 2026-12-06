@@ -57,7 +57,6 @@ def _strip_generics(text: str) -> str:
 
 
 def _names(clause: str | None) -> list[list[str]]:
-    """``A, ns.B<T>`` -> [[A], [ns, B]]."""
     out = []
     for part in _strip_generics(clause or "").split(","):
         part = part.strip()
@@ -67,9 +66,6 @@ def _names(clause: str | None) -> list[list[str]]:
 
 
 class Members:
-    """One file's classes: where a method belongs, what each class extends, and the calls through
-    ``this``, ``self`` and ``super`` of its methods."""
-
     def __init__(self, text: str, path: str, symbols: list[dict], scopes: xref.Scopes):
         self.lang = xref.language(path) or ""
         self.lines = text.splitlines()
@@ -85,10 +81,7 @@ class Members:
     def line(self, number: int) -> str:
         return self.lines[number - 1] if 0 < number <= len(self.lines) else ""
 
-    # -- bases -------------------------------------------------------------------------------------
-
     def bases(self, result: dict, quals: dict[str, str]) -> dict[str, list[list[list]]]:
-        """Each class's bases, nearest first, as ``via`` lists; a base without evidence is left out."""
         if self.lang == "go":
             return {}  # Go has no inheritance: embedding a struct is not subclassing it
         found = self._js_bases() if self.lang in JS_FAMILY else self._graph_bases(result, quals)
@@ -142,10 +135,7 @@ class Members:
             out[owner] = [*reversed(modules), *out.get(owner, [])]
         return {owner: [c for c in chains if c and all(c)] for owner, chains in out.items()}
 
-    # -- calls through this, self and super ---------------------------------------------------------
-
     def _has(self, pattern: str | None, line_no: int, name: str) -> bool:
-        """Whether the line calls ``name`` through the keyword ``pattern`` matches."""
         if not pattern:
             return False
         if (pattern, line_no) not in self._called:
@@ -153,7 +143,6 @@ class Members:
         return name in self._called[pattern, line_no]
 
     def call_vias(self, call: dict, caller: str, line_no: int) -> list[list[list]]:
-        """The ``via`` lists of one raw call graphify could not resolve in the file."""
         cls, name = self.owner.get(caller), call.get("callee") or ""
         if call.get("is_mixin") or not name:
             return []
@@ -175,11 +164,6 @@ class Members:
         return [via] if via else []
 
     def member_edge(self, caller: str, callee: str, line_no: int) -> tuple[list[list[list]], bool]:
-        """For a call graphify resolved in the file: the references to look up along the caller's class
-        chain instead, and whether graphify's edge also stands. graphify matches a member by its name in the
-        file, so it takes ``super.m()`` for the class's own ``m`` and ``this.m()`` for an ``m`` of any class
-        of the file. A call the line makes through super, or through this to a method of another class,
-        goes to the chain; the edge stands when the line also calls the name another way."""
         cls = self.owner.get(caller)
         if not cls:
             return [], True
@@ -198,8 +182,6 @@ class Members:
         return re.search(rf"(?<![\w$.>:]){re.escape(name)}\s*\(", line) is not None
 
     def ruby_supers(self) -> list[dict]:
-        """``super`` in a Ruby method calls the method of the same name up the chain; graphify reports none.
-        A method's body runs from its ``def`` line to the line before the next definition."""
         if self.lang != "ruby":
             return []
         starts = sorted({s["line"] for s in self.symbols})
@@ -217,8 +199,6 @@ class Members:
 
 
 def _reference(edge: dict, node: dict) -> list[str]:
-    """The name a supertype edge points to outside the file: graphify's label, with the qualifier C# and
-    Ruby keep in the edge's metadata."""
     meta = edge.get("metadata") or {}
     if meta.get("ruby_superclass_ref"):
         return re.split(r"::", meta["ruby_superclass_ref"].lstrip(":"))

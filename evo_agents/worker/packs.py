@@ -80,13 +80,11 @@ INSTRUCTIONS_NOTE = "The instructions of agent pack {pack} (version {version}):\
 
 
 class PackFailed(RuntimeError):
-    """A pack the claim names that this worker cannot build; the run fails with the message."""
+    pass
 
 
 @dataclass(frozen=True)
 class Pack:
-    """An agent pack built for a run, in ``root``."""
-
     pack: str  # <plugin>/<name>
     plugin: str
     name: str
@@ -103,22 +101,14 @@ class Pack:
 
     @property
     def claude_name(self) -> str:
-        """The name of the Claude Code plugin the pack is built as, which its skills and subagents go under: the
-        plugin's id and the pack's name, joined by a dot, which neither holds."""
         return f"{self.plugin}.{self.name}"
 
     def servers(self) -> tuple[agent_packs.Server, ...]:
-        """The pack's MCP servers, ``${CLAUDE_PLUGIN_ROOT}`` replaced by its directory and the run's ``variables``."""
         return tuple(server.rooted(str(self.root)).with_variables(self.variables) for server in self.components.servers)
 
     def skill_names(self, runtime: str) -> list[str]:
-        """The pack's skills as ``runtime`` names them: ``<plugin>.<pack>:<skill>`` on Claude Code, the skill's own
-        name elsewhere."""
         prefix = f"{self.claude_name}:" if runtime == CLAUDE_CODE else ""
         return [f"{prefix}{skill.name}" for skill in self.components.skills]
-
-
-# Building
 
 
 def build(
@@ -129,11 +119,6 @@ def build(
     fetch: Callable[[str, int], bytes] | None = None,
     browser: bool = False,
 ) -> tuple[Pack, ...]:
-    """The packs of ``tickets`` (the claim's ``packs``), built in ``directory``, emptied first; ``accepted`` is the
-    plugins the owner of this worker accepted, None to skip that check; ``fetch`` downloads a bundle
-    (``skill_sync.get_bundle`` when None). With ``browser`` (the run has a browser), the pack of the core plugin browser
-    comes too, built from this installation's own package: the run's profile need not attach it, and one that does
-    gets it once. PackFailed saying what is wrong."""
     fetch = fetch or skill_sync.get_bundle
     tickets = list(tickets)
     if directory.exists():
@@ -161,7 +146,6 @@ def build(
 
 
 def _browser_bundle() -> tuple[dict, bundle.Contents]:
-    """The ticket and the contents of the pack of the core plugin browser, from the package this worker runs."""
     # By name, as the entry point of the plugin names it: the worker holds no static import of a core plugin
     source = importlib.import_module(BROWSER_MODULE)
     where = "the agent pack of the core plugin browser, which every run with a browser gets,"
@@ -273,11 +257,7 @@ def _check_servers(packs: Iterable[Pack]) -> None:
             seen[server.name] = pack.pack
 
 
-# What the run's log and the runtimes get
-
-
 def summary(packs: Iterable[Pack]) -> str:
-    """The packs built, for the run's log."""
     parts = []
     for pack in packs:
         kinds = ", ".join(KIND_WORDS[kind] for kind in pack.components.kinds())
@@ -286,9 +266,6 @@ def summary(packs: Iterable[Pack]) -> str:
 
 
 def refusal(packs: Iterable[Pack], runtime: str, *, kinds: Iterable[str], transports: Iterable[str]) -> str | None:
-    """Why ``runtime``, which loads the components ``kinds`` and MCP servers over ``transports``, cannot load
-    ``packs``: the first pack that holds something else, or two that name the same skill where the runtime does not
-    tell them apart; None when it can."""
     kinds, transports = set(kinds), set(transports)
     seen: dict[str, str] = {}
     for pack in packs:
@@ -312,17 +289,14 @@ def refusal(packs: Iterable[Pack], runtime: str, *, kinds: Iterable[str], transp
 
 
 def skill_names(packs: Iterable[Pack], runtime: str) -> list[str]:
-    """The skills of ``packs`` as ``runtime`` names them."""
     return [name for pack in packs for name in pack.skill_names(runtime)]
 
 
 def server_names(packs: Iterable[Pack]) -> list[str]:
-    """The MCP servers of ``packs``, by name."""
     return [server.name for pack in packs for server in pack.components.servers]
 
 
 def with_instructions(text: str, packs: Iterable[Pack]) -> str:
-    """``text``, what the system prompt says, and the instructions of each pack that has some after it."""
     added = [
         INSTRUCTIONS_NOTE.format(pack=pack.pack, version=pack.version, text=pack.components.instructions)
         for pack in packs
@@ -332,18 +306,14 @@ def with_instructions(text: str, packs: Iterable[Pack]) -> str:
 
 
 def skill_roots(packs: Iterable[Pack]) -> list[str]:
-    """The ``skills/`` directory of each pack that has skills."""
     return [str(pack.root / agent_packs.SKILLS_DIR) for pack in packs if pack.components.skills]
 
 
 def claude_servers(packs: Iterable[Pack]) -> dict:
-    """The MCP servers of ``packs`` as claude-agent-sdk's ``mcp_servers`` takes them."""
     return {server.name: server.claude() for pack in packs for server in pack.servers()}
 
 
 def claude_options(packs: Iterable[Pack]) -> dict:
-    """What claude-agent-sdk's ``ClaudeAgentOptions`` gains for ``packs``: each one's directory as a local plugin
-    (``plugins``, ``--plugin-dir``), and their MCP servers (``mcp_servers``); nothing for none."""
     packs = list(packs)
     if not packs:
         return {}
@@ -355,7 +325,6 @@ def claude_options(packs: Iterable[Pack]) -> dict:
 
 
 def opencode_server(server: agent_packs.Server) -> dict:
-    """An MCP server as opencode's ``mcp`` takes it."""
     if server.transport == "stdio":
         found = {"type": "local", "command": [server.command, *server.args]}
         if server.env:
@@ -368,8 +337,6 @@ def opencode_server(server: agent_packs.Server) -> dict:
 
 
 def opencode_env(env: Mapping[str, str], packs: Iterable[Pack]) -> dict[str, str]:
-    """The environment of the run's ``opencode serve`` with ``packs``: OPENCODE_CONFIG_CONTENT gains their skill
-    directories in ``skills.paths`` and their servers in ``mcp``, over what it held; ``env`` as it is without packs."""
     packs = list(packs)
     if not packs:
         return dict(env)
@@ -391,7 +358,6 @@ def opencode_env(env: Mapping[str, str], packs: Iterable[Pack]) -> dict[str, str
 
 
 def codex_servers(packs: Iterable[Pack]) -> dict:
-    """The MCP servers of ``packs`` as the ``mcp_servers`` of a Codex thread's ``config`` takes them."""
     found = {}
     for pack in packs:
         for server in pack.servers():

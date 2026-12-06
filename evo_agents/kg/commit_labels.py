@@ -25,7 +25,6 @@ PR_REF = re.compile(r"\(#\d+\)|#\d+")
 
 
 def commit_label(commit: dict, held: set[str], min_words: int, max_files: int) -> tuple[str, frozenset[str]] | None:
-    """(question, answer files) of a commit, or None when it is no label (see the module)."""
     if BOTS.search(commit["author"]):
         return None
     text = PR_REF.sub(" ", commit["message"])

@@ -26,8 +26,6 @@ PATH_SKIP = ("in_source",)  # every item hangs off its source: a path through on
 
 
 class KgContext(ContextPack):
-    """kg_context."""
-
     name = "kg_context"
 
     def run(
@@ -87,9 +85,6 @@ class KgContext(ContextPack):
         return "\n".join(lines), data
 
     def _context_seeds(self, store: SnapshotView, query, ids) -> tuple[dict[str, dict], dict[str, list[str]]]:
-        """The visible seeds of kg_context: the nodes ``ids`` name (stored or readable ids), else the first five
-        that match ``query``, a matched entity seeding the documents that mention it in its place; and for each seed
-        so reached, the entities it stands for."""
         stood: dict[str, list[str]] = {}
         if ids:
             found = [self.session.lookup(store, i) for i in ids if isinstance(i, str)]
@@ -118,18 +113,11 @@ class KgContext(ContextPack):
 
 
 class KgPath(Tool):
-    """kg_path."""
-
     name = "kg_path"
 
     def _walk(
         self, store: SnapshotView, start: dict, max_hops: int, rels: tuple | None, goal: str | None
     ) -> dict[str, dict]:
-        """Breadth-first over visible nodes and edges in both directions, as a tree of parents. A node keeps,
-        among the parents one hop closer to the start, the one whose path has the highest total STATUS_RANK
-        (ties: smaller parent id, then rel, then edge id), so the answer is deterministic. Hubs other than
-        the start are reached but not expanded; a hidden node is never entered, so it breaks every path
-        through it."""
         tree = {start["id"]: {"hop": 0, "score": 0, "parent": None, "edge": None, "node": start, "hub": False}}
         layer = [start["id"]]
         for hop in range(1, max_hops + 1):

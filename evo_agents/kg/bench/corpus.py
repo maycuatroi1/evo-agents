@@ -122,15 +122,11 @@ def _question(qid: str, text: str, kind: str, answers: list[str]) -> dict:
 
 
 def keep_questions(bench: str, questions: list[dict]) -> list[dict]:
-    """At most MAX_QUESTIONS[bench] of ``questions``, the ones with the smallest hash of seed and id, in their order."""
     limit = MAX_QUESTIONS[bench]
     if len(questions) <= limit:
         return questions
     chosen = {q["id"] for q in sorted(questions, key=lambda q: _rank(q["id"]))[:limit]}
     return [q for q in questions if q["id"] in chosen]
-
-
-# -- reading the sets ----------------------------------------------------------------------------------------------
 
 
 def read_musique(path: Path) -> tuple[list[dict], list[dict], dict]:
@@ -222,7 +218,6 @@ def first_sentence(text: str) -> str:
 
 
 def mask(sentence: str, name: str) -> str:
-    """``sentence`` with ``name`` (and its words when long) taken out, each place becoming ``this``."""
     out = re.sub(re.escape(name), "this", sentence, flags=re.IGNORECASE)
     for word in re.findall(r"\w{5,}", name):
         out = re.sub(rf"\b{re.escape(word)}\b", "this", out, flags=re.IGNORECASE)
@@ -257,8 +252,6 @@ def read_music(paths: dict[str, Path]) -> tuple[list[dict], list[dict], dict]:
             questions.append(_question(mbid, f"Which {kind} page says: {clue}", kind, [mbid]))
     return docs, keep_questions(MUSIC, questions), skipped
 
-
-# -- customers: a seeded generator, invented names ------------------------------------------------------------------
 
 _ONSET = [
     "b",
@@ -315,7 +308,6 @@ def _word(rng: random.Random, syllables: tuple[int, int] = (2, 3)) -> str:
 
 
 def _customer_question(r: dict, style: str, extra: str) -> tuple[str, dict]:
-    """The text of a question about record ``r`` and the facts it states (``_fits``)."""
     where = {"plan": r["plan"], "city": r["city"]}
     if extra:
         where["seats"] = r["seats"]
@@ -336,11 +328,6 @@ def _fits(record: dict, facts: dict) -> bool:
 
 
 def generate_customers(count: int = CUSTOMER_COUNT, seed: int = SEED) -> tuple[list[dict], list[dict]]:
-    """``count`` fictional customer records and a question for each, from ``seed``: names are built from syllables
-    (Drokaeth Pelinor, Gloxen Vorm), places from the same, so none is a real person, company or town. Two records
-    never share a name. A question describes a record by some of its facts, in one of three styles (plan, city and a
-    ticket; plan, city and the account note; company and seats); its answers are every record those facts fit, and a
-    question that fits more than MAX_FIT records is made again with the seats added, so the answer stays findable."""
     rng = random.Random(seed)
     cities = [_word(rng, (2, 3)) + rng.choice(["ford", "port", "vale", "mere", "stad"]) for _ in range(40)]
     records, names = [], set()
@@ -394,12 +381,7 @@ def read_customers() -> tuple[list[dict], list[dict], dict]:
     return docs, keep_questions(CUSTOMERS, questions), {}
 
 
-# -- fetch and load ------------------------------------------------------------------------------------------------
-
-
 def fetch(bench: str, cache: Path, *, mirror: Path | None = None, force: bool = False) -> dict:
-    """Download the files of ``bench`` at their pinned revisions, read them into corpus.jsonl and write fetched.json,
-    which it returns (``datasets.fetch`` for a corpus set)."""
     files, paths = [], {}
     for source in datasets.CORPUS_SOURCES[bench]:
         target = datasets.raw_path(cache, bench, source)
@@ -447,7 +429,6 @@ def fetch(bench: str, cache: Path, *, mirror: Path | None = None, force: bool = 
 
 
 def load(cache: Path, bench: str) -> tuple[list[dict], list[dict]]:
-    """The documents and questions of a fetched set, in file order."""
     path = datasets.data_dir(cache, bench) / "corpus.jsonl"
     docs, questions = [], []
     try:
@@ -461,11 +442,7 @@ def load(cache: Path, bench: str) -> tuple[list[dict], list[dict]]:
     return docs, questions
 
 
-# -- the graph -----------------------------------------------------------------------------------------------------
-
-
 def digest(docs: list[dict]) -> str:
-    """Names the documents: a graph is rebuilt when they change."""
     h = hashlib.sha256()
     for d in docs:
         h.update(json.dumps([d["key"], d["title"], d["text"], d["props"]], sort_keys=True).encode())
@@ -477,9 +454,6 @@ RUN_KEYS = ("jobs", "max_calls", "max_tokens", "max_cost")  # of an entities map
 
 @dataclass(frozen=True)
 class GraphConfig:
-    """A corpus graph built with the strategy ``strategy`` applied; ``entities`` holds the keys of RUN_KEYS set on its
-    entities mapping (``--entities``)."""
-
     strategy: str
     entities: dict = field(default_factory=dict, hash=False, compare=False)
 
@@ -492,8 +466,6 @@ class GraphConfig:
             raise BenchError(f"--strategy {self.strategy}: {exc}") from None
 
     def digest(self) -> str:
-        """Names what the graph is built with: the strategy's settings but the query keys and RUN_KEYS, its ontology
-        and steps."""
         from evo_agents.kg import settings as kg_settings
 
         chosen = self.found()
@@ -512,7 +484,6 @@ def check_entities(data: dict) -> dict:
 
 
 def stand_in(bench: str, docs: list[dict], graph: GraphConfig | None = None) -> Task:
-    """The corpus as the Task the graph cache names, sizes and evicts graphs by (``graphs.Layout``)."""
     return Task(
         bench=bench,
         id="corpus",
@@ -581,8 +552,6 @@ def write_harness(lay: graphs.Layout, task: Task, docs: list[dict], graph: Graph
 
 
 def apply_strategy(lay: graphs.Layout, task: Task, graph: GraphConfig) -> None:
-    """Apply the strategy to the corpus project, as ``kg strategy apply`` does, then take its query keys out of the
-    project's settings and set the RUN_KEYS of its entities mapping."""
     from evo_agents.kg import settings as kg_settings
     from evo_agents.kg import strategy as kg_strategy
 
@@ -613,8 +582,6 @@ def build_corpus(
     room: graphs.Room = graphs.DEFAULT_ROOM,
     graph: GraphConfig | None = None,
 ) -> graphs.Built:
-    """The graph of a corpus (with ``graph``, the one of that strategy): reused when built with this extractor and
-    these documents."""
     task = stand_in(bench, docs, graph)
     return memory.build_stand_in(
         lay,
@@ -627,7 +594,6 @@ def build_corpus(
 
 
 def _entities_finished(report) -> str | None:
-    """Why a build of a strategy graph is not the graph to ask: its entities step left items for a later build."""
     from evo_agents.kg.entities import core as entities
 
     found = report.coverage.get("entities") or {}
@@ -641,8 +607,6 @@ def _entities_finished(report) -> str | None:
 
 
 def extraction(lay: graphs.Layout, task: Task, documents: int) -> dict | None:
-    """What the entities step's answers in the graph's memo cost, all builds together: answers, tokens, USD, and USD
-    per 1,000 documents of the corpus. None for a graph without the step."""
     from evo_agents.kg import memo
     from evo_agents.kg import settings as kg_settings
     from evo_agents.kg.build import memo_path
@@ -676,16 +640,11 @@ def extraction(lay: graphs.Layout, task: Task, documents: int) -> dict | None:
 
 
 def _priced(usage: dict, price: dict) -> float:
-    """The USD of a call that reported no cost, by the mapping's ``price`` per million tokens."""
     tin, tout = int(usage.get("input_tokens") or 0), int(usage.get("output_tokens") or 0)
     return tin / 1e6 * float(price.get("input", 0)) + tout / 1e6 * float(price.get("output", 0))
 
 
-# -- scoring -------------------------------------------------------------------------------------------------------
-
-
 def doc_of_node(node_id: str) -> int | None:
-    """The 1-based number of the document a result is (or is a section of)."""
     found = _NODE.search(node_id or "")
     return int(found.group(1)) if found else None
 
@@ -717,7 +676,6 @@ def _record(bench: str, q: dict, part: str, metrics: dict, tokens=0, ms=0.0, err
 
 
 def select(questions: list[dict], bench: str, options: memory.Options) -> tuple[list[dict], dict | None]:
-    """The questions in the parts asked for, sampled by the seed when ``options.sample`` is less than they are."""
     mine = [q for q in questions if question_part(bench, q["id"]) in options.parts]
     size = options.sample
     if size is None or size >= len(mine):
@@ -737,8 +695,6 @@ def select(questions: list[dict], bench: str, options: memory.Options) -> tuple[
 def run_corpus(
     cache: Path, bench: str, options: memory.Options, *, search: str = "graph", graph: GraphConfig | None = None
 ) -> tuple[dict, list[dict]]:
-    """Build the corpus' graph (``graph``'s, with one) and ask the selected questions, ranked as ``search`` says
-    (graph or hybrid): the set's part of the summary and its task records."""
     if search not in ("graph", "hybrid"):
         raise BenchError(f"{bench} is asked with --search graph or hybrid, not {search}")
     docs, questions = load(cache, bench)

@@ -64,9 +64,6 @@ class Timeout(Exception):
 
 @dataclass
 class Output:
-    """The lines of a search result and what reading them needs: the directory relative paths start from, the path
-    arguments (one file means its lines carry no path), and whether lines carry line numbers (None: as they look)."""
-
     lines: list[str]
     base: str | None
     paths: list[str] = field(default_factory=list)
@@ -79,11 +76,7 @@ def enabled(env=None) -> bool:
     return value.strip().lower() not in OFF
 
 
-# -- the result ------------------------------------------------------------------------------------
-
-
 def read_output(event: dict, only: str | None = None) -> Output | None:
-    """The result of a PostToolUse event for Grep or for rg or grep in Bash; None for anything else."""
     tool, given, response = event.get("tool_name"), event.get("tool_input"), event.get("tool_response")
     if not isinstance(given, dict) or not isinstance(response, dict):
         return None
@@ -112,10 +105,6 @@ def _lines(text: str) -> list[str]:
 
 @dataclass
 class Line:
-    """One line of a result, read every way it may be: the path before its first colon (or before ``:N:``) with the
-    line number and the matched text after it, the whole line as a path (``-l``, a heading), and a bare number with
-    its text (a line of a single file, or under a heading)."""
-
     whole: str
     path: str | None = None
     number: int | None = None
@@ -146,12 +135,7 @@ def parse_line(text: str, numbered: bool | None, count: bool) -> Line | None:
     return line
 
 
-# -- where its paths point -------------------------------------------------------------------------
-
-
 class Paths:
-    """Maps a path as a result writes it to (repo, path inside it)."""
-
     def __init__(self, roots: list[tuple[str, str]], base: str | None):
         self.roots = roots
         self.base = os.path.realpath(base) if base else None
@@ -177,11 +161,7 @@ class Paths:
         return None
 
 
-# -- from the result to the request ----------------------------------------------------------------
-
-
 def parse_output(output: Output, paths: Paths) -> tuple[list[Line], set[tuple[str, str]]]:
-    """The parsed lines of a result, and the first MAX_FILES (repo, path) pairs they and the path arguments may name."""
     parsed = [line for line in (parse_line(t, output.numbered, output.count) for t in output.lines) if line]
     wanted: dict[tuple[str, str], None] = {}
     for raw in (*output.paths, *(line.path or (line.whole if line.bare is None else None) for line in parsed)):
@@ -192,10 +172,6 @@ def parse_output(output: Output, paths: Paths) -> tuple[list[Line], set[tuple[st
 
 
 def matched_lines(output: Output, parsed: list[Line], paths: Paths, files) -> list[tuple]:
-    """(repo, path), line number (None: the file only) and matched text of each matched line, in the result's order.
-    A path outside ``files`` (the files in the project's repos the result may name) is no path: ``12:text`` under a
-    heading names line 12 of the heading's file, and every line of a search in one file belongs to that file. The
-    hub leaves out the files its graph lacks."""
     single = [paths(p) for p in output.paths]
     current = single[0] if len(single) == 1 and single[0] in files else None
     hits = []
@@ -213,7 +189,6 @@ def matched_lines(output: Output, parsed: list[Line], paths: Paths, files) -> li
 
 
 def request(sink: str, hits: list[tuple]) -> dict:
-    """The body of POST /v1/kg/{project}/grep-links: the files the hits name, and each hit by its file's index."""
     files: dict[tuple[str, str], int] = {}
     sent = []
     for key, number, text in hits:
@@ -224,9 +199,6 @@ def request(sink: str, hits: list[tuple]) -> dict:
 
 
 def post_search(stdin_text: str, ask: Ask, only: str | None = None, sink: str = SINK, env=None) -> str | None:
-    """The additionalContext for one PostToolUse event, or None to add nothing: the lines ``ask`` gets from the hub
-    for the bound project, before the deadline BUDGET sets. An unbound directory or a result with no match in the
-    project's repos return None without asking; ``ask`` raises what it raises."""
     deadline = time.monotonic() + BUDGET
     env = os.environ if env is None else env
     if not enabled(env):

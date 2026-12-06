@@ -22,8 +22,6 @@ DEFAULT_GRAPH = "default"  # the implicit graph of every source of a project
 
 
 class GraphScope:
-    """Which nodes and edges of one build a named graph of ``sources`` holds; answers are cached per build."""
-
     def __init__(self, name: str, sources: frozenset[str] | set[str] | tuple[str, ...] | list[str]):
         self.name = name
         self.sources = frozenset(s.lower() for s in sources)
@@ -32,7 +30,6 @@ class GraphScope:
         self._units: dict[str, str | None] = {}
 
     def bind(self, store) -> None:
-        """Read ``store`` from now on; the cache of another store is dropped."""
         if store is not self._store:
             self._store = store
             self._nodes, self._units = {}, {}
@@ -41,8 +38,6 @@ class GraphScope:
         return isinstance(source, str) and source.lower() in self.sources
 
     def _unit_source(self, unit_id: str) -> str | None:
-        """The source of a unit: as the store holds it, else the part of its id before the first colon (a unit the
-        reader's audience does not hold still names its source)."""
         if unit_id not in self._units:
             row = self._store.unit(unit_id) if self._store is not None else None
             source = row.get("source") if row else None
@@ -50,7 +45,6 @@ class GraphScope:
         return self._units[unit_id]
 
     def holds_id(self, node_id: str) -> bool:
-        """Whether the node ``node_id`` is of the named graph's sources (see the module)."""
         found = self._nodes.get(node_id)
         if found is not None:
             return found
@@ -63,14 +57,12 @@ class GraphScope:
         return found
 
     def holds_node(self, node: dict) -> bool:
-        """``holds_id`` of a node row, which also counts the repo its properties name (a file's ``repo``)."""
         props = node.get("props") or {}
         if self._named(props.get("repo")):
             return True
         return self.holds_id(node["id"])
 
     def holds(self, element: dict) -> bool:
-        """Whether a node or an edge row (one with ``src`` and ``dst``) is of the named graph."""
         if "src" in element and "dst" in element:
             return self.holds_id(element["src"]) and self.holds_id(element["dst"])
         return self.holds_node(element)

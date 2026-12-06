@@ -29,8 +29,6 @@ OUTPUT_CHARS = 1500  # the end of a failed command's output in the run's error
 
 
 async def prepare(run: Run, worktrees: list[tuple[str, Path]]) -> None:
-    """Make the environment of each of ``worktrees`` (repo, worktree) whose repo asks for one, and put it on the run's
-    PATH (``Run.venvs``) and in its record."""
     asked: list[tuple[str, Path, venvs.Wanted]] = []
     for name, worktree in worktrees:
         want = wanted(name, worktree)
@@ -50,8 +48,6 @@ async def prepare(run: Run, worktrees: list[tuple[str, Path]]) -> None:
 
 
 async def refresh(run: Run) -> None:
-    """Make each environment of the run again, so what the agent changed in its repo's pyproject.toml (an entry point,
-    a dependency) is in it before the daemon runs the verify."""
     for name, worktree in run.venvs.items():
         want = wanted(name, worktree)
         if want is not None:
@@ -66,8 +62,6 @@ def wanted(name: str, worktree: Path) -> venvs.Wanted | None:
 
 
 async def make(run: Run, name: str, worktree: Path, want: venvs.Wanted, then: str) -> None:
-    """Run the commands of ``want`` in ``worktree``; RunFailed, its error ending in ``then``, when uv is not on the
-    run's PATH or one fails."""
     env = venvs.uv_env(run.agent.env())
     uv = shutil.which("uv", path=env.get("PATH"))
     if uv is None:

@@ -12,9 +12,6 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class Workspace:
-    """One repo of a plan run on this worker: the owner's checkout, and the worktree the run made of it. The daemon
-    keeps it in the run's record (``runs/<run>/run.json``), where ``evo-agents worker step`` reads it."""
-
     repo: str
     branch: str  # the branch the plan names for the repo: every push goes there
     plan_branch: str | None  # the branch the plan named for the repo when the run was claimed, for check_push
@@ -42,7 +39,6 @@ class Workspace:
 
     @classmethod
     def from_record(cls, item) -> Workspace:
-        """The workspace of a record that ``to_record`` wrote; ValueError for anything else."""
         if not isinstance(item, dict):
             raise ValueError("a repo of a plan run's record is a JSON object")
         try:
@@ -69,7 +65,6 @@ def _text(value) -> str:
 
 
 def plan_branches(plan: dict) -> dict[str, str | None]:
-    """repo -> the branch the plan's ``repos`` names for it (None when it names none)."""
     found: dict[str, str | None] = {}
     repos = plan.get("repos") if isinstance(plan, dict) else None
     for entry in repos if isinstance(repos, list) else []:
@@ -80,8 +75,6 @@ def plan_branches(plan: dict) -> dict[str, str | None]:
 
 
 def folder_name(repo: str, taken: Collection[str] = ()) -> str:
-    """A name for the worktree of ``repo`` in a plan run's directory, which is also a valid part of a branch name:
-    the repo's own name when it is one, and none of ``taken``."""
     base = re.sub(r"\.{2,}", ".", re.sub(r"[^A-Za-z0-9._-]+", "-", repo)).strip(".-") or "repo"
     if base.endswith(".lock"):
         base += "-repo"

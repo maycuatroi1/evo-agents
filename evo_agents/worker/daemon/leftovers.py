@@ -33,22 +33,15 @@ log = logging.getLogger("evo_agents.worker")
 
 
 class Leftovers:
-    """The agents, runs, browsers and events a previous daemon of ``daemon``'s home left."""
-
     def __init__(self, daemon: Daemon):
         self.daemon = daemon
 
     async def clear(self) -> None:
-        """What a daemon before this one left, before any claim: the agents it started, the runs it held, and the
-        browsers of the runs here."""
         self.daemon.orphans = self._find_orphans()
         self._close_abandoned_runs()
         await browser_session.sweep(self.daemon.home)
 
     def _find_orphans(self) -> dict[int, dict]:
-        """The runs a previous daemon left with an agent started (agent.json), and their records; before
-        ``_close_abandoned_runs`` marks those records ended. A file of a run whose record says it ended is a leftover
-        of a crash at the very end, and goes."""
         home = self.daemon.home
         found: dict[int, dict] = {}
         for run_id, agent in home.load_agents().items():
@@ -66,8 +59,6 @@ class Leftovers:
         return found
 
     async def settle_orphans(self, controls: Mapping[int, dict]) -> None:
-        """Deal with the orphans the hub answered for (``controls``, by run id), each at once; the others are asked
-        again at the next heartbeat."""
         left = self.daemon.orphans
         jobs = [self._settle_orphan(run_id, left.pop(run_id), control) for run_id, control in controls.items()]
         for outcome in await asyncio.gather(*jobs, return_exceptions=True):
@@ -75,9 +66,6 @@ class Leftovers:
                 log.error("an orphan of a previous daemon was not dealt with", exc_info=outcome)
 
     async def _settle_orphan(self, run_id: int, orphan: dict, control: dict) -> None:
-        """Stop the agent of an orphan run, then remove its worktree and evo-run branch unless the hub parked the run
-        (it keeps its session and worktree for the run that resumes it) or still holds it for this worker (its lease
-        runs out, and its worktree ages)."""
         home = self.daemon.home
         stopped = await orphans.stop(orphan["agent"])
         with contextlib.suppress(OSError):
@@ -109,8 +97,6 @@ class Leftovers:
         )
 
     def _close_abandoned_runs(self) -> None:
-        """Runs a previous daemon left without an end: their leases ran out on the hub; their worktrees age now, and
-        a terminal UI left running in their tmux session is closed."""
         home = self.daemon.home
         for record in home.load_runs():
             if record.get("finished_at") is None:
@@ -126,8 +112,6 @@ class Leftovers:
                     tmux.kill_sync(str(record["tmux_session"]))
 
     async def send_events(self) -> None:
-        """Send the events a previous daemon left in the spool, of each run this daemon does not hold, and then the
-        report that ended a run on its local deadline (``deadline.send_end``) when one waits there."""
         home = self.daemon.home
         for run_id in leftover_runs(home.spool_dir):
             if run_id in self.daemon.runs:

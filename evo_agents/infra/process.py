@@ -18,8 +18,6 @@ KILL = getattr(signals, "SIGKILL", signals.SIGTERM)  # Windows has no SIGKILL
 
 
 class ProcessGroup:
-    """The process group ``pgid`` (the pid of the process that leads it)."""
-
     def __init__(self, pgid: int):
         self.pgid = pgid
 
@@ -27,7 +25,6 @@ class ProcessGroup:
         return f"ProcessGroup({self.pgid})"
 
     def signal(self, sig: int) -> bool:
-        """Send ``sig`` to every process of the group; False when none is there or this user may signal none."""
         killpg = getattr(os, "killpg", None)
         if killpg is None:
             return False
@@ -38,19 +35,15 @@ class ProcessGroup:
         return True
 
     def alive(self) -> bool:
-        """Whether the group has a process this user may signal."""
         return self.signal(0)
 
     def stop(self, grace: float, ended: Callable[[float], bool]) -> bool:
-        """SIGTERM, then ``ended(grace)``, which waits up to ``grace`` seconds and says whether the group's work
-        ended; then SIGKILL of what is left. Whether it ended on SIGTERM."""
         self.signal(TERM)
         done = ended(grace)
         self.signal(KILL)
         return done
 
     async def astop(self, grace: float, ended: Callable[[float], Awaitable[bool]]) -> bool:
-        """``stop`` with a wait that is awaited."""
         self.signal(TERM)
         done = await ended(grace)
         self.signal(KILL)

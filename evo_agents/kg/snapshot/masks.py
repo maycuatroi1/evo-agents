@@ -25,8 +25,6 @@ policy = Visibility.policy  # what decides who reads an element: its label, or t
 
 
 def label_read(key: tuple, reader: frozenset[str], ceiling: tuple[int, int] | None) -> tuple | None:
-    """The label a reader reads an element of policy ``key`` with, as ``graph_model.read_as`` picks it
-    (``Visibility.pick``); None when the reader reads none of its labels."""
     if not Visibility.guarded(key):
         return key if Visibility.sees(key, reader) else None
     picked = Visibility.pick(key, reader, ceiling)
@@ -34,8 +32,6 @@ def label_read(key: tuple, reader: frozenset[str], ceiling: tuple[int, int] | No
 
 
 class Policies:
-    """The distinct policies of a snapshot's elements (``keys``), and each node's and edge's number among them."""
-
     def __init__(self, nodes, edges):
         numbers: dict[tuple, int] = {}
         by_label: dict[int, int] = {}  # a snapshot's labels are interned (``Shared``): most are found by identity
@@ -55,7 +51,6 @@ class Policies:
 
 
 def of(snap) -> Policies:
-    """The policies of ``snap``, compiled at its first read and kept on it."""
     found = snap.__dict__.get("_policies")
     if found is None:
         with _MADE:
@@ -67,8 +62,6 @@ def of(snap) -> Policies:
 
 
 def carried(old, new):
-    """``new``, a copy of snapshot ``old`` with other provenance or reads but the same nodes and edges, with the
-    policies ``old`` compiled."""
     found = old.__dict__.get("_policies")
     if found is not None and new.nodes is old.nodes and new.edges is old.edges:
         object.__setattr__(new, "_policies", found)
@@ -76,8 +69,6 @@ def carried(old, new):
 
 
 def sight(snap, reader: frozenset[str]) -> Sight:
-    """The ``Sight`` of ``reader`` on ``snap``, kept on its policies for the next view of the same reader: each call of
-    the hub makes a view of its own, and a reader's masks are the same at each."""
     policies = of(snap)
     held: dict[frozenset[str], Sight] = policies.__dict__.setdefault("_sights", {})
     found = held.get(reader)
@@ -90,15 +81,12 @@ def sight(snap, reader: frozenset[str]) -> Sight:
 
 
 class Sight:
-    """The policies of a snapshot as one reader reads them: per policy number, a byte."""
-
     def __init__(self, policies: Policies, reader: frozenset[str]):
         self.policies, self.reader = policies, reader
         self.sees = bytes(Visibility.sees(k, reader) for k in policies.keys)
         self._within: dict[tuple[int, int] | None, bytes] = {}
 
     def within(self, ceiling: tuple[int, int] | None) -> bytes:
-        """Per policy, whether the reader reads it and it is at most ``ceiling``."""
         found = self._within.get(ceiling)
         if found is None:
             reader, keys = self.reader, self.policies.keys

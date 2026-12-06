@@ -40,7 +40,6 @@ def heartbeat_seconds(env: Mapping[str, str]) -> float:
 
 
 def take_control(run: Run, control: dict) -> None:
-    """What a heartbeat answer says of a run this daemon holds: park it, stop it, or pass on what its owner did."""
     if control.get("park"):  # parked, or done because a new run resumes it: not held, and not cancelled
         run.request_park()
     elif not control.get("held"):
@@ -66,8 +65,6 @@ def take_control(run: Run, control: dict) -> None:
 
 
 class Heartbeat:
-    """The heartbeats of ``daemon``, and what their answers say of its runs."""
-
     def __init__(self, daemon: Daemon):
         self.daemon = daemon
         self.failures = 0
@@ -115,9 +112,6 @@ class Heartbeat:
         return True
 
     async def _look(self) -> None:
-        """Look at the runtimes and checkouts for the heartbeat, waiting LOOK_WAIT at most. A look that takes longer (a
-        runtime whose --version hangs, a slow disk, threads all busy with the runs' git) goes on in the background and
-        the heartbeat goes with the last look: the leases of the runs held never wait for it."""
         if self._looking is None or self._looking.done():
             self._looking = asyncio.create_task(self.daemon.look_at_machine())
         done, _ = await asyncio.wait({self._looking}, timeout=LOOK_WAIT)
@@ -127,8 +121,6 @@ class Heartbeat:
             log.error("looking at the runtimes and checkouts failed", exc_info=self._looking.exception())
 
     async def _send(self, reported: list[int], orphans: list[int]):
-        """The hub's answer to a heartbeat that names the runs ``reported``, ``orphans`` among them; None when it was not
-        sent or refused."""
         assert self.daemon.hub is not None  # made as the daemon starts
         try:
             answer = await self.daemon.hub.heartbeat(self.body(reported, orphans))
@@ -149,8 +141,6 @@ class Heartbeat:
         return answer
 
     def body(self, reported: list[int], orphans: Sequence[int] = ()) -> dict:
-        """What a heartbeat sends: the machine, the runs ``reported`` (``orphans`` among them, the ones a previous
-        daemon left), the install, what the last looks at the graphs found."""
         daemon = self.daemon
         body = {
             "runtimes": daemon.runtimes,
@@ -164,11 +154,11 @@ class Heartbeat:
             "run_kinds": [kind for kind in runs.RUN_KINDS if kind in KINDS],
             # a plan run with a session for each step (runner.sessions), an author run that asks decisions
             "features": [name for name in runs.WORKER_FEATURES if daemon.says(name)],
-            **daemon.updater.heartbeat_fields(),  # agent_commit and self_update, every time (0048)
+            **daemon.updater.heartbeat_fields(),  # agent_commit and self_update, every time
         }
         report = daemon.graphs.report()
         if report and report["projects"]:
-            body["kg_sync"] = report  # what the last looks found (0053)
+            body["kg_sync"] = report  # what the last looks found
         found = getattr(daemon, "health", None)
         if found is not None:  # the free disk of its worktrees and each runtime's login (hub-steward)
             body["health"] = found
@@ -177,8 +167,8 @@ class Heartbeat:
             body["machine"] = machine
         browser = daemon.browser
         if browser.report is not None:
-            body["browser"] = browser.report  # its Chromium, and how many browsers it holds at once (0119)
-        if browser.asked is not None:  # where it stands with its owner's Install browser (0146)
+            body["browser"] = browser.report  # its Chromium, and how many browsers it holds at once
+        if browser.asked is not None:  # where it stands with its owner's Install browser
             body["browser_install"] = {key: value for key, value in browser.asked.items() if value is not None}
         probes = getattr(daemon, "remote_probes", None)
         probed = probes.report() if probes is not None else []

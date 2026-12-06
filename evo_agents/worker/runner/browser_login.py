@@ -31,8 +31,6 @@ POLL = 1.0  # seconds between looks at the run's timeout and its stop
 
 
 class BrowserLoginRun(RunKind):
-    """A login session: its Chromium, its live view in human mode, and a Save that seals the profile."""
-
     traits = run_kinds.KINDS["browser"]
     chat = True  # the owner's Save is the finish of the run (Run.request_finish)
 
@@ -42,7 +40,6 @@ class BrowserLoginRun(RunKind):
 
     @property
     def saves_browser(self) -> bool:
-        """Whether the profile goes to the hub as the run ends: only when the owner pressed Save."""
         return self.run.finish_asked.is_set()
 
     async def steps(self) -> None:
@@ -77,7 +74,6 @@ class BrowserLoginRun(RunKind):
         )
 
     async def open_page(self, url: str | None) -> None:
-        """Open ``url`` in Chromium's first page; a page that does not open is noted, the person types the address."""
         browser = self.run.agent.browser
         if not url or browser is None or not browser.cdp:
             return

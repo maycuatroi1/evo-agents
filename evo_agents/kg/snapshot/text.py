@@ -53,9 +53,6 @@ MATRIX_MADE = threading.Lock()  # one thread makes a snapshot's matrix of vector
 
 @dataclass(frozen=True)
 class Vectors:
-    """The vectors of a graph's rows (``evo_agents.kg.rank.semantic``), one per row, each with its node, kind and
-    audience, by the key of its row (``keys``, which a build's change of the vectors names: ``snapshot_delta``)."""
-
     info: semantic.Info
     node_ids: tuple[str, ...]
     kinds: tuple[str, ...]
@@ -64,8 +61,6 @@ class Vectors:
     keys: tuple[str, ...] = ()  # the key of each row; () where they were made without one
 
     def nearest(self, vector, limit: int, kinds: Sequence[str], readable) -> list[tuple[str, float]]:
-        """(node id, dot product) of the ``limit`` nodes nearest ``vector``, a node at its best row, of ``kinds``
-        when given, a row with an audience only when ``readable`` says so (``semantic.nearest``)."""
         if not self.node_ids:
             return []
         np = semantic._numpy()
@@ -86,9 +81,6 @@ class Vectors:
 
     @property
     def _matrix(self):
-        """The rows as one float32 matrix, made at the first search by meaning: a product of Python floats per row
-        took seconds a question on a graph of tens of thousands of vectors (``semantic.nearest`` does the same). It
-        takes the place of ``rows``, which only this search reads."""
         found = self.__dict__.get("_matrix_made")
         if found is None:
             with MATRIX_MADE:  # a second thread searching meanwhile would read the rows already dropped
@@ -116,8 +108,6 @@ class Row:
 
 
 class TextIndex:
-    """The full-text rows of one build, in RAM; see the module's docstring."""
-
     def __init__(self, rows: list[Row], public: Table, audience: Table, tri: Table, tri_rows, code: Table, code_ids):
         self.rows = rows
         self.public_rows = [r for r in rows if r.aud is None]
@@ -134,8 +124,6 @@ class TextIndex:
         self._kinds: dict[str, tuple] = {}  # per table, its rows' kinds as numbers (``kept``)
 
     def kept(self, table: str, wanted):
-        """What keeps the rows of ``table`` ("public", "audience" or "tri") of a kind in ``wanted``: None for any kind,
-        else a mask over them, or a callable of a row without numpy."""
         rows = {"public": self.public_rows, "audience": self.audience_rows, "tri": self.tri_rows}[table]
         if not wanted:
             return None
@@ -154,8 +142,6 @@ class TextIndex:
 
     @classmethod
     def build(cls, keyed: list[tuple[str, tuple]], code: dict[str, str], folded: bool = False) -> TextIndex:
-        """The index of ``keyed`` (key, (node id, kind, name, path, body[, audience])), as ``graph_model.search_rows``
-        gives them, and of ``code`` (file node id: text; already folded when ``folded``)."""
         rows, public, audience = [], [], []
         for key, row in paced(keyed):
             aud = next(iter(row[5:6]), None)
@@ -170,17 +156,11 @@ class TextIndex:
         return cls(rows, Table(public, words), Table(audience, words), tri, tri_rows, code_table, code_ids)
 
     def updated(self, keyed: Sequence[tuple[str, tuple]], gone, code: dict[str, str], code_gone) -> TextIndex:
-        """The index with the rows of the keys ``gone`` dropped and the rows ``keyed`` (key, row as ``build`` reads
-        it) added, and the code of the files ``code_gone`` dropped and ``code`` (folded) set: what ``build`` makes of
-        the rows then, of this index's tables with the new rows alone cut into tokens (``Table.updated``). Raises
-        ValueError when a key would be held twice."""
         from evo_agents.kg.snapshot.delta import text as snapshot_text_update
 
         return snapshot_text_update.updated(self, keyed, frozenset(gone), code, code_gone)
 
     def own_rows(self, table: str) -> dict[str, list[int]]:
-        """Per node, the numbers of its own rows (``Row.own``) among those of ``table`` ("public" or "audience"),
-        made at its first read and kept."""
         held = self.__dict__.setdefault("_own_rows", {})
         found = held.get(table)
         if found is None:
@@ -203,13 +183,10 @@ class TextIndex:
 
 
 def tri_texts(r: Row) -> tuple[str, str]:
-    """A row's texts in the trigram table: the first line of its name, and its path."""
     return text_search.tri_text(r.name.split("\n", 1)[0]), text_search.tri_text(r.path)
 
 
 class Ranker:
-    """The search of a snapshot view: ``view`` gives the reader, its tuning and its nodes."""
-
     def __init__(self, view):
         self.view = view
         self.text: TextIndex = view.snap.text
@@ -228,7 +205,6 @@ class Ranker:
         deprecated: bool = True,
         vector=None,
     ) -> list[tuple[str, float | None]]:
-        """(id, text score) of the nodes matching a query, best first, at most ``limit * 3``."""
         want = limit * 3
         kinds = sorted({k for k in kinds or [] if isinstance(k, str)})
         hits = self.view.exact(query, limit=want, kinds=kinds)
@@ -274,7 +250,6 @@ class Ranker:
                     scores[node_id], rows[node_id] = min(top, scores.get(node_id, top)), row
 
     def _asked_rows(self):
-        """The asked rows the reader may read within its ``asked_clearance``; none without one."""
         clearance = self.view.asked_clearance
         if clearance is None:
             return []
@@ -282,7 +257,6 @@ class Ranker:
         return [r for r in self.view.snap.asked if r[1] <= lvl and r[2] <= loc and self._readable(r[3])]
 
     def _asked_scores(self, query: str) -> dict[str, float]:
-        """Per node, how well the best of its readable asked rows matches ``query``."""
         if not self.view.snap.asked or not self.view.weight_of_asked():
             return {}
         words_of = asked_words.terms(query)
@@ -294,7 +268,6 @@ class Ranker:
         return out
 
     def _asked_priors(self, ids) -> dict[str, float]:
-        """Per node of ``ids``, the highest prior of its readable asked rows."""
         ids = set(ids)
         out: dict[str, float] = {}
         for node_id, _, _, _, prior, _ in self._asked_rows() if ids else ():
@@ -303,7 +276,6 @@ class Ranker:
         return {k: min(max(v, 1.0), asked_words.PRIOR_MAX) for k, v in out.items()}
 
     def _by_asked(self, query, kinds, hits, found) -> None:
-        """An asked match adds to a node's score, weighed against the best text score."""
         scores, rows = found
         asked = self._asked_scores(query)
         best = min(scores.values(), default=-1.0)
@@ -317,15 +289,12 @@ class Ranker:
                     scores[node_id], rows[node_id] = score, row
 
     def files_named(self, word: str, kinds: list[str]) -> list[tuple[str, IndexRow]]:
-        """(node id, (kind, name, path)) of the files whose file name or stem is ``word``."""
         if kinds and "File" not in kinds:
             return []
         found = self.text.files.get(word, [])[: text_search.RERANK_POOL]
         return [(r.node_id, (r.kind, r.name, r.path)) for r in found if text_search.file_named(r.path, word)]
 
     def matched(self, ids: list[str], query: str) -> dict[str, dict]:
-        """What matched, without the passages: per node of ``ids`` with an own row the reader reads, how many of
-        the query's words its name, path or body holds whole (``words``), of ``of``."""
         query_words = text_search.query_words(query)
         if not ids or not query_words:
             return {}
@@ -350,8 +319,6 @@ class Ranker:
         return out
 
     def uncovered(self, ids: list[str], query: str) -> list[str]:
-        """The words of ``query`` (``query_words``) that no node of ``ids`` the reader reads holds in its name, path or
-        body, whole, as a prefix or as a substring (trigram): the words ``matched`` counts and the two looser matches."""
         words = text_search.query_words(query)
         if not ids or not words:
             return words
@@ -390,7 +357,6 @@ class Ranker:
         return aud is None or (bool(self.view.reader) and within(self.view.reader, aud))
 
     def ranked(self, fts_query: str, limit: int, kinds: list[str]) -> list[tuple[str, float, IndexRow]]:
-        """(node id, score, (kind, name, path)) of the nodes matching an FTS5 query, best first."""
         pool = max(limit, text_search.RERANK_POOL)
         wanted = set(kinds)
         text = self.text
@@ -413,8 +379,6 @@ class Ranker:
         return [(node_id, score, about[node_id]) for node_id, score in best.items()][:limit]
 
     def _audience(self, fts_query: str, pool: int, wanted: set[str]) -> list[tuple[Row, float]]:
-        """The best ``pool`` rows with an audience the reader reads, by their own BM25, each scored again with the IDF
-        the rows without one give each phrase."""
         text = self.text
         rows = text.audience_rows
         kinds = text.kept("audience", wanted)
@@ -502,10 +466,7 @@ class Ranker:
             )
         return semantic.fuse(lists, semantic.RRF_K) if len(lists) > 1 else ranked
 
-    # -- code --------------------------------------------------------------------------------------------------------
-
     def code_files(self, words_of: list[str], limit: int = text_search.CODE_POOL) -> list[tuple[str, int]]:
-        """(file node id, how many of ``words_of`` its text holds), the most words first."""
         held: dict[str, list] = {}
         ids = self.text.code_ids
         for word in words_of:

@@ -31,9 +31,6 @@ async def each(
     *,
     at_once: int = GIT_AT_ONCE,
 ) -> list[Result]:
-    """``await work(item)`` for each of ``items``, at most ``at_once`` at a time, started in their order, each after
-    ``run.check()``; the results in the order of ``items``. Once one raises, no other starts, those started finish,
-    and the error of the first of ``items`` that raised is raised (``Stopped`` when it was the check)."""
     results: list = [None] * len(items)
     errors: dict[int, Exception] = {}
     queue = iter(enumerate(items))  # shared by the workers: each takes the next item in order

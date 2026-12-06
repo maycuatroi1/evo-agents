@@ -21,9 +21,6 @@ from evo_agents.kg.pipeline.stages import edge
 
 
 def resolve(index: dict, classes: list[dict], resolver: Callable) -> None:
-    """Set ``index["bases"]`` (class -> its resolved bases, nearest first) and ``index["mro"]`` (class ->
-    its chain) from the ``symbol`` idents of classes with bases. ``resolver(file, repo, path)`` gives an
-    object whose ``definitions(kind, value, qual, target)`` resolves one ``via`` entry from that file."""
     contexts: dict[tuple, object] = {}
     bases: dict[str, tuple[str, ...]] = {}
     for f in sorted(classes, key=lambda f: f["node"]):
@@ -44,7 +41,6 @@ def resolve(index: dict, classes: list[dict], resolver: Callable) -> None:
 
 
 def _base(ctx, via: list[list], target: dict, classes: dict) -> str | None:
-    """The one class the first ``via`` entry that finds a class finds; None when it finds two."""
     for kind, value, qual in via:
         found = sorted({d for d in ctx.definitions(kind, value, qual, target) if d in classes})
         if found:
@@ -53,7 +49,6 @@ def _base(ctx, via: list[list], target: dict, classes: dict) -> str | None:
 
 
 def _linearize(cls: str, bases: dict, memo: dict, active: set) -> tuple[str, ...]:
-    """C3: the class, then a merge of its bases' chains that keeps each chain's order and the bases' own."""
     if cls in memo:
         return memo[cls]
     if cls in active:  # a cycle through names that resolve to each other: stop here
@@ -75,8 +70,6 @@ def _linearize(cls: str, bases: dict, memo: dict, active: set) -> tuple[str, ...
 
 
 def find_member(index: dict, cls: str, name: str, skip: bool = False) -> tuple[str, str] | None:
-    """The method ``name`` of the nearest class on ``cls``'s chain that defines it, and that class's file;
-    ``skip`` starts after ``cls`` itself, as ``super`` does."""
     chain = index["mro"].get(cls, (cls,))
     for c in chain[1:] if skip else chain:
         where = index["classes"].get(c)
@@ -87,8 +80,6 @@ def find_member(index: dict, cls: str, name: str, skip: bool = False) -> tuple[s
 
 
 def item_facts(item_id: str, structure: list[dict], index: dict) -> list[dict]:
-    """``inherits`` from each class of one item to its bases, ``overrides`` from each method of those
-    classes to the method it overrides up each base's chain."""
     nodes = {f["id"]: f for f in structure if f["t"] == "node"}
     out: dict[tuple, dict] = {}
     for f in structure:

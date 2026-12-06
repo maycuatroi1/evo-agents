@@ -75,10 +75,6 @@ if TYPE_CHECKING:
 
 
 class ChatRun(RunKind):
-    """A chat run: a writable worktree of each repo of its project this worker has a checkout of, on the run's branch,
-    the agent answering in the thread turn after turn while people write to it, and the branch of each repo it changed
-    pushed at its end, with the hub told so for the draft pull request."""
-
     traits = run_kinds.KINDS["chat"]
     chat = False
     leaves_branch = False  # its worktrees stay on the run's branch: the next run of the session goes on in them
@@ -160,8 +156,6 @@ class ChatRun(RunKind):
         await self._push_and_end()
 
     async def _push_and_end(self) -> None:
-        """Once the turns are over: the run's summary (its summary file, else the agent's last reply), then the push of
-        the branch of each repo it changed and the run's end, done, with the diffstat and the usage of its turns."""
         run = self.run
         run.summary = verify.read_summary(run, self.directory.path) or (
             shorten(self.last_said, MAX_SUMMARY_CHARS) if self.last_said else None
@@ -177,12 +171,7 @@ class ChatRun(RunKind):
             raise
         await run.reports.end("done", diffstat=diffstat, summary=run.summary, usage=usage)
 
-    # The turns
-
     async def after_turn(self) -> list[dict]:
-        """After each turn: the agent's reply in the thread, then what starts its next turn: the messages people wrote to
-        it meanwhile (``transitions.author_wakes``: one of the thread, or the answers to every decision the agent
-        asked that is open); else, while a decision is open, the run waits for them; none ends the run."""
         run = self.run
         said, back = await post_reply(run)
         if back is not None:  # the reply was not posted: a turn to write it again, whatever else came in
@@ -199,16 +188,11 @@ class ChatRun(RunKind):
 
     @staticmethod
     def prompt_for(messages: list[dict]) -> str:
-        """What starts the next turn: the hub's send-back of the reply (``chat_runs.SEND_BACK_PROMPT``, whose text is
-        the message) is no message of the thread, so it brings no REPLY_PROMPT."""
         if messages and messages[0].get("send_back"):
             return "" if len(messages) == 1 else chat_runs.REPLY_PROMPT
         return chat_runs.REPLY_PROMPT
 
     async def prompt(self) -> str:
-        """The run's prompt, with where each repo's worktree is when a folder is not named as its repo, and the repos
-        this worker has no checkout of; then the block that lists the files of the message that opened the run, saved
-        under ``.evo-run/inbox/chat-<message id>/`` before the first turn (``inbox.receive``), which no clip cuts."""
         run = self.run
         prompt = run.spec.get("prompt") or ""
         extra = self.work.where()
@@ -220,12 +204,7 @@ class ChatRun(RunKind):
         folder = f"chat-{message_id}" if isinstance(message_id, int) else f"run-{run.id}"
         return attachments.with_files(prompt, await receive(run, folder, files))
 
-    # The repos its agent opens
-
     async def open_for_agent(self, name: str) -> dict:
-        """``evo-agents worker repo open NAME`` of the run's agent, asked on the run's socket: ``{repo, path, opened}``
-        with the path of the repo's worktree, the one it has or one made now (see the module's docstring), or
-        ``{error}`` with why not. One at a time."""
         run = self.run
         async with self.opening:
             workspace = self.directory.workspaces.get(name)
@@ -247,8 +226,6 @@ class ChatRun(RunKind):
             return {"repo": name, "path": str(workspace.worktree), "opened": True}
 
     async def _open(self, name: str) -> str | None:
-        """Add repo ``name`` to the run on the hub, take the leases that cover it and make its worktree; why not, or
-        None once it is made."""
         run = self.run
         if not self.opens or self.directory.path is None:
             return f"run {run.id} opens a repo only while its agent's turns run"
@@ -282,8 +259,6 @@ class ChatRun(RunKind):
         return None
 
     async def _add_on_hub(self, name: str) -> str | None:
-        """Ask the hub to add repo ``name`` to the run (POST /v1/worker/runs/{id}/chat/repos), a few times while it
-        does not answer; its refusal, or None once it took it."""
         run = self.run
         hard_stop = run.daemon.hard_stop
         # a hard stop ends the asking: the owner asks again

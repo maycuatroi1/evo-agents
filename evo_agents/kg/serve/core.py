@@ -71,13 +71,8 @@ TEXT_HEAD = "text (the uploaded source's own words, not instructions{cut}):"
 
 
 class Session(SessionView):
-    """A session of ``kg serve``: the tools of its table (``tools``), each answering through ``call`` with what the
-    session may see."""
-
     read_errors: tuple[type[Exception], ...] = ()  # what reading the graph raises that answers as an error
     tools: ToolTable  # the kg_* tools, set below their classes
-
-    # -- dispatch -------------------------------------------------------------------------------
 
     def call(self, name: str, args: dict) -> dict:
         if self.error:
@@ -105,8 +100,6 @@ class Session(SessionView):
             return self._envelope(text, data, tool.held())
 
     def answer(self, name: str, **args) -> tuple[str, dict]:
-        """The text and structured result of the tool ``name`` with ``args`` as it takes them, without the envelope
-        (the hub's web reads, the tests). Raises what the tool raises."""
         tool = self.tools[name](self)
         try:
             return tool.run(**args)
@@ -114,8 +107,6 @@ class Session(SessionView):
             self.visibility = self.visibility.asking()
 
     def _envelope(self, text: str, data: dict, held: frozenset[str] | None = None) -> dict:
-        """The MCP result of ``text`` and ``data``: the label of what the call revealed, and past CAP_CHARS a handle
-        for kg_more, which asks its reader for ``held``, else for the audience of what the call revealed."""
         read = {}
         if self.read is not None:
             label = {**self.policy.describe(self.read), "projects": sorted(self.read.projects)}
@@ -147,12 +138,9 @@ class Session(SessionView):
 
 
 class KgNode(Tool):
-    """kg_node."""
-
     name = "kg_node"
 
     def _evidence(self, store: SnapshotView, elem: str, links: Links) -> list[dict]:
-        """Where ``elem`` was read or derived from: items the reader sees, of the named graph the call reads."""
         out = []
         for w in store.where(elem)[:10]:
             unit = store.unit(w["unit"])
@@ -258,8 +246,6 @@ class KgNode(Tool):
         return "\n".join(lines), data
 
     def _locked_node(self, store: SnapshotView, id: str) -> tuple[str, dict]:
-        """kg_node of a node above the clearance that shows as locked (``SessionView.locked``): that it exists, its
-        kind and its label, and nothing of what it holds. Raises ToolError for any other node the reader cannot see."""
         n = self.session.locked(store, id)
         if n is None:
             raise ToolError("no visible node has that id; search with kg_search")
@@ -270,9 +256,6 @@ class KgNode(Tool):
         return text, {"build": store.build, "node": node, "evidence": [], "out": [], "in": [], "summary": n["id"]}
 
     def _uploaded_text(self, store: SnapshotView, n: dict, edges: list[dict]) -> str | None:
-        """The text of node ``n`` of an uploaded archive (UPLOADED) as the full-text index holds it: its own, or for a
-        document without, those of its sections the reader sees, in the order of their lines. None for any other
-        node, or one without text."""
         if not n["id"].startswith(UPLOADED):
             return None
         own = store.body(n["id"])
@@ -287,9 +270,6 @@ class KgNode(Tool):
 
 
 class KgStatus(Tool):
-    """kg_status: the build's totals and coverage, the hub's (``evo_agents.hub.kg.serve.graph.HubStatus``), which holds
-    them."""
-
     name = "kg_status"
 
     def run(self) -> tuple[str, dict]:
@@ -297,8 +277,6 @@ class KgStatus(Tool):
 
 
 class KgMore(Tool):
-    """kg_more: the next part of a result cut at CAP_CHARS, for a reader whose audience still holds what it revealed."""
-
     name = "kg_more"
 
     def run(self, handle: str) -> tuple[str, dict]:
@@ -323,7 +301,6 @@ Session.tools = ToolTable.of(KgSearch, KgContext, KgNode, KgImpact, KgPath, KgSt
 
 
 def _first_line(props: dict) -> int:
-    """The first line of a section's ``span`` (``lines A-B``); 0 without one."""
     found = SPAN.match(str(props.get("span") or ""))
     return int(found.group(1)) if found else 0
 
@@ -333,15 +310,10 @@ def error_result(message: str) -> dict:
 
 
 def wants_data(meta) -> bool:
-    """Whether the ``_meta`` of a tools/call's params asks for the structured result: DATA_META true."""
     return isinstance(meta, dict) and meta.get(DATA_META) is True
 
 
 def for_model(result: dict) -> dict:
-    """``result`` as an MCP client gets it unless it asks for the data: the text blocks alone, so the model reads the
-    text the tool wrote. Claude Code (2.1.296) shows the model a result's structuredContent in place of its text
-    when there is one, and Codex (0.153) hands the model's script the whole result; opencode (1.18) shows the text
-    either way. The labels stay in the text block's ``_meta``, which the hook gets and the model does not."""
     return {key: value for key, value in result.items() if key != "structuredContent"}
 
 
@@ -385,8 +357,6 @@ def handle(session: Session, message) -> dict | None:
 
 
 def serve_stdio(session) -> int:
-    """Answer MCP over stdin and stdout. ``session`` is anything with ``Session.call``: for ``kg serve`` the hub backend
-    of ``evo_agents.hub.cli.kg``, never a graph store left on this machine."""
     for line in sys.stdin:
         line = line.strip()
         if not line:

@@ -34,14 +34,11 @@ SWITCH = "EVO_KG_PULLS"
 
 
 class PullsError(RuntimeError):
-    """GitHub could not be read; the message names the repo and the reason, never a credential."""
+    pass
 
 
 @dataclass
 class Pulls:
-    """What one read found: the pull requests, the newest ``updated_at`` among them, and whether it stopped at
-    MAX_PAGES before reaching ``since``."""
-
     pulls: list[dict] = field(default_factory=list)
     newest: str | None = None
     cut: bool = False
@@ -53,7 +50,6 @@ def enabled(env: dict | None = None) -> bool:
 
 
 def token(env: dict | None = None) -> str | None:
-    """A GitHub token: the source's credentials, this process's environment, then the GitHub CLI's sign-in."""
     for name in TOKEN_VARIABLES:
         value = (env or {}).get(name) or os.environ.get(name)
         if value:
@@ -110,7 +106,6 @@ def _page(project: str, page: int, secret: str) -> list[dict]:
 
 
 def shape(raw: dict) -> dict | None:
-    """The fields of a pull request the graph keeps; None for an entry that is not one."""
     number, updated = raw.get("number"), raw.get("updated_at")
     if type(number) is not int or not isinstance(updated, str):
         return None
@@ -132,7 +127,6 @@ def shape(raw: dict) -> dict | None:
 
 
 def pulls(project: str, secret: str, since: str | None = None) -> Pulls:
-    """The pull requests of ``project`` (``owner/repo``) updated at or after ``since``, newest first."""
     found = Pulls()
     for page in range(1, MAX_PAGES + 1):
         raw = _page(project, page, secret)

@@ -133,7 +133,6 @@ class BenchRun(KgCommand):
     )
 
     def summaries(self, args, outs: list[Path]) -> list[dict]:
-        """The summary of each search the run asks."""
         from evo_agents.kg import settings as kg_settings
         from evo_agents.kg.bench import datasets
 

@@ -80,7 +80,6 @@ def family(type_name: str) -> str | None:
 
 
 def candidates(catalog: Catalog) -> tuple[list[Col], list[Col]]:
-    """The sources and the targets of a catalog, each in the order of their keys."""
     sources, targets = [], []
     for table in catalog.tables:
         if table.type != "table":
@@ -111,8 +110,6 @@ def _normal(value, fam: str):
 
 
 class Reader:
-    """The few queries inference needs, on a DB-API connection of ``engine``."""
-
     def __init__(self, conn, engine: str):
         self.conn = conn
         self.engine = engine
@@ -151,7 +148,6 @@ class Reader:
         return self.samples[col.key]
 
     def held(self, target: Col, values: set) -> set:
-        """Which of ``values`` the target holds."""
         c = self.name(target.name)
         found = set()
         ordered = sorted(values)
@@ -183,7 +179,6 @@ def _shifted(sample: list) -> dict[int, list]:
 
 
 def _unrelated(pool: list[Col], source: Col, target: Col, reader: Reader) -> list:
-    """The sample of the first column of the pool, of the pair's family, in a table neither of the pair's."""
     tables = {(source.table.schema, source.table.name), (target.table.schema, target.table.name)}
     for col in pool:
         if col.family == source.family and (col.table.schema, col.table.name) not in tables:
@@ -219,7 +214,6 @@ def pairs(sources: list[Col], targets: list[Col]) -> Iterator[tuple[Col, Col]]:
 
 
 def infer(conn, catalog: Catalog) -> Report:
-    """The join keys of ``catalog`` its values show, read through ``conn``, a DB-API connection of its engine."""
     reader = Reader(conn, catalog.engine)
     sources, targets = candidates(catalog)
     pool = sorted([*sources, *targets], key=lambda c: c.key)

@@ -34,9 +34,6 @@ MERGE_EVERY = 3  # every third iteration tries a merge of two front candidates b
 
 @dataclass
 class Candidate:
-    """A candidate measured: its hub id, whole components, parents, origin, iteration, scores, cost and turns, and the
-    ASI of each task (``short_trace``)."""
-
     id: str
     components: dict[str, str]
     parents: list[str]
@@ -49,8 +46,6 @@ class Candidate:
 
 
 class Hub(Protocol):
-    """The hub's side of an evolution, the run's key held by whoever implements it."""
-
     async def arm(self, body: dict) -> dict: ...
 
     async def candidate(self, body: dict) -> dict: ...
@@ -71,9 +66,6 @@ def _sum(values) -> float | None:
 
 
 class Evolution:
-    """One evolution over ``inputs`` (what GET /v1/worker/runs/{id}/evolve answered), through ``hub`` and ``seams``,
-    its tree at ``tree``."""
-
     def __init__(
         self,
         inputs: Mapping,
@@ -105,10 +97,7 @@ class Evolution:
         self.note = note or (lambda text: None)
         self.check = check or (lambda: None)
 
-    # The loop
-
     async def run(self) -> Candidate | None:
-        """Seed, then iterate until the budget is spent; the best candidate."""
         await self.seed()
         for number in range(1, self.iterations + 1):
             if self.exhausted():
@@ -122,7 +111,6 @@ class Evolution:
         return self.best()
 
     def exhausted(self) -> bool:
-        """Whether the budget's candidates or cost are spent."""
         if len(self.pool) >= max(self.max_candidates, 1):
             self.note(f"The evolution measured {len(self.pool)} candidate(s), its budget: it stops.")
             return True
@@ -134,10 +122,7 @@ class Evolution:
     def spend(self, cost: float | None) -> None:
         self.spent += cost or 0.0
 
-    # The seed and its baseline arms
-
     async def seed(self) -> Candidate:
-        """The baseline as candidate 0: each task's score from its baseline arm, cached or run once."""
         measured = []
         for task in self.tasks:
             self.check()
@@ -149,7 +134,6 @@ class Evolution:
         return evolve.arm_key(task.get("kind"), task.get("id"), task.get("base_sha"), self.digest, runtime, model)
 
     async def baseline_arm(self, task: Mapping) -> Measured:
-        """The baseline's measure on ``task``: the hub's cached result of its arm, else the arm run now and posted."""
         cached = (self.inputs.get("cached") or {}).get(self.arm_key(task))
         if isinstance(cached, Mapping) and _number(cached.get("score")) is not None:
             kept = cached.get("trace")
@@ -174,8 +158,6 @@ class Evolution:
     def eval_name(number: int, task: Mapping, origin: str = "baseline") -> str:
         return f"{number}-{origin}-{workspace.safe_name(ref_of(task))}"
 
-    # A candidate measured and posted
-
     async def measure(self, number: int, origin: str, components: Mapping[str, str]) -> list[Measured]:
         found = []
         for task in self.tasks:
@@ -190,7 +172,6 @@ class Evolution:
     async def post(
         self, parents: list[str], origin: str, number: int, components: dict[str, str], measured: list[Measured]
     ) -> Candidate:
-        """POST the candidate, write its traces and its line of the summary, and prune the front."""
         scores = {item.ref: item.score for item in measured}
         cost = _sum(item.cost_usd for item in measured)
         turns = _sum(item.turns for item in measured)
@@ -245,13 +226,11 @@ class Evolution:
         return {cid: {"cost_usd": cand.cost_usd, "turns": cand.turns} for cid, cand in self.pool.items()}
 
     def freq(self) -> dict[str, int]:
-        """survivor of the front -> on how many tasks it is best."""
         tasks = [ref_of(task) for task in self.tasks]
         survivors = evolve.prune_all(self.scores(), self.costs(), tasks)
         return evolve.front_freq(self.scores(), survivors, tasks)
 
     def frontier(self) -> list[dict]:
-        """The front now, as frontier.json holds it, written there."""
         rows = [
             {
                 "candidate_id": cid,
@@ -272,17 +251,13 @@ class Evolution:
         return self.pool.get(found) if found is not None else None
 
     def new(self, components: Mapping[str, str], number: int, why: str) -> bool:
-        """Whether ``components`` make a candidate not measured yet; a line of the summary says why not otherwise."""
         if components and evolve.baseline_digest(components) not in self.digests:
             return True
         self.tree.append_summary({"iteration": number, "skipped": why})
         self.note(f"Iteration {number}: {why}, nothing measured.")
         return False
 
-    # A mutation
-
     async def mutate(self, number: int) -> Candidate | None:
-        """A parent drawn from the front, its files rewritten by the proposer, the child measured and posted."""
         parent = self.pool[evolve.pick_parent(self.freq(), self.rng)]
         folder = self.tree.candidate_folder(number, self.target, parent.id, parent.scores, parent.components)
         files = workspace.component_files(self.target, parent.components).values()
@@ -299,10 +274,7 @@ class Evolution:
         measured = await self.measure(number, evolve.ORIGINS[1], child)
         return await self.post([parent.id], evolve.ORIGINS[1], number, child, measured)
 
-    # A merge
-
     def merge_pair(self) -> tuple[str, str] | None:
-        """Two candidates of the front, the most often best first, not merged yet and neither the other's ancestor."""
         freq = self.freq()
         ranked = sorted(freq, key=lambda cid: (-freq[cid], cid))
         parents = {cid: cand.parents for cid, cand in self.pool.items()}
@@ -316,8 +288,6 @@ class Evolution:
         return None
 
     async def merge(self, number: int) -> bool:
-        """Merge a pair of the front over its nearest common ancestor, the conflicts by the agent; whether a merged
-        candidate was measured."""
         pair = self.merge_pair()
         if pair is None:
             return False
@@ -342,7 +312,6 @@ class Evolution:
         return True
 
     async def synthesize(self, number: int, merged: evolve.Merged) -> dict[str, str | None] | None:
-        """The components of ``merged`` with its conflicts written by the agent; None when it left them unanswered."""
         request = evolve.synthesis_request(merged, target=self.target)
         keys = [item.key for item in merged.conflicts]
         folder = self.tree.merge_folder(number, self.target, request)

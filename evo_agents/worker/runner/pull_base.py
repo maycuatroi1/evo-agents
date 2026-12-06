@@ -33,8 +33,6 @@ def _candidate(name: str, own: str) -> bool:
 
 
 async def counts(worktree: Path, own: str) -> dict[str, tuple[int, int]]:
-    """{branch of origin: (the commits of HEAD it lacks, the commits it has that HEAD lacks)}, the run's branch
-    ``own`` and the hub's branches left out; empty when git cannot say."""
     form = "--format=%(refname:lstrip=3)%00%(ahead-behind:HEAD)"
     code, out, _ = await gitops.RunGit(worktree).arun("for-each-ref", form, "refs/remotes/origin/", check=False)
     found: dict[str, tuple[int, int]] = {}
@@ -60,8 +58,6 @@ async def counts(worktree: Path, own: str) -> dict[str, tuple[int, int]]:
 
 
 async def reflog_names(worktree: Path, local_branch: str) -> list[str]:
-    """The branches of origin the reflogs of the worktree's HEAD and of ``local_branch`` name, newest first, each
-    once."""
     names: list[str] = []
     for ref in ("HEAD", f"refs/heads/{local_branch}"):
         code, out, _ = await gitops.RunGit(worktree).arun(
@@ -82,10 +78,6 @@ async def pick(
     defaults: tuple[str | None, ...] = (),
     named: str | None = None,
 ) -> str | None:
-    """The base of the pull request of the run's branch ``own`` from the worktree at ``worktree`` on
-    ``local_branch``: ``named`` (the base the run's task names) when given, else the branch of origin that lacks the
-    fewest commits of HEAD, ties broken as the module says, ``defaults`` being the hub's default branch and origin's;
-    None when git names no branch."""
     if named:
         return named
     found = await counts(worktree, own)

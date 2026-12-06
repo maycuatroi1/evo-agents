@@ -42,7 +42,6 @@ MAX_SVG = 64 * 1024
 
 
 def google(domain: str) -> str:
-    """Google's cached copy of a site's favicon, for a site that answers robots with a challenge page."""
     return f"https://www.google.com/s2/favicons?domain={domain}&sz=128"
 
 
@@ -264,7 +263,6 @@ def fetch(url: str) -> bytes:
 
 
 def lobe_icons() -> dict[str, bytes]:
-    """The SVGs of the pinned Lobe Icons package, by file name without .svg."""
     with tarfile.open(fileobj=io.BytesIO(fetch(LOBE)), mode="r:gz") as archive:
         return {
             Path(member.name).stem: archive.extractfile(member).read()
@@ -274,7 +272,6 @@ def lobe_icons() -> dict[str, bytes]:
 
 
 def lobe_name(name: str, icons: dict[str, bytes]) -> str:
-    """The colour variant of a Lobe icon when the package has one of a sensible size, else the icon itself."""
     for file in (f"{name}-color", name):
         if file in icons and len(icons[file]) <= MAX_SVG:
             return file
@@ -331,7 +328,6 @@ def to_png(source: str, data: bytes) -> bytes:
 
 
 def trim_white(image):
-    """The image without a white margin round it, so the mark fills the tile; a coloured background is kept."""
     from PIL import Image, ImageChops
 
     corners = {image.getpixel(xy) for xy in ((0, 0), (image.width - 1, 0), (0, image.height - 1))}
@@ -344,8 +340,6 @@ def trim_white(image):
 
 
 def plan(catalog_ids: list[str], logos: dict[str, str | None]) -> dict[str, tuple[str, str]]:
-    """{provider id: (source, file)}: providers on one source share the file named after the first of them.
-    Fails on a catalog provider LOGOS does not map and on an entry of LOGOS the catalog does not hold."""
     missing = [id for id in catalog_ids if id not in logos]
     stale = sorted(set(logos) - set(catalog_ids))
     if missing or stale:
@@ -360,7 +354,6 @@ def plan(catalog_ids: list[str], logos: dict[str, str | None]) -> dict[str, tupl
 
 
 def render(source: str, icons: dict[str, bytes], commit: str) -> tuple[bytes, str, str]:
-    """(bytes, extension, where it came from) of one source."""
     kind, _, name = source.partition(":")
     if kind == "lobe":
         file = lobe_name(name, icons)

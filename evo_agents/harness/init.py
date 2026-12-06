@@ -55,8 +55,6 @@ HEADER = {
 
 
 class InitError(Exception):
-    """Why init wrote nothing; ``code`` is the exit status (2 for a bad argument)."""
-
     def __init__(self, message: str, code: int = 1):
         super().__init__(message)
         self.code = code
@@ -80,7 +78,6 @@ class Written:
 
 
 def without_secret(origin: str) -> str:
-    """``origin`` without the user and password an http(s) URL may carry; any other form as it is."""
     parts = urlsplit(origin)
     if parts.scheme not in ("http", "https") or "@" not in parts.netloc:
         return origin
@@ -88,7 +85,6 @@ def without_secret(origin: str) -> str:
 
 
 def read_repo(directory: Path) -> Repo:
-    """The repo checked out at ``directory``: its origin and its default branch, as git has them."""
     git = Git(directory, timeout=GIT_TIMEOUT, encoding=None)
     origin = git.value("config", "--get", "remote.origin.url")
     head = git.value("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
@@ -102,21 +98,18 @@ def read_repo(directory: Path) -> Repo:
 
 
 def find_repos(root: Path) -> list[Repo]:
-    """The repos of ``root``: itself when it is the top of a checkout, then its direct subdirectories that are."""
     found = [root] if (root / ".git").exists() else []
     found += sorted(d for d in root.iterdir() if d.is_dir() and not d.name.startswith(".") and (d / ".git").exists())
     return [read_repo(directory) for directory in found]
 
 
 def project_name(text: str) -> str | None:
-    """``text`` (a directory's name) as a hub project name, or None when nothing of it is left."""
     ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
     name = re.sub(r"[^a-z0-9]+", "-", ascii_text).strip("-")[:100].rstrip("-")
     return name or None
 
 
 def _source_ids(repos: list[Repo]) -> list[str]:
-    """One source id per repo, from its name, none of them ``harness`` and no two alike."""
     taken, ids = {"harness"}, []
     for repo in repos:
         base = SOURCE_ID.sub("-", repo.name.lower()).lstrip("_.-") or "repo"
@@ -130,7 +123,6 @@ def _source_ids(repos: list[Repo]) -> list[str]:
 
 
 def manifest(root: Path, project: str, repos: list[Repo]) -> dict:
-    """harness.yaml: the project's name, its hub project and its repos, placed relative to the workspace."""
     entries = []
     for repo in repos:
         path = root.name if repo.directory == root else f"{root.name}/{repo.directory.name}"
@@ -150,7 +142,6 @@ def manifest(root: Path, project: str, repos: list[Repo]) -> dict:
 
 
 def knowledge(root: Path, project: str, repos: list[Repo]) -> dict:
-    """knowledge.yaml: the default ladder, a session sink and a hub sink, the harness source and a git source a repo."""
     harness = {"id": "harness", "connector": "harness"}
     if any(repo.directory == root for repo in repos):
         harness.update(include=list(HARNESS_FILES), assets=False)
@@ -188,11 +179,11 @@ def _project(root: Path, asked: str | None) -> str:
 
 
 class _Flow(dict):
-    """A short mapping written on one line, ``{level: internal, integrity: U}``."""
+    pass
 
 
 class _FlowList(list):
-    """A short list written on one line, ``[public, internal]``."""
+    pass
 
 
 class _Dumper(yaml.SafeDumper):
@@ -205,7 +196,6 @@ FLOW = {"label": _Flow, "clearance": _Flow, "levels": _FlowList}
 
 
 def _flow(data):
-    """``data`` with its labels, clearances and the ladder marked to be written on one line each."""
     if isinstance(data, dict):
         return {key: FLOW[key](value) if key in FLOW else _flow(value) for key, value in data.items()}
     if isinstance(data, list):
@@ -219,7 +209,6 @@ def _dump(name: str, data: dict) -> str:
 
 
 def init_harness(path: str | Path = ".", project: str | None = None) -> Written:
-    """Write harness.yaml and knowledge.yaml in ``path`` for the git repos found there; InitError says why not."""
     root = Path(path).expanduser().resolve()
     if not root.is_dir():
         raise InitError(f"{root} is not a directory")

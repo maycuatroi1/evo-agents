@@ -180,9 +180,6 @@ class BuilderProposal(BaseModel):
     )
 
 
-# Reading
-
-
 def _select():
     b, p, u = tables.builder_proposals, tables.projects, tables.users
     proposer, decider = u.alias("proposer"), u.alias("decider")
@@ -202,21 +199,16 @@ def _select():
 
 
 def approver_of(kind: str, own: bool = False) -> str:
-    """Who may decide a proposal of ``kind``: a hub admin, a writer of the project or an admin of it. ``own``: the
-    install of a repo of an owner its self-managed project trusts, which an admin of the project decides."""
     if own:
         return "project_admin"
     return "hub_admin" if kind in HUB_WIDE else "project_writer" if kind in BY_WRITERS else "project_admin"
 
 
 def is_own(kind: str, sets: Mapping, state: SelfManaged) -> bool:
-    """Whether a proposal of ``kind`` setting ``sets`` is the install of a repo ``state`` trusts: its project's admins
-    decide it, and the plugin is the project's alone."""
     return kind == PLUGIN_INSTALL and state.trusts_repo(sets.get("repo"))
 
 
 async def own_install(conn: AsyncConnection, access: ProjectAccess, kind: str, sets: Mapping) -> bool:
-    """``is_own`` for the project of ``access``."""
     return kind == PLUGIN_INSTALL and is_own(kind, sets, await state_of(conn, access.project_id))
 
 
@@ -252,7 +244,6 @@ def view(row) -> BuilderProposal:
 async def listed(
     conn: AsyncConnection, project_id: int, state: str | None = None, limit: int = 100, kinds: list[str] | None = None
 ) -> list[BuilderProposal]:
-    """The proposals of the project, the newest first; those in ``state``, and of ``kinds``, alone when given."""
     b = tables.builder_proposals
     query = _select().where(b.c.project_id == project_id)
     if state is not None:
@@ -271,7 +262,6 @@ async def shown(conn: AsyncConnection, access: ProjectAccess, proposal_id: int) 
 
 
 async def in_thread(conn: AsyncConnection, project_id: int, proposal_id: int, chat_id: int, root_id: int):
-    """The row of proposal ``proposal_id`` of the project when it was made in thread ``root_id`` of chat ``chat_id``."""
     b = tables.builder_proposals
     query = select(b).where(
         b.c.id == proposal_id, b.c.project_id == project_id, b.c.chat_id == chat_id, b.c.thread_root_id == root_id
@@ -295,9 +285,6 @@ def change_of_row(row) -> Change:
     )
 
 
-# What the agent proposes
-
-
 def _field_problems(sets: object, unset: object) -> list[str]:
     if not isinstance(sets, dict) or not isinstance(unset, list) or not all(isinstance(n, str) for n in unset):
         return ["set is an object of field -> value and unset a list of field names"]
@@ -315,7 +302,6 @@ def _field_problems(sets: object, unset: object) -> list[str]:
 
 
 def _evidence_of(kind: str, given: object) -> tuple[list[dict], list[str]]:
-    """The lines of evidence a proposal of ``kind`` carries as the hub keeps them, and what is wrong with them."""
     if given is None or given == []:
         return [], []
     if kind not in (PROBLEM, OPPORTUNITY):
@@ -324,7 +310,6 @@ def _evidence_of(kind: str, given: object) -> tuple[list[dict], list[str]]:
 
 
 def change_of(arguments: Mapping) -> Change:
-    """The change the tool's ``arguments`` propose, its shape checked; ProposalError (422) saying what is wrong."""
     kind = arguments.get("kind")
     if kind not in PROPOSAL_KINDS:
         raise ProposalError(422, f"kind is one of {', '.join(PROPOSAL_KINDS)}")
@@ -368,9 +353,6 @@ def change_of(arguments: Mapping) -> Change:
     return Change(kind, dict(target), dict(sets), tuple(unset), summary, tuple(lines))
 
 
-# What each kind does
-
-
 KINDS: dict[str, ProposalKind] = {  # kind -> where its change applies, how it is checked, applied and rolled back
     BRANDING: setting_changes.SETTINGS,
     FEATURES: setting_changes.SETTINGS,
@@ -386,17 +368,11 @@ KINDS: dict[str, ProposalKind] = {  # kind -> where its change applies, how it i
 
 
 async def locate(conn: AsyncConnection, access: ProjectAccess, change: Change, *, lock: bool = False) -> Target:
-    """Where ``change`` applies, as it is now; ProposalError when the project has no such place. ``lock``: for a
-    write."""
     return await KINDS[change.kind].locate(conn, access, change, lock)
 
 
 async def check(conn: AsyncConnection, access: ProjectAccess, change: Change, target: Target, hub_version: str) -> None:
-    """ProposalError (422) naming what is wrong with ``change`` as the next version of ``target``."""
     await KINDS[change.kind].check(conn, access, change, target, hub_version)
-
-
-# Applying and rolling back
 
 
 def _still_at(target: Target, version: int, doing: str) -> None:
@@ -415,8 +391,6 @@ async def apply(
     hub_version: str,
     proposal_id: int = 0,
 ) -> int:
-    """Write ``change`` (of proposal ``proposal_id``) as the next version of its setting, which must still be at
-    version ``base``; that version."""
     target = await locate(conn, access, change, lock=True)
     _still_at(target, base, "it changed since the proposal, so propose the change again")
     return await KINDS[change.kind].apply(Writing(conn, user, access, change, target, base, hub_version, proposal_id))
@@ -431,8 +405,6 @@ async def roll_back(
     hub_version: str,
     proposal_id: int = 0,
 ) -> int:
-    """Make the next version of the setting ``change`` (of proposal ``proposal_id``) made version ``applied`` of a
-    copy of the one before, while it is still at ``applied``; that version."""
     target = await locate(conn, access, change, lock=True)
     _still_at(target, applied, "it changed since the proposal was applied, so roll it back by hand")
     return await KINDS[change.kind].roll_back(
@@ -440,12 +412,7 @@ async def roll_back(
     )
 
 
-# Deciding
-
-
 def refusal(user: Principal, access: ProjectAccess, kind: str, doing: str, own: bool = False) -> str | None:
-    """Why ``user`` may not do ``doing`` to a proposal of ``kind``; None when they may. ``own`` (``is_own``): a hub
-    admin or an admin of the project may."""
     if user.acts_for_run is not None:
         return f"{doing} is for an admin, never for the agent of a run"
     if own and user.admin:
@@ -483,9 +450,6 @@ async def decide(
     hub_version: str,
     install: plugin_changes.Install | None = None,
 ) -> BuilderProposal:
-    """Approve or reject pending proposal ``proposal_id``: approved, the hub applies it, or keeps why it could not;
-    ProposalError when ``user`` may not, or it is no longer pending. ``install`` installs a release, for a proposal
-    of kind plugin_install."""
     row = await _locked(conn, access, proposal_id)
     doing = f"{'approving' if answer == APPROVE else 'rejecting'} proposal {proposal_id}"
     own = await own_install(conn, access, row.kind, row.change.get("set", {}))
@@ -521,7 +485,6 @@ async def decide(
 async def rollback(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, proposal_id: int, hub_version: str
 ) -> BuilderProposal:
-    """Roll back applied proposal ``proposal_id``; ProposalError when ``user`` may not, or the hub cannot."""
     row = await _locked(conn, access, proposal_id)
     refused = refusal(user, access, row.kind, f"rolling back proposal {proposal_id}")
     if refused is not None:
@@ -549,18 +512,13 @@ async def rollback(
 
 
 def done_already(row, verb: str, user_id: int) -> bool:
-    """Whether ``verb`` by ``user_id`` is what proposal ``row`` shows done already: a delivery of the same answer."""
     if verb == ROLLBACK:
         return row.state == ROLLED_BACK
     decided = {APPROVE: (APPLIED, FAILED, ROLLED_BACK), REJECT: (REJECTED,)}[verb]
     return row.state in decided and row.decided_by == user_id
 
 
-# Proposing
-
-
 def thread_text(proposal_id: int, change: Change, target: Target, approver: str) -> str:
-    """The hub's message that shows a proposal in its thread."""
     shown = change.sets | ({"evidence": list(change.evidence)} if change.evidence else {})
     shown_values = json.dumps(shown, ensure_ascii=False, indent=1, sort_keys=True)
     if len(shown_values.encode()) > MAX_SHOWN_BYTES:
@@ -610,8 +568,6 @@ def approver_words(kind: str, project: str, own: bool = False) -> str:
 async def approvers(
     conn: AsyncConnection, access: ProjectAccess, kind: str, admins: frozenset[str], own: bool = False
 ) -> list[int]:
-    """The members who may decide a proposal of ``kind`` in the project: the hub admins who signed in, the project's
-    writers and admins for a kind of BY_WRITERS, or the project's admins; for an ``own`` install, the project's admins."""
     u, g = tables.users, tables.grants
     if kind in HUB_WIDE and not own:
         query = select(u.c.id).where(hub_admins(u, admins))
@@ -622,8 +578,6 @@ async def approvers(
 
 
 async def store(conn: AsyncConnection, access: ProjectAccess, change: Change, target: Target, run) -> int:
-    """Keep ``change`` as a pending proposal of chat run ``run`` (``chats.models.runs.ChatRun``), or of the Curator's review
-    run (``server.ReviewRun``, no chat and no thread); its id."""
     b = tables.builder_proposals
     values = {
         "project_id": access.project_id,
@@ -650,7 +604,6 @@ async def record_proposal(conn: AsyncConnection, user: Principal, access: Projec
 
 
 async def thread_of(conn: AsyncConnection, proposal_id: int) -> tuple[int, int] | None:
-    """The chat and the root of the thread proposal ``proposal_id`` was made in, while both are there."""
     b = tables.builder_proposals
     query = select(b.c.chat_id, b.c.thread_root_id).where(b.c.id == proposal_id)
     row = (await conn.execute(query)).first()

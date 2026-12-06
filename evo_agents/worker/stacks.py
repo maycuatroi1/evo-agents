@@ -74,9 +74,6 @@ _RECLAIMED = re.compile(r"reclaimed space:\s*(\S+)", re.I)
 
 @dataclass(frozen=True)
 class Container:
-    """A container of a Compose stack, or one a run's agent started: its id, its project (empty for the latter), the
-    directory Compose ran from or the run's worktree, and whether it runs."""
-
     id: str
     project: str
     working_dir: Path
@@ -84,13 +81,10 @@ class Container:
 
 
 def enabled(env: Mapping[str, str]) -> bool:
-    """Whether the cleanup may touch the container engine: not when ``VARIABLE`` says 0, false, no or off."""
     return (env.get(VARIABLE) or "").strip().lower() not in ("0", "false", "no", "off")
 
 
 def size_bytes(text: object) -> float | None:
-    """The bytes a size the engine prints means (``152.2GB``, ``765.2MB (92%)``, ``0B``, ``1.5GiB``, or a number of
-    bytes); None when it is none of these."""
     if isinstance(text, bool):
         return None
     if isinstance(text, int | float):
@@ -102,15 +96,11 @@ def size_bytes(text: object) -> float | None:
 
 
 def reclaimed_gb(text: str) -> float:
-    """The gigabytes the ``Total reclaimed space:`` lines of a prune's output add up to; 0 when it says none."""
     total = sum(size_bytes(found) or 0.0 for found in _RECLAIMED.findall(text or ""))
     return round(total / GB, 2)
 
 
 def read_usage(text: str) -> dict | None:
-    """{engine_gb, engine_unused_gb} from ``system df``: what the engine holds (images, containers, volumes and build
-    cache) and how much of it nothing uses, from Docker's ``{{json .}}`` lines or Podman's JSON array; None when it
-    says nothing of the kind."""
     try:
         rows = json.loads(text)
     except ValueError:
@@ -139,7 +129,6 @@ def read_usage(text: str) -> dict | None:
 
 
 def read_containers(text: str) -> list[Container]:
-    """The containers of the ``inspect`` lines of ``_INSPECT``; one with no working directory is left out."""
     found = []
     for line in (text or "").splitlines():
         parts = line.split("\t")
@@ -151,8 +140,6 @@ def read_containers(text: str) -> list[Container]:
 
 
 def shim_text(engine: str) -> str:
-    """The engine's client for a run's agent: ``engine`` with the label ``RUN_DIR`` added to what starts a container,
-    while ``RUN_VARIABLE`` names the run's worktree; every other command as it is."""
     real = shlex.quote(engine)
     label = f'"{RUN_DIR}=${RUN_VARIABLE}"'
     return (
@@ -172,9 +159,6 @@ def shim_text(engine: str) -> str:
 
 
 def agent_env(env: Mapping[str, str], root: Path, worktree: Path) -> dict[str, str]:
-    """What a run's agent working in ``worktree`` gets after ``env``: the shim of the engine's client first on PATH
-    (under the worker's ``root``) and ``RUN_VARIABLE``; nothing when the cleanup leaves the engine alone or there is no
-    engine."""
     if not enabled(env):
         return {}
     engine, _why = find_engine(env)
@@ -192,7 +176,6 @@ def agent_env(env: Mapping[str, str], root: Path, worktree: Path) -> dict[str, s
 
 
 def within(path: Path, directories: Iterable[Path]) -> bool:
-    """Whether ``path`` is one of ``directories`` or lies in one, as written or with symbolic links resolved."""
     forms = {Path(os.path.normpath(path))}
     try:
         forms.add(Path(path).resolve())
@@ -210,14 +193,11 @@ def within(path: Path, directories: Iterable[Path]) -> bool:
 
 
 class Engine:
-    """The container engine of this machine, through its client ``path`` with the daemon's ``env``."""
-
     def __init__(self, path: str, env: Mapping[str, str] | None = None):
         self.path, self.env = path, env
 
     @classmethod
     def find(cls, env: Mapping[str, str]) -> Engine | None:
-        """The engine the cleanup may tend: none when ``VARIABLE`` turns it off or no client is on PATH."""
         if not enabled(env):
             return None
         path, _why = find_engine(env)
@@ -237,8 +217,6 @@ class Engine:
         return done.stdout.split() if done is not None and done.returncode == 0 else []
 
     def containers(self) -> list[Container] | None:
-        """The containers, running or not, of every Compose stack the engine has and every one a run's agent started
-        (``RUN_DIR``); None when it did not answer."""
         ids: list[str] = []
         for label in (WORKING_DIR, RUN_DIR):  # two filters on labels would both have to hold
             listed = self._run(["ps", "-aq", "--no-trunc", "--filter", f"label={label}"])
@@ -253,7 +231,6 @@ class Engine:
         return read_containers(inspected.stdout)  # a container removed since the list is left out
 
     def stop(self, found: Iterable[Container]) -> int:
-        """Stop the running containers of ``found``; how many."""
         ids = sorted({container.id for container in found if container.running})
         if not ids:
             return 0
@@ -261,8 +238,6 @@ class Engine:
         return len(ids) if done is not None and done.returncode == 0 else 0
 
     def remove(self, found: Iterable[Container]) -> dict:
-        """Remove the containers of ``found``, running or not, with their anonymous volumes; then the networks and the
-        images of each of their projects no container is left of. {containers, images}: how many went."""
         found = list(found)
         ids = sorted({container.id for container in found})
         if not ids:
@@ -283,8 +258,6 @@ class Engine:
         return {"containers": removed, "images": images}
 
     def prune(self) -> float:
-        """Prune the build cache no image uses, the images no tag names and, on Docker, the anonymous volumes no
-        container uses (``ANONYMOUS``); the gigabytes the engine says it freed."""
         freed = 0.0
         if not is_podman(self.path):
             for args in (["builder", "prune", "-f"], ["volume", "prune", "-f", "--filter", f"label={ANONYMOUS}"]):
@@ -295,13 +268,11 @@ class Engine:
         return round(freed, 2)
 
     def usage(self) -> dict | None:
-        """{engine_gb, engine_unused_gb} of ``system df``; None when the engine did not say."""
         args = ["system", "df", "--format", "json" if is_podman(self.path) else "{{json .}}"]
         done = self._run(args, USAGE_TIMEOUT)
         return read_usage(done.stdout) if done is not None and done.returncode == 0 else None
 
     def root(self) -> Path | None:
-        """The directory the engine keeps its images and containers in; None when it does not say."""
         template = "{{.Store.GraphRoot}}" if is_podman(self.path) else "{{.DockerRootDir}}"
         done = self._run(["info", "--format", template])
         found = (done.stdout or "").strip() if done is not None and done.returncode == 0 else ""
@@ -309,8 +280,6 @@ class Engine:
 
 
 def on_drive(engine: Engine, device: int) -> bool:
-    """Whether what ``engine`` holds lies on the drive ``device``: yes when its root is there, or cannot be looked at
-    from this machine (an engine in a virtual machine whose disk image lies here, as Docker Desktop's)."""
     root = engine.root()
     if root is None:
         return True

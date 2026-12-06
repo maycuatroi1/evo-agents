@@ -11,7 +11,6 @@ _FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 
 
 def slugify(title: str) -> str:
-    """GitHub-style heading slug: lowercase, letters and digits kept (any script), spaces to hyphens."""
     title = re.sub(r"`([^`]*)`", r"\1", title).strip().lower()
     out = []
     for ch in title:
@@ -23,9 +22,6 @@ def slugify(title: str) -> str:
 
 
 def bounded(slug: str) -> str:
-    """``slug`` when it has at most ``MAX_SLUG`` characters, else its start and 12 hex digits of its hash. A heading
-    that swallowed a whole page (a draft pasted into one ``<h1>``) still makes an anchor, and so a section node id, that
-    a key of the hub's tables can hold; the hash keeps two such headings apart."""
     if len(slug) <= MAX_SLUG:
         return slug
     digest = hashlib.sha256(slug.encode()).hexdigest()[:12]
@@ -33,12 +29,6 @@ def bounded(slug: str) -> str:
 
 
 def split_markdown(text: str) -> list[dict]:
-    """Split markdown into disjoint sections, one fragment per heading.
-
-    Each line belongs to exactly one fragment, so a fragment is a clean ownership unit: changing one
-    section changes exactly one fragment hash. Text before the first heading becomes ``_preamble``.
-    Headings inside fenced code blocks are ignored.
-    """
     lines = text.splitlines(keepends=True)
     sections: list[dict] = []
     current = {"anchor": "_preamble", "title": "", "level": 0, "start": 1, "lines": []}
@@ -98,7 +88,6 @@ def split_markdown(text: str) -> list[dict]:
 
 
 def _blocks(lines: list[str]) -> list[list[int]]:
-    """The line indexes of each block: a paragraph (lines up to a blank line) or a fenced code block whole."""
     blocks: list[list[int]] = []
     current: list[int] = []
     fence: str | None = None
@@ -126,7 +115,6 @@ def _blocks(lines: list[str]) -> list[list[int]]:
 
 
 def _pieces(lines: list[str], blocks: list[list[int]], max_chars: int) -> list[list[int]]:
-    """The blocks, each one longer than ``max_chars`` cut between its lines."""
     pieces: list[list[int]] = []
     for block in blocks:
         size = sum(len(lines[i]) for i in block)
@@ -147,10 +135,6 @@ def _pieces(lines: list[str], blocks: list[list[int]], max_chars: int) -> list[l
 
 
 def split_passages(text: str, start: int, max_chars: int) -> list[dict]:
-    """``text``, whose first line is line ``start`` of its file, cut into passages of about ``max_chars`` at most:
-    ``{"start", "end", "text"}``, line numbers of the file, in order, every line in one passage. A cut falls between
-    blocks, a block being a paragraph (lines up to a blank line) or a fenced code block whole; a block longer than
-    ``max_chars`` is cut between its lines, and a line longer than that is a passage of its own."""
     lines = text.splitlines(keepends=True)
     out: list[dict] = []
     group: list[int] = []

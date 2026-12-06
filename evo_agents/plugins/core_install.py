@@ -199,8 +199,6 @@ def read_index(path: Path) -> list[str]:
 
 @contextlib.contextmanager
 def _left_out() -> Iterator[dict[tuple[str, str], str]]:
-    """(entry point, value) -> the error of each entry point core_plugins() leaves out while in the block, from
-    the line it logs; nothing reaches the root logger meanwhile."""
     reasons: dict[tuple[str, str], str] = {}
 
     class Collect(logging.Handler):

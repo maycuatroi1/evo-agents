@@ -108,7 +108,6 @@ def node_kind_for_item(item_kind: str) -> str:
 
 
 def entry_name(entry) -> str | None:
-    """An ontology entry is a bare name or a mapping with ``name``."""
     name = entry.get("name") if isinstance(entry, dict) else entry
     return name if isinstance(name, str) and name else None
 
@@ -125,9 +124,6 @@ def _names(value) -> bool:
 
 
 def _rule_issues(where: str, entry: dict) -> list[Issue]:
-    """What is wrong with the rule keys of one mapping entry: ``domain`` and ``range`` lists of kinds, ``cardinality``
-    one of CARDINALITIES, ``acyclic`` a boolean, ``keys`` a list of property names or of lists of them (a composite
-    key), ``required_props`` a list of property names."""
     issues = []
     for key in ("domain", "range", "required_props"):
         if key in entry and not _names(entry[key]):
@@ -143,7 +139,6 @@ def _rule_issues(where: str, entry: dict) -> list[Issue]:
 
 
 def _refines_hub(entry, rules: tuple[str, ...]) -> bool:
-    """Whether ``entry`` names a hub kind or relation only to add rules to it: a mapping of ``name`` and rule keys."""
     return isinstance(entry, dict) and len(entry) > 1 and set(entry) <= {"name", *rules}
 
 
@@ -182,7 +177,6 @@ def known_kinds(ontology: dict | None) -> set[str]:
 
 
 def known_relations(ontology: dict | None) -> set[str]:
-    """The hub relations and those the project ontology adds: what an edge a person declares may be."""
     rels = set(HUB_RELATIONS)
     entries = (ontology or {}).get("relations") or []
     if isinstance(entries, list):

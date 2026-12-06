@@ -26,21 +26,15 @@ SAMPLE = 120  # characters of an oversized id a message quotes
 
 
 def oversized(node_id: str, limit: int = MAX_ID_BYTES) -> int:
-    """The UTF-8 size of ``node_id`` when it is over ``limit`` bytes, else 0."""
     size = len(node_id.encode("utf-8"))
     return size if size > limit else 0
 
 
 def sample(value: str) -> str:
-    """The start of ``value``, for a message."""
     return value if len(value) <= SAMPLE else value[:SAMPLE] + "..."
 
 
 def bound_records(records: list) -> tuple[list, list[str]]:
-    """``records`` (``corpus.ItemRecord``) with every fragment anchor bounded, and the warnings of what changed.
-
-    A record whose anchors change gets a new hash (its own and a mark), so a memo entry made of its long anchors is not
-    read back; the corpus keeps the record as the connector sent it."""
     out, warnings = [], []
     for rec in records:
         size = oversized(rec.item_id, MAX_ITEM_ID_BYTES)

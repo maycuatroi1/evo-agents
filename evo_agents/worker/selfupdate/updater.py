@@ -79,8 +79,6 @@ def _clip(text: str | None, most: int) -> str | None:
 
 
 def _hub_read(value) -> tuple[str, datetime] | None:
-    """The commit and the time of the hub's read of nightly in a heartbeat answer, or None when it has none this
-    daemon can read."""
     if not isinstance(value, dict):
         return None
     commit, read_at = value.get("commit"), value.get("read_at")
@@ -150,7 +148,6 @@ class SelfUpdate:
 
     @classmethod
     def here(cls, home: WorkerHome, env: Mapping[str, str]) -> SelfUpdate:
-        """The install this Python runs from, as the daemon of ``home`` with the environment ``env`` sees it."""
         install = install_here()
         if install.reason is not None:
             return cls(install)
@@ -170,7 +167,6 @@ class SelfUpdate:
         )
 
     def _static_reason(self, supervision: Supervision | None, off: bool) -> str | None:
-        """Why this daemon never updates itself, whatever the hub says: a reason of its install or its machine."""
         if self.install.reason:
             return self.install.reason
         if off:
@@ -182,8 +178,6 @@ class SelfUpdate:
         if self.installer is None or self.lookup is None or self.peers is None:
             return UV_MISSING
         return None
-
-    # What the heartbeat says
 
     def report(self) -> dict:
         found = {
@@ -202,12 +196,9 @@ class SelfUpdate:
         return {"agent_commit": self.install.commit, "self_update": self.report()}
 
     def hear_lock(self, value) -> None:
-        """The lock the hub sent in a heartbeat answer's settings; None for an answer without it."""
         self.locked = value if isinstance(value, bool) else None
 
     def hear_answer(self, nightly, update_now) -> None:
-        """The hub's read of nightly and its owner's Update now, as a heartbeat answer carries them; None for an
-        answer without them (a hub before schema 0065, no read yet, no request open)."""
         self.hub_nightly = _hub_read(nightly)
         requested = update_now.get("requested_at") if isinstance(update_now, dict) else None
         requested = requested if isinstance(requested, str) and requested else None
@@ -222,12 +213,9 @@ class SelfUpdate:
             self._next_lookup = float("-inf")  # read the tag at the next turn
 
     def _active(self) -> bool:
-        """An Update now is open, and this daemon has not ended it."""
         return self.request is not None and self.request_ended is None
 
     def _holds_claims(self) -> bool:
-        """This daemon claims no new run for its owner's Update now: one is open, the daemon may carry it out, and
-        no turn since found it runs nightly's commit already."""
         return self._active() and self.static is None and not self._current_seen
 
     def _end_request(self, outcome: str) -> None:
@@ -235,11 +223,7 @@ class SelfUpdate:
             self.request_ended = outcome
             log.info("self-update: the update now cannot be carried out; claiming again", extra={"ended": outcome})
 
-    # Claims
-
     def may_claim(self) -> bool:
-        """Before each claim: False while another daemon of the install updates it, and once the install changed
-        under this daemon when it restarts on it. The caller lets go with ``idle`` once it holds no run."""
         if self.peers is None:
             return True
         if self._changed() and self._may_restart():
@@ -251,8 +235,6 @@ class SelfUpdate:
     def idle(self) -> None:
         if self.peers is not None:
             self.peers.idle()
-
-    # Turns
 
     def _why_not(self, held: int, orphans: int) -> str | None:
         self._live = {}
@@ -272,8 +254,6 @@ class SelfUpdate:
         return line_of(run_id, self.records) if self.records is not None else Line("open")
 
     def _live_reason(self) -> str | None:
-        """Why the processes of runs this daemon no longer holds keep it from updating: its exit would kill them while
-        their line may still need them."""
         now = self.wall()
         try:
             found = dict(self.live())
@@ -299,8 +279,6 @@ class SelfUpdate:
         return f"{why} (not moved out of it: {self._move_error})" if self._move_error else why
 
     def _tidy(self, idle: bool) -> None:
-        """Stop the scopes of runs whose line no longer needs them, then, when idle, move the processes of each parked
-        line out of the service into a scope of their own, so an exit no longer kills them (``detached.Scopes``)."""
         scopes, now = self.scopes, self.wall()
         if scopes is None or self.records is None:
             return
@@ -337,7 +315,6 @@ class SelfUpdate:
             )
 
     def publish(self, *, held: int, orphans: int, worker: str) -> str | None:
-        """Write this daemon's state for the others of the install; why it may not update now, or None."""
         why = self._why_not(held, orphans)
         if self.peers is not None:
             state = {"worker": worker, "commit": self.install.commit, "ready": why is None, "why": why}
@@ -350,7 +327,6 @@ class SelfUpdate:
         return why
 
     async def turn(self, *, held: int, orphans: int, worker: str) -> bool:
-        """One turn of the daemon; True when it should stop now and exit EXIT_UPDATED."""
         if self.peers is None:
             self._end_request("impossible")
             return False
@@ -389,8 +365,6 @@ class SelfUpdate:
         return await self._update(target)
 
     async def after_outdated(self, stored_lock: bool | None) -> bool:
-        """The hub answered 426 and the daemon's runs ended: update to nightly when the lock the hub sent last
-        (config.json) says unlocked; True when the install was updated."""
         await self.settle()
         if self.installed:
             return True
@@ -420,7 +394,6 @@ class SelfUpdate:
         return await self._update(target)
 
     async def settle(self) -> None:
-        """Wait for an install in flight, which a stop does not cut short."""
         if self._task is not None and not self._task.done():
             with contextlib.suppress(Exception):
                 await self._task
@@ -429,8 +402,6 @@ class SelfUpdate:
         if self.peers is not None:
             self.peers.forget()
             self.peers.close()
-
-    # The steps of a turn
 
     def _say(self, state: str, reason: str | None) -> None:
         self.state, self.reason = state, reason
@@ -465,7 +436,6 @@ class SelfUpdate:
         return True
 
     def _fresh_hub_read(self) -> tuple[str, datetime] | None:
-        """The hub's read of nightly when it is less than HUB_READ_FRESH old and later than this daemon's start."""
         if self.hub_nightly is None:
             return None
         read_at = self.hub_nightly[1]
@@ -474,7 +444,6 @@ class SelfUpdate:
         return self.hub_nightly
 
     async def _find_nightly(self) -> None:
-        """Where nightly points: the hub's read while it is fresh, else the daemon's own reads on their schedule."""
         found = self._fresh_hub_read()
         if found is None:
             if self.clock() >= self._next_lookup:

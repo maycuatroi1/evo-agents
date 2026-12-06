@@ -11,8 +11,6 @@ from datetime import datetime, tzinfo
 
 
 def instant(value: object, zone: tzinfo | None = None) -> datetime | None:
-    """The moment ISO 8601 ``value`` names, set in ``zone`` when it names no zone of its own (None: left naive); a
-    datetime as it is (``zone`` applied alike); None for anything else."""
     if isinstance(value, datetime):
         found = value
     elif isinstance(value, str):

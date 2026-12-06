@@ -34,8 +34,6 @@ PRIMARY = "precision"
 
 
 def tune_graphs(cache: Path, bench: str, count: int, seed: int) -> list[tuple[str, Path]]:
-    """``count`` built tune graphs of ``bench``, one per repo, drawn with ``seed``: (name, its project directory,
-    which keeps its rows: ``rows_file``)."""
     lay = graphs.layout(cache)
     tasks, _ = load_tasks(cache, bench)
     by_repo: dict[str, str] = {}
@@ -48,7 +46,6 @@ def tune_graphs(cache: Path, bench: str, count: int, seed: int) -> list[tuple[st
 
 
 def graph_numbers(name: str, view: SnapshotView, options: dict, say=None) -> dict:
-    """The numbers of the graph ``name`` (``links.evaluate``), as ``view`` reads its build."""
     b = view.latest_ready()
     if b is None:
         raise BenchError(f"{name} has no build")
@@ -65,7 +62,6 @@ def graph_numbers(name: str, view: SnapshotView, options: dict, say=None) -> dic
 
 
 def pooled(rows: list[dict]) -> dict:
-    """One part from the numbers of several graphs: true and proposed edges summed."""
     n = sum(r["n"] for r in rows)
     true = sum(r["true"] for r in rows)
     proposed = sum(r["proposed"] for r in rows)
@@ -84,7 +80,6 @@ def pooled(rows: list[dict]) -> dict:
 
 
 def summary(sets: dict[str, list[tuple[str, dict]]], options: dict, seed: int, graphs_per_set: int) -> dict:
-    """The summary of an evaluation (see the module)."""
     benches = {}
     for name, rows in sets.items():
         benches[name] = {

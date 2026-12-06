@@ -13,9 +13,6 @@ BACKEND_HELP = "where the graph is read: the hub; auto is the same, kept for old
 
 
 def query_tool(args) -> None:
-    """Resolve ``kg query``'s first argument: a kg_ tool, a short name of one (search, node...), or with no second
-    argument the text of kg_search, so ``kg query SnapshotCoordinator`` searches; an unknown tool before a text is
-    refused as argparse refuses an invalid choice."""
     if args.tool in QUERY_TOOLS:
         return
     if f"kg_{args.tool}" in QUERY_TOOLS:

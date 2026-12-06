@@ -47,7 +47,6 @@ def model_options(args) -> dict:
 
 
 def say(text: str) -> None:
-    """A line of progress, on stderr as it happens."""
     print(text, file=sys.stderr, flush=True)
 
 
@@ -56,8 +55,6 @@ def links_failed(text: str) -> Failed:
 
 
 def open_build(project_name: str | None):
-    """The project, the view of a build of it made in memory (``build.build_rows``) and that build's id: nothing is
-    written to a graph."""
     from evo_agents.kg.bench import rows_file
     from evo_agents.kg.bench.datasets import BenchError
     from evo_agents.kg.project import ProjectError, resolve_project
@@ -72,7 +69,6 @@ def open_build(project_name: str | None):
 
 
 def proposal_lines(proposed: list[dict], found: list, sent: list[dict], args) -> list[str]:
-    """What a person reads of the proposals, and of what was sent to the hub with ``--hub``."""
     by_why: dict[str, int] = {}
     for p in proposed:
         by_why[p["why"]] = by_why.get(p["why"], 0) + 1

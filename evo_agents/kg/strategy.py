@@ -40,7 +40,7 @@ ONTOLOGY_LISTS = ("node_kinds", "relations")
 
 
 class StrategyError(Exception):
-    """A strategy that cannot be read or applied; the message says what to fix."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -79,7 +79,6 @@ def _names(value, where: str, problems: list[str]) -> tuple[str, ...]:
 
 
 def _requires(data: dict, problems: list[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """The connectors and extras of ``requires``."""
     requires = data.get("requires") or {}
     if not isinstance(requires, dict) or set(requires) - REQUIRES:
         problems.append(f"requires holds only {', '.join(sorted(REQUIRES))}")
@@ -108,7 +107,6 @@ def _identifiers(value, problems: list[str]) -> list:
 
 
 def _knowledge(data: dict, problems: list[str]) -> tuple[list, dict]:
-    """The identifiers and the ontology of ``knowledge``."""
     knowledge = data.get("knowledge") or {}
     if not isinstance(knowledge, dict) or set(knowledge) - KNOWLEDGE:
         problems.append(f"knowledge holds only {', '.join(sorted(KNOWLEDGE))}: a strategy does not touch sources")
@@ -140,7 +138,6 @@ def _known(values: tuple[str, ...], known, where: str, what: str, problems: list
 
 
 def parse(data, origin: str = "built-in") -> Strategy:
-    """The strategy ``data`` (a loaded file) says; StrategyError naming every problem when it is not valid."""
     problems: list[str] = []
     if not isinstance(data, dict):
         raise StrategyError(f"{origin}: a strategy is a mapping")
@@ -192,7 +189,6 @@ def builtins() -> dict[str, Strategy]:
 
 
 def customs(harness_root: Path | None) -> dict[str, Strategy]:
-    """The project's own strategies, by name; StrategyError for a file that is not valid."""
     if harness_root is None:
         return {}
     found = {}
@@ -203,12 +199,10 @@ def customs(harness_root: Path | None) -> dict[str, Strategy]:
 
 
 def available(harness_root: Path | None = None) -> dict[str, Strategy]:
-    """Built-in strategies, then the project's own over them."""
     return builtins() | customs(harness_root)
 
 
 def find(name_or_file: str, harness_root: Path | None = None) -> Strategy:
-    """The strategy a name or a file says: an existing file path first, else a name of ``available``."""
     path = Path(name_or_file)
     if path.suffix in (".yaml", ".yml") or path.is_file():
         return load_file(path)
@@ -219,7 +213,6 @@ def find(name_or_file: str, harness_root: Path | None = None) -> Strategy:
 
 
 def steps_of(name: str | None, harness_root: Path | None = None) -> tuple[str, ...]:
-    """The build steps the strategy named ``name`` turns on; none for no strategy or one this machine does not know."""
     if not name:
         return ()
     try:
@@ -229,7 +222,6 @@ def steps_of(name: str | None, harness_root: Path | None = None) -> tuple[str, .
 
 
 def check_requires(strategy: Strategy, sources: list[dict]) -> list[str]:
-    """What the project lacks for ``strategy``: a source with one of its connectors, an installed extra."""
     missing = []
     if strategy.connectors and not any(s.get("connector") in strategy.connectors for s in sources):
         missing.append(f"a source read by one of the connectors {', '.join(strategy.connectors)}")
@@ -258,9 +250,6 @@ def _merged_ontology(current: dict, extra: dict) -> dict:
 
 
 def with_ontology(name: str | None, ontology: dict | None) -> dict | None:
-    """``ontology`` with the node kinds and relations of the strategy named ``name`` added, as ``apply`` adds them to a
-    project's file: what a hub build reads, where the strategy is a key of the project's settings and no file of the
-    harness changes. ``ontology`` itself for no strategy, one this machine does not know, or one that adds nothing."""
     if not name:
         return ontology
     try:
@@ -298,7 +287,6 @@ class Plan:
 
 
 def plan(strategy: Strategy, project) -> Plan:
-    """What applying ``strategy`` to ``project`` (a ``kg.project.Project``) changes; nothing is changed."""
     problems = [f"needs {m}" for m in check_requires(strategy, project.sources())]
     before = kg_settings.read(project.root)
     values = dict(strategy.settings) | {"strategy": strategy.name}
@@ -343,9 +331,6 @@ def _backup(path: Path) -> None:
 
 
 def apply(strategy: Strategy, project, *, reason: str | None = None) -> Plan:
-    """Apply ``strategy`` to ``project``: the settings (kept in its history), the identifiers and ontology entries it
-    lacks. A file it changes is copied to ``<name>.before-strategy`` first. Raises StrategyError, before anything is
-    changed, when the project lacks what the strategy requires."""
     found = plan(strategy, project)
     if found.problems:
         raise StrategyError(f"strategy {strategy.name} cannot be applied: " + "; ".join(found.problems))
@@ -374,8 +359,6 @@ def _declared(project) -> Path | None:
 
 
 def _write_knowledge(project, found: Plan) -> None:
-    """Add the identifiers, and the ``ontology`` key when the project declares none, keeping the file's comments when
-    the keys are not there yet (text appended) and writing the file again from its data when they are."""
     path = project.knowledge_path
     text = path.read_text(encoding="utf-8")
     data = yaml.safe_load(text) or {}

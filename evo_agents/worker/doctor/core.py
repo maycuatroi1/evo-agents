@@ -87,7 +87,7 @@ REFUSED_KEY = ("bad permissions", "UNPROTECTED PRIVATE KEY FILE")  # ssh-keygen 
 
 
 class Unchecked(Exception):
-    """A check could not run; ``str`` says why."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -146,11 +146,7 @@ class Report:
         }
 
 
-# The machine as the checks see it
-
-
 def system_group(key: int | str) -> Group | None:
-    """The group of gid or name ``key`` with its members: those it lists and the accounts whose primary group it is."""
     import grp
     import pwd
 
@@ -173,7 +169,6 @@ def user_name(uid: int) -> str:
 
 
 def hub_whoami(url: str, token: str) -> dict:
-    """``GET /v1/auth/whoami`` of ``url`` as ``token``; HubError when the hub refuses or does not answer."""
     from evo_agents.hub.api import paths
     from evo_agents.hub.client import Hub
 
@@ -182,7 +177,6 @@ def hub_whoami(url: str, token: str) -> dict:
 
 
 def _service_path(env: Mapping[str, str]) -> str:
-    """The PATH of the installed service, or the one ``service install`` would write now."""
     from evo_agents.worker import service
 
     try:
@@ -194,9 +188,6 @@ def _service_path(env: Mapping[str, str]) -> str:
 
 @dataclass
 class Machine:
-    """What the checks read: the user, their home, the platform, the environment the tools run with, the service's
-    PATH, and the hub and the groups as functions a test can replace."""
-
     home: Path
     user: str
     uid: int
@@ -208,8 +199,6 @@ class Machine:
 
     @classmethod
     def here(cls, path: str | None = None, env: Mapping[str, str] | None = None) -> Machine:
-        """This machine, as the user running the doctor; ``path`` replaces the service's PATH, and ``env`` (the
-        daemon's) this process's environment, its HOME the home."""
         uid = os.getuid()
         env = dict(os.environ if env is None else env)
         return cls(
@@ -222,7 +211,6 @@ class Machine:
         )
 
     def run(self, *argv: str) -> subprocess.CompletedProcess:
-        """``argv`` with the tool found on PATH of ``env``, its output captured; Unchecked when it cannot run."""
         tool = shutil.which(argv[0], path=self.env.get("PATH", ""))
         if tool is None:
             raise Unchecked(f"{argv[0]} is not on PATH")
@@ -242,7 +230,6 @@ class Machine:
             raise Unchecked(f"{argv[0]} did not run: {exc.strerror or exc}") from None
 
     def shown(self, path: Path | str) -> str:
-        """``path`` with the home written ``~``."""
         text = str(path)
         home = str(self.home)
         if text == home:
@@ -254,11 +241,7 @@ def _first_line(text: str) -> str:
     return next((line.strip() for line in (text or "").splitlines() if line.strip()), "no output")
 
 
-# other-admin
-
-
 def admins(machine: Machine) -> list[str]:
-    """The accounts of the admin group: macOS's admin as dscl reads it, Linux's sudo and wheel."""
     if machine.platform == "darwin":
         proc = machine.run("dscl", ".", "read", f"/Groups/{DARWIN_ADMIN_GROUP}", "GroupMembership")
         said = f"{proc.stdout}\n{proc.stderr}"
@@ -306,11 +289,7 @@ def check_other_admin(machine: Machine, report: Report, admin_list: list[str]) -
         )
 
 
-# home-readable
-
-
 def _reaches(group: Group | None, machine: Machine) -> bool:
-    """Whether a group's read bit lets an account other than the user and root in."""
     if group is None:
         return True
     return any(name != machine.user and name != "root" for name in group.members)
@@ -365,9 +344,6 @@ def check_home_readable(machine: Machine, report: Report, admin_list) -> None:
             "is not closed on its own.",
             fix,
         )
-
-
-# machine-token-on-worker
 
 
 def check_machine_token(machine: Machine, report: Report, admin_list) -> None:
@@ -441,11 +417,7 @@ def check_machine_token(machine: Machine, report: Report, admin_list) -> None:
     )
 
 
-# gh-token-file
-
-
 def gh_hosts(machine: Machine) -> Path:
-    """gh's hosts.yml: in GH_CONFIG_DIR, else XDG_CONFIG_HOME/gh, else ~/.config/gh."""
     configured = machine.env.get("GH_CONFIG_DIR") or ""
     if configured:
         return Path(configured).expanduser() / "hosts.yml"
@@ -455,7 +427,6 @@ def gh_hosts(machine: Machine) -> Path:
 
 
 def _gh_tokens(text: str) -> dict[str, list[str]]:
-    """Each host of hosts.yml that holds an oauth_token, with the logins it holds one for; never the token."""
     import yaml
 
     def has_token(entry) -> bool:
@@ -508,9 +479,6 @@ def check_gh_token(machine: Machine, report: Report, admin_list) -> None:
             f"onto a command line), then `gh auth logout --hostname {host or 'HOST'}`. Runs push with a GitHub App "
             "token the hub leases them.",
         )
-
-
-# ssh-private-key
 
 
 def _private_keys(root: Path) -> list[Path]:
@@ -569,9 +537,6 @@ def check_ssh_keys(machine: Machine, report: Report, admin_list) -> None:
             )
 
 
-# ssh-key-of-run
-
-
 def check_keys_of_runs(machine: Machine, report: Report, admin_list) -> None:
     from evo_agents.worker.runner import keys as run_keys
 
@@ -587,9 +552,6 @@ def check_keys_of_runs(machine: Machine, report: Report, admin_list) -> None:
             f"Read the run's log (`evo-agents hub run show {left.run_id}`) for what it made them for, then delete "
             f"them (`rm -r {shown}`), and their public keys wherever the run authorized them.",
         )
-
-
-# git-identity
 
 
 def check_git_identity(machine: Machine, report: Report, admin_list) -> None:
@@ -614,9 +576,6 @@ def check_git_identity(machine: Machine, report: Report, admin_list) -> None:
         'Set one for the worker\'s user: `git config --global user.name "<name>"` and `git config --global '
         "user.email <email>`.",
     )
-
-
-# runtime-login-stored
 
 
 def check_runtime_logins(machine: Machine, report: Report, admin_list) -> None:
@@ -660,12 +619,7 @@ def check_runtime_logins(machine: Machine, report: Report, admin_list) -> None:
         )
 
 
-# path-not-owned
-
-
 def _writers(info: os.stat_result, machine: Machine, admin_list: list[str] | None) -> list[tuple[str, bool]]:
-    """Who besides the user and root can write a file or directory of ``info``, each with whether only
-    administrators are meant."""
     known = set(admin_list or ())
     writers = []
     if info.st_uid not in (machine.uid, 0):
@@ -745,7 +699,6 @@ CHECKS = (
 
 
 def examine(machine: Machine) -> Report:
-    """Every check on ``machine``; one that cannot run is in ``skipped``."""
     report = Report(user=machine.user, home=str(machine.home), platform=machine.platform, path=machine.path)
     try:
         report.admins = admins(machine)
@@ -762,7 +715,6 @@ def examine(machine: Machine) -> Report:
 
 
 def warnings(report: Report) -> list[str]:
-    """The lines ``service install`` prints of ``report``: its high and medium findings."""
     shown = [f for f in report.ordered() if f.severity != LOW]
     if not shown:
         return []
@@ -776,7 +728,6 @@ def warnings(report: Report) -> list[str]:
 
 
 def report_lines(report: Report) -> list[str]:
-    """What ``evo-agents worker doctor`` prints of ``report`` without ``--json``."""
     lines = [f"This machine as a worker, for {report.user} ({report.home}):"]
     for finding in report.ordered():
         lines.append(f"  {finding.severity} {finding.code}: {finding.detail}")

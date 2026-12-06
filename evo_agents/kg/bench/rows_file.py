@@ -33,7 +33,6 @@ _held: dict[str, tuple[tuple[int, int], Snapshot]] = {}  # the last snapshot rea
 
 
 def _write(path: Path, value) -> None:
-    """Pickle and compress ``value`` into ``path`` at once: a reader finds the file whole or not at all."""
     _replace(path, zlib.compress(pickle.dumps(value, pickle.HIGHEST_PROTOCOL), LEVEL))
 
 
@@ -49,13 +48,11 @@ def _read(path: Path):
 
 
 def write_rows(project_dir: Path, rows: StoreRows) -> None:
-    """Keep ``rows`` as the graph of the project in ``project_dir``, its summary beside them."""
     _replace(project_dir / SUMMARY, json.dumps(rows.summary).encode())
     _write(project_dir / ROWS, rows)
 
 
 def summary_of(project_dir: Path) -> dict | None:
-    """The summary of the graph the project in ``project_dir`` keeps; None without one."""
     if not (project_dir / ROWS).is_file():
         return None
     try:
@@ -66,7 +63,6 @@ def summary_of(project_dir: Path) -> dict | None:
 
 
 def read_rows(project_dir: Path) -> StoreRows:
-    """The rows the graph of the project in ``project_dir`` keeps; BenchError when it keeps none."""
     try:
         return _read(project_dir / ROWS)
     except UNREADABLE as exc:
@@ -74,8 +70,6 @@ def read_rows(project_dir: Path) -> StoreRows:
 
 
 def build(project: Project, project_dir: Path | None = None, memo=None):
-    """Build ``project`` in memory with ``memo`` (the project's own when None): the report and the rows, numbered
-    BUILD, kept in ``project_dir`` when given and the build succeeded."""
     from evo_agents.kg.build import build_rows
 
     report, rows = build_rows(project, memo=memo)
@@ -88,7 +82,6 @@ def build(project: Project, project_dir: Path | None = None, memo=None):
 
 
 def snapshot_of(project_dir: Path) -> Snapshot:
-    """The snapshot of the graph the project in ``project_dir`` keeps, read again only when its file changed."""
     path = project_dir / ROWS
     try:
         st = path.stat()
@@ -105,12 +98,10 @@ def snapshot_of(project_dir: Path) -> Snapshot:
 
 
 def forget() -> None:
-    """Let go of the snapshot kept, as before its graph is deleted."""
     _held.clear()
 
 
 def local_snapshot(project: Project) -> Snapshot:
-    """The snapshot of a build in memory of ``project``'s corpus on this machine, for a local question set."""
     report, rows = build(project)
     if rows is None:
         raise BenchError(f"project {project.name} does not build: {'; '.join(report.errors[:2]) or 'no graph'}")
@@ -118,8 +109,6 @@ def local_snapshot(project: Project) -> Snapshot:
 
 
 def tuning_of(project: Project) -> kg_settings.Tuning:
-    """What search is tuned by: the override asked (``kg bench --settings``), else the project's settings.json, else
-    the defaults."""
     asked = kg_settings.override_of()
     if asked is not None:
         return asked
@@ -130,8 +119,6 @@ def tuning_of(project: Project) -> kg_settings.Tuning:
 
 
 class RowsSession(Session):
-    """A session of ``kg serve`` over ``snap``, a graph the bench holds in memory, tuned as ``tuning_of`` says."""
-
     def __init__(self, project: Project, sink: str, snap: Snapshot):
         super().__init__(project, sink)
         self.snap = snap
@@ -148,9 +135,6 @@ class RowsSession(Session):
 
 
 class VectorFile(semantic.MemoryCache):
-    """A ``semantic.Cache`` kept in a file: read when made, written back by ``close`` when it changed. One process
-    writes a repo's file at a time (a bench run asks a repo's tasks in one process)."""
-
     def __init__(self, path: Path):
         super().__init__()
         self.path = path

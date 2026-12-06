@@ -22,7 +22,6 @@ from evo_agents.worker.home import WorkerStateError
 
 
 def made_at(raw: str | None) -> datetime:
-    """``--made-at`` as a time with its zone; now when absent; WorkerStateError for one that does not read."""
     if raw is None:
         return datetime.now(UTC)
     found = instant(raw.strip())

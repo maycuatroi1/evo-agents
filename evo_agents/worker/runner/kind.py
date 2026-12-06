@@ -18,8 +18,6 @@ if TYPE_CHECKING:
 
 
 class RunKind:
-    """A kind of run (see the module)."""
-
     traits: ClassVar[Kind]
     parks: ClassVar[bool] = False  # it waits for its owner between turns, and the hub may park it: its traits say
     chat: ClassVar[bool] = False  # its owner ends its chat
@@ -39,22 +37,18 @@ class RunKind:
         self.run = run
 
     async def steps(self) -> None:
-        """From the claim to the report that ends the run; RunFailed or Stopped ends it otherwise."""
         raise NotImplementedError
 
     def watched(self) -> list[tuple[str, Path, str]]:
-        """(repo, worktree, the commit it started at) of each worktree of the run, for the watchdog."""
         if self.directory is None or not self.watches:
             return []
         return self.directory.watched()
 
     async def diff(self) -> bytes:
-        """The diff of the run's commits, uploaded once it ended; empty for none."""
         if self.directory is None or not self.uploads_diff:
             return b""
         return await self.directory.diff()
 
     async def release_branch(self) -> None:
-        """Leave the plan's branches once the run is over, so they can be checked out elsewhere."""
         if self.directory is not None and self.leaves_branch:
             await self.directory.release()

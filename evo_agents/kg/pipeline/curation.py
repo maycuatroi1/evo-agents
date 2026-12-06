@@ -38,15 +38,12 @@ def is_curation(record: dict) -> bool:
 
 
 def bind(record: dict, text: str | None, index: dict) -> list[dict]:
-    """The binding stage of one binding item: a curation item's decisions, or a binding file's bindings."""
     if is_curation(record):
         return curation_item(record, text, index)
     return binding_item(record, text, index)
 
 
 def _existing(value, index: dict) -> str | None:
-    """The id ``value`` names, or None. An identifier's id (``requirement:KB-01``) stands as it is, but a decision never
-    creates its node: the edges of a link need both their nodes, and a merge only joins nodes the graph holds."""
     if not isinstance(value, str) or not value.strip():
         return None
     code_kinds = {i["kind"].lower(): i["kind"] for i in index.get("identifiers", [])}
@@ -76,8 +73,6 @@ def _decision_facts(entry: dict, unit: str, index: dict) -> list[dict]:
 
 
 def curation_item(record: dict, text: str | None, index: dict) -> list[dict]:
-    """The facts of a curation item's decisions; an entry that is not a decision, or names what the graph does not
-    hold, gives none."""
     unit = item_unit(record["id"])
     try:
         data = yaml.safe_load(text or "") or {}
@@ -92,7 +87,6 @@ def curation_item(record: dict, text: str | None, index: dict) -> list[dict]:
 
 
 def split(facts: list[dict], deprecations: list[dict]) -> list[tuple[str, str]]:
-    """The identities among ``facts`` (``same``), as pairs; their deprecations go to ``deprecations``."""
     pairs = []
     for f in facts:
         if f["t"] == "same":
@@ -103,8 +97,6 @@ def split(facts: list[dict], deprecations: list[dict]) -> list[tuple[str, str]]:
 
 
 def apply(graph: Graph) -> dict:
-    """Mark each node and edge a deprecation of ``graph`` names, through the aliases of merged nodes; how many were
-    marked and how many named nothing the graph holds (orphans)."""
     alias = {a: nid for nid, n in graph.nodes.items() for a in n.get("aliases") or []}
 
     def canon(x: str) -> str:

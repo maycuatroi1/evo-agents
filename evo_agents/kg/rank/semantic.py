@@ -60,10 +60,7 @@ KNOWN_MODELS = {
 
 
 class SemanticUnavailable(RuntimeError):
-    """The model cannot be loaded here: fastembed or numpy is missing, or the model is not downloaded."""
-
-
-# -- what a project chose -----------------------------------------------------------------------------------------
+    pass
 
 
 @dataclass(frozen=True)
@@ -92,7 +89,6 @@ class Settings:
 
 
 def read_settings(root: Path) -> Settings:
-    """The choice of the project whose kg home is ``root``; off when it made none."""
     path = Path(root) / SETTINGS_FILE
     try:
         return Settings.of(json.loads(path.read_text(encoding="utf-8")))
@@ -109,12 +105,7 @@ def write_settings(root: Path, settings: Settings) -> Path:
     return path
 
 
-# -- the model ----------------------------------------------------------------------------------------------------
-
-
 class Embedder:
-    """Vectors of texts, unit length. ``embed`` takes the texts of rows, ``query`` one query."""
-
     name: str
     dim: int
     chunk = BATCH * 8  # texts ``index`` hands one ``embed`` call, kept to the cache after each
@@ -169,7 +160,6 @@ BACKEND_ENV = "EVO_KG_EMBEDDINGS"  # "openrouter" turns the API backend on; unse
 
 
 def spend_ledger() -> Path:
-    """Where the API backend adds up what it spent: EVO_KG_EMBED_LEDGER, else next to the models (JSON lines)."""
     return Path(os.environ.get("EVO_KG_EMBED_LEDGER") or model_dir() / "openrouter-spend.jsonl").expanduser()
 
 
@@ -183,11 +173,6 @@ def spent_usd(ledger: Path | None = None) -> float:
 
 
 class OpenRouterEmbedder(Embedder):
-    """The same BGE-M3 vectors through OpenRouter's embeddings API (key in OPENROUTER_API_KEY, never written down):
-    opt-in with EVO_KG_EMBEDDINGS=openrouter, for a host with no CPU time or GPU for the local model. Texts leave the
-    machine, so it is not the default. Every call adds its tokens and cost to ``spend_ledger`` and stops at
-    OPENROUTER_MAX_USD."""
-
     chunk = OPENROUTER_BATCH * OPENROUTER_THREADS  # one call fills every request in flight
 
     def __init__(self, name: str):
@@ -262,7 +247,6 @@ class OpenRouterEmbedder(Embedder):
 
 
 def model_dir() -> Path:
-    """Where models are downloaded and read: EVO_KG_MODEL_DIR, else ``~/.cache/evo-agents/models``."""
     return Path(os.environ.get("EVO_KG_MODEL_DIR") or "~/.cache/evo-agents/models").expanduser()
 
 
@@ -274,8 +258,6 @@ _LOCK = threading.Lock()
 
 
 def embedder(name: str, *, download: bool = False) -> Embedder:
-    """The model ``name``, loaded once a process. ``download`` fetches it when it is not in ``model_dir`` (a build
-    may; a search never waits on a download). Raises SemanticUnavailable."""
     with _LOCK:
         if name in _LOADED:
             return _LOADED[name]
@@ -297,7 +279,6 @@ def embedder(name: str, *, download: bool = False) -> Embedder:
 
 
 def forget_models() -> None:
-    """Drop the loaded models and the failures remembered (tests)."""
     with _LOCK:
         _LOADED.clear()
         _FAILED.clear()
@@ -305,13 +286,11 @@ def forget_models() -> None:
 
 
 def is_loaded(name: str) -> bool:
-    """Whether this process holds the model ``name`` loaded."""
     with _LOCK:
         return name in _LOADED
 
 
 def forget_model(name: str) -> None:
-    """Drop the model ``name``, so the memory it holds can go: what a build that loaded it only for itself does."""
     with _LOCK:
         _LOADED.pop(name, None)
 
@@ -324,11 +303,7 @@ def _numpy():
     return numpy
 
 
-# -- the text of a row --------------------------------------------------------------------------------------------
-
-
 def embed_text(name: str, path: str, body: str, chars: int = EMBED_CHARS) -> str:
-    """What is embedded of a full-text row: the first line of its name, its path, its body, cut at EMBED_CHARS."""
     first = str(name or "").split("\n", 1)[0]
     head = "\n".join(p for p in (first, path or "") if p)
     return f"{head}\n{body}"[:chars]
@@ -342,28 +317,17 @@ def text_digest(model: str, text: str) -> str:
     return sha256(canonical_json([model, text]))
 
 
-# -- where the vectors and the texts are --------------------------------------------------------------------------
-
-
 class Cache(Protocol):
-    """Vectors by (model, digest of the text), kept across builds so only the rows whose text changed are embedded
-    again: on the hub a table of its database (``evo_agents.hub.kg.store.semantic.HubCache``), or ``MemoryCache`` for one
-    process."""
-
     def get(self, model: str, digests: list[str]) -> dict[str, bytes]: ...
 
     def put(self, model: str, rows: Iterable[tuple[str, bytes]]) -> None: ...
 
-    def keep(self, model: str, digests: set[str]) -> None:
-        """Forget the vectors of ``model`` no row has now."""
-        ...
+    def keep(self, model: str, digests: set[str]) -> None: ...
 
     def close(self) -> None: ...
 
 
 class MemoryCache:
-    """A ``Cache`` held in memory, which a build without one starts empty."""
-
     def __init__(self):
         self.held: dict[tuple[str, str], bytes] = {}
 
@@ -381,31 +345,19 @@ class MemoryCache:
 
 
 class Graph(Protocol):
-    """The graph ``index`` writes the vectors into (``evo_agents.kg.graph.rows.RowsVectors``)."""
-
-    def rows(self, chars: int) -> list[tuple[str, str, str, str | None, str]]:
-        """(key, node id, kind, audience, text) of every full-text row with a body, by key (``embed_text``)."""
-        ...
+    def rows(self, chars: int) -> list[tuple[str, str, str, str | None, str]]: ...
 
     def info(self) -> Info | None: ...
 
     def set_mode(self, mode: str) -> None: ...
 
-    def write(self, rows: list[tuple], meta: dict[str, str]) -> None:
-        """Replace the vectors with ``rows``, (key, node id, kind, audience, digest, vector), and their ``meta``."""
-        ...
+    def write(self, rows: list[tuple], meta: dict[str, str]) -> None: ...
 
     def drop(self) -> None: ...
 
 
-# -- writing the vectors into a graph -----------------------------------------------------------------------------
-
-
 @dataclass
 class Indexed:
-    """What ``index`` did: the mode written, the rows with a vector, how many were embedded now, and the digest
-    (None when the graph holds no vector); ``error`` when the model could not be loaded."""
-
     mode: str
     rows: int = 0
     embedded: int = 0
@@ -418,8 +370,6 @@ class Indexed:
         return self.total > self.rows
 
     def coverage(self, model: str) -> dict:
-        """What a build's coverage keeps of the vectors: the model, the mode, the rows with a body, the rows that hold a
-        vector (the rest wait for the next build, which finds the embedded ones in the cache)."""
         found = {"model": model, "mode": self.mode, "rows": self.total, "vectors": self.rows, "partial": self.partial}
         return {**found, "error": self.error[:200]} if self.error else found
 
@@ -439,7 +389,6 @@ def _rows_digest(model: str, rows: list, digests: list[str]) -> str:
 def _write_vectors(
     graph: Graph, settings: Settings, rows: list, digests: list[str], held: dict, dim: int | None
 ) -> tuple[int, str]:
-    """Write the vectors ``held`` has of ``rows`` into the graph: how many rows have one, and their digest."""
     if dim is None:  # every vector came from the cache
         dim = KNOWN_MODELS.get(settings.model, {}).get("dim") or (len(next(iter(held.values()))) // 2 if held else 0)
     if len(held) < len(set(digests)):  # the budget ran out: the rows without a vector wait
@@ -463,11 +412,6 @@ def index(
     forget: bool = True,
     budget: float | None = None,
 ) -> Indexed:
-    """Make ``graph`` hold the vectors ``settings`` asks for: none when off (the tables go), else one per full-text row
-    with a body, embedded only when ``cache`` lacks it. A model that cannot be loaded leaves the graph without vectors,
-    as off, and says why. ``budget`` is the seconds the embedding may take: past it the rows left stay without a
-    vector, the graph holds the rest, and the next build goes on from the cache. ``forget`` False keeps the vectors of
-    the cache that no row of this graph has, for a cache shared by the snapshots of one repo. The cache stays open."""
     if not settings.indexes:
         graph.drop()
         return Indexed("off")
@@ -509,9 +453,6 @@ def index(
     return Indexed(settings.mode, written, done, digest, total=len(rows))
 
 
-# -- reading them -------------------------------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Info:
     model: str
@@ -521,7 +462,6 @@ class Info:
 
 
 def info_of(meta: dict[str, str]) -> Info | None:
-    """What the vectors whose meta rows are ``meta`` are, None when they say too little."""
     try:
         return Info(meta["model"], int(meta["dim"]), meta["mode"], meta["digest"])
     except (KeyError, ValueError):
@@ -541,8 +481,6 @@ MAX_MATRICES = 4
 
 
 def matrix(load: Callable[[], list[tuple]], found: Info, key: tuple | None = None) -> Matrix:
-    """The graph's vectors, the rows (node id, kind, audience, vector) ``load`` reads by key, as one matrix, kept for
-    the process under ``key`` (the file and its digest) when given: a hub call opens the graph again each time."""
     np = _numpy()
     if key is not None and key in _MATRICES:
         return _MATRICES[key]
@@ -560,8 +498,6 @@ def matrix(load: Callable[[], list[tuple]], found: Info, key: tuple | None = Non
 def nearest(
     m: Matrix, vector, limit: int, kinds: Sequence[str], seen: Callable[[str], bool]
 ) -> list[tuple[str, float]]:
-    """(node id, cosine) of the ``limit`` nodes nearest ``vector``, a node at its best row, of ``kinds`` when given,
-    rows with an audience only when ``seen`` says the reader may read it."""
     np = _numpy()
     if not m.node_ids:
         return []
@@ -588,8 +524,6 @@ def nearest(
 
 
 def fuse(lists: Sequence[tuple[float, list[str]]], k: float = RRF_K) -> list[str]:
-    """Reciprocal rank fusion of ranked lists of ids, each with its weight: by the sum of weight / (k + rank), rank
-    from 1; ties by the first list's order, then by id."""
     scores: dict[str, float] = {}
     first: dict[str, int] = {}
     for n, (weight, ids) in enumerate(lists):
@@ -601,8 +535,6 @@ def fuse(lists: Sequence[tuple[float, list[str]]], k: float = RRF_K) -> list[str
 
 
 def query_vector(store, query: str, want: bool | None):
-    """The vector of ``query`` for ``store``'s graph, or None to search by words: when the graph has no vectors,
-    ``want`` is False, or None and the graph's mode is not on, or the model is not here."""
     found = store.vector_info()
     if found is None or want is False or (want is None and found.mode != "on") or not query.strip():
         return None

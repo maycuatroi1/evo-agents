@@ -27,8 +27,6 @@ REGISTRIES = ("~/.evo/harness/registry.json", "~/.claude/harness/registry.json")
 
 @dataclass
 class Scope:
-    """The project's name and (repo name, real directory) of the harness and each repo, longest first."""
-
     project: str
     roots: list[tuple[str, str]]
 
@@ -46,7 +44,6 @@ def stamp(path) -> list[int] | None:
 
 
 def manifest_above(start: Path) -> str | None:
-    """The first harness.yaml in ``start`` or above it, as ``evo_agents.harness.find_manifest`` walks."""
     for candidate in (start, *start.parents):
         if (candidate / MANIFEST).is_file():
             return str(candidate / MANIFEST)
@@ -60,8 +57,6 @@ def watched(home: Path, start: Path, files=()) -> dict[str, list[int] | None]:
 
 
 def repo_roots(project) -> list[tuple[str, str]]:
-    """(repo name, real directory) of the harness and each repo with a checkout, longest directory first: the
-    name a file node's ``props.repo`` carries."""
     harness = project.harness
     roots = [(harness.root.name, os.path.realpath(harness.root))]
     for repo in harness.repos():
@@ -72,7 +67,6 @@ def repo_roots(project) -> list[tuple[str, str]]:
 
 
 def resolve(start: Path, home: Path) -> tuple[Scope | None, list[Path]]:
-    """The scope of the project ``start`` resolves to, and the project files it read; (None, []) for none."""
     from evo_agents.kg.project import ProjectError, resolve_project
 
     try:
@@ -97,8 +91,6 @@ def _write(path: Path, data: dict) -> None:
 
 
 def scope_for(env=None) -> Scope | None:
-    """The scope of the project the hook's directory (CLAUDE_PROJECT_DIR, else the cwd) resolves to, from CACHE while
-    nothing it was resolved from has changed; None when the directory belongs to no project."""
     env = os.environ if env is None else env
     home = kg_home(env)
     start = Path(env.get("CLAUDE_PROJECT_DIR") or os.getcwd()).expanduser().resolve()

@@ -125,12 +125,10 @@ Visible = Callable[[tuple], bool]
 
 
 def fingerprint(rule: str, key: str) -> str:
-    """The id of an item across builds: its rule and what it is about."""
     return "r:" + sha256(f"{rule}\x1f{key}")[7:23]
 
 
 def normal(name: str | None) -> str:
-    """A name as duplicates compare it: accents dropped, case folded, letters and digits only."""
     folded = unicodedata.normalize("NFKD", name or "").casefold()
     return "".join(ch for ch in folded if ch.isalnum())
 
@@ -144,8 +142,6 @@ def _deprecated(x: dict) -> bool:
 
 
 def _dated(node: dict) -> bool:
-    """Whether an item wrote of the tree as it was then: a commit, a pull request, a chat message, a plan or document
-    under ``completed/`` or an archive directory (``evo_agents.kg.pipeline.link.DATED_DIR``)."""
     return node["kind"] in DATED_KINDS or bool(DATED_DIR.search(_path(node)))
 
 
@@ -158,17 +154,14 @@ SYMBOLISH = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 
 def decision(kind: str, src: str, rel: str | None, dst: str | None, reason: str) -> dict:
-    """One decision of a fix, as the hub takes one (``evo_agents.hub.kg.sources.decisions``)."""
     return {"kind": kind, "src": src, "rel": rel, "dst": dst, "reason": reason}
 
 
 def fix_nodes(fix: list[dict]) -> set[str]:
-    """The node ids the decisions of a fix name."""
     return {x for d in fix for x in (d["src"], d["dst"]) if x}
 
 
 def fix_edges(fix: list[dict]) -> list[tuple[str, str, str]]:
-    """The (src, rel, dst) edges the decisions of a fix deprecate."""
     return [(d["src"], d["rel"], d["dst"]) for d in fix if d["kind"] == "deprecate" and d["rel"] and d["dst"]]
 
 
@@ -178,8 +171,6 @@ def _clean(text: str) -> str:
 
 
 class _Fixer:
-    """The one plausible target of what an item names, among the nodes no decision deprecated."""
-
     def __init__(self, graph: Graph, deprecated: set[str]):
         self.nodes = graph.nodes
         self.by_base: dict[str, list[str]] = defaultdict(list)  # a file's base name -> files and documents
@@ -210,8 +201,6 @@ class _Fixer:
         return self.repo(up) if up and up != nid else None
 
     def target(self, text: str, repo: str | None) -> str | None:
-        """The one file a path names (its base name and the name of its directory), the one symbol of ``repo``
-        with a name, or the one symbol with that name of the one file of ``path::name``."""
         text = _clean(text)
         if not text or " " in text:
             return None
@@ -241,7 +230,6 @@ class _Fixer:
         return self.by_name.get(name, []) if len(name) >= 3 and SYMBOLISH.fullmatch(name) else []
 
     def mentions(self, item_id: str, samples: list[str], what: str) -> tuple[list[dict], bool]:
-        """The links that fix the samples of an item's mentions, and whether each sample has one."""
         repo, out, every = self.repo(item_id), [], bool(samples)
         for text in dict.fromkeys(samples):
             target = self.target(text, repo)
@@ -252,7 +240,6 @@ class _Fixer:
         return out, every
 
     def edge(self, e: dict, files: list[str]) -> list[dict]:
-        """Declare a path edge to the one of ``files`` in its source's repo; deprecate the one chosen if another."""
         repo = self.repo(e["src"])
         near = [f for f in files if repo and self.repo(f) == repo]
         if len(near) != 1:
@@ -263,8 +250,6 @@ class _Fixer:
         return out
 
     def document(self, nid: str) -> list[dict]:
-        """Deprecate an archived document; else link to it the nearest directory document (README, index ...) above it,
-        in its repo; none when one level holds several."""
         path = _path(self.nodes[nid])
         if ARCHIVE.search(path):
             return [decision("deprecate", nid, None, None, "a document under an archive directory")]
@@ -290,7 +275,6 @@ class _Fixer:
         return []
 
     def merge(self, ids: list[str]) -> list[dict]:
-        """Merge the duplicates of one label, unless two are files at different paths."""
         groups: dict[str, list[str]] = defaultdict(list)
         for nid in ids:
             groups[repr(self.nodes[nid]["label"])].append(nid)
@@ -304,9 +288,6 @@ class _Fixer:
 
 
 def compute(graph: Graph) -> list[dict]:
-    """The review items of ``graph`` (with clusters) left open by its decisions, by fingerprint, each with its fix when
-    it has one; ``graph.mentions`` holds, per item id, its dangling and ambiguous mentions with samples. Empty when
-    the graph has no clusters."""
     found = graph.clusters
     if found is None or not found.clusters:
         return []
@@ -322,9 +303,6 @@ def compute(graph: Graph) -> list[dict]:
 
 
 class _Review:
-    """The items of one graph, rule by rule, with what the rules share: the deprecated nodes, the degree of each node,
-    the documents something mentions and the edges decisions linked."""
-
     def __init__(self, graph: Graph, found: Clusters):
         self.graph, self.found, self.nodes = graph, found, graph.nodes
         self.deprecated = {nid for nid, n in self.nodes.items() if _deprecated(n)}
@@ -344,7 +322,6 @@ class _Review:
         self.items: dict[str, dict] = {}
 
     def _mentions_document(self, e: dict) -> bool:
-        """Whether an edge goes to a document from something other than one of its own sections."""
         dst = self.nodes.get(e["dst"])
         if dst is None or dst["kind"] != "Document":
             return False
@@ -399,7 +376,6 @@ class _Review:
         }
 
     def mentions(self) -> None:
-        """1 and 5: the mentions of each item that matched nothing, or several nodes."""
         for item_id, m in sorted(self.graph.mentions.items()):
             if item_id not in self.nodes or item_id in self.deprecated:
                 continue
@@ -419,7 +395,6 @@ class _Review:
                 self.add(rule, item_id, [item_id], {"mentions": count, "samples": every[:SAMPLES]}, fix=fix)
 
     def path_edges(self) -> None:
-        """5: path edges resolved to one of several files with that path."""
         by_path: dict[str, list[str]] = defaultdict(list)
         for nid, n in self.nodes.items():
             if n["kind"] == "File" and _path(n) and nid not in self.deprecated:
@@ -446,7 +421,6 @@ class _Review:
             )
 
     def unmentioned_documents(self) -> None:
-        """2: documents no other node mentions."""
         for nid, n in sorted(self.nodes.items()):
             if n["kind"] != "Document" or nid in self.mentioned:
                 continue
@@ -454,7 +428,6 @@ class _Review:
                 self.add("unmentioned_document", nid, [nid], {"path": _path(n) or None}, fix=self.fixer.document(nid))
 
     def clusters_without_knowledge(self) -> None:
-        """3: clusters with code and no knowledge."""
         kinds_of: dict[str, set[str]] = defaultdict(set)
         code_of: dict[str, list[str]] = defaultdict(list)
         for nid, (top, _sub) in self.found.members.items():
@@ -471,7 +444,6 @@ class _Review:
             self.add("cluster_without_knowledge", cid, self.ranked(code_of[cid]), detail, required=0)
 
     def duplicates(self) -> None:
-        """4: nodes of one kind with the same normalised name."""
         named: dict[tuple[str, str], list[str]] = defaultdict(list)
         for nid, n in self.nodes.items():
             key = normal(n["name"])
@@ -494,7 +466,6 @@ class _Review:
                 )
 
     def bulk_noise(self) -> None:
-        """6: bulk noise, per directory or per repeated step name."""
         noise: dict[tuple[str, str], list[str]] = defaultdict(list)
         step_plans: dict[str, set[str]] = defaultdict(set)
         for e in self.graph.edges.values():
@@ -526,7 +497,6 @@ class _Review:
         self.add("bulk_noise", key, order, detail, required=0, fix=fix)
 
     def conflicting_claims(self) -> None:
-        """7: two documents that state different objects of one subject and relation."""
         graph = self.graph
         for (src, rel), objects in sorted(_claims(graph, self.deprecated).items()):
             for a, b, docs in _pairs(objects):
@@ -542,7 +512,6 @@ class _Review:
 
 
 def _sources(graph: Graph, eid: str, e: dict) -> set[str]:
-    """The items (documents) that stated edge ``eid``: those of its derivations' units, else its ``props.item``."""
     found = {
         graph.units[u]["item_id"]
         for d in graph.derivations.get(eid) or []
@@ -554,8 +523,6 @@ def _sources(graph: Graph, eid: str, e: dict) -> set[str]:
 
 
 def _claims(graph: Graph, deprecated: set[str]) -> dict[tuple[str, str], dict[str, tuple[str, set[str]]]]:
-    """(subject, relation) -> object -> (edge id, the documents that stated it), for the extracted edges that state a
-    claim with conf CLAIM_CONF or more, between nodes and by documents no decision deprecated."""
     out: dict[tuple[str, str], dict[str, tuple[str, set[str]]]] = defaultdict(dict)
     for eid, e in graph.edges.items():
         if e["status"] != CLAIM_STATUS or e["rel"] in CLAIM_SKIP or e["rel"] in STRUCTURAL or _deprecated(e):
@@ -576,8 +543,6 @@ def _claims(graph: Graph, deprecated: set[str]) -> dict[tuple[str, str], dict[st
 
 
 def _pairs(objects: dict[str, tuple[str, set[str]]]) -> list[tuple[str, str, tuple[str, str]]]:
-    """The pairs of objects (by id order) two different documents stated, with one document of each, at most
-    CLAIM_PAIRS: the pairs of the objects most documents stated first."""
     order = sorted(objects, key=lambda o: (-len(objects[o][1]), o))
     out = []
     for i, x in enumerate(order):
@@ -592,7 +557,6 @@ def _pairs(objects: dict[str, tuple[str, set[str]]]) -> list[tuple[str, str, tup
 
 
 def _two_sources(a: set[str], b: set[str]) -> tuple[str, str] | None:
-    """One document of each side, two different ones, the first by order; None when both sides are one document."""
     for x in sorted(a):
         rest = sorted(b - {x})
         if rest:
@@ -601,23 +565,17 @@ def _two_sources(a: set[str], b: set[str]) -> tuple[str, str] | None:
 
 
 def _claim(graph: Graph, eid: str, src: str, rel: str, dst: str, doc: str) -> dict:
-    """One edge of a conflicting claim, with the words the model quoted when they are of ``doc``."""
     props = graph.edges[eid].get("props") or {}
     quote = props.get("evidence") if props.get("item") == doc and isinstance(props.get("evidence"), str) else None
     return {"edge": eid, "src": src, "rel": rel, "dst": dst, "item": doc, **({"evidence": quote} if quote else {})}
 
 
 def counts(items: list[dict]) -> dict[str, int]:
-    """How many items each rule has, every rule named."""
     found = Counter(item["rule"] for item in items)
     return {rule: found.get(rule, 0) for rule in RULES}
 
 
 def visible_item(item: dict, labels: dict[str, tuple], visible: Visible) -> dict | None:
-    """``item`` as a reader sees it, ``labels`` holding the label of each of its nodes the reader's audience holds:
-    None when a required node is not visible or fewer than ``least`` are; else with its evidence cut to the visible
-    nodes, its cluster that of the first of them in one and, when some were cut, its count to theirs. Its fix is
-    left out when a node it names is not visible, or when it was cut (a fix is over every node of the item)."""
     detail = item["detail"]
     required, least = detail.get("required", 1), detail.get("least", 1)
     seen = [nid for nid in item["evidence"] if nid in labels and visible(labels[nid])]

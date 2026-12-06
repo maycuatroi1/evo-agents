@@ -38,12 +38,10 @@ GATHER_SECONDS = 10.0  # runs that end within this of the first make one report
 
 
 def examine_here(env: Mapping[str, str]) -> doctor.Report:
-    """The doctor's report of this machine, as the daemon's environment ``env`` sees it."""
     return doctor.examine(doctor.Machine.here(env=env))
 
 
 def payload(report: doctor.Report, secrets: tuple[str | None, ...] = ()) -> dict:
-    """What the hub gets of ``report``: code, severity and redacted detail of each finding, in the doctor's order."""
     return {
         "findings": [
             {"code": f.code, "severity": f.severity, "detail": redact(f.detail, secrets)} for f in report.ordered()
@@ -54,7 +52,6 @@ def payload(report: doctor.Report, secrets: tuple[str | None, ...] = ()) -> dict
 async def send_once(
     hub: WorkerHub, examine: Callable[[], doctor.Report], secrets: tuple[str | None, ...] = ()
 ) -> dict | None:
-    """Examine the machine and send the report; the hub's answer, or None when it could not be sent."""
     try:
         report = await asyncio.to_thread(examine)
     except Exception:  # a bug of a check must not end the daemon's loop
@@ -76,8 +73,6 @@ async def send_once(
 
 
 def ssh_keys_here(env: Mapping[str, str]) -> frozenset[tuple[str, int]]:
-    """The private keys of ``~/.ssh`` as the daemon's environment ``env`` sees it, each path with its inode: what
-    ``report_loop`` watches between two reports, as a run of any worker of the user may add or move one."""
     root = run_keys.ssh_dir(env)
     found = set()
     for path in doctor._private_keys(root) if root.is_dir() else ():
@@ -98,10 +93,6 @@ async def report_loop(
     look_every: float = LOOK_EVERY_SECONDS,
     gather: float = GATHER_SECONDS,
 ) -> None:
-    """Send a report now, then every ``every`` seconds, until ``stopping`` is set; and sooner, when ``due`` is set
-    (a run ended, or the hub asked in a heartbeat answer), the times it is set within ``gather`` seconds of the first
-    making one report, or when what ``watch`` returns (``ssh_keys_here``, read in a thread every ``look_every``
-    seconds) is no longer what it returned at the last report."""
     loop = asyncio.get_running_loop()
     while not stopping.is_set():
         if due is not None:

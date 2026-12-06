@@ -25,8 +25,6 @@ WORKER_ON_WINDOWS = (
 
 
 def _verify_issues(plan: dict) -> list:
-    """A warning for each step not done whose verify cannot be one shell command line, as the hub refuses a new one
-    (``evo_agents.hub.plans.core.unrunnable_verify``); a warning, since a plan the hub holds keeps an older one."""
     from evo_agents.hub.plans.core import VERIFY_RULE, unrunnable_verify
     from evo_agents.schema import Issue
 
@@ -37,8 +35,6 @@ def _verify_issues(plan: dict) -> list:
 
 
 class HarnessCommand(Command[Context]):
-    """A command of ``evo-agents harness``, on the harness around the current directory or the paths it is given."""
-
     def context(self, args: argparse.Namespace) -> Context:
         return Context(args)
 
@@ -52,7 +48,6 @@ class HarnessCommand(Command[Context]):
 
 
 def report_lines(report, verbose: bool) -> list[str]:
-    """What the terminal prints of the validation of one file."""
     from evo_agents.schema import errors
 
     errs = errors(report.issues)
@@ -119,7 +114,6 @@ class Init(HarnessCommand):
 
 
 def _node_help(root: argparse.ArgumentParser) -> dict[tuple[str, ...], str]:
-    """The help line of every command word, which argparse keeps in the pseudo-action of the parent's subparsers."""
     found: dict[tuple[str, ...], str] = {}
 
     def walk(node: argparse.ArgumentParser, path: tuple[str, ...]) -> None:
@@ -135,7 +129,6 @@ def _node_help(root: argparse.ArgumentParser) -> dict[tuple[str, ...], str]:
 
 
 def _command_entry(path: tuple[str, ...], parser: argparse.ArgumentParser, help: str) -> dict:
-    """One command as ``evo-agents commands`` shows it, read from the parser the contract reads."""
     positionals, options = [], []
     for action in parser._actions:
         if isinstance(action, (argparse._HelpAction, argparse._VersionAction, argparse._SubParsersAction)):
@@ -168,7 +161,6 @@ def _command_entry(path: tuple[str, ...], parser: argparse.ArgumentParser, help:
 
 
 def command_entries(root: argparse.ArgumentParser) -> list[dict]:
-    """Every command (a word with no command below it) of ``root``, in the tree's order."""
     helps = _node_help(root)
     nodes = list(command_tree(root))
     parents = {path[:-1] for path, _ in nodes}
@@ -215,9 +207,6 @@ class Commands(Command[Context]):
 
 
 def elsewhere_in(root: argparse.ArgumentParser):
-    """The ``elsewhere`` of the parsers: the commands of ``root`` that carry a word someone mistyped under another
-    one (``worker curator show`` leads to ``hub curator proposal show``), at most three, a destructive one only for
-    a word one character away from its own."""
     index: list[tuple[str, ...]] = []
 
     def hint(path: tuple[str, ...], bad: str, rest: tuple[str, ...]) -> list[str]:
@@ -245,8 +234,6 @@ HARNESS = Group("harness", "write, read and validate harness manifests", (Valida
 
 
 def tree() -> Group:
-    """The whole command line: ``harness``, then the knowledge graph's, the hub's, the worker's and the plugins'
-    commands, each package's tree imported when the parser is built."""
     from evo_agents.hub.cli import tree as hub
     from evo_agents.kg.cli import tree as kg
     from evo_agents.plugins.cli import tree as plugin
@@ -283,8 +270,6 @@ def _utf8_streams() -> None:
 
 
 def _run_lease_env(run_id: int, environ: Mapping[str, str]) -> Mapping[str, str] | None:
-    """What run N's socket adds to its agent's environment (``evo-agents worker env --run N``), for the Claude Code
-    calls of the knowledge graph, which imports no worker (``evo_agents.kg.claude_code.use_lease_env``)."""
     from evo_agents.worker.credentials import commands as credential_commands
 
     return credential_commands.lease_env(run_id, environ=environ)

@@ -44,14 +44,12 @@ MAX_SPAN = timedelta(days=31)  # a span past this reads as nothing
 
 
 def _time(value) -> str | None:
-    """A unix time, as a number or its text, as ISO 8601 in UTC; None for anything else."""
     if isinstance(value, str) and value.strip().isdigit():
         value = int(value.strip())
     return unix_time(value)
 
 
 def _after(seconds, now: datetime) -> str | None:
-    """``now`` plus ``seconds`` (a number or its text), as ISO 8601; None for anything else or past MAX_SPAN."""
     if isinstance(value := seconds, str):
         try:
             value = float(value.strip())
@@ -63,8 +61,6 @@ def _after(seconds, now: datetime) -> str | None:
 
 
 def span_of(text: str | None, now: datetime | None = None) -> str | None:
-    """When a span the text names ("try again in 4 days 2 hours 5 minutes", "resets in 3h 20m") ends from ``now``, as
-    ISO 8601; None when it names none."""
     found = SPAN.search(text or "")
     if found is None:
         return None
@@ -73,8 +69,6 @@ def span_of(text: str | None, now: datetime | None = None) -> str | None:
 
 
 def at_of(text: str | None, now: datetime | None = None) -> str | None:
-    """The moment the text names as the reset ("will reset at 2026-12-07 19:56:07", "resets at 2026-12-07T11:56Z"),
-    as ISO 8601 in UTC, with no offset read as UTC; None when it names none, or one past MAX_SPAN from ``now``."""
     found = RESET_AT.search(text or "")
     if found is None:
         return None
@@ -93,7 +87,6 @@ def at_of(text: str | None, now: datetime | None = None) -> str | None:
 
 
 def _body(value) -> dict:
-    """A response's body as a JSON object: the object itself, or the text of one; empty for anything else."""
     if isinstance(value, Mapping):
         return dict(value)
     if isinstance(value, str):
@@ -113,9 +106,6 @@ def limit_of(
     rate_limit_type: str | None = None,
     now: datetime | None = None,
 ) -> dict | None:
-    """The limit an error's ``text`` names, as the module says; ``coded`` when the runtime's error code says it is a
-    usage limit whatever the text. ``resets_at`` is the reset the runtime gave apart from the text, which a unix time
-    or a moment in the text comes before, and a span in the text after. None when it is no usage limit."""
     if not (coded or (text and (USAGE_LIMIT.search(text) or EXHAUSTED.search(text) or USAGE_CODES.search(text)))):
         return None
     stamp = RESET_STAMP.search(text or "")
@@ -125,8 +115,6 @@ def limit_of(
 
 
 def limit_of_api_error(error, now: datetime | None = None) -> dict | None:
-    """The limit an error of opencode names (``{"name": "APIError", "data": {"message", "statusCode",
-    "responseHeaders", "responseBody"}}``), as the module says; None when it is no usage limit."""
     if not isinstance(error, Mapping):
         return limit_of(str(error) if error else None, now=now)
     data = error.get("data")

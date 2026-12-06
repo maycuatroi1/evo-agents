@@ -89,9 +89,6 @@ IDENTITY = {
 
 
 async def merge_in_worktree(checkout: Path, target: str, head: str, env: dict[str, str]) -> tuple[int, str, str]:
-    """What ``git merge-tree --write-tree --name-only`` answers, for a git before 2.38: ``target`` merged into
-    ``head`` in a detached worktree of its own, removed after; (0, the tree, "") or (1, a line, then the paths that
-    conflict, "")."""
     with tempfile.TemporaryDirectory(prefix="evo-judge-merge-") as scratch:
         path = Path(scratch) / "merge"
         await gitops.RunGit(checkout).arun("worktree", "add", "--detach", "--quiet", str(path), head, env=env)
@@ -110,10 +107,6 @@ async def merge_in_worktree(checkout: Path, target: str, head: str, env: dict[st
 
 
 class JudgeRun(RunKind):
-    """A judge run: the change at the commit it judges, its diff read for signs of score hacking, the project's hidden
-    checks and the plan's verify commands run in its worktree as code the worker does not trust, the Judge's agent on
-    what they found, and the verdict, which ends the agent's last message, posted; nothing committed or pushed."""
-
     traits = run_kinds.KINDS["judge"]
     chat = False
     uploads_diff = False  # it changes nothing
@@ -226,21 +219,15 @@ class JudgeRun(RunKind):
         await self.post(body)
 
     def run_path(self) -> str | None:
-        """The PATH the change's verify commands and hidden checks run with: the one of the environment they get
-        (``untrusted.scrubbed_env``)."""
         return untrusted.scrubbed_env(self.run.daemon.env).get("PATH")
 
     async def inputs(self) -> dict:
-        """What the hub gives the Judge to read, asked with the run's own key; held in memory alone."""
         run = self.run
         ask = run.daemon.hub.merge_judge_inputs if self.merge else run.daemon.hub.judge_inputs
         found = await self.again_on_5xx(lambda: ask(run.id, run.judge_key), "give the Judge its inputs")
         return found if isinstance(found, dict) else {}
 
     async def again_on_5xx(self, call, what: str):
-        """``call()``'s answer, called again while the hub answers 5xx, 429 or nothing, up to VERDICT_TRIES times: a
-        hub that redeploys does so for a while (run #1671 lost its verdict and run #1697 its inputs to a 502). Any
-        other refusal, or the last try's, fails the run with the hub did not ``what``."""
 
         def passing(exc: BaseException) -> bool:
             if not isinstance(exc, HubProblem):
@@ -261,8 +248,6 @@ class JudgeRun(RunKind):
             raise RunFailed(f"the hub did not {what}: {exc}") from None
 
     async def prepare(self, name: str, change: dict) -> None:
-        """The run's directory with a worktree of ``name`` detached at the commit to judge, made with no hook of the
-        checkout, and the merge base with origin's default branch, which the diff starts at."""
         run = self.run
         self.directory.claim("queue the judge run again")
         self.directory.enter()
@@ -319,10 +304,6 @@ class JudgeRun(RunKind):
     async def merge_with_base(
         self, checkout: Path, target: str, head: str, base_branch: str
     ) -> tuple[str | None, list[str] | None]:
-        """(the commit of ``head`` merged with ``target``, origin's ``base_branch`` now, made in the object store alone
-        with no branch, work tree or hook touched; None) for a merge check, or (None, the paths that conflict) when
-        the head needs a rebase. ``git merge-tree --write-tree`` merges without a work tree; exit 1 is a conflict. A
-        git without it merges in a worktree of its own (``merge_in_worktree``)."""
         env = gitops.without_hooks(self.run.daemon.env)
         code, out, err = await gitops.RunGit(checkout).arun(*WRITE_TREE, target, head, check=False, env=env)
         if code == USAGE and "usage: git merge-tree" in err + out:
@@ -341,7 +322,6 @@ class JudgeRun(RunKind):
         return made.strip(), None
 
     def conflict_body(self) -> dict:
-        """The verdict of a merge check whose head needs a rebase: no Judge, the paths that conflict."""
         return {
             "verdict": None,
             "reasons": "needs a rebase: merging the base into the head conflicts",
@@ -351,8 +331,6 @@ class JudgeRun(RunKind):
         }
 
     async def judged_commit(self, checkout: Path, name: str, change: dict) -> str:
-        """The commit to judge: the pull request's head, else the tip of the change's branch on origin; RunFailed
-        when origin has neither."""
         wanted = change.get("head_sha")
         branch = change.get("branch")
         head = await gitops.rev(checkout, wanted) if judge.is_sha(wanted) else None
@@ -367,8 +345,6 @@ class JudgeRun(RunKind):
     async def read_diff(
         self, workspace: gitops.Workspace, name: str, protected: list[str], verify_commands: list[str]
     ) -> tuple[list, list[dict]]:
-        """The files of the change's diff and the signs of score hacking in it. The diff is read before any code of
-        the change runs, with no textconv of the repository; one longer than the worker reads is a sign itself."""
         run = self.run
         diff, too_long = await gitops.diff_text(
             workspace.worktree, self.merge_base, self.head, env=gitops.without_hooks(run.daemon.env)
@@ -404,9 +380,6 @@ class JudgeRun(RunKind):
     async def ask_judge(
         self, cls, cwd: Path, checks: list[dict], results: list[dict], signs: list[dict]
     ) -> tuple[str | None, str | None]:
-        """The Judge's verdict and its reasons, unless a sign already fails the change (a merge check's Judge, and the
-        queue's whose claim says an admin passed gate 3, weigh them instead): its agent on the worktree put back again,
-        the hub's prompt and what the worker ran."""
         if signs and not self.weighs_signs:
             return None, None
         await self.restore(cwd)
@@ -420,10 +393,6 @@ class JudgeRun(RunKind):
         return outcome.summary if outcome is not None else None
 
     async def run_security_pass(self, cls, cwd: Path) -> dict:
-        """The security pass (``evo_agents.hub.security_pass``): a turn that finds, in a session of its own on the
-        worktree put back at the commit judged, then a turn for each finding it raised that filters false positives,
-        each a session of its own too; none sees the Judge's reply or anything the Builder wrote. The result for the
-        verdict, with the turns and cost the pass added. A pass that gives no findings object fails the dimension."""
         run, base = self.run, self.merge_base
         spent: dict | None = None
         turns = 0
@@ -461,7 +430,6 @@ class JudgeRun(RunKind):
         }
 
     async def post(self, body: dict) -> None:
-        """Post the verdict with the run's own key, and end the run done."""
         run = self.run
         send = run.daemon.hub.merge_verdict if self.merge else run.daemon.hub.verdict
         answer = await self.again_on_5xx(lambda: send(run.id, body, run.judge_key), "take the Judge's verdict")
@@ -475,8 +443,6 @@ class JudgeRun(RunKind):
         await run.reports.end("done", summary=shorten(run.summary, MAX_SUMMARY_CHARS), usage=self.usage)
 
     async def restore(self, cwd: Path, at: str | None = None) -> None:
-        """Put the worktree back at the commit judged, or at ``at``: what a command of the change wrote in it before
-        goes."""
         run, commit = self.run, at or self.head
         self.moving = True
         try:
@@ -488,9 +454,6 @@ class JudgeRun(RunKind):
         self.at = commit
 
     def environment(self, name: str, worktree: Path) -> None:
-        """Read what Python environment the change's repo asks of its worktree (``venvs.wanted``, at the commit the
-        checks run at), and the uv that makes it on the PATH of the checks; none when it asks for none, its settings
-        do not read, or uv is not there, each noted: the checks then run with the PATH alone, as before."""
         run = self.run
         try:
             wanted = venvs.wanted(worktree)
@@ -513,13 +476,6 @@ class JudgeRun(RunKind):
         )
 
     async def run_untrusted(self, command: str, cwd: Path, at: str | None = None) -> tuple[int, str]:
-        """(exit code, the end of its output) of ``command``, code of the change the worker does not trust, in the
-        worktree put back at the commit judged, or for a merge check its merge with the base (``verify.run_untrusted``),
-        or at ``at``.
-        When the repo asks for a Python environment of its worktree (``environment``), its commands run first, as code
-        of the change too, and ``command`` runs with its bin directory first on the PATH, as a plan run's verify does:
-        the change's own pinned tools, not the machine's (run #1579 judged with a stale ruff and CLI). The restore
-        before the next command removes it with the rest of what a command left."""
         await self.restore(cwd, at or self.tested)
         # MERGE_CHECK_ENV tells a check it runs for a merge check, whose Judge weighs changed tests against the plan:
         # a charter's check of the old tests skips there (they fail on expectations a plan changes on purpose).
@@ -527,7 +483,7 @@ class JudgeRun(RunKind):
         if self.wanted is None or self.uv is None:
             return await verify.run_untrusted(self.run, command, cwd, extra_env=marked or None)
         # UV_VENV_CLEAR: a check that makes .venv itself replaces the one made here; `uv venv` refuses an existing
-        # one with exit 2, which failed two hidden checks of every pull request from 2026-11-04 (runs #1591, #1673).
+        # one with exit 2, which failed two hidden checks of every pull request from 2026-11-04.
         env = {"PATH": venvs.front(self.run_path(), [str(venvs.bin_dir(cwd))]), "UV_VENV_CLEAR": "1", **marked}
         for making in self.wanted.commands(self.uv):
             code, output = await verify.run_untrusted(
@@ -538,8 +494,6 @@ class JudgeRun(RunKind):
         return await verify.run_untrusted(self.run, command, cwd, extra_env=env, without=venvs.FOREIGN)
 
     async def run_checks(self, cwd: Path, commands: list[str]) -> list[dict]:
-        """Run each verify command of the plan in the worktree, as code the worker does not trust: each one's exit
-        code."""
         run = self.run
         results = []
         if commands:
@@ -554,12 +508,6 @@ class JudgeRun(RunKind):
         return results
 
     async def on_base(self, cwd: Path, results: list[dict], commands: list[str], *, hidden: bool = False) -> None:
-        """For a merge check, run each of ``commands`` whose result in ``results`` (the same order) failed again on
-        origin's base branch alone, and add its exit code there to that result (``base_exit_code``). A verify the base
-        fails too runs a third time on the pull request's head alone (``head_exit_code``): failing there as well, the
-        pull request changes nothing it reads, as a verify that reads another repo, GitHub or the hub with a login the
-        Judge does not get (``merge_infra.unchanged``). A hidden check is named by its number alone, as in
-        ``run_hidden``, and does not run on the head."""
         if not self.merge_result or self.base_tip is None:
             return
         for result, command in zip(results, commands, strict=False):
@@ -584,9 +532,6 @@ class JudgeRun(RunKind):
             self.run.note(f"The failed {name} exited {code} on the pull request's head alone: {then}.")
 
     async def run_hidden(self, cwd: Path, checks: list[str]) -> list[dict]:
-        """Run each hidden check of the project in the worktree, first, as code the worker does not trust: each one's
-        place and exit code alone. Neither the command nor its output reaches an event, a log line, a file or an
-        argument of a process."""
         run = self.run
         results = []
         for index, command in enumerate(checks, start=1):
@@ -599,8 +544,6 @@ class JudgeRun(RunKind):
         return results
 
     def read_verdict(self) -> tuple[str | None, str | None]:
-        """The verdict that ends the Judge agent's last message, from its own output (``judge.verdict_from_message``);
-        a file in the run's directory, which the code under test can write, counts for nothing."""
         outcome = self.run.outcome
         message = outcome.summary if outcome is not None else None
         verdict, reasons = judge.verdict_from_message(message)
@@ -613,19 +556,13 @@ class JudgeRun(RunKind):
         return verdict, reasons or None
 
     def prompt(self) -> str:
-        """The hub's prompt, with the worktree's folder when it is not named as its repo."""
         prompt = self.run.spec.get("prompt") or ""
         moved = self.directory.moved()
         if moved:
             prompt += "\nWorktree folders that are not named as their repo:\n" + "\n".join(moved) + "\n"
         return prompt
 
-    # What the parts every kind shares ask of it
-
     def watched(self) -> list[tuple[str, Path, str]]:
-        """The worktree against the commit ``restore`` put it at last: the head, or for a merge check its merge with
-        the base, whose changes of the base are none of the run's (run #1724 was stopped on a protected file main had
-        changed); none while ``restore`` moves it."""
         if self.moving:
             return []
         return [(repo, path, self.at or base) for repo, path, base in self.directory.watched()]

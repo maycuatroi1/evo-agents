@@ -44,7 +44,7 @@ BUDGET_SECONDS = 180
 # A changed module imported by more test files than this selects the whole suite; its importers are left to the tag.
 WIDE_IMPORTERS = 30
 # Memory one pytest worker of the hub tests takes, and what the agent and the parent keep, under a cgroup limit. At
-# 700 MB a worker, a run's scope of 4096 MB started 3 and the kernel killed them (runs #17268, #17284, #17287, #17300):
+# 700 MB a worker, a run's scope of 4096 MB started 3 and the kernel killed them:
 # three workers took 4682 MB at most on #17287's change, the biggest 1197 MB in the median and 2340 MB at most.
 WORKER_MB = 1536
 RESERVED_MB = 1500
@@ -71,13 +71,11 @@ def git(*args: str) -> list[str]:
 
 
 def changed_files(base: str) -> list[str]:
-    """Paths that differ from the merge base with ``base``, working tree and untracked files included."""
     origin = git("merge-base", base, "HEAD")[0]
     return sorted({*git("diff", "--name-only", origin), *git("ls-files", "--others", "--exclude-standard")})
 
 
 def module_of(path: str) -> str | None:
-    """The dotted name of a file of the package, or None for any other file."""
     parts = Path(path).with_suffix("").parts
     if not path.endswith(".py") or parts[0] != PACKAGE:
         return None
@@ -85,7 +83,6 @@ def module_of(path: str) -> str | None:
 
 
 def imports_of(path: Path) -> list[tuple[str, str | None, int]]:
-    """``(module, name, line)`` of every import of the package in a file, at any depth; ``name`` is None for ``import``."""
     found = []
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
@@ -100,7 +97,6 @@ def test_files() -> list[Path]:
 
 
 def importers(changed: set[str]) -> dict[str, list[str]]:
-    """The test modules that import each changed module of the package, by the module or by a name taken from it."""
     found: dict[str, list[str]] = {m: [] for m in changed}
     for path in test_files():
         for hit in {
@@ -114,7 +110,6 @@ def importers(changed: set[str]) -> dict[str, list[str]]:
 
 
 def selection(base: str) -> tuple[list[str], list[str]]:
-    """The test files to run, and the changed files they came from."""
     files = changed_files(base)
     modules = {m for f in files if (m := module_of(f))}
     own = [f for f in files if f.startswith("tests/") and Path(f).name.startswith("test_") and (ROOT / f).exists()]
@@ -128,7 +123,6 @@ def selection(base: str) -> tuple[list[str], list[str]]:
 
 
 def workers() -> str:
-    """``auto``, or fewer workers when a cgroup memory limit would not hold one per CPU."""
     try:
         own = Path("/sys/fs/cgroup" + Path("/proc/self/cgroup").read_text().strip().split(":", 2)[2])
     except (OSError, IndexError):
@@ -148,7 +142,6 @@ def workers() -> str:
 
 
 def regenerate() -> None:
-    """Write the golden CLI contract again, with the command tests/hub/test_contract.py names."""
     done = subprocess.run(
         [sys.executable, "-m", "evo_agents", "hub", "contract", "print"], cwd=ROOT, capture_output=True, text=True
     )
@@ -159,7 +152,6 @@ def regenerate() -> None:
 
 
 def import_problems() -> list[str]:
-    """Every module of the package must import, and every import of it in the package and the tests must resolve."""
     spec = importlib.util.spec_from_file_location("import_every_module", ROOT / "scripts" / "import_every_module.py")
     assert spec and spec.loader
     every = importlib.util.module_from_spec(spec)

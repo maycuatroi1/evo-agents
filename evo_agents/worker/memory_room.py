@@ -35,9 +35,6 @@ STALL_VARIABLE = "EVO_WORKER_MEMORY_STALL_MAX"  # wins over WorkerConfig.memory_
 
 @dataclass(frozen=True)
 class Room:
-    """What the daemon read: the room in MB (None when nothing gave one), the stall in percent (None when no
-    memory.pressure was readable), and where the least room is (a cgroup path, ``machine``, or None)."""
-
     room_mb: float | None
     stall: float | None
     where: str | None
@@ -51,7 +48,6 @@ def _read(path: Path) -> str | None:
 
 
 def own_cgroup(proc: Path = PROC) -> str | None:
-    """The cgroup v2 path of this process (``0::/user.slice/...``), None without cgroup v2."""
     for line in (_read(proc / "self" / "cgroup") or "").splitlines():
         if line.startswith("0::"):
             return line[3:].strip() or "/"
@@ -69,7 +65,6 @@ def _limit(directory: Path) -> int | None:
 
 
 def stall(text: str | None) -> float | None:
-    """``full avg60`` of a ``memory.pressure`` text, in percent."""
     for line in (text or "").splitlines():
         if line.startswith("full "):
             for field in line.split()[1:]:
@@ -91,7 +86,6 @@ def available_mb(proc: Path = PROC) -> float | None:
 
 
 def read_room(cgroup_root: Path = CGROUP_ROOT, proc: Path = PROC) -> Room:
-    """The room and the stall as this process sees them now (module docstring)."""
     least: tuple[float, Path] | None = None
     path = own_cgroup(proc)
     if path is not None:
@@ -113,8 +107,6 @@ def read_room(cgroup_root: Path = CGROUP_ROOT, proc: Path = PROC) -> Room:
 
 
 def limits(floor_mb: float, stall_max: float, env) -> tuple[float, float]:
-    """The floor and the stall limit: ``FLOOR_VARIABLE`` and ``STALL_VARIABLE`` of ``env`` when they hold a number of
-    at least 0, else the config's."""
 
     def pick(name: str, configured: float) -> float:
         try:
@@ -127,7 +119,6 @@ def limits(floor_mb: float, stall_max: float, env) -> tuple[float, float]:
 
 
 def short_of(room: Room, floor_mb: float, stall_max: float) -> str | None:
-    """Why the daemon must claim nothing now, or None (module docstring)."""
     if stall_max and room.stall is not None and room.stall >= stall_max:
         return f"memory stalls {room.stall:.0f}% of the last minute in {room.where} (at most {stall_max:g}%)"
     if floor_mb and room.room_mb is not None and room.room_mb < floor_mb:

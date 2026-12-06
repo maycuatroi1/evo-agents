@@ -110,12 +110,10 @@ def _what(words: list[str]) -> str:
 
 
 def _args(words: list[str]) -> list[str]:
-    """The words after the program that are not options."""
     return [word for word in words[1:] if not word.startswith("-")]
 
 
 def _prefix(word: str, names, shortest: int = 1) -> bool:
-    """Whether ``word`` names one of ``names`` as ip and nmcli read an abbreviation of it."""
     return len(word) >= shortest and any(name.startswith(word) for name in names)
 
 
@@ -150,8 +148,6 @@ def _ifconfig(words: list[str]) -> bool:
 
 
 def _units(words: list[str], action_first: bool) -> bool:
-    """``systemctl ACTION UNIT...`` (``action_first``) or ``service UNIT ACTION``: an action of UNIT_ACTIONS on a unit
-    of VPN_UNITS."""
     rest = _args(words)
     if action_first:
         if not rest or rest[0] not in UNIT_ACTIONS:
@@ -167,8 +163,6 @@ def _kill(name: str, words: list[str]) -> bool:
 
 
 def _unwrapped(words: list[str]) -> list[str]:
-    """``words`` without a wrapper of WRAPPERS and its options and arguments before the program, such as ``timeout
-    30``."""
     while words and PurePosixPath(words[0]).name in WRAPPERS:
         rest = words[1:]
         while rest and (rest[0].startswith("-") or rest[0][:1].isdigit() or "=" in rest[0]):
@@ -178,7 +172,6 @@ def _unwrapped(words: list[str]) -> list[str]:
 
 
 def _changes(words: list[str]) -> bool:
-    """Whether the simple command ``words`` changes the networks of the machine (the module's rules)."""
     name = PurePosixPath(words[0]).name
     if any(word in READ_OPTIONS for word in words[1:2]):
         return False
@@ -210,7 +203,6 @@ def _changes(words: list[str]) -> bool:
 
 
 def changes(command: str, depth: int = 0) -> str | None:
-    """What in the Bash ``command`` changes the networks of the machine, as words of it; None when nothing does."""
     for found in simple_commands(SUDO_OPTIONS.sub(r"\1", command)):
         words = _unwrapped(found)
         if not words:
@@ -229,22 +221,16 @@ def changes(command: str, depth: int = 0) -> str | None:
 
 @dataclass
 class NetworkGuard:
-    """The hook of networks of one run (module docstring), and how it records a refusal (``record``, a text and a
-    body)."""
-
     record: Callable[[str, dict], None] = field(default=lambda text, body: None)
     run_id: int | None = None
 
     def refused(self, tool_name: str, tool_input) -> str | None:
-        """What in the call of ``tool_name`` changes the machine's networks; None when nothing does."""
         given = tool_input if isinstance(tool_input, Mapping) else {}
         if tool_name != "Bash" or not isinstance(given.get("command"), str):
             return None
         return changes(without_heredocs(given["command"]))
 
     def check(self, tool_name: str, tool_input) -> str | None:
-        """Why the call is refused, recorded as an event of the run; None when it goes through. A command the guard
-        cannot read goes through: the guard is a second layer, not the boundary."""
         try:
             what = self.refused(tool_name, tool_input)
         except Exception:
@@ -259,7 +245,6 @@ class NetworkGuard:
 
 
 def claude_network_hook(guard: NetworkGuard | None):
-    """The PreToolUse callback of the Claude Agent SDK for ``guard``, or None without one."""
     if guard is None:
         return None
 
@@ -274,5 +259,4 @@ def claude_network_hook(guard: NetworkGuard | None):
 
 
 def for_run(run) -> NetworkGuard:
-    """The hook of networks of a run of the daemon (``runner.context.Run``), whatever its kind."""
     return NetworkGuard(record=lambda text, body: run.note(text, network_guard=body), run_id=run.id)

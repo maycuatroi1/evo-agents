@@ -26,7 +26,6 @@ REPLACE_POLL = 0.05
 
 
 def fsync_dir(directory: Path) -> None:
-    """Flush ``directory``'s entries to disk, so a rename in it outlives a crash; nothing where that cannot be done."""
     with contextlib.suppress(OSError):  # not every platform can open a directory
         fd = os.open(directory, os.O_RDONLY)
         try:
@@ -36,8 +35,6 @@ def fsync_dir(directory: Path) -> None:
 
 
 def replace(source: Path | str, target: Path | str, *, tries: int = REPLACE_TRIES) -> None:
-    """os.replace, tried again while Windows refuses it (WinError 5) because another process has ``target`` open
-    for a moment, as a reader does; POSIX replaces an open file, so there a refusal is real and raises at once."""
     for attempt in range(tries):
         try:
             os.replace(source, target)
@@ -51,9 +48,6 @@ def replace(source: Path | str, target: Path | str, *, tries: int = REPLACE_TRIE
 def write_atomic(
     path: Path, data: bytes, mode: int | None = None, *, durable: bool = True, tries: int = REPLACE_TRIES
 ) -> None:
-    """Replace ``path`` with ``data`` atomically: a temporary file in the same directory (made 0600), flushed to disk
-    when ``durable`` and renamed over it, so a crash leaves the old file or the new one. ``mode`` exactly, whatever
-    the umask; None leaves the file 0600."""
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")  # created 0600
     try:
         if mode is not None:
@@ -73,18 +67,10 @@ def write_atomic(
 
 
 def write_private(path: Path, data: bytes) -> None:
-    """Replace ``path`` with ``data`` atomically, mode 0600 from the first byte on."""
     write_atomic(path, data, PRIVATE)
 
 
 class JsonFile:
-    """One JSON document on disk.
-
-    ``read`` gives the document, or ``default`` when the file is missing, cannot be read, is not JSON, or fails
-    ``accept``; ``read_object`` gives a dict, ``{}`` for anything else. ``write`` replaces the file whole
-    (``write_atomic``), making its directory (``dir_mode``) first, in ``mode`` (None: 0600) and in the format the
-    keyword arguments of ``json.dumps`` given here say, with a newline at the end when ``newline``."""
-
     def __init__(
         self,
         path: Path | str,

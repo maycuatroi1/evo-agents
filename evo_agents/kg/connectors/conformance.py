@@ -48,7 +48,6 @@ def _collect(source: dict, harness: Harness | None, env: dict, kill_after: int |
 
 
 def summary(messages: list[dict]) -> list[dict]:
-    """The golden form of a run: stable, small, and readable in a diff."""
     out = []
     for m in messages:
         kind = m.get("type")
@@ -72,7 +71,6 @@ def summary(messages: list[dict]) -> list[dict]:
 
 
 def _truncated_listing(source: dict, harness: Harness | None, env, items: int, tmp: Path) -> Check:
-    """A full sync, then one cut short after about half its items: the cut one fails and derives no deletion."""
     project = Project(
         "conformance",
         # Without a harness, exec connectors run where the test was started, as in the first run.

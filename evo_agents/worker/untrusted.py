@@ -46,8 +46,6 @@ PS_TIMEOUT = 10.0
 
 
 def scrubbed_env(base: Mapping[str, str], held: Iterable[str] = ()) -> dict[str, str]:
-    """``base`` without what leads to the worker's token or a run's credentials (see the module's docstring);
-    ``held`` are the lease values this daemon holds now."""
     values = [value for value in held if value]
     env: dict[str, str] = {}
     for key, value in base.items():
@@ -64,8 +62,6 @@ def new_marker() -> str:
 
 
 async def start(command: str, *, cwd: Path, env: Mapping[str, str], marker: str) -> asyncio.subprocess.Process:
-    """``command`` run by ``/bin/sh -s`` in ``cwd``, given on its standard input, which then closes; stdout and stderr
-    together on a pipe; a session of its own; ``marker`` in its environment."""
     proc = await asyncio.create_subprocess_exec(
         SHELL,
         "-s",
@@ -84,8 +80,6 @@ async def start(command: str, *, cwd: Path, env: Mapping[str, str], marker: str)
 
 
 async def exited(proc: asyncio.subprocess.Process, every: float = 0.05) -> int:
-    """The exit code of ``proc`` once it exited. Before Python 3.13 ``proc.wait()`` also waits for its pipes to close,
-    which a process it left in the background holds open until ``kill_leftovers`` kills it."""
     while proc.returncode is None:
         await asyncio.sleep(every)
     return proc.returncode
@@ -135,8 +129,6 @@ def _ps_leftovers(session: int, marker: str) -> set[int]:
 
 
 def leftovers(session: int, marker: str) -> set[int]:
-    """The processes of this user that ``session``'s command left: in its process group or session, or with its
-    marker in their environment."""
     if Path("/proc/self/environ").exists():
         return _linux_leftovers(session, f"{MARKER_VARIABLE}={marker}".encode())
     return _ps_leftovers(session, f"{MARKER_VARIABLE}={marker}")
@@ -157,5 +149,4 @@ def _kill_leftovers(session: int, marker: str) -> int:
 
 
 async def kill_leftovers(session: int, marker: str) -> int:
-    """Kill every process the command that led ``session`` left (see the module's docstring); how many."""
     return await asyncio.to_thread(_kill_leftovers, session, marker)

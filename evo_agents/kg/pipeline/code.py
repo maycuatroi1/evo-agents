@@ -23,19 +23,10 @@ GRAPHIFY_INSTALL = "pip install 'evo-ak[graphify]' or uv tool install 'evo-ak[gr
 
 
 def symbol_key(record: dict, source_id: str, path: str, qualname: str) -> list[str]:
-    """The PG-Keys key of a Symbol: one function of one file of one repo, whichever source read it. The
-    repo is the item's ``props.repo``: the harness.yaml name for a ``repo:`` source or for the harness
-    itself, the checkout's directory name for a git source given only a ``path:``. An item without one
-    (another connector) falls back to its source id."""
     return [(record.get("props") or {}).get("repo") or source_id, path, qualname]
 
 
 def symbol_facts(record: dict, source_id: str, sym: dict, unit: str, by_qual: dict[str, str]) -> list[dict]:
-    """The Symbol node of one definition, its ``member_of`` or ``defines`` edge, and its ident. The ident
-    names the file, and the package the definition is in when its language has packages: the link stage
-    finds a symbol by file or package and qualified name. A class's ident also carries its ``bases``, the
-    ``via`` lists the index resolves once every definition is known (``pipeline.hierarchy``), and a Python function
-    the class its return annotation names, ``returns`` (``items`` for a tuple), resolved the same way."""
     item_id = record["id"]
     props = record.get("props") or {}
     path = props.get("path") or ""
@@ -87,8 +78,6 @@ def symbol_facts(record: dict, source_id: str, sym: dict, unit: str, by_qual: di
 
 
 def _xref_facts(record: dict, source_id: str, xrefs: list[dict], by_qual: dict[str, str], unit_for) -> list[dict]:
-    """A ``calls`` reference per call into another file, for the link stage to resolve through the index.
-    ``via`` holds the evidence the file's imports give, most specific first (see ``extract.xref``)."""
     repo = (record.get("props") or {}).get("repo")
     facts = []
     for x in xrefs:
@@ -102,7 +91,6 @@ def _xref_facts(record: dict, source_id: str, xrefs: list[dict], by_qual: dict[s
 
 
 def missing_graphify(source_id: str) -> str:
-    """The build error for a source that asks for ``graphify-ast`` where graphify cannot be imported."""
     return (
         f"source {source_id} declares code backend graphify-ast, but graphify is not installed;"
         f" install the extra: {GRAPHIFY_INSTALL}"
@@ -116,10 +104,6 @@ SCIP_MISSING = (
 
 
 def code_coverage(backend: str, items: Sequence[tuple[dict, str]]) -> dict:
-    """What the code backend of one source did with its code items, given as (record, extractor) pairs:
-    items per extractor (``none``: no symbols), and, when ``auto`` ran without graphify, the non-Python
-    items it left without symbols, by language, with a warning that names the extra to install. Coverage
-    data only: the graph and the memo keys stay what ``code_extractor`` makes them."""
     extractors: dict[str, int] = {}
     typed = 0
     for _, extractor in items:
@@ -163,8 +147,6 @@ ANNOTATION = re.compile(r"@|#\[")  # a decorator or an attribute between a comme
 
 
 def leading_comment(lines: list[str], line: int | None) -> str | None:
-    """The comment a definition at ``line`` (from 1) carries: the comment lines right above it, decorators and
-    attributes skipped; with ``line`` None, the comment that opens the file (after a shebang). Markers dropped."""
     if line is None:
         start = 1 if lines and lines[0].startswith("#!") else 0
         block = []
@@ -187,13 +169,9 @@ def leading_comment(lines: list[str], line: int | None) -> str | None:
 
 
 class CodeExtractor:
-    """What reads the symbols, calls and imports of a code item. ``name`` is the first part of its key in the
-    structure stage's memo and in the coverage of a build; ``version`` the part after ``@``, when it has one."""
-
     name: ClassVar[str] = "none"
 
     def wants(self, path: str, backend: str) -> bool:
-        """Whether the choice of ``backend`` for a file at ``path`` falls to this extractor, which reads it or not."""
         return True
 
     def reads(self, path: str) -> bool:
@@ -207,8 +185,6 @@ class CodeExtractor:
 
 
 class PythonAst(CodeExtractor):
-    """``python-ast``: Python's own parser (``extract.python``), for the Python files of every backend but graphify-ast."""
-
     name = "python-ast"
 
     def wants(self, path: str, backend: str) -> bool:
@@ -268,8 +244,6 @@ class PythonAst(CodeExtractor):
 
 
 class GraphifyAst(CodeExtractor):
-    """``graphify-ast``: graphify's tree-sitter extractors (``extract.graphify``), when the extra is installed."""
-
     name = "graphify-ast"
 
     def reads(self, path: str) -> bool:
@@ -316,8 +290,6 @@ class GraphifyAst(CodeExtractor):
 
 @dataclass(frozen=True)
 class Choice:
-    """The extractor of one code item and whether it also reads the item's SCIP data (``pipeline.scip_facts``)."""
-
     extractor: CodeExtractor
     scip: bool = False
 
@@ -327,9 +299,6 @@ class Choice:
 
 
 class CodeExtractors:
-    """The registry of code extractors, in the order a backend's choice goes through them: the first that ``wants`` an
-    item reads it when it ``reads`` its path, and otherwise leaves it to ``none``."""
-
     def __init__(self, extractors: Sequence[CodeExtractor]):
         self.extractors = tuple(extractors)
         self.named = {e.name: e for e in (NONE, *self.extractors)}
@@ -345,7 +314,6 @@ class CodeExtractors:
         return Choice(base, scip=backend in ("auto", "scip") and bool(props.get("scip")))
 
     def facts(self, record: dict, source_id: str, text: str, backend: str) -> list[dict]:
-        """The facts the extractor ``backend`` chooses makes of a code item, with its SCIP data's."""
         choice = self.choose(record, backend)
         facts = choice.extractor.facts(record, source_id, text)
         if choice.scip:
@@ -364,6 +332,4 @@ def _is_python(path: str) -> bool:
 
 
 def code_extractor(record: dict, backend: str) -> str:
-    """Which extractor a code item gets, with its version: part of the structure task's memo key. ``+scip`` follows the
-    base extractor of an item that carries SCIP data (``props.scip``) under the ``scip`` and ``auto`` backends."""
     return CODE_EXTRACTORS.choose(record, backend).key

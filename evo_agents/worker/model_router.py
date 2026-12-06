@@ -35,8 +35,6 @@ MAX_OUTPUT_BYTES = 1024 * 1024
 
 
 def routing_of(spec: Mapping) -> dict | None:
-    """The routing of the run's claim (``spec``) when its model is to be chosen here: None for a claim without one, and
-    for a run pinned to a model by the dispatch or by its agent profile."""
     routing = spec.get("routing")
     if not isinstance(routing, Mapping) or not isinstance(routing.get("ladder"), Mapping):
         return None
@@ -50,14 +48,12 @@ def routing_of(spec: Mapping) -> dict | None:
 
 
 def any_gateway(routing: Mapping) -> bool:
-    """Whether a rung of the ladder of a claim's ``routing`` is a gateway model, ``<prefix>/<model>``."""
     found = routing.get("ladder")
     ladder = found if isinstance(found, Mapping) else {}
     return any(model_router.is_gateway_model(model) for model in ladder.values())
 
 
 def scorer_argv(binary: str, scorer: str) -> list[str]:
-    """The command of the scorer's one turn on Claude Code; the question goes on stdin."""
     return [
         binary,
         "--print",
@@ -76,7 +72,6 @@ def scorer_argv(binary: str, scorer: str) -> list[str]:
 
 
 def read_answer(returncode: int | None, stdout: bytes, stderr: bytes) -> tuple[str | None, float | None, str | None]:
-    """(answer, cost in USD, error) of the scorer's turn from what ``claude --print --output-format json`` wrote."""
     try:
         data = json.loads(stdout.decode(errors="replace") or "null")
     except ValueError:
@@ -93,7 +88,6 @@ def read_answer(returncode: int | None, stdout: bytes, stderr: bytes) -> tuple[s
 
 
 async def score(scorer: str, prompt: str, env: Mapping[str, str], timeout: float = SCORER_TIMEOUT):
-    """(answer, cost in USD, error) of one turn of ``scorer`` on Claude Code rating ``prompt``."""
     try:
         binary = which(CLAUDE, env)
     except RuntimeError as exc:
@@ -123,8 +117,6 @@ async def score(scorer: str, prompt: str, env: Mapping[str, str], timeout: float
 
 
 async def route(spec: Mapping, env: Mapping[str, str], timeout: float = SCORER_TIMEOUT) -> dict | None:
-    """What the routing of the run of ``spec`` did (``model_router.record``), the model it chose in ``model``; None for
-    a run whose model is not chosen here (``routing_of``)."""
     routing = routing_of(spec)
     if routing is None:
         return None
@@ -148,7 +140,6 @@ async def route(spec: Mapping, env: Mapping[str, str], timeout: float = SCORER_T
 
 
 def _allowed(spec: Mapping, model, error: str | None) -> tuple[str | None, str | None]:
-    """(``model``, ``error``), or no model and why when the run's agent profile does not allow it."""
     profile = profiles.Profile.of(spec)
     allowed = profile.allowed("model") if profile is not None else None
     if allowed is not None and model not in allowed:

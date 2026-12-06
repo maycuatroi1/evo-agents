@@ -72,9 +72,6 @@ def build_index(facts_by_item: dict[str, list[dict]], identifiers: list[dict]) -
 
 
 def _return_types(index: dict, functions: list[dict]) -> None:
-    """``index["returns"]``: function -> the class its return annotation names; ``index["returns_items"]``:
-    function -> the class of each item of the tuple it returns (None for an item that names none). Each is
-    resolved in the function's own file, as a base is."""
     contexts: dict[tuple, Linker] = {}
     returns: dict[str, str] = {}
     items: dict[str, tuple] = {}
@@ -95,10 +92,6 @@ def _return_types(index: dict, functions: list[dict]) -> None:
 
 
 def _overriders(index: dict, methods: list[dict], classes: list[dict]) -> None:
-    """Set ``index["overriders"]``: method -> ``[method, class]`` of each method that overrides it, at any depth
-    below, what a call of it may run (``self.m()`` in a base reaches the ``m`` of each subclass); and
-    ``index["implements"]``: class -> the ``typing.Protocol`` classes it implements the way Python checks one, by
-    defining every method the protocol does. A method of a protocol is overridden by those classes' methods."""
     direct: dict[str, set[str]] = defaultdict(set)
     owner_of: dict[str, str] = {}
     members: dict[str, dict[str, str]] = defaultdict(dict)  # class -> its methods by name
@@ -142,7 +135,6 @@ def _overriders(index: dict, methods: list[dict], classes: list[dict]) -> None:
 
 
 def _learn(index: dict, f: dict) -> None:
-    """Add one ``ident`` fact to the index."""
     kind = f["type"]
     if kind in ("repo", "seam", "plan", "step", "url", "pr"):
         index[kind].setdefault(f["key"], f["node"])
@@ -190,9 +182,6 @@ def _learn_symbol(index: dict, f: dict) -> None:
 
 
 def _package_roots(paths: dict, tsconfigs: dict) -> dict[str, list[str]]:
-    """Repo -> the directories a path written short is read from: each top-level Python package (a directory with
-    an ``__init__.py`` whose parent has none), and each directory a tsconfig's ``baseUrl`` or ``paths`` map onto
-    (``web/src`` for ``"@/*": ["./src/*"]``). ``hub/server/runs.py`` in prose means ``evo_agents/hub/server/runs.py``."""
     inits: dict[str, set[str]] = defaultdict(set)
     for key, entries in paths.items():
         if posixpath.basename(key) == "__init__.py":
@@ -212,8 +201,6 @@ def _package_roots(paths: dict, tsconfigs: dict) -> dict[str, list[str]]:
 
 
 def _path_suffixes(paths: dict) -> dict[str, list[dict]]:
-    """Every trailing run of two segments or more of a file's path, to the files ending with it: ``worker/cli.py``
-    -> ``evo_agents/worker/cli.py``. A bare file name is too weak to name one file."""
     out: dict[str, list[dict]] = defaultdict(list)
     for key, entries in paths.items():
         segments = key.split("/")
@@ -223,8 +210,6 @@ def _path_suffixes(paths: dict) -> dict[str, list[dict]]:
 
 
 def _past_paths(commits: dict[str, list[dict]]) -> set[str]:
-    """Every path a commit read changed, and each trailing run of two segments or more of it: the files the history
-    knows, written as a dated item may write them (``hub/server/runs.py``)."""
     out: set[str] = set()
     for entries in commits.values():
         for e in entries:
@@ -235,8 +220,6 @@ def _past_paths(commits: dict[str, list[dict]]) -> set[str]:
 
 
 def _go_suffixes(packages: set[str]) -> dict[str, list[dict]]:
-    """Every trailing run of segments of a Go package directory, to the directories ending with it. A Go
-    import path ends with its package's directory below the module root, which the corpus does not record."""
     out: dict[str, list[dict]] = defaultdict(list)
     for key in sorted(packages):
         if not key.startswith("go:") or key == "go:":

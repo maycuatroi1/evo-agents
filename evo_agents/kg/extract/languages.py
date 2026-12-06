@@ -157,12 +157,10 @@ TABLES: dict[str, dict[str, Coverage]] = {
 
 
 def language_of(path: str) -> str | None:
-    """The coverage row of a file, by its suffix."""
     return LANGUAGE.get(PurePosixPath(path).suffix.lower())
 
 
 def coverage_of(language: str) -> dict[str, dict]:
-    """A language's row of each table, as kg_impact reports it for a seed in that language."""
     return {
         name: {"supported": table[language].supported, "note": table[language].note, "missing": table[language].missing}
         for name, table in TABLES.items()

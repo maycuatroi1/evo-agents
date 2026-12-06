@@ -77,7 +77,6 @@ from evo_agents.worker.cli.work import WORK
 
 
 def tree() -> Group:
-    """The ``worker`` group, its commands in the order ``--help`` lists them."""
     return Group(
         "worker",
         "this machine as a worker of a hub: it runs plan steps the hub hands it (not `hub worker`, the server's job "

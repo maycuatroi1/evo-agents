@@ -20,7 +20,6 @@ STATUS = "introspected"
 
 
 def _known(facts: list[dict], path: str) -> dict[str, str]:
-    """Qualified name -> Symbol node, of the symbols the base extractor made for ``path``."""
     prefix = f"{path}::"
     return {
         f["key"][len(prefix) :]: f["node"]
@@ -30,7 +29,6 @@ def _known(facts: list[dict], path: str) -> dict[str, str]:
 
 
 def _own_symbols(record: dict, source_id: str, defs: list, unit_of, known: dict[str, str]) -> list[dict]:
-    """The Symbol nodes of the index's functions, methods and classes when the base extractor made none."""
     facts: list[dict] = []
     for symbol, qual, line, end in defs:
         kind = symbol_kind(symbol)
@@ -51,7 +49,6 @@ def _own_symbols(record: dict, source_id: str, defs: list, unit_of, known: dict[
 
 
 def scip_facts(record: dict, source_id: str, base: list[dict]) -> list[dict]:
-    """The facts ``props.scip`` adds to what the base extractor found in the same file (``base``)."""
     data = (record.get("props") or {}).get("scip") or {}
     path = (record.get("props") or {}).get("path") or ""
     item_id = record["id"]

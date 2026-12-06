@@ -104,8 +104,6 @@ def repo_dir(ctx) -> Path:
 
 
 def behind_now(ctx, commit: str, base: str) -> int | None:
-    """How many commits ``base`` (``origin/main``) has that ``commit`` lacks in the checkout of the source of ``ctx``
-    as it is now, without fetching; None when there is no checkout or it has no such branch."""
     try:
         repo = repo_dir(ctx)
     except ValueError:
@@ -114,16 +112,11 @@ def behind_now(ctx, commit: str, base: str) -> int | None:
 
 
 def _repo_entry(ctx) -> dict:
-    """The source's repo as harness.yaml lists it; {} for a source with ``path:`` or no harness."""
     return (ctx.harness.repo(ctx.source["repo"]) or {}) if ctx.harness and ctx.source.get("repo") else {}
 
 
 @functools.cache
 def _code() -> str:
-    """Digest of the code that makes the items of a commit: this module, the file selection and the redaction. A
-    build of evo-agents that changes how files or the history are read, or how they are redacted, reads every commit
-    again, whatever its version: its first sync reads the whole history, so a prop a commit item gained (such as
-    ``author_email``) reaches the commits already in the corpus too."""
     from evo_agents.kg import redact
 
     digest = hashlib.sha256(__version__.encode())
@@ -136,8 +129,6 @@ def _code() -> str:
 
 
 def read_input(ctx) -> str:
-    """Digest of what, besides the commit, decides the items and the links of a run: the source's config but for the
-    keys in NOT_READ, the origin and default branch harness.yaml gives its repo, and the connector's code."""
     entry = _repo_entry(ctx)
     config = {key: value for key, value in ctx.source.items() if key not in NOT_READ}
     parts = [_code(), config, entry.get("origin", ""), entry.get("default_branch")]
@@ -145,9 +136,6 @@ def read_input(ctx) -> str:
 
 
 def read_already(ctx) -> tuple[bool, list[str]]:
-    """Whether a run now would read what the source's cursor (``ctx.cursor``) says the last one read: its ref resolves
-    to the same commit and ``read_input`` is the same. It fetches first when the source asks to, as a run does;
-    also the warnings of that fetch."""
     cursor = ctx.cursor if isinstance(ctx.cursor, dict) else {}
     if not cursor.get("commit") or cursor.get("input") != read_input(ctx):
         return False, []
@@ -166,7 +154,6 @@ def read_already(ctx) -> tuple[bool, list[str]]:
 
 
 def _fetch(repo: Path, ref: str):
-    """Fetch the branch of an ``origin/<branch>`` ref; a failure is a warning, not a failed run."""
     remote, _, branch = ref.partition("/")
     if remote != "origin" or not branch:
         yield {"type": "log", "level": "warning", "message": f"fetch: true ignored: ref {ref!r} is not origin/<branch>"}
@@ -178,8 +165,6 @@ def _fetch(repo: Path, ref: str):
 
 
 def blob_item(item_id: str, path: str, sha: str, data: bytes, *, rev_time: str, uri: str | None, assets: bool):
-    """The item of a selected file: its text with its secrets redacted, or, when there is no text to read (binary, too
-    large, not UTF-8), a path-only asset, or None without ``assets``."""
     text = decode(data)
     if text is None:
         return asset_item(item_id, path, rev=sha, rev_time=rev_time, uri=uri, size=len(data)) if assets else None
@@ -191,12 +176,6 @@ def blob_item(item_id: str, path: str, sha: str, data: bytes, *, rev_time: str, 
 
 
 def read_cursor(repo: Path, ref: str, commit: str, *, origin: str, branch: str, default: str | None) -> dict:
-    """The cursor that ends a run: the commit read, the ref named and ``at``, the time of the read in UTC; ``base``,
-    the remote's default branch as the clone has it now (harness.yaml's ``default_branch``, else the clone's
-    ``origin/HEAD``), and ``behind``, how many of its commits the commit read lacks, when the clone has that branch:
-    a count true at ``at`` only, which a sync that finds the same commit again does not renew; with an origin on a
-    forge, ``url`` of the commit and ``blob``, where file links by branch start and where those at the commit read
-    start (``evo_agents.kg.freshness`` reads all of it)."""
     cursor: dict = {"commit": commit, "ref": ref, "at": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
     default = default or gitcli.remote_head(repo)
     count = gitcli.behind(repo, commit, f"origin/{default}") if default else None
@@ -210,22 +189,16 @@ def read_cursor(repo: Path, ref: str, commit: str, *, origin: str, branch: str, 
 
 
 def prior_cursor(ctx) -> dict:
-    """The cursor of the source's last run when that run read with the input this one has, so this run need only read
-    the commits and pull requests that came after it; {} otherwise."""
     cursor = ctx.cursor if isinstance(ctx.cursor, dict) else {}
     return cursor if cursor.get("commit") and cursor.get("input") == read_input(ctx) else {}
 
 
 def text_body(text: str) -> tuple[dict | None, dict[str, int]]:
-    """The ``body`` of an item for free text read from a forge or a commit (a message, a pull request's description):
-    its secrets redacted like a file's, cut at MAX_TEXT_CHARS; None for a text with nothing in it."""
     text, redactions = redact_file(text.strip(), "message.txt")
     return ({"format": "text", "text": text[:MAX_TEXT_CHARS]} if text else None), redactions
 
 
 def commit_item(sid: str, repo_name: str, origin: str, commit: dict, exclude, allow) -> dict:
-    """The item of one commit of the history: what it changed, by path, its author's email when it names one, and its
-    message as the item's text, redacted, cut and labelled integrity U (``text_body``)."""
     paths = sorted(path for path in commit["paths"] if not excluded(path, exclude, allow))
     props = {
         "repo": repo_name,
@@ -260,10 +233,6 @@ def commit_item(sid: str, repo_name: str, origin: str, commit: dict, exclude, al
 
 
 def rewritten(repo: Path, ref: str, since: str, commit: str) -> str | None:
-    """Why the history of ``ref`` cannot be read on from ``since``, the prior cursor's commit: it is not an ancestor
-    of ``commit`` (a force-push, a filter-repo, a reset to an older commit) or the clone no longer has it (the same,
-    then a gc). None when ``since`` is ``commit`` or one of its ancestors. A commit object that outlived the rewrite
-    would still let ``git log since..commit`` run, and list the new history without dropping the old."""
     try:
         if gitcli.is_ancestor(repo, since, commit):
             return None
@@ -274,10 +243,6 @@ def rewritten(repo: Path, ref: str, since: str, commit: str) -> str | None:
 
 
 def history_items(ctx, repo: Path, commit: str, repo_name: str, origin: str, prior: dict):
-    """The commit items of the ref's history since the prior cursor's commit, then their listing, not complete; or,
-    without a prior cursor or when the ref's history was rewritten since (``rewritten``, a warning), of the whole
-    history, then a complete listing, so a commit the ref no longer reaches (a force-push, a rewrite, another ref)
-    goes, under the deletion guard like a file."""
     exclude, allow = ctx.source.get("exclude"), ctx.source.get("allow")
     since = prior.get("commit")
     why = rewritten(repo, ctx.source.get("ref") or "HEAD", since, commit) if since else None
@@ -291,9 +256,6 @@ def history_items(ctx, repo: Path, commit: str, repo_name: str, origin: str, pri
 
 
 def pull_item(sid: str, repo_name: str, project: str, pull: dict) -> dict:
-    """The item of one pull request: number, title, body, state, branches and merge commit; integrity U, as its title
-    and body are free text. The revision is a digest of what it holds, so a pull request that only got a comment keeps
-    it."""
     props = {"repo": repo_name, "github": project, "number": pull["number"], "status": pull["status"]}
     props.update({key: pull[key] for key in ("head", "base", "merge_commit") if pull.get(key)})
     title = pull["title"] or f"#{pull['number']}"
@@ -318,9 +280,6 @@ def pull_item(sid: str, repo_name: str, project: str, pull: dict) -> dict:
 
 
 def pull_items(ctx, repo_name: str, origin: str, prior: dict):
-    """The pull request items of a repo on GitHub updated since the prior cursor's ``pulls.since``, then their
-    listing; returns the cursor's next ``pulls`` (the prior one when nothing was read). Nothing for a repo elsewhere,
-    a source with ``pulls: false``, EVO_KG_PULLS=0 or no token; a log line when GitHub could not be read."""
     key = gitcli.remote_key(origin) if origin else None
     since = (prior.get("pulls") or {}).get("since") if isinstance(prior.get("pulls"), dict) else None
     kept = {"since": since} if since else None
@@ -346,15 +305,12 @@ def pull_items(ctx, repo_name: str, origin: str, prior: dict):
 
 
 def history_and_pulls(ctx, repo: Path, commit: str, repo_name: str, origin: str):
-    """The commit items of the history, then the pull request items; returns the cursor's next ``pulls``."""
     prior = prior_cursor(ctx)
     yield from history_items(ctx, repo, commit, repo_name, origin, prior)
     return (yield from pull_items(ctx, repo_name, origin, prior))
 
 
 class GitConnector(SourceConnector):
-    """The files of a commit of a checkout, then its history and pull requests (see the module)."""
-
     name = "git"
 
     def features(self) -> dict:
@@ -386,7 +342,6 @@ class GitConnector(SourceConnector):
         yield {"type": "listing", "scope": f"{ctx.source_id}:file:", "complete": True, "count": count}
 
     def _files(self, repo: Path, commit: str, origin: str, branch: str, repo_name: str):
-        """The items of the files of ``commit``, read ones then those known by path only; returns how many."""
         sid, source = self.ctx.source_id, self.ctx.source
         include, exclude, allow = source.get("include"), source.get("exclude"), source.get("allow")
         assets = source.get("assets", True)
@@ -429,5 +384,4 @@ class GitConnector(SourceConnector):
 
 
 def run(ctx):
-    """The messages of a run of the git connector over the source of ``ctx``."""
     return iter(GitConnector(ctx))

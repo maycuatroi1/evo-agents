@@ -14,15 +14,10 @@ __all__ = ["ConnectorContext", "ConnectorError", "ConnectorRun", "connector_of",
 
 
 def load_connector(name: str) -> Callable[[ConnectorContext], Iterable[dict]]:
-    """A builtin name, a ``kg_connectors`` contribution of a core plugin (entry point group evo_agents.plugins), an
-    entry point in group evo_agents.kg.connectors, or ``python:module:function`` for a connector that lives next to a
-    project without being packaged (``connectors.registry``)."""
     return REGISTRY.load(name)
 
 
 def connector_of(ctx: ConnectorContext) -> Connector:
-    """The run of the connector the source of ``ctx`` names: a Connector class runs as it is, a function through
-    FunctionConnector."""
     found = load_connector(ctx.source["connector"])
     if isinstance(found, type) and issubclass(found, Connector):
         return found(ctx)
@@ -30,7 +25,6 @@ def connector_of(ctx: ConnectorContext) -> Connector:
 
 
 def credential_env(source: dict, getter: Callable[[str], str | None] | None = None) -> dict[str, str]:
-    """Resolve the credentials a source declares into environment variables for its connector."""
     getter = getter or evo_cred_get
     env: dict[str, str] = {}
     for entry in source.get("credentials") or []:
@@ -60,9 +54,6 @@ def evo_cred_get(key: str) -> str | None:
 
 
 class ConnectorRun:
-    """Iterate the messages of one connector run. After iteration, ``returncode``, ``exception`` and
-    ``stderr_tail`` describe how the connector ended; a missing ``closed`` message is the checker's job."""
-
     def __init__(self, ctx: ConnectorContext, *, kill_after: int | None = None):
         self.ctx = ctx
         self.kill_after = kill_after

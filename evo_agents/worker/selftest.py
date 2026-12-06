@@ -73,7 +73,6 @@ _GIT = {
 
 
 def scratch_repo() -> Path:
-    """A new git repository with one commit, in the temporary directory."""
     path = Path(tempfile.mkdtemp(prefix="evo-worker-selftest-")).resolve()
     env = {**os.environ, **_GIT}
     (path / "README.md").write_text("A scratch repository for `evo-agents worker selftest`.\n", encoding="utf-8")
@@ -83,9 +82,6 @@ def scratch_repo() -> Path:
 
 
 class BackgroundWatch:
-    """What the events of ``--background`` tell of its command: the agent's call that starts it in the background, a
-    turn of the agent that ends while it runs, and its end, as Claude Code reports them."""
-
     def __init__(self) -> None:
         self.call_id: str | None = None
         self.started_at: float | None = None
@@ -94,7 +90,6 @@ class BackgroundWatch:
         self.status: str | None = None
 
     def see(self, event: AgentEvent) -> str | None:
-        """Follow ``event``; a line to print when it says something of the command."""
         body = event.body
         match event.kind:
             case "tool_call" if self.call_id is None:
@@ -146,8 +141,6 @@ class BackgroundWatch:
 
 
 def gateway_env(runtime: str, url: str, model: str, token: str, env: dict, repo: Path) -> tuple[dict, frozenset]:
-    """The agent's environment ``env`` of a run of ``runtime`` through gateway route ``url`` with ``token`` on
-    ``model``, and the variables the gateway lease set (``RunContext.leased``)."""
     lease = Lease(
         id=0,
         kind=GATEWAY,
@@ -168,7 +161,6 @@ def gateway_env(runtime: str, url: str, model: str, token: str, env: dict, repo:
 
 
 def describe(event: AgentEvent) -> str:
-    """One event in a line: its kind and what it says."""
     body = event.body
     match event.kind:
         case "agent_message_chunk" | "agent_thought_chunk":

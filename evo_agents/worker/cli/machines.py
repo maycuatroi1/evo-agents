@@ -29,7 +29,6 @@ def _ago(at: str | None, now: datetime) -> str:
 
 
 def describe(machine: dict, now: datetime) -> str:
-    """The line of one machine of GET /v1/machines."""
     counts, slots, disk = machine["worker_counts"], machine["slots"], machine.get("disk") or {}
     free = "?" if disk.get("free_gb") is None else f"{disk['free_gb']:.0f} GB free"
     return (

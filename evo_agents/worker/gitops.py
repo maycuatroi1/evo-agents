@@ -137,13 +137,10 @@ class GitError(InfraGitError):
 
 
 class GitAuthError(GitError):
-    """The remote refused the command for its credential: none was there, or the remote did not take it."""
+    pass
 
 
 class GitRemoteUnavailable(GitError):
-    """The remote could not be reached (``remote_failures``: a TLS certificate, DNS, no route, a timeout, a refused
-    connection), not refused: cause ``remote_unavailable``, whose line names ``host`` and ``kind``."""
-
     def __init__(self, message: str, *, host: str, kind: str) -> None:
         super().__init__(remote_failures.marked(message, host, kind))
         self.host = host
@@ -151,23 +148,18 @@ class GitRemoteUnavailable(GitError):
 
 
 class GitIdentityError(GitError):
-    """Git made no commit for lack of an identity (no ``user.name`` or ``user.email`` it can use): the machine's
-    environment, not the work (cause ``environment``)."""
+    pass
 
 
 class PushRefused(GitError):
-    """A push the worker never makes: a default branch, in a run of one step or one its plan does not name."""
+    pass
 
 
 class PushDeclined(GitError):
-    """The remote declined a push by a rule of its own (a hook, a protected branch, a ruleset), not for its credential
-    nor because the branch moved on: nothing of the push landed, and the commits are still here."""
+    pass
 
 
 class PushConflict(GitError):
-    """The remote moved a default branch on, and the run's own commits did not go on top of it, or their verify failed
-    there: ``side_branch`` of the remote has them now (``head``, HEAD as it was), and ``branch`` was not touched."""
-
     def __init__(
         self, message: str, *, branch: str, side_branch: str, head: str, onto: str, commits: tuple[str, ...]
     ) -> None:
@@ -181,9 +173,6 @@ class PushConflict(GitError):
 
 @dataclass(frozen=True)
 class Replay:
-    """How ``push`` puts a plan run's own commits on top of a default branch its plan names when the remote moved it on
-    (see the module's docstring)."""
-
     scratch: Path  # where the worktree the commits are replayed in goes, for the replay alone
     side_branch: str  # the remote branch HEAD goes to when the commits do not go on top: SIDE_BRANCH of the run
     pushed: Collection[str] = ()  # commits the run pushed to the branch before; one the remote dropped is not replayed
@@ -193,8 +182,6 @@ class Replay:
 
 @dataclass(frozen=True)
 class Pushed:
-    """What a push did."""
-
     branch: str  # the remote branch pushed to
     head: str  # HEAD of the worktree, which the branch has now: it points at it, or at a commit after it
     default: bool  # a default branch of the repo, which only a plan run whose plan names it pushes
@@ -219,11 +206,6 @@ def tail(text: str, limit: int = MAX_MESSAGE) -> str:
 
 
 class RunGit(Git):
-    """``git -C cwd`` of a run, in ``env`` (this process's environment when None; a call's own ``env`` replaces it)
-    with no prompt, the C locale and no optional locks, within TIMEOUT unless a call says otherwise. ``arun`` returns
-    ``(exit code, stdout, stderr)``; GitError on a failure when ``check`` (GitAuthError when the remote refused the
-    credential), GitError when git gives no answer in time, the OSError itself when it cannot start."""
-
     def __init__(self, cwd: Path | None, env: Mapping[str, str] | None = None, *, timeout: float = TIMEOUT):
         super().__init__(cwd, timeout=timeout, env=env, inherit=False)
 
@@ -240,9 +222,6 @@ class RunGit(Git):
 
 
 def _failure(command: str, code: int, stdout: str, stderr: str) -> GitError:
-    """The error of ``git COMMAND`` that exited ``code``: GitAuthError when the remote refused its credential,
-    GitRemoteUnavailable when its remote could not be reached, GitIdentityError when git had no identity for a
-    commit."""
     message = f"git {command} failed ({code}): {tail(stderr or stdout)}"
     unreachable = None if AUTH_FAILURE.search(stderr) else remote_failures.remote_failure(stderr)
     if unreachable is not None:
@@ -257,7 +236,6 @@ def _failure(command: str, code: int, stdout: str, stderr: str) -> GitError:
 
 
 async def rev(cwd: Path, ref: str) -> str | None:
-    """The commit ``ref`` names, or None."""
     code, out, _ = await RunGit(cwd).arun("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False)
     return out.strip() if code == 0 and out.strip() else None
 
@@ -272,8 +250,6 @@ async def fetch(cwd: Path, remote: str = "origin", *, env: Mapping[str, str] | N
 
 
 async def clone(origin: str, path: Path, *, env: Mapping[str, str] | None = None) -> None:
-    """Clone ``origin`` into ``path``, which must not exist yet; its parent is made. The clone is made beside it first
-    and moved into place once whole, so a clone cut off midway never leaves a checkout that looks whole behind."""
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.parent / f".{path.name}.clone-{os.getpid()}-{secrets.token_hex(4)}"
     try:
@@ -285,8 +261,6 @@ async def clone(origin: str, path: Path, *, env: Mapping[str, str] | None = None
 
 
 async def remote_urls(cwd: Path, remote: str = "origin") -> list[str]:
-    """The URLs of the remote as its configuration writes them (``url``, then ``pushurl``), before any ``insteadOf``
-    rewrites them; empty when it has none."""
     found: list[str] = []
     for key in ("url", "pushurl"):
         _, out, _ = await RunGit(cwd).arun("config", "--get-all", f"remote.{remote}.{key}", check=False)
@@ -295,7 +269,6 @@ async def remote_urls(cwd: Path, remote: str = "origin") -> list[str]:
 
 
 async def remote_default_branch(cwd: Path, remote: str = "origin") -> str | None:
-    """The branch the remote's HEAD points at, as the last clone or ``remote set-head`` saw it."""
     code, out, _ = await RunGit(cwd).arun(
         "symbolic-ref", "--quiet", "--short", f"refs/remotes/{remote}/HEAD", check=False
     )
@@ -304,7 +277,6 @@ async def remote_default_branch(cwd: Path, remote: str = "origin") -> str | None
 
 
 async def branches_in_worktrees(cwd: Path) -> set[str]:
-    """The branches checked out in any worktree of the repository."""
     _, out, _ = await RunGit(cwd).arun("worktree", "list", "--porcelain")
     return {
         line.removeprefix("branch refs/heads/") for line in out.splitlines() if line.startswith("branch refs/heads/")
@@ -322,16 +294,11 @@ async def check_branch_name(cwd: Path, branch: str) -> bool:
 
 
 async def add_worktree(cwd: Path, path: Path, branch: str, start: str, *, reset: bool) -> None:
-    """A worktree at ``path`` on ``branch`` at ``start``; ``reset`` moves an existing branch there (-B). Its
-    repository ignores what a run makes beside the work (``ignore_worker_files``)."""
     await RunGit(cwd).arun("worktree", "add", "--no-track", "-B" if reset else "-b", branch, str(path), start)
     await ignore_worker_files(cwd)
 
 
 async def ignore_worker_files(cwd: Path) -> bool:
-    """Add WORKER_MADE to the info/exclude of the repository of ``cwd`` (the common one, which its worktrees read),
-    under EXCLUDE_MARK, once; whether it wrote. A repository whose exclude git cannot name or write is left as it is:
-    the commit of a run leaves those paths out anyway (``commit_run``)."""
     code, out, _ = await RunGit(cwd).arun("rev-parse", "--git-common-dir", check=False)
     if code != 0 or not out.strip():
         return False
@@ -349,14 +316,10 @@ async def ignore_worker_files(cwd: Path) -> bool:
 
 
 async def add_detached_worktree(cwd: Path, path: Path, start: str, *, env: Mapping[str, str] | None = None) -> None:
-    """A worktree at ``path`` with HEAD detached at ``start``, on no branch: a review run's, which commits nothing."""
     await RunGit(cwd).arun("worktree", "add", "--detach", str(path), start, env=env)
 
 
 def without_hooks(base: Mapping[str, str] | None = None) -> dict[str, str]:
-    """``base`` (this process's environment when None) with git's configuration that runs no hook and no fsmonitor of
-    the repository, whatever its own configuration says: for the git commands of a judge run in the checkout and
-    worktree of the change it judges (its diff also takes no textconv or external diff, ``diff_text``)."""
     env = dict(os.environ if base is None else base)
     try:
         start = max(0, int(env.get("GIT_CONFIG_COUNT") or 0))
@@ -371,19 +334,12 @@ def without_hooks(base: Mapping[str, str] | None = None) -> dict[str, str]:
 
 
 async def git_dir(cwd: Path, *, env: Mapping[str, str] | None = None) -> str | None:
-    """The absolute git directory of the work tree at ``cwd``, found there and never above it; None without one."""
     found = {**(env if env is not None else os.environ), "GIT_CEILING_DIRECTORIES": str(Path(cwd).parent)}
     code, out, _ = await RunGit(cwd).arun("rev-parse", "--absolute-git-dir", check=False, env=found)
     return out.strip() if code == 0 and out.strip() else None
 
 
 async def restore(cwd: Path, head: str, *, expected_git_dir: str, env: Mapping[str, str] | None = None) -> None:
-    """Put the work tree at ``cwd`` back at commit ``head``, detached: every tracked file as ``head`` has it, every
-    untracked one removed, those a .gitignore or info/exclude hides included (``clean -x``), so nothing a command
-    left reaches the next one or the Judge's agent; what a command installs in the work tree (a virtualenv,
-    node_modules) goes too, and each command that needs it installs it again. Between two commands of the code a judge
-    run judges, which may have removed the work tree's link to its repository or pointed it elsewhere: GitError then,
-    before git touches anything, since its git directory is no longer ``expected_git_dir``."""
     local = {**(env if env is not None else os.environ), "GIT_CEILING_DIRECTORIES": str(Path(cwd).parent)}
     found = await git_dir(cwd, env=local)
     if found is None or Path(found).resolve() != Path(expected_git_dir).resolve():
@@ -396,33 +352,26 @@ HEADS = "refs/heads/"
 
 
 def branch_ref(name: str) -> str:
-    """The full ref of local branch ``name``: ``refs/heads/<name>``."""
     return name if name.startswith("refs/") else f"{HEADS}{name}"
 
 
 async def current_ref(cwd: Path) -> str | None:
-    """The full ref HEAD names at ``cwd`` (``refs/heads/<branch>``); None when HEAD is detached. ``--short`` would
-    print ``heads/<branch>`` in a repo that has a tag of the same name, so nothing compares that."""
     code, out, _ = await RunGit(cwd).arun("symbolic-ref", "--quiet", "HEAD", check=False)
     return out.strip() if code == 0 and out.strip() else None
 
 
 async def current_branch(cwd: Path) -> str | None:
-    """The branch checked out at ``cwd``, by the name it has under ``refs/heads/``; None when HEAD is detached."""
     ref = await current_ref(cwd)
     return ref[len(HEADS) :] if ref and ref.startswith(HEADS) else ref
 
 
 @dataclass(frozen=True)
 class Committed:
-    """What ``commit_run`` did."""
-
     made: bool  # a commit was made
     left_out: tuple[str, ...] = ()  # paths with changes kept out of it, relative to the work tree, sorted
 
 
 def excluded(path: str) -> bool:
-    """Whether ``path`` (relative to the work tree, with /) lies under one of RUN_COMMIT_EXCLUDES, at any depth."""
     where = f"/{path}"
     return any(f"/{prefix}" in where for prefix in RUN_COMMIT_EXCLUDES)
 
@@ -434,24 +383,17 @@ def _left_out(cwd: Path, paths: list[str], added: frozenset[str] = frozenset()) 
 
 
 async def staged_paths(cwd: Path, *, added: bool = False) -> list[str]:
-    """The paths whose index entry differs from HEAD, each side of a rename on its own; with ``added``, only those
-    HEAD lacks."""
     only = ("--diff-filter=A",) if added else ()
     _, out, _ = await RunGit(cwd).arun("diff", "--cached", "--name-only", "--no-renames", *only, "-z")
     return [path for path in out.split("\0") if path]
 
 
 async def _result_pathspec(cwd: Path) -> tuple[str, ...]:
-    """The pathspec that keeps the result directory out of ``git add --all``: none when the work tree already ignores
-    it, since git exits 1 on a pathspec naming an ignored path, an excluding one too ("paths are ignored")."""
     code, _, _ = await RunGit(cwd).arun("check-ignore", "--quiet", "--", RESULT_DIR, check=False)
     return () if code == 0 else (EXCLUDE_RESULT,)
 
 
 async def identity_env(cwd: Path, base: Mapping[str, str] | None = None) -> dict[str, str]:
-    """``base`` (this process's environment when None) with the identity a commit made in ``cwd`` lacks: for the name
-    and the email each, when neither the environment nor git's configuration there (``user.name``, ``user.email``)
-    gives one, WIP_IDENTITY's as author and committer, as ``save_wip`` does. A machine with an identity keeps it."""
     env = dict(os.environ if base is None else base)
     for key in ("name", "email"):
         names = (f"GIT_AUTHOR_{key.upper()}", f"GIT_COMMITTER_{key.upper()}")
@@ -467,10 +409,6 @@ async def identity_env(cwd: Path, base: Mapping[str, str] | None = None) -> dict
 
 
 async def commit_run(cwd: Path, message: str, *, author: str | None = None) -> Committed:
-    """Stage every change of the work tree but the result directory, put the paths a run never commits back as HEAD
-    has them (see the module's docstring), and commit what is left as ``message``, with ``author`` (``Name <email>``)
-    as its author when given; the committer is this machine's git identity either way, WIP_IDENTITY's where the
-    machine has none (``identity_env``)."""
     await RunGit(cwd).arun("add", "--all", "--", ".", *await _result_pathspec(cwd))
     staged = await staged_paths(cwd)
     added = frozenset(await staged_paths(cwd, added=True))
@@ -486,7 +424,6 @@ async def commit_run(cwd: Path, message: str, *, author: str | None = None) -> C
 
 
 async def commit_all(cwd: Path, message: str) -> bool:
-    """``commit_run``; whether it made a commit."""
     return (await commit_run(cwd, message)).made
 
 
@@ -502,10 +439,6 @@ async def diffstat(cwd: Path, base: str, head: str = "HEAD") -> dict:
 async def diff(
     cwd: Path, base: str, head: str = "HEAD", prefix: str | None = None, *, limit: int = DIFF_BYTES
 ) -> bytes:
-    """The binary diff from ``base`` to ``head``; with ``prefix``, its paths are under that directory (a/<prefix>/...),
-    so the diffs of a plan run's repos read as one. Read as git writes it, never more than ``limit`` bytes: a longer
-    diff stops git and is cut at a line, with a last line that says so (``cut_diff``). Git that gives no answer
-    within TIMEOUT seconds is killed (GitError)."""
     where = [f"--src-prefix=a/{prefix}/", f"--dst-prefix=b/{prefix}/"] if prefix else []
     proc = await asyncio.create_subprocess_exec(
         "git",
@@ -539,7 +472,6 @@ async def diff(
 
 
 async def _read_up_to(proc: asyncio.subprocess.Process, limit: int) -> tuple[bytes, bool]:
-    """What ``proc`` writes, until it ends (then it is waited for) or passes ``limit`` bytes; whether it passed."""
     assert proc.stdout is not None
     chunks: list[bytes] = []
     size = 0
@@ -553,8 +485,6 @@ async def _read_up_to(proc: asyncio.subprocess.Process, limit: int) -> tuple[byt
 
 
 def cut_diff(data: bytes, limit: int) -> bytes:
-    """``data``, a diff over ``limit`` bytes, cut after its last whole line that leaves room for a line that says so:
-    at most ``limit`` bytes."""
     note = f"[cut by the worker: the diff is over {limit} bytes]\n".encode()
     if limit < len(note):
         return b""
@@ -565,10 +495,6 @@ def cut_diff(data: bytes, limit: int) -> bytes:
 def check_push(
     branch: str, protected: Collection[str], *, kind: str, plan_branch: str | None, named_branch: str | None = None
 ) -> bool:
-    """Whether a push to ``branch`` goes to a default branch of the repo (one of ``protected``): False when it does
-    not; True when it does and the rule of ``kind`` lets it (``push_rules``: a plan run whose plan names exactly that
-    branch for the repo, ``plan_branch``); PushRefused otherwise. ``named_branch`` is the branch a task names for the
-    repo, which a task run may push; ``kind`` curator is a run of the Curator's (``runner.traits.CURATOR``)."""
     from evo_agents.worker.runner.traits import push_rule  # it names the rules of push_rules, which import this module
 
     return push_rule(kind).check(kind, branch, protected, plan_branch, named_branch)
@@ -583,7 +509,6 @@ def _replays(kind: str) -> bool:
 async def remote_tip(
     cwd: Path, branch: str, remote: str = "origin", *, env: Mapping[str, str] | None = None
 ) -> str | None:
-    """The commit ``branch`` points at on the remote now, or None when the remote has no such branch."""
     _, out, _ = await RunGit(cwd).arun(
         "ls-remote", "--heads", remote, f"refs/heads/{branch}", timeout=NETWORK_TIMEOUT, env=env
     )
@@ -597,8 +522,6 @@ async def remote_tip(
 async def has_commit(
     cwd: Path, tip: str, commit: str, branch: str, remote: str = "origin", *, env: Mapping[str, str] | None = None
 ) -> bool:
-    """Whether ``tip``, which ``branch`` of the remote points at, has ``commit`` in its history: ``tip`` is fetched
-    first when this repository lacks it. False when git cannot tell."""
     if await rev(cwd, tip) is None:
         with contextlib.suppress(GitError):  # the push that follows says what went wrong
             await RunGit(cwd).arun(
@@ -610,21 +533,17 @@ async def has_commit(
 
 
 async def new_commits(cwd: Path, before: str | None, remote: str = "origin", limit: int = MAX_NOTICE_COMMITS) -> list:
-    """The commits of HEAD that ``before`` lacks (or that no branch of the remote has, when ``before`` is None),
-    newest first, at most ``limit``; empty when git cannot tell."""
     since = [f"^{before}"] if before else ["--not", f"--remotes={remote}"]
     code, out, _ = await RunGit(cwd).arun("rev-list", f"--max-count={limit}", "HEAD", *since, check=False)
     return out.split() if code == 0 else []
 
 
 async def unpushed(cwd: Path, remote: str = "origin", rev: str = "HEAD") -> bool:
-    """Whether ``rev`` has a commit that no branch of the remote has; True when git cannot tell."""
     code, out, _ = await RunGit(cwd).arun("rev-list", "--max-count=1", rev, "--not", f"--remotes={remote}", check=False)
     return code != 0 or bool(out.strip())
 
 
 def rejected(exc: Exception) -> bool:
-    """Whether ``exc`` is a push the remote refused as no fast-forward: its branch moved on."""
     return isinstance(exc, GitError) and bool(REJECTED.search(str(exc)))
 
 
@@ -637,10 +556,6 @@ async def send(
     env: Mapping[str, str] | None,
     options: Collection[str] = (),
 ) -> None:
-    """``git push`` of ``source`` (HEAD, or a commit) to ``branch`` of the remote, never forced; PushDeclined when the
-    remote declined it by a rule of its own, whose reason (``REMOTE_REJECTED``) ends the message; PushRefused when a
-    commit it would send holds the value of one of the run's leases (``lease_leaks``, floor S3), or holds a private
-    name of the hub's projects and goes to a repo they publish (``guard.check_push``)."""
     from evo_agents.worker import lease_leaks
     from evo_agents.worker.guards import policy as guard
 
@@ -680,12 +595,6 @@ async def push(
     replay: Replay | None = None,
     named_branch: str | None = None,
 ) -> Pushed:
-    """Push HEAD to ``branch`` of the remote, with git in ``env``: a fast-forward or nothing, never forced. A default
-    branch of the repo (one of ``protected``) only as ``check_push`` allows, PushRefused before anything is sent
-    otherwise. A branch that has HEAD already, pointing at it or at a commit after it, is left alone: a worktree the
-    remote moved past since the run began has nothing to push. With ``replay``, a default branch the remote moved on
-    gets the run's own commits on top of its tip, or PushConflict once they are on the replay's side branch (see the
-    module's docstring)."""
     default = check_push(branch, protected, kind=kind, plan_branch=plan_branch, named_branch=named_branch)
     head = await rev(cwd, "HEAD")
     if head is None:
@@ -703,8 +612,6 @@ async def push(
 
 
 def push_notice(run_id: int, repo: str, pushed: Pushed) -> dict:
-    """The body of the notice ``push_default_branch`` for a push to a default branch, as
-    POST /v1/worker/runs/{id}/notices takes it."""
     count = len(pushed.commits)
     many = "" if count < MAX_NOTICE_COMMITS else " or more"
     title = f"Run #{run_id} pushed {count}{many} commit(s) to {pushed.branch} of {repo}"
@@ -731,8 +638,6 @@ def push_notice(run_id: int, repo: str, pushed: Pushed) -> dict:
 
 
 def conflict_notice(run_id: int, repo: str, conflict: PushConflict) -> dict:
-    """The body of the notice ``run_failed`` a plan run's worker sends when its commits went to the side branch instead
-    of a default branch the remote moved on (PushConflict), as POST /v1/worker/runs/{id}/notices takes it."""
     side, branch = conflict.side_branch, conflict.branch
     title = f"Run #{run_id} could not push {branch} of {repo}: its commits are on {side}"
     lines = [
@@ -757,9 +662,6 @@ def conflict_notice(run_id: int, repo: str, conflict: PushConflict) -> dict:
 
 
 async def changed_paths(cwd: Path, base: str) -> list[str]:
-    """Every path the work tree at ``cwd`` changed since ``base``: committed, staged, changed and untracked, both
-    sides of a rename, the result directory left out, and a path under RUN_COMMIT_EXCLUDES too unless a commit since
-    ``base`` holds it (see the module's docstring); sorted."""
     _, committed, _ = await RunGit(cwd).arun("diff", "--name-only", "--no-renames", "-z", base, "HEAD", check=False)
     _, status, _ = await RunGit(cwd).arun("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
     found = {path for path in committed.split("\0") if path}
@@ -770,8 +672,6 @@ async def changed_paths(cwd: Path, base: str) -> list[str]:
 
 
 async def uncommitted(cwd: Path) -> bool:
-    """Whether the work tree at ``cwd`` has a change a run's commit could take: a path staged, changed or untracked,
-    those under RUN_COMMIT_EXCLUDES and the result directory aside."""
     _, status, _ = await RunGit(cwd).arun("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
     paths = (entry[3:] for entry in status.split("\0") if len(entry) > 3)
     return any(not excluded(path) and not path.startswith(f"{RESULT_DIR}/") for path in paths)
@@ -788,8 +688,6 @@ DIFF_TEXT_LIMIT = 8 * 1024 * 1024  # the most of a judged diff read; a longer on
 async def diff_text(
     cwd: Path, base: str, head: str, limit: int | None = None, *, env: Mapping[str, str] | None = None
 ) -> tuple[str, bool]:
-    """(the text diff from ``base`` to ``head`` as ``git diff`` writes it, binary files named and no textconv of the
-    repository applied, at most ``limit`` characters; whether it was longer and so was cut)."""
     limit = DIFF_TEXT_LIMIT if limit is None else limit
     _, out, _ = await RunGit(cwd).arun(
         "diff",
@@ -806,12 +704,10 @@ async def diff_text(
 
 
 async def detach(cwd: Path) -> None:
-    """Leave the branch the worktree is on, so the owner can check it out elsewhere; the files stay."""
     await RunGit(cwd).arun("checkout", "--quiet", "--detach")
 
 
 async def attach(cwd: Path, branch: str) -> None:
-    """Check ``branch`` out again in a worktree ``detach`` left at its tip; what is not committed stays."""
     await RunGit(cwd).arun("checkout", "--quiet", branch, "--")
 
 
@@ -821,17 +717,12 @@ async def remove_worktree(cwd: Path, path: Path) -> None:
 
 @dataclass(frozen=True)
 class Wip:
-    """What ``save_wip`` kept of a worktree: its HEAD, the WIP commit on top of it and the ref that names it."""
-
     head: str | None
     wip: str
     ref: str
 
 
 async def save_wip(worktree: Path, ref: str, message: str) -> Wip | None:
-    """Commit what the work tree ``worktree`` has that HEAD lacks (tracked or not, ignored files aside) on top of HEAD,
-    through an index of its own so the worktree's stays as it was, and point ``ref`` (under RECOVERY_REFS, shared by
-    every worktree of the checkout) at that commit; None when nothing is uncommitted. HEAD and its branch do not move."""
     _, status, _ = await RunGit(worktree).arun("status", "--porcelain", "--untracked-files=all")
     if not status.strip():
         return None
@@ -856,8 +747,6 @@ async def prune_worktrees(cwd: Path) -> None:
 
 
 async def unpushed_commits(cwd: Path, branch: str) -> int:
-    """How many commits ``branch`` has that no remote-tracking branch and no other local branch holds; 0 when it does
-    not exist."""
     code, out, _ = await RunGit(cwd).arun(
         "rev-list", "--count", branch, "--not", f"--exclude={branch}", "--branches", "--remotes", "--", check=False
     )
@@ -865,12 +754,10 @@ async def unpushed_commits(cwd: Path, branch: str) -> int:
 
 
 async def keep_ref(cwd: Path, ref: str, commit: str) -> None:
-    """Point ``ref`` (under RECOVERY_REFS) at ``commit``."""
     await RunGit(cwd).arun("update-ref", ref, commit)
 
 
 async def drop_ref(cwd: Path, ref: str, *, collect: bool = True) -> None:
-    """Delete ``ref``; with ``collect``, also prune what nothing else reaches any more, so the disk gets the space."""
     await RunGit(cwd).arun("update-ref", "-d", ref, check=False)
     if collect:
         await RunGit(cwd).arun("reflog", "expire", "--expire-unreachable=now", "--all", check=False)

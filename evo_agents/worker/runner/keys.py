@@ -38,12 +38,10 @@ CLOCK_SLACK_NS = 2_000_000_000
 
 
 def ssh_dir(env: Mapping[str, str]) -> Path:
-    """The ``~/.ssh`` the doctor reads: under HOME of ``env``, else this user's home."""
     return (Path(env["HOME"]) if env.get("HOME") else Path.home()) / ".ssh"
 
 
 def keys_root(env: Mapping[str, str]) -> Path:
-    """``~/.evo/keys-of-runs`` of the home of ``env``."""
     return (Path(env["HOME"]) if env.get("HOME") else Path.home()) / KEYS_DIR
 
 
@@ -52,7 +50,6 @@ def run_keys_dir(root: Path, run_id: int) -> Path:
 
 
 def _files(root: Path) -> dict[str, int]:
-    """{path relative to ``root``: inode} of the files under it, at most MAX_FILES."""
     found: dict[str, int] = {}
     if not root.is_dir():
         return found
@@ -71,7 +68,6 @@ def _files(root: Path) -> dict[str, int]:
 
 
 def is_private_key(path: Path) -> bool:
-    """Whether ``path`` is a regular file that starts as a private key does (its first KEY_HEAD_BYTES)."""
     try:
         if path.is_symlink() or not path.is_file():
             return False
@@ -83,14 +79,11 @@ def is_private_key(path: Path) -> bool:
 
 @dataclass(frozen=True)
 class Snapshot:
-    """What ``~/.ssh`` held when a run started: each file and its inode, and the time (ns since the epoch)."""
-
     started_ns: int
     files: dict[str, int]
 
     @classmethod
     def taken(cls, run_dir: Path, ssh: Path) -> Snapshot:
-        """The run's snapshot kept in ``run_dir``, or one taken of ``ssh`` now and kept there."""
         path = run_dir / SNAPSHOT
         data = JsonFile(path).read_object()
         try:
@@ -106,8 +99,6 @@ class Snapshot:
         return snapshot
 
     def new_keys(self, ssh: Path) -> list[Path]:
-        """The private keys under ``ssh`` that came after the snapshot: at a path it did not hold, and changed (ctime)
-        since it was taken; never a file it held."""
         found = []
         for relative, _inode in sorted(_files(ssh).items()):
             if relative in self.files or relative.endswith(".pub"):
@@ -140,8 +131,6 @@ def _free(target: Path) -> Path:
 
 
 def move_keys(snapshot: Snapshot, ssh: Path, root: Path, run_id: int) -> list[Moved]:
-    """Move each private key of ``ssh`` the run made (``Snapshot.new_keys``) into the run's directory under ``root``,
-    mode 0700, with its ``.pub`` when that came after the snapshot too, and add them to its MANIFEST; what moved."""
     keys = snapshot.new_keys(ssh)
     if not keys:
         return []
@@ -175,15 +164,12 @@ def _note(target_dir: Path, run_id: int, moved: list[Moved]) -> None:
 
 @dataclass(frozen=True)
 class LeftKeys:
-    """The keys a run left that the worker moved: the run, its directory and where each key was."""
-
     run_id: int
     directory: Path
     sources: tuple[str, ...]
 
 
 def left_keys(root: Path) -> list[LeftKeys]:
-    """The private keys moved under ``root``, by run, oldest run first; a directory that holds none is left out."""
     found: list[LeftKeys] = []
     if not root.is_dir():
         return found

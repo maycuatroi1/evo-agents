@@ -62,9 +62,6 @@ MAX_REASON_CHARS = 2000
 
 
 class SessionFigures(ArmFigures):
-    """What one session's agent did, from its events: its turns and tool calls (``ArmFigures``), and the text of each
-    failed one."""
-
     def __init__(self):
         super().__init__()
         self.titles: dict[str, str] = {}
@@ -86,7 +83,6 @@ class SessionFigures(ArmFigures):
 
 
 def _hub(run: Run):
-    """The hub of the worker that runs ``run``; RunFailed for a worker signed in to none."""
     hub = run.daemon.hub
     if hub is None:
         raise RunFailed("the worker is signed in to no hub")
@@ -94,8 +90,6 @@ def _hub(run: Run):
 
 
 class EvolveHub:
-    """The hub's side of the evolution (``evolve_loop.Hub``), with the run's own key."""
-
     def __init__(self, run: Run):
         self.run = run
 
@@ -113,9 +107,6 @@ class EvolveHub:
 
 
 class RunSeams:
-    """What the evolution does through the run (``evolve_eval.Seams``): the directory of a task, the agent and the
-    verify."""
-
     def __init__(self, owner: EvolveRun):
         self.owner = owner
         self.run = owner.run
@@ -162,7 +153,6 @@ class RunSeams:
         return measure.Session(cost, figures.turns, figures.errors, reason, summary)
 
     async def verify(self, command: str, cwd: Path) -> measure.Checked:
-        """``command`` run by the worker as code it does not trust; the event says its exit code alone."""
         run = self.run
         run.check()
         command = await self.owner.localized(command, self.owner.harness_repo, cwd)
@@ -175,8 +165,6 @@ class RunSeams:
 
 
 def place_files(root: Path, repository: Path, components: Mapping[str, str | None]) -> None:
-    """A git candidate's files in ``repository`` (None removes one), and each skill's files under .claude/skills/ of
-    ``root``, where the agent's runtime loads them."""
     files.write_texts(components, repository)
     skills = sorted({found for found in map(replay.skill_dir, components) if found})
     for skill in skills:
@@ -190,8 +178,6 @@ def place_files(root: Path, repository: Path, components: Mapping[str, str | Non
 
 
 def place_agent(root: Path, agent, components: Mapping[str, str | None]) -> None:
-    """An agent_config candidate in ``root``: its instructions as CLAUDE.md and AGENTS.md, its skill as
-    .claude/skills/<agent>/SKILL.md."""
     instructions, skill = (components.get(axis) for axis in evolve.AGENT_AXES)
     files.write_texts({"CLAUDE.md": instructions, "AGENTS.md": instructions}, root)
     name = gitops.folder_name(str(agent or "agent"))
@@ -206,8 +192,6 @@ async def write_branch(
     message: str,
     push: Callable[[Path], Awaitable[gitops.Pushed]],
 ) -> gitops.Pushed | None:
-    """``texts`` committed on ``base`` in a new worktree of ``checkout`` at ``worktree`` and pushed with ``push``;
-    what was pushed, None when they change nothing. The worktree is removed after."""
     await gitops.add_detached_worktree(checkout, worktree, base)
     try:
         if await measure.commit_candidate(worktree, texts, message) is None:
@@ -219,9 +203,6 @@ async def write_branch(
 
 
 class EvolveRun(ReplayRun):
-    """An evolve run: the inputs read with its key, the evolution in its directory, the best candidate written on its
-    branch and reported. It lays out each task as a replay run lays out an arm, and ends as one."""
-
     traits = run_kinds.KINDS["evolve"]
 
     def __init__(self, run: Run):
@@ -304,8 +285,6 @@ class EvolveRun(ReplayRun):
         return await evolution.run()
 
     async def prepare_evolution(self) -> None:
-        """The run's directory, the checkout fetched, the base commit read and, for git, the baseline when the hub
-        sent none."""
         inputs = self.inputs
         self.directory.claim("queue the evolution again")
         self.directory.enter()
@@ -326,8 +305,6 @@ class EvolveRun(ReplayRun):
             self.run.note(f"The baseline: {len(inputs['baseline'])} file(s) at {base[:12]}.", base_sha=base)
 
     async def repository_of(self, task: Mapping, root: Path) -> Path:
-        """A new repository for ``task`` under ``root``: of the evolution's repo at the task's base commit (else the
-        evolution's), or an empty one when it evolves no repo."""
         if self.source is None:
             repository = root / "work"
             repository.mkdir(parents=True)
@@ -339,14 +316,11 @@ class EvolveRun(ReplayRun):
         return repository
 
     def root(self) -> Path:
-        """The run's directory, entered before the evolution starts (``prepare``)."""
         if self.directory.path is None:
             raise RunFailed("the run's directory is not made yet")
         return self.directory.path
 
     def session_budget(self) -> dict | None:
-        """The caps of the next session: what is left of the run's cost, the run's agent time (counted over its
-        sessions) and its turns."""
         total = self.total
         if not total:
             return None
@@ -357,8 +331,6 @@ class EvolveRun(ReplayRun):
         return {**found, "spent_usd": 0.0, "spent_seconds": 0.0}
 
     async def write_best(self, best: Candidate | None) -> gitops.Pushed | None:
-        """For a git target, the best candidate committed on the base commit and pushed to the run's branch, when it
-        differs from the baseline; None otherwise."""
         run, inputs = self.run, self.inputs
         baseline = inputs.get("baseline") or {}
         if best is None or self.target != evolve.TARGETS[0] or best.components == baseline or self.source is None:

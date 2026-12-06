@@ -42,7 +42,6 @@ MAX_BRANCH_CHARS = 255
 
 
 def registry_clusters(paths: Iterable[Path] | None = None) -> list[dict]:
-    """The clusters of every registry file there is, in the order of ``paths``."""
     clusters = []
     for path in paths if paths is not None else REGISTRY_PATHS:
         with contextlib.suppress(OSError, ValueError):
@@ -57,7 +56,6 @@ def _same_hub(a: str, b: str) -> bool:
 
 
 def project_clusters(clusters: list[dict], project: str, hub_url: str) -> list[dict]:
-    """The clusters of ``project`` on the hub at ``hub_url``."""
     found = []
     for cluster in clusters:
         hub = cluster.get("hub")
@@ -71,7 +69,6 @@ def project_clusters(clusters: list[dict], project: str, hub_url: str) -> list[d
 
 
 def git_branch(path: Path) -> str | None:
-    """The branch checked out at the work tree ``path``, read from its HEAD; None when detached or unreadable."""
     dot_git = path / ".git"
     with contextlib.suppress(OSError, ValueError):
         if dot_git.is_file():  # a linked worktree or a submodule: "gitdir: <path>"
@@ -100,7 +97,6 @@ def _entry(path: Path) -> dict | None:
 
 
 def discover(config: WorkerConfig, clusters: list[dict] | None = None) -> dict[str, dict]:
-    """``{"<project>/<repo>": {"path", "branch"}}`` for the worker's projects (see the module's docstring)."""
     clusters = registry_clusters() if clusters is None else clusters
     found: dict[str, dict] = {}
 
@@ -136,7 +132,6 @@ def discover(config: WorkerConfig, clusters: list[dict] | None = None) -> dict[s
 
 
 def project_workspace(config: WorkerConfig, project: str, clusters: list[dict] | None = None) -> Path | None:
-    """The workspace the repos of ``project`` are placed in (see the module's docstring); None when nothing names one."""
     clusters = registry_clusters() if clusters is None else clusters
     own = project_clusters(clusters, project, config.url)
     workspace = next((c.get("workspace") for c in own if isinstance(c.get("workspace"), str)), None)
@@ -147,8 +142,6 @@ def project_workspace(config: WorkerConfig, project: str, clusters: list[dict] |
 def clone_place(
     config: WorkerConfig, project: str, repo: str, path: str | None, home: Path, clusters: list[dict] | None = None
 ) -> Path:
-    """Where a clone of ``repo`` of ``project`` goes: ``path`` as the hub registered it (else the repo's name) placed in
-    the project's workspace (``project_workspace``), else ``checkouts/<project>/<repo>`` in the worker's ``home``."""
     workspace = project_workspace(config, project, clusters)
     if workspace is not None:
         return place(path or repo, workspace)
@@ -156,7 +149,6 @@ def clone_place(
 
 
 def default_branch_of(config: WorkerConfig, project: str, repo: str) -> str | None:
-    """The repo's default branch as the hub lists it, when config.json holds the project's repos."""
     for entry in (config.repos.get(project) or {}).get("repos") or []:
         if isinstance(entry, dict) and entry.get("name") == repo and isinstance(entry.get("default_branch"), str):
             return entry["default_branch"]
@@ -164,8 +156,6 @@ def default_branch_of(config: WorkerConfig, project: str, repo: str) -> str | No
 
 
 def hub_repos(project: dict) -> dict:
-    """What config.json keeps of a project as GET /v1/projects/{p} answers it: the workspace it was registered with,
-    its repos (each with its path, default branch and origin), and the path of its harness."""
     harness = project.get("harness") if isinstance(project.get("harness"), dict) else {}
     repos = []
     for repo in project.get("repos") or []:

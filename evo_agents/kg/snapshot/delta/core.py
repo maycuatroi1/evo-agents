@@ -34,13 +34,11 @@ _ORDER = operator.itemgetter("rel", "src", "dst", "id")  # ``edge_order``, read 
 
 
 class DeltaError(ValueError):
-    """A delta that does not apply to the snapshot it was given: read the rows whole instead."""
+    pass
 
 
 @dataclass(frozen=True)
 class Delta:
-    """What a build changed: per kind of row, the keys it touched and the rows those keys hold now."""
-
     base: str  # the content hash of the snapshot it applies to
     content_hash: str  # the content hash of the build that made it
     top: tuple[tuple[int, int], frozenset[str]]
@@ -67,7 +65,6 @@ class Delta:
 
 
 def apply(snap: Snapshot, delta: Delta) -> Snapshot:
-    """The snapshot ``delta`` makes of ``snap``; raises DeltaError when ``snap`` is not the one it applies to."""
     if snap.content_hash != delta.base:
         raise DeltaError(f"the delta applies to {delta.base}, not to {snap.content_hash}")
     read, held, node_old, edge_old = _graph(snap, delta)
@@ -115,8 +112,6 @@ def apply(snap: Snapshot, delta: Delta) -> Snapshot:
 
 
 def _graph(snap: Snapshot, delta: Delta) -> tuple[list[dict], list[dict], array, array]:
-    """(the nodes by id, the edges by ``edge_order``, each with both ends among the nodes, and per node and per edge
-    its number in ``snap``, -1 for one ``delta`` wrote) after ``delta``."""
     touched = frozenset(delta.node_ids)
     fresh = sorted(map(node_dict, delta.nodes), key=lambda n: n["id"])
     if any(n["id"] not in touched for n in fresh):
@@ -138,8 +133,6 @@ def _graph(snap: Snapshot, delta: Delta) -> tuple[list[dict], list[dict], array,
 
 
 def _spliced_graph(snap: Snapshot, touched: frozenset[str], fresh: list[dict], one: Shared, rows: dict, changed):
-    """``_graph`` with numpy, at the cost of the change: the old nodes and edges dropped are found by the index and
-    by the edges' id hashes (``_edge_hashes``), the new ones placed by bisection, and the rest copied as slices."""
     np = _np
     assert np is not None
     index, born = snap.index, {n["id"] for n in fresh}
@@ -177,9 +170,6 @@ def _spliced_graph(snap: Snapshot, touched: frozenset[str], fresh: list[dict], o
 
 
 def _edge_places(snap: Snapshot, new: list[dict]) -> list[int]:
-    """Per edge of ``new``, where ``edge_order`` puts it among the edges of ``snap``: (relation, source, target) as
-    one integer, the old edges' read from their numbers, so a bisection compares integers, and the id only among
-    the edges of the same three."""
     np = _np
     assert np is not None
     if not new or not snap.edges:
@@ -195,8 +185,6 @@ def _edge_places(snap: Snapshot, new: list[dict]) -> list[int]:
     ranks = {rel: i for i, rel in enumerate(rels)}
 
     def coded(names: list[str], known, values) -> object:
-        """Per name, twice its number in ``known`` plus one, or for a name ``known`` lacks twice where it would go
-        among ``values``."""
         return np.fromiter(
             (
                 2 * x + 1 if x is not None else 2 * bisect.bisect_left(values, name)
@@ -217,10 +205,6 @@ def _edge_places(snap: Snapshot, new: list[dict]) -> list[int]:
 
 
 def _spliced(items, dropped: list[int], fresh: list, places: list[int]) -> tuple[list, array]:
-    """(``items`` without those at the ascending positions ``dropped``, with each of ``fresh`` put before the item
-    at its position in ``places``, which ascend; per item, its number in ``items``, -1 if fresh). The items kept are
-    copied as slices of the runs they shift by as much, a new one taking the place of one dropped inside a run, so
-    a delta that rewrites what it drops costs a slice per added or dropped item that is not such a pair."""
     np = _np
     assert np is not None
     kept = np.delete(np.arange(len(items), dtype=np.int64), np.asarray(dropped, dtype=np.int64))
@@ -240,10 +224,6 @@ def _spliced(items, dropped: list[int], fresh: list, places: list[int]) -> tuple
 
 
 def warmed(snap: Snapshot) -> Snapshot:
-    """``snap`` with the parts a delta reads from the old snapshot made now, as the next delta would make them: the
-    edges' id hashes, the policies, the alias holders, and the text index's row keys and table starts. A snapshot
-    read in full has none of them, and its first delta would make them all, some 200 ms of a large graph; a delta's
-    snapshot gets them carried. Without numpy, ``snap`` as it is."""
     if _np is None:
         return snap
     _edge_hashes(snap)
@@ -257,7 +237,6 @@ def warmed(snap: Snapshot) -> Snapshot:
 
 
 def _edge_hashes(snap: Snapshot):
-    """The hash of each edge's id of ``snap``, as an int64 numpy array, kept on it and carried by ``apply``."""
     np = _np
     assert np is not None
     found = snap.__dict__.get("_edge_hashes")
@@ -268,7 +247,6 @@ def _edge_hashes(snap: Snapshot):
 
 
 def _carried_hashes(snap: Snapshot, out: Snapshot, edge_old: array) -> None:
-    """Keep on ``out`` the hashes of its edges' ids, those of the edges kept taken from ``snap``."""
     np = _np
     held = snap.__dict__.get("_edge_hashes")
     if np is None or held is None or len(held) != len(snap.edges):
@@ -285,8 +263,6 @@ def _carried_hashes(snap: Snapshot, out: Snapshot, edge_old: array) -> None:
 
 
 def _kept_edges(snap: Snapshot, changed: frozenset[str], gone: frozenset[str]) -> array:
-    """The numbers of the edges of ``snap`` neither ``changed`` nor of a node ``gone``, ascending: the ends of an edge
-    read by its node numbers (``Snapshot.src``, ``dst``), not by its dict."""
     drop = {i for i, edge_id in enumerate(paced(map(_ID, snap.edges))) if edge_id in changed}
     ends = {snap.index[nid] for nid in gone if nid in snap.index}
     if ends and _np is not None and len(snap.src):
@@ -305,7 +281,6 @@ def _kept_edges(snap: Snapshot, changed: frozenset[str], gone: frozenset[str]) -
 
 
 def _merged(kept: list, numbers: array, fresh: list, key) -> tuple[list, array]:
-    """(``kept`` and ``fresh``, both by ``key``, merged by it; per item, its number in ``numbers`` or -1 if fresh)."""
     out: list = []
     old = array("i")
     last = 0
@@ -322,8 +297,6 @@ def _merged(kept: list, numbers: array, fresh: list, key) -> tuple[list, array]:
 
 
 def _provenance(snap: Snapshot, changed: dict[str, tuple[tuple, tuple, tuple]]):
-    """(units, where, derivations) of ``snap`` with the rows of each element of ``changed`` in place of its own;
-    those of ``snap`` themselves when nothing changed."""
     if not changed:
         return snap.units, snap.where, snap.derivations
     units, where, derivations = dict(snap.units), dict(snap.where), dict(snap.derivations)
@@ -345,11 +318,6 @@ def _provenance(snap: Snapshot, changed: dict[str, tuple[tuple, tuple, tuple]]):
 
 
 def _vectors(held: Vectors | None, delta: Delta) -> Vectors | None:
-    """The vectors of ``held`` with the rows ``delta`` touched in place of their own, by key, as a read of every row
-    orders them: a build of a graph with vectors embeds the rows whose text changed, which every build of a living
-    project has, and a whole read for each took minutes and a second graph's memory. Once a search by meaning made
-    the matrix of ``held`` (``Vectors._matrix``), the new one is made from it, the rows themselves gone. Raises
-    DeltaError for vectors of another model, size or mode, or ones held without their keys."""
     if not delta.vector_keys:
         return held
     if held is None or delta.vector_info is None or len(held.keys) != len(held.node_ids):

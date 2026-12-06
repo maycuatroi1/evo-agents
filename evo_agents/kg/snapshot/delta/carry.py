@@ -25,9 +25,6 @@ _ID = operator.itemgetter("id")
 
 
 class Carry:
-    """Per node and per edge after the delta, its number in the old snapshot, -1 for one the delta wrote; and per
-    node of the old snapshot, its number after the delta, -1 for one the delta wrote or dropped."""
-
     def __init__(self, snap: Snapshot, node_old: array, edge_old: array):
         np = _np
         assert np is not None
@@ -54,9 +51,6 @@ def _uint32(values) -> array:
 def made(
     snap: Snapshot, read: list[dict], held: list[dict], node_old: array, edge_old: array, **parts
 ) -> Snapshot | None:
-    """The snapshot of node dicts ``read`` and edge dicts ``held`` (``Snapshot.made``), its parts carried from
-    ``snap`` by the old numbers ``node_old`` and ``edge_old``; ``parts`` are ``Snapshot.made``'s other arguments.
-    None without numpy, or when the names cannot be carried (a node with aliases touched)."""
     if _np is None:
         return None
     carry = Carry(snap, node_old, edge_old)
@@ -96,7 +90,6 @@ def made(
 
 
 def _ends(carry: Carry, held: list[dict], old: array, index: dict[str, int], end: str):
-    """Per edge of ``held``, the number of its ``end`` node: carried for an edge kept whose end was not written."""
     np = _np
     assert np is not None
     out = np.full(len(held), -1, dtype=np.int64)
@@ -111,7 +104,6 @@ def _ends(carry: Carry, held: list[dict], old: array, index: dict[str, int], end
 
 
 def _groups(carry: Carry, held: list[dict]) -> dict:
-    """The edge numbers per (relation, status), as ``Snapshot.made`` groups them, as numpy arrays."""
     np = _np
     assert np is not None
     keys = list(carry.snap.partitions)
@@ -137,7 +129,6 @@ def _groups(carry: Carry, held: list[dict]) -> dict:
 
 
 def _policies(carry: Carry, read: list[dict], held: list[dict]) -> snapshot_masks.Policies:
-    """The policies of the nodes and edges: the old snapshot's numbers for those kept, its keys first."""
     np = _np
     assert np is not None
     old = snapshot_masks.of(carry.snap)
@@ -157,8 +148,6 @@ def _policies(carry: Carry, read: list[dict], held: list[dict]) -> snapshot_mask
 
 
 def _counts(carry: Carry, read, held, src, dst, policies) -> tuple[tuple, tuple, tuple]:
-    """(node_counts, edge_counts, shape) as ``snapshot._graph_counts`` counts them: the edges' by policy number, the
-    nodes' and the shapes' as the old snapshot's, less those of the nodes and edges written, plus theirs now."""
     np = _np
     assert np is not None
     snap, policy = carry.snap, snapshot_masks.policy
@@ -197,8 +186,6 @@ def _shape(nodes, edges, src, dst, which):
 
 
 def alias_holders(snap: Snapshot) -> dict[str, tuple[str, ...]]:
-    """Per alias of ``snap``, the ids of the nodes that hold it, ascending: the first is the one it names. Kept on
-    the snapshot and carried by ``made``."""
     found = snap.__dict__.get("_alias_holders")
     if found is None:
         held: dict[str, list[str]] = {}
@@ -211,9 +198,6 @@ def alias_holders(snap: Snapshot) -> dict[str, tuple[str, ...]]:
 
 
 def _names(carry: Carry, read: list[dict]) -> tuple[dict, dict | None, dict]:
-    """(the node ids per id, name and alias, as ``Snapshot.made`` makes them; the node id per alias, None when no
-    alias changed; the holders of each alias, ``alias_holders``): the old snapshot's, those of the keys a node
-    written held before or holds now made again, at the cost of the nodes written."""
     np = _np
     assert np is not None
     snap = carry.snap

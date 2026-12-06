@@ -69,8 +69,6 @@ _PLACEHOLDER = (
 
 
 def sentence_password(match: re.Match) -> str | None:
-    """The password ``SENTENCE_PASSWORD`` found in ``match``, trailing sentence punctuation left out; None when what
-    follows the words is not one: a placeholder, a word (letters alone), a number."""
     value = match["value"].rstrip(TRAILING)
     if len(value) < 6 or any(pattern.search(value) for pattern in _PLACEHOLDER):
         return None

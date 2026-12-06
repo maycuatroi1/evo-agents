@@ -65,7 +65,7 @@ DISK_HEADROOM_SHARE = 0.25
 
 
 class WorkerStateError(Exception):
-    """The state on disk is missing or unreadable; ``str`` says what to do."""
+    pass
 
 
 class NotJoined(WorkerStateError):
@@ -82,7 +82,7 @@ class WorkerConfig:
     labels: list[str] = field(default_factory=list)
     plugins: list[str] = field(default_factory=list)  # whose runtimes it takes, as its owner set them on the hub
     allow_web_terminal: bool = False
-    # its owner's lock on the version, as the hub last sent it (0048); None until a hub sent one. A daemon the hub stops
+    # its owner's lock on the version, as the hub last sent it; None until a hub sent one. A daemon the hub stops
     # with 426 updates itself only when this says False (``selfupdate``)
     version_locked: bool | None = None
     owner: str | None = None
@@ -131,19 +131,14 @@ class WorkerConfig:
 
 
 def disk_headroom(reserve_gb: float) -> float:
-    """The gigabytes over a reserve of ``reserve_gb`` the cleanup makes room up to by default: the larger of
-    ``DISK_HEADROOM_GB`` and ``DISK_HEADROOM_SHARE`` of the reserve."""
     return max(DISK_HEADROOM_GB, DISK_HEADROOM_SHARE * reserve_gb)
 
 
 def dir_bytes(path: Path) -> int:
-    """The bytes of the files directly in directory ``path``; 0 when it is not one."""
     return sum(item.stat().st_size for item in path.iterdir() if item.is_file()) if path.is_dir() else 0
 
 
 def revoked_exit(env: Mapping[str, str]) -> int:
-    """The exit status for a machine that is no longer a worker: EVO_WORKER_REVOKED_EXIT when it holds a status from
-    0 to 255, else EXIT_REVOKED."""
     try:
         value = int(env.get(REVOKED_EXIT_VARIABLE) or EXIT_REVOKED)
     except ValueError:
@@ -152,14 +147,10 @@ def revoked_exit(env: Mapping[str, str]) -> int:
 
 
 def default_root() -> Path:
-    """``$EVO_WORKER_HOME``, else ``~/.evo/worker``; the background service pins the variable to the directory it was
-    installed with."""
     return Path(os.environ.get(HOME_VARIABLE) or "~/.evo/worker").expanduser()
 
 
 class WorkerHome:
-    """The paths of the state directory, and reading and writing what lies there."""
-
     def __init__(self, root: Path | None = None):
         self.root = Path(root) if root is not None else default_root()
         self.config_path = self.root / "config.json"
@@ -172,12 +163,9 @@ class WorkerHome:
         self.recovery_path = self.root / "recovery.jsonl"  # the WIP commits of merged runs' worktrees removed
 
     def ensure(self) -> None:
-        """Create the directories, mode 0700 whatever the umask, and narrow an older directory that is wider."""
         for directory in (self.root, self.spool_dir, self.runs_dir, self.worktrees_dir):
             directory.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
             os.chmod(directory, DIR_MODE)
-
-    # Credentials and configuration
 
     def joined(self) -> bool:
         return self.config_path.exists() and self.token_path.exists()
@@ -213,28 +201,19 @@ class WorkerHome:
         return token
 
     def forget(self) -> None:
-        """Delete the token and the configuration; spool, runs and worktrees stay for the cleanup."""
         for path in (self.token_path, self.config_path):
             path.unlink(missing_ok=True)
-
-    # Runs
 
     def run_dir(self, run_id: int) -> Path:
         return self.runs_dir / str(int(run_id))
 
     def run_tmp(self, run_id: int) -> Path:
-        """The run's own temporary directory, its agent's TMPDIR: the cleanup deletes it once the run ended
-        (``daemon.cleanup.Cleanup.sweep_tmp``), as nothing cleaned what runs left straight in /tmp (137 GB on one
-        worker on 2026-11-16, which then ran out of memory and hung)."""
         return self.run_dir(run_id) / "tmp"
 
     def worktree_path(self, project: str, run_id: int) -> Path:
         return self.worktrees_dir / f"{project}-{int(run_id)}"
 
     def save_run(self, record: dict) -> None:
-        """Write the record of a run. When the atomic write fails (a full disk has no room for the temporary file),
-        the record is written over the one there in place, as compact JSON, which fits the blocks the old one holds:
-        the end of a run (``finished_at``) is kept even then."""
         directory = self.run_dir(record["id"])
         directory.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
         path = directory / "run.json"
@@ -259,7 +238,6 @@ class WorkerHome:
         return records
 
     def load_run(self, run_id: int) -> dict | None:
-        """The record of run ``run_id`` on this machine, or None."""
         with contextlib.suppress(OSError, ValueError):
             record = json.loads((self.run_dir(run_id) / "run.json").read_text(encoding="utf-8"))
             if isinstance(record, dict) and record.get("id") == int(run_id):
@@ -267,20 +245,15 @@ class WorkerHome:
         return None
 
     def decisions_path(self, run_id: int) -> Path:
-        """Where ``evo-agents worker ask`` notes each decision a plan run's agent asked, for the daemon to wait on."""
         return self.run_dir(run_id) / "decisions.jsonl"
 
     def browser_logins_path(self, run_id: int) -> Path:
-        """Where ``evo-agents worker browser login`` notes each login its agent asked, for the daemon to save the
-        profile when the answer is Done (``browser.logins``)."""
         return self.run_dir(run_id) / "browser-logins.jsonl"
 
     def pushes_path(self, run_id: int) -> Path:
-        """Where ``evo-agents worker step`` notes each commit a plan run pushed to a default branch."""
         return self.run_dir(run_id) / "pushes.jsonl"
 
     def note_push(self, run_id: int, repo: str, branch: str, head: str) -> None:
-        """Note that plan run ``run_id`` pushed ``head`` to ``branch`` of ``repo``'s origin."""
         directory = self.run_dir(run_id)
         directory.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
         line = json.dumps({"repo": repo, "branch": branch, "head": head}) + "\n"
@@ -288,7 +261,6 @@ class WorkerHome:
             handle.write(line)
 
     def pushed(self, run_id: int, repo: str, branch: str) -> list[str]:
-        """The commits plan run ``run_id`` pushed to ``branch`` of ``repo``'s origin, as ``note_push`` noted them."""
         found: list[str] = []
         with contextlib.suppress(OSError):
             for line in self.pushes_path(run_id).read_text(encoding="utf-8").splitlines():
@@ -300,15 +272,12 @@ class WorkerHome:
         return found
 
     def note_recovery(self, entry: dict) -> None:
-        """Add a line to recovery.jsonl for the uncommitted changes of a run's worktree kept before it went: when, the
-        run, the repo, the branch, HEAD, the WIP commit, the ref that names it and the checkout it lies in."""
         line = json.dumps({"at": datetime.now(UTC).isoformat(), **entry}) + "\n"
         fd = os.open(self.recovery_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         with os.fdopen(fd, "a", encoding="utf-8") as handle:
             handle.write(line)
 
     def conflict_path(self, run_id: int) -> Path:
-        """Where ``evo-agents worker step`` notes a push of a plan run that went to its side branch instead."""
         return self.run_dir(run_id) / "push_conflict.json"
 
     def save_conflict(self, run_id: int, conflict: dict) -> None:
@@ -318,7 +287,6 @@ class WorkerHome:
         write_atomic(self.conflict_path(run_id), data, FILE_MODE)
 
     def load_conflict(self, run_id: int) -> dict | None:
-        """What ``save_conflict`` wrote for run ``run_id`` (an ``error`` among it), or None."""
         with contextlib.suppress(OSError, ValueError):
             found = json.loads(self.conflict_path(run_id).read_text(encoding="utf-8"))
             if isinstance(found, dict) and found.get("run_id") == int(run_id) and isinstance(found.get("error"), str):
@@ -328,20 +296,16 @@ class WorkerHome:
     def remove_run(self, run_id: int) -> None:
         shutil.rmtree(self.run_dir(run_id), ignore_errors=True)
 
-    # The agent of a run that has not ended
-
     def agent_path(self, run_id: int) -> Path:
         return self.run_dir(run_id) / "agent.json"
 
     def save_agent(self, run_id: int, agent: dict) -> None:
-        """Note the process of the agent that run ``run_id`` started last (``orphans.describe``)."""
         directory = self.run_dir(run_id)
         directory.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
         data = json.dumps({"run_id": int(run_id), **agent}, indent=2, ensure_ascii=False).encode() + b"\n"
         write_atomic(self.agent_path(run_id), data, FILE_MODE)
 
     def load_agents(self) -> dict[int, dict]:
-        """run id -> what agent.json says, for every run with one; a file that does not read is left out."""
         found: dict[int, dict] = {}
         if not self.runs_dir.is_dir():
             return found
@@ -355,25 +319,17 @@ class WorkerHome:
     def remove_agent(self, run_id: int) -> None:
         self.agent_path(run_id).unlink(missing_ok=True)
 
-    # The graphs it keeps fresh
-
     def kg_sync(self) -> list[dict]:
-        """What the daemon's last look at each project whose graph it keeps fresh found (``evo_agents.worker.kg_sync``),
-        as its heartbeat reports it, by project."""
         from evo_agents.worker.kg_sync import shown_state
 
         return shown_state(self.root)
 
     def kg_sync_lines(self) -> list[str]:
-        """The same, as ``evo-agents worker status`` prints it."""
         from evo_agents.worker.kg_sync import status_lines
 
         return status_lines(self.kg_sync())
 
-    # The daemon's pid
-
     def read_pid(self) -> int | None:
-        """The pid in daemon.pid when a process holds its lock; None when no daemon runs."""
         try:
             text = self.pid_path.read_text(encoding="utf-8").strip()
         except OSError:
@@ -386,7 +342,6 @@ class WorkerHome:
 
 
 def _locked(path: Path) -> bool:
-    """Whether another process holds the lock of ``path`` (``PidLock``)."""
     try:
         import fcntl
     except ImportError:  # pragma: no cover - not POSIX
@@ -407,8 +362,6 @@ def _locked(path: Path) -> bool:
 
 
 class PidLock:
-    """daemon.pid, locked for as long as the daemon runs, so a second daemon on the machine refuses to start."""
-
     def __init__(self, path: Path):
         self.path = path
         self.fd: int | None = None
@@ -437,8 +390,6 @@ class PidLock:
 
 
 def _write_in_place(path: Path, data: bytes) -> None:
-    """Write ``data`` over ``path`` from its start and cut what follows: no new file, so no new inode or directory
-    entry, which a full disk may refuse. Not atomic: only for when ``write_atomic`` could not be."""
     fd = os.open(path, os.O_WRONLY)
     try:
         view = memoryview(data)

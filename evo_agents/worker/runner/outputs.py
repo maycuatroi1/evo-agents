@@ -71,8 +71,6 @@ GONE = (401, 403, 404)  # the hub takes no outputs of the run: the run is not th
 
 
 def redacted(data: bytes) -> bytes:
-    """The bytes of a file of text with every lease value the daemon holds masked, as in the run's events; bytes
-    that are not UTF-8 stay as they are."""
     text = data.decode("utf-8", "surrogateescape")
     clean = credentials.scrub(text)
     return data if clean == text else clean.encode("utf-8", "surrogateescape")
@@ -87,8 +85,6 @@ def file_sha256(path: Path) -> str:
 
 
 def outputs_files(base: Path) -> list[tuple[str, Path]]:
-    """(name, path) of each regular file under ``base``, its path below it as the name, sorted; links, and files and
-    folders whose name starts with a dot, left out."""
     found = []
     for root, folders, files in os.walk(base, followlinks=False):
         folders[:] = sorted(name for name in folders if not name.startswith("."))
@@ -101,7 +97,6 @@ def outputs_files(base: Path) -> list[tuple[str, Path]]:
 
 
 def _left_out(item, why: dict[str, str]):
-    """An item of an event's content, the link to an image the run does not send replaced by a line saying why."""
     block = item.get("content") if isinstance(item, dict) else None
     uri = block.get("uri") if isinstance(block, dict) else None
     if uri not in why:
@@ -111,8 +106,6 @@ def _left_out(item, why: dict[str, str]):
 
 
 class Outputs:
-    """The outputs of one run on their way to the hub."""
-
     def __init__(self, run: Run):
         self.run = run
         self.queue = OutputQueue(run.daemon.home, run.id)
@@ -146,10 +139,7 @@ class Outputs:
     def poke(self) -> None:
         self.poked.set()
 
-    # The images of tools' results
-
     def take(self, event: AgentEvent) -> dict:
-        """The body of ``event`` to log, its images (``event.files``) put in the queue as outputs of source tool."""
         if not event.files:
             return event.body
         call = event.body.get("toolCallId")
@@ -192,20 +182,12 @@ class Outputs:
         return None
 
     def _limit(self, limit: str, text: str) -> str:
-        """``text``, said once in the run's log for the images of its tools."""
         if limit not in self.noted:
             self.noted.add(limit)
             self.run.note(f"An image of a tool's result was not kept, nor will the next ones be: {text}.", limit=limit)
         return text
 
-    # .evo-run/outputs/
-
     def _scan(self, running: bool = False) -> tuple[int, list[str]]:
-        """Put each file of the run's .evo-run/outputs/ not sent before, or changed since, in the queue: how many, and
-        the notes for the run's log. Runs in a thread: it reads and hashes the files.
-
-        ``running``, a look while the run runs, puts only a new file whose size and time are those of the look before
-        it: one the agent may still write waits, and one sent and changed since waits for the next step or the end."""
         worktree = self.run.worktree
         base = Path(worktree) / outputs.OUTPUTS_DIR if worktree is not None else None
         if base is None or not base.is_dir():
@@ -236,7 +218,6 @@ class Outputs:
         return put, notes
 
     def _put_found(self, name: str, path: Path, size: int) -> list[str]:
-        """A file of .evo-run/outputs/ in the queue; the note when it is left out instead."""
         try:
             name = outputs.check_name(name)
         except ValueError as exc:
@@ -256,20 +237,12 @@ class Outputs:
         if put:
             self.poke()
 
-    # The end of the run
-
     def rate(self) -> float:
-        """Bytes a second the hub took the run's uploads at, ASSUMED_RATE before the first."""
         if self.put_bytes <= 0 or self.put_seconds <= 0:
             return ASSUMED_RATE
         return self.put_bytes / self.put_seconds
 
     async def _wait(self, floor: float, most: float) -> None:
-        """Wait for the queue to empty: ``floor`` seconds, or as long as sending what the wait began with takes at
-        the run's rate (RATE_MARGIN over it), at most ``most``; the hard stop of the daemon ends it at once. What the
-        wait began with is what it sent since and what is left, the files the last scan adds included, so the end
-        does not move while the hub does not answer. A scan still in the queue holds the floor and the rate's time
-        back until it ends, never past ``most``."""
         loop = asyncio.get_running_loop()
         started, put = loop.time(), self.put_bytes
         begun, ceiling = started, started + max(floor, most)  # begun: when the files left were all in the queue
@@ -293,12 +266,9 @@ class Outputs:
             self.waited += loop.time() - started
 
     def _scanning(self) -> bool:
-        """A scan of .evo-run/outputs/ waits in the queue, or runs."""
         return any(item.scan for item in self.queue.items())
 
     async def settle(self, grace: float = END_GRACE) -> None:
-        """At the end of the run, before its last report: scan .evo-run/outputs/, and wait for the queue to empty, at
-        least ``grace`` seconds, longer as what is left needs at the run's rate, at most MOST_GRACE."""
         if self.task is None or self.task.done():
             return
         with contextlib.suppress(OSError):
@@ -307,9 +277,6 @@ class Outputs:
         await self._wait(grace, MOST_GRACE)
 
     async def close(self, grace: float = CLOSE_GRACE) -> None:
-        """The run is over here: a last scan, at least ``grace`` seconds more for the queue, longer as what is left
-        needs while the end's wait (``settle``) has not used MOST_GRACE, then the loop ends; what is left is said in
-        the run's log. ``grace`` 0, at the daemon's hard stop, waits for nothing."""
         if self.task is None:
             return
         with contextlib.suppress(OSError):
@@ -326,8 +293,6 @@ class Outputs:
             text = f"{left} output(s) of the run were not sent: the hub did not take them in the {self.waited:.0f}s"
             self.run.note(f"{text} the end of the run waited.", left=left)
 
-    # Sending
-
     async def _loop(self) -> None:
         while True:
             self.poked.clear()
@@ -342,9 +307,6 @@ class Outputs:
                 await asyncio.wait_for(self.poked.wait(), delay)
 
     async def _round(self) -> float:
-        """Send what the queue holds, the files a command waits on first, then the smaller before the larger; the
-        seconds to wait before the next round. Every LOOK_EVERY seconds while the run runs, look at its
-        .evo-run/outputs/ first."""
         if not self.settings_read:
             await self._read_settings()
         now = asyncio.get_running_loop().time()
@@ -384,7 +346,6 @@ class Outputs:
         self.base = [int(answer.get("outputs") or 0), int(answer.get("bytes") or 0)]
 
     def _prepare(self, item: Item) -> tuple[dict, bytes] | str:
-        """The output ``item`` is, as the hub records it, and its bytes, redacted when it is text; why not, else."""
         entry = item.entry
         if entry.get("source") == outputs.TOOL and not self.tool_images:
             return "the project takes no images out of tools' results"
@@ -405,7 +366,6 @@ class Outputs:
         return found, data
 
     async def _send_all(self, files: list[Item]) -> bool:
-        """Send ``files`` in batches; False when the hub did not answer, the rest left for the next round."""
         batch: list[tuple[Item, dict, bytes]] = []
         size = 0
         for item in files:
@@ -424,7 +384,6 @@ class Outputs:
         return await self._send(batch) if batch else True
 
     async def _send(self, batch: list[tuple[Item, dict, bytes]]) -> bool:
-        """One batch to the hub; False when the hub did not answer."""
         try:
             recorded = await self._upload(batch)
         except Unreachable as exc:
@@ -439,8 +398,6 @@ class Outputs:
         return True
 
     async def _upload(self, batch: list[tuple[Item, dict, bytes]]) -> list[dict]:
-        """The uploads of what the project lacks, then the outputs recorded, in order; once more when the project lost
-        bytes in between (409). A call that uploaded bytes counts them and its whole time in the run's rate."""
         loop = asyncio.get_running_loop()
         started, put = loop.time(), self.put_bytes
         try:
@@ -477,8 +434,6 @@ class Outputs:
         raise Refused("the hub did not record the outputs")
 
     async def _refused(self, batch: list[tuple[Item, dict, bytes]], exc: HubProblem) -> bool:
-        """The hub refused ``batch``: stop the run's outputs, leave out its tool images, send it one item at a time,
-        or drop its one item, as the refusal says."""
         if exc.status in GONE or isinstance(exc, Outdated):
             self.refused = f"the hub takes no outputs of this run ({exc})"
             self.run.note(f"The run's outputs are not sent: {self.refused}.")
@@ -512,8 +467,6 @@ class Outputs:
         return True
 
     def _full(self, limit: str, name: str, text: str) -> None:
-        """The hub refused file ``name`` past a limit of the run as a whole: said once in the run's log, as the files
-        after it that do not fit are refused the same way."""
         if self.full is None:
             self.full = limit
             self.run.note(
@@ -524,8 +477,6 @@ class Outputs:
             )
 
     def _drop(self, item: Item, why: str, *, said: bool = False) -> None:
-        """Take ``item`` out unsent, with ``why`` for the command that waits on it, and in the run's log unless it was
-        said already."""
         if not said:
             name = item.entry.get("name") or "a file"
             self.run.note(f"{name} was not sent to the run's outputs on the hub: {why}", output=name)

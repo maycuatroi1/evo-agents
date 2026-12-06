@@ -26,8 +26,6 @@ QUIET = {**QUIET_LOGGERS, "aiohttp.access": logging.WARNING, "asyncio": logging.
 
 
 class _WorkerFile(logging.handlers.RotatingFileHandler):
-    """worker.log, created 0600 whatever the umask, as is each file rotation starts."""
-
     def _open(self):
         fd = os.open(self.baseFilename, os.O_WRONLY | os.O_CREAT | os.O_APPEND, FILE_MODE)
         os.fchmod(fd, FILE_MODE)
@@ -35,25 +33,20 @@ class _WorkerFile(logging.handlers.RotatingFileHandler):
 
 
 class _WorkerStream(logging.StreamHandler):
-    """Marks the stderr handler this module installed."""
+    pass
 
 
 def mask(*values: str) -> None:
-    """Mask ``values`` in every log line from now on, whichever handler writes it: the leases of a run, which come
-    after ``configure``."""
     for value in values:
         register_secret(value)
 
 
 def unmask(*values: str) -> None:
-    """Undo one ``mask`` of each of ``values``: the leases a run gave back, once no other run holds them."""
     for value in values:
         unregister_secret(value)
 
 
 def configure(log_path: Path, *, level: str = "INFO", stderr: bool = True, secrets=()) -> None:
-    """Send the process's log records to ``log_path`` (and stderr) as JSON lines, with ``secrets`` masked, and every
-    value given to ``mask`` later."""
     mask(*secrets)
     root = logging.getLogger()
     for handler in list(root.handlers):

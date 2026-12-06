@@ -66,8 +66,6 @@ SYSTEM = (
 
 @dataclass(frozen=True)
 class Seen:
-    """A node as its most public item states it: what the model is shown of it, and that item."""
-
     kind: str
     name: str
     description: str
@@ -76,17 +74,11 @@ class Seen:
 
 
 def merge_on(config: dict) -> bool:
-    """Whether the step asks the model to merge and summarize: the mapping's ``merge``, by default on in the lightrag
-    style only, so a closed mapping builds as it did."""
     found = config.get("merge")
     return found if isinstance(found, bool) else (config.get("style") or "closed") == "lightrag"
 
 
-# -- candidates ---------------------------------------------------------------------------------------------------
-
-
 def candidates(groups: links.Groups, synonym_pairs, limit: int = MAX_PAIRS) -> list[tuple[str, str, str]]:
-    """(smaller id, larger id, why) of the pairs of nodes the model is asked about, in a stable order."""
     found: dict[tuple[str, str], tuple[int, float, str]] = {}
 
     def add(a: str, b: str, why: int, score: float) -> None:
@@ -114,8 +106,6 @@ def candidates(groups: links.Groups, synonym_pairs, limit: int = MAX_PAIRS) -> l
 
 
 def _near(groups: links.Groups):
-    """(a, b, how alike) of the nodes of one kind whose names are near: the words of one all in the other, or alike.
-    Only names that share a word or their first four letters are compared."""
     words: dict[str, list[str]] = {}
     bucket: dict[tuple[str, str], list[str]] = defaultdict(list)
     for nid in sorted(groups.name):
@@ -141,11 +131,7 @@ def _near(groups: links.Groups):
                     yield a, b, round(alike, 4)
 
 
-# -- the model's answers ------------------------------------------------------------------------------------------
-
-
 def pair_inputs(a: Seen, b: Seen, model: str) -> dict:
-    """What a pair's answer is memoized by: the two (kind, name), in order, and the model."""
     one, two = sorted([f"{a.kind}:{a.name}", f"{b.kind}:{b.name}"])
     return {"a": one, "b": two, "model": model}
 
@@ -167,7 +153,6 @@ def _shown(s: Seen) -> str:
 
 
 def read_decisions(answer: dict, count: int) -> dict[int, dict]:
-    """The pair number (from 1) -> {"same", "reason"} of an answer, those that read."""
     out = {}
     for d in answer.get("decisions") or []:
         if not isinstance(d, dict) or isinstance(d.get("pair"), bool) or not isinstance(d.get("pair"), int):
@@ -200,7 +185,6 @@ def needs_summary(fragments: list[str]) -> bool:
 
 
 def merged_keywords(said: list[str]) -> str | None:
-    """The keywords of the statements of one relation, each once (folded), in the order first stated."""
     out: dict[str, str] = {}
     for text in said:
         for word in text.split(","):
@@ -211,7 +195,6 @@ def merged_keywords(said: list[str]) -> str | None:
 
 
 def undone(records, body) -> set[tuple[str, str]]:
-    """The (from, to) of the MERGE_REL edges the active decisions of the build deprecate: merges a writer undid."""
     import yaml
 
     from evo_agents.kg.pipeline.curation import is_curation

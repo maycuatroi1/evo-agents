@@ -62,8 +62,6 @@ def defaults(schema: Mapping | None) -> dict:
 
 
 def _partial(schema: Mapping) -> dict:
-    """``schema`` checking only the fields given: what it requires, and what it says of fields it does not declare,
-    are the effective config's business."""
     return {key: value for key, value in schema.items() if key not in ("required", "additionalProperties")}
 
 

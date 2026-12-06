@@ -412,8 +412,6 @@ _WORD = re.compile(r"\w+")
 
 
 def english_terms(query: str) -> list[str]:
-    """The English words TERMS gives for the Vietnamese words and phrases of ``query``, in their order, once each,
-    none the query already holds; [] for a query with none."""
     words = _WORD.findall(unicodedata.normalize("NFC", query).lower())
     found: list[str] = []
     i = 0

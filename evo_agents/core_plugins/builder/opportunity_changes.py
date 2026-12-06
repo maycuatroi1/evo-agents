@@ -30,8 +30,6 @@ def target_problems(target: Mapping) -> list[str]:
 
 
 class OpportunityKind(EvidenceKind):
-    """An opportunity, whose answers of other projects are checked when a writer approves."""
-
     noun = "opportunity"
     article = "an"
     model = model

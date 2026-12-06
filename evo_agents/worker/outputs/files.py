@@ -42,8 +42,6 @@ class File:
 
 
 def checked_files(paths: list[str], most: int, *, interactive: bool = False) -> list[File]:
-    """The files of ``paths``, at most ``most`` of them, each a regular file of at most MAX_FILE_BYTES with a name the
-    hub takes, and an interactive answer when ``interactive``; WorkerStateError naming the first that is not."""
     if not paths or len(paths) > most:
         raise WorkerStateError(f"give 1 to {most} files")
     found = []
@@ -70,8 +68,6 @@ def checked_files(paths: list[str], most: int, *, interactive: bool = False) -> 
 
 
 def _settings(home: WorkerHome, run_id: int) -> dict | None:
-    """What the hub says of the run's outputs (output-settings); None when it does not answer or the worker extra is
-    missing; HubError when it refuses."""
     try:
         from evo_agents.worker import hubapi
     except ImportError:
@@ -91,8 +87,6 @@ def _settings(home: WorkerHome, run_id: int) -> dict | None:
 
 
 def check_room(home: WorkerHome, run_id: int, files: list[File]) -> None:
-    """WorkerStateError when ``files`` would take the run past a limit the hub names; nothing when it does not
-    answer, as the worker sends them once it does."""
     settings = _settings(home, run_id)
     if settings is None:
         print("warning: the hub did not answer; the worker sends the files once it does", file=sys.stderr)
@@ -111,16 +105,11 @@ def check_room(home: WorkerHome, run_id: int, files: list[File]) -> None:
 
 
 def request_scan(home: WorkerHome, run_id: int) -> None:
-    """Have the daemon send what the run's .evo-run/outputs/ holds that it has not sent: ``worker step`` reports a
-    step."""
     with contextlib.suppress(OSError):
         OutputQueue(home, run_id).put_scan()
 
 
 def attached(home: WorkerHome, run_id: int, paths: list[str] | None, *, interactive: bool = False) -> dict:
-    """``{"output_ids": [...]}`` of the files of ``paths``, once the worker sent them as outputs of the run, each an
-    interactive answer when ``interactive``; ``{}`` for none. WorkerStateError when one is refused, or not sent within
-    ATTACH_WAIT seconds."""
     if not paths:
         if interactive:
             raise WorkerStateError("--interactive marks the files of --attach: give the HTML file with --attach")

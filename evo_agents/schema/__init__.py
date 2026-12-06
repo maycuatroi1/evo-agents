@@ -53,7 +53,6 @@ def _join(path: str, key) -> str:
 
 
 def _check_type(value, schema: dict, path: str, issues: list[Issue]) -> bool:
-    """False, with the issue, when the value is none of the schema's types."""
     types = schema.get("type")
     if types is None:
         return True
@@ -130,7 +129,6 @@ class Validator:
             self._check_object(value, schema, path, issues)
 
     def _check_forms(self, value, schema: dict, path: str, issues: list[Issue]) -> bool:
-        """anyOf and oneOf; False when the value matches no form, or more than one form of a oneOf."""
         if "anyOf" not in schema and "oneOf" not in schema:
             return True
         options = schema.get("anyOf") or schema.get("oneOf")

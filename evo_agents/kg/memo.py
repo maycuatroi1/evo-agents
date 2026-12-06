@@ -55,9 +55,6 @@ def memo_key(stage: str, code_version: str, inputs: dict[str, str]) -> str:
 
 @dataclass(frozen=True)
 class Stage:
-    """A memoized stage of the build: its name keys its entries' directory, its version every entry, so a new version
-    of its code makes each of its tasks again. ``Memo`` takes the pair as plain values; a stage passes them."""
-
     name: str
     version: str
 
@@ -65,11 +62,9 @@ class Stage:
         return memo_key(self.name, self.version, inputs)
 
     def run(self, memo: Memo, inputs: dict[str, str], fn, *, commit: bool = False):
-        """``Memo.run`` of one task of this stage: ``(output, output_hash)``."""
         return memo.run(self.name, self.version, inputs, fn, commit=commit)
 
     def run_traced(self, memo: Memo, inputs: dict[str, str], fn, held):
-        """``Memo.run_traced`` of one task of this stage, which reads a shared table."""
         return memo.run_traced(self.name, self.version, inputs, fn, held)
 
 
@@ -107,9 +102,6 @@ class Memo:
         return _read(_entry_path(self.root, stage, key))
 
     def run(self, stage: str, code_version: str, inputs: dict[str, str], fn, *, commit: bool = False):
-        """Return ``(output, output_hash)``. Downstream keys take the output hash, so a recomputed task
-        whose output did not change does not invalidate anything after it (early cutoff). ``commit`` is kept for the
-        callers that ask for an entry on disk at once (an answer a model was paid for): every entry is."""
         key = memo_key(stage, code_version, inputs)
         found = self._get(stage, key)
         if found is not None:
@@ -120,9 +112,6 @@ class Memo:
         return output, self._put(key, stage, output)
 
     def run_traced(self, stage: str, code_version: str, inputs: dict[str, str], fn, held):
-        """Return ``(output, output_hash)`` of a task that reads a shared table (see the module). ``fn()`` returns
-        the output and the sorted list of the keys it read; ``held(keys)`` is the digest of what those keys hold
-        in the table now."""
         reads_stage = f"{stage}:reads"
         reads_key = memo_key(reads_stage, code_version, inputs)
         read = self._get(reads_stage, reads_key)
@@ -151,7 +140,6 @@ class Memo:
         return digest
 
     def keys(self, stage: str) -> set[str]:
-        """The keys of the entries of ``stage``."""
         if self.root is None:
             return {key for (held_stage, key) in self.held if held_stage == stage}
         top = _stage_dir(self.root, stage)
@@ -165,11 +153,9 @@ class Memo:
             if ".tmp" not in entry.name
         }
 
-    def commit(self) -> None:
-        """Nothing to do: every entry is on disk once ``run`` returns it."""
+    def commit(self) -> None: ...
 
-    def close(self) -> None:
-        """Nothing to do: a memo holds no file open."""
+    def close(self) -> None: ...
 
     def stats(self) -> dict:
         stages = sorted(set(self.hits) | set(self.misses))
@@ -184,7 +170,6 @@ def _write_entry(path: Path, entry: bytes) -> None:
 
 
 def _import_sqlite(root: Path) -> None:
-    """Take the rows of the memo.sqlite beside ``root`` into its entry files, unless done already (see the module)."""
     legacy = root.with_name(f"{root.name}.sqlite")
     marker = root / IMPORTED
     if marker.exists() or not legacy.is_file():
@@ -207,8 +192,6 @@ def _import_sqlite(root: Path) -> None:
 
 
 def usages(path: Path, stage: str) -> Iterator[dict]:
-    """The ``usage`` (tokens, cost) of each answer of ``stage`` in the memo at ``path``, ``{}`` for an answer without
-    one. Reads only."""
     top = _stage_dir(path, stage)
     for entry in sorted(top.glob("*/*")) if top.is_dir() else ():
         found = None if ".tmp" in entry.name else _read(entry)

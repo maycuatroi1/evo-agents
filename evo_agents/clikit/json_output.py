@@ -13,15 +13,6 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class JsonOutput:
-    """What a command prints with ``--json``.
-
-    ``kind`` is ``object`` (one object with ``keys``), ``array`` (a list of objects with ``keys``) or ``map`` (an
-    object whose keys are data, ``keys`` empty). ``schema`` names the OpenAPI component the hub answers with when
-    the command prints that answer, and ``added`` the keys the client adds to it; tests check that ``keys`` is
-    exactly the component's properties plus ``added``. ``variants`` lists, per option, what is printed instead
-    when that option is given.
-    """
-
     kind: str
     keys: tuple[str, ...] = ()
     schema: str | None = None
@@ -50,6 +41,5 @@ def returns_map(schema: str | None = None) -> JsonOutput:
 
 
 def json_option(parser: argparse.ArgumentParser, output: JsonOutput, help: str = "machine-readable output") -> None:
-    """Add ``--json`` to ``parser`` and declare what it prints."""
     parser.add_argument("--json", action="store_true", help=help)
     parser.set_defaults(json_output=output)

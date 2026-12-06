@@ -20,14 +20,12 @@ if TYPE_CHECKING:
 
 
 def note(home: WorkerHome, run_id: int, decision_id: int, identity_id: int, url: str) -> None:
-    """Note that the agent of run ``run_id`` asked login decision ``decision_id`` for browser identity ``identity_id``."""
     line = json.dumps({"id": decision_id, "identity": identity_id, "url": url})
     with open(home.browser_logins_path(run_id), "a", encoding="utf-8") as handle:
         handle.write(line + "\n")
 
 
 def read(home: WorkerHome, run_id: int) -> dict[int, int]:
-    """The identity of each login decision the agent asked: ``{decision id: identity id}``."""
     asked: dict[int, int] = {}
     with contextlib.suppress(OSError):
         for line in home.browser_logins_path(run_id).read_text(encoding="utf-8").splitlines():
@@ -39,8 +37,6 @@ def read(home: WorkerHome, run_id: int) -> dict[int, int]:
 
 
 def chosen(messages: list[dict], asked: dict[int, int]) -> list[tuple[int, str | None]]:
-    """For each message of the inbox that answers a login decision of ``asked``, the decision's id and the option the
-    owner chose (None when they answered in words alone), in the order of the messages."""
     found = []
     for message in messages:
         decision_id = message.get("decision_id")

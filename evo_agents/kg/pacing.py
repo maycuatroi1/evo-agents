@@ -49,10 +49,6 @@ _serving_lock = threading.Lock()
 
 @contextmanager
 def serving():
-    """A read a request waits on (a kg_* call on the hub's kg pool) runs in the block. While one does, every paced
-    thread sleeps BUSY_PAUSE_SECONDS instead of PAUSE_SECONDS, whatever its ``busy`` says: each of the read's numpy
-    calls gives the GIL up and waits for it back, and a paced thread that holds it 2 ms at a time made a 15 ms
-    search take hundreds of milliseconds."""
     global _foreground
     with _serving_lock:
         _foreground += 1
@@ -67,24 +63,15 @@ SWITCH_SECONDS = 0.001  # the api's switch interval (``serve_switching``)
 
 
 def serve_switching() -> None:
-    """Make the interpreter force a switch of threads every SWITCH_SECONDS, not every 5 ms, in a process whose
-    requests wait on CPU work in threads (the api): a read gives the GIL up at each numpy call and each wait of the
-    loop, and while another thread holds it, it gets it back only at the next forced switch, so a read of a few
-    hundred such calls beside a busy thread took a second and more; it took a third of that at 1 ms (plan
-    kg-hub-serve-latency, criterion a2). Once per process, at the api's start."""
     sys.setswitchinterval(SWITCH_SECONDS)
 
 
 def served() -> bool:
-    """Whether a read ``serving`` wraps runs now."""
     return _foreground > 0
 
 
 @contextmanager
 def pacing(between: Callable[[], None] | None = None, busy: Callable[[], bool] | None = None):
-    """``paced`` and ``paced_sorted`` give the GIL up while the block runs, in the threads it starts too, and call
-    ``between`` each time they took it back. While ``busy()`` is true, or a read ``serving`` wraps runs, they sleep
-    BUSY_PAUSE_SECONDS instead of PAUSE_SECONDS, in a thread that is not running an event loop."""
     token, step, wait = _on.set(True), _between.set(between), _busy.set(busy)
     try:
         yield
@@ -95,8 +82,6 @@ def pacing(between: Callable[[], None] | None = None, busy: Callable[[], bool] |
 
 
 def paced(items: Iterable[T]) -> Iterator[T]:
-    """``items``, the GIL given up for ``PAUSE_SECONDS`` whenever ``YIELD_SECONDS`` went by since the last time;
-    ``items`` themselves outside ``pacing()``."""
     if not _on.get():
         return iter(items)
     return _paced(items)
@@ -117,7 +102,6 @@ def _paced(items: Iterable[T]) -> Iterator[T]:
 
 
 def _in_loop() -> bool:
-    """Whether this thread runs an event loop: sleeping in it would stop every request."""
     try:
         asyncio.get_running_loop()
     except RuntimeError:
@@ -126,10 +110,6 @@ def _in_loop() -> bool:
 
 
 def paced_sorted(items: Iterable[T], key: Callable[[T], Any] | None = None) -> list[T]:
-    """``sorted(items, key=key)``, the GIL given up as it goes: one sort holds it from start to end, seconds for the
-    hundreds of thousands of edges of a large graph, so runs of ``RUN`` items are sorted one at a time and merged. The
-    merge is stable as ``sorted`` is: of two equal items, the one of the earlier run comes first. Outside ``pacing()``,
-    one sort."""
     if not _on.get():
         return sorted(items, key=key)
     items = list(paced(items))
@@ -150,9 +130,6 @@ _counting = threading.Lock()
 
 
 def free_aside(busy: Callable[[], bool] | None = None) -> None:
-    """From now on ``let_go`` frees what it is given in a thread of its own, paced: in the api, where a snapshot
-    replaced or dropped is millions of objects, and freeing them in one go held the GIL, the event loop with it, for
-    seconds. The thread paces as ``pacing(busy=...)`` does. Once per process."""
     global _aside
     if _aside is None:
         _aside = queue.SimpleQueue()
@@ -160,18 +137,12 @@ def free_aside(busy: Callable[[], bool] | None = None) -> None:
 
 
 def give_aside(parts: list) -> None:
-    """Hand ``parts``, a list that holds the only references its caller still has to what it is done with (the rows a
-    snapshot was made of: millions of objects), to the thread ``free_aside`` started: the caller's ``del`` of its own
-    names right after leaves the thread the only holder. Without that thread, nothing happens, and the parts are freed
-    where the caller drops them."""
     if _aside is not None:
         _count(1)
         _aside.put(parts)
 
 
 def let_go(dying: Any) -> None:
-    """From the ``__del__`` of ``dying``, an instance nothing holds any more: what it holds goes to the thread
-    ``free_aside`` started, which frees it a part at a time; nothing before it ran: it is freed as ``dying`` is."""
     if _aside is not None:
         held = vars(dying)
         parts = list(held.values())
@@ -181,7 +152,6 @@ def let_go(dying: Any) -> None:
 
 
 def freeing() -> bool:
-    """Whether the thread ``free_aside`` started has something given to it still to free."""
     return _pending > 0
 
 
@@ -207,10 +177,6 @@ def _freeing(given: queue.SimpleQueue, busy: Callable[[], bool] | None = None) -
 
 
 def give_back() -> None:
-    """Hand the memory the C allocator keeps free back to the system (glibc's ``malloc_trim``; nothing elsewhere).
-    The allocator keeps what a snapshot freed for the next one, a gigabyte and more after a large graph: the api's
-    resident memory, which its limit and its pressure (``evo_agents.hub.kg.serve.snapshots``) count, would stay as high as
-    if it still held the graph."""
     trim = _malloc_trim()
     if trim is not None:
         start = time.perf_counter()
@@ -231,14 +197,6 @@ def _malloc_trim():
 
 
 def _take_apart(objs: list) -> None:
-    """Drop ``objs`` at most CHUNK references at a time, pacing in between. What is given, and the attributes of an
-    instance opened, are opened too: an instance into its attributes, a container of more than OPEN items into lists of
-    CHUNK of them, so dropping it frees none of them, and each list dropped after frees at most CHUNK, each of which is
-    small or opened in its turn. Only what
-    nothing else holds is opened, and nothing is changed. What another part holds too waits until the rest is taken
-    apart, then is opened in its turn, as many rounds as each frees one; what is held from outside after that is left
-    to its other holder (a snapshot and a copy of it share their parts: the second one dropped gives them here
-    again)."""
     stack: list[tuple[list, bool]] = [(objs, True)]  # (references, whether an instance among them is opened)
     del objs
     opened: set[int] = set()  # what was opened: an object in a cycle is opened once

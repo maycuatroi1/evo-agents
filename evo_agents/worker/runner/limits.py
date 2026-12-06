@@ -86,9 +86,6 @@ def _windows(found) -> dict:
 
 
 def rate_limit_of(event: AgentEvent) -> dict | None:
-    """The report of a ``rate_limit_event`` the agent's CLI wrote, as ``WorkerHub.rate_limit`` sends it without the
-    lease: status, rate_limit_type, resets_at, utilization and windows; None for any other event. A rejected limit
-    the CLI goes on past with overage counts as allowed_warning."""
     raw = event.raw
     if raw is None or raw.get("type") != "rate_limit_event":
         return None
@@ -115,8 +112,6 @@ def rate_limit_of(event: AgentEvent) -> dict | None:
 
 
 class Limits:
-    """The usage limit of the account of one run's agent, as the module says."""
-
     def __init__(self, run: Run):
         self.run = run
         self.rejected: dict | None = None  # the limit a rejected event of the agent that runs now gave
@@ -125,14 +120,10 @@ class Limits:
         self.prompt = FAILOVER_PROMPT  # what the agent after the last move is told
 
     def limit_vars(self) -> tuple[str, ...]:
-        """The variables of the model account whose limit the run's runtime reports (``Adapter.limit_vars``):
-        CLAUDE_CODE_OAUTH_TOKEN before its agent started, or for a runtime that names none."""
         adapter = getattr(getattr(self.run, "agent", None), "adapter", None)
         return getattr(adapter, "limit_vars", None) or (OAUTH_TOKEN,)
 
     def lease_id(self) -> int | None:
-        """The id of the run's lease of the model account its runtime reports the limit of (``limit_vars``), the
-        account the hub may move; None for none."""
         names = self.limit_vars()
         for lease in self.run.credentials.leases:
             if lease.is_env and lease.provider == "secret" and lease.env_var in names:
@@ -140,7 +131,6 @@ class Limits:
         return None
 
     def see(self, agent, event: AgentEvent) -> None:
-        """An event of the agent: report a rate_limit_event's usage, and stop the agent on a rejected one."""
         report = rate_limit_of(event)
         if report is None:
             return
@@ -166,14 +156,10 @@ class Limits:
 
     @staticmethod
     async def _sent(report: asyncio.Task | None) -> None:
-        """Wait until ``report`` reached the hub, failed or was cancelled; raise nothing of its own."""
         if report is not None and not report.done():
             await asyncio.wait({report})
 
     async def after(self, outcome: Outcome) -> Outcome | None:
-        """How the agent's end counts once its usage limit, or its account's failed authentication, is reported: None
-        when the run moved to another account and goes on in the same session; else ``outcome``, or one failed with
-        cause rate_limit or account_auth."""
         rejected, self.rejected = self.rejected, None
         if outcome.completed:
             return outcome
@@ -187,8 +173,6 @@ class Limits:
         return await self._move(outcome, limit, f"the agent's account hit its usage limit{kind}", "rate_limit")
 
     async def _move(self, outcome: Outcome, report: dict, said: str, cause: str) -> Outcome | None:
-        """Report ``report`` of the run's account to the hub and go on with the account it moves the run to (None),
-        else the run failed with ``cause``."""
         lease, hub = self.lease_id(), self.run.credentials.hub
         fail = partial(self._failed, outcome, cause=cause, ready_at=report.get("resets_at"))
         if lease is None or hub is None:
@@ -219,10 +203,6 @@ class Limits:
         return fail(f"{said}; {reason}", ready_at=answer.get("ready_at") or report.get("resets_at"))
 
     def _wait(self, outcome: Outcome, answer: dict, said: str) -> Outcome | None:
-        """The hub's wait for an account (``runs.LIMIT_WAITS``): note its decision in the run's file of decisions, as
-        `evo-agents worker wait` does, and end the agent's turn completed, so the run waits on it, parks, and resumes
-        in the same session once an account is ready; None for a run whose agent does not wait, or an answer without
-        the decision's id."""
         from evo_agents.worker.runner.decisions import note_decision  # it imports the hub client: imported when used
 
         decision_id = answer.get("decision_id")

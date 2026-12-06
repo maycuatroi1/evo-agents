@@ -47,18 +47,11 @@ LOCKFILE = re.compile(
 
 
 def is_placeholder(path: str) -> bool:
-    """Whether a path's file name is a placeholder: its words (split at ``.``, ``_``, ``-``, the extension too) are
-    ``test`` and placeholders such as ``x``, ``X.Y.Z``, ``name``, at least one a placeholder."""
     words = [w.lower() for w in re.split(r"[._-]", posixpath.basename(path.rstrip("/"))) if w]
     return any(w in PLACEHOLDERS for w in words) and all(w in PLACEHOLDERS or w == "test" for w in words[:-1])
 
 
 def url_prefix(url: str) -> str:
-    """The collection a URL is in: forge URLs up to the kind after owner/repo (``.../pull``, ``.../commit``,
-    ``.../blob``, past GitLab's ``-``), other URLs without their last segment (``https://hub/chats`` of
-    ``https://hub/chats/30``). A mention in a collection some item's URL is in that matches no item is a dangling
-    link; any other URL (a host alone, ``/v1/health`` of the hub, a forge's ``actions/runs``) is just outside the
-    project."""
     parts = url.split("/")
     if len(parts) < 4 or not parts[3]:
         return url
@@ -69,15 +62,11 @@ def url_prefix(url: str) -> str:
 
 
 def looks_like_symbol(name: str) -> bool:
-    """Whether a name in backticks may be a symbol: written as code (``_``, a dot, camelCase or a capital), not a
-    plain lower-case word such as `settings` or `coverage`, which prose uses for the thing and not the code, nor a
-    dunder alone."""
     if name.startswith("__") and name.endswith("__"):
         return False  # `__init__` names a protocol every class may have, not one symbol
     return "_" in name or "." in name or not name.islower()
 
 
 def unique(entries: list) -> str | None:
-    """The one node index entries (or node ids) name; None when they name none or several."""
     nodes = {e["node"] if isinstance(e, dict) else e for e in entries}
     return next(iter(nodes)) if len(nodes) == 1 else None

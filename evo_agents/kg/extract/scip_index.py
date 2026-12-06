@@ -44,10 +44,6 @@ SUFFIXES = {"python": (".py",), "typescript": (".ts", ".tsx", ".js", ".jsx", ".m
 DEFINITION_ROLE = 0x1
 
 
-# ---------------------------------------------------------------------------------------------
-# protobuf wire format
-
-
 def _varint(data: bytes, pos: int) -> tuple[int, int]:
     shift = value = 0
     while True:
@@ -60,7 +56,6 @@ def _varint(data: bytes, pos: int) -> tuple[int, int]:
 
 
 def _fields(data: bytes):
-    """(field number, wire type, value) of each field of a message; a length-delimited value is its bytes."""
     pos, end = 0, len(data)
     while pos < end:
         key, pos = _varint(data, pos)
@@ -80,7 +75,6 @@ def _fields(data: bytes):
 
 
 def _packed(value) -> list[int]:
-    """A repeated int32 field: packed (one length-delimited value) or, from an older writer, one varint a field."""
     if isinstance(value, int):
         return [value]
     out, pos = [], 0
@@ -91,7 +85,6 @@ def _packed(value) -> list[int]:
 
 
 def _blob(value: int | bytes) -> bytes:
-    """A length-delimited value; a field of another wire type where one is expected reads as empty."""
     return value if isinstance(value, bytes) else b""
 
 
@@ -148,8 +141,6 @@ def _document(data: int | bytes) -> dict:
 
 
 def parse_scip_bytes(data: bytes) -> dict:
-    """The documents of a SCIP ``Index`` message: ``{"documents": [{"path", "language", "occurrences", "symbols"}]}``,
-    an occurrence being ``{"range", "symbol", "roles", "enclosing"}`` and a symbol ``{"symbol", "relationships"}``."""
     return {"documents": [_document(v) for number, wire, v in _fields(data) if number == 2 and wire == 2]}
 
 
@@ -161,7 +152,6 @@ def _pick(obj: dict, *names: str, default=None):
 
 
 def parse_scip_json(text: str) -> dict:
-    """The same shape as ``parse_scip_bytes`` from a SCIP index written as protobuf JSON."""
     documents = []
     for doc in json.loads(text).get("documents") or []:
         occurrences = [
@@ -194,18 +184,11 @@ def parse_scip_json(text: str) -> dict:
 
 
 def load_index(path: Path) -> dict:
-    """An index file: protobuf JSON when it is a ``.json`` file, protobuf binary otherwise."""
     data = path.read_bytes()
     return parse_scip_json(data.decode("utf-8")) if path.suffix == ".json" else parse_scip_bytes(data)
 
 
-# ---------------------------------------------------------------------------------------------
-# symbols
-
-
 def descriptors(symbol: str) -> list[tuple[str, str]]:
-    """(name, suffix) of each descriptor of a SCIP symbol after its scheme, manager, package and version: the
-    suffix is ``/`` for a namespace, ``#`` for a type, ``.`` for a term, ``().`` for a method, ``:`` for a meta."""
     parts = symbol.split(" ", 4)
     if len(parts) < 5:
         return []
@@ -241,8 +224,6 @@ def _name(text: str, i: int) -> tuple[str, int]:
 
 
 def qualname_of(symbol: str) -> str | None:
-    """The name a symbol has inside its file: the types, terms and methods of its descriptors joined by dots
-    (``Checkout.pay`` for ``... src/`checkout.ts`/Checkout#pay().``); None for a local symbol or a bare namespace."""
     if symbol.startswith("local "):
         return None
     names = [name for name, suffix in descriptors(symbol) if suffix in ("#", ".", "().") and name]
@@ -250,18 +231,12 @@ def qualname_of(symbol: str) -> str | None:
 
 
 def symbol_kind(symbol: str) -> str:
-    """``function`` for a method or function, ``class`` for a type, ``variable`` for a term, from the last suffix."""
     parsed = descriptors(symbol)
     suffix = parsed[-1][1] if parsed else ""
     return {"().": "function", "#": "class", ".": "variable"}.get(suffix, "other")
 
 
-# ---------------------------------------------------------------------------------------------
-# the compact data of a file
-
-
 def _span(occurrence: dict) -> tuple[int, int]:
-    """(first line, last line) of an occurrence's enclosing range, else of its own range; lines from 1."""
     box = occurrence["enclosing"] or occurrence["range"]
     if not box:
         return 0, 0
@@ -269,7 +244,6 @@ def _span(occurrence: dict) -> tuple[int, int]:
 
 
 def _definitions(doc: dict) -> list[tuple[str, int, int, str]]:
-    """(symbol, line, end line, qualname) of each definition of a document, by line."""
     defs = []
     for o in doc["occurrences"]:
         qual = qualname_of(o["symbol"])
@@ -288,7 +262,6 @@ def _definitions(doc: dict) -> list[tuple[str, int, int, str]]:
 
 
 def _enclosing(defs: list[tuple[str, int, int, str]], line: int) -> str:
-    """The symbol of the innermost definition holding ``line``; "" at the top level of the file."""
     best = ""
     for symbol, start, end, _ in defs:
         if start <= line <= end:
@@ -297,7 +270,6 @@ def _enclosing(defs: list[tuple[str, int, int, str]], line: int) -> str:
 
 
 def file_data(doc: dict) -> dict | None:
-    """The compact data of one document, None when it defines and uses nothing."""
     defs = _definitions(doc)
     refs: dict[tuple[str, str], int] = {}
     for o in doc["occurrences"]:
@@ -325,7 +297,6 @@ def file_data(doc: dict) -> dict | None:
 
 
 def files_data(index: dict) -> dict[str, dict]:
-    """The compact data of each document of an index, by relative path."""
     out = {}
     for doc in index["documents"]:
         data = file_data(doc)
@@ -334,16 +305,11 @@ def files_data(index: dict) -> dict[str, dict]:
     return out
 
 
-# ---------------------------------------------------------------------------------------------
-# finding or making the index
-
-
 def _tools_allowed(backend: str) -> bool:
     return backend == "scip" or bool(os.environ.get("EVO_KG_SCIP_TOOLS"))
 
 
 def _run_tool(root: Path, language: str, name: str, out: Path) -> bool:
-    """Index the tree of ``root`` with the tool of ``language`` when it is on the path; False when it is not or fails."""
     tool, args = TOOLS[language]
     if shutil.which(tool) is None:
         return False
@@ -356,7 +322,6 @@ def _run_tool(root: Path, language: str, name: str, out: Path) -> bool:
 
 
 def _generated(root: Path, backend: str) -> dict[str, dict]:
-    """The data of the files the local tools index, each tool apart and each only when its files are in the tree."""
     out: dict[str, dict] = {}
     if not _tools_allowed(backend):
         return out
@@ -373,7 +338,6 @@ def _generated(root: Path, backend: str) -> dict[str, dict]:
 
 
 def find_index(root: Path, source_code: dict | None) -> Path | None:
-    """The index file of a source: ``code.scip_index`` below ``root``, else the first of the default names."""
     declared = (source_code or {}).get("scip_index")
     names = [declared] if declared else list(DEFAULT_INDEXES)
     for name in names:
@@ -384,8 +348,6 @@ def find_index(root: Path, source_code: dict | None) -> Path | None:
 
 
 class Scip:
-    """The SCIP data one run of a file connector reads once: ``annotate`` puts a code item's data in its props."""
-
     def __init__(self, source: dict, root: Path):
         code = source.get("code") or {}
         self.backend = code.get("backend") or "auto"
@@ -405,7 +367,6 @@ class Scip:
             self.note = f"scip index unreadable: {exc}"
 
     def annotate(self, item: dict) -> dict:
-        """``item`` with ``props.scip`` when it is a code file the index covers; as it was otherwise."""
         path = (item.get("props") or {}).get("path") or ""
         data = self.files.get(path) if item.get("kind") == "code" else None
         if data is not None and PurePosixPath(path).suffix:

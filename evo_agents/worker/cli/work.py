@@ -23,7 +23,6 @@ OUTCOMES = ("met", "not_met")  # evo_agents.hub.server.systems.service.work_stat
 
 
 def payload(args) -> dict:
-    """The body of ``work set``: the fields given."""
     return {name: getattr(args, name) for name in FIELDS if getattr(args, name, None)}
 
 

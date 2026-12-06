@@ -116,7 +116,6 @@ class Dsn:
     password: str | None
 
     def redact(self, message: str) -> str:
-        """``message`` without the DSN's password, nor the DSN itself."""
         message = message.replace(self.text, f"<{self.engine} dsn>")
         return message.replace(self.password, "***") if self.password else message
 
@@ -139,7 +138,6 @@ def has_password(text: str) -> bool:
 
 
 def assemble(engine: str, database: str, tables, columns, keys, foreigns, schemas=None) -> Catalog:
-    """The catalog of the four row sets, sorted, restricted to ``schemas`` when given."""
     keep = set(schemas) if schemas else None
     found = {
         (t.schema, t.name): Table(t.schema, t.name, t.type, t.definition)
@@ -173,8 +171,6 @@ def _grouped(rows, key) -> dict:
 
 
 def read_catalog(dsn: Dsn, *, database: str | None = None, schemas=None, root: Path | None = None) -> Catalog:
-    """The catalog of the database ``dsn`` names: ``database`` names it in the graph instead of the engine's name
-    (for SQLite, the file's stem); ``schemas`` keeps only those; a relative SQLite path is read under ``root``."""
     if dsn.engine == "sqlite":
         return read_sqlite(_sqlite_path(dsn.text, root), database=database, schemas=schemas)
     try:
@@ -185,9 +181,6 @@ def read_catalog(dsn: Dsn, *, database: str | None = None, schemas=None, root: P
         raise
     except Exception as exc:  # the driver's error, without the password
         raise ConfigError(dsn.redact(f"{dsn.engine} could not be read: {type(exc).__name__}: {exc}")) from None
-
-
-# -- SQLite -----------------------------------------------------------------------------------------------------------
 
 
 def _sqlite_path(text: str, root: Path | None) -> Path:
@@ -247,7 +240,6 @@ def _sqlite_foreign(conn, schema: str, name: str) -> list[ForeignRow]:
 
 
 def _sqlite_implicit(conn, foreigns: list[ForeignRow]) -> list[ForeignRow]:
-    """A foreign key of SQLite written without the columns it references names the primary key of its table."""
     out = []
     for f in foreigns:
         if f.ref_column:
@@ -259,8 +251,6 @@ def _sqlite_implicit(conn, foreigns: list[ForeignRow]) -> list[ForeignRow]:
             out.append(f._replace(ref_column=pk[f.position - 1]))
     return out
 
-
-# -- Postgres ---------------------------------------------------------------------------------------------------------
 
 PG_RELATIONS = """
 SELECT n.nspname, c.relname, CASE WHEN c.relkind IN ('v', 'm') THEN 'view' ELSE 'table' END,
@@ -321,7 +311,6 @@ def _text(value):
 
 
 def catalog_rows(conn, engine: str) -> list[list]:
-    """The four row sets of ``engine``'s catalog queries on a DB-API connection, typed as ``SHAPES``."""
     out = []
     for sql, shape in zip(QUERIES[engine], SHAPES, strict=True):
         cur = conn.cursor()
@@ -336,7 +325,6 @@ def catalog_rows(conn, engine: str) -> list[list]:
 
 
 def _cast(row):
-    """Integers and booleans as Python's, whatever the driver gave (MySQL answers 1 and 0 for a comparison)."""
     if isinstance(row, ColumnRow):
         return row._replace(position=int(row.position), nullable=bool(row.nullable))
     if isinstance(row, (KeyRow, ForeignRow)):
@@ -366,8 +354,6 @@ def _read_postgres(dsn: Dsn, database: str | None, schemas) -> Catalog:
 
 
 def mysql_options(dsn: Dsn) -> dict:
-    """What PyMySQL connects with: host, port, user, password, the database of the path, and ``charset`` and the
-    ``ssl_*`` options of the query."""
     parts = urlsplit(dsn.text)
     name = unquote(parts.path.lstrip("/"))
     if not name:
@@ -405,13 +391,8 @@ def _read_mysql(dsn: Dsn, database: str | None, schemas) -> Catalog:
     return assemble("mysql", database or options["database"], *rows, schemas=schemas)
 
 
-# -- A connection for the inference of join keys ----------------------------------------------------------------------
-
-
 @contextmanager
 def connect(dsn: Dsn, root: Path | None = None) -> Iterator:
-    """A read-only DB-API connection to the database ``dsn`` names (``joins`` reads values through it). An error to
-    connect is a ConfigError without the DSN's password."""
     if dsn.engine == "sqlite":
         path = _sqlite_path(dsn.text, root)
         try:

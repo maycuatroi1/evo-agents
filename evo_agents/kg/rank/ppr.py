@@ -117,9 +117,6 @@ KEYS = tuple(f.name for f in fields(Walk) if f.name != "entity_code")  # entity_
 
 
 def check(value) -> dict | None:
-    """``value`` as the ``walk`` setting holds it: None for off (None, false, "off"), else every key of ``Walk`` with
-    its value, sorted, so two settings that walk alike are equal (``true``, "on" and {} are the defaults); WalkError
-    saying what is wrong."""
     if value is None or value is False or value in ("", "off"):
         return None
     if value is True or value == "on":
@@ -151,8 +148,6 @@ def check(value) -> dict | None:
 
 
 def of(value, entity_code: bool = False) -> Walk | None:
-    """The ``Walk`` of a ``walk`` setting (as ``check`` holds it), None when off; ``entity_code`` (the KG setting of
-    that name) gives ``implemented_by`` its weight."""
     held = check(value)
     return None if held is None else Walk(**held, entity_code=bool(entity_code))
 
@@ -161,19 +156,12 @@ def is_entity(node_id: str) -> bool:
     return node_id.startswith(ENTITY_PREFIX)
 
 
-# -- the subgraph ----------------------------------------------------------------------------------------------------
-
-
 class Reader:
-    """What a reader sees of a snapshot: ``seen`` of each node and edge, nodes read once."""
-
     def __init__(self, store, visibility: Visibility):
         self.store, self.visibility = store, visibility
         self.nodes: dict[str, bool] = {}
 
     def visible(self, ids) -> set[str]:
-        """The ids of ``ids`` whose node the reader sees (live, its audience within the store's reader, and
-        ``seen``)."""
         fresh = [i for i in dict.fromkeys(ids) if i not in self.nodes]
         if fresh:
             found = self.store.nodes(fresh)
@@ -183,7 +171,6 @@ class Reader:
         return {i for i in ids if self.nodes.get(i)}
 
     def shows(self, node_id: str) -> bool:
-        """``visible`` of one id."""
         held = self.nodes.get(node_id)
         if held is None:
             node = self.store.node(node_id)
@@ -191,11 +178,6 @@ class Reader:
         return held
 
     def links(self, here: str, walk: Walk) -> list[tuple[str, float]]:
-        """The nodes the walk goes to from ``here`` and the weight of the way there, at most ``walk.fanout``, the
-        heaviest first, then by id: over the live edges of ``here``, either way, that the reader sees and the walk
-        follows, to a node the reader sees, each node by its heaviest such edge. The snapshot keeps the edges of a
-        node in that order (``SnapshotView.walk_links``), so a hub of many edges is read only until ``fanout`` of
-        them are found."""
         store, seen, shows = self.store, self.visibility.seen, self.shows
         found: list[tuple[str, float]] = []
         taken: set[str] = set()
@@ -216,8 +198,6 @@ class Reader:
 
 
 def weight(e: dict, walk: Walk) -> float:
-    """An edge's weight in the walk: its relation's, times its status's, times its confidence unless it was read from
-    a source; 0 under ``walk.conf_floor``."""
     status = e.get("status") or ""  # an edge with no status weighs 0 (STATUS_WEIGHTS)
     conf = 1.0 if status in SURE else float(e.get("conf") or 0.0)
     if conf < walk.conf_floor:
@@ -230,7 +210,6 @@ def weight(e: dict, walk: Walk) -> float:
 
 
 def subgraph(reader: Reader, seeds: dict[str, float], walk: Walk) -> dict[str, dict[str, float]]:
-    """The weighted adjacency, both ways, of the visible nodes within ``walk.hops`` of ``seeds``."""
     adj: dict[str, dict[str, float]] = {s: {} for s in seeds}
     mass = dict(seeds)
     frontier = sorted(seeds, key=lambda i: (-seeds[i], i))[: walk.widen]
@@ -257,7 +236,6 @@ def subgraph(reader: Reader, seeds: dict[str, float], walk: Walk) -> dict[str, d
 
 
 def personalized(adj: dict[str, dict[str, float]], seeds: dict[str, float], walk: Walk) -> dict[str, float]:
-    """The walk's resting score of each node of ``adj``, restarting at ``seeds`` by their weight (``run_csr``)."""
     return run_csr(adj, seeds, walk)
 
 
@@ -267,11 +245,6 @@ TOL = 1e-12  # the L1 change of the scores of one step under which the walk has 
 def run_csr(
     adj: dict[str, dict[str, float]], seeds: dict[str, float], walk: Walk, tol: float = TOL
 ) -> dict[str, float]:
-    """``personalized``'s walk as a sparse matrix-vector product over ``adj`` in compressed rows: at each step the
-    mass of each node follows its edges by their share of its weight, a node of no edge gives its mass back to the
-    seeds, and ``1 - damping`` restarts there. It stops after ``walk.steps`` steps, or once a step changes the
-    scores by under ``tol`` in all. With numpy the product is vectorised; without it a loop of the standard library
-    computes the same. A node is in the result when the walk reached it (a seed always is)."""
     total = sum(seeds.values())
     if not adj or total <= 0:
         return {}
@@ -332,26 +305,19 @@ def _walk_np(adj, restart: dict[str, float], walk: Walk, tol: float) -> dict[str
     return {ids[k]: float(rank[k]) for k in _np.flatnonzero(reached)}
 
 
-# -- the seeds -------------------------------------------------------------------------------------------------------
-
-
 def _rels(scored) -> dict[str, float]:
-    """The text match of each id of ``scored`` (id, score or None) in 0..1, as ``locate`` reads it."""
     from evo_agents.kg.rank import locate
 
     return locate._rels(scored)
 
 
 def _documents_of(reader: Reader, entity: str) -> int:
-    """How many visible nodes mention ``entity`` (an entity's passages, in HippoRAG's words)."""
     found = reader.store.edges_of(entity, direction="in", limit=DOCUMENTS_READ)
     srcs = [e["src"] for e in found if e["rel"] == "mentions" and reader.visibility.seen(e)]
     return len(reader.visible(srcs))
 
 
 def seed(reader: Reader, base: dict[str, float], walk: Walk) -> dict[str, float]:
-    """The restart weights of a question's visible matches ``base`` (id -> text match in 0..1, best first): HippoRAG 2's
-    seeds when an entity is among them, else ``fallback_seeds``."""
     best = sorted((i for i in base if base[i] > 0), key=lambda i: (-base[i], i))[: walk.seeds]
     best = [i for i in best if i in reader.visible(best)]
     entities = [i for i in best if is_entity(i)]
@@ -365,8 +331,6 @@ def seed(reader: Reader, base: dict[str, float], walk: Walk) -> dict[str, float]
 
 
 def fallback_seeds(reader: Reader, base: dict[str, float], walk: Walk) -> dict[str, float]:
-    """The seeds of a graph whose matches hold no entity, as the experimental walk read them: each match by the cube
-    of its text match (the best weigh most), divided by log2(2 + its edges in the subgraph)."""
     seeds = {i: s**3 for i, s in base.items()}
     if not seeds:
         return {}
@@ -377,7 +341,6 @@ def fallback_seeds(reader: Reader, base: dict[str, float], walk: Walk) -> dict[s
 def walked(
     store, base: dict[str, float], walk: Walk, visibility: Visibility
 ) -> tuple[dict[str, float], dict[str, dict]]:
-    """``run``'s scores and the subgraph the walk went over (id -> its neighbours there)."""
     reader = Reader(store, visibility)
     seeds = seed(reader, base, walk)
     if not seeds:
@@ -387,9 +350,6 @@ def walked(
 
 
 def run(store, base: dict[str, float], walk: Walk, visibility: Visibility) -> dict[str, float]:
-    """The walk's score of each visible node it reached from ``base`` (id -> text match in 0..1); ``seen(element)`` is
-    the reader's test of a node or an edge (``Session.seen``). A snapshot's view walks its arrays
-    (``snapshot_walk``)."""
     from evo_agents.kg.snapshot import walk as snapshot_walk
 
     fast = snapshot_walk.run(store, base, walk, visibility)
@@ -397,15 +357,6 @@ def run(store, base: dict[str, float], walk: Walk, visibility: Visibility) -> di
 
 
 def order(store, scored, walk: Walk, visibility: Visibility) -> list[str]:
-    """kg_search's ids under the walk: the matches the search gave no score (an id or a name is the query) first, then
-    the first ``walk.top_matches`` text matches by their text score, then the nodes the walk reached that are not
-    entities, by its score, then the entities it reached, then the other text matches in the text order. ``scored`` is
-    ``SnapshotView.search_scored``: (id, text score), best first.
-
-    A reached node that is no text match ranks by its walk score divided by log2(2 + its edges in the subgraph), as
-    ``fallback_seeds`` weighs a seed, so a hub joined to every seed gathers no rank by its edges alone; with
-    ``top_matches`` 0 neither holds and the walk orders as it did before both. A snapshot's view walks its arrays
-    (``snapshot_walk``), which give the same list but for scores within ``TOL`` of each other."""
     from evo_agents.kg.snapshot import walk as snapshot_walk
 
     scored = list(scored)

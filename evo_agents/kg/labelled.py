@@ -21,14 +21,10 @@ class Labelled:
     reader: frozenset[str] = frozenset()  # the view's reader
 
     def within(self, ceiling: tuple[int, int] | None) -> bool:
-        """Whether a reader up to ``ceiling`` (level, location) reads the node (``Visibility.reads``); None reads
-        nothing."""
         return Visibility.reads(self.policy, self.reader, ceiling)
 
 
 def labelled_nodes(view, kinds: Sequence[str] = (), node_id: str | None = None) -> Iterator[Labelled]:
-    """The nodes of the one build of ``view`` (a ``SnapshotView``): of ``kinds`` (every kind when empty), or the one
-    ``node_id`` names."""
     wanted = set(kinds)
     for n in view.snap.nodes:
         if (n["id"] == node_id) if node_id is not None else (not wanted or n["kind"] in wanted):

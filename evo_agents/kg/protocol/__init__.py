@@ -166,18 +166,12 @@ SCHEMAS: dict[str, dict] = {
 }
 
 
-# ---------------------------------------------------------------------------------------------
-# Hashing
-
-
 def fragment_hash(fragment: dict) -> str:
     content = {k: fragment[k] for k in ("anchor", "title", "level", "parent", "text") if k in fragment}
     return sha256(canonical_json(content))
 
 
 def item_hash(item: dict) -> str:
-    """Hash of everything an item says about its content. Spans and nested hashes are excluded: they
-    describe where content sits, not what it is."""
     content = {k: item[k] for k in ("kind", "title", "uri", "parent", "body", "props") if k in item}
     if "fragments" in item:
         content["fragments"] = [
@@ -187,7 +181,6 @@ def item_hash(item: dict) -> str:
 
 
 def finalize_item(item: dict) -> dict:
-    """Fill in fragment and item hashes. Connectors call this right before emitting an item."""
     out = dict(item)
     out["type"] = "item"
     if "fragments" in out:
@@ -213,10 +206,6 @@ def source_of(item_id: str) -> str:
     return item_id.split(":", 1)[0]
 
 
-# ---------------------------------------------------------------------------------------------
-# Stream checking
-
-
 def validate_message(message) -> list[Issue]:
     if not isinstance(message, dict):
         return [Issue("", "message is not a JSON object")]
@@ -229,8 +218,6 @@ def validate_message(message) -> list[Issue]:
 
 @dataclass
 class StreamChecker:
-    """Checks the order and consistency of one run's messages, beyond each message's own schema."""
-
     source_id: str | None = None
     issues: list[Issue] = field(default_factory=list)
     hello: dict | None = None
@@ -281,7 +268,6 @@ class StreamChecker:
             self.refused = True
 
     def _item(self, kind: str, message: dict, *, valid: bool) -> None:
-        """An item or tombstone: its source, that its id comes once, and the hashes of a valid item."""
         item_id = message.get("id", "")
         if self.source_id and source_of(item_id) != self.source_id:
             self._add(f"id {item_id!r} does not belong to source {self.source_id!r}")

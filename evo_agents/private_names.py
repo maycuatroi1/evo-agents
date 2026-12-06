@@ -56,18 +56,15 @@ MENTION = re.compile(r"(?<![\w/.@`])@([A-Za-z0-9](?:[\w-]*[A-Za-z0-9])?)")
 
 
 def normalized(text: str) -> str:
-    """The NFKC form of ``text``, which the positions of words and hits count in."""
     return unicodedata.normalize("NFKC", text)
 
 
 def words(text: str) -> list[tuple[str, int, int]]:
-    """Each word of ``text``, lowercased, with its start and end in the NFKC form of the text."""
     norm = normalized(text)
     return [(m.group().lower(), m.start(), m.end()) for m in WORD.finditer(norm)]
 
 
 def term_words(term: str) -> tuple[str, ...]:
-    """The words of a term, which its hash is made of; ValueError for a term without one, or too long."""
     if len(term) > MAX_TERM_CHARS:
         raise ValueError(f"a term has at most {MAX_TERM_CHARS} characters")
     found = tuple(w for w, _, _ in words(term))
@@ -83,9 +80,6 @@ def term_hash(parts: tuple[str, ...] | list[str]) -> str:
 
 
 def entries(term: str) -> list[dict]:
-    """The policy's lines for a term: its hash, how many words it has, and for a term matched inside words too, the
-    length of its one word (``part``, 0 for none), so a guard hashes only parts of that length. A term of several
-    words gets a second line for its words written together (``acme-ops`` also as ``acmeops``)."""
     parts = term_words(term)
     if len(parts) == 1:
         size = len(parts[0])
@@ -98,8 +92,6 @@ def entries(term: str) -> list[dict]:
 
 
 def repo_key(url: str) -> str:
-    """``host/owner/repo`` of a git remote or a GitHub slug, lowercased: ``git@github.com:o/r.git``,
-    ``https://user:token@github.com/o/r``, ``ssh://git@host:2222/g/sub/r`` and ``o/r`` (GitHub) all read."""
     u = url.strip()
     if m := re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://(?:[^@/]*@)?([^/:]+)(?::\d+)?/(.+)$", u):
         host, path = m.group(1), m.group(2)
@@ -117,8 +109,6 @@ def repo_key(url: str) -> str:
 
 @dataclass(frozen=True)
 class Hit:
-    """A private name found in a text: where, and the text around it, with the name itself shown as it was written."""
-
     start: int
     end: int
     found: str
@@ -126,13 +116,10 @@ class Hit:
 
 
 def handle_hash(handle: str) -> str:
-    """The policy's line for an agent handle, with or without its @, in any case."""
     return hashlib.blake2b(SALT + b"@" + handle.removeprefix("@").lower().encode(), digest_size=16).hexdigest()
 
 
 def mentions(text: str) -> list[tuple[int, int, str]]:
-    """(start, end, name) of each @name of ``text`` GitHub reads as a mention: outside code, not inside an e-mail
-    address, a path or a URL."""
     code = [m.span() for m in CODE.finditer(text)]
     return [
         (m.start(), m.end(), m.group(1))
@@ -142,7 +129,6 @@ def mentions(text: str) -> list[tuple[int, int, str]]:
 
 
 def quoted(text: str) -> str:
-    """``text`` with each @name GitHub would read as a mention put in a code span, so it mentions no one."""
     for start, end, _ in reversed(mentions(text)):
         text = f"{text[:start]}`{text[start:end]}`{text[end:]}"
     return text
@@ -150,9 +136,6 @@ def quoted(text: str) -> str:
 
 @dataclass
 class Policy:
-    """The terms (hashed), the guarded repos (``host/owner/repo`` patterns, ``*`` and ``?`` as in fnmatch) and the
-    hub's agent handles (hashed)."""
-
     terms: list[dict] = field(default_factory=list)
     targets: list[str] = field(default_factory=list)
     languages: dict[str, str] = field(default_factory=dict)  # a target's pattern to the language it declares
@@ -190,16 +173,13 @@ class Policy:
         return hashlib.sha256(json.dumps(parts, separators=(",", ":")).encode()).hexdigest()
 
     def applies(self) -> bool:
-        """Whether the policy guards anything: a target, and a term, a target's language or an agent handle."""
         return bool(self.targets and (self.terms or self.languages or self.handles))
 
     def guards(self, url: str) -> bool:
-        """Whether the repo of ``url`` is one the policy guards."""
         key = repo_key(url)
         return any(fnmatch.fnmatchcase(key, pattern) for pattern in self.targets)
 
     def language(self, url: str) -> str | None:
-        """The language the repo of ``url`` declares, or None: that of the first pattern that matches it."""
         key = repo_key(url)
         return next(
             (code for pattern, code in sorted(self.languages.items()) if fnmatch.fnmatchcase(key, pattern)), None
@@ -209,8 +189,6 @@ class Policy:
         return Matcher(self.terms)
 
     def mention_hits(self, text: str, *, limit: int = 20) -> list[Hit]:
-        """Each bare @handle of an agent of the hub in ``text`` (``mentions``), which GitHub would send to the GitHub
-        user of that login."""
         handles = set(self.handles)
         hits: list[Hit] = []
         for start, end, name in mentions(text) if handles else []:
@@ -223,8 +201,6 @@ class Policy:
 
 
 class Matcher:
-    """Finds the policy's terms in a text by hashing its runs of words, and the parts of its long words."""
-
     def __init__(self, terms: list[dict]) -> None:
         self.whole: dict[int, set[str]] = {}  # by the number of words
         self.part: dict[int, set[str]] = {}  # by the length of the one word
@@ -266,7 +242,6 @@ class Matcher:
 
 
 def spans(hits: list[Hit]) -> list[tuple[int, int]]:
-    """The places of ``hits`` in the NFKC text, those that overlap joined, in order."""
     out: list[tuple[int, int]] = []
     for h in sorted(hits, key=lambda h: (h.start, h.end)):
         if out and h.start <= out[-1][1]:
@@ -277,7 +252,6 @@ def spans(hits: list[Hit]) -> list[tuple[int, int]]:
 
 
 def vietnamese(word: str) -> bool:
-    """Whether ``word`` carries a mark only Vietnamese writes (``VI_MARKS``, a tone on a circumflex vowel, or đ)."""
     if "đ" in word.lower():
         return True
     for letter in word:
@@ -288,8 +262,6 @@ def vietnamese(word: str) -> bool:
 
 
 def language_hits(text: str, language: str | None, *, limit: int = 20) -> list[Hit]:
-    """The words of ``text`` that break the language ``language`` declares: for ``en``, each word with Vietnamese
-    diacritics; none for no language."""
     if language != "en":
         return []
     norm = normalized(text)
@@ -304,7 +276,6 @@ def language_hits(text: str, language: str | None, *, limit: int = 20) -> list[H
 
 
 def language_refusal(hits: list[Hit], where: str, language: str) -> str:
-    """The words that refuse a text written in another language than its repo declares."""
     lines = [
         f"evo guard: {where} is not in {language}, the language its public repo declares ({len(hits)} word(s) with "
         "Vietnamese diacritics).",
@@ -315,7 +286,6 @@ def language_refusal(hits: list[Hit], where: str, language: str) -> str:
 
 
 def refusal(hits: list[Hit], where: str) -> str:
-    """The words that refuse a text: which part held a private name, and the text around each."""
     lines = [
         f"evo guard: {where} holds {len(hits)} private name(s) of a hub project, and goes to a public repo.",
         "Write a fictional name instead (northwind, lumen-*, lumenops.example); the hub's guard plugin lists the names.",
@@ -325,7 +295,6 @@ def refusal(hits: list[Hit], where: str) -> str:
 
 
 def mention_refusal(hits: list[Hit], where: str) -> str:
-    """The words that refuse a text with a bare @handle of an agent: GitHub would mention the GitHub user of it."""
     lines = [
         f"evo guard: {where} names {len(hits)} agent(s) of the hub as a bare @handle, which GitHub sends as a mention "
         "to the GitHub user of that login, someone outside the project.",

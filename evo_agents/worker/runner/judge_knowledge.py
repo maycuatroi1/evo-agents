@@ -39,8 +39,6 @@ TRIAL_DIR = "kg-trial"
 
 
 def wanted(inputs: dict) -> dict | None:
-    """The knowledge checks of a judge run's inputs: the sources to sync on trial and the name of each check as the
-    hub expects it (harness validate first, then one per source, in their order); None for a change without them."""
     found = inputs.get("knowledge")
     if not isinstance(found, dict):
         return None
@@ -52,15 +50,12 @@ def wanted(inputs: dict) -> dict | None:
 
 
 def checkouts_of(run) -> dict[str, Path]:
-    """The worker's checkouts of the run's project, by repo name."""
     prefix = f"{run.project}/"
     found = run.daemon.checkouts.items()
     return {key[len(prefix) :]: Path(entry["path"]) for key, entry in found if key.startswith(prefix)}
 
 
 def trial_project(worktree: Path, checkouts: dict[str, Path], root: Path) -> Project:
-    """The project as the commit judged has it, loaded from a view under ``root`` (see the module's docstring).
-    Raises ProjectError, OSError or yaml.YAMLError when the harness cannot be read."""
     manifest = parse_yaml((worktree / "harness.yaml").read_text(encoding="utf-8")) or {}
     if not isinstance(manifest, dict):
         raise ProjectError("harness.yaml at the commit judged is not a mapping")
@@ -91,7 +86,6 @@ def _sync(project: Project, source: str) -> SyncResult:
 
 
 async def trial(run, project: Project, source: str, worktree: Path, checkouts: dict[str, Path]) -> tuple[int, str]:
-    """(0 or 1, what happened) of the trial sync of ``source`` of ``project``."""
     found = next((item for item in project.sources() if isinstance(item, dict) and item.get("id") == source), None)
     if found is None:
         return 1, f"knowledge.yaml at the commit judged has no source {source}"
@@ -119,7 +113,6 @@ async def trial(run, project: Project, source: str, worktree: Path, checkouts: d
 
 
 async def run_checks(job: JudgeRun, worktree: Path, knowledge: dict) -> list[dict]:
-    """Run the knowledge checks of a judge run (see the module's docstring): each one's verify result."""
     run = job.run
     sources, checks = knowledge["sources"], knowledge["checks"]
     run.note(f"Running {len(checks)} check(s) of knowledge.yaml: harness validate and a trial sync of each source.")

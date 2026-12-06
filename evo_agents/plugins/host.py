@@ -144,8 +144,6 @@ class BackendStatus:
 
 
 async def _clean(name: str, stopping: Awaitable[bool]) -> bool:
-    """What the stop of a retired plugin, or a kill of its user, says: whether no process of that user is left. An
-    error counts as processes left, so the host kills them again with its backoff rather than let the error end it."""
     try:
         return await stopping
     except Exception as exc:
@@ -187,8 +185,6 @@ class Backend:
         return self.process is not None and self.process.alive
 
     def _owner(self) -> Identity | None:
-        """The user the backend runs under; PlacementError when the host can give it none and may not share its own,
-        or when the plugin's id is too high for its killer to have a user of its own (``environment.killer_uid``)."""
         plugin_id = self.init.get("plugin_id", 0)
         owner = identity(plugin_id)
         if owner is None and not self.allow_shared_user:
@@ -198,8 +194,6 @@ class Backend:
         return owner
 
     async def _place(self, owner: Identity | None) -> None:
-        """Place the bundle, the data directory and the environment, in a thread. Cancelling the start leaves the
-        thread running to its end, so it is kept: the next start and ``stop`` wait for it."""
         self.status.state = "placing"
         self._building = asyncio.ensure_future(asyncio.to_thread(self._place_now, owner))
         await asyncio.shield(self._building)
@@ -210,26 +204,20 @@ class Backend:
         build_env(self.where, self.manifest.backend.get("requirements"), owner)
 
     async def _replaced(self) -> None:
-        """Wait for the stop of the backend this one replaces, whatever it ends with. Shielded: cancelling this start
-        must not cancel that stop half way, which would leave its processes running under the same user."""
         if self._after is not None:
             await asyncio.gather(asyncio.shield(self._after), return_exceptions=True)
 
     async def _built(self) -> None:
-        """Wait for a placing under way, whatever it ends with."""
         if self._building is not None:
             await asyncio.gather(self._building, return_exceptions=True)
 
     async def _wind_down(self, owner: Identity | None) -> None:
-        """Wait for a placing under way to end. In isolation uid, kill what runs under the plugin's user meanwhile,
-        again until it ends, so pip, even one the placing starts after the first kill, ends now, not at its timeout."""
         while owner is not None and self._building is not None and not self._building.done():
             await kill_user(owner)
             await asyncio.wait({self._building}, timeout=KILL_INTERVAL)
         await self._built()
 
     async def _initialize_params(self) -> dict:
-        """``initialize`` as the hub gave it, with a token minted for this start when the host has a hub."""
         if self.mint is None:
             return self.init
         try:
@@ -239,7 +227,6 @@ class Backend:
         return {**self.init, "hub": {**self.init.get("hub", {}), "token": token}}
 
     async def _start(self) -> None:
-        """Place and start the backend, then initialize it; PlacementError, OSError or a failed initialize raise."""
         if self.manifest.backend is None:
             raise PlacementError(f"plugin {self.name} has no backend to run")
         if self._after is not None:  # the backend this one replaces shares its user: let it stop first
@@ -273,7 +260,6 @@ class Backend:
         log.info("plugin backend running", extra={"contribution": self.name, "pid": process.pid})
 
     async def _start_once(self) -> None:
-        """One start; whatever it raises is a failed start, which backs off with its cause in the status."""
         async with self._lock:
             if self.alive:
                 return
@@ -285,8 +271,6 @@ class Backend:
                 await self._failed_unexpectedly(exc)
 
     async def _failed_unexpectedly(self, exc: Exception) -> None:
-        """Stop what the start spawned and back off. The traceback is logged once for as long as the cause stays the
-        same, so a cause that lasts adds a warning per try, not a traceback."""
         error = f"{type(exc).__name__}: {exc}"[:MAX_ERROR]
         if error != self.status.error:
             log.error("plugin backend start failed", exc_info=exc, extra={"contribution": self.name})
@@ -296,8 +280,6 @@ class Backend:
         self._schedule_retry(error)
 
     async def _put_down(self, process: BackendProcess, grace: float) -> None:
-        """Stop ``process``. Whatever its stop raises is logged and goes no further: the backend is down either way, so
-        its restart backs off and the kill of its user still runs, rather than the error ending the retries."""
         try:
             await process.stop(grace=grace)
         except Exception as exc:

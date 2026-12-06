@@ -66,9 +66,6 @@ SCRATCH = "scratch"  # under the run's directory: the index arm off's commit is 
 
 
 class SessionFigures(ArmFigures):
-    """What one session's agent did, from its events: its turns and tool calls (``ArmFigures``), the commands it ran
-    and the model its runtime said it runs on."""
-
     def __init__(self):
         super().__init__()
         self.commands: list[str] = []
@@ -87,12 +84,6 @@ class SessionFigures(ArmFigures):
 
 
 class ProbeRun(ReplayRun):
-    """A probe run: the probe's base commit, the tip of the change's repo and that tip less the change's diff (else the
-    change's commit and the one before it), k
-    sessions of each arm each in a new repository at the base commit with its agent and the probe's verify run on its
-    work and a trace of it, each session's result posted; nothing pushed. It lays its sessions out as a replay run
-    lays out its arms."""
-
     traits = run_kinds.KINDS["probe"]
 
     def __init__(self, run: Run):
@@ -116,14 +107,12 @@ class ProbeRun(ReplayRun):
 
     @property
     def what(self) -> str:
-        """What the probe measures, after "probe #<id> of": the Curator's change, or a plugin's rule."""
         if self.arms is not None:
             return f"plugin {self.probe.get('plugin') or 'removed'} rule {self.probe.get('ref')}"
         return f"the Curator's change #{self.change.get('change_id')}"
 
     @property
     def harness_repo(self) -> str | None:
-        """The change's repo, which holds the rule the arms put on and take off."""
         return (self.change.get("probe") or {}).get("change_repo")
 
     async def steps(self) -> None:
@@ -160,9 +149,6 @@ class ProbeRun(ReplayRun):
         await self.end(f"Probed #{probe.get('probe_id')} on {run.runtime}: {words}.")
 
     async def read(self, source: Path, harness: Path) -> dict:
-        """``prepare``'s reading of the checkouts ``source`` (the probe's repo) and ``harness`` (the change's): the arms
-        at the tip of the default branch, else at the change's commits; Refused, the probe stale, when neither can be
-        made."""
         run, change = self.run, self.change
         base = await self.base_of(source)
         if self.arms is not None:
@@ -215,8 +201,6 @@ class ProbeRun(ReplayRun):
         }
 
     def read_rule(self, source: Path, base: str) -> dict:
-        """The plan of a plugin's probe: both arms at the base commit of the probe's repo, each with the files the
-        plugin rendered for it (``arms``), those a probe on the run's runtime places; Refused when they place none."""
         run, arms = self.run, self.arms
         on, off = arms.get("on") or {}, arms.get("off") or {}
         paths = probes.placed_paths([*on, *off], run.runtime)
@@ -241,9 +225,6 @@ class ProbeRun(ReplayRun):
         }
 
     def lay_out_rule(self, arm: str, plan: dict, name: str) -> None:
-        """Place the files a plugin's probe gives ``arm`` (a path it lacks is removed) in the session's repository,
-        committed as the arm's harness, each skill under .claude/skills/ of the session's directory, and on claude-code
-        the repo's .claude/settings.json and .claude/hooks/ there too."""
         root = self.directory.path / name
         repository = root / gitops.folder_name(self.task["repo"])
         texts = plan["arms"][arm]
@@ -265,8 +246,6 @@ class ProbeRun(ReplayRun):
             files.write_texts(loaded, root, probes.HOOKS_DIR)
 
     async def base_of(self, source: Path) -> str:
-        """The probe's base commit: its own, else the commit of the default branch's first-parent line that was its tip
-        when the probe was made."""
         run, probe = self.run, self.probe
         if probe.get("base_sha"):
             found = await files.commit_of(source, probe["base_sha"], self.env)
@@ -285,8 +264,6 @@ class ProbeRun(ReplayRun):
         return found
 
     async def diff_of(self, harness: Path, tip: str) -> tuple[str, str]:
-        """(new, old) of the change's diff: its merge commit and that commit's first parent, else its head and the
-        merge base of its head with ``tip``."""
         probe, change = self.probe, self.change
         merge = probe.get("merge_sha")
         if merge:
@@ -304,9 +281,6 @@ class ProbeRun(ReplayRun):
         return head, old
 
     async def lay_out(self, arm: str, plan: dict, *, ref=None, name=None) -> tuple[Path, Path, str | None]:
-        """A session's directory as a replay arm's (``ReplayRun.lay_out``), and on claude-code the repo's
-        .claude/settings.json and .claude/hooks/ as the arm's commit has them under .claude/ of the directory, where the
-        agent's runtime loads them."""
         root, repository, harness_folder = await super().lay_out(arm, plan, ref=ref, name=name)
         if plan.get("arms") is not None:
             try:
@@ -330,7 +304,6 @@ class ProbeRun(ReplayRun):
         return root, repository, harness_folder
 
     async def session(self, cls, arm: str, index: int, plan: dict) -> dict:
-        """One session: its directory, its agent, the trace of its work, then the probe's verify on it; what it found."""
         run, name = self.run, f"{arm}-{index}"
         root, repository, harness_folder = await self.lay_out(arm, plan, ref=plan["refs"][arm], name=name)
         start = await files.commit_of(repository, "HEAD", self.env)
@@ -370,8 +343,6 @@ class ProbeRun(ReplayRun):
         }
 
     async def trace(self, name: str, repository: Path, start: str | None, figures: SessionFigures) -> Path:
-        """The trace file of a session, written once its agent's turn is over, outside its directory and read-only:
-        the commands the agent ran and the files of the repository it changed."""
         changed = await files.changed_since(repository, start, self.env) if start else []
         folder = self.directory.path / TRACES
         folder.mkdir(mode=0o700, exist_ok=True)
@@ -382,8 +353,6 @@ class ProbeRun(ReplayRun):
         return path
 
     async def verify_session(self, arm: str, index: int, repository: Path, trace: Path) -> int:
-        """Run the probe's verify on the session's work and its trace, as code the worker does not trust: its exit
-        code. The event says the code alone: the verify and its output are the probe's answer key."""
         run = self.run
         run.check()
         started = run.loop.time()

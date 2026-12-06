@@ -75,7 +75,7 @@ FREE = "free"
 MAX_USD = 100_000  # plugin-market-v1, price.usd_per_hub_month
 MAX_NEED_CHARS = 2000
 MAX_SLUGS = 10
-MAX_OUTCOME_CHARS = 2000  # builder_proposals.outcome (0160)
+MAX_OUTCOME_CHARS = 2000  # builder_proposals.outcome
 FIELDS = {  # kind -> (the fields it needs, those it may set)
     PLUGIN: (("name", "industry", "need", "owner", "visibility", "price"), ("repo", "categories")),
     PLUGIN_INSTALL: (("repo",), ("tag", "signer")),
@@ -87,13 +87,8 @@ Install = Callable[[Principal, GitHubInstallIn, ProjectScope | None], Awaitable[
 
 @dataclass(frozen=True)
 class Done:
-    """What approving an action did: the chat run of @builder it handed the task to, and what to say of it."""
-
     outcome: str
     run_id: int | None = None
-
-
-# Checking
 
 
 def _price(value: object) -> tuple[str | float | None, str | None]:
@@ -148,7 +143,6 @@ def _field_problem(kind: str, name: str, value: object) -> str | None:
 
 
 def field_problems(kind: str, sets: object, unset: object) -> list[str]:
-    """What is wrong with the fields a proposal of action ``kind`` sets and unsets."""
     if not isinstance(sets, dict) or unset:
         return [f"a {kind} proposal sets its fields and unsets none"]
     needed, allowed = FIELDS[kind]
@@ -165,7 +159,6 @@ def field_problems(kind: str, sets: object, unset: object) -> list[str]:
 
 
 def values(sets: Mapping) -> dict:
-    """The fields as the hub keeps them: the need on one line, the price rounded to cents."""
     kept = dict(sets)
     if "need" in kept:
         kept["need"] = " ".join(kept["need"].split())
@@ -175,12 +168,10 @@ def values(sets: Mapping) -> dict:
 
 
 def repo_of(sets: Mapping) -> str:
-    """OWNER/REPO of the repo a ``plugin`` proposal makes."""
     return f"{sets['owner']}/{sets.get('repo') or sets['name']}"
 
 
 def title(kind: str, sets: Mapping, project: str) -> str:
-    """What a proposal of action ``kind`` changes, for its message in the thread."""
     if kind == PLUGIN:
         return f"a new plugin {sets.get('name')} for project {project}, in the repo {repo_of(sets)}"
     if kind == PLUGIN_INSTALL:
@@ -189,7 +180,6 @@ def title(kind: str, sets: Mapping, project: str) -> str:
 
 
 async def check(conn: AsyncConnection, access: ProjectAccess, kind: str, sets: Mapping) -> None:
-    """ProposalError (409) when the hub already has what a ``plugin`` proposal would make."""
     if kind != PLUGIN:
         return
     p, r = tables.plugins, tables.project_repos
@@ -204,9 +194,6 @@ async def check(conn: AsyncConnection, access: ProjectAccess, kind: str, sets: M
 
 
 class ActionKind(ProposalKind):
-    """An action, done once when approved (``apply`` of this module), never as the next version of a setting, and
-    never rolled back."""
-
     async def locate(self, conn: AsyncConnection, access: ProjectAccess, change: Change, lock: bool) -> Target:
         return Target(title(change.kind, change.sets, access.name), 0)
 
@@ -226,15 +213,11 @@ class ActionKind(ProposalKind):
 KIND = ActionKind()
 
 
-# Approving
-
-
 def _said(text: str) -> str:
     return " ".join(text.split())[:MAX_OUTCOME_CHARS]
 
 
 def task_text(proposal_id: int, kind: str, sets: Mapping, project: str, approver: str, handle: str) -> str:
-    """The hub's message in the thread that hands @``handle`` the task of approved proposal ``proposal_id``."""
     head = f"@{handle} {approver} approved proposal {proposal_id}."
     if kind == PLUGIN:
         repo, price = repo_of(sets), sets["price"]
@@ -296,8 +279,6 @@ async def _builder_handle(conn: AsyncConnection, run_id: int | None) -> str:
 
 
 async def ready(conn: AsyncConnection, user: Principal, row) -> None:
-    """ProposalError (409), the proposal left pending, when approving ``row`` cannot hand its task in its thread:
-    the thread is gone, or ``user`` is not in its chat."""
     if row.kind not in RUNS:
         return
     if row.chat_id is None or row.thread_root_id is None:
@@ -339,9 +320,6 @@ async def apply(
     install: Install | None,
     own: bool = False,
 ) -> Done:
-    """Do approved action ``row`` once, for ``user``: hand @builder its task, or install the release. ``own``: a project
-    admin approved a plugin_install of a trusted owner's repo, so the plugin is installed for this project alone, with
-    the repo's own workflow as signer and no trust kept for the publisher."""
     if row.kind in RUNS:
         if row.kind == PLUGIN:
             await check(conn, access, row.kind, sets)

@@ -35,8 +35,6 @@ SLACK = 8  # entries of a row read past 2 x fanout in a first pass; a row short 
 
 
 def deprecated(x: dict) -> bool:
-    """Whether a decision deprecated node or edge ``x``: its props say so, or those of one of its guards
-    (``pipeline.curation`` marks both)."""
     props = x.get("props")
     if props and "deprecated" in props:
         return True
@@ -52,8 +50,6 @@ def _rel_weight(rel: str) -> float:
 
 
 def _edge_of(e: dict) -> tuple[float, float, bool]:
-    """(weight, confidence, implemented_by) of edge dict ``e``, as ``ppr.weight`` reads it under entity_code and no
-    floor."""
     status, rel = e.get("status") or "", e["rel"]
     base = _rel_weight(rel) * ppr.STATUS_WEIGHTS.get(status, 0.0)
     # as ``build``: an edge of no weight is never walked, and holds confidence 0 unless its status is sure
@@ -62,9 +58,6 @@ def _edge_of(e: dict) -> tuple[float, float, bool]:
 
 
 class WalkGraph:
-    """The arrays of the walk of one snapshot: ``start`` (nodes + 1), ``other``, ``edge`` and ``w`` per entry;
-    ``conf``, ``coded`` and ``edge_dep`` per edge; ``node_dep`` per node."""
-
     def __init__(self, start, other, edge, w, conf, coded, node_dep, edge_dep):
         self.start, self.other, self.edge, self.w = start, other, edge, w
         self.conf, self.coded, self.node_dep, self.edge_dep = conf, coded, node_dep, edge_dep
@@ -72,8 +65,6 @@ class WalkGraph:
         self._live: dict[tuple, object] = {}
 
     def live(self, walk: ppr.Walk):
-        """Per entry, whether ``walk`` follows it: its confidence at least ``conf_floor``, and an
-        ``implemented_by`` only under ``entity_code``."""
         key = (walk.conf_floor, walk.entity_code)
         found = self._live.get(key)
         if found is None:
@@ -86,12 +77,10 @@ class WalkGraph:
         return found
 
     def arrays(self) -> tuple:
-        """Every array it holds, in a fixed order (the tests compare a carried graph with one made whole)."""
         return (self.start, self.other, self.edge, self.w, self.conf, self.coded, self.node_dep, self.edge_dep)
 
 
 def _sorted(n: int, owner, other, edge, w) -> tuple:
-    """(start, other, edge, w) of entries ``owner``, ``other``, ``edge``, ``w`` in CSR order over ``n`` nodes."""
     np = _np
     assert np is not None
     order = np.lexsort((edge, other, -w, owner))
@@ -102,7 +91,6 @@ def _sorted(n: int, owner, other, edge, w) -> tuple:
 
 
 def _entries(src, dst, w, numbers) -> tuple:
-    """(owner, other, edge, w) of the edges ``numbers`` the walk may follow (a weight, not to itself), both ways."""
     np = _np
     assert np is not None
     numbers = numbers[(w[numbers] > 0) & (src[numbers] != dst[numbers])]
@@ -116,8 +104,6 @@ def _entries(src, dst, w, numbers) -> tuple:
 
 
 def _row_order(owner, other, edge, w, n: int, count: int):
-    """The order that sorts entries by owner, then heaviest first, then by other end, then by edge: one sort of an
-    integer of the four when it fits in 63 bits, the weights by their rank among those present."""
     np = _np
     assert np is not None
     ranks, rank = np.unique(-w, return_inverse=True)
@@ -133,8 +119,6 @@ def _ints(values):
 
 
 def build(nodes, edges, src, dst, partitions) -> WalkGraph | None:
-    """The ``WalkGraph`` of a snapshot's node and edge dicts, its ``src`` and ``dst`` and its partitions; None
-    without numpy."""
     np = _np
     if np is None:
         return None
@@ -166,8 +150,6 @@ def build(nodes, edges, src, dst, partitions) -> WalkGraph | None:
 
 
 def _weigh_written(held: list[dict], fresh, arrays: tuple) -> None:
-    """Fill the entries of the edges a delta wrote (``fresh``, numbers in ``held``) of the per-edge arrays (w, conf,
-    coded, edge_dep) of ``carried``: one assignment per array, not one per edge."""
     np = _np
     assert np is not None
     w, conf, coded, edge_dep = arrays
@@ -183,11 +165,6 @@ def _weigh_written(held: list[dict], fresh, arrays: tuple) -> None:
 
 
 def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], src, dst, index) -> WalkGraph | None:
-    """The ``WalkGraph`` after a delta (``snapshot_carry.Carry``), from ``old``'s: the entries of the edges kept,
-    renumbered (both numberings keep the order of ids and of ``edge_order``, so they stay in CSR order), the rows
-    of the nodes an edge written touches sorted again with that edge's entries, and the per-node and per-edge arrays
-    carried, those of what the delta wrote read from it. ``src`` and ``dst`` are the new numbers of the edges' ends.
-    None when ``old`` is."""
     np = _np
     if old is None or np is None:
         return None
@@ -247,13 +224,7 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
     return WalkGraph(start, other, edge, weight, conf, coded, node_dep, edge_dep)
 
 
-# -- a call ----------------------------------------------------------------------------------------------------------
-
-
 def graph_for(store, visibility) -> WalkGraph | None:
-    """The ``WalkGraph`` of ``store`` (a ``SnapshotView``) when its masks stand for ``visibility``: no named graph,
-    and a reader that sees all, or one the view reads as (``Visibility.reading``: its audience, its clearance the
-    view's ceiling); None otherwise."""
     if _np is None or visibility.scope is not None:
         return None
     graph = getattr(getattr(store, "snap", None), "walk", None)
@@ -267,8 +238,6 @@ def graph_for(store, visibility) -> WalkGraph | None:
 
 
 def masks(store, graph: WalkGraph, visibility) -> tuple:
-    """(node_ok, edge_ok, listed) of the reader: per node and per edge, whether ``visibility.seen`` lets it in, and
-    per edge whether the view's ``edges_of`` lists it; kept on the view's sight."""
     np = _np
     assert np is not None
     sight = store.sight
@@ -296,16 +265,12 @@ def masks(store, graph: WalkGraph, visibility) -> tuple:
 
 
 class _Call:
-    """One walk: the graph, the entries ``walk`` follows and the reader's masks."""
-
     def __init__(self, store, graph: WalkGraph, walk: ppr.Walk, visibility):
         self.snap, self.graph, self.walk = store.snap, graph, walk
         self.live = graph.live(walk)
         self.node_ok, self.edge_ok, self.listed = masks(store, graph, visibility)
 
     def links(self, rows):
-        """(positions, owner) of ``ppr.Reader.links`` of each node of ``rows`` (ascending), in CSR order: per node the
-        first visible entry to each visible other end, at most ``fanout``; ``owner`` indexes ``rows``."""
         np = _np
         assert np is not None
         g, fanout = self.graph, self.walk.fanout
@@ -329,7 +294,6 @@ class _Call:
         return pos, owner
 
     def _found(self, begin, end):
-        """(positions, owner) of the visible entries of rows [begin, end), each other end once per row."""
         np = _np
         assert np is not None
         lens = end - begin
@@ -349,8 +313,6 @@ class _Call:
         return pos, owner
 
     def subgraph(self, seeds: dict[int, float], hops: int) -> tuple:
-        """``ppr.subgraph`` by node number: (its nodes, ascending; the pairs (a, b) of its adjacency both ways, by
-        index into the nodes, and their weight, the heaviest edge of each pair)."""
         np = _np
         assert np is not None
         g, walk = self.graph, self.walk
@@ -400,7 +362,6 @@ class _Call:
         return nodes, key[head] // len(nodes), key[head] % len(nodes), w
 
     def seeds(self, base: dict[str, float]) -> dict[int, float]:
-        """``ppr.seed`` by node number."""
         np = _np
         assert np is not None
         index, walk = self.snap.index, self.walk
@@ -422,8 +383,6 @@ class _Call:
         return seeds
 
     def documents(self, i: int) -> int:
-        """``ppr._documents_of`` by number: of the first ``ppr.DOCUMENTS_READ`` edges into node ``i`` the view lists,
-        the visible ``mentions``, counted by their visible sources."""
         np = _np
         assert np is not None
         numbers, mentions = [], []
@@ -445,7 +404,6 @@ class _Call:
         return int(self.node_ok[np.unique(np.frombuffer(self.snap.src, dtype=np.uint32)[found])].sum())
 
     def walked(self, base: dict[str, float]) -> tuple:
-        """``ppr.walked`` by number: (the reached nodes, their scores, their edges in the subgraph)."""
         np = _np
         assert np is not None
         none = np.zeros(0, np.int64), np.zeros(0), np.zeros(0, np.int64)
@@ -476,7 +434,6 @@ class _Call:
 
 
 def run(store, base: dict[str, float], walk: ppr.Walk, visibility) -> dict[str, float] | None:
-    """``ppr.run`` over the arrays; None when they cannot stand for ``visibility`` (``graph_for``)."""
     graph = graph_for(store, visibility)
     if graph is None:
         return None
@@ -486,7 +443,6 @@ def run(store, base: dict[str, float], walk: ppr.Walk, visibility) -> dict[str, 
 
 
 def order(store, scored: list, walk: ppr.Walk, visibility) -> list[str] | None:
-    """``ppr.order`` over the arrays; None when they cannot stand for ``visibility`` (``graph_for``)."""
     np = _np
     graph = graph_for(store, visibility)
     if graph is None or np is None:

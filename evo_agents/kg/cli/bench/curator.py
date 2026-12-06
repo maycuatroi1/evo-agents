@@ -19,7 +19,6 @@ ON_WORK = (
 
 
 def on_work(ctx: KgContext, step: Callable[[Path], int]) -> Result:
-    """``step`` on the work directory of ``--work``; a failure of it is ``error: <message>`` and exit status 1."""
     from evo_agents.kg.bench import datasets
 
     try:

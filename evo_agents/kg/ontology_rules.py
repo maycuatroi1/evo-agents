@@ -91,14 +91,12 @@ def _kind_rule(entry: dict, name: str) -> KindRule | None:
 
 
 def _entries(ontology: dict | None, key: str) -> list[tuple[str, dict]]:
-    """The mapping entries of ``key`` with their names: the only ones that can state a rule."""
     entries = (ontology or {}).get(key) or []
     named = [(entry_name(e), e) for e in (entries if isinstance(entries, list) else []) if isinstance(e, dict)]
     return [(name, e) for name, e in named if name]
 
 
 def rules_of(ontology: dict | None) -> Rules:
-    """The rules of an ontology the schema validated (``validate_ontology``); none for a list of names."""
     relations: dict[str, RelationRule] = {}
     kinds: dict[str, KindRule] = {}
     for name, entry in _entries(ontology, "relations"):
@@ -108,9 +106,6 @@ def rules_of(ontology: dict | None) -> Rules:
         if (kind := _kind_rule(entry, name)) is not None:
             kinds[name] = kind
     return Rules(relations, kinds)
-
-
-# -- the check -------------------------------------------------------------------------------------------------------
 
 
 def _endpoints(snap, rule: RelationRule, edges: list[int]) -> list[Violation]:
@@ -148,7 +143,6 @@ def _cardinality(snap, rule: RelationRule, edges: list[int]) -> list[Violation]:
 
 
 def _components(nodes: list[int], succ: dict[int, list[int]]) -> list[list[int]]:
-    """The strongly connected components of a graph (iterative Tarjan), each with more than one node or a loop."""
     index: dict[int, int] = {}
     low: dict[int, int] = {}
     stack: list[int] = []
@@ -231,8 +225,6 @@ def _kind_violations(rule: KindRule, nodes: list[dict]) -> list[Violation]:
 
 
 def check(snap, rules: Rules, statuses: set[str] | None = None) -> list[Violation]:
-    """Every violation of ``rules`` by the live nodes and edges of ``snap``, edges of ``statuses`` only when given
-    (all of them, proposed ones too, by default), by rule then key."""
     by_rel: dict[str, list[int]] = defaultdict(list)
     for (rel, status), part in snap.partitions.items():
         if rel in rules.relations and (statuses is None or status in statuses):
@@ -253,8 +245,6 @@ def check(snap, rules: Rules, statuses: set[str] | None = None) -> list[Violatio
 
 
 def review_items(violations: list[Violation], cluster_of=None) -> list[dict]:
-    """The violations as items of the review queue (``evo_agents.kg.review``): fingerprint, rule, the level-1 cluster
-    of its first node, evidence, clusters, action and detail. ``cluster_of`` gives a node's level-1 cluster, if any."""
     items = []
     for v in violations:
         kept = list(v.nodes[:EVIDENCE])

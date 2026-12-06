@@ -122,7 +122,6 @@ class TriageInvite(ChatCommand):
 
 
 def _edits(value: str) -> list | str:
-    """The steps of ``--edits``: the JSON list FILE holds (stdin for ``-``), or the line that says what is wrong."""
     try:
         text = sys.stdin.read() if value == "-" else Path(value).read_text(encoding="utf-8")
         edits = json.loads(text)

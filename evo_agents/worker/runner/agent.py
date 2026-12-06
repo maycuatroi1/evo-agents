@@ -105,9 +105,6 @@ HANDBACK_PROMPT = (
 
 
 class Agent:
-    """The agent of a run and what the heartbeat asks of it: a takeover hands its session to a person in tmux
-    (``terminal``), a handback lets a new adapter go on headless in the same session."""
-
     def __init__(self, run: Run):
         self.run = run
         self.adapter = None
@@ -131,12 +128,8 @@ class Agent:
         self.routing: dict | None = None  # what the routing did (``model_router.record``); None: it did not run
         self.model_asked: str | None = None  # the model the worker started the last agent on; None: the runtime's own
 
-    # The runtime
-
     @property
     def environment(self) -> environments.Environment:
-        """Where the run's agent runs, from its claim: the host, or a container of a plugin's environment; ValueError
-        when the claim names one this worker does not read, which the preflight reports."""
         if self._environment is None:
             run = self.run
             self._environment = environments.for_run(
@@ -148,8 +141,6 @@ class Agent:
         return self._environment
 
     def runtime_class(self):
-        """The adapter class of the run's runtime, a plugin's made from the declaration of the claim; RunFailed when
-        this worker has none, or when it cannot apply the run's agent profile (``check_profile``)."""
         runtime = self.run.runtime
         cls = self.plugin_class() if is_plugin_runtime(runtime) else self.run.daemon.adapters.get(runtime)
         if cls is None:
@@ -158,8 +149,6 @@ class Agent:
         return cls
 
     def plugin_class(self):
-        """The adapter of ACP of the run's plugin runtime, from the declaration its claim carries; RunFailed when the
-        claim carries none this worker reads, or one of another runtime."""
         runtime = self.run.runtime
         try:
             declaration = AcpRuntime.from_json(self.run.spec.get("plugin_runtime"))
@@ -172,8 +161,6 @@ class Agent:
         return adapter_class(declaration)
 
     def check_profile(self, cls) -> None:
-        """Say in the run's log what its agent profile limits in the session; RunFailed when the adapter cannot apply
-        it (``Adapter.profile_refusal``). Nothing for a run whose profile changes nothing."""
         run = self.run
         profile = profiles.Profile.of(run.spec)
         if profile is None or not profile.applies:
@@ -185,7 +172,6 @@ class Agent:
         run.note(profiles.summary(profile))
 
     def check_interactive(self, cls) -> None:
-        """RunFailed when the run is interactive and its agent cannot be handed to a person here."""
         if self.run.mode != "interactive":
             return
         why = self.interactive_unsupported(cls)
@@ -195,7 +181,6 @@ class Agent:
             )
 
     def interactive_unsupported(self, cls=None) -> str | None:
-        """Why this run's agent cannot be handed to a person in a terminal here, or None when it can."""
         run = self.run
         cls = cls or run.daemon.adapters.get(run.runtime)
         if cls is None or not getattr(cls, "interactive", False):
@@ -215,10 +200,7 @@ class Agent:
             return f"the terminal UI did not open earlier: {self.terminal.failed}"
         return None
 
-    # Control from the heartbeat
-
     def request_takeover(self) -> None:
-        """The owner asked to drive the agent in a terminal; the heartbeat says so until the run is interactive."""
         run = self.run
         if run.ended or self.takeover_asked or self.phase in ("interactive", "after"):
             return
@@ -240,7 +222,6 @@ class Agent:
             run.note(f"The owner asked for a takeover: the agent starts in its terminal UI in tmux session {name}.")
 
     def request_handback(self) -> None:
-        """The owner asked to let the agent go on headless; the heartbeat says so until the run is running."""
         if self.phase == "interactive" and not self.handback_asked.is_set():
             log.info("handback asked", extra={"run_id": self.run.id})
             self.handback_asked.set()
@@ -259,11 +240,7 @@ class Agent:
         except Exception:
             log.warning("interrupting the agent failed", extra={"run_id": self.run.id}, exc_info=True)
 
-    # The environment
-
     def tmp_dir(self) -> str:
-        """The run's own temporary directory (``WorkerHome.run_tmp``), made if missing; the system's when it cannot
-        be made."""
         path = self.run.daemon.home.run_tmp(self.run.id)
         try:
             path.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -273,7 +250,6 @@ class Agent:
         return str(path)
 
     def env(self) -> dict[str, str]:
-        """The environment of the run's agent, and of the commands the daemon runs for the run."""
         run = self.run
         env = dict(run.daemon.env)
         if claude_home.pooled(run.spec):  # an agent in pool mode: the model accounts leased to it, none of the daemon's
@@ -323,8 +299,6 @@ class Agent:
 
     @functools.cached_property
     def scope(self) -> run_scope.Place | None:
-        """Where the agent's scope goes (``run_scope``): None on a machine whose runs get none, which keep their
-        process group alone as before."""
         found = run_scope.place(self.run.daemon.env)
         if found is not None:
             limit = self.scope_limit_mb_of(found)
@@ -342,8 +316,6 @@ class Agent:
         return self.scope_limit_mb_of(self.scope) if self.scope is not None else None
 
     async def out_of_memory(self, *, agent_failed: bool = False) -> None:
-        """RunFailed with the cause out_of_memory when the kernel's kill at the scope's memory limit took the agent
-        (``run_scope.oom_killed``); a command it killed while the agent went on is the agent's to handle."""
         found = self.scope
         env = self.run.daemon.env
         if found is None or not await run_scope.oom_killed(found, self.run.id, env, agent_failed=agent_failed):
@@ -357,10 +329,6 @@ class Agent:
         )
 
     def trailer_config(self, env: dict[str, str]) -> dict[str, str]:
-        """The git configuration that names the run's hooks, which add its trailers Evo-Principal and Evo-Agent to the
-        agent's own commits (``authorship.trailer_hooks``) and, while the hub's guard policy guards something, check
-        its commit messages and pushes for private names (``evo_agents.guard_check``), after what ``env`` sets; empty
-        for a run with neither, without a work tree, or in an environment other than this machine's host."""
         run = self.run
         if run.worktree is None or run.spec.get("environment"):
             return {}
@@ -371,14 +339,9 @@ class Agent:
 
     @property
     def subscription_only(self) -> bool:
-        """Whether this run's agent is a run of the Curator on Claude Code, which uses the Claude subscription login
-        alone, never ANTHROPIC_API_KEY (plan decision 14)."""
         return self.run.curator is not None and runtime_can(self.run.runtime, "subscription_curator")
 
     async def check_login(self, cls, context: RunContext) -> None:
-        """Fail the run before its agent starts when the runtime may not start it with this machine's login: a run of
-        the Curator on Claude Code needs a Claude subscription login (``Adapter.login_refusal``); one with a Claude
-        Code config dir of its own needs a login to give it (``prepare_home``)."""
         await self.prepare_home(context)
         if not self.subscription_only:
             return
@@ -398,9 +361,6 @@ class Agent:
             raise RunFailed(why + alone, cause="runtime")
 
     async def prepare_home(self, context: RunContext) -> None:
-        """Write the Claude Code config dir of the run's agent's own before it starts (``claude_home.prepare``), and
-        say once where its login comes from; RunFailed with cause credentials when this machine has no login to give
-        it. For a run whose runtime keeps the owner's home, say so once."""
         run = self.run
         if claude_home.keeps_owner_home(run.spec, run.runtime):
             self.note_once(claude_home.OWNER_HOME_NOTE.format(runtime=run.runtime))
@@ -454,8 +414,6 @@ class Agent:
             self.run.note(line)
 
     async def build_packs(self, cls) -> tuple:
-        """The agent packs of the run's profile, built for its runtime once a run (``packs.build``); RunFailed with
-        cause runtime, noted in the run's log, when one does not build or the runtime does not load it."""
         if self._packs is not None:
             return self._packs
         run = self.run
@@ -484,7 +442,6 @@ class Agent:
         return built
 
     def context(self, prompt: str, session_id: str | None) -> RunContext:
-        """What the adapter of an agent that starts now gets."""
         run = self.run
         env = self.env()
         return RunContext(
@@ -505,14 +462,11 @@ class Agent:
         )
 
     def gate(self):
-        """The run's hook of autonomy, None for a run without a snapshot: built once a run."""
         if not self._gate:
             self._gate.append(autonomy_hook.for_run(self.run, self.env))
         return self._gate[0]
 
     def with_browser(self, built: tuple) -> tuple:
-        """``built``, the run's agent packs, with the DevTools endpoint of the run's Chromium as it is now in the
-        variables of their MCP servers (``packs.BROWSER_VARIABLE``)."""
         cdp = self.browser.cdp if self.browser is not None else None
         for pack in built:
             if cdp:
@@ -522,24 +476,15 @@ class Agent:
         return built
 
     def note_environment(self, cls, context: RunContext) -> None:
-        """What the runtime leaves out of the agent's environment because of the run's leases
-        (``Adapter.environment_notes``), and where the agent runs when not on the host, each line once a run."""
         where = context.environment.note()
         for line in [*([where] if where else []), *cls.environment_notes(context)]:
             if line not in self.environment_noted:
                 self.environment_noted.add(line)
                 self.run.note(line)
 
-    # The turns
-
     async def turns(
         self, cls, prompt: str, session_id: str | None, *, terminal_first: bool
     ) -> tuple[Outcome, str | None]:
-        """Run the agent on ``prompt`` (in the session ``session_id``, or a new one) until its turn is over: headless,
-        and in its terminal UI while a person drives it (``terminal_first``, or a takeover), each phase going on with
-        the session of the one before. How the last headless phase ended, with the first request of the first headless
-        phase (``with_first_request``; null when the terminal UI, which reports no usage, came first), and the
-        session's id."""
         await self.open_browser()
         first_prompt = prompt
         in_terminal = terminal_first or self.takeover_asked
@@ -577,17 +522,11 @@ class Agent:
             self.phase = "after"
 
     def model_leased(self, cls) -> bool:
-        """Whether the agent of runtime ``cls`` authenticates with the hub's credential, whose refusal the runtime
-        reports (``Adapter.lease_auth_vars``): an ``env`` lease of one of those variables, or the gateway's route.
-        False for a runtime that names none. What the worker's health says of the runtime's login rests on it
-        (``health.with_leases``)."""
         names = cls.lease_auth_vars
         credentials = self.run.credentials
         return bool(names) and (credentials.gateway is not None or any(key in credentials.agent_vars for key in names))
 
     async def open_browser(self) -> None:
-        """Start the run's Chromium before its first agent, for a run dispatched with browser (``browser.session``);
-        nothing for any other run, or once it runs."""
         run = self.run
         if run.spec.get("browser") is not True or (self.browser is not None and self.browser.cdp):
             return
@@ -604,8 +543,6 @@ class Agent:
         )
 
     async def save_browser(self) -> None:
-        """Send the profiles of the run's browser identities back to the hub before its final report, while the run
-        holds them (``BrowserSession.save``); nothing when the daemon stops at once."""
         browser = self.browser
         if browser is None or self.run.daemon.hard_stop.is_set():
             return
@@ -619,10 +556,6 @@ class Agent:
             self.run.note(line)
 
     async def login_answered(self, messages: list[dict]) -> None:
-        """The owner's messages are about to reach the agent: for each that answers a login decision the agent asked
-        (``evo-agents worker browser login``), Done saves the run's browser profile to its identity at once and
-        restarts Chromium on the same endpoint (``BrowserSession.checkpoint``), and Skip saves nothing. A save that
-        fails is noted; the agent goes on either way."""
         run, browser = self.run, self.browser
         if browser is None or browser.cdp is None:
             return
@@ -649,12 +582,6 @@ class Agent:
                 run.note(f"Login decision #{decision_id}: Done, but the profile was not saved (see above).")
 
     async def credentials_answered(self, messages: list[dict]) -> None:
-        """The owner's messages are about to reach the agent: when one answers a credential request the agent asked
-        (``evo-agents worker ask --env-var NAME --hub-account``), or refers to a value of a chat message the hub kept
-        as a secret (``[secret:NAME]``, ``evo_agents.hub.chat_secrets``) the daemon has not taken yet, the daemon asks
-        for the run's leases again (``RunCredentials.swap``), once for those messages, so the value the owner pasted
-        and the run's token of the hub are in what ``evo-agents worker env --run N`` prints, and in the environment of
-        the agent's next start."""
         run = self.run
         kept = {name for message in messages for name in chat_secrets.references(str(message.get("text") or ""))}
         if kept - self.chat_secrets_seen:
@@ -687,16 +614,11 @@ class Agent:
             )
 
     async def close_browser(self) -> None:
-        """Close the run's Chromium and remove its directory (``BrowserSession.close``): the run is over here."""
         browser, self.browser = self.browser, None
         if browser is not None:
             await browser.close(0 if self.run.daemon.hard_stop.is_set() else browser_session.STOP_GRACE)
 
     async def started(self, cls, context: RunContext):
-        """An adapter of ``cls`` whose agent started; one that did not is started again once, START_PAUSE later, as a
-        loaded machine fails a start now and then (``Control request timeout: initialize``: seven chat runs of
-        evo-worker-01 failed so on 2026-11-15 and 16, none run again). A failed start already closed what it opened.
-        Raises RunFailed with the cause ``runtime`` when the last try failed too, or at once for a refused profile."""
         run = self.run
         for attempt in range(1, START_TRIES + 1):
             adapter = cls(context)
@@ -717,7 +639,6 @@ class Agent:
         raise AssertionError("unreachable")
 
     async def headless(self, cls, prompt: str, session_id: str | None) -> Outcome:
-        """The agent headless, on a new session or going on with ``session_id``, until its events end."""
         run = self.run
         await self.build_packs(cls)
         context = self.context(prompt, session_id)
@@ -753,12 +674,7 @@ class Agent:
         run.watchdog.spent_usd = max(run.watchdog.spent_usd, curator.run_cost(outcome.usage))
         return outcome
 
-    # The model
-
     async def route_model(self, context: RunContext) -> bool:
-        """Rate the run's difficulty with the scorer of its claim's routing and take the ladder's model for it, before
-        its first headless agent; whether the run's model changed. Nothing for a run whose claim carries no routing or
-        that is pinned to a model, and nothing after its first agent."""
         if self.routed:
             return False
         self.routed = True
@@ -781,9 +697,6 @@ class Agent:
         return chosen is not None
 
     async def reroute_leases(self, found: dict) -> None:
-        """When the hub left the rating to the scorer (``pending``) and its choices include a gateway model, tell the
-        hub the model the scorer chose and take the run's leases again: the hub moves the run to that model's gateway
-        prefix, or off the gateway, before the agent starts (plan token-and-quota-economy)."""
         routing = self.run.spec.get("routing") or {}
         if not routing.get("pending") or not found.get("model"):
             return
@@ -794,15 +707,12 @@ class Agent:
         await run.credentials.swap()
 
     def asked_model(self, context: RunContext) -> str | None:
-        """The model the worker starts the agent on: the session's (``profiles.session_model``), else the run's."""
         if self.run.runtime in SETTING_PREFIXES:
             return profiles.session_model(context, self.run.runtime)
         model = context.run.get("model")
         return model.strip() if isinstance(model, str) and model.strip() else None
 
     def model_fields(self) -> dict:
-        """What a report of the run says of its model: the one its runtime used (``Adapter.model_used``), else the one
-        the worker asked for, and what the routing did; each None while unknown."""
         used = getattr(self.adapter, "model_used", None) if self.adapter is not None else None
         return {"model_used": used or self.model_asked, "routing": self.routing}
 
@@ -817,9 +727,6 @@ class Agent:
         return pid if isinstance(pid, int) and pid > 1 else None
 
     async def note_agent(self, pid: int | None) -> None:
-        """Note the agent that runs now in runs/<run>/agent.json (``orphans``): the process group ``pid`` leads, or
-        none (an agent in its terminal UI, whose tmux session a daemon that starts closes, or an adapter that does not
-        name its group). The file stays until the run ends here."""
         run = self.run
         agent = await asyncio.to_thread(orphans.describe, pid)
         agent.update({"runtime": run.runtime, "phase": self.phase})
@@ -832,8 +739,6 @@ class Agent:
             log.warning("agent.json not written", extra={"run_id": run.id, "error": str(exc)})
 
     async def consume(self, adapter) -> Outcome:
-        """The agent's events into the run's log until they end, or until the run is asked to stop or runs out of
-        time, which interrupts the agent; how the agent ended."""
         run = self.run
         pump_task = asyncio.create_task(self._pump(adapter))
         stop_task = asyncio.create_task(run.stop_event.wait())

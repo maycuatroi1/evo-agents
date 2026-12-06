@@ -27,7 +27,6 @@ from evo_agents.worker.outputs.queue import OutputQueue
 
 
 def attach_arg(what: str) -> Arg:
-    """``--attach FILE``: the files ``what`` carries."""
     return Arg(
         "--attach",
         action="append",
@@ -38,7 +37,6 @@ def attach_arg(what: str) -> Arg:
 
 
 def interactive_arg(what: str) -> Arg:
-    """``--interactive``: ``what`` is an interactive answer."""
     return Arg(
         "--interactive",
         action="store_true",

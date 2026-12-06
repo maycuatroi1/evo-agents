@@ -35,8 +35,6 @@ class ScheduleError(RuntimeError):
 
 
 def executable(argv0: str | None = None) -> list[str]:
-    """How launchd should start the evo-agents that is running now: the console script by absolute path,
-    or this interpreter with ``-m evo_agents`` when started as ``python -m evo_agents``."""
     argv0 = sys.argv[0] if argv0 is None else argv0
     if argv0 and Path(argv0).stem == "evo-agents":
         found = argv0 if os.path.dirname(argv0) else shutil.which(argv0)
@@ -99,7 +97,6 @@ def _launchctl(run, *args: str) -> None:
 
 
 def install(argv0: str | None = None, run=None) -> Path:
-    """Write the plist and load it with ``launchctl bootstrap``, booting out a copy already loaded."""
     _require_launchd()
     run = run or subprocess.run
     plist = build_plist(argv0)
@@ -116,7 +113,6 @@ def install(argv0: str | None = None, run=None) -> Path:
 
 
 def uninstall(run=None) -> bool:
-    """``launchctl bootout`` the job if it is loaded, then delete the plist. True if there was a plist."""
     _require_launchd()
     run = run or subprocess.run
     if _loaded(run):

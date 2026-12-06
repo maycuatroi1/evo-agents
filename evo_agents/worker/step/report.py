@@ -22,7 +22,6 @@ MAX_EVIDENCE_CHARS = 16 * 1024  # a step report's evidence, as the hub takes it
 
 
 def plan_step(body: dict, key: str) -> dict | None:
-    """The step of ``body`` whose id is ``key`` (ids compare as text), or whose order it is."""
     steps = [step for step in body.get("steps") or [] if isinstance(step, dict)]
     for step in steps:
         if str(step.get("id")) == key:
@@ -33,7 +32,6 @@ def plan_step(body: dict, key: str) -> dict | None:
 
 
 def step_repo(body: dict, step: dict | None, workspaces: dict) -> str | None:
-    """The repo a step is in: the plan's repo of the step, or the run's only repo."""
     named = step.get("repo") if isinstance(step, dict) else None
     if isinstance(named, str) and named in workspaces:
         return named
@@ -44,7 +42,6 @@ def step_repo(body: dict, step: dict | None, workspaces: dict) -> str | None:
 
 
 def verify_commands(args) -> list[str]:
-    """The verify commands of ``worker step``, once the status and the commands agree."""
     verify = list(args.verify or [])
     if args.status in ("done", "verify") and not verify:
         raise WorkerStateError(
@@ -65,10 +62,6 @@ def verify_commands(args) -> list[str]:
 
 
 def step_proofs(args, body: dict, step, worktree, outputs_dir=None) -> list[dict] | None:
-    """The proofs of ``worker step KEY done``, one for each criterion of the plan's acceptance the step names, each
-    test found in the repo's worktree and each output in the run's .evo-run/outputs/ (``outputs_dir``); None for a
-    step that names none and was given none. WorkerStateError naming the criteria left without one, or a criterion of
-    a use case proved otherwise than by an output or a URL, before anything is verified or pushed."""
     try:
         given = proofs.parse_all(args.proof or [])
     except proofs.ProofProblem as exc:
@@ -87,14 +80,11 @@ def step_proofs(args, body: dict, step, worktree, outputs_dir=None) -> list[dict
 
 
 def outputs_dir(agent: Any) -> Path | None:
-    """The run's .evo-run/outputs/: above the worktrees of a plan run (its record's ``dir``)."""
     directory = agent.record.get("dir")
     return Path(directory) / outputs.OUTPUTS_DIR if directory else None
 
 
 def sent_outputs(agent: Any, given: list[dict] | None, base: Path | None) -> list[dict] | None:
-    """``given`` with the id of each output a proof names, once the worker sent it to the hub
-    (``outputs.files.attached``): the hub records it as the evidence of a criterion of a use case."""
     named = [item for item in given or [] if item.get("kind") == proofs.OUTPUT]
     if not named or base is None:
         return given
@@ -105,8 +95,6 @@ def sent_outputs(agent: Any, given: list[dict] | None, base: Path | None) -> lis
 
 
 def step_workspaces(agent: Any, repo: str | None) -> dict:
-    """The run's worktrees by repo it works in, once ``--repo``, when given, names one of them: a repo the run only
-    reads (one of the plan's context_repos) takes no step."""
     held = agent.workspaces()
     workspaces = {name: workspace for name, workspace in held.items() if not workspace.read_only}
     if repo is not None and repo not in workspaces:
@@ -121,7 +109,6 @@ def step_workspaces(agent: Any, repo: str | None) -> dict:
 
 
 def refuse_done_after_conflict(agent: Any, status: str) -> None:
-    """A run whose push went to its side branch reports nothing done any more."""
     conflict = agent.home.load_conflict(agent.run_id)
     if status == "done" and conflict is not None:
         raise WorkerStateError(
@@ -131,7 +118,6 @@ def refuse_done_after_conflict(agent: Any, status: str) -> None:
 
 
 async def notify_push(hub, agent: Any, name: str, pushed) -> None:
-    """Tell the run's owner of a change pushed to a default branch; the push happened, so a failed notice only warns."""
     from evo_agents.worker import gitops
     from evo_agents.worker.hubapi import HubProblem
 
@@ -149,7 +135,6 @@ async def notify_push(hub, agent: Any, name: str, pushed) -> None:
 
 
 def named_repo(name: str | None, key: str, workspaces: dict) -> str:
-    """The repo a done or verify report of step ``key`` is about; WorkerStateError when none is named."""
     if name is None:
         raise WorkerStateError(f"name the repo of step {key} with --repo: one of {', '.join(workspaces)}")
     return name

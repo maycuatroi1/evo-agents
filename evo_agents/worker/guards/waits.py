@@ -70,7 +70,6 @@ def _what(words: list[str]) -> str:
 
 
 def _seconds(words: list[str]) -> float:
-    """The seconds ``sleep`` sleeps for its arguments ``words`` (GNU sleep adds them up); 0 for one it cannot read."""
     total = 0.0
     for word in words:
         found = DURATION.match(word)
@@ -81,8 +80,6 @@ def _seconds(words: list[str]) -> float:
 
 
 def _bare(words: list[str]) -> list[str]:
-    """``words`` from the command on: the keywords of a compound command and the wrappers (with their options and a
-    duration of ``timeout``) left out."""
     index = 0
     while index < len(words):
         name = PurePosixPath(words[index]).name
@@ -98,7 +95,6 @@ def _bare(words: list[str]) -> list[str]:
 
 
 def _watcher(words: list[str]) -> bool:
-    """Whether the command ``words`` blocks until something elsewhere ends (the module's WATCHERS)."""
     name = PurePosixPath(words[0]).name
     rest = words[1:]
     if name == "watch":
@@ -115,7 +111,6 @@ def _watcher(words: list[str]) -> bool:
 
 
 def waiting(command: str, depth: int = 0) -> str | None:
-    """What in the Bash ``command`` is a wait (the module's rules), as words of it; None when nothing is."""
     looped = False
     loop_sleep: list[str] | None = None
     for words in simple_commands(command):
@@ -146,14 +141,10 @@ def waiting(command: str, depth: int = 0) -> str | None:
 
 @dataclass
 class WaitGuard:
-    """The hook of waits of one plan or chat run (module docstring), and how it records a refusal (``record``, a text and a
-    body)."""
-
     record: Callable[[str, dict], None] = field(default=lambda text, body: None)
     run_id: int | None = None
 
     def refused(self, tool_name: str, tool_input) -> str | None:
-        """What the call of ``tool_name`` waits on, when it is a wait the run may not make; None otherwise."""
         given = tool_input if isinstance(tool_input, Mapping) else {}
         if tool_name == "Monitor":
             command = given.get("command")
@@ -163,9 +154,6 @@ class WaitGuard:
         return None
 
     def too_broad(self, tool_name: str, tool_input, cwd=None) -> tuple[str, str, str] | None:
-        """What in the call of ``tool_name``, made from directory ``cwd``, is a broad test run (``guards.test_runs.broad``)
-        or a check of a whole JavaScript workspace (``guards.workspace_checks.whole_workspace``): its rule, what it is and the
-        refusal's text; None otherwise."""
         given = tool_input if isinstance(tool_input, Mapping) else {}
         if tool_name != "Bash" or not isinstance(given.get("command"), str):
             return None
@@ -179,9 +167,6 @@ class WaitGuard:
         return None
 
     def check(self, tool_name: str, tool_input, cwd=None) -> str | None:
-        """Why the call is refused, recorded as an event of the run; None when it goes through. ``cwd`` is the
-        directory the session is in, as the hook says it. A command the guard cannot read goes through: the guard is
-        a second layer, not the boundary."""
         try:
             what = self.refused(tool_name, tool_input)
             broad = self.too_broad(tool_name, tool_input, cwd) if what is None else None
@@ -205,7 +190,6 @@ class WaitGuard:
 
 
 def claude_wait_hook(guard: WaitGuard | None):
-    """The PreToolUse callback of the Claude Agent SDK for ``guard``, or None without one."""
     if guard is None:
         return None
 
@@ -220,7 +204,6 @@ def claude_wait_hook(guard: WaitGuard | None):
 
 
 def for_run(run) -> WaitGuard | None:
-    """The hook of waits of a run of the daemon (``runner.context.Run``): a plan or chat run's, None for any other kind."""
     if not run_kinds.of(run.spec.get("kind")).waits:
         return None
     return WaitGuard(record=lambda text, body: run.note(text, wait=body), run_id=run.id)

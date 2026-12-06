@@ -77,18 +77,11 @@ STEP_KEEP_GOING_PROMPT = (
 )
 
 
-# Usage
-
-
 def _number(value) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def add_usage(total: dict | None, usage, *, largest: tuple[str, ...]) -> dict | None:
-    """``total`` with the numbers of ``usage`` added, key by key, but for the keys of ``largest``, whose larger value
-    is kept, and the FIRST_REQUEST keys, which stay those of the first usage that reports them (the first request of
-    the earliest turn or session). A key reported as null (peak_context_tokens a runtime cannot report) stays null
-    until a number comes; other values are left out. None while neither has any number or null."""
     if not isinstance(usage, dict):
         return total
     merged = dict(total or {})
@@ -111,9 +104,6 @@ def add_usage(total: dict | None, usage, *, largest: tuple[str, ...]) -> dict | 
 
 
 def session_usage(usages: list) -> dict | None:
-    """The usage of one session from the usages its turns reported, each turn an agent of its own: their numbers
-    summed, but the largest peak, context window and running total of the session's cost, and the first request of
-    the first turn that reports one."""
     total = None
     for usage in usages:
         total = add_usage(total, usage, largest=(*LARGEST, *SESSION_TOTALS))
@@ -121,11 +111,6 @@ def session_usage(usages: list) -> dict | None:
 
 
 def sessions_usage(sessions: list[dict]) -> dict | None:
-    """The usage a plan run with a session per step reports, from the sessions of its record: their numbers summed
-    (tokens, and the cost of each session), the largest peak_context_tokens (null when no runtime reported one), the
-    first request of the first session that reports one, and ``sessions``, the latest MAX_LISTED of them, each its
-    step, session id, run and usage (its own first request among it), with ``sessions_left_out`` counting the others.
-    None for a run that had no session."""
     if not sessions:
         return None
     total: dict = {}
@@ -143,8 +128,6 @@ def sessions_usage(sessions: list[dict]) -> dict | None:
 
 
 def status_in(body: dict, key: str) -> str | None:
-    """The status of step ``key`` in the plan ``body``: pending when it has none; None when the plan has no such
-    step any more."""
     try:
         step = body["steps"][step_index(body, key)]
     except (PlanProblem, KeyError, TypeError, IndexError):
@@ -154,7 +137,6 @@ def status_in(body: dict, key: str) -> str | None:
 
 
 def find_step(body: dict, key: str | None) -> dict | None:
-    """Step ``key`` of the plan ``body`` as a mapping, the same object the body holds; None when it has none."""
     if key is None:
         return None
     try:
@@ -164,13 +146,7 @@ def find_step(body: dict, key: str | None) -> dict | None:
     return step if isinstance(step, dict) else None
 
 
-# The sessions
-
-
 class StepSessions:
-    """The sessions of a plan run with a session for each step: the steps that had one in this run (``tried``), the
-    summaries their agents wrote, and the list of them in the run's record (see the module's docstring)."""
-
     def __init__(self, plan_run: PlanRun):
         self.plan_run = plan_run
         self.run: Run = plan_run.run
@@ -180,7 +156,6 @@ class StepSessions:
 
     @property
     def entries(self) -> list[dict]:
-        """The sessions of the run, as its record lists them: a parked run's it resumes first."""
         found = self.run.record.get("step_sessions")
         if not isinstance(found, list):
             found = self.run.record["step_sessions"] = []
@@ -190,8 +165,6 @@ class StepSessions:
         return sessions_usage(self.entries)
 
     async def work(self, cls) -> None:
-        """Every step's session, one after the other, until no step is left to start or a session leaves its step not
-        done; the run's summary from theirs."""
         run = self.run
         try:
             body, revision = await self.read_plan()
@@ -217,9 +190,6 @@ class StepSessions:
         run.summary = shorten("\n\n".join(self.summaries), MAX_SUMMARY_CHARS) if self.summaries else None
 
     async def resume(self, cls, body: dict, revision: int | None) -> tuple[dict, int | None, bool]:
-        """Go on with the parked run this run resumes: the step whose session was parked (the next step when the
-        record names none) goes on in that session with its owner's messages, before the next steps get sessions of
-        their own. The plan as the hub holds it after that session, and whether the next steps get theirs."""
         run, conversation = self.run, self.conversation
         parked = [entry for entry in self.entries if entry.get("run_id") != run.id]
         key = parked[-1].get("step") if parked else None
@@ -238,8 +208,6 @@ class StepSessions:
         return body, revision, key is None or self.went_well(body, key)
 
     def went_well(self, body: dict, key: str) -> bool:
-        """Whether the run goes on after the session of step ``key``: the step is done, or the plan has it no more.
-        The status is noted in the record's entry of the session."""
         run = self.run
         status = status_in(body, key)
         for entry in reversed(self.entries):
@@ -256,9 +224,6 @@ class StepSessions:
         return False
 
     def prompt(self, body: dict, revision: int | None, step: dict, key: str) -> str:
-        """The prompt of the session of ``step`` (``key``): the step's, with the handoff of the plan in the room the
-        rest of the prompt leaves, at most handoff.DEFAULT_BUDGET_TOKENS and at least handoff.MIN_BUDGET_TOKENS
-        (the prompt's own limit cuts its end then)."""
         run = self.run
         repos = run.spec.get("repos") or []
         folders = {name: workspace.worktree.name for name, workspace in self.plan_run.directory.workspaces.items()}
@@ -278,8 +243,6 @@ class StepSessions:
         return run_prompts.build_step_session_prompt(body, step, repos, folders, built.text, autonomy)
 
     async def session(self, cls, key: str, prompt: str, session_id: str | None) -> None:
-        """The agent's session of step ``key``, a new one or ``session_id``, turn after turn until it has nothing left
-        to wait for; noted in the record, with its usage, whether it ends or fails."""
         run, conversation = self.run, self.conversation
         self.tried.add(key)
         entry = {"step": key, "session_id": session_id, "run_id": run.id, "started_at": now().isoformat()}
@@ -311,8 +274,6 @@ class StepSessions:
             self.run.daemon.home.save_run(self.run.record)
 
     def take_summary(self) -> str | None:
-        """The summary the session's agent wrote in .evo-run/result.json, and the file removed for the next session;
-        None when it wrote none that reads."""
         path = self.plan_run.directory.path / runs.RESULT_FILE
         if path.is_symlink() or not path.is_file():
             return None
@@ -325,8 +286,6 @@ class StepSessions:
         return summary_of(data)
 
     async def step_to_go(self, key: str) -> list[str] | None:
-        """[``key``] while step ``key`` of the plan as the hub holds it now is pending or in_progress, else none;
-        None when the plan was not read."""
         try:
             body, _ = await self.read_plan()
         except RunFailed as exc:
@@ -335,8 +294,6 @@ class StepSessions:
         return [key] if status_in(body, key) in ("pending", "in_progress") else []
 
     async def read_plan(self) -> tuple[dict, int | None]:
-        """The plan as the hub holds it now and its revision, read again with the backoff while the hub does not
-        answer; RunFailed when it refuses, or after PLAN_TRIES reads without an answer."""
         run = self.run
 
         async def pause(seconds: float) -> None:

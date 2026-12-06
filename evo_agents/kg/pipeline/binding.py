@@ -26,7 +26,6 @@ REL = re.compile(r"^[a-z][a-z_]*$")
 
 
 def resolve(value: str, index: dict, code_kinds: dict[str, str]) -> tuple[str | None, tuple[str, str, str] | None]:
-    """Return (node id, ``("create", kind, code)`` of a node to create or None)."""
     value = value.strip()
     if value in index["ids"]:
         return value, None
@@ -69,9 +68,6 @@ def binding_item(record: dict, text: str | None, index: dict) -> list[dict]:
 
 
 class _Targets:
-    """The facts of one bindings file, in order: a node for each code a binding declares, an error for each ref that
-    does not resolve or entry that is malformed, and the edges and ``same`` facts of the entries."""
-
     def __init__(self, index: dict, path: str, unit: str):
         self.index, self.path, self.unit = index, path, unit
         self.code_kinds = {i["kind"].lower(): i["kind"] for i in index.get("identifiers", [])}
@@ -95,7 +91,6 @@ class _Targets:
         return found
 
     def bind(self, entry, i: int) -> None:
-        """The facts of ``bindings[i]``: a ``same_as`` list, or an edge ``from`` -> ``to``."""
         where, unit = f"bindings[{i}]", self.unit
         if not isinstance(entry, dict):
             self.error(f"{where} must be a mapping")

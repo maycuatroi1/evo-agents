@@ -27,7 +27,6 @@ BRIEF = ("goal", "output", "bounds", "done_when", "refs")  # the optional fields
 
 
 def payload(args, question: str) -> dict:
-    """The body of the escalation: the question, and the brief fields only when given."""
     found: dict = {"question": question}
     for name in BRIEF:
         value = getattr(args, name, None)

@@ -78,12 +78,10 @@ def every(env: Mapping[str, str]) -> float:
 
 
 def kg_dir(root: Path) -> Path:
-    """Where the sync keeps its harness views, its corpora and its state, under the worker's home ``root``."""
     return root / "kg"
 
 
 def load_state(root: Path) -> dict:
-    """What the last looks found, by project, as ``state.json`` holds it; {} when there is none."""
     try:
         data = json.loads((kg_dir(root) / "state.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -100,9 +98,6 @@ class GitProblem(GitError, RuntimeError):
 
 
 class Checkout(Git):
-    """``git -C repo`` of a sync, never prompting, within GIT_TIMEOUT unless a call says otherwise; GitProblem with
-    git's last line when it fails."""
-
     def __init__(self, repo: Path):
         super().__init__(repo, timeout=GIT_TIMEOUT, env=NO_PROMPT)
 
@@ -117,7 +112,6 @@ class Checkout(Git):
 
 
 def default_branch(repo: Path) -> str:
-    """The default branch of origin as the clone recorded it, main when it recorded none."""
     with contextlib.suppress(GitProblem):
         name = Checkout(repo).out("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").strip()
         if name.startswith("origin/") and len(name) > len("origin/"):
@@ -126,7 +120,6 @@ def default_branch(repo: Path) -> str:
 
 
 def clone(origin: str, dest: Path) -> None:
-    """Clone ``origin`` to ``dest`` without a working tree nor blobs, which a sync reads from the ref as it needs them."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     Checkout(dest.parent).out(
         "clone",
@@ -141,31 +134,22 @@ def clone(origin: str, dest: Path) -> None:
 
 
 def fetch(repo: Path, branch: str) -> None:
-    """Update origin/<branch> of the clone at ``repo`` from origin."""
     refspec = f"+refs/heads/{branch}:refs/remotes/origin/{branch}"
     Checkout(repo).out("fetch", "--quiet", "--no-tags", "origin", refspec, timeout=FETCH_TIMEOUT)
 
 
 def shown(repo: Path, ref: str, path: str) -> str:
-    """The text of ``path`` at ``ref``."""
     return Checkout(repo).out("show", f"{ref}:{path}")
 
 
 def cut(text: str, secrets: tuple[str | None, ...] = ()) -> str:
-    """An error as the report carries it: one line, anything that looks like a secret masked, at most
-    KG_SYNC_ERROR_CHARS."""
     line = " ".join(redact(str(text), secrets).split()) or "unknown error"
     limit = runs.KG_SYNC_ERROR_CHARS
     return line if len(line) <= limit else line[: limit - 3].rstrip() + "..."
 
 
-# The harness as origin has it
-
-
 @dataclass
 class View:
-    """The project as the worker reads it: the loaded project, the checkout of each repo by name, the harness's."""
-
     project: Project
     checkouts: dict[str, Path]
     harness: Path
@@ -173,7 +157,6 @@ class View:
 
 
 def shown_if_present(repo: Path, ref: str, path: str) -> str | None:
-    """The text of ``path`` at ``ref``, or None when ``ref`` holds no file at ``path``."""
     try:
         Checkout(repo).out("cat-file", "-e", f"{ref}:{path}")
     except GitProblem:
@@ -182,7 +165,6 @@ def shown_if_present(repo: Path, ref: str, path: str) -> str | None:
 
 
 def _local_matches(checkout: Path, project: str) -> bool:
-    """Whether the working tree's harness.yaml or knowledge file already names ``project`` (an ordering hint only)."""
     try:
         manifest = yaml.safe_load((checkout / "harness.yaml").read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
@@ -201,8 +183,6 @@ def _local_matches(checkout: Path, project: str) -> bool:
 
 
 def _harness_text(checkout: Path, project: str) -> tuple[str, str, dict, dict] | None:
-    """(knowledge.yaml's text, the ref read, harness.yaml, knowledge.yaml) of ``checkout`` at origin's default branch,
-    fetched first; None when origin's default branch has no harness/knowledge file or names another project."""
     branch = default_branch(checkout)
     fetch(checkout, branch)
     ref = f"origin/{branch}"
@@ -222,8 +202,6 @@ def _harness_text(checkout: Path, project: str) -> tuple[str, str, dict, dict] |
 
 
 def view_manifest(manifest: dict, checkouts: dict[str, Path]) -> dict:
-    """harness.yaml as the view writes it: each repo's path the worker's checkout of it, none for a repo without one,
-    and no workspace, every path being absolute."""
     repos = []
     for repo in manifest.get("repos") or []:
         if not isinstance(repo, dict):
@@ -239,9 +217,6 @@ def view_manifest(manifest: dict, checkouts: dict[str, Path]) -> dict:
 def managed_checkouts(
     root: Path, project: str, manifest: dict, knowledge: dict, checkouts: dict[str, Path], lock: Callable
 ) -> tuple[dict[str, Path], dict[str, str]]:
-    """``checkouts`` with the worker's own clone of each repo a synced git source names that has none, cloned under
-    ``kg_dir(root)/checkouts/<project>`` from its https:// origin in harness.yaml when not cloned yet; and why a repo
-    still has none, by name."""
     repos = {repo["name"]: repo for repo in manifest.get("repos") or [] if isinstance(repo, dict) and repo.get("name")}
     found, missing = dict(checkouts), {}
     for source in knowledge.get("sources") or []:
@@ -276,9 +251,6 @@ def _write(view: Path, relative: str, text: str) -> None:
 
 
 def write_view(root: Path, project: str, checkouts: dict[str, Path], lock: Callable) -> View:
-    """Write the project's harness as origin's default branch has it under ``kg_dir(root)/harness/<project>`` and load
-    it (see the module's docstring, step 1). ``checkouts`` maps each repo of the project to the worker's checkout of
-    it. Raises ProjectError naming what is missing, GitProblem when git fails and no checkout resolves the project."""
     candidates = [c for c in sorted(set(checkouts.values())) if (c / "harness.yaml").is_file()]
     candidates.sort(key=lambda c: (not _local_matches(c, project), str(c)))
     first_git_error: GitProblem | None = None
@@ -311,13 +283,8 @@ def write_view(root: Path, project: str, checkouts: dict[str, Path], lock: Calla
     )
 
 
-# What a look found
-
-
 @dataclass
 class SourceState:
-    """One source as the state file and the report hold it."""
-
     source: str
     status: str = "ok"
     error: str | None = None
@@ -373,12 +340,10 @@ class ProjectState:
 
 
 def shown_state(root: Path) -> list[dict]:
-    """What the last look at each project found, as the heartbeat reports it, by project (``worker status``)."""
     return [ProjectState.from_json(name, raw).report() for name, raw in sorted(load_state(root).items())]
 
 
 def status_lines(projects: list[dict]) -> list[str]:
-    """``shown_state`` as ``evo-agents worker status`` prints it: a line per project, then one per source."""
     lines = []
     for project in projects:
         failed = f", failed: {project['error']}" if project.get("error") else ""
@@ -392,7 +357,6 @@ def status_lines(projects: list[dict]) -> list[str]:
 
 
 def skipped_reason(source: dict, harness_repos: set[str]) -> str | None:
-    """Why the worker does not read ``source``, a git source; None when it does."""
     ref = source.get("ref")
     if source.get("path") or not source.get("repo"):
         return "a path: source is read on members' machines, which have its checkout"
@@ -410,8 +374,6 @@ def git_sources(project: Project) -> list[dict]:
 
 
 def sync_failure(result: SyncResult) -> str | None:
-    """What went wrong with a sync: for a failed one, its first issue, else the exception of its connector, else its
-    stderr; for an ok one, a fetch that failed, so the commit read may lag the remote. None when nothing did."""
     if result.ok:
         return next((w for w in result.warnings if w.startswith(("fetch failed", "fetch: true ignored"))), None)
     for found in (result.issues, [result.exception], result.stderr_tail[-1:]):
@@ -421,13 +383,7 @@ def sync_failure(result: SyncResult) -> str | None:
     return f"the connector ended with status {result.returncode}"
 
 
-# The look
-
-
 class KgSync:
-    """The looks of one daemon: ``hub`` holds the worker's token and the protocol header; ``lock(path)`` is a context
-    manager that holds the daemon's lock of a checkout while git writes to it (fetching), the null one by default."""
-
     def __init__(self, root: Path, hub: Hub, *, lock: Callable | None = None, secrets: tuple[str | None, ...] = ()):
         self.root = root
         self.hub = hub
@@ -446,12 +402,10 @@ class KgSync:
         JsonFile(kg_dir(self.root) / "state.json", mode=0o644, durable=False, ensure_ascii=False, indent=2).write(data)
 
     def report(self, projects: list[str]) -> dict:
-        """kg_sync of the heartbeat: what the last look at each of ``projects`` found, those looked at already."""
         shown = [found for name in projects if (found := self.reports.get(name)) is not None]
         return {"projects": shown[: runs.MAX_KG_SYNC_PROJECTS]}
 
     def look(self, project: str, checkouts: dict[str, Path]) -> ProjectState:
-        """Look at ``project`` once (see the module's docstring), its repos' checkouts by name; what it found, saved."""
         state = self.state.setdefault(project, ProjectState(project))
         state.checked_at, state.error = _now(), None
         try:
@@ -474,7 +428,6 @@ class KgSync:
         return state
 
     def _sources(self, view: View, syncer: HubSync, state: ProjectState) -> None:
-        """Sync each git source of the project."""
         repos = {repo["name"] for repo in view.project.harness.repos() if isinstance(repo.get("name"), str)}
         sources = git_sources(view.project)
         for name in set(state.sources) - {src.get("id") for src in sources}:
@@ -504,7 +457,6 @@ class KgSync:
             self._one(syncer, found, checkout)
 
     def _one(self, syncer: HubSync, found: SourceState, checkout: Path) -> None:
-        """Sync one source and push its run."""
         sid = found.source
         try:
             with self.lock(checkout):

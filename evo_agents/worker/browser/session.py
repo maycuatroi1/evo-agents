@@ -61,8 +61,6 @@ def run_directory(home: WorkerHome, run_id: int) -> Path:
 
 
 class BrowserSession:
-    """The Chromium of run ``run_id`` on the daemon ``daemon``."""
-
     def __init__(self, daemon: RunHost, run_id: int, identities: Iterable[int] = ()):
         self.daemon = daemon
         self.run_id = run_id
@@ -80,7 +78,6 @@ class BrowserSession:
         return self.directory / PROFILE
 
     async def open(self) -> str:
-        """Start Chromium for the run, once; its DevTools endpoint, http://127.0.0.1:<port>."""
         if self.cdp is not None:
             return self.cdp
         installed = await asyncio.to_thread(install.read, self.daemon.home)
@@ -106,7 +103,6 @@ class BrowserSession:
         return self.cdp
 
     async def _start_on_profile(self, installed: install.Installed) -> None:
-        """Start Chromium on the first identity's profile, or on an empty one when it does not start on that."""
         try:
             await self._start(installed)
         except (RunFailed, OSError):
@@ -120,7 +116,6 @@ class BrowserSession:
             await self.profiles.unopenable()
 
     def watch(self, state_of: Callable[[], str]) -> None:
-        """Start the broker of the run's live view, once Chromium listens; ``state_of()`` is the run's state."""
         self.state_of = state_of
         hub = getattr(self.daemon, "hub", None)
         if self.cdp is None or self.live is not None or hub is None:
@@ -135,15 +130,10 @@ class BrowserSession:
             await watching.stop()
 
     async def save(self) -> None:
-        """Stop the run's live view, then send the profiles of the run's browser identities back to the hub, once,
-        closing its Chromium (``Profiles.save``); no profile for a run without identities."""
         await self._unwatch()  # the run ends: its live view with it
         await self.profiles.save()
 
     async def checkpoint(self) -> bool:
-        """Save the profiles of the run's identities to the hub now, as the owner's Done on a login says, and start
-        Chromium again on the same profile and DevTools port, so the agent's Playwright finds its endpoint where it was
-        and the live view comes back. Whether the profile was saved; the browser runs again in either case."""
         installed = self.profiles.installed
         if self.cdp is None or installed is None or not self.profiles.identities:
             return False
@@ -193,7 +183,6 @@ class BrowserSession:
         raise RunFailed(f"Chromium {installed.version} did not start for the run: {said}", cause="environment")
 
     async def close(self, grace: float = STOP_GRACE) -> None:
-        """Close Chromium so it ends writing, kill what is left of it, and remove the run's browser directory."""
         await self._unwatch()
         process, self.process = self.process, None
         try:
@@ -214,7 +203,6 @@ class BrowserSession:
             await asyncio.to_thread(shutil.rmtree, self.directory, True)
 
     async def _ask_to_close(self) -> None:
-        """Browser.close over the browser's DevTools socket; nothing when it does not answer in time."""
         url = self.cdp.replace("http://", "ws://", 1) + (self.socket or "")
         timeout = aiohttp.ClientTimeout(total=CLOSE_TIMEOUT)
         with contextlib.suppress(aiohttp.ClientError, asyncio.TimeoutError, OSError):
@@ -243,8 +231,6 @@ def _alive(pid: int) -> bool:
 
 
 async def sweep(home: WorkerHome, held=()) -> list[int]:
-    """At the daemon's start: stop the Chromium a daemon before it left for a run it does not hold (``held``), and
-    remove the run's browser directory. The runs swept."""
     swept = []
     for directory in sorted(home.runs_dir.glob(f"*/{DIRECTORY}")) if home.runs_dir.is_dir() else ():
         name = directory.parent.name

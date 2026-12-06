@@ -242,8 +242,6 @@ def is_per_project(data: dict) -> bool:
 
 
 def _semantics(data: dict) -> list[str]:
-    """What the schema cannot check: unique names per point and what each point's validator finds (``VALIDATORS``),
-    root keys of core plugins only, a range that reads, and a config whose required properties exist."""
     found = []
     core = data.get("tier", "isolated") == "core"
     for point, items in (data.get("contributes") or {}).items():
@@ -275,9 +273,6 @@ def _semantics(data: dict) -> list[str]:
     for permission in sorted({p for p in permissions if permissions.count(p) > 1}):
         found.append(f"permissions: {permission!r} is listed twice")
     return found
-
-
-# The validators of the extension points
 
 
 @dataclass(frozen=True)

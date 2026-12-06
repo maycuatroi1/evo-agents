@@ -77,7 +77,6 @@ def _cents(value) -> bool:
 
 
 def _seller_problems(sellers: list[dict]) -> list[str]:
-    """What is wrong with the index's sellers beyond the schema: an id listed twice, a key whose id is not its own."""
     problems: list[str] = []
     seller_ids: set[str] = set()
     for index, seller in enumerate(sellers):
@@ -98,7 +97,6 @@ def _seller_problems(sellers: list[dict]) -> list[str]:
 
 
 def _price_problems(where: str, plugin: dict, seller_ids: set[str]) -> list[str]:
-    """What is wrong with the price and tier of ``plugin``, listed at ``where``."""
     problems: list[str] = []
     price = plugin["price"]
     if price["kind"] == "subscription":
@@ -117,7 +115,6 @@ def _price_problems(where: str, plugin: dict, seller_ids: set[str]) -> list[str]
 
 
 def _plugin_problems(plugins: list[dict], seller_ids: set[str]) -> list[str]:
-    """What is wrong with the index's plugins beyond the schema, given the ids of its sellers."""
     problems: list[str] = []
     seen: set[str] = set()
     for index, plugin in enumerate(plugins):
@@ -181,9 +178,6 @@ def entry(market: dict, plugin_id: str) -> dict | None:
     return next((item for item in market.get("plugins", ()) if item["id"] == plugin_id), None)
 
 
-# Signers and publishers
-
-
 def signer_publisher(publisher_id: str, signer: str) -> Publisher:
     """The publisher ``publisher_id`` signed for by ``signer`` alone (``sigstore:WORKFLOW`` or ``ed25519:KEY``);
     ValueError when the signer does not read."""
@@ -223,9 +217,6 @@ def trusts(publishers: tuple[Publisher, ...], publisher_id: str, signer: str) ->
     """Whether ``publishers`` already trust ``signer`` to sign for ``publisher_id``."""
     publisher = next((item for item in publishers if item.id == publisher_id), None)
     return publisher is not None and signer_identity(signer) in publisher.identities()
-
-
-# Releases
 
 
 class Releases(Protocol):

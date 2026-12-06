@@ -40,12 +40,7 @@ AGENT_ENV = "EVO_KG_INIT_AGENT"
 AGENT_TIMEOUT = 900
 
 
-# -- the skill ------------------------------------------------------------------------------------------------------
-
-
 def skill_dir(given: str | None = None) -> Path:
-    """The curator skill: ``given``, else ``$EVO_CURATOR_SKILL``, else ~/.claude/skills/curator, else the checkout of
-    agent-skills beside this one."""
     here = Path(__file__).resolve()
     options = [given, os.environ.get(SKILL_ENV), Path.home() / ".claude/skills/curator"]
     options += [p / "agent-skills/skills/curator" for p in here.parents[:6]]
@@ -56,7 +51,6 @@ def skill_dir(given: str | None = None) -> Path:
 
 
 def _section(text: str, head: str) -> str:
-    """The part of a markdown ``text`` from the heading line ``head`` to the next heading of the same level."""
     lines = text.splitlines()
     level = len(head) - len(head.lstrip("#"))
     start = next((i for i, line in enumerate(lines) if line.strip() == head), None)
@@ -71,7 +65,6 @@ def _section(text: str, head: str) -> str:
 
 
 def skill_texts(directory: Path) -> dict[str, str]:
-    """The kg_init lens of the skill, in the two files that hold it."""
     kg = (directory / SKILL_FILES[0]).read_text(encoding="utf-8")
     lenses = (directory / SKILL_FILES[1]).read_text(encoding="utf-8")
     return {
@@ -80,16 +73,12 @@ def skill_texts(directory: Path) -> dict[str, str]:
     }
 
 
-# -- the profile of a set -------------------------------------------------------------------------------------------
-
-
 def _add(into: dict, other: dict) -> None:
     for k, v in other.items():
         into[k] = into.get(k, 0) + v
 
 
 def merge_profiles(profiles: list[dict]) -> dict:
-    """One profile from those of several graphs of a set: counts add up, shares and ratios are worked out again."""
     if not profiles:
         raise BenchError("no graph with a profile: build the set first (kg bench build)")
     total = {k: sum(p[k] for p in profiles) for k in ("items", "content_items", "lines", "chars", "edges")}
@@ -184,8 +173,6 @@ def merge_profiles(profiles: list[dict]) -> dict:
 
 
 def set_graphs(cache: Path, bench: str, ids: set[str] | None = None) -> list[Path]:
-    """The graph directories of ``bench`` in the cache: of the tasks whose ids are in ``ids`` (all when None) for a
-    code set, the one graph of a corpus set, the graph of each case of a memory set."""
     lay = graphs.layout(cache)
     if corpus.is_corpus(bench):
         docs, _ = corpus.load(cache, bench)
@@ -204,7 +191,6 @@ def set_graphs(cache: Path, bench: str, ids: set[str] | None = None) -> list[Pat
 
 
 def set_profile(cache: Path, bench: str, ids: set[str] | None = None) -> dict:
-    """The merged data profile of the graphs of ``bench`` that exist (see ``set_graphs``)."""
     from evo_agents.kg.bench import rows_file
 
     found = []
@@ -218,8 +204,6 @@ def set_profile(cache: Path, bench: str, ids: set[str] | None = None) -> dict:
     return merge_profiles(found)
 
 
-# -- the candidates and the tune scores -------------------------------------------------------------------------------
-
 WEIGHT_VARIANTS = {
     "weights-body-heavy": {"bm25_body": 4.0},
     "weights-name-light": {"bm25_name": 2.0, "bm25_path": 1.0},
@@ -227,9 +211,6 @@ WEIGHT_VARIANTS = {
 
 
 def candidate_plan(code: bool) -> list[dict]:
-    """The configs every set is ranked on besides the Curator's: the release default, the query keys of each built-in
-    strategy that has any, two weight variants and, on the code sets, plain BM25. Each is {name, kind, search,
-    settings}; the settings are what ``kg bench run --settings`` takes."""
     out = [{"name": "default", "kind": "default", "search": "graph", "settings": {}}]
     seen = [{}]
     for name, s in sorted(kg_strategy.builtins().items()):
@@ -256,7 +237,6 @@ def _records(summary: dict, bench: str, part: str) -> list[dict]:
 
 
 def part_scores(summary: dict, bench: str, part: str) -> dict:
-    """{n, primary, se} of a bench's part in a run summary (se: of the mean, from the tasks)."""
     metric = summary["benches"][bench]["primary"]
     values = [r["metrics"][metric] for r in _records(summary, bench, part) if metric in r["metrics"]]
     n = len(values)
@@ -268,17 +248,12 @@ def part_scores(summary: dict, bench: str, part: str) -> dict:
 
 
 def tune_table(bench: str, candidates: list[dict]) -> dict:
-    """The tune scores the Curator reads: {metric, candidates: [{name, kind, settings, n, primary, se}]}, from
-    candidates that carry their run ``summary``. Only the tune part is read."""
     rows = []
     metric = None
     for c in candidates:
         metric = c["summary"]["benches"][bench]["primary"]
         rows.append({k: c[k] for k in ("name", "kind", "search", "settings")} | part_scores(c["summary"], bench, TUNE))
     return {"bench": bench, "metric": metric, "part": TUNE, "candidates": rows}
-
-
-# -- the prompt ---------------------------------------------------------------------------------------------------
 
 
 def _scores_lines(table: dict) -> list[str]:
@@ -334,12 +309,7 @@ def prompt_text(bench: str, profile: dict, table: dict, strategies: list[dict], 
     return "\n".join(lines) + "\n"
 
 
-# -- the run ----------------------------------------------------------------------------------------------------
-
-
 def agent_argv() -> list[str]:
-    """The command of the agent runtime on this machine that gives the Curator's answer: the argv in AGENT_ENV (it
-    reads the prompt on stdin and writes its answer on stdout), else Claude Code or Codex, with no tools."""
     custom = os.environ.get(AGENT_ENV)
     if custom:
         try:
@@ -360,7 +330,6 @@ def agent_argv() -> list[str]:
 
 
 def ask_curator(prompt: str) -> tuple[str, float | None]:
-    """(the Curator's answer, its cost in USD when the runtime says): the agent runtime of this machine."""
     argv = agent_argv()
     try:
         done = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=AGENT_TIMEOUT, check=False)
@@ -380,9 +349,6 @@ def ask_curator(prompt: str) -> tuple[str, float | None]:
 
 
 def resolve(decision: dict, pool: dict[str, kg_strategy.Strategy]) -> dict:
-    """The config a decision stands for in a bench: the strategy (name, whether the Curator made it), the settings
-    as decided, the query keys a bench run applies (the strategy's, then the decided ones over them) and the keys it
-    cannot apply."""
     chosen = decision.get("strategy") or {}
     if "create" in chosen:
         used = kg_strategy.parse(chosen["create"], origin="created by the Curator")
@@ -414,8 +380,6 @@ def resolve(decision: dict, pool: dict[str, kg_strategy.Strategy]) -> dict:
 
 
 def write_inputs(out: Path, files: dict[str, str]) -> list[dict]:
-    """Write the input files of a run under ``out`` and list them: {name, path (relative to out's parent), sha256,
-    part}. None of them is of holdout or test."""
     out.mkdir(parents=True, exist_ok=True)
     listed = []
     for name, text in sorted(files.items()):
@@ -442,8 +406,6 @@ def decide(
     ask: Callable[[str], tuple[str, float | None]] | None = None,
     ids: set[str] | None = None,
 ) -> dict:
-    """The Curator's decision for ``bench`` and the record of the run, written under ``out`` (``decision.json``).
-    ``candidates`` carry the run summaries of the tune part; ``ids`` limits the graphs the profile reads."""
     for c in candidates:
         extra = {r["part"] for r in c["summary"].get("tasks", []) if r["bench"] == bench} - {TUNE}
         if extra:
@@ -492,9 +454,6 @@ def decide(
     return record
 
 
-# -- the file ---------------------------------------------------------------------------------------------------------
-
-
 def _candidate_entry(c: dict, bench: str, split: str) -> dict:
     metric = c["summary"]["benches"][bench]["primary"]
     held = _records(c["summary"], bench, split)
@@ -520,9 +479,6 @@ def assemble(
     note: str = "",
     sampling: str = "",
 ) -> dict:
-    """The Curator file. ``plan`` maps a bench to {"chosen": candidate name, "candidates": [{name, kind, search,
-    settings, summary}], "record": the ``decide`` record or None (the release defaults, no Curator)}. The summary at
-    the top is that of each bench's chosen candidate; the ``curator`` block lists every candidate."""
     if split in (TUNE, TEST):
         raise BenchError(f"the file ranks the configs on {HOLDOUT}, not {split}")
     benches: dict = {}
@@ -571,7 +527,6 @@ def assemble(
 
 
 def combine(summaries: list[dict]) -> dict:
-    """One run summary from several of the same config's runs on other parts of the same sets."""
     out = copy.deepcopy(summaries[0])
     for other in summaries[1:]:
         for bench, numbers in other["benches"].items():
@@ -580,7 +535,6 @@ def combine(summaries: list[dict]) -> dict:
     return out
 
 
-# -- a work directory ---------------------------------------------------------------------------------------------
 #
 #   WORK/SET/plan.json            the configs to rank: [{name, kind, search, settings}]
 #   WORK/SET/settings/NAME.json   the settings file of each, for kg bench run --settings
@@ -607,7 +561,6 @@ def read_plan(work: Path, bench: str) -> list[dict]:
 
 
 def read_runs(work: Path, bench: str, part: str, plan: list[dict]) -> list[dict]:
-    """``plan`` with the summary of each config's run on ``part``; the configs with a summary only."""
     out = []
     for c in plan:
         path = work / bench / part / f"{c['name']}.json"
@@ -617,8 +570,6 @@ def read_runs(work: Path, bench: str, part: str, plan: list[dict]) -> list[dict]
 
 
 def decide_from(work: Path, cache: Path, bench: str, *, skill: str | None = None, ask=None) -> dict:
-    """``decide`` on the tune summaries in ``work``; the profile reads the graphs of the tune tasks (all the set's
-    graphs when it has no tune task, as LocBench has none)."""
     found = read_runs(work, bench, TUNE, read_plan(work, bench))
     if not found:
         raise BenchError(f"no tune summary of {bench} in {work}/{bench}/tune")
@@ -627,9 +578,6 @@ def decide_from(work: Path, cache: Path, bench: str, *, skill: str | None = None
 
 
 def from_work(work: Path, benches: list[str], out_dir: Path, *, curator: bool, note: str, sampling: str) -> dict:
-    """The Curator file of ``benches``: the Curator's config is the candidate ``curator`` (settings: what its
-    decision applies), or with ``curator`` false the release default, which ranks the origin/main. The inputs of each
-    run are copied to ``out_dir/curator-inputs/SET`` and listed with paths relative to ``out_dir``."""
     plan: dict = {}
     for bench in benches:
         configs = read_plan(work, bench)

@@ -26,8 +26,6 @@ log = logging.getLogger("evo_agents.worker")
 
 
 class BrowserInstall:
-    """The Chromium of ``daemon``'s machine, as heartbeats say it, and the install its owner asked for."""
-
     def __init__(self, daemon: Daemon):
         self.daemon = daemon
         self.report: dict | None = None  # the Chromium `worker browser install` installed, as heartbeats say it
@@ -36,12 +34,9 @@ class BrowserInstall:
         self.installing: asyncio.Task | None = None  # the install of Chromium it carries out, while it runs
 
     async def look(self) -> None:
-        """Read again what Chromium this machine holds."""
         self.report = await asyncio.to_thread(browser_install.report, self.daemon.home)
 
     def take(self, value) -> None:
-        """Its owner's Install browser, as the answer carries it: a request new to the daemon installs Chromium in the
-        background unless an install runs already, whose end then counts for it; none, the hub ended the request."""
         requested_at = value.get("requested_at") if isinstance(value, dict) else None
         if not isinstance(requested_at, str):
             self.asked = None
@@ -53,8 +48,6 @@ class BrowserInstall:
             self.installing = spawn(self._install(), "browser-install")
 
     async def _install(self) -> None:
-        """Install Chromium as `evo-agents worker browser install` does, in a thread, without its progress on the
-        daemon's output; the heartbeats then say the feature browser, or why the install failed."""
         log.info("installing a browser, as the owner asked from the hub")
         try:
             installed, _ = await asyncio.to_thread(

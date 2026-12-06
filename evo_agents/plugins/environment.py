@@ -245,8 +245,6 @@ def _ready(directory: Path, stamp: str) -> bool:
 
 
 def _write_ready(filled: Path, stamp: str) -> None:
-    """Create the marker of ``filled`` and write ``stamp`` in it; PlacementError when something is there already. Never
-    through a link: O_EXCL with O_CREAT refuses any name that exists, a link included, and O_NOFOLLOW says it again."""
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
     try:
         descriptor = os.open(filled / READY, flags, 0o444)
@@ -264,7 +262,6 @@ def _replace(directory: Path, filled: Path, stamp: str) -> None:
 
 
 def _mkdirs(directory: Path) -> None:
-    """``directory`` and its missing parents, each mode 0755, so a backend's user can pass through them."""
     missing = []
     while not directory.exists():
         missing.append(directory)
@@ -275,8 +272,6 @@ def _mkdirs(directory: Path) -> None:
 
 
 def _seal(directory: Path, owner: Identity | None) -> None:
-    """The top directory of a plugin's code or environment: root's and its group's, mode 0750, when it has a user of
-    its own; mode 0755 otherwise. The host owns it, so it may change its mode without CAP_FOWNER."""
     if owner is None:
         directory.chmod(0o755)
         return
@@ -306,17 +301,12 @@ def extract(data: bytes, code: Path, owner: Identity | None = None) -> str:
 
 
 def _install_env(where: Placement) -> dict[str, str]:
-    """What venv and pip run with: the host's PATH and locale, the plugin's data directory as HOME and TMPDIR, never
-    the host's credentials."""
     kept = {name: os.environ[name] for name in ("PATH", "LANG", "SYSTEMROOT") if name in os.environ}
     home = {"HOME": str(where.data), "TMPDIR": str(where.data / "tmp")}
     return {**kept, **home, "PIP_DISABLE_PIP_VERSION_CHECK": "1", "PIP_NO_INPUT": "1", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
 def _run(command: list[str], doing: str, where: Placement, cwd: Path, owner: Identity | None = None) -> None:
-    """Run one step of building an environment, in ``cwd``, under ``owner`` when given; PlacementError with the last
-    lines of its output when it fails. ``cwd`` is a directory root may enter: subprocess changes into it before it
-    takes ``owner``'s user, and root here cannot enter a directory of the backend's user."""
     user = {} if owner is None else {"user": owner.uid, "group": owner.gid, "extra_groups": []}
     try:
         done = subprocess.run(
@@ -338,7 +328,6 @@ def _run(command: list[str], doing: str, where: Placement, cwd: Path, owner: Ide
 
 
 def _entries(tree: Path):
-    """Every path under ``tree``, ``tree`` first, never following a symbolic link."""
     yield tree
     for top, directories, files in os.walk(tree, followlinks=False):
         for name in (*directories, *files):
@@ -346,23 +335,12 @@ def _entries(tree: Path):
 
 
 def _give(tree: Path, owner: Identity) -> None:
-    """Hand ``tree``, which the host made, to the backend's user, for pip to fill under that user. Every path is listed
-    first, while root owns them all: once a directory is the backend's (mode 0700), root may no longer list it. The
-    environment's links (``bin/python``, ``lib64``) stay root's, so any link of that user later was not the host's."""
     for path in reversed(list(_entries(tree))):
         if not path.is_symlink():
             os.chown(path, owner.uid, owner.gid, follow_symlinks=False)
 
 
 def _take_back(tree: Path, owner: Identity) -> None:
-    """Make root own again what the backend's user owns under ``tree``: pip's files, read-only to the backend from
-    now on. A link of that user is removed, never followed nor made root's: pip writes none, so it was planted, and
-    root writing through it later would write a file outside the tree. So is a file with a set-id bit, which pip
-    never writes either, and which root without CAP_FOWNER may not chown (the kernel clears the bits as it does,
-    which only the owner may). A directory gets mode 0755 and a file loses any write bit but its owner's, so root
-    may walk on and the backend's user, or another, can write nothing in the tree. The walk takes a directory back
-    before it lists it, so once root owns a directory, no process of that user can change what is in it while the
-    walk goes on."""
     for path in _entries(tree):
         info = os.lstat(path)
         if info.st_uid != owner.uid:
@@ -418,16 +396,12 @@ def build_env(where: Placement, requirements: str | None, owner: Identity | None
 
 
 def _empty_dir(parent: Path) -> Path:
-    """A new directory under ``parent`` that holds nothing and that no one but root may write, for venv and pip to run
-    in: pip reads a requirement that looks like an archive's name as a file of its current directory."""
     empty = Path(tempfile.mkdtemp(prefix=".cwd-", dir=parent))
     empty.chmod(0o555)
     return empty
 
 
 def _install(where: Placement, lines: str, wheels, filled: Path, cwd: Path, owner: Identity | None, python: str):
-    """pip installs ``lines``, from ``wheels`` alone, into the environment ``filled`` under ``owner``, in ``cwd``;
-    root owns the environment again afterwards, whatever pip did."""
     (filled / REQUIREMENTS_COPY).write_text(lines, encoding="utf-8")
     target = filled / where.python.relative_to(where.env)
     pip = [python, "-I", "-m", "pip", "--isolated", "--no-cache-dir", "--disable-pip-version-check", "--no-input"]
@@ -443,8 +417,6 @@ def _install(where: Placement, lines: str, wheels, filled: Path, cwd: Path, owne
 
 
 def _own_dir(directory: Path, owner: Identity) -> None:
-    """``directory`` root's again (CAP_CHOWN), so the host may fix its mode and what is in it without CAP_FOWNER or
-    CAP_DAC_OVERRIDE, mode 0700."""
     os.chown(directory, 0, 0, follow_symlinks=False)
     directory.chmod(0o700)
 

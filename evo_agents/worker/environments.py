@@ -101,14 +101,11 @@ CONTAINER_EXEC = (
 
 
 class Environment:
-    """The host: the worker's own machine, as every run ran before environments."""
-
     name = HOST
     container = False
     listen_host = "127.0.0.1"
 
     def program(self, binary: str, env: Mapping[str, str]) -> str:
-        """The path of ``binary`` on the agent's PATH."""
         found = shutil.which(binary, path=env.get("PATH"))
         if found is None:
             raise RuntimeError(f"{binary} is not on PATH")
@@ -124,27 +121,21 @@ class Environment:
         env: Mapping[str, str] | None = None,
         publish: int | None = None,
     ) -> list[str]:
-        """The command that runs ``program args`` for the agent of ``context`` (an adapter's RunContext): as it is."""
         return [program, *args]
 
     def visible(self, context) -> Mapping[str, str]:
-        """The variables the agent of ``context`` gets: all of its environment."""
         return context.env
 
     def note(self) -> str | None:
-        """What the run's log says once of where the agent runs; nothing for the host."""
         return None
 
-    def release(self) -> None:
-        """Remove what is left of the run's containers once an agent ended; nothing on the host."""
+    def release(self) -> None: ...
 
 
 HOST_ENVIRONMENT = Environment()
 
 
 def find_engine(env: Mapping[str, str]) -> tuple[str | None, str | None]:
-    """(the path of the container engine, None), or (None, why there is none): ``EVO_WORKER_CONTAINER_ENGINE`` when set
-    (docker, podman or a path), else docker, else podman, on ``env``'s PATH."""
     named = (env.get(ENGINE_VARIABLE) or "").strip()
     path = env.get("PATH")
     if named:
@@ -162,13 +153,10 @@ def is_podman(engine: str) -> bool:
 
 
 def worker_label(root: Path) -> str:
-    """The value of WORKER_LABEL for the worker whose home is ``root``."""
     return hashlib.sha256(str(Path(root).resolve()).encode()).hexdigest()[:16]
 
 
 def remove_containers(engine: str, worker: str, run_id: int, env: Mapping[str, str] | None = None) -> int:
-    """Remove every container of run ``run_id`` of the worker labelled ``worker`` that is left, running or not; how
-    many. A failure of the engine is no failure of the caller: it removes none."""
     filters = ["--filter", f"label={WORKER_LABEL}={worker}", "--filter", f"label={RUN_LABEL}={int(run_id)}"]
     listed = run_engine(engine, ["ps", "-aq", *filters], env, RELEASE_TIMEOUT)
     ids = listed.stdout.split() if listed is not None and listed.returncode == 0 else []
@@ -178,7 +166,6 @@ def remove_containers(engine: str, worker: str, run_id: int, env: Mapping[str, s
 
 
 def run_engine(engine: str, args: list[str], env: Mapping[str, str] | None, timeout: float):
-    """``engine args`` with stdin /dev/null, or None when it did not run or answer within ``timeout``."""
     try:
         return subprocess.run(
             [engine, *args],
@@ -200,14 +187,11 @@ def _tail(text: str, limit: int = 300) -> str:
 
 
 def _within(path: str, other: str) -> bool:
-    """Whether ``path`` and ``other`` are the same directory or one holds the other."""
     a, b = path.rstrip("/") + "/", other.rstrip("/") + "/"
     return a.startswith(b) or b.startswith(a)
 
 
 def git_dirs(worktree: Path) -> list[Path]:
-    """The git directory of each checkout a worktree in ``worktree`` (it, or a directory right under it) belongs to:
-    the common directory its ``.git`` file leads to, outside ``worktree``; each once, in order."""
     found: list[Path] = []
     candidates = [worktree]
     with contextlib.suppress(OSError):
@@ -220,7 +204,6 @@ def git_dirs(worktree: Path) -> list[Path]:
 
 
 def _common_dir(dot_git: Path) -> Path | None:
-    """The common git directory a worktree's ``.git`` file names (gitdir, then its commondir); None for none."""
     try:
         if not dot_git.is_file():
             return None
@@ -238,8 +221,6 @@ def _common_dir(dot_git: Path) -> Path | None:
 
 
 class Container(Environment):
-    """A plugin's environment: the agent's program runs in a container of its image, through the engine."""
-
     container = True
     listen_host = LISTEN_HOST
 
@@ -260,22 +241,16 @@ class Container(Environment):
         self.base = base  # the daemon's environment, whose variables the container never gets
         self.engine: str | None = None  # found by the preflight, or by the first command
 
-    # What the agent gets
-
     def program(self, binary: str, env: Mapping[str, str]) -> str:
-        """``binary`` as the image's PATH finds it: its name, as the declaration of the runtime names it."""
         return binary
 
     def withheld(self, env: Mapping[str, str], leased: Iterable[str]) -> list[str]:
-        """The variables of the daemon's environment (and of this process's) that the run did not set itself in
-        ``env`` and that no lease set (``leased``), with WITHHELD: none of them goes into the container."""
         leased = set(leased)
         inherited = set(self.base) | set(os.environ)
         own = {key for key, value in env.items() if self.base.get(key, os.environ.get(key)) != value} | leased
         return sorted((inherited - own) | WITHHELD)
 
     def passed(self, env: Mapping[str, str], leased: Iterable[str]) -> list[str]:
-        """The names of ``env`` that go into the container (``withheld``, WITHHELD_PREFIXES)."""
         held = set(self.withheld(env, leased))
         return sorted(
             key for key in env if _VARIABLE.fullmatch(key) and key not in held and not key.startswith(WITHHELD_PREFIXES)
@@ -294,12 +269,7 @@ class Container(Environment):
             "and the run itself set, none of the worker's own environment."
         )
 
-    # The command
-
     def mounts(self, worktree: Path, read_only: Sequence[Path] = ()) -> list[str]:
-        """The engine's options of the mounts: the run's worktree, its checkouts' git directories and the run's home,
-        each at its own path, then ``read_only`` (the directories of the run's agent packs) at theirs, read-only, then
-        the declared ones."""
         options: list[str] = []
         for path in (worktree, *git_dirs(worktree), self.home):
             options += ["--mount", f"type=bind,src={path},dst={path}"]
@@ -317,8 +287,6 @@ class Container(Environment):
         return ["--mount", f"type=volume,src={name},dst={mount.target}{',readonly' if mount.read_only else ''}"]
 
     def run_options(self, worktree: Path, cwd: Path, publish: int | None, read_only: Sequence[Path] = ()) -> list[str]:
-        """The options of ``<engine> run`` before the variables, for an agent working in ``cwd``; ``read_only`` as
-        ``mounts`` takes it."""
         engine = self.engine or ""
         user = ["--user", f"{os.getuid()}:{os.getgid()}"] if hasattr(os, "getuid") else []
         if is_podman(engine) and hasattr(os, "getuid") and os.getuid() != 0:
@@ -355,9 +323,6 @@ class Container(Environment):
         env: Mapping[str, str] | None = None,
         publish: int | None = None,
     ) -> list[str]:
-        """The command that runs ``program args`` in a container for the agent of ``context``: CONTAINER_EXEC, with
-        its spec written to ``directory``, the adapter's own; ``env`` is what the adapter gives the runtime (the
-        context's environment when None), ``publish`` the port a server of the agent listens on."""
         if self.engine is None:
             self.engine, why = find_engine(self.base)
             if self.engine is None:
@@ -386,11 +351,7 @@ class Container(Environment):
         if self.engine is not None:
             remove_containers(self.engine, self.worker, self.run_id, self.base)
 
-    # The preflight
-
     def preflight(self, *, kind: str, mode: str, runtime: str, core_paths: Iterable[Path]) -> list[str]:
-        """Why the run's agent cannot run in this environment here, each a sentence; empty when it can. It finds the
-        engine, asks it to answer, and pulls the image by its digest when the engine does not have it."""
         d = self.declaration
         where = f"environment {d.environment} of plugin {d.plugin}"
         problems = []
@@ -447,8 +408,6 @@ class Container(Environment):
 
 
 def for_run(spec: Mapping, *, home_dir: Path, worker: str, base: Mapping[str, str]) -> Environment:
-    """The environment of the run whose claim is ``spec``: the host when it names none, else the container of its
-    declaration, whose home is ``home_dir``; ValueError when the claim names one this worker does not read."""
     data = spec.get("environment") if isinstance(spec, Mapping) else None
     if data is None:
         return HOST_ENVIRONMENT

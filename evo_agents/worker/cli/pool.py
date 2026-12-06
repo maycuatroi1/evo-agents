@@ -40,7 +40,6 @@ POOLS = paths.WORKER_POOLS
 
 
 def signed_in() -> Hub:
-    """The hub as the member signed in on this machine."""
     credentials = load_credentials()
     return Hub(credentials.url, credentials.token)
 
@@ -50,8 +49,6 @@ def path_of(name: str, *rest) -> str:
 
 
 class Answer(Result):
-    """The hub's answer and its text: ``--json`` prints the answer as JSON in ASCII, as the pool commands always did."""
-
     def show(self, out: TextIO, as_json: bool) -> None:
         if as_json:
             print(json.dumps(self.data, indent=2), file=out)
@@ -80,7 +77,6 @@ def token_text(token: dict) -> str:
 
 
 def settings_of(args) -> dict:
-    """The settings of a pool the command line ``args`` gives."""
     body = {}
     if args.project:
         body["projects"] = list(dict.fromkeys(args.project))
@@ -121,7 +117,6 @@ POOL_NAME = Arg("name", help="the pool")
 
 
 def setting_args(*, create: bool) -> tuple[Arg, ...]:
-    """The options of a pool's settings, for ``pool create`` and ``pool set``."""
     project = Arg(
         "--project",
         action="append",
@@ -323,7 +318,6 @@ class UserData(WorkerCommand):
 
     @staticmethod
     def for_agents(args) -> Result:
-        """The user-data of a machine that holds one node per agent of ``--agent``."""
         hub = signed_in()
         script = bootstrap_script()
         tokens: dict[str, str] = {}

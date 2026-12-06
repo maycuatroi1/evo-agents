@@ -25,10 +25,6 @@ EXIT_FAILED = 1
 
 
 async def verify_env(venv: object, name: str, path: Path) -> dict[str, str] | None:
-    """The environment of the verify of a step in repo ``name``, whose worktree is ``path``: when the daemon made the
-    repo's Python environment (``evo_agents.worker.venvs``; ``venv`` is its bin directory), it is made again, so what
-    the step changed in pyproject.toml is in it, and its bin directory goes first on PATH; else None, the agent's own
-    environment."""
     from evo_agents.worker import venvs
 
     if not isinstance(venv, str) or not venv:
@@ -55,10 +51,6 @@ async def verify_env(venv: object, name: str, path: Path) -> dict[str, str] | No
 
 
 async def verify(path: Path, commands: list[str], env: dict[str, str] | None = None) -> list[dict]:
-    """Run each command with /bin/sh in ``path``, in ``env`` (this process's when None), every one even after a
-    failure; each one's exit code. Once a command exits, every process it left (a server started in the background,
-    holding a port and the output) is killed: each carries the command's marker in its environment
-    (``untrusted.kill_leftovers``). The commands stay in the job's process group, which ``verify_jobs.stop`` kills."""
     results = []
     for command in commands:
         started = time.monotonic()
@@ -89,9 +81,6 @@ async def verify(path: Path, commands: list[str], env: dict[str, str] | None = N
     return results
 
 
-# The verify as a job of the worker
-
-
 def jobs_dir(agent) -> Path:
     return agent.home.run_dir(agent.run_id) / verify_jobs.JOBS_DIR
 
@@ -101,9 +90,6 @@ def left(deadline: float | None) -> float | None:
 
 
 async def checked(agent, name: str, path: Path, commands: list[str], wait: float | None) -> tuple[dict, str]:
-    """The job of ``commands`` in repo ``name`` on the tree its worktree ``path`` holds now, once it ended, and how
-    it came: ``reused`` (it had passed already), ``waited on`` (an earlier command started it) or ``run``.
-    StillRunning when ``wait`` seconds pass first; the job goes on."""
     directory = jobs_dir(agent)
     tree = await verify_jobs.tree_of(path, directory)
     found = verify_jobs.passed(directory, name, tree, commands)
@@ -128,7 +114,6 @@ async def checked(agent, name: str, path: Path, commands: list[str], wait: float
 
 
 def failures(record: dict) -> str | None:
-    """Why the job did not pass, in one line; None when it passed."""
     if record.get("state") == verify_jobs.PASSED:
         return None
     failed = [item for item in record.get("results") or [] if item.get("exit_code") != 0]
@@ -147,7 +132,6 @@ def still_running(command: str, record: dict) -> int:
 
 
 async def verify_step(agent, key: str, name: str, path: Path, commands: list[str], wait: float | None) -> int:
-    """``worker step KEY verify``: run the step's verify as a job of the worker and wait on it; 0 when it passed."""
     command = f"evo-agents worker step {key} verify"
     try:
         record, how = await checked(agent, name, path, commands, wait)
@@ -165,7 +149,6 @@ async def verify_step(agent, key: str, name: str, path: Path, commands: list[str
 
 
 def with_line(evidence: str | None, line: str, limit: int) -> str:
-    """The step's evidence with ``line`` last, within ``limit`` characters."""
     if not evidence:
         return line[:limit]
     room = limit - len(line) - 4
@@ -173,9 +156,6 @@ def with_line(evidence: str | None, line: str, limit: int) -> str:
 
 
 async def done_step(hub, agent, key: str, step, body: dict, name: str, workspace, commands, wait):
-    """``worker step KEY done``: the step's verify passed (reused, waited on or run now), what is left committed and
-    the run's branch pushed; the push (``gitops.Pushed``), the verify results the report carries and the evidence line
-    that names their job. The exit status instead when the step is not done."""
     from evo_agents.worker import gitops
 
     deadline = None if wait is None else time.monotonic() + wait
@@ -222,9 +202,6 @@ async def done_step(hub, agent, key: str, step, body: dict, name: str, workspace
 
 
 async def push_step(hub, agent, key: str, name: str, workspace, body: dict, title, commands, deadline):
-    """Push the run's branch of ``name`` for ``worker step KEY done``; the push, and the verify job of the replayed
-    tree with how it came when the run's commits went on top of a default branch the remote moved on (else None).
-    StillRunning when that verify runs past ``deadline``."""
     from evo_agents.hub.runs import core as runs
     from evo_agents.worker import gitops
 
@@ -250,7 +227,6 @@ async def push_step(hub, agent, key: str, name: str, workspace, body: dict, titl
     again: list = []
 
     async def verify_again(head: str) -> str | None:
-        """The step's verify in the worktree at the commits replayed on top of the remote's tip; how it failed."""
         print(
             f"{workspace.branch} of {name} moved on at origin: the run's commits were put on top of it, and the verify "
             f"of step {key} runs again at {head[:12]}."
@@ -302,8 +278,6 @@ async def push_step(hub, agent, key: str, name: str, workspace, body: dict, titl
 
 
 async def push_conflict(hub, agent, name: str, conflict) -> None:
-    """A push of ``worker step`` went to the run's side branch (``gitops.PushConflict``): tell the run's owner, and
-    leave the daemon the word to fail the run once the agent's turn ends."""
     from evo_agents.worker import gitops
     from evo_agents.worker.hubapi import HubProblem
 

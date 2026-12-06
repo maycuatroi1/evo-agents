@@ -48,13 +48,7 @@ _SCP = re.compile(r"^(?:[^@/\s]+@)?([^:/\s]+):(?!//)(.+)$")
 _held: dict[str, set[int]] = {}  # each lease value a run of this process holds -> those runs, for ``scrub``
 
 
-# What git and the agent get
-
-
 def self_command() -> str:
-    """This evo-agents as the start of a shell command: its console script by absolute path, or this interpreter with
-    ``-m evo_agents`` behind PYTHONSAFEPATH=1, so that a worktree holding a package of that name, where git runs the
-    helper, is not what gets imported."""
     from evo_agents.kg.schedule import executable
 
     program = executable()
@@ -63,19 +57,14 @@ def self_command() -> str:
 
 
 def helper_command(run_id: int) -> str:
-    """The credential helper of run ``run_id``, as git's configuration names a shell command."""
     return f"!{self_command()} worker git-credential --run {int(run_id)}"
 
 
 def env_command(run_id: int) -> str:
-    """The command that prints the variables run ``run_id``'s leases add to its agent's environment."""
     return f"{self_command()} worker env --run {int(run_id)}"
 
 
 def https_url(origin: str) -> str:
-    """The URL the run's git reaches ``origin`` at: an https origin as it is, without a user; an http origin as the
-    same URL over https, since a leased credential never goes over plain http; an SSH origin (``git@host:path``,
-    ``ssh://git@host[:port]/path``) as ``https://host/path``, its path as written."""
     text = (origin or "").strip()
     scp = _SCP.match(text) if "://" not in text else None
     if scp:
@@ -90,19 +79,15 @@ def https_url(origin: str) -> str:
 
 
 def _rewritten(origin: str) -> bool:
-    """Whether the run's git reaches ``origin`` at another URL than its own: an SSH or a plain http origin."""
     return is_ssh_origin(origin) or urlsplit((origin or "").strip()).scheme == "http"
 
 
 def covering(leases: Iterable[Lease], url: str) -> Lease | None:
-    """The git lease whose url_prefix covers ``url``, the longest one; None when none does."""
     found = [lease for lease in leases if lease.is_git and lease.url_prefix and matches(lease.url_prefix, url)]
     return max(found, key=lambda lease: len(normalize_origin(lease.url_prefix or "")), default=None)
 
 
 def git_config(origins: Iterable[str], leases: Sequence[Lease], helper: str) -> list[tuple[str, str]]:
-    """The configuration entries that hand each of ``origins`` a git lease covers to ``helper`` (see the module's
-    docstring), in the order git reads them."""
     entries: list[tuple[str, str]] = []
     keyed: set[str] = set()
     for origin in dict.fromkeys(origins):
@@ -122,8 +107,6 @@ def git_config(origins: Iterable[str], leases: Sequence[Lease], helper: str) -> 
 
 
 def config_env(base: Mapping[str, str], entries: Sequence[tuple[str, str]]) -> dict[str, str]:
-    """GIT_CONFIG_COUNT with GIT_CONFIG_KEY_n and GIT_CONFIG_VALUE_n for ``entries``, after the ones ``base`` sets
-    already; empty without entries."""
     if not entries:
         return {}
     try:
@@ -139,11 +122,6 @@ def config_env(base: Mapping[str, str], entries: Sequence[tuple[str, str]]) -> d
 
 
 def run_access_env(leases: Iterable[Lease], hub_url: str | None, *, guarded: bool) -> tuple[dict[str, str], str | None]:
-    """What the lease of kind HUB_KIND, the run's own token of the hub, adds to its agent's environment: the token as
-    HUB_TOKEN_ENV and as HUB_URL_ENV the URL this daemon reaches the hub at (``hub_url``), else the lease's own; with
-    why it adds nothing to a run that holds such a lease. ``({}, None)`` for a run that holds none. A ``guarded`` run
-    takes only the token of a KG run (named ``kg-run:<project>``), which reaches its project's KG routes alone, never
-    one that runs as its owner."""
     found = [lease for lease in leases if lease.kind == HUB_KIND]
     if not found:
         return {}, None
@@ -160,8 +138,6 @@ def run_access_env(leases: Iterable[Lease], hub_url: str | None, *, guarded: boo
 
 
 def credential_asks(home: WorkerHome, run_id: int) -> set[int]:
-    """The decisions of run ``run_id`` that are credential requests, as ``evo-agents worker ask`` noted them in the
-    run's file of decisions (``WorkerHome.decisions_path``)."""
     found: set[int] = set()
     with contextlib.suppress(OSError):
         for line in home.decisions_path(run_id).read_text(encoding="utf-8").splitlines():
@@ -172,12 +148,7 @@ def credential_asks(home: WorkerHome, run_id: int) -> set[int]:
     return found
 
 
-# Values out of logs and events
-
-
 def remember(value: str, run_id: int) -> None:
-    """Mask ``value`` in worker.log and in the events of every run of this process while run ``run_id``, or another
-    run of it, holds the value."""
     if not value or len(value) < MIN_SECRET_LENGTH:
         return
     holders = _held.setdefault(value, set())
@@ -187,8 +158,6 @@ def remember(value: str, run_id: int) -> None:
 
 
 def forget(run_id: int) -> None:
-    """Stop masking the values run ``run_id`` held, once no other run of this process holds them: the daemon's
-    redaction keeps the leases of the runs in progress, not every value it was ever handed."""
     for value in [value for value, holders in _held.items() if int(run_id) in holders]:
         holders = _held[value]
         holders.discard(int(run_id))
@@ -198,19 +167,14 @@ def forget(run_id: int) -> None:
 
 
 def run_values(run_id: int) -> list[str]:
-    """The lease values run ``run_id`` holds now, as ``remember`` keeps them."""
     return [value for value, holders in _held.items() if int(run_id) in holders]
 
 
 def held_values() -> list[str]:
-    """Every lease value a run of this process holds now: what an environment of code the worker does not trust must
-    not hold (``untrusted.scrubbed_env``)."""
     return list(_held)
 
 
 def _masked() -> list[str]:
-    """What ``scrub`` replaces, longest first: each lease value a run holds and, for one of several lines, each line
-    of at least 16 characters (``value_lines``), which an agent that prints part of a key shows alone."""
     found = set(_held)
     for value in _held:
         found.update(value_lines(value))
@@ -218,16 +182,12 @@ def _masked() -> list[str]:
 
 
 def scrub(value):
-    """``value`` with every lease value a run of this process holds, and each long line of one that spans lines,
-    replaced by ``***``, in each string at any depth."""
     if not _held:
         return value
     return _scrub(value, _masked())
 
 
 def redact(value):
-    """``value``, an event of a run, with what the digest of a session loses too (``evo_agents.hub.redact``): every
-    string that looks like a secret, the values registered for the log, and the lease values and their lines."""
     return redact_data(value, _masked())
 
 
@@ -244,15 +204,11 @@ def _scrub(value, secrets: list[str]):
     return value
 
 
-# The socket
-
-
 def socket_path(home: WorkerHome, run_id: int) -> Path:
     return home.run_dir(run_id) / SOCKET_NAME
 
 
 def _at(path: Path, call: Callable[[str], None]) -> None:
-    """``call(path)``; or, when the path is too long for a socket's address, ``call(name)`` from its directory."""
     if len(os.fsencode(str(path))) < SOCKET_PATH_BYTES:
         call(str(path))
         return
@@ -279,7 +235,6 @@ def _libc():
 
 
 def peer_uid(sock) -> int | None:
-    """The uid of the process at the other end of a connected unix socket; None when the system does not say."""
     try:
         if hasattr(socket, "SO_PEERCRED"):  # Linux: pid, uid, gid
             data = sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
@@ -293,7 +248,6 @@ def peer_uid(sock) -> int | None:
 
 
 def bind_socket(path: Path) -> socket.socket:
-    """A listening unix socket at ``path``, mode 0600, replacing a file a daemon that died left there."""
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         with contextlib.suppress(FileNotFoundError):
@@ -309,8 +263,6 @@ def bind_socket(path: Path) -> socket.socket:
 
 
 def ask(home: WorkerHome, run_id: int, request: dict, timeout: float = SOCKET_TIMEOUT) -> dict | None:
-    """The answer of run ``run_id``'s socket to ``request``; None when the run holds no socket here or it does not
-    answer."""
     path = socket_path(home, run_id)
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     sock.settimeout(timeout)

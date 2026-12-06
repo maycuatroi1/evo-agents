@@ -43,7 +43,6 @@ def thresholds() -> list[float]:
 
 
 def entity_names(view) -> dict[str, list[str]]:
-    """kind -> sorted names of the entity nodes of ``view``."""
     out: dict[str, set[str]] = defaultdict(set)
     for n in view.snap.nodes:
         if n["id"].startswith(ENTITY_PREFIX) and n["props"].get("deprecated") is None:
@@ -52,7 +51,6 @@ def entity_names(view) -> dict[str, list[str]]:
 
 
 def merged_pairs(view) -> list[Pair]:
-    """The (kind, name, name) of each merge the model decided and no writer undid, once, sorted."""
     found: set[Pair] = set()
     for e in view.snap.edges:
         props = e["props"]
@@ -65,7 +63,6 @@ def merged_pairs(view) -> list[Pair]:
 
 
 def decoys(true: Sequence[Pair], names: dict[str, list[str]], seed: int, per_pair: int = DECOYS):
-    """(shuffled, random): pairs that are none of ``true``, of the kinds the true pairs have, from the seed."""
     rng = random.Random(seed)
     held = {(k, a, b) for k, a, b in true}
     by_kind: dict[str, list[Pair]] = defaultdict(list)
@@ -91,7 +88,6 @@ def decoys(true: Sequence[Pair], names: dict[str, list[str]], seed: int, per_pai
 
 
 def cosines(pairs: Sequence[Pair], embed: Callable[[list[str]], list]) -> list[float]:
-    """The cosine of each pair's two names, under ``embed``."""
     if not pairs:
         return []
     import numpy as np
@@ -123,7 +119,6 @@ def table(true: Sequence[float], shuffled: Sequence[float], random_: Sequence[fl
 
 
 def propose(rows: Sequence[dict], ratio: float = RATIO) -> float | None:
-    """The lowest threshold whose true share is not zero and at least ``ratio`` times the larger decoy share."""
     for row in rows:
         decoy = max(row["shuffled"], row["random"])
         if row["true"] > 0 and row["true"] >= ratio * decoy:

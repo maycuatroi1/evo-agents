@@ -20,7 +20,6 @@ except ImportError:  # ``Table.updated`` makes a new table instead
 
 
 def updated(table: Table, rows: Sequence[Sequence[str]], old: Sequence[int]) -> Table | None:
-    """``Table.updated`` with numpy; None when the rows kept are not in their order in ``table``."""
     np = _np
     assert np is not None
     out = Table.__new__(Table)
@@ -58,7 +57,6 @@ def updated(table: Table, rows: Sequence[Sequence[str]], old: Sequence[int]) -> 
 
 
 def _vocabulary(vocabulary: list[str], added: list[str]):
-    """(each old token's number among the tokens of both, the tokens of both, sorted)."""
     np = _np
     assert np is not None
     at = [bisect_left(vocabulary, t) for t in added]
@@ -78,9 +76,6 @@ def _vocabulary(vocabulary: list[str], added: list[str]):
 
 
 def _new_records(table: Table, new: tuple, shift, merged: list[str]) -> tuple:
-    """The records of the new rows (``_new_postings``: tokens, owner, records), by token then row: (token number
-    among ``merged``, its number in ``table`` or -1, where ``table``'s records of the tokens after it start, [row,
-    c0, ...])."""
     np = _np
     assert np is not None
     words, owner, records = new
@@ -104,9 +99,6 @@ def _ints(n: int):
 
 
 def _merge_records(out: Table, table: Table, remap, new: tuple, vocabulary: tuple) -> None:
-    """Give ``out`` the CSR of ``table``'s records of the rows ``remap`` keeps, renumbered by it, with the records
-    ``new`` (``_new_records``) put in their places, over the tokens of ``vocabulary`` (shift, merged) some record
-    holds."""
     np = _np
     assert np is not None
     shift, merged = vocabulary
@@ -140,8 +132,6 @@ def _merge_records(out: Table, table: Table, remap, new: tuple, vocabulary: tupl
 
 
 def _new_places(table: Table, remap, olds, start, rows):
-    """Where each new record (its token's number in ``table`` or -1, where ``table``'s records of the tokens after it
-    start, its row) goes among ``table``'s records: the number of the old record it lands before."""
     np = _np
     assert np is not None
     offsets = np.frombuffer(table.offsets, dtype=np.int64)
@@ -174,10 +164,6 @@ def _new_places(table: Table, remap, olds, start, rows):
 
 
 def _new_postings(rows, numbers: list[int], tokenize, columns: int) -> tuple[list[str], Any, Any, array]:
-    """The records of the few rows a delta adds, as ``_postings`` counts them: (their tokens, per record the number
-    of its token among them, the records [row, c0, c1, ...] by token then row, the tokens of each row). Each (token,
-    row, column) count is listed by C loops (``Counter``, ``map``) and the records grouped by numpy, not built one
-    pair at a time in Python."""
     np = _np
     assert np is not None
     # each distinct text cut once (a path or kind many rows repeat): its tokens distinct, how often each, how many
@@ -226,7 +212,6 @@ def _new_postings(rows, numbers: list[int], tokenize, columns: int) -> tuple[lis
 
 
 def _joined_updated(out: Table, table: Table, before, fresh) -> list[tuple]:
-    """``out``'s texts joined per column (``Table._joined``): the bytes of the rows kept copied from ``table``'s."""
     np = _np
     assert np is not None
     if table.joined is None or not len(table.rows):

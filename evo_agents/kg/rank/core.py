@@ -150,7 +150,6 @@ EXP_RELS = ("calls", "imports", "inherits", "overrides", "changes", "mentions", 
 
 
 def enabled(want: bool | None = None) -> bool:
-    """Whether kg_search orders files by the model: ``want`` when set, else $EVO_KG_RANK, else DEFAULT_ON."""
     if want is not None:
         return want
     value = os.environ.get(ENV, "").strip().lower()
@@ -162,14 +161,12 @@ def enabled(want: bool | None = None) -> bool:
 
 
 def ranker_for(want: bool | None = None) -> Ranker | None:
-    """The shipped model when the setting is on and LightGBM is installed, else None (locate's order stands)."""
     if not enabled(want):
         return None
     return load(MODEL_FILE)
 
 
 def state(want: bool | None = None) -> dict:
-    """What a run ranked with, for its summary: on or off, and the digest of the model when on."""
     if not enabled(want):
         return {"on": False}
     model = load(MODEL_FILE)
@@ -179,8 +176,6 @@ def state(want: bool | None = None) -> dict:
 
 
 def load(path: Path) -> Ranker | None:
-    """The model of ``path``, or None when LightGBM is not installed, the file is missing, or it scores other
-    features than FEATURES."""
     try:
         stat = path.stat()
     except OSError:
@@ -202,8 +197,6 @@ def _load(path: str, _mtime: int, _size: int) -> Ranker | None:
 
 
 class Ranker:
-    """A model that scores the rows of ``features``; more is better."""
-
     def __init__(self, model, digest: str = ""):
         self.model = model  # anything with predict(rows) -> scores
         self.digest = digest
@@ -218,8 +211,6 @@ class Ranker:
     def order(
         self, store, query: str, pool: locate.Pool, ranked: list, params=locate.DEFAULT, limit: int = 10
     ) -> list[str]:
-        """The ids of ``ranked``'s nodes (``locate.files``) in reading order: the SLOTS nodes the model scores best
-        of the first PER_FILE nodes of the first FILES files, then the others as ``locate.place`` lists them."""
         ids, rows = node_rows(store, query, pool, ranked, params, limit=limit)
         if len(ids) < 2:
             return locate.place(ranked, params)
@@ -229,15 +220,10 @@ class Ranker:
         return chosen + [i for i in locate.place(ranked, params) if i not in seen]
 
 
-# -- the reward of the exploration channel ---------------------------------------------------------------------------
-
 IPS_CLIP = 0.02  # a propensity under this counts as this: no sample weighs more than 1 / IPS_CLIP
 
 
 def explore_samples(labels: Iterable[Mapping]) -> list[tuple[float, float, int]]:
-    """(reward, propensity, rank) of each label of a kg_search that explored (``evo_agents.kg.rank.explore``: its results
-    name the candidate put at rank 4 or 5 and the chance ``p`` it had to go there). The reward is 1 when the agent
-    opened that candidate and did not go back to grep after the lookup (the lookup spared the search), else 0."""
     found = []
     for label in labels:
         clicked = {c.get("id") for c in label.get("clicks") or () if isinstance(c, Mapping)}
@@ -250,11 +236,6 @@ def explore_samples(labels: Iterable[Mapping]) -> list[tuple[float, float, int]]
 
 
 def clipped_ips(samples: Iterable[tuple[float, float, int]], clip: float = IPS_CLIP) -> dict:
-    """The reward of putting a candidate in an explored rank, from ``samples`` logged under chance ``p``, each weighed
-    by the inverse of its chance clipped at ``clip`` (clipped inverse propensity scoring: a rare draw cannot drown the
-    rest, at the price of a small bias towards zero). ``ips`` is the mean of weight x reward over the samples,
-    ``snips`` the self-normalised estimate in [0, 1], ``ess`` the effective sample size ``(sum w) ** 2 / sum w ** 2``,
-    ``ranks`` the ``snips`` of each explored rank."""
     rows = [(reward, 1.0 / max(p, clip), rank) for reward, p, rank in samples]
     if not rows:
         return {"n": 0, "ips": None, "snips": None, "ess": 0.0, "clipped": 0, "ranks": {}}
@@ -274,11 +255,7 @@ def clipped_ips(samples: Iterable[tuple[float, float, int]], clip: float = IPS_C
 
 
 def explore_estimate(labels: Iterable[Mapping], clip: float = IPS_CLIP) -> dict:
-    """``clipped_ips`` of the exploration the ``labels`` (the body of a kg_query_labels row) logged."""
     return clipped_ips(explore_samples(labels), clip)
-
-
-# -- the features ----------------------------------------------------------------------------------------------------
 
 
 def _cover(words: set[str], text: str | None) -> float:
@@ -293,7 +270,6 @@ def _dir(path: str) -> str:
 
 
 def _hops(pool: locate.Pool) -> dict[str, int]:
-    """Hops of the candidates' graph from the nearest anchored candidate, either way along a link."""
     near: dict[str, set[str]] = {}
     for src, links in pool.links.items():
         for other, _, _ in links:
@@ -313,7 +289,6 @@ def _hops(pool: locate.Pool) -> dict[str, int]:
 
 
 def _pagerank(pool: locate.Pool, base: dict[str, float]) -> dict[str, float]:
-    """PageRank of the candidates' graph (links both ways), restarting at the candidates by their base score."""
     ids = list(pool.cands)
     if not ids:
         return {}
@@ -346,8 +321,6 @@ def _time(text) -> float | None:
 
 
 def _graph_counts(store, file_ids: list[str]) -> dict[str, dict]:
-    """Per File node of ``file_ids``: the imports that reach it, the symbols it defines, the commits that changed it
-    and the time of the newest of them, from the edges of the snapshot of ``store`` (a ``SnapshotView``)."""
     out: dict[str, dict] = {i: {"imports_in": 0, "defines": 0, "commits": 0, "last": None} for i in file_ids}
     if not file_ids:
         return out
@@ -355,8 +328,6 @@ def _graph_counts(store, file_ids: list[str]) -> dict[str, dict]:
 
 
 def _snapshot_counts(snap, out: dict[str, dict]) -> dict[str, dict]:
-    """``_graph_counts`` of a snapshot: its live edges, a commit's time from its node. The time is the newest of all the
-    commits that changed the file."""
     for file_id, counts in out.items():
         i = snap.index.get(file_id)
         if i is None:
@@ -383,7 +354,6 @@ def _asked(store, ids: list[str]) -> dict[str, float]:
 
 
 def _snapshot_lines(snap, file_ids: list[str]) -> dict[str, int]:
-    """``_file_lines`` of a snapshot: its node ids are sorted, so a file's symbols are one run of them."""
     out: dict[str, int] = {}
     for file_id in file_ids:
         repo, sep, path = file_id.partition(":file:")
@@ -401,8 +371,6 @@ def _snapshot_lines(snap, file_ids: list[str]) -> dict[str, int]:
 
 
 def _link_counts(pool: locate.Pool, base: dict[str, float], params) -> tuple[dict[str, Counter], dict, Counter]:
-    """What the links of the pool give each candidate: the score lent to it by relation, its links by status
-    (``parsed`` at conf 1, else ``resolved``) and the degree of each end."""
     weights = dict(params.expand_rels)
     lent: dict[str, Counter] = {}
     status: dict[str, Counter] = {}
@@ -420,7 +388,6 @@ def _link_counts(pool: locate.Pool, base: dict[str, float], params) -> tuple[dic
 
 
 def _tested(pool: locate.Pool) -> set[str]:
-    """The paths of the candidates at either end of a ``tests`` link."""
     cands, tested = pool.cands, set()
     for src, links in pool.links.items():
         for other, rel, _ in links:
@@ -432,8 +399,6 @@ def _tested(pool: locate.Pool) -> set[str]:
 
 
 def features(store, query: str, pool: locate.Pool, ranked: list, params=locate.DEFAULT, cosine=None):
-    """One row of FEATURES for each file of ``ranked`` (``locate.files``), in its order. ``cosine``, when given, is
-    the cosine of the query's embedding with each node's (id -> float); without it the feature is missing (NaN)."""
     cands = pool.cands
     base = {i: c.rel**params.sharp * locate.kind_factor(c, params) + params.anchor * c.anchor for i, c in cands.items()}
     lent, status, deg = _link_counts(pool, base, params)
@@ -539,8 +504,6 @@ def _short(name: str) -> str:
 
 
 def _file_lines(store, file_ids: list[str]) -> dict[str, int]:
-    """The last line of the last symbol of each File node of ``file_ids``: the lines a whole-file result stands for,
-    at least (a file's own length is not in the graph)."""
     out: dict[str, int] = {}
     if store is None:
         return out
@@ -548,8 +511,6 @@ def _file_lines(store, file_ids: list[str]) -> dict[str, int]:
 
 
 def node_rows(store, query: str, pool: locate.Pool, ranked: list, params=locate.DEFAULT, cosine=None, limit: int = 10):
-    """(ids, rows of FEATURES) of the nodes the model orders: the first PER_FILE nodes of each of the first FILES
-    files of ``ranked`` (``locate.files``), each its file's FILE_FEATURES then its own NODE_FEATURES."""
     head = ranked[:TOP_FILES]
     if not head:
         return [], []

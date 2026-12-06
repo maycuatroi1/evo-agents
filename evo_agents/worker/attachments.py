@@ -57,9 +57,6 @@ class Fetcher(Protocol):
 
 @dataclass(frozen=True)
 class Saved:
-    """A file of a message as the worker handed it to the agent: ``path`` relative to the agent's directory, or the
-    ``error`` that kept it from being saved."""
-
     attachment_id: int | None
     name: str  # as its uploader gave it, shown safe (``shown``)
     media_type: str
@@ -74,19 +71,14 @@ class NotSaved(Exception):
 
 
 def shown(name: object) -> str:
-    """``name`` as a line of text shows it: control characters as ``?``, at most attachments.MAX_NAME_CHARS."""
     return _CONTROL.sub("?", str(name or "file"))[: attachments.MAX_NAME_CHARS] or "file"
 
 
 def _cut(text: str, limit: int) -> str:
-    """``text`` in at most ``limit`` bytes of UTF-8, cut on a character boundary."""
     return text.encode()[:limit].decode("utf-8", "ignore")
 
 
 def safe_name(name: object, taken: set[str]) -> str:
-    """The name of a file in its message's folder: ``name`` without path separators, ``..``, control characters or a
-    leading dot, at most MAX_NAME_BYTES of UTF-8, and ``-2``, ``-3`` before its extension when ``taken`` (the names
-    already given in the folder, lowercased) has it; added to ``taken``."""
     cleaned = _CONTROL.sub("", str(name or "")).replace("/", "_").replace("\\", "_")
     while ".." in cleaned:
         cleaned = cleaned.replace("..", ".")
@@ -116,7 +108,6 @@ def _sha256_of(path: Path) -> str | None:
 
 
 def _there(path: Path, size: int, sha256: str) -> bool:
-    """Whether ``path`` is a regular file (not a link) of ``size`` bytes with ``sha256``."""
     try:
         if path.is_symlink() or not path.is_file() or path.stat().st_size != size:
             return False
@@ -126,7 +117,6 @@ def _there(path: Path, size: int, sha256: str) -> bool:
 
 
 def _folder(root: Path, folder: str) -> Path:
-    """``<root>/.evo-run/inbox/<folder>``, each level made 0700 when it is missing."""
     path = root
     for part in (*INBOX_DIR.split("/"), folder):
         path = path / part
@@ -138,8 +128,6 @@ def _folder(root: Path, folder: str) -> Path:
 
 
 async def _fetch(hub: Fetcher, run_id: int, attachment_id: int, target: Path, size: int, sha256: str) -> None:
-    """The bytes of attachment ``attachment_id`` at ``target``, through a temporary file of the same folder renamed
-    once their size and SHA-256 are right; NotSaved saying why not."""
     from evo_agents.worker.hubapi import HubProblem, Refused
 
     temporary = target.with_name(f".{secrets.token_hex(8)}.part")
@@ -177,9 +165,6 @@ async def _fetch(hub: Fetcher, run_id: int, attachment_id: int, target: Path, si
 
 
 async def save_files(hub: Fetcher, run_id: int, root: Path, folder: str, files: list) -> list[Saved]:
-    """The files ``files`` of a message (as the hub lists them: id, name, media_type, size, sha256), saved under
-    ``<root>/.evo-run/inbox/<folder>/`` for the agent of run ``run_id``, whose directory is ``root``; each as saved or
-    not, in their order. Never raises for a file: a file not saved says why."""
     taken: set[str] = set()
     saved: list[Saved] = []
     try:
@@ -225,9 +210,6 @@ def _failed(file: Saved, why: str | None) -> Saved:
 
 
 def listing(saved: list[Saved]) -> str:
-    """The block that lists ``saved`` for the agent, under HEAD and over TAIL: each file's path, media type and size,
-    and the name its sender gave it when the path's last part is not that name (``safe_name`` changed it), so an
-    edited file goes back under the sender's name; or the line that says which file was not saved and why."""
     lines = [HEAD]
     for file in saved:
         if file.error is None:
@@ -242,8 +224,6 @@ def listing(saved: list[Saved]) -> str:
 
 
 def with_files(text: str, saved: list[Saved]) -> str:
-    """``text`` of a message with the block listing its files after it (``listing``); ``text`` as it is without
-    files. The block counts toward no limit of the message's text."""
     if not saved:
         return text
     return f"{text.rstrip()}\n\n{listing(saved)}" if text.strip() else listing(saved)

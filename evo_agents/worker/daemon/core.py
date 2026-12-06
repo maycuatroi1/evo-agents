@@ -142,12 +142,6 @@ LEFTOVER_GRACE = 30.0  # seconds the daemon waits at its end for leftover events
 
 
 class Daemon:
-    """The daemon of a worker: the state its parts and its runs share, and the loop that runs those parts. Each part
-    is a component of its own: the heartbeat (``daemon.heartbeat``) and what its answers say of the worker
-    (``daemon.state``), the claims (``daemon.claims``), what an earlier daemon left (``daemon.leftovers``), the cleanup
-    (``daemon.cleanup``), the night shift (``daemon.kg``), the browser install (``daemon.browser``) and the
-    self-update (``daemon.updates``). A run sees the daemon through ``runner.host.RunHost``."""
-
     def __init__(
         self,
         home: WorkerHome,
@@ -210,14 +204,11 @@ class Daemon:
         self.network_probes = NetworkProbes(self)  # the networks of its projects the hub asks it to probe (networks)
 
     def _events(self) -> None:
-        """The events of a turn of ``run``, made again each time it starts."""
         self.stopping = asyncio.Event()
         self.hard_stop = asyncio.Event()
         self.slot_free = asyncio.Event()
         self.beat_ok = asyncio.Event()
         self.doctor_due = asyncio.Event()  # a run ended, or the hub asked: the doctor reports again (doctor_report)
-
-    # Shared with the runs
 
     def checkout_for(self, project: str, repo: str) -> Path | None:
         entry = self.checkouts.get(f"{project}/{repo}")
@@ -227,9 +218,6 @@ class Daemon:
         return self._repo_locks.setdefault(str(checkout), asyncio.Lock())
 
     def add_checkout(self, project: str, repo: str, path: Path) -> None:
-        """A checkout of ``repo`` of ``project`` a run set up at ``path`` (``runner.clones``): in the checkouts the next
-        heartbeat reports, and in ``checkouts`` of config.json, read again so a field set by hand since the start stays,
-        so the next look at the machine finds it whatever registry or project names it."""
         key = f"{project}/{repo}"
         self.checkouts[key] = self._set_up[key] = {"path": str(path), "branch": checkouts.git_branch(path)}
         self.config.checkouts = {**(self.config.checkouts or {}), key: str(path)}
@@ -245,8 +233,6 @@ class Daemon:
         log.info("checkout set up", extra={"checkout": key, "path": str(path)})
 
     def fatal(self, problem: HubProblem) -> None:
-        """The hub no longer takes this worker (a revoked worker or token, or a protocol the hub no longer speaks):
-        stop everything, without reports."""
         if not self.stopped_by_hub:
             self.stopped_by_hub = True
             outdated = self.outdated = isinstance(problem, Outdated)
@@ -261,8 +247,6 @@ class Daemon:
             run.request_stop("gone")
         self.stopping.set()
         self.hard_stop.set()
-
-    # The machine
 
     async def look_at_machine(self, force: bool = False) -> None:
         now = asyncio.get_running_loop().time()
@@ -300,13 +284,9 @@ class Daemon:
             self._checkouts_at = now
 
     async def _look_at_engine(self) -> None:
-        """What the container engine holds, for the next heartbeats (``engine_usage``)."""
         self.engine_usage = await asyncio.to_thread(self.cleaner.engine_usage)
 
     def saw_agent(self, runtime: str, *, leased: bool, authenticated: bool) -> None:
-        """An agent of ``runtime`` ended: whether it ran on a model credential the hub leased the run, and whether its
-        account authenticated. The next heartbeat says ``leased`` for the runtime's login when both are true
-        (``health.with_leases``)."""
         found = leased and authenticated
         if self.leased.get(runtime) == found:
             return
@@ -317,15 +297,12 @@ class Daemon:
             log.warning("the leased logins were not saved", extra={"runtime": runtime}, exc_info=True)
 
     def look_again(self, *, runtimes: bool = False, checkouts: bool = False) -> None:
-        """Have the next heartbeat look at the runtimes, or the checkouts, whatever the time since the last look."""
         if runtimes:
             self._runtimes_at = float("-inf")
         if checkouts:
             self._checkouts_at = float("-inf")
 
     def _detect(self) -> dict[str, dict]:
-        """The runtimes of the core, then those of the plugins the hub declared, as the heartbeat reports them; one whose
-        --version times out keeps what the last look found (``adapter.steady``)."""
         last = dict(self.runtimes)
         return {
             **detect_runtimes(self.adapters, previous=last),
@@ -337,19 +314,14 @@ class Daemon:
         return max(0, self.config.slots - len(self.runs))
 
     def in_pool(self) -> bool:
-        """Whether this daemon is a node of a worker pool, which syncs the hub's skills (``skill_sync_loop``)."""
         return skill_sync_loop.pool_of(self.config.labels or ()) is not None
 
     def says(self, feature: str) -> bool:
-        """Whether the heartbeat names ``feature``: the night shift unless turned off, the browser once Chromium is
-        installed, the skill sync on a pool node, every other one always."""
         if feature == runs.KG_SYNC:
             return self.graphs.on
         if feature == runs.SKILL_SYNC:
             return self.in_pool()
         return feature != runs.BROWSER or self.browser.report is not None
-
-    # The loop
 
     async def run(self) -> int:
         self._events()
@@ -376,7 +348,6 @@ class Daemon:
         return self.exit_code
 
     def _start_parts(self) -> list[asyncio.Task]:
-        """The tasks of the daemon's parts, the events left, the claims and the self-update first."""
         assert self.hub is not None
         leftovers = spawn(self.leftovers.send_events(), "leftovers")
         heartbeat = spawn(self.heartbeat.loop(), "heartbeat")
@@ -400,7 +371,6 @@ class Daemon:
         return parts
 
     async def _wind_down(self, leftovers: asyncio.Task, claims: asyncio.Task, updates: asyncio.Task) -> None:
-        """Once the daemon stops: no new claim, the runs held end, the update the hub needs, the events left go."""
         claims.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await claims
@@ -428,7 +398,6 @@ class Daemon:
         self.keep_awake.close()
 
     async def cleanup(self, now: datetime | None = None) -> list[int]:
-        """The cleanup's sweep (``daemon.cleanup``): the ids of the runs whose worktrees and records went."""
         return await self.cleaner.sweep(now)
 
     def _log_start(self) -> None:

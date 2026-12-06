@@ -32,13 +32,9 @@ IMPACT_MENTIONS_SHOWN = 3  # reached nodes a document's line names; the data has
 
 
 class KgImpact(Tool):
-    """kg_impact."""
-
     name = "kg_impact"
 
     def _changed_symbols(self, store: SnapshotView, symbols: list[dict], lines: set[int]) -> list[dict]:
-        """The visible symbols a set of changed lines falls in: for each line, the symbol that starts last
-        at or before it (the innermost one), within its unit's line span when the unit has one."""
         extents = []
         for s in symbols:
             if not self.visibility.shows(s):
@@ -113,9 +109,6 @@ class KgImpact(Tool):
     def _seeds_by_path(
         self, store: SnapshotView, found: Impact, paths: list[str], changes: dict[str, set[int]]
     ) -> None:
-        """Seeds from repo:path paths and the files of a diff, and the symbols its changed lines fall in. A diff
-        does not say which repo it comes from: a path names a file only when exactly one visible file matches it;
-        otherwise the candidates go back to the caller."""
         files = [f for f in store.path_nodes() if self.visibility.shows(f)]
         changed: dict[str, set[int]] = {}
         for path, lines in [(p, None) for p in paths] + sorted(changes.items()):
@@ -138,9 +131,6 @@ class KgImpact(Tool):
                 found.seeds[s["id"]] = s
 
     def _walk_back(self, store: SnapshotView, found: Impact) -> None:
-        """Walk back from the seeds: whoever has an edge into a reached node depends on it. A node is reached once,
-        through its strongest edge (then the first rel by name); ``rels`` lists every relation it has to that
-        edge's target, so a method that both overrides and calls its parent's shows both."""
         frontier = sorted(found.seeds)
         for hop in range(found.depth + 1):
             step: dict[str, tuple] = {}
@@ -165,9 +155,6 @@ class KgImpact(Tool):
                     frontier.append(other)
 
     def _edges_back(self, store: SnapshotView, found: Impact, nid: str, hop: int) -> list[dict]:
-        """The visible edges into ``nid`` that kg_impact follows, mentions included, never weaker than resolved.
-        A seed's are all read, a page at a time (``_seed_edges``); a reached node with more than HUB_DEGREE edges
-        is a hub: it is marked and not expanded, since half the graph depends on it."""
         if hop == 0:
             edges = self._seed_edges(store, found, nid)
         else:
@@ -186,8 +173,6 @@ class KgImpact(Tool):
         ]
 
     def _seed_edges(self, store: SnapshotView, found: Impact, nid: str) -> list[dict]:
-        """The edges into a seed, SEED_EDGES at a time, up to IMPACT_SEED_EDGES; a seed with more is added to
-        ``found.cut`` with the number of edges it has, so no caller is dropped without a word."""
         assert self.visibility.clearance is not None, ANSWERS_NOTHING
         query = (nid, WALKED_RELS, IMPACT_STATUSES, self.visibility.clearance)
         edges: list[dict] = []
@@ -204,8 +189,6 @@ class KgImpact(Tool):
 
     @staticmethod
     def _impact_shown(found: Impact) -> tuple[dict[int, list[dict]], list[str]]:
-        """What the text of kg_impact lists: per hop, the first ``found.limit`` dependents, strongest edge first,
-        then by id; and the first ``found.doc_limit`` documents, those that mention the most reached nodes first."""
         hops: dict[int, list[dict]] = {}
         for r in found.reached.values():
             hops.setdefault(r["hop"], []).append(r)
@@ -275,8 +258,6 @@ class KgImpact(Tool):
         return lines
 
     def _impact_data(self, found: Impact) -> dict:
-        """The structured result: every dependent and document, whatever the text lists, since callers such as the
-        Curator's tier check read them all; ``left_out`` says what the text did not list."""
         cut = f"; {len(found.cut)} seed(s) cut" if found.cut else ""
         per_hop: dict[int, int] = {}
         for r in found.reached.values():

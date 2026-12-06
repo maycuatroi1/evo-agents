@@ -44,7 +44,6 @@ def key_of(path: Path) -> str:
 
 
 def root_of(prefix: Path) -> Path:
-    """Where the daemons of the install at ``prefix`` meet."""
     return Path.home() / ".evo" / "installs" / key_of(prefix)
 
 
@@ -77,15 +76,12 @@ class Peers:
         self.root.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
         return os.open(self.root / name, os.O_RDWR | os.O_CREAT, FILE_MODE)
 
-    # Each daemon's state
-
     def publish(self, state: dict) -> None:
         self.daemons.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
         record = {**state, "pid": os.getpid(), "home": str(self.home), "at": datetime.now(UTC).isoformat()}
         write_atomic(self.daemons / f"{self.me}.json", json.dumps(record).encode() + b"\n", FILE_MODE)
 
     def others(self) -> list[dict]:
-        """The state of every other daemon of the install that runs."""
         found = []
         for path in sorted(self.daemons.glob("*.json")) if self.daemons.is_dir() else []:
             if path.stem == self.me:
@@ -108,11 +104,7 @@ class Peers:
         with contextlib.suppress(OSError):
             (self.daemons / f"{self.me}.json").unlink()
 
-    # Claims
-
     def enter(self) -> bool:
-        """Before a claim: hold the install shared, and say whether the gate is open. False when an update holds
-        the install or waits for it; the caller lets go with ``idle`` once it holds no run."""
         try:
             if self._busy is None:
                 self._busy = self._open("busy.lock")
@@ -122,7 +114,6 @@ class Peers:
         return self.gate_open()
 
     def idle(self) -> None:
-        """This daemon neither claims nor holds a run."""
         if self._busy is not None:
             with contextlib.suppress(OSError):
                 fcntl.flock(self._busy, fcntl.LOCK_UN)
@@ -144,10 +135,7 @@ class Peers:
         finally:
             os.close(fd)
 
-    # The update
-
     def close_gate(self) -> bool:
-        """Close the gate for an update; False when another daemon of the install holds it."""
         if self._gate is not None:
             return True
         fd = self._open("gate.lock")
@@ -160,8 +148,6 @@ class Peers:
         return True
 
     async def wait_idle(self, timeout: float) -> bool:
-        """With the gate closed: wait until no daemon of the install claims or holds a run, up to ``timeout``
-        seconds; once it returns True, none can until the gate opens."""
         fd = self._open("busy.lock")
         deadline = asyncio.get_running_loop().time() + timeout
         while True:

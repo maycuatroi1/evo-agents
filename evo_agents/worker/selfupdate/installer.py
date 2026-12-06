@@ -74,8 +74,6 @@ class Done:
 
 
 async def run_command(argv: list[str], *, env: Mapping[str, str] | None, timeout: float) -> Done:
-    """Run ``argv`` with stdout and stderr together, in a session of its own (an install goes on when launchd stops
-    the daemon), and kill it after ``timeout`` seconds."""
     try:
         proc = await asyncio.create_subprocess_exec(
             *argv,
@@ -102,11 +100,7 @@ def tail(text: str) -> str:
     return text if len(text) <= TAIL else "..." + text[-TAIL:]
 
 
-# Where nightly points
-
-
 def parse_ls_remote(output: str) -> str | None:
-    """The commit of the tag in ``git ls-remote`` lines: the peeled ``^{}`` line of an annotated tag first."""
     found = {}
     for line in output.splitlines():
         sha, _, ref = line.strip().partition("\t")
@@ -132,7 +126,6 @@ def api_commit(fetch: Callable[[str], dict] = fetch_json) -> str:
 
 
 async def nightly_commit(env: Mapping[str, str], *, runner=run_command, fetch=fetch_json) -> str:
-    """The commit the tag nightly points to; LookupError says why it could not be read."""
     errors = []
     git = shutil.which("git", path=env.get("PATH"))
     if git:
@@ -150,9 +143,6 @@ async def nightly_commit(env: Mapping[str, str], *, runner=run_command, fetch=fe
     except (OSError, ValueError, KeyError, TypeError) as exc:
         errors.append(f"GitHub API: {exc}")
     raise LookupError(f"cannot read where {TAG} points: {'; '.join(errors)}")
-
-
-# The update
 
 
 @dataclass(frozen=True)
@@ -191,7 +181,6 @@ class Installer:
         return f"{PACKAGE}{self.install.requirement_extras} @ git+{REPO_URL}@{revision}"
 
     def previous(self) -> str | None:
-        """The requirement that puts the install back as it was."""
         if self.install.from_git and self.install.commit:
             return self.requirement(self.install.commit)
         if self.install.from_pypi and self.install.version:
@@ -208,7 +197,6 @@ class Installer:
         return {"UV_CACHE_DIR": str(self.cache_dir), "NO_COLOR": "1"}
 
     async def _trim_cache(self) -> None:
-        """Drop the builds and checkouts of evo-ak from the updates' cache; a failure leaves them for the next update."""
         if not self.cache_dir.is_dir():
             return
         argv = [self.uv, "cache", "clean", "--no-progress", PACKAGE]
@@ -217,7 +205,6 @@ class Installer:
             await asyncio.to_thread(shutil.rmtree, bucket, ignore_errors=True)
 
     async def check(self, prefix: Path, entrypoint: Path) -> tuple[str | None, Identity]:
-        """Whether the install at ``prefix`` starts: what failed (None when it did), and what it holds."""
         python = prefix / "bin" / "python"
         for argv in ([str(python), "-c", PROBE], [str(entrypoint), "--version"]):
             done = await self.runner(argv, env=self.env, timeout=self.probe_timeout)
@@ -227,7 +214,6 @@ class Installer:
         return None, read_identity(prefix)
 
     async def _stage(self) -> tuple[str | None, str | None]:
-        """Install nightly into the staging directory and start it: what failed, and the commit staged."""
         shutil.rmtree(self.staging, ignore_errors=True)
         try:
             tools, bin_dir = self.staging / "tools", self.staging / "bin"
@@ -244,7 +230,6 @@ class Installer:
             shutil.rmtree(self.staging, ignore_errors=True)
 
     async def update(self, latest: Callable[[], Awaitable[str]]) -> Outcome:
-        """Update the install to nightly; ``latest`` reads where nightly points again, for a tag that moved."""
         if backup.kept(self.backup_dir) is not None:
             why = f"the copy of the install that an earlier update could not put back is kept at {self.backup_dir}"
             return Outcome(False, error=f"{why}; it waits for a person to put it back or remove it", broken=True)
@@ -275,7 +260,6 @@ class Installer:
             await asyncio.to_thread(backup.drop, self.backup_dir)
 
     async def _over(self, staged: str, latest: Callable[[], Awaitable[str]]) -> tuple[str | None, str | None]:
-        """Install nightly over the install and start it: what failed (None when it worked), and its commit."""
         install = self.install
         done = await self._uv_install(install.prefix.parent, install.entrypoint.parent, self.requirement())
         if done.code != 0:
@@ -295,7 +279,6 @@ class Installer:
         return version_of(found) == self.install.version and found.commit == self.install.commit
 
     async def _put_back(self, why: str) -> Outcome:
-        """The update over the install failed: put the copy back, else install the old version again."""
         install = self.install
         try:
             await asyncio.to_thread(backup.restore, self.backup_dir, install.prefix)

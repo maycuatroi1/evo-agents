@@ -24,7 +24,6 @@ def _git(checkout: Path, *args: str) -> tuple[int, str]:
 
 
 def step_task(plan_id: str, body: dict, index: int, checkout: Path, repo: str, since: str):
-    """The lift task of step ``index`` of the plan ``body``, or None (see the module)."""
     from evo_agents.hub.curator.replay import base_of, step_repo
     from evo_agents.hub.handoff import commits_of
     from evo_agents.hub.plans.core import step_key

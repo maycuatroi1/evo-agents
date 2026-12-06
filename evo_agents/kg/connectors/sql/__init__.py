@@ -45,8 +45,6 @@ DATABASE, SCHEMA, TABLE, COLUMN = "sql_database", "sql_schema", "sql_table", "sq
 
 
 def config_of(source: dict) -> dict:
-    """The source's ``config``; the keys an ad hoc ``kg connector test --builtin sql --config`` puts at its top also
-    count."""
     found = {key: source[key] for key in CONFIG_KEYS if key in source}
     config = source.get("config")
     return {**found, **(config if isinstance(config, dict) else {})}
@@ -143,8 +141,6 @@ def table_item(sid: str, catalog: Catalog, table: Table, inferred: list[Inferred
 
 
 def catalog_items(sid: str, catalog: Catalog, inferred: list[Inferred] = ()) -> Iterator[dict]:
-    """The items of a catalog, with the join keys ``inferred`` from its values, then the complete listing of each
-    kind."""
     db, engine = catalog.database, catalog.engine
     database_id = f"{sid}:{DATABASE}:{db}"
     text = f"database {db} ({engine}), schemas: {', '.join(catalog.schemas) or 'none'}"
@@ -161,8 +157,6 @@ def catalog_items(sid: str, catalog: Catalog, inferred: list[Inferred] = ()) -> 
 
 
 class SqlConnector(SourceConnector):
-    """The schema of the database the source's DSN names."""
-
     name: ClassVar[str] = "sql"
 
     def dsn(self, config: dict) -> str:

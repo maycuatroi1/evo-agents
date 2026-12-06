@@ -89,7 +89,6 @@ SKEW = timedelta(minutes=5)  # how far in the future a backup's time may be, the
 
 
 def backups_path(home, run_id: int) -> Path:
-    """The run's backups, as ``evo-agents worker backup`` keeps them: one JSON object a line."""
     return home.run_dir(run_id) / BACKUPS_FILE
 
 
@@ -101,7 +100,6 @@ def add_backup(path: Path, entry: Mapping) -> None:
 
 
 def fresh_backup(path: Path, now: datetime | None = None) -> dict | None:
-    """The latest backup of the run made within BACKUP_FRESH before ``now``; None when there is none."""
     now = now or datetime.now(UTC)
     found = None
     with contextlib.suppress(OSError):
@@ -118,8 +116,6 @@ def fresh_backup(path: Path, now: datetime | None = None) -> dict | None:
 
 
 def repo_facts(worktree: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """The ``owner/name`` of the origin of each repo of the run's worktree (it, or the repos right under it), lower
-    case, and the default branches their origins name."""
     slugs: list[str] = []
     branches: list[str] = []
     candidates = [worktree, *(child for child in sorted(worktree.iterdir()) if (child / ".git").exists())]
@@ -161,10 +157,6 @@ def backup_refusal(hit: Hit) -> str:
 
 @dataclass
 class Gate:
-    """The hook of one run: the card's modes and sources, the run's worktree and backups, and how it records an event
-    (``record``, a body) and asks the hub (``act``, a body of ``POST .../autonomy-acts``; None when the hub did not
-    answer)."""
-
     modes: Mapping[str, str]
     sources: Mapping[str, str]
     worktree: Path
@@ -185,7 +177,6 @@ class Gate:
 
     @classmethod
     def of(cls, autonomy: Mapping | None, worktree: Path, backups: Path, **given) -> Gate | None:
-        """The gate of a run whose card is ``autonomy``; None for a run without one."""
         if not isinstance(autonomy, Mapping) or not isinstance(autonomy.get("modes"), Mapping):
             return None
         sources = autonomy.get("sources") if isinstance(autonomy.get("sources"), Mapping) else {}
@@ -195,13 +186,11 @@ class Gate:
         return self.sources.get(klass) or "the run's autonomy card"
 
     def read(self, command: str) -> tuple[list[tuple[Hit, str]], int | None]:
-        """The classes of ``command`` with the mode of each for the agent, and the decision it names."""
         named = DECISION_PREFIX.match(command)
         hits = classify(command, self.worktree, own_repos=self.own_repos, default_branches=self.default_branches)
         return [(hit, self.modes.get(hit.klass, AUTO)) for hit in hits], int(named.group(1)) if named else None
 
     def refused(self, acted: list[tuple[Hit, str]], decision: int | None, now: datetime | None = None) -> str | None:
-        """Why the hook refuses a command whose classes are ``acted``, before the hub has its word."""
         for hit, mode in acted:
             if mode == DENY:
                 return refusal(hit, mode, self.source(hit.klass))
@@ -213,7 +202,6 @@ class Gate:
         return None
 
     async def check(self, tool_name: str, tool_input) -> str | None:
-        """Why the hook refuses the call of ``tool_name``; None when it lets it through (any tool but Bash)."""
         given = tool_input if isinstance(tool_input, Mapping) else {}
         if tool_name != "Bash" or not isinstance(given.get("command"), str):
             return None
@@ -234,9 +222,6 @@ class Gate:
         return why
 
     async def _merge_gate(self, command: str) -> str | None:
-        """The merge gate of the hub (plan super-board-parity-2): a merge of a pull request in a repo with the merge check
-        on goes only at the head the hub judged and passed, and the command pins that head. A repo with it off, a
-        command that merges no pull request and a hub that does not answer leave the command through."""
         if self.merge_facts is None or self.merge_gate is None:
             return None
         facts = await asyncio.to_thread(self.merge_facts, command)
@@ -262,8 +247,6 @@ class Gate:
         return None
 
     async def _hub(self, acted: list[tuple[Hit, str]], decision: int | None, command: str = "") -> str | None:
-        """The hub's word on the classes in notify and ask: refused when it reads one stricter now, or when the
-        decision of a class in ask is not answered, or was answered for another head or scope of the pull request."""
         for hit, mode in acted:
             if mode not in (ASK, NOTIFY):
                 continue
@@ -329,7 +312,6 @@ WRITE_OUTSIDE, SECRET_FILE, ENVIRONMENT_DUMP = "write_outside", "secret_file", "
 
 
 def real(path: str | os.PathLike, base: Path) -> Path:
-    """``path`` as the real path it names: ``~`` expanded, relative to ``base``, symlinks and ``..`` resolved."""
     given = Path(os.path.expanduser(str(path)))
     return Path(os.path.realpath(given if given.is_absolute() else base / given))
 
@@ -339,9 +321,6 @@ def _within(path: Path, root: Path) -> bool:
 
 
 def secret_file(path: Path, home: Path, worktree: Path | None = None) -> bool:
-    """Whether the real ``path`` is a secret file: ``.env`` and ``.env.*`` (not the examples), an SSH key, ``*.pem``,
-    ``*.key``, ``.npmrc``, ``.pypirc``, ``.netrc``, ``~/.aws/credentials``, ``~/.omelet.json`` and the credentials of
-    ``~/.omelet.d``, and a token file under ``~/.evo`` outside the run's worktree."""
     name = path.name
     if ENV_NAMES.match(name) and name not in ENV_EXAMPLES:
         return True
@@ -357,8 +336,6 @@ def secret_file(path: Path, home: Path, worktree: Path | None = None) -> bool:
 
 
 def secret_pattern(pattern: str) -> bool:
-    """Whether a Glob or Grep pattern asks for secret files: its last part matches a secret name and not a plain
-    one."""
     last = pattern.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
     if not last or fnmatch.fnmatch(PLAIN_SAMPLE, last):
         return False
@@ -368,8 +345,6 @@ def secret_pattern(pattern: str) -> bool:
 
 
 def _arguments(word: str) -> list[str]:
-    """The paths a word of a reader may name: itself, after ``@`` (curl), after ``=`` (``if=``, ``--file=``), after
-    ``<``."""
     found = [] if word.startswith("-") else [word.lstrip("<")]
     for mark in ("@", "="):
         if mark in word:
@@ -379,9 +354,6 @@ def _arguments(word: str) -> list[str]:
 
 @dataclass
 class Floor:
-    """The file floor of one run (module docstring): where its agent may write (``writable``, real paths), its
-    worktree, the home whose secrets it keeps, and how it records a refusal (``record``, a text and a body)."""
-
     worktree: Path
     writable: tuple[Path, ...]
     home: Path
@@ -401,8 +373,6 @@ class Floor:
         temp: tuple | None = None,
         **given,
     ) -> Floor:
-        """The floor of a run that works in ``worktree`` with the agent's environment ``env``; ``temp`` the system's
-        temporary directories, TEMP_DIRS and the one ``tempfile`` names by default."""
         env = env or {}
         home = Path(os.path.realpath(home or Path.home()))
         temp = (tempfile.gettempdir(), *TEMP_DIRS) if temp is None else temp
@@ -413,7 +383,6 @@ class Floor:
         return cls(Path(os.path.realpath(worktree)), writable, home, **given)
 
     def refused(self, tool_name: str, tool_input) -> tuple[str, str, str] | None:
-        """(the rule, the path, why) when the floor refuses the call of ``tool_name``; None when it lets it through."""
         given = tool_input if isinstance(tool_input, Mapping) else {}
         if tool_name in WRITE_TOOLS:
             target = given.get(WRITE_TOOLS[tool_name])
@@ -483,8 +452,6 @@ class Floor:
         return [real(found, self.worktree) for found in sorted(glob.glob(pattern, include_hidden=True))[:200]]
 
     def check(self, tool_name: str, tool_input) -> str | None:
-        """Why the floor refuses the call, recorded as an event of the run; None when it lets it through. A check that
-        fails refuses."""
         try:
             found = self.refused(tool_name, tool_input)
         except Exception as exc:  # the floor holds: a call it cannot read is refused
@@ -499,7 +466,6 @@ class Floor:
 
 
 def claude_hook(gate: Gate | None):
-    """The PreToolUse callback of the Claude Agent SDK for ``gate``, or None without one."""
     if gate is None:
         return None
 
@@ -514,7 +480,6 @@ def claude_hook(gate: Gate | None):
 
 
 def claude_floor_hook(floor: Floor | None):
-    """The PreToolUse callback of the Claude Agent SDK for the file floor, or None without one."""
     if floor is None:
         return None
 
@@ -529,7 +494,6 @@ def claude_floor_hook(floor: Floor | None):
 
 
 def floor_for_run(run, env: Mapping[str, str]) -> Floor | None:
-    """The file floor of a run of the daemon whose agent gets ``env``; None for a run without a worktree."""
     if run.worktree is None:
         return None
     profile = run.spec.get("profile")
@@ -549,9 +513,6 @@ def floor_for_run(run, env: Mapping[str, str]) -> Floor | None:
 
 
 def for_run(run, env: Callable[[], Mapping[str, str]] | None = None) -> Gate | None:
-    """The gate of a run of the daemon (``runner.context.Run``) with a snapshot of autonomy: its events go to the run's
-    log, its questions to the hub with the worker's token, and gh reads a pull request it merges with the agent's
-    environment ``env()``; None for a run without a snapshot or a worktree."""
     autonomy = run.spec.get("autonomy")
     if not autonomy or run.worktree is None:
         return None

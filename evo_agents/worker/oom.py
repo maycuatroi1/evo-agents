@@ -33,7 +33,6 @@ if [ -n "${{{PREVIOUS}:-}}" ] && [ -r "${PREVIOUS}" ]; then . "${PREVIOUS}"; fi
 
 
 def script(root: Path) -> Path:
-    """The file of ``SCRIPT`` under the worker's ``root``, written when missing or stale."""
     path = Path(root) / FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists() or path.read_text(encoding="utf-8") != SCRIPT:
@@ -42,8 +41,6 @@ def script(root: Path) -> Path:
 
 
 def agent_env(env: Mapping[str, str], root: Path, *, adj: Path = ADJ) -> dict[str, str]:
-    """What a run's agent gets after ``env`` so that its commands go first: ``BASH_ENV`` naming ``SCRIPT``, and the
-    ``BASH_ENV`` ``env`` had as ``PREVIOUS``; nothing on a machine without ``adj``."""
     if not adj.exists():
         return {}
     path = script(root)

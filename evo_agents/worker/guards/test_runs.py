@@ -85,8 +85,6 @@ def _seconds(word: str) -> float | None:
 
 
 def _pytest_at(words: list[str]) -> int | None:
-    """The index of the word ``pytest`` that starts the arguments of a pytest run in ``words``: the program itself
-    (``pytest``, ``.venv/bin/pytest``, ``uv run pytest``) or the module of ``python -m pytest``; None without one."""
     for index, word in enumerate(words):
         name = PurePosixPath(word).name
         if name in ("pytest", "py.test") and (index == 0 or words[index - 1] in ("-m", "run", "exec") or "/" in word):
@@ -95,7 +93,6 @@ def _pytest_at(words: list[str]) -> int | None:
 
 
 def _allowed_seconds(words: list[str]) -> float | None:
-    """The seconds a ``timeout`` before the pytest run in ``words`` allows it; None without one."""
     for index, word in enumerate(words):
         if PurePosixPath(word).name not in TIMEOUTS:
             continue
@@ -107,7 +104,6 @@ def _allowed_seconds(words: list[str]) -> float | None:
 
 
 def _selection(args: list[str]) -> tuple[list[str], bool]:
-    """(the test paths and nodes ``args`` of pytest name, whether an option there narrows a run that names none)."""
     named: list[str] = []
     narrow = False
     skip = False
@@ -127,7 +123,6 @@ def _selection(args: list[str]) -> tuple[list[str], bool]:
 
 
 def _broad_run(words: list[str]) -> str | None:
-    """What makes the pytest run in the simple command ``words`` broad; None when it has none or it is narrow."""
     at = _pytest_at(words)
     if at is None:
         return None
@@ -141,8 +136,6 @@ def _broad_run(words: list[str]) -> str | None:
 
 
 def _broad_selection(args: list[str]) -> str | None:
-    """What makes the selection of the pytest arguments ``args`` broad; None when it names few files or nodes, or what
-    it names cannot be read."""
     named, narrow = _selection(args)
     if not named:
         return None if narrow else "the whole suite"
@@ -160,7 +153,6 @@ def _broad_selection(args: list[str]) -> str | None:
 
 
 def broad(command: str, depth: int = 0) -> str | None:
-    """What in the Bash ``command`` is a broad test run (the module's rules); None when nothing is."""
     for words in simple_commands(command):
         if not words:
             continue

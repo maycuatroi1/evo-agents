@@ -78,9 +78,6 @@ COUNT_LONG = {"--count", "--count-matches"}
 
 @dataclass
 class GrepCall:
-    """One rg or grep at the head of a pipeline: ``base`` is where it runs (None when unknown), ``paths`` its path
-    arguments as written, ``numbered`` whether its lines carry line numbers, ``count`` whether they are counts."""
-
     command: str
     base: str | None
     paths: list[str] = field(default_factory=list)
@@ -89,7 +86,6 @@ class GrepCall:
 
 
 def native(path: str) -> str:
-    """A path as this system names it: ``~`` expanded, and on Windows an MSYS drive (/c/x) as C:/x."""
     if os.name == "nt":
         found = MSYS_DRIVE.match(path)
         if found:
@@ -98,8 +94,6 @@ def native(path: str) -> str:
 
 
 def parse(command, base: str | None, only: str | None = None) -> GrepCall | None:
-    """The first rg or grep that starts a pipeline in ``command``, run from ``base`` after any ``cd`` before it; None
-    when there is none, when ``only`` names the other command, or when its output holds no matches to read."""
     if not isinstance(command, str) or len(command) > MAX_COMMAND:
         return None
     try:
@@ -132,7 +126,6 @@ def chdir(base: str | None, args: list[str]) -> str | None:
 
 
 def pipeline_heads(tokens: list[str]) -> list[list[str]]:
-    """The argv of each command that starts a pipeline, in order, redirections left out."""
     heads, current, stage, skip = [], [], 0, False
     tokens = [*tokens, ";"]
     for k, tok in enumerate(tokens):
@@ -155,8 +148,6 @@ def pipeline_heads(tokens: list[str]) -> list[list[str]]:
 
 
 def _long(call: GrepCall, arg: str, args: list[str], i: int) -> int | None:
-    """Read one long option at ``args[i - 1]``; the index of the next argument, or None when the output holds no
-    matches."""
     key, eq, _ = arg.partition("=")
     if key in NO_MATCHES_LONG:
         return None
@@ -168,8 +159,6 @@ def _long(call: GrepCall, arg: str, args: list[str], i: int) -> int | None:
 
 
 def _short(call: GrepCall, cluster: str, args: list[str], i: int) -> tuple[int | None, bool]:
-    """Read a cluster of short options (``-rn``); the index of the next argument (None when the output holds no
-    matches) and whether the cluster gave the patterns (``-e``, ``-f``)."""
     name = call.command
     for j, ch in enumerate(cluster):
         if ch in NO_MATCHES_SHORT[name]:

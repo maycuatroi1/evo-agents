@@ -34,11 +34,10 @@ KEPT = "KEPT"
 
 
 class Kept(OSError):
-    """A copy that could not be put back after an earlier update is still there, and only a person may drop it."""
+    pass
 
 
 def kept(place: Path) -> str | None:
-    """What the copy at ``place`` was kept for, when a failed put-back left it; None otherwise."""
     try:
         return (Path(place) / KEPT).read_text(encoding="utf-8").strip() or "a failed update"
     except OSError:
@@ -46,14 +45,11 @@ def kept(place: Path) -> str | None:
 
 
 def drop(place: Path) -> None:
-    """Remove the copy at ``place``, unless it was kept for a person."""
     if kept(place) is None:
         shutil.rmtree(place, ignore_errors=True)
 
 
 def keep(place: Path, why: str) -> None:
-    """Keep the copy at ``place`` for a person, when it is still whole: the next update stops before it instead of
-    copying over it."""
     if (Path(place) / ENV).is_dir():
         (Path(place) / KEPT).write_text(why + "\n", encoding="utf-8")
 
@@ -66,8 +62,6 @@ def _remove(path: Path) -> None:
 
 
 def take(prefix: Path, commands: Iterable[Path], place: Path) -> None:
-    """Copy the environment at ``prefix`` and the commands that run it to ``place``. OSError when it could not, and
-    then nothing of the copy is left; ``Kept`` when a copy kept for a person is there."""
     place = Path(place)
     why = kept(place)
     if why is not None:
@@ -91,8 +85,6 @@ def take(prefix: Path, commands: Iterable[Path], place: Path) -> None:
 
 
 def restore(place: Path, prefix: Path) -> None:
-    """Put the copy at ``place`` back at ``prefix`` and its commands where they were, in place of whatever is there
-    now. OSError (ValueError for a manifest that does not read) when it could not."""
     place, prefix = Path(place), Path(prefix)
     manifest = json.loads((place / MANIFEST).read_text(encoding="utf-8"))
     if not (place / ENV).is_dir():

@@ -14,7 +14,6 @@ from evo_agents.kg.eval import core as ev
 
 
 def jsonl(questions) -> Text:
-    """One question a line."""
     return Text(*(json.dumps(question, ensure_ascii=False) for question in questions))
 
 

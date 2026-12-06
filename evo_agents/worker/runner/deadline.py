@@ -43,14 +43,11 @@ _later: set[asyncio.Task] = set()  # deliver_later tasks, kept until they are ov
 
 
 def over_by(run: Run) -> float:
-    """Seconds the run's clock is past its deadline (negative before it): agent time once its agent started, the time
-    since the claim before; the wait for its owner's answer does not count."""
     clock = run.waiting_since if run.waiting_since is not None else run.loop.time()
     return clock - run.deadline
 
 
 async def watch(run: Run) -> None:
-    """Return once the run is past its timeout by LOCAL_GRACE_S less ENDING_BUDGET_S."""
     fire_at = LOCAL_GRACE_S - ENDING_BUDGET_S
     while True:
         late = over_by(run)
@@ -60,8 +57,6 @@ async def watch(run: Run) -> None:
 
 
 async def bounded(run: Run, work: Callable[[], Awaitable[None]]) -> None:
-    """Run ``work()`` (the run's steps and its last report) until it is over, or until ``watch`` says the run is too
-    late, then end it here (``end_late``)."""
     body = asyncio.ensure_future(work())
     watcher = asyncio.ensure_future(watch(run))
     try:
@@ -79,8 +74,6 @@ async def bounded(run: Run, work: Callable[[], Awaitable[None]]) -> None:
 
 
 async def end_late(run: Run, body: asyncio.Future) -> None:
-    """End ``run`` here: its work (``body``) and agent stopped, its verify jobs too, and the report that ends it in the
-    spool, sent once within END_WAIT_S. A run the hub let go of (``gone``) takes no report."""
     reason = run.stop_reason if run.stop_reason in STOP_REASONS else "timeout"
     late_min = int(over_by(run) // 60)
     log.warning(
@@ -141,8 +134,6 @@ async def end_late(run: Run, body: asyncio.Future) -> None:
 
 
 async def send_end_once(daemon: RunHost, spool: Spool) -> bool:
-    """Send the report kept in the spool once; whether the hub is done with it (it took it, or never will). A call
-    that may succeed later raises Unreachable."""
     body = spool.load_end()
     if body is None:
         return True
@@ -169,8 +160,6 @@ async def send_end_once(daemon: RunHost, spool: Spool) -> bool:
 
 
 async def send_end(daemon: RunHost, spool: Spool) -> bool:
-    """Send the spool's events, then the report kept in it, again with the backoff until the hub answers; whether the
-    hub is done with both. A stopping daemon gives up after HARD_STOP_TRIES and leaves them to the next."""
     sender = Sender(daemon, spool)
     sender.close()
     await sender.run()
@@ -193,8 +182,6 @@ async def send_end(daemon: RunHost, spool: Spool) -> bool:
 
 
 def deliver_later(daemon: RunHost, spool: Spool) -> asyncio.Task:
-    """Send what the run left in the spool, its end last, once the hub answers, then remove the spool; in the
-    background, past the run's own end here."""
 
     async def deliver() -> None:
         if await send_end(daemon, spool):

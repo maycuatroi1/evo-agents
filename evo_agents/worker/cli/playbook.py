@@ -32,7 +32,6 @@ ENTRY = Arg("entry", metavar="ID", help="the entry, pb-N or N")
 
 
 def _send(ctx: AgentRunContext, op: str, body: dict) -> dict:
-    """POST the delta ``body`` for the review run of EVO_RUN_ID; the hub's entry."""
     ctx.check()
     run_id = ctx.run_id
     return ctx.with_hub(lambda hub: WorkerRun(hub, run_id).call("POST", "playbook", body={"op": op, **body}))
@@ -82,7 +81,6 @@ class PlaybookAdd(AgentCommand):
 
 
 def _tag(ctx: AgentRunContext) -> Result:
-    """One more on the counter ``args.op`` of the entry."""
     args = ctx.args
     body: dict = {"entry_id": playbook.parse_ref(args.entry), "evidence": evidence_items(args.evidence or [])}
     note = _text(args.note, "note", playbook.MAX_NOTE_CHARS)

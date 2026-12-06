@@ -72,7 +72,6 @@ def version_key(text: str) -> tuple:
 
 
 def _wildcard(bound: str) -> Callable[[tuple], bool]:
-    """Whether a version's numbers start with those of ``bound`` (``0.17.*``)."""
     prefix = tuple(int(part) for part in bound.split("."))
     return lambda key: key[0][: len(prefix)] == prefix
 

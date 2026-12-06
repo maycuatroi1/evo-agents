@@ -28,7 +28,6 @@ LOGIN_LOG = "login.log"
 
 
 def check_screen() -> None:
-    """WorkerStateError on a Linux machine with no display for Chromium's window."""
     if platforms.of().needs_display and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         raise WorkerStateError("this machine has no display (DISPLAY is not set): sign in from a desktop session")
 
@@ -39,15 +38,12 @@ async def _wait_closed(process) -> None:
 
 
 async def _keep_own_cookies(installed, directory: Path, domains: tuple[str, ...], env) -> bool:
-    """Open the profile without a window, delete what is not the identity's; whether nothing foreign is left."""
     async with profiles.own_chromium(installed, directory, directory.parent / CLEANUP_LOG, env) as tools:
         cookies = (await tools("Storage.getCookies")).get("cookies") or []
         return await profiles._keep_only(tools, domains, cookies)
 
 
 async def login(home: WorkerHome, ask: dict, *, say=print) -> dict:
-    """Run one local login of the identity ``ask`` names (the body of ``POST .../browser-identities/login``); the
-    hub's answer to the save, ``{identity_id, version}``."""
     from evo_agents.worker import hubapi
 
     installed = install.read(home)

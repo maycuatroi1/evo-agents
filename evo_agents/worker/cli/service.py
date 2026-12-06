@@ -27,12 +27,10 @@ AGENT = Arg(
 
 
 def manager_of(ctx: WorkerContext) -> service.Manager:
-    """The manager of the node ``--agent`` names (default: ``$EVO_WORKER_AGENT``, else the one node of the machine)."""
     return service.manager(agent=getattr(ctx.args, "agent", None))
 
 
 def installed_lines(manager: service.Manager, spec: service.Spec) -> list[str]:
-    """What ``install`` says of the service it installed, but how its daemon is."""
     found = service.runtimes_on(spec.path)
     lines = [
         f"Installed {manager.service} ({manager.name}): {manager.file()}",
@@ -55,7 +53,6 @@ def installed_lines(manager: service.Manager, spec: service.Spec) -> list[str]:
 
 
 def warning_lines(spec: service.Spec) -> list[str]:
-    """The warnings of ``install``: the doctor's high and medium findings, and a daemon that cannot update itself."""
     try:
         warned = service.doctor_warnings(spec)
     except Exception as exc:  # the doctor only warns: nothing it meets stops the install

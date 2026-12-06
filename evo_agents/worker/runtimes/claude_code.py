@@ -314,12 +314,10 @@ KEYCHAIN_TIMEOUT = 10.0
 
 
 def curator_run(context: RunContext) -> bool:
-    """Whether the run is a run of the Curator, which uses the Claude subscription login alone."""
     return isinstance(context.run.get("curator"), dict)
 
 
 def _keychain_item() -> bool:
-    """Whether macOS keeps Claude Code's login in the keychain: the item's attributes only, never its secret."""
     if not platforms.of().keychain:
         return False
     try:
@@ -335,9 +333,6 @@ def _keychain_item() -> bool:
 
 
 def subscription_login(env: Mapping[str, str], *, keychain: Callable[[], bool] | None = None) -> str | None:
-    """Where Claude Code finds a Claude subscription login for an agent started with ``env``: CLAUDE_CODE_OAUTH_TOKEN
-    in it, the credentials file of its configuration directory (CLAUDE_CONFIG_DIR, else ~/.claude), or the macOS
-    keychain item (``keychain`` asks for it; tests hand their own); None when there is none."""
     if env.get(OAUTH_TOKEN):
         return f"{OAUTH_TOKEN} in the run's environment"
     configured = env.get("CLAUDE_CONFIG_DIR") or ""
@@ -351,8 +346,6 @@ def subscription_login(env: Mapping[str, str], *, keychain: Callable[[], bool] |
 
 
 def curator_login_refusal(context: RunContext, *, keychain: Callable[[], bool] | None = None) -> str | None:
-    """Why a run of the Curator may not start on Claude Code here: it has no subscription login (plan decision 14);
-    None for any other run, and for one that has it."""
     if not curator_run(context) or subscription_login(context.env, keychain=keychain) is not None:
         return None
     return (
@@ -365,36 +358,25 @@ def curator_login_refusal(context: RunContext, *, keychain: Callable[[], bool] |
 
 
 def leased_oauth(context: RunContext) -> bool:
-    """Whether a lease of the run sets CLAUDE_CODE_OAUTH_TOKEN in the agent's environment."""
     return OAUTH_TOKEN in context.leased and bool(context.env.get(OAUTH_TOKEN))
 
 
 def drops_api_key(context: RunContext) -> bool:
-    """Whether ANTHROPIC_API_KEY stays out of Claude Code's environment: a run of the Curator, which uses the Claude
-    subscription login alone; or a lease sets CLAUDE_CODE_OAUTH_TOKEN and none sets the key, which Claude Code would
-    take first."""
     return curator_run(context) or (leased_oauth(context) and API_KEY not in context.leased)
 
 
 def dropped_env(context: RunContext) -> tuple[str, ...]:
-    """The variables of ``context.env`` Claude Code does not get: DROPPED_ENV, and ANTHROPIC_API_KEY when
-    ``drops_api_key``, or each of ``gateway.CLAUDE_DROPPED`` for a run through the hub's gateway route."""
     if gateway.active(context):
         return (*DROPPED_ENV, *gateway.CLAUDE_DROPPED)
     return (*DROPPED_ENV, API_KEY) if drops_api_key(context) else DROPPED_ENV
 
 
 def auth_notes(context: RunContext) -> list[str]:
-    """API_KEY_NOTE when the daemon's ANTHROPIC_API_KEY is left out of the agent's environment for a leased token."""
     leased = leased_oauth(context) and API_KEY not in context.leased
     return [API_KEY_NOTE] if leased and API_KEY in context.env else []
 
 
 def compact_window(env: Mapping[str, str]) -> dict[str, str]:
-    """What the agent's environment gains for its auto-compact window: nothing when the daemon's environment sets
-    CLAUDE_CODE_AUTO_COMPACT_WINDOW itself or EVO_WORKER_CLAUDE_CODE_AUTO_COMPACT_WINDOW is ``off`` or ``0``; else that
-    setting when it is a whole number of tokens, else AUTO_COMPACT_WINDOW. Claude Code takes 100,000 to 1,000,000 and
-    caps it at the model's context window."""
     if env.get(AUTO_COMPACT, "").strip():
         return {}
     value = env.get(AUTO_COMPACT_SETTING, "").strip().lower()
@@ -404,7 +386,6 @@ def compact_window(env: Mapping[str, str]) -> dict[str, str]:
 
 
 def help_models(text: str | None) -> list[str] | None:
-    """The aliases the ``--model`` option of ``claude --help`` quotes, in order; None when it quotes none."""
     found = MODEL_HELP.search(text or "")
     if found is None:
         return None
@@ -432,7 +413,6 @@ class ClaudeCodeAdapter(QueueAdapter):
 
     @classmethod
     def models(cls) -> list[str] | None:
-        """The aliases ``claude --help`` names for ``--model``."""
         return help_models(command_output(cls.binary, "--help"))
 
     @classmethod
@@ -443,14 +423,12 @@ class ClaudeCodeAdapter(QueueAdapter):
 
     @classmethod
     def has_session(cls, env: Mapping[str, str], session_id: str) -> bool:
-        """Whether Claude Code's transcript of the session is in the config dir of ``env``, which ``--resume`` loads."""
         from evo_agents.worker.interactive.core import claude_transcript
 
         return claude_transcript(env, session_id) is not None
 
     @classmethod
     def tells_sessions(cls, env: Mapping[str, str]) -> bool:
-        """Claude Code keeps its transcripts in the config dir of ``env``, which ``has_session`` reads."""
         return True
 
     @classmethod
@@ -487,7 +465,6 @@ class ClaudeCodeAdapter(QueueAdapter):
         self._stopper: asyncio.Task | None = None  # stops the background commands, then ends the input
 
     def make_client(self, options):
-        """The SDK's client; a test hands it a transport of its own."""
         from claude_agent_sdk import ClaudeSDKClient
 
         return ClaudeSDKClient(options)
@@ -562,8 +539,6 @@ class ClaudeCodeAdapter(QueueAdapter):
         return ClaudeAgentOptions(**settings)
 
     async def _input(self):
-        """The stream the client is connected with: it yields nothing, and its end makes the SDK close the CLI's
-        stdin."""
         await self._end_input.wait()
         return
         yield {}  # an async generator
@@ -586,9 +561,6 @@ class ClaudeCodeAdapter(QueueAdapter):
         await self._client.query(self.context.prompt)
 
     async def _check_servers(self) -> None:
-        """ProfileRefused when the CLI has an MCP server the run's profile leaves out, which the session's
-        ``allowedMcpServers`` does not keep out when the owner's own settings name more; nothing for a profile that
-        allows every tool."""
         profile = profiles.profile_of(self.context)
         if profile is None or profile.servers() is None:
             return
@@ -669,7 +641,6 @@ class ClaudeCodeAdapter(QueueAdapter):
         return Outcome(True, None, usage, summary)
 
     def _cap_error(self, cap: str, last) -> str:
-        """Why the run stopped, as its log and its error say it, for a result of CAP_RESULTS."""
         detail = "; ".join(str(error) for error in last.errors or []) or last.subtype
         budget = self.budget or {}
         if cap == "cost":
@@ -679,8 +650,6 @@ class ClaudeCodeAdapter(QueueAdapter):
         turns = int(budget["max_turns"]) if budget.get("max_turns") else "its"
         return f"claude-code stopped at the run's cap of {turns} turns ({detail})"
 
-    # The end of a turn, and what the session waits for after it
-
     def _turn_starts(self) -> None:
         self._turn_open = True
         self._turn_began = time.time()
@@ -689,7 +658,6 @@ class ClaudeCodeAdapter(QueueAdapter):
         self._disarm()
 
     async def _turn_ended(self) -> None:
-        """A ``result``: end the input, unless the agent may go on in this session (the module's docstring)."""
         self._turn_open = False
         ended_in_turn, self._ended_in_turn = self._ended_in_turn, False
         if self.stopping or self.interrupted:
@@ -708,8 +676,6 @@ class ClaudeCodeAdapter(QueueAdapter):
             await self._close_input()  # the CLI ends once it has done what it was given
 
     def _result_written(self, since: float | None = None) -> bool:
-        """The agent wrote its result file in the turn that just ended, or since ``since``: one a previous run left in
-        the worktree, or one an earlier turn of this session wrote, does not count."""
         path = Path(self.context.worktree) / runs.RESULT_FILE
         if not path.is_file() or path.is_symlink():
             return False
@@ -730,7 +696,6 @@ class ClaudeCodeAdapter(QueueAdapter):
         self._arm(self.follow_up_after, self._follow_up)
 
     async def _follow_up(self) -> None:
-        """Background commands ended while no turn ran, and the CLI opened none for them: tell the agent."""
         ended = "\n".join(self.background.describe(task) for task in self._unseen)
         async with self._lock:
             if not self._input_open or self._client is None or self._turn_open:
@@ -747,7 +712,6 @@ class ClaudeCodeAdapter(QueueAdapter):
         await self._close_input()
 
     def _arm(self, seconds: float, action) -> None:
-        """Run ``action`` in ``seconds``, instead of what was armed before."""
         self._disarm()
         self._timer = asyncio.create_task(self._after(seconds, action))
 
@@ -766,8 +730,6 @@ class ClaudeCodeAdapter(QueueAdapter):
             await self._close_input()
 
     async def _close_input(self) -> None:
-        """The agent takes no more input. Between turns, a command it still runs in the background is stopped first
-        (``_stop_background``), in a task of its own, so ``_drive`` reads the CLI's report of the stop meanwhile."""
         self._disarm()
         async with self._lock:
             self._input_open = False
@@ -786,13 +748,6 @@ class ClaudeCodeAdapter(QueueAdapter):
             self._end_input.set()
 
     async def _stop_background(self) -> None:
-        """Stop each command the agent still runs in the background, before the input ends. Claude Code 2.1.295 keeps
-        such a command running once its input ended, and when it ends, opens a turn in which every tool call is
-        refused ("The user doesn't want to take this action right now"): the run's PreToolUse hooks are callbacks the
-        CLI asks over that input. Runs #9058, #9099, #9129, #9202 and #9244 of evo-agents (2026-11-16 and 17) each
-        ended their input at ``finished_wait`` over a command they still waited for, and each had the turn after it
-        refused. A command the CLI does not report ended within ``stop_grace`` seconds has its processes killed with
-        the CLI's, so no turn opens with nobody to answer it."""
         if self._client is None:
             return
         self._settled.clear()
@@ -817,7 +772,6 @@ class ClaudeCodeAdapter(QueueAdapter):
             await self._kill_cli()
 
     async def _kill_cli(self) -> None:
-        """Kill the CLI's process group and every process under it (a test replaces it)."""
         pid = self.group_pid()
         kill_tree(await asyncio.to_thread(descendants, pid))
         kill_group(pid)
@@ -857,7 +811,6 @@ class ClaudeCodeAdapter(QueueAdapter):
         super()._cleanup()
 
     async def _note_tasks(self) -> None:
-        """Note the processes of the commands the CLI runs, every SNAPSHOT_EVERY seconds (``task_reaper``)."""
         while True:
             await asyncio.sleep(SNAPSHOT_EVERY)
             if self.reaper.running:
@@ -870,7 +823,6 @@ class ClaudeCodeAdapter(QueueAdapter):
         job.add_done_callback(self._reaping.discard)
 
     async def _reap(self, task: str) -> None:
-        """Kill what is left of the command ``task`` the CLI stopped, REAP_AFTER seconds after (``task_reaper``)."""
         try:
             await asyncio.to_thread(self.reaper.note)  # what still runs under its shell, before it goes
             waited = 0.0

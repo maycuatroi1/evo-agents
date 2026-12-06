@@ -47,19 +47,15 @@ _FOLD = str.maketrans({"đ": "d", "Đ": "D"})
 
 
 def fold(text: str) -> str:
-    """``text`` lower case, without accents, đ read as d."""
     decomposed = unicodedata.normalize("NFKD", text.translate(_FOLD))
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).casefold()
 
 
 def key(name: str) -> str:
-    """The words of ``name``, folded, joined by ``-``: what two names of one entity share."""
     return "-".join(_WORD.findall(fold(name)))[:MAX_KEY].strip("-")
 
 
 def singulars(k: str) -> list[str]:
-    """The keys ``k`` reads as when its last word is a plural: "servers" is "server", "entries" "entry", "boxes"
-    "box"; a word ending in ss, us or is is no plural."""
     head, _, last = k.rpartition("-")
     if len(last) < 4 or not last.isalpha():
         return []
@@ -74,7 +70,6 @@ def singulars(k: str) -> list[str]:
 
 
 def code_key(name: str) -> str:
-    """A name as code is looked up by: folded, without backticks or a trailing ``()``."""
     text = fold(name).strip().strip("`").strip()
     return text[:-2] if text.endswith("()") else text
 
@@ -85,8 +80,6 @@ def entity_id(kind: str, k: str) -> str:
 
 @dataclass(frozen=True)
 class Stated:
-    """One entity one item stated: its kind, name, aliases, conf and how public the item is (lower is more)."""
-
     kind: str
     name: str
     aliases: tuple[str, ...]
@@ -97,8 +90,6 @@ class Stated:
 
 @dataclass
 class Groups:
-    """The nodes the stated entities fold into."""
-
     of: dict[tuple[str, str], str] = field(default_factory=dict)  # (kind, key of a name or alias) -> node id
     name: dict[str, str] = field(default_factory=dict)  # node id -> its name
     kind: dict[str, str] = field(default_factory=dict)
@@ -111,9 +102,6 @@ class Groups:
 
 
 def group(stated: list[Stated], joins=()) -> Groups:
-    """Fold ``stated`` into nodes. The same answers give the same nodes, whatever order they come in. ``joins``, pairs
-    of (kind, key) a model said name one entity (``evo_agents.kg.entities.merge``), fold their nodes into one, of
-    whichever kind its name comes from."""
     roots = _roots(stated, joins)
     members: dict[tuple, list[Stated]] = defaultdict(list)
     for s in stated:
@@ -138,8 +126,6 @@ def group(stated: list[Stated], joins=()) -> Groups:
 
 
 def _roots(stated: list[Stated], joins) -> dict[tuple[str, str], tuple[str, str]]:
-    """(kind, key) of each name and alias -> the (kind, key) of the entity it folds into: the names and aliases one
-    answer gives, the ``joins`` and the singular of a plural fold together."""
     parent: dict[tuple[str, str], tuple[str, str]] = {}
 
     def find(x):
@@ -170,11 +156,7 @@ def _roots(stated: list[Stated], joins) -> dict[tuple[str, str], tuple[str, str]
     return {k: find(k) for k in list(parent)}
 
 
-# -- code ---------------------------------------------------------------------------------------------------------
-
-
 def code_index(facts_by_item: dict[str, list[dict]]) -> tuple[dict[str, list[str]], dict[str, str]]:
-    """(code key -> ids of the Symbols and Files whose id or name it is, id -> name) of an item's map facts."""
     index: dict[str, set[str]] = defaultdict(set)
     names: dict[str, str] = {}
     for facts in facts_by_item.values():
@@ -188,9 +170,6 @@ def code_index(facts_by_item: dict[str, list[dict]]) -> tuple[dict[str, list[str
 
 
 def code_link(names: list[str], index: dict[str, list[str]]) -> tuple[str | None, str | None, bool]:
-    """(code node id, the name that found it, ambiguous): the one Symbol or File ``names`` name. Each name is looked up
-    as ``locate`` does, whole, then by the tails of a dotted name, the first form that finds anything deciding; a form
-    that finds more than one node, or two names that find two nodes, link nothing and say ambiguous."""
     found: dict[str, str] = {}
     ambiguous = False
     for name in sorted(names):
@@ -212,9 +191,6 @@ def code_link(names: list[str], index: dict[str, list[str]]) -> tuple[str | None
     return None, None, ambiguous or len(found) > 1
 
 
-# -- synonyms -----------------------------------------------------------------------------------------------------
-
-
 class _Offline(Exception):
     pass
 
@@ -222,9 +198,6 @@ class _Offline(Exception):
 def synonyms(
     groups: Groups, settings, memo, cache, threshold: float, *, offline: bool = False
 ) -> tuple[list[list], str]:
-    """([smaller id, larger id, cosine], status) of the entities of one kind whose names are near; ``settings`` the
-    project's semantic settings (None or off: the graph has no vector, no pair). ``cache`` (a ``semantic.Cache``, None
-    for one in memory) holds the name vectors; it stays open."""
     if settings is None or not settings.indexes:
         return [], "off: the graph has no vectors"
     items = sorted((groups.kind[nid], nid, groups.name[nid]) for nid in groups.name)

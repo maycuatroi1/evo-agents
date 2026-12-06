@@ -141,12 +141,10 @@ STOP_WORDS = frozenset(f"{_STOP_EN} {_STOP_VI}".translate(_FOLD).split())
 
 
 def fold(text: str) -> str:
-    """``text`` with đ read as d; the tokenizer folds every other accent itself."""
     return text.replace("đ", "d").replace("Đ", "D")  # _FOLD: a translate reads a text of another script char by char
 
 
 def bare(word: str) -> str:
-    """``word`` as the tokenizer indexes it: lower case, folded, without accents ("Án" reads "an")."""
     decomposed = unicodedata.normalize("NFD", fold(word).lower())
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
@@ -157,8 +155,6 @@ BARE_STOP_WORDS = frozenset(bare(word) for word in STOP_WORDS)
 
 
 def camel_parts(word: str) -> list[str]:
-    """The parts of a camelCase or PascalCase word, lower-cased ("getHTTPResponse": get, http, response); [] for a
-    word that is not one (all lower or all upper case, or a single part)."""
     if word.islower() or word.isupper() or not any(ch.isupper() for ch in word[1:]):
         return []
     parts, start = [], 0
@@ -172,15 +168,12 @@ def camel_parts(word: str) -> list[str]:
 
 
 def index_text(text: str) -> str:
-    """``text`` as the index holds it: folded, with the parts of its camelCase words added at the end."""
     folded = fold(text)
     extra = dict.fromkeys(part for word in _WORD.findall(folded) for part in camel_parts(word))
     return f"{folded}\n{' '.join(extra)}" if extra else folded
 
 
 def stored_text(body: str) -> str:
-    """The text of a body ``index_text`` gave: without the parts of its camelCase words it added at the end (đ stays
-    read as d)."""
     head, _, tail = body.rpartition("\n")
     if head and tail == " ".join(dict.fromkeys(part for word in _WORD.findall(head) for part in camel_parts(word))):
         return head
@@ -188,28 +181,20 @@ def stored_text(body: str) -> str:
 
 
 def passage_key(node_id: str, start: int, end: int) -> str:
-    """The key of a passage's row in ``node_fts_rows``: the node's id, PASSAGE_MARK, its lines (``lines 10-42``)."""
     return f"{node_id}{PASSAGE_MARK}lines {start}-{end}"
 
 
 def passage_lines(key: str) -> tuple[str, str | None]:
-    """(node id, the lines of the passage) of a key of ``node_fts_rows``; None for the lines of a node's own row."""
     node_id, mark, lines = key.partition(PASSAGE_MARK)
     return node_id, (lines if mark else None)
 
 
 def body_text(parts: Iterable[str]) -> tuple[str, bool]:
-    """The body of a node from its texts in order, and whether it was cut at MAX_TEXT_CHARS."""
     joined = "\n".join(p for p in parts if p)
     return joined[:MAX_TEXT_CHARS], len(joined) > MAX_TEXT_CHARS
 
 
-# -- a query -----------------------------------------------------------------------------------------------------
-
-
 def query_words(query: str) -> list[str]:
-    """The words of a query in order, once each, as written (case kept for camelCase), without the words that only
-    ask when it has others, at most MAX_TERMS."""
     words = list(dict.fromkeys(_WORD.findall(fold(query))))
     meaning = [w for w in words if w.lower() not in STOP_WORDS]
     return (meaning or words)[:MAX_TERMS]
@@ -224,16 +209,12 @@ PLAIN_TERMS = 512
 
 
 def plain_query(query: str) -> str | None:
-    """The FTS5 query of plain BM25: each word of ``query`` but stop words, lowercased, once, ORed; None for none."""
     words = dict.fromkeys(w.lower() for w in _WORD.findall(fold(query)))
     terms = [w for w in words if w not in STOP_WORDS and (len(w) >= 2 or w.isdigit())][:PLAIN_TERMS]
     return " OR ".join(_quote(w) for w in terms) or None
 
 
 def code_words(query: str) -> list[str]:
-    """The words of ``query`` to look up in code (``code_fts``), as written, once each, at most CODE_TERMS: all of a
-    query of at most CODE_WORDS words, else only those written like identifiers; none of under three characters, all
-    digits, or a word that only asks. Dots and dashes at a word's ends are dropped (``.hostname``)."""
     words = [w.strip(".-") for w in _CODE_WORD.findall(fold(query))]
     words = list(dict.fromkeys(w for w in words if len(w) >= 3 and not w.isdigit() and w.lower() not in STOP_WORDS))
     if len(query.split()) > CODE_WORDS:
@@ -242,8 +223,6 @@ def code_words(query: str) -> list[str]:
 
 
 def lines_holding(text: str, words: list[str], most: int = CODE_LINES) -> list[int]:
-    """The numbers of the first ``most`` lines of ``text`` holding a word of ``words`` whole, as ``code_fts`` cuts
-    words (``_``, ``-`` and ``$`` inside one), ignoring case and accents."""
     wanted = [w for w in (bare(w) for w in words) if w]
     if not wanted:
         return []
@@ -265,9 +244,6 @@ def _lines_holding_by_line(text: str, wanted: list[str], most: int) -> list[int]
 
 
 def _bare_text(text: str) -> str:
-    """``bare`` of a whole text, line by line as ``bare`` reads each line: no step of it joins or cuts a line (case
-    folding stops at a break, a break is a starter of the canonical order and decomposes to itself). The marks are
-    dropped by one pattern of those the text holds instead of a test of every character."""
     decomposed = unicodedata.normalize("NFD", fold(text).lower())
     marks = [ch for ch in set(decomposed) if not ch.isascii() and unicodedata.combining(ch)]
     return re.sub(f"[{re.escape(''.join(marks))}]", "", decomposed) if marks else decomposed
@@ -279,10 +255,6 @@ _WORD_CHAR = re.compile(r"[\w$-]")  # what may not touch a word on either side (
 
 
 def _first_lines(text: str, read: str, wanted: list[str], most: int) -> list[int]:
-    """``lines_holding`` from ``read``, ``text`` lower-cased or bare line by line, its lines those of ``text``: where
-    each word stands whole, found by ``str.find`` (the first ``most`` of a word's lines are all a search can list of
-    it), each place's line counted from the breaks before it, instead of a search of each line for each word. No word
-    holds a break, so no place runs across lines."""
     places: list[int] = []
     breaks = [c for c in _BREAKS if c in read]
     rare = [c for c in breaks if c in _RARE_BREAKS]
@@ -314,12 +286,10 @@ def _quote(word: str) -> str:
 
 
 def phrase(word: str) -> str:
-    """``word`` as one FTS5 phrase: the tokenizer splits it into the words it indexes (``store.py``: store py)."""
     return _quote(word)
 
 
 def _word_match(word: str, prefix: bool) -> str:
-    """One word of an AND query: the whole word, or all its camelCase parts."""
     star = "*" if prefix else ""
     parts = camel_parts(word)
     if not parts:
@@ -328,8 +298,6 @@ def _word_match(word: str, prefix: bool) -> str:
 
 
 def fts_queries(words: list[str]) -> Iterator[str]:
-    """The FTS5 queries of ``words``, strictest first: all words whole, all words as prefixes, then any word or
-    camelCase part of two letters or more that the index does not read as a stop word (BARE_STOP_WORDS)."""
     if not words:
         return
     yield " AND ".join(_word_match(w, False) for w in words)
@@ -341,20 +309,15 @@ def fts_queries(words: list[str]) -> Iterator[str]:
 
 
 def any_query(words: list[str], prefix: int = 0) -> str | None:
-    """The FTS5 query that matches any of ``words``, once each, but the stop words: whole, or as a prefix for a word
-    of ``prefix`` letters or more (``redact`` also finds ``redaction``); None when none is left."""
     loose = dict.fromkeys(w.lower() for w in words if len(w) >= 2 and bare(w) not in BARE_STOP_WORDS)
     return " OR ".join(_quote(w) + ("*" if prefix and len(w) >= prefix else "") for w in loose) or None
 
 
 def tri_text(text: str) -> str:
-    """``text`` as ``node_tri`` holds it and a query reads it: lower case, accents folded (``bare``)."""
     return text.lower() if text.isascii() else bare(text)
 
 
 def trigram_query(words: list[str]) -> str | None:
-    """The FTS5 query of ``words`` against ``node_tri``: every word of TRIGRAM_MIN letters or more as a substring
-    (AND); None when no word is that long."""
     terms = dict.fromkeys(t for t in (tri_text(w) for w in words) if len(t) >= TRIGRAM_MIN)
     return " AND ".join(_quote(t) for t in terms) or None
 
@@ -363,11 +326,8 @@ _PHRASE = re.compile(r'"(?:[^"]|"")*"\*?')
 
 
 def phrases(fts_query: str) -> list[str]:
-    """The phrases of an FTS5 query of ``fts_queries``, once each: the quoted words, a prefix's star kept."""
     return list(dict.fromkeys(_PHRASE.findall(fts_query)))
 
-
-# -- what a node is, besides how well its text matches -----------------------------------------------------------
 
 # A node named by one word of the query as the query writes it (``snapshot.py``, ``SnapshotView.search``,
 # ``HUB_DEGREE``) is what the question is about far more often than a node that only holds the words: its score is
@@ -426,8 +386,6 @@ _ASSET_PATH = re.compile(r"\.(?:png|jpe?g|gif|webp|svg|ico|bmp|drawio|excalidraw
 
 
 def named_words(query: str) -> list[str]:
-    """The words of ``query`` that read as names (NAMED_WEIGHT), as written, once each, at most NAMED_LOOKUPS: split
-    at blanks, quotes, brackets and a trailing full stop or colon stripped."""
     out: list[str] = []
     for raw in fold(query).split():
         word = raw.strip(_EDGE_PUNCT).rstrip(".:").strip(_EDGE_PUNCT)
@@ -441,9 +399,6 @@ def named_words(query: str) -> list[str]:
 
 
 def names(node_id: str, name: str, path: str, words: list[str]) -> bool:
-    """Whether one of ``words`` (``named_words``) is the node's name or its path, ends its id
-    (``…::SnapshotView.search``, ``…/search.py``), or, for the file itself, is its file name or stem (``file_named``). A
-    symbol or section is not named by its file's name: the file is what such a word asks for."""
     for word in words:
         if word == name or word == path:
             return True
@@ -455,15 +410,12 @@ def names(node_id: str, name: str, path: str, words: list[str]) -> bool:
 
 
 def file_named(path: str, word: str) -> bool:
-    """Whether ``word`` is the file name of ``path`` (``store.py``) or its stem (``kg_health_eval``)."""
     pure = PurePosixPath(path)
     return word == pure.name or ("." not in word and word == pure.stem)
 
 
 @functools.lru_cache(maxsize=1 << 17)
 def _path_background(path: str) -> str | None:
-    """The kind of background ``path`` is, or None: eight regexes a search ran on each of its hundreds of hits, kept
-    by path."""
     for kind, pattern in (
         ("asset", _ASSET_PATH),
         ("fixture", _FIXTURE_PATH),
@@ -480,8 +432,6 @@ def _path_background(path: str) -> str | None:
 
 
 def background(node_id: str, kind: str, path: str, closed_plan: bool = False) -> str | None:
-    """The kind of background a node is (BACKGROUND_WORDS), or None: by its path, and a plan or step of a closed
-    plan (``closed_plan``) as ``closed``."""
     found = _path_background(path) if path else None
     if found is not None:
         return found
@@ -491,7 +441,6 @@ def background(node_id: str, kind: str, path: str, closed_plan: bool = False) ->
 
 
 def asked(query: str) -> set[str]:
-    """The kinds of background ``query`` names (BACKGROUND_WORDS), which it is then not weighed down for."""
     text = f" {' '.join(w.lower() for w in _WORD.findall(fold(query)))} "
     return {
         kind for kind, triggers in BACKGROUND_WORDS.items() if any(f" {fold(trigger)} " in text for trigger in triggers)
@@ -499,16 +448,12 @@ def asked(query: str) -> set[str]:
 
 
 def weight(node_id: str, kind: str, name: str, path: str, named: list[str], wanted: set[str], closed: bool) -> float:
-    """What a node's text score is multiplied by: NAMED_WEIGHT when a word of the query names it, BACKGROUND_WEIGHT
-    when it is background the query does not ask for (``asked``)."""
     w = NAMED_WEIGHT if named and names(node_id, name, path, named) else 1.0
     found = background(node_id, kind, path, closed)
     if found is not None and found not in wanted:
         w *= ASSET_WEIGHT if found == "asset" else BACKGROUND_WEIGHT
     return w
 
-
-# -- the history of the work -------------------------------------------------------------------------------------
 
 # A commit or a pull request records work on the tree, not the tree a question asks about: the walk reaches one from
 # every entity and file it names, and its id alone, a whole sha, costs some 20 tokens. On the hub's 240 tune questions
@@ -522,19 +467,14 @@ _ASKS_HISTORY = re.compile(
 
 
 def asks_history(query: str) -> bool:
-    """Whether ``query`` asks of commits or pull requests (``_ASKS_HISTORY``)."""
     return bool(_ASKS_HISTORY.search(query))
 
 
 def history_last(hits: list[dict], query: str) -> list[dict]:
-    """``hits`` with the commits and pull requests (HISTORY_KINDS) after every other hit, each part in its order, unless
-    ``query`` asks of them: a page that other hits fill shows none, a thin one still does."""
     if asks_history(query):
         return hits
     return [n for n in hits if n["kind"] not in HISTORY_KINDS] + [n for n in hits if n["kind"] in HISTORY_KINDS]
 
-
-# -- what a hit mentions -----------------------------------------------------------------------------------------
 
 MENTIONING = ("PlanStep", "Section", "Document")  # text nodes whose mentions name code and documents
 MENTIONED = ("File", "Symbol", "Document", "Section")  # what a reader opens next
@@ -544,11 +484,6 @@ MENTIONS_PER_HIT = 4  # a step named by its title fills the first five with it a
 def with_mentions(
     store, hits: list[dict], limit: int, visibility: Visibility, kinds: list[str] | None = None
 ) -> tuple[list[dict], dict[str, dict]]:
-    """``hits`` (visible nodes, best first) cut at ``limit``, each step, section or document followed by up to
-    MENTIONS_PER_HIT files, symbols, documents and sections it mentions through visible edges, not listed yet and of
-    ``kinds`` when given; and for each node so added, ``{"from": the hit's id, "label": the edge's label}``. A search
-    for words a plan step or a document holds thus reaches the code they name, which is what the reader goes on to
-    open (LARGER, arXiv 2605.16352: expanding from the text matches within the search)."""
     out: list[dict] = []
     via: dict[str, dict] = {}
     listed: set[str] = set()
@@ -568,7 +503,6 @@ def with_mentions(
 
 
 def _mentioned(store, hit: dict, listed: set[str], visibility, kinds) -> list[tuple[dict, tuple]]:
-    """Up to MENTIONS_PER_HIT (node, edge label) that ``hit`` mentions: visible nodes of MENTIONED not in ``listed``."""
     edges = [
         e
         for e in store.edges_of(hit["id"], direction="out", limit=400)
@@ -588,8 +522,6 @@ def _mentioned(store, hit: dict, listed: set[str], visibility, kinds) -> list[tu
     return found
 
 
-# -- what an entity stands for -----------------------------------------------------------------------------------
-
 ENTITY_DOCS = 3  # source documents one matched entity brings, at most
 ENTITY_SPREAD = 20  # an entity more nodes mention than this brings only the sources the search ranked itself
 ENTITY_CODE = 3  # code nodes one matched entity brings after its documents, at most, under entity_code
@@ -605,14 +537,6 @@ def through_entities(
     query: str | None = None,
     words: bool = False,
 ) -> tuple[list[dict], dict[str, list[str]]]:
-    """``hits`` (visible nodes, best first) with each entity node (one the entities step stated) giving its place to
-    up to ENTITY_DOCS visible nodes that mention it (its source documents), the entities themselves after every other
-    hit; and for each source so reached, the ids of the entities that brought it. A matched entity thus never takes the
-    slot of a document: it is the reason its documents rank where it did. Hits without an entity come back as they are
-    (a graph built without the entities step ranks as before). With ``code`` (the project's ``entity_code`` setting)
-    each entity also brings, after its documents, up to ENTITY_CODE visible nodes it points to through ENTITY_CODE_RELS
-    (the code that implements it), which count among its sources. With ``words`` (the ``entity_words`` setting) and the
-    ``query``, an unranked non-entity source stays only when ``store.matched`` reports a query word in it."""
     from evo_agents.kg.rank.ppr import is_entity
 
     if not any(is_entity(h["id"]) for h in hits):
@@ -642,9 +566,6 @@ def through_entities(
 
 
 def _sources(store, entity: dict, rank: dict[str, int], visibility, query: str | None = None) -> list[dict]:
-    """Up to ENTITY_DOCS visible non-entity nodes that mention ``entity`` through visible edges: those the search ranked,
-    best first, then, unless more than ENTITY_SPREAD mention it, the others by the edge's confidence. An unranked node of
-    a kind in ENTITY_RANKED_ONLY never comes: a commit naming the entity would take the slot of a file the query hit."""
     from evo_agents.kg.rank.ppr import is_entity
 
     edges = [
@@ -674,8 +595,6 @@ def _sources(store, entity: dict, rank: dict[str, int], visibility, query: str |
 
 
 def _code_of(store, entity: dict, rank: dict[str, int], visibility) -> list[dict]:
-    """Up to ENTITY_CODE visible non-entity nodes ``entity`` points to through visible ENTITY_CODE_RELS edges: those the
-    search ranked, best first, then the others by the edge's confidence."""
     from evo_agents.kg.rank.ppr import is_entity
 
     edges = store.edges_of(entity["id"], direction="out", limit=500)

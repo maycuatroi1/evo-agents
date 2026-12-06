@@ -17,9 +17,6 @@ LEVEL = 1  # zlib's fastest: about a tenth of the pickle's size
 
 
 class Packed(Mapping):
-    """A mapping whose values are kept pickled and compressed; each read unpacks a new copy, so a reader that changes
-    what it got changes nothing held."""
-
     def __init__(self) -> None:
         self._held: dict[str, bytes] = {}
 
@@ -36,5 +33,4 @@ class Packed(Mapping):
         return len(self._held)
 
     def size(self) -> int:
-        """The bytes its values take packed."""
         return sum(len(v) for v in self._held.values())

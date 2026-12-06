@@ -69,7 +69,6 @@ def language(path: str) -> str | None:
 
 
 def module_files(target: str) -> list[str]:
-    """Files a JS or TS module specifier, already joined to its directory, may name."""
     stem = re.sub(r"\.(js|jsx|mjs|cjs)$", "", target)
     candidates = [target] if PurePosixPath(target).suffix in (*JS_SUFFIXES, ".vue") else []
     candidates += [stem + s for s in (".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs", ".vue")]
@@ -79,12 +78,6 @@ def module_files(target: str) -> list[str]:
 
 @dataclass
 class Scopes:
-    """What one file puts in scope. ``names``: a local name an import binds, to the heads it stands for,
-    each ``[kind, value, qualname prefix]``. ``implicit``: the scopes any other name falls back to, each
-    ``[kind, value, prefix]``, in the language's order of precedence. ``types``: a receiver's declared
-    type (JS, TS). ``packages``: the packages or namespaces the file declares, as index keys, each with the
-    line it starts on: a definition belongs to the last one declared above it."""
-
     family: str | None = None
     names: dict[str, list[list]] = field(default_factory=dict)
     implicit: list[list] = field(default_factory=list)
@@ -92,7 +85,6 @@ class Scopes:
     packages: list[tuple[str, int]] = field(default_factory=list)
 
     def package_at(self, line: int) -> str | None:
-        """The package a definition on this line belongs to."""
         above = [key for key, start in self.packages if start <= line]
         return above[-1] if above else (self.packages[0][0] if self.packages else None)
 
@@ -106,11 +98,7 @@ def _line_of(text: str, offset: int) -> int:
 
 
 def _splits(family: str, fqn: list[str], rest: list[str]) -> list[list]:
-    """``a.b.C`` + ``m``: the package may end at any dot of a qualified name; the longest is tried first."""
     return [["package", f"{family}:{'.'.join(fqn[:i])}", ".".join(fqn[i:] + rest)] for i in range(len(fqn) - 1, 0, -1)]
-
-
-# -- JS, TS, Vue -------------------------------------------------------------------------------------
 
 
 def _es_clause(clause: str, spec: str, scopes: Scopes) -> None:
@@ -146,17 +134,11 @@ def _js(text: str, scopes: Scopes) -> None:
             scopes.types.setdefault(m.group(1), m.group(2))
 
 
-# -- Go ----------------------------------------------------------------------------------------------
-
-
 def _go(path: str, go_imports: dict, scopes: Scopes) -> None:
     for alias, import_path in sorted(go_imports.items()):
         scopes.bind(alias, [["gopkg", import_path, ""]])
     scopes.packages.append((f"go:{posixpath.dirname(path)}", 0))
     scopes.implicit.append(["package", scopes.packages[0][0], ""])  # the files of one directory share a package
-
-
-# -- Java, Kotlin ------------------------------------------------------------------------------------
 
 
 def _jvm(text: str, scopes: Scopes) -> None:
@@ -174,9 +156,6 @@ def _jvm(text: str, scopes: Scopes) -> None:
         scopes.implicit.insert(0, ["package", scopes.packages[0][0], ""])  # the own package before wildcards
 
 
-# -- C# ----------------------------------------------------------------------------------------------
-
-
 def _csharp(text: str, scopes: Scopes) -> None:
     own: list[str] = []
     for m in CS_NAMESPACE.finditer(text):
@@ -192,9 +171,6 @@ def _csharp(text: str, scopes: Scopes) -> None:
             scopes.implicit += [[kind, value, f"{qual}."] for kind, value, qual in _splits("cs", fqn, [])]
         else:
             scopes.implicit.append(["package", f"cs:{'.'.join(fqn)}", ""])
-
-
-# -- PHP ---------------------------------------------------------------------------------------------
 
 
 def _php_heads(fqn: list[str]) -> list[list]:
@@ -224,9 +200,6 @@ def _php(text: str, path: str, scopes: Scopes) -> None:
         scopes.implicit.append(["paths", list(dict.fromkeys(options)), ""])
 
 
-# -- Ruby --------------------------------------------------------------------------------------------
-
-
 def _ruby(text: str, path: str, scopes: Scopes) -> None:
     here = posixpath.dirname(path)
     for m in RUBY_REQUIRE.finditer(text):
@@ -238,11 +211,7 @@ def _ruby(text: str, path: str, scopes: Scopes) -> None:
         scopes.implicit.append(["paths", options, ""])
 
 
-# -- Rust --------------------------------------------------------------------------------------------
-
-
 def _rust_module(path: str) -> tuple[str, list[str]] | None:
-    """The crate root (the nearest ``src`` directory above the file) and the file's module path."""
     parts = PurePosixPath(path).parts
     if "src" not in parts[:-1]:
         return None
@@ -273,7 +242,6 @@ def _split_top(text: str) -> list[str]:
 
 
 def _rust_uses(spec: str) -> list[tuple[list[str], str]]:
-    """``a::{b, c as d, self}`` -> ([a, b], b), ([a, c], d), ([a], a). A glob keeps ``*`` last."""
     spec = spec.strip()
     group = re.match(r"^(.*?)::\s*\{(.*)\}$", spec, re.S)
     if group:
@@ -306,9 +274,6 @@ def _rust(text: str, path: str, scopes: Scopes) -> None:
                 scopes.bind(alias, [item, ["paths", _rust_files(root, module), ""]])
 
 
-# -- Shell -------------------------------------------------------------------------------------------
-
-
 def _shell(text: str, path: str, scopes: Scopes) -> None:
     here = posixpath.dirname(path)
     for m in SHELL_SOURCE.finditer(text):
@@ -326,7 +291,6 @@ def _shell(text: str, path: str, scopes: Scopes) -> None:
 
 
 def scopes_of(text: str, path: str, result: dict) -> Scopes:
-    """What one file's text puts in scope; ``result`` is graphify's run on it, for what it read already."""
     lang = language(path)
     scopes = Scopes(family=FAMILY.get(lang or ""))
     if lang in ("typescript", "javascript", "vue"):
@@ -350,7 +314,6 @@ def scopes_of(text: str, path: str, result: dict) -> Scopes:
 
 
 def _chain(call: dict, scopes: Scopes) -> list[str] | None:
-    """The names a raw call goes through: ``[receiver (or its type), ..., callee]``, or ``[callee]``."""
     callee = call.get("callee")
     if not callee:
         return None
@@ -369,9 +332,6 @@ def _chain(call: dict, scopes: Scopes) -> list[str] | None:
 
 
 def name_via(chain: list[str], scopes: Scopes) -> list[list]:
-    """The ``via`` entries of a type name written in this file, ``Base`` or ``a.b.Base``: what an import binds
-    to its head, else the whole name as a fully qualified one, then the scopes the language gives without
-    an import. Unlike a call, the last segment is the definition itself, not a member of it."""
     head, rest = chain[0], chain[1:]
     via = []
     for kind, value, prefix in scopes.names.get(head, []):
@@ -386,7 +346,6 @@ def name_via(chain: list[str], scopes: Scopes) -> list[list]:
 
 
 def call_via(call: dict, scopes: Scopes) -> list[list]:
-    """The ``via`` entries of one raw call, most specific first; empty when nothing is evidence."""
     chain = _chain(call, scopes)
     if chain is None:
         return []

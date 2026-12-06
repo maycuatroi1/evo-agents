@@ -79,7 +79,6 @@ DATE = re.compile(r"\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4
 
 
 def class_of(kind: str, declares: bool = False) -> str:
-    """The class of an item kind; ``declares``: the item states nodes or edges itself (a record of a connector)."""
     if kind in CODE_KINDS:
         return "code"
     if kind in PROSE_KINDS:
@@ -96,7 +95,6 @@ def class_of(kind: str, declares: bool = False) -> str:
 
 
 def language_of(record: dict) -> str | None:
-    """The programming language of a code item: its file's suffix, else the language its body names."""
     path = (record.get("props") or {}).get("path") or ""
     suffix = PurePosixPath(path).suffix.lower()
     if suffix in LANGUAGE_BY_SUFFIX:
@@ -109,7 +107,6 @@ def language_of(record: dict) -> str | None:
 
 
 def natural_language(text: str) -> str | None:
-    """``vi``, ``en`` or ``other`` for a text of prose; None when it has too few words to tell."""
     words = WORD.findall(text[:SCAN_CHARS])
     letters = sum(len(w) for w in words)
     if len(words) < 5 or letters == 0:
@@ -123,8 +120,6 @@ def natural_language(text: str) -> str | None:
 
 
 def shape_of(token: str) -> str:
-    """The shape of a token: runs of upper case ``A``, lower case ``a`` and digits ``9`` with their lengths, other
-    characters as they are (``J45.909`` is ``A9{2}.9{3}``). It holds no letter or digit of the value."""
     out: list[str] = []
     prev, run = "", 0
 
@@ -147,7 +142,6 @@ _SHAPE_PART = re.compile(r"([Aa9])(?:\{(\d+)\})?|(.)")
 
 
 def shape_regex(shape: str) -> str:
-    """A regular expression that matches the tokens of a shape, as an ``identifiers`` pattern may be written."""
     parts = []
     for m in _SHAPE_PART.finditer(shape):
         cls, n, other = m.groups()
@@ -180,7 +174,6 @@ def _phones(text: str) -> int:
 
 
 def signals(text: str) -> dict[str, int]:
-    """How many strings of ``text`` have the shape of an email, a phone number, a national id or a medical code."""
     return {
         "email": len(EMAIL.findall(text)),
         "phone": _phones(text),
@@ -190,7 +183,6 @@ def signals(text: str) -> dict[str, int]:
 
 
 def item_stats(record: dict, text: str | None, declares: bool = False) -> dict:
-    """One item's figures (JSON, memoizable): its class, characters and non-blank lines, language, shapes, signals."""
     kind = record.get("kind") or "other"
     cls = class_of(kind, declares)
     stats: dict = {"class": cls, "kind": kind, "chars": 0, "lines": 0, "tiny": False}
@@ -227,8 +219,6 @@ def _ratio(part: int, whole: int) -> float:
 
 
 def _file_edges(graph) -> tuple[set[str], set[str]]:
-    """The file nodes with a symbol that calls, and with one that inherits. A symbol belongs to the node that
-    ``declares`` it or the File that ``defines`` it; a member (``member_of``) to the file of its class."""
     owner: dict[str, str] = {}
     parent: dict[str, str] = {}
     for e in graph.edges.values():
@@ -280,8 +270,6 @@ def _label_of(policy, source_id: str) -> dict:
 
 
 def build_profile(graph, rows: Iterable[tuple[str, str, dict]], coverage: dict, policy=None) -> dict:
-    """The profile of a built ``graph``: ``rows`` are (source id, item id, ``item_stats``) of every item it read,
-    ``coverage`` the build's coverage (``evo_agents.kg.build``), ``policy`` the project's policy for source labels."""
     rows = list(rows)
     calls, inherits = _file_edges(graph)
     totals = {"items": len(rows), "content_items": 0, "lines": 0, "chars": 0}
@@ -387,13 +375,11 @@ def build_profile(graph, rows: Iterable[tuple[str, str, dict]], coverage: dict, 
 
 
 def of_coverage(coverage: dict | None) -> dict | None:
-    """The profile a build's coverage holds; None for a build made before profiles."""
     found = (coverage or {}).get("profile")
     return found if isinstance(found, dict) else None
 
 
 def render(profile: dict) -> str:
-    """The profile as text for ``kg profile``."""
     lines = [
         f"items {profile['items']} ({profile['content_items']} with content), {profile['lines']} lines, "
         f"{profile['chars']} chars; {sum(profile['nodes'].values())} nodes, {profile['edges']} edges"

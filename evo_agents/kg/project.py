@@ -43,7 +43,6 @@ class Project:
 
     @property
     def ontology(self) -> dict | None:
-        """The ontology extension knowledge.yaml points at, or None when it declares none."""
         path = ontology_path(self.knowledge, self.knowledge_path)
         if path is None:
             return None
@@ -112,8 +111,6 @@ def _write_json(path: Path, data: dict) -> None:
 
 @contextlib.contextmanager
 def _locked(path: Path):
-    """Serialise a read-change-write of ``path`` across processes (``kg bench run --jobs`` builds several projects
-    in one kg home at once), so no writer drops another's entry or replaces the file under its read."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path.with_name(f"{path.name}.lock"), os.O_WRONLY | os.O_CREAT, 0o600)
     try:
@@ -128,8 +125,6 @@ def read_index(home: Path | None = None) -> dict:
 
 
 def remember(project: Project) -> None:
-    """Record where a project's harness and repos live, so an MCP server started in any of those
-    directories can find the project without a flag."""
     path = _index_path(project.home)
     with _locked(path):
         index = _read_json(path)
@@ -141,13 +136,10 @@ def remember(project: Project) -> None:
 
 
 def read_bindings(home: Path | None = None) -> dict:
-    """Explicit directory bindings written by ``evo-agents kg bind``, keyed by resolved directory."""
     return _read_json(_bindings_path(home or kg_home()))
 
 
 def binding_of(directory: str | Path, bindings: dict) -> tuple[str, object] | None:
-    """The binding that governs ``directory``: its own, else that of its nearest bound ancestor, as (the bound
-    directory, its entry in ``bindings``); None when neither it nor an ancestor is bound."""
     start = Path(directory).expanduser().resolve()
     for candidate in (start, *start.parents):
         entry = bindings.get(str(candidate))
@@ -157,14 +149,11 @@ def binding_of(directory: str | Path, bindings: dict) -> tuple[str, object] | No
 
 
 def bound_project(entry) -> str | None:
-    """The project a binding entry names; None when it names none."""
     name = entry.get("project") if isinstance(entry, dict) else None
     return name if isinstance(name, str) and name else None
 
 
 def bind(directory: str | Path, project: str | None = None, home: Path | None = None) -> Project:
-    """Bind a directory and everything below it to one project. Without a name, pin the project the
-    directory resolves to now. The project must load before anything is written."""
     home = home or kg_home()
     path = Path(directory).expanduser().resolve()
     bound = _named(project, home) if project else resolve_project(None, path, home)
@@ -175,7 +164,6 @@ def bind(directory: str | Path, project: str | None = None, home: Path | None = 
 
 
 def unbind(directory: str | Path, home: Path | None = None) -> str | None:
-    """Drop the binding of exactly this directory; return the key removed, or None if it had none."""
     home = home or kg_home()
     bindings = read_bindings(home)
     raw = Path(directory).expanduser()
@@ -232,10 +220,6 @@ def _named(name: str, home: Path) -> Project:
 def resolve_project(
     project: str | None = None, directory: str | Path | None = None, home: Path | None = None
 ) -> Project:
-    """Bind to exactly one project: --project, then EVO_KG_PROJECT, then for the directory
-    (CLAUDE_PROJECT_DIR or the cwd) its explicit binding or that of its nearest bound ancestor, then
-    the harness.yaml above it, then the projects.json index. Zero or several matches is an error,
-    never a guess."""
     home = home or kg_home()
     name = project or os.environ.get("EVO_KG_PROJECT")
     if name:

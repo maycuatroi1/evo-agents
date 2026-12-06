@@ -12,8 +12,6 @@ from pathlib import Path
 
 
 def memo_rows(path: Path) -> Iterator[tuple[str, str, bytes, str]]:
-    """(key, stage, gzipped output, output hash) of each row of the memo.sqlite at ``path``. Raises
-    ``sqlite3.Error`` when it cannot be read whole, so the caller can try again rather than take part of it."""
     db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     try:
         yield from db.execute("SELECT key, stage, output, output_hash FROM memo")
@@ -22,19 +20,14 @@ def memo_rows(path: Path) -> Iterator[tuple[str, str, bytes, str]]:
 
 
 def errors() -> tuple[type[Exception], ...]:
-    """What reading an old file raises when it is not one, or not whole."""
     return (sqlite3.Error,)
 
 
 def vector_cache_rows(path: Path, model: str) -> dict[str, bytes]:
-    """The vectors of ``model`` by digest of their text in the ``vectors.sqlite`` at ``path``, which a build kept next
-    to its graph before the hub's kg_vector_cache; none when there is no such file, or it is not one."""
     return _read(path, "SELECT digest, vec FROM vec WHERE model = ?", (model,))
 
 
 def graph_vectors(path: Path, model: str) -> dict[str, bytes]:
-    """The vectors of the ``graph.sqlite`` at ``path`` by digest of their text, when ``model`` made them; none
-    otherwise, or when there is no such file, or it is not one."""
     meta = dict(_read(path, "SELECT key, value FROM node_vec_meta", ()))
     if meta.get("model") != model:
         return {}
@@ -61,9 +54,6 @@ GRAPH_QUERIES = (  # every row of a graph file that holds text, current or not
 
 
 def graph_text_rows(path: Path, *, immutable: bool = False) -> Iterator[tuple[str | None, str | None]]:
-    """The pairs of text of each row of the graph file at ``path`` (``GRAPH_QUERIES``): the full-text index of the
-    nodes (name and text), and the name and properties of every node and edge. A table a store of another schema lacks
-    holds nothing."""
     mode = "mode=ro&immutable=1" if immutable else "mode=ro"
     db = sqlite3.connect(f"{path.resolve().as_uri()}?{mode}", uri=True)
     try:

@@ -117,15 +117,11 @@ _KEY = re.compile(r"[^A-Za-z0-9_-]")
 
 
 def server_key(name: str) -> str:
-    """An MCP server's name as the runtimes write it in their tool names (``mcp__<key>__<tool>``, ``<key>_<tool>``):
-    each character other than a letter, a digit, ``_`` and ``-`` as ``_`` (``plugin:a:b`` is ``plugin_a_b``)."""
     return _KEY.sub("_", name)
 
 
 @dataclass(frozen=True)
 class Profile:
-    """The agent profile of a claimed run (``RunSpec.profile``)."""
-
     handle: str
     version: int
     name: str
@@ -134,7 +130,6 @@ class Profile:
 
     @classmethod
     def of(cls, run: Mapping | None) -> Profile | None:
-        """The profile of ``run`` as the claim answered it; None for a run without one."""
         body = run.get("profile") if isinstance(run, Mapping) else None
         if not isinstance(body, Mapping):
             return None
@@ -153,21 +148,16 @@ class Profile:
 
     @property
     def applies(self) -> bool:
-        """Whether the agent session changes for the profile: it limits tool, skill or model, or has instructions
-        (``rules.needs_worker``)."""
         return rules.needs_worker(self.permissions, self.instructions)
 
     def allowed(self, axis: str) -> list[str] | None:
-        """The allowlist of ``axis``; None when it allows all."""
         return rules.allowed(self.permissions, axis)
 
     def words(self) -> set[str] | None:
-        """The tool words the profile allows; None when its tool axis allows all."""
         tools = self.allowed("tool")
         return None if tools is None else {item for item in tools if item in WORDS}
 
     def servers(self) -> list[str] | None:
-        """The MCP servers the profile allows, as ``mcp:<server>`` names them; None when its tool axis allows all."""
         tools = self.allowed("tool")
         if tools is None:
             return None
@@ -178,7 +168,6 @@ class Profile:
         return words is None or word in words
 
     def allows_server(self, name: str) -> bool:
-        """Whether the profile allows the MCP server ``name``, compared as tool names write it (``server_key``)."""
         servers = self.servers()
         return servers is None or server_key(name) in {server_key(item) for item in servers}
 
@@ -190,8 +179,6 @@ class Profile:
 
 
 def profile_of(context: RunContext) -> Profile | None:
-    """The profile of the run of ``context``, when the session changes for it, with the run's agent packs counted as
-    named on its skill and tool axes (``with_packs``); None otherwise."""
     profile = Profile.of(context.run)
     if profile is None or not profile.applies:
         return None
@@ -202,10 +189,6 @@ def profile_of(context: RunContext) -> Profile | None:
 
 
 def with_packs(profile: Profile, skills: Iterable[str], servers: Iterable[str]) -> Profile:
-    """``profile`` with what the agent packs it attaches hold counted as named: an allowlist of the skill axis gains
-    ``skills`` (the packs' skills, as the runtime names them), one of the tool axis ``mcp:<server>`` for each of
-    ``servers``. Pinning a pack at a version is the admin's consent to what that version holds; an axis of mode all,
-    and every other axis, stay as they are."""
     permissions = dict(profile.permissions)
     for axis, items in (("skill", list(skills)), ("tool", [rules.MCP_PREFIX + name for name in servers])):
         allow = profile.allowed(axis)
@@ -217,7 +200,6 @@ def with_packs(profile: Profile, skills: Iterable[str], servers: Iterable[str]) 
 
 
 def summary(profile: Profile) -> str:
-    """What the profile limits, for the run's log."""
     parts = []
     for axis, what in (("tool", "tools"), ("skill", "skills"), ("model", "models")):
         allow = profile.allowed(axis)
@@ -229,9 +211,6 @@ def summary(profile: Profile) -> str:
 
 
 def model_refusal(profile: Profile | None, run: Mapping) -> str | None:
-    """Why no runtime may start the agent of ``run`` under ``profile``'s model allowlist: it allows none, or the run
-    names a model it leaves out; None otherwise. The hub refuses both at the dispatch; this keeps a run that got past
-    it from running on another model."""
     allow = profile.allowed("model") if profile is not None else None
     if allow is None:
         return None
@@ -244,9 +223,6 @@ def model_refusal(profile: Profile | None, run: Mapping) -> str | None:
 
 
 def pooled_model(context: RunContext, runtime: str) -> str | None:
-    """POOL_MODEL for a claude-code run of an agent in pool mode whose login is a lease's CLAUDE_CODE_OAUTH_TOKEN, as
-    Claude Code picked on the owner's Max login before pool mode: from that token alone it cannot read the account's
-    plan and starts on Sonnet (runs #1490 and #1526 of evo-agents against #1426); None for any other run."""
     if runtime != claude_home.RUNTIME or not claude_home.pooled(context.run):
         return None
     leased = claude_home.OAUTH_TOKEN in context.leased and bool(context.env.get(claude_home.OAUTH_TOKEN))
@@ -254,9 +230,6 @@ def pooled_model(context: RunContext, runtime: str) -> str | None:
 
 
 def session_model(context: RunContext, runtime: str) -> str | None:
-    """The model of the agent session: the run's, else the daemon's setting (``run_setting``), as before, else the
-    model of a pooled run's leased token (``pooled_model``); for a profile that limits models, the first of those that
-    it allows, else the first of its allowlist."""
     chosen = run_setting(context, runtime, "model") or pooled_model(context, runtime)
     profile = Profile.of(context.run)
     allow = profile.allowed("model") if profile is not None else None
@@ -266,18 +239,13 @@ def session_model(context: RunContext, runtime: str) -> str | None:
 
 
 def with_instructions(note: str, profile: Profile | None) -> str:
-    """``note``, the adapter's own text for the system prompt, and the profile's instructions after it."""
     if profile is None or not profile.instructions:
         return note
     text = INSTRUCTIONS_NOTE.format(name=profile.name, handle=profile.handle, instructions=profile.instructions)
     return f"{note}\n\n{text}"
 
 
-# Claude Code
-
-
 def claude_tools(profile: Profile) -> list[str] | None:
-    """The built-in tools of the session (``tools``); None for every one."""
     words = profile.words()
     skills = profile.allowed("skill")
     if words is None:
@@ -292,8 +260,6 @@ def claude_tools(profile: Profile) -> list[str] | None:
 
 
 def claude_settings(profile: Profile | None) -> dict:
-    """What ``ClaudeAgentOptions`` gains for the profile, besides the hook (``claude_hooks``) and the instructions:
-    nothing for a profile that limits no tool, skill or model."""
     if profile is None:
         return {}
     found: dict = {}
@@ -319,8 +285,6 @@ def claude_settings(profile: Profile | None) -> dict:
 
 
 def claude_call_refusal(profile: Profile, name: str, tool_input) -> str | None:
-    """Why the PreToolUse hook refuses a call of tool ``name`` with ``tool_input``: a tool of an MCP server, a skill,
-    or a subagent on a model, that the profile leaves out; None when it lets the call through."""
     given = tool_input if isinstance(tool_input, Mapping) else {}
     if name.startswith("mcp__"):
         server = name[len("mcp__") :].split("__", 1)[0]
@@ -338,12 +302,6 @@ def claude_call_refusal(profile: Profile, name: str, tool_input) -> str | None:
 
 
 def claude_hooks(profile: Profile | None, autonomy=None, floor=None, waits=None, networks=None) -> dict | None:
-    """The ``hooks`` of the session: a PreToolUse hook that refuses what ``claude_call_refusal`` refuses, and beside it
-    the hook of autonomy of a run with a snapshot, ``autonomy`` (``guards.autonomy.Gate``, ``RunContext.autonomy``), the
-    hook of waits of a plan run, ``waits`` (``guards.waits.WaitGuard``, ``RunContext.waits``), and the file floor of the
-    run, ``floor`` (``guards.autonomy.Floor``, ``RunContext.floor``), first, and the hook of networks, ``networks``
-    (``guards.networks.NetworkGuard``, ``RunContext.networks``); None when the profile limits no tool, skill
-    or model and the run has none of them."""
     hooks = []
     if floor is not None:
         from evo_agents.worker.guards.autonomy import claude_floor_hook
@@ -379,8 +337,6 @@ def claude_hooks(profile: Profile | None, autonomy=None, floor=None, waits=None,
 
 
 def claude_extra_servers(profile: Profile | None, status) -> list[str]:
-    """The MCP servers Claude Code's status (``get_mcp_status``) lists that the profile leaves out, other than one the
-    owner disabled."""
     if profile is None or profile.servers() is None or not isinstance(status, Mapping):
         return []
     extra = []
@@ -393,23 +349,16 @@ def claude_extra_servers(profile: Profile | None, status) -> list[str]:
 
 
 def claude_notes(profile: Profile | None) -> list[str]:
-    """What the run's log says of the session beyond ``summary``: the subagent tools left out for a skill
-    allowlist."""
     if profile is None or profile.allowed("skill") is None:
         return []
     return [NO_SUBAGENT_NOTE.format(label=profile.label)]
 
 
-# opencode
-
-
 def opencode_denied(profile: Profile) -> list[str]:
-    """opencode's permissions of the words the profile leaves out."""
     return [name for word in WORDS if not profile.allows_word(word) for name in OPENCODE_PERMISSIONS[word]]
 
 
 def opencode_permission(profile: Profile | None) -> dict | None:
-    """The ``permission`` of the server's config for the profile; None when it limits neither tool nor skill."""
     if profile is None:
         return None
     permission: dict = {name: "deny" for name in opencode_denied(profile)}
@@ -420,8 +369,6 @@ def opencode_permission(profile: Profile | None) -> dict | None:
 
 
 def opencode_env(env: Mapping[str, str], profile: Profile | None) -> dict[str, str]:
-    """The environment of the run's ``opencode serve``: ``env``, and for a profile that limits tools or skills
-    OPENCODE_CONFIG_CONTENT with its ``permission`` merged over what the variable already held."""
     permission = opencode_permission(profile)
     if permission is None:
         return dict(env)
@@ -437,8 +384,6 @@ def opencode_env(env: Mapping[str, str], profile: Profile | None) -> dict[str, s
 
 
 def opencode_rules(profile: Profile | None, servers: Iterable[str]) -> list[dict]:
-    """The session's rules for the profile, after the run's own: ``deny`` for each permission of a word it leaves out,
-    for the tools of each MCP server of ``servers`` it leaves out, and for each skill it does not allow."""
     if profile is None:
         return []
     found = [{"permission": name, "action": "deny", "pattern": "*"} for name in opencode_denied(profile)]
@@ -452,12 +397,7 @@ def opencode_rules(profile: Profile | None, servers: Iterable[str]) -> list[dict
     return found
 
 
-# Codex
-
-
 def codex_refusal(profile: Profile | None) -> str | None:
-    """Why Codex may not start the agent under the profile: it leaves out ``edit`` or limits skills, which Codex
-    cannot turn off; None otherwise."""
     if profile is None:
         return None
     if not profile.allows_word("edit"):
@@ -474,8 +414,6 @@ def codex_refusal(profile: Profile | None) -> str | None:
 
 
 def codex_servers(home: Path, worktree: Path) -> list[str]:
-    """The MCP servers of the owner's codex ``config.toml`` (in ``home``) and of the worktree's
-    ``.codex/config.toml``, each once."""
     found: list[str] = []
     for path in (home / "config.toml", worktree / ".codex" / "config.toml"):
         try:
@@ -489,8 +427,6 @@ def codex_servers(home: Path, worktree: Path) -> list[str]:
 
 
 def codex_config(profile: Profile | None, servers: Iterable[str]) -> dict:
-    """What the thread's ``config`` gains for the profile: the features and settings of the words it leaves out, and
-    the MCP servers of ``servers`` it leaves out turned off; nothing when it limits no tool."""
     if profile is None or profile.words() is None:
         return {}
     features = {name: False for name in CODEX_TOOL_FEATURES}

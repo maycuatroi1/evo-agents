@@ -34,14 +34,10 @@ WORKER_SKILLS = skills.WORKER_SKILLS
 
 
 def pool_of(labels: Sequence[str]) -> str | None:
-    """The pool a daemon's labels name, None for a worker outside a pool."""
     return next((label[len(POOL_LABEL) :] for label in labels if label.startswith(POOL_LABEL)), None)
 
 
 class NodeHub(Hub):
-    """The hub as ``SkillSync`` asks it, answered through the worker routes a pool node's token reads: no projects,
-    and the global skills and their bundles under /v1/worker/skills."""
-
     def __init__(self, url: str, token: str, timeout: float | None = None):
         options = {} if timeout is None else {"timeout": timeout}
         super().__init__(url, token, headers={runs.PROTOCOL_HEADER: runs.PROTOCOL_VERSION}, **options)
@@ -57,13 +53,11 @@ class NodeHub(Hub):
 
 
 def sync_once(url: str, token: str, env: Mapping[str, str]) -> Report:
-    """One ``hub skills sync`` of this machine's runtimes, with the worker token ``token``."""
     home = Path(env["HOME"]) if env.get("HOME") else None
     return SkillSync(NodeHub(url, token), home=home, env=env).run()
 
 
 async def sync_now(url: str, token: str, env: Mapping[str, str]) -> Report | None:
-    """Sync in a thread; the report, or None when the sync failed (logged)."""
     try:
         report = await asyncio.to_thread(sync_once, url, token, env)
     except HubError as exc:
@@ -89,7 +83,6 @@ async def sync_loop(
     *,
     every: float = runs.SKILL_SYNC_EVERY_SECONDS,
 ) -> None:
-    """Sync now, then every ``every`` seconds, until ``stopping`` is set."""
     while not stopping.is_set():
         await sync_now(url, token, env)
         with contextlib.suppress(asyncio.TimeoutError):

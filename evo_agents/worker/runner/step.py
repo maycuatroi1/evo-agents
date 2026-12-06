@@ -72,9 +72,6 @@ FOLLOW_UP_PROMPT = (
 
 
 class StepRun(RunKind):
-    """A run of one step: one worktree on the plan's branch, the agent in it, its verify commands run again, and the
-    branch pushed."""
-
     traits = run_kinds.KINDS["step"]
     chat = False
 
@@ -147,14 +144,11 @@ class StepRun(RunKind):
         )
 
     def claimed_verify(self) -> list[tuple[str | None, str]]:
-        """(step key, command) of the verify of a run of one step as its claim names it (``RunSpec.verify``); none
-        from an older hub."""
         key = self.run.spec.get("step_key")
         key = None if key is None else str(key)
         return [(key, item) for item in self.run.spec.get("verify") or [] if isinstance(item, str) and item.strip()]
 
     async def prepare(self, checkout: Path) -> None:
-        """The run's worktree of ``checkout``, the checkout of its repo, on the plan's branch."""
         run = self.run
         branch = run.branch
         async with run.daemon.repo_lock(checkout):
@@ -193,10 +187,6 @@ class StepRun(RunKind):
         run.note(f"Worktree {path} on {local_branch} at {base[:12]} ({start}).", worktree=str(path))
 
     async def adopt_lost(self, cls, checkout: Path) -> bool:
-        """Go on in the worktree and the session of the attempt before this one, which the hub lost on this worker
-        (``lost_of``, ``lost_session``), when they are still here as that attempt left them (``_lost_here``): take
-        over its worktree, on its branch again, its record no longer naming it, so the cleanup of that run leaves it
-        alone. Otherwise note why not, and the run makes a new worktree and starts a new session. Whether it goes on."""
         run, old_id = self.run, self.lost_of
         if old_id is None or not self.lost_session:
             return False
@@ -237,12 +227,6 @@ class StepRun(RunKind):
         return True
 
     async def _lost_here(self, cls, checkout: Path, old_id: int) -> tuple[dict, Path] | str:
-        """The record and worktree of lost attempt ``old_id`` when this run may go on in them and in its session: the
-        attempt is over here (``finished_at``, and no longer the daemon's), was a step run of this run's runtime of the
-        same checkout on this machine's host, and nothing went on from it yet; its worktree is still here, on its
-        branch or detached at that branch's tip (``release_branch``), and checked out on it again here; and the
-        runtime ``cls`` finds the record of the session (``Adapter.has_session``) in the environment its agent would
-        have there. Else why not."""
         run = self.run
         if run.spec.get("environment"):
             return "the run's agent runs in a container, which keeps no session"
@@ -272,9 +256,6 @@ class StepRun(RunKind):
         return refused if refused is not None else (record, path)
 
     async def run_agent(self, cls) -> None:
-        """Run the agent until its last turn is over (``Agent.turns``), on the run's prompt; one that goes on from a
-        lost attempt (``adopt_lost``) on LOST_PROMPT and the owner's messages, in that attempt's session, as a reopened
-        follow-up does on FOLLOW_UP_PROMPT; any other follow-up on the prompt and the owner's message."""
         run = self.run
         prompt, session_id = run.spec["prompt"], None
         if self.goes_on_lost:
@@ -297,8 +278,6 @@ class StepRun(RunKind):
             )
 
     def step_replay(self, commands: list[str]) -> gitops.Replay:
-        """How the push puts the run's commits on top of a plan branch other step runs moved on: the step's verify
-        runs again at the replayed head."""
         run = self.run
 
         async def verify_again(head: str) -> str | None:
@@ -314,8 +293,6 @@ class StepRun(RunKind):
         )
 
     async def commit_and_push(self, commands: list[str] | None = None) -> tuple[str, dict]:
-        """Commit what the agent left, and push the worktree's branch to the plan's branch on origin; the commit and
-        the diffstat of the run."""
         run = self.run
         wt = run.worktree
         commands = commands or []
@@ -369,8 +346,6 @@ class StepRun(RunKind):
         run.record.update({"commit_sha": commit_sha, "pushed": True})
         return commit_sha, diffstat
 
-    # What the parts every kind shares ask of it
-
     def watched(self) -> list[tuple[str, Path, str]]:
         run = self.run
         if run.worktree is None or self.base is None or not run.repo:
@@ -378,7 +353,6 @@ class StepRun(RunKind):
         return [(run.repo, run.worktree, self.base)]
 
     async def diff(self) -> bytes:
-        """The diff of the run's commits, empty when there is none."""
         if self.run.worktree is None or self.base is None:
             return b""
         with contextlib.suppress(gitops.GitError, OSError, asyncio.TimeoutError):
@@ -386,7 +360,6 @@ class StepRun(RunKind):
         return b""
 
     async def release_branch(self) -> None:
-        """Leave the plan's branch once the run is over, so it can be checked out elsewhere."""
         run = self.run
         if run.worktree is None or self.local_branch != run.branch or not run.worktree.exists():
             return

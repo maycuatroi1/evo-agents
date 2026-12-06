@@ -26,9 +26,6 @@ if TYPE_CHECKING:
 
 
 class Inbox:
-    """What of the run's inbox its agents have had (``delivered_upto``), and the decisions those messages answered
-    (``answered``)."""
-
     def __init__(self, run: Run):
         self.run = run
         self.delivered_upto = 0  # the inbox's messages up to this id were handed to the agent
@@ -39,8 +36,6 @@ class Inbox:
         self.texts: dict[int, str] = {}  # the text built for a message with files not handed yet: built once
 
     async def deliver(self) -> None:
-        """Hand the owner's waiting messages to the agent, then mark them delivered on the hub. Messages the agent
-        no longer takes (its last turn is over, or a person drives it) wait in the inbox for the next agent."""
         run, agent = self.run, self.run.agent
         if self.delivering or not agent.running or agent.adapter is None:
             return
@@ -79,9 +74,6 @@ class Inbox:
             self.delivering = False
 
     def handed(self, messages: list[dict]) -> None:
-        """Note that these messages of the inbox went to the agent: the decisions they answer are answered, and an
-        answer whose option ends the run (``ends_run``) ends it once the agent's turn is over, whether or not the
-        heartbeat said ``finish`` yet (``Run.request_finish``)."""
         self.delivered_upto, answers = transitions.handed(messages, self.delivered_upto)
         self.texts = {key: text for key, text in self.texts.items() if key > self.delivered_upto}
         self.answered |= answers
@@ -90,7 +82,6 @@ class Inbox:
             self.run.request_finish()
 
     async def ack(self, ack: int) -> None:
-        """Mark the inbox's messages up to ``ack`` delivered, trying a few times."""
         run = self.run
         try:
             await hub_retry(HARD_STOP_TRIES + 1).acall(
@@ -103,13 +94,11 @@ class Inbox:
             log.warning("inbox not acknowledged", extra={"run_id": run.id, "error": str(exc)})
 
     def ack_pending(self) -> None:
-        """The agent that started has the messages its prompt carries: mark them delivered."""
         if self.pending_ack is not None:
             ack, self.pending_ack = self.pending_ack, None
             self.run.spawn(self.ack(ack))
 
     async def unread(self) -> list[dict]:
-        """The inbox's messages the agent has not had yet; none when the hub does not answer."""
         run = self.run
         try:
             messages = await run.daemon.hub.inbox(run.id)
@@ -119,17 +108,12 @@ class Inbox:
         return transitions.unread(messages, self.delivered_upto)
 
     async def take(self, messages: list[dict]) -> str:
-        """The text of these messages for the agent's next prompt, with the files each carries saved and listed
-        (``text_of``); they are acknowledged once it starts."""
         texts = [await self.text_of(message) for message in messages]
         self.handed(messages)
         self.pending_ack = self.delivered_upto
         return "\n\n".join(texts)
 
     async def text_of(self, message: dict) -> str:
-        """The text of an inbox message for the agent: as the hub gave it, and after it the block that lists the files
-        it carries, saved under ``.evo-run/inbox/<its id>/`` (``receive``). Built once for a message: one the agent
-        did not take (its turn took no more input) goes to the next prompt as it was, its files not fetched again."""
         text = str(message.get("text") or "")
         files = [entry for entry in message.get("attachments") or [] if isinstance(entry, dict)]
         if not files:
@@ -144,8 +128,6 @@ class Inbox:
 
 
 async def receive(run: Run, folder: str, files: list[dict]) -> list[attachments.Saved]:
-    """The files of a message saved for the run's agent under ``.evo-run/inbox/<folder>/`` of its directory
-    (``attachments.save_files``); each one not saved is a ``system`` event of the run saying which and why."""
     root = run.worktree
     if root is None:
         why = "the run has no directory for files yet"

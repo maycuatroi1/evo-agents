@@ -53,9 +53,6 @@ def rows_questions(
     limit: int = DEFAULT_LIMIT,
     ceiling: tuple[int, int] | None = None,
 ) -> Found:
-    """The questions of the rows of a build (``evo_agents.kg.snapshot.core.StoreRows``), read as a reader without an
-    audience reads them. ``ceiling`` is the (level, location) of the most a reader of the set may see: a commit above
-    it asks nothing."""
     public = sorted(n for n in rows.nodes if n[10] is None)
     commits = [(n[0], n[3], n[6], n[7]) for n in public if n[1] == "Commit"]
     held: dict[str, set[str]] = {}
@@ -98,7 +95,6 @@ def _questions(
     limit: int,
     ceiling: tuple[int, int] | None,
 ) -> Found:
-    """The questions of the Commit node rows ``rows`` (node id, props, level, location), by node id."""
     found = Found()
     commits = []
     for node_id, props, level, location in rows:

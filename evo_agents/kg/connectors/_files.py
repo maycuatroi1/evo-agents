@@ -118,7 +118,6 @@ CONFIG_NAMES = {"Dockerfile", "Makefile", "Procfile", "Justfile", ".env.example"
 
 
 def excluded(path: str, exclude: list[str] | None, allow: list[str] | None = None) -> bool:
-    """The source's ``exclude`` always wins; a ``DEFAULT_EXCLUDE`` match is lifted by an ``allow`` glob."""
     if matches(path, list(exclude or [])):
         return True
     return matches(path, DEFAULT_EXCLUDE) and not matches(path, list(allow or []))
@@ -134,7 +133,6 @@ def selected(path: str, include: list[str] | None, exclude: list[str] | None, al
 
 
 def asset_item(item_id: str, path: str, *, rev: str, rev_time: str, uri: str | None, size: int) -> dict:
-    """A file known by path only (images, diagrams, archives): linkable, never read."""
     item = {
         "id": item_id,
         "kind": "asset",
@@ -150,7 +148,6 @@ def asset_item(item_id: str, path: str, *, rev: str, rev_time: str, uri: str | N
 
 
 def git_blob_sha(data: bytes) -> str:
-    """The SHA-1 git would give this content, so working-tree revisions match committed ones."""
     return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
 
 
@@ -164,7 +161,6 @@ def decode(data: bytes) -> str | None:
 
 
 def python_fragments(text: str) -> list[dict] | None:
-    """One fragment per top-level class or function, the rest in ``_module``. Disjoint line ranges."""
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):

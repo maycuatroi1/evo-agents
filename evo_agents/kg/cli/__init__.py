@@ -6,8 +6,6 @@ from evo_agents.clikit import Group
 
 
 def tree() -> Group:
-    """The ``kg`` group, every command in the order ``evo-agents kg --help`` lists them. Its modules are imported
-    here, so ``kg hook`` (``evo_agents.kg.cli.hook``) loads none of them."""
     from evo_agents.kg.cli.bench import BENCH
     from evo_agents.kg.cli.bind import BIND
     from evo_agents.kg.cli.build import BUILD
@@ -63,5 +61,4 @@ def tree() -> Group:
 
 
 def register(sub) -> None:
-    """``evo-agents kg`` on the subparsers of ``evo-agents``."""
     tree().attach(sub)

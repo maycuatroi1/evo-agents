@@ -40,15 +40,11 @@ CHUNK = 64 * 1024  # bytes read of a stream at a time
 
 
 def shell_of(env: dict[str, str]) -> str:
-    """The machine's shell: ``SHELL`` of the run's environment when it names a program, else /bin/sh."""
     shell = env.get("SHELL") or ""
     return shell if os.path.isabs(shell) and os.access(shell, os.X_OK) else "/bin/sh"
 
 
 class CommandRun(RunKind):
-    """A command run: the cron job's command line in a worktree of its repo, or in an empty directory, its output to the
-    run's log and its exit code the run's end."""
-
     traits = run_kinds.KINDS["command"]
     chat = False
     leaves_branch = False  # its worktree is detached: no branch to leave; it stays until the cleanup of old runs
@@ -61,7 +57,6 @@ class CommandRun(RunKind):
         self.dropped = 0  # lines past MAX_OUTPUT_LINES, counted only
 
     def repo(self) -> str | None:
-        """The repo the command runs in: the one entry of the run's repos; None when it names none."""
         names = access.repo_names(
             entry.get("repo") for entry in self.run.spec.get("repos") or [] if isinstance(entry, dict)
         )
@@ -105,15 +100,12 @@ class CommandRun(RunKind):
         await run.reports.end("done", summary=summary)
 
     def env(self) -> dict[str, str]:
-        """The command's environment: the one the daemon gives any run's commands, with no model's key."""
         env = self.run.agent.env()
         for key in MODEL_ENV_VARS:
             env.pop(key, None)
         return env
 
     async def execute(self, command: str, cwd: Path) -> int:
-        """Run ``command`` in ``cwd`` and log its output; its exit code. Stopped, with its processes gone, when the run
-        is cancelled or its timeout passes first."""
         run = self.run
         env = self.env()
         shell = shell_of(env)
@@ -155,7 +147,6 @@ class CommandRun(RunKind):
         return process.returncode
 
     async def kill(self, process: asyncio.subprocess.Process) -> None:
-        """End the command's process group: SIGTERM, then, past GRACE, SIGKILL of whatever is left of it."""
 
         async def ended(seconds: float) -> bool:
             with contextlib.suppress(TimeoutError):
@@ -166,7 +157,6 @@ class CommandRun(RunKind):
         await ended(GRACE)
 
     async def read(self, stream: asyncio.StreamReader | None, name: str) -> None:
-        """Log each line of ``stream`` (stdout or stderr, ``name``) as it comes."""
         if stream is None:
             return
         held = b""
@@ -195,7 +185,6 @@ class CommandRun(RunKind):
         self.run.event("output", {"stream": name, "line": text})
 
     def summary(self, code: int) -> str:
-        """What the run's end says: the exit code, and the lines of output logged and left out."""
         ended = f"exited {code}" if code >= 0 else f"was killed by signal {-code}"
         said = f"{self.lines} line(s) of output"
         if self.dropped:

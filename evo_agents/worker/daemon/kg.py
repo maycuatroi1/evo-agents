@@ -26,8 +26,6 @@ log = logging.getLogger("evo_agents.worker")
 
 
 class Graphs:
-    """The graphs ``daemon`` keeps fresh: the duties the hub gave it, and the loop that looks at each."""
-
     def __init__(self, daemon: Daemon):
         self.daemon = daemon
         self.on = kg_sync.enabled(daemon.env)
@@ -38,7 +36,6 @@ class Graphs:
         self._wrong: dict[str, tuple] = {}  # project -> what went wrong at its last look
 
     def report(self) -> dict | None:
-        """kg_sync of the heartbeat; None before the loop runs."""
         return self.sync.report(sorted(self.duties)) if self.sync is not None else None
 
     def stop(self) -> None:
@@ -46,8 +43,6 @@ class Graphs:
             self.sync.stop.set()
 
     def take_duties(self, value) -> None:
-        """The projects whose graph the hub asks this worker to keep fresh, with when it last took a run of each: a
-        project new to the list, or one whose time moved, wakes the loop of ``kg_sync``."""
         found = {}
         for item in value if isinstance(value, list) else []:
             if isinstance(item, dict) and isinstance(item.get("project"), str):
@@ -60,13 +55,11 @@ class Graphs:
             self.wake.set()
 
     def _checkouts(self, project: str) -> dict[str, Path]:
-        """The checkouts of ``project``'s repos here, by repo name."""
         prefix = f"{project}/"
         found = self.daemon.checkouts
         return {key[len(prefix) :]: Path(entry["path"]) for key, entry in found.items() if key.startswith(prefix)}
 
     def _lock(self, loop: asyncio.AbstractEventLoop):
-        """A context manager for the thread of a look: it holds the daemon's lock of a checkout, as a run does."""
         repo_lock = self.daemon.repo_lock
 
         async def acquire(path: Path) -> None:
@@ -91,7 +84,6 @@ class Graphs:
         return locked
 
     async def loop(self) -> None:
-        """Look at each project of kg_sync every ``every`` seconds, and at once at one whose time moved."""
         loop = asyncio.get_running_loop()
         daemon = self.daemon
         hub = Hub(daemon.config.url, daemon.token, headers={runs.PROTOCOL_HEADER: runs.PROTOCOL_VERSION})

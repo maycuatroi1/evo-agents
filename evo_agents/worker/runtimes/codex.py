@@ -136,9 +136,6 @@ COMPACT_SETTINGS = (
 
 
 def login_fingerprint(home: Path) -> str | None:
-    """A hash of the account id and ``last_refresh`` of ``auth.json`` in ``home``, 32 hex digits, for the heartbeat:
-    two workers that report the same one hold a copy of one login, and the hub warns (``codex-login-shared``). The
-    token is never read into it, nor sent; None when the file is missing or has no account id."""
     try:
         data = json.loads((home / "auth.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -158,10 +155,6 @@ WARN_AT = 0.8  # the share of a window from which the report says allowed_warnin
 
 
 def rate_limit_event(params: dict) -> dict | None:
-    """``account/rateLimits/updated`` as the ``rate_limit_event`` Claude Code writes (``runner.limits``): codex's
-    ``primary`` window is the ``five_hour`` and its ``secondary`` the ``seven_day``, each with the share used
-    (``usedPercent`` as a fraction) and ``resetsAt``; None when it names no window. The status is never
-    ``rejected``: codex says when it refuses a request."""
     limits = params.get("rateLimits")
     limits = limits if isinstance(limits, dict) else {}
     windows: dict[str, dict] = {}
@@ -193,10 +186,6 @@ def rate_limit_event(params: dict) -> dict | None:
 
 
 def limit_of_turn(error: str | None, code, rate_limits: dict | None) -> dict | None:
-    """The usage limit a failed turn of codex names (``usage_limits``): its error's codexErrorInfo says
-    usageLimitExceeded, or its message reads as one ("You've hit your usage limit ... try again in 3 days 2 hours");
-    the reset is the one the message names, else that of the fullest window of the last ``account/rateLimits/updated``
-    (``rate_limits``, as ``rate_limit_event`` reads it). None for any other end."""
     coded = bool(code) and bool(usage_limits.USAGE_CODES.search(json.dumps(code, default=str)))
     info = (rate_limits or {}).get("rate_limit_info") or {}
     kind = info.get("rateLimitType") if isinstance(info.get("rateLimitType"), str) else None
@@ -205,7 +194,6 @@ def limit_of_turn(error: str | None, code, rate_limits: dict | None) -> dict | N
 
 
 def codex_home(env: Mapping[str, str]) -> Path:
-    """``$CODEX_HOME``, else ``~/.codex``."""
     value = env.get("CODEX_HOME")
     if value:
         return Path(value).expanduser()
@@ -213,7 +201,6 @@ def codex_home(env: Mapping[str, str]) -> Path:
 
 
 def config_models(text: str) -> list[str]:
-    """The ``model`` of a codex ``config.toml``, then the ``model`` of each of its profiles."""
     try:
         data = tomllib.loads(text)
     except ValueError:
@@ -226,7 +213,6 @@ def config_models(text: str) -> list[str]:
 
 
 def cached_models(text: str) -> list[str]:
-    """The slugs codex offers in its model picker, from its ``models_cache.json``."""
     try:
         data = json.loads(text)
     except ValueError:
@@ -240,7 +226,6 @@ def cached_models(text: str) -> list[str]:
 
 
 def home_models(home: Path) -> list[str]:
-    """What ``models`` reports, from the codex home ``home``: each model once, the config's first."""
     found: list[str] = []
     for name, read in (("config.toml", config_models), (MODELS_CACHE, cached_models)):
         try:
@@ -252,8 +237,6 @@ def home_models(home: Path) -> list[str]:
 
 
 def owner_compact_keys(home: Path, worktree: Path) -> set[str]:
-    """The keys of COMPACT_SETTINGS the owner's codex config sets: at the top of ``config.toml`` in ``home`` or in the
-    profile its ``profile`` names, or in the worktree's ``.codex/config.toml``."""
     keys = {key for key, _, _ in COMPACT_SETTINGS}
     found: set[str] = set()
     for path in (home / "config.toml", worktree / ".codex" / "config.toml"):
@@ -270,10 +253,6 @@ def owner_compact_keys(home: Path, worktree: Path) -> set[str]:
 
 
 def compact_config(env: Mapping[str, str], owned: set[str] | frozenset[str] = frozenset()) -> dict[str, int]:
-    """What the thread's ``config`` gains for compaction: each key of COMPACT_SETTINGS that ``owned`` (the owner's
-    config) leaves unset, at its variable's value when that is a whole number of tokens, else at its default; nothing
-    for a key whose variable is ``off`` or ``0``, which leaves codex's own. Codex caps the compaction limit at 90% of
-    the model's context window."""
     found: dict[str, int] = {}
     for key, setting, default in COMPACT_SETTINGS:
         if key in owned:
@@ -286,23 +265,17 @@ def compact_config(env: Mapping[str, str], owned: set[str] | frozenset[str] = fr
 
 
 def thread_compaction(context: RunContext) -> dict[str, int]:
-    """``compact_config`` for the run of ``context``, the keys its owner's codex config sets left out; the terminal UI
-    passes the same with ``-c``."""
     owned = owner_compact_keys(codex_home(context.env), Path(context.worktree))
     return compact_config(context.env, owned)
 
 
 def config_args(context: RunContext, effort: str | None) -> list[str]:
-    """The ``-c`` options of the terminal UI on the run of ``context``: the reasoning effort ``effort``, then
-    ``thread_compaction``, as the headless thread's config has them, and the gateway's model provider
-    (``gateway.codex_args``)."""
     settings: dict[str, object] = {"model_reasoning_effort": json.dumps(effort)} if effort else {}
     settings.update(thread_compaction(context))
     return [part for key, value in settings.items() for part in ("-c", f"{key}={value}")] + gateway.codex_args(context)
 
 
 def wire(payload) -> dict:
-    """A notification's params as the app-server sent them (camelCase JSON)."""
     if hasattr(payload, "model_dump"):
         return payload.model_dump(by_alias=True, mode="json", exclude_none=True, warnings=False)
     params = getattr(payload, "params", None)
@@ -310,7 +283,6 @@ def wire(payload) -> dict:
 
 
 def snake(usage: dict) -> dict:
-    """Token counts as ``codex exec --json`` names them: ``inputTokens`` -> ``input_tokens``."""
     return {_CAMEL.sub("_", key).lower(): value for key, value in usage.items()}
 
 
@@ -368,7 +340,6 @@ def _completed(item: dict) -> list[AgentEvent]:
 
 
 def events_of(method: str, params: dict) -> list[AgentEvent]:
-    """The hub's events for one notification of the app-server."""
     if method in SKIPPED:
         return []
     if method == "item/started":
@@ -403,8 +374,6 @@ class CodexAdapter(QueueAdapter):
 
     @classmethod
     def detect(cls) -> Detection:
-        """The runtime as ``QueueAdapter`` finds it, with the fingerprint of the machine's login (``login_fingerprint``)
-        when it is available."""
         found = super().detect()
         if not found.available:
             return found
@@ -412,7 +381,6 @@ class CodexAdapter(QueueAdapter):
 
     @classmethod
     def models(cls) -> list[str] | None:
-        """The models of the owner's codex config and of codex's model picker; None when it names none."""
         return home_models(codex_home(os.environ)) or None
 
     @classmethod
@@ -423,14 +391,12 @@ class CodexAdapter(QueueAdapter):
 
     @classmethod
     def has_session(cls, env: Mapping[str, str], session_id: str) -> bool:
-        """Whether Codex's rollout of the thread is in the codex home of ``env``, which ``thread/resume`` loads."""
         from evo_agents.worker.interactive.core import codex_rollout
 
         return codex_rollout(env, session_id) is not None
 
     @classmethod
     def tells_sessions(cls, env: Mapping[str, str]) -> bool:
-        """Codex keeps its rollouts in the codex home of ``env``, which ``has_session`` reads."""
         return True
 
     @classmethod
@@ -458,18 +424,14 @@ class CodexAdapter(QueueAdapter):
         self.server_version: str | None = None
 
     def mcp_servers(self) -> list[str]:
-        """The MCP servers of the owner's codex config and of the worktree's (``profiles.codex_servers``)."""
         return profiles.codex_servers(codex_home(self.context.env), Path(self.context.worktree))
 
     def make_codex(self, config):
-        """The SDK's client; a test hands it one of its own."""
         from openai_codex import AsyncCodex
 
         return AsyncCodex(config)
 
     async def add_packs(self, config: dict) -> None:
-        """Give the thread the run's agent packs: their MCP servers in its ``config``, their skill directories as extra
-        roots of the app-server's skills; and to a run of the Curator or a task run the hub's MCP server (``hub_tools``)."""
         profile = profiles.profile_of(self.context)
         hub = hub_tools.codex_servers(self.context, self.mcp_servers(), profile)
         servers = {**hub, **packs.codex_servers(self.context.packs)}
@@ -480,7 +442,6 @@ class CodexAdapter(QueueAdapter):
             await self.set_skill_roots(roots)
 
     async def set_skill_roots(self, roots: list[str]) -> None:
-        """The app-server's ``skills/extraRoots/set``, which the SDK has no method for; a test records it."""
         from openai_codex.generated.v2_all import SkillsExtraRootsSetResponse
 
         params = {"extraRoots": roots}
@@ -574,9 +535,6 @@ class CodexAdapter(QueueAdapter):
             self.emit(events_of(notification.method, params))
 
     def _tokens(self, usage: dict) -> None:
-        """A ``thread/tokenUsage/updated``: the thread's total so far, and the context of its last request
-        (``last.inputTokens``, the cached part counted in it) for the peak; the cache tokens of the first request that
-        read any context for FIRST_REQUEST."""
         total, last = usage.get("total"), usage.get("last")
         if isinstance(total, dict):
             self._usage = snake(total)
@@ -606,8 +564,6 @@ class CodexAdapter(QueueAdapter):
 
     @staticmethod
     def _cause(error: str | None) -> str | None:
-        """``credentials`` for a 401 of codex: the machine's login is refused, so the run moves to another worker and
-        the night shift's breaker does not count it."""
         return "credentials" if error and UNAUTHORIZED.search(error) else None
 
     async def _take(self, text: str) -> None:

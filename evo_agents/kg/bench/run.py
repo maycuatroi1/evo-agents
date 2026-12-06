@@ -101,7 +101,6 @@ def check_parts(parts, sealed: bool) -> tuple[str, ...]:
 
 
 def select(cache: Path, bench: str, lay: graphs.Layout, options: Options) -> Selection:
-    """The tasks of ``bench`` in the parts asked for, sampled when asked or when building them would pass max_hours."""
     tasks, deduped = load_tasks(cache, bench)
     skip = {r.lower() for r in options.exclude}
     mine = [t for t in tasks if t.split in options.parts and t.repo.lower() not in skip]
@@ -143,7 +142,6 @@ def select(cache: Path, bench: str, lay: graphs.Layout, options: Options) -> Sel
 
 
 def write_questions(path: Path, selection: Selection) -> None:
-    """The selected tasks as a `kg eval` question set (with each task's part and repo, which `kg eval` keeps unread)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
         f.write(json.dumps({"set": f"bench-{selection.bench}", "version": 1}) + "\n")
@@ -153,7 +151,6 @@ def write_questions(path: Path, selection: Selection) -> None:
 
 
 def evo_ak_sha() -> str | None:
-    """The commit of the evo-agents checkout this code runs from, None when it is installed from a package."""
     try:
         out = subprocess.run(
             ["git", "-C", str(Path(__file__).resolve().parent), "rev-parse", "HEAD"],
@@ -166,11 +163,7 @@ def evo_ak_sha() -> str | None:
     return out.stdout.strip() or None if out.returncode == 0 else None
 
 
-# -- scoring -------------------------------------------------------------------------------------------------------
-
-
 def task_metrics(outcome: Outcome) -> dict:
-    """The numbers of one task that ``compare`` pairs: line scores, Acc@k, hit@5, MRR, tokens and time."""
     q = outcome.question
     files = len(q.files)
     file_ranks, node_ranks = outcome.ranks[:files], outcome.ranks[files:]
@@ -216,7 +209,6 @@ def _mean(values) -> float | None:
 
 
 def part_numbers(records: list[dict], outcomes: list[Outcome], method: str, primary: str) -> dict:
-    """A part of a set: n, the primary metric, the `kg eval` row of ``method``, the primary per language."""
     mine = [r for r in records if r["method"] == method and r["skipped"] is None]
     picked = [o for o in outcomes if o.method == method]
     languages: dict[str, dict] = {}
@@ -234,8 +226,6 @@ def part_numbers(records: list[dict], outcomes: list[Outcome], method: str, prim
 
 
 def ensure_vectors(project_dir: Path, cache: Path) -> None:
-    """Put into the graph of the project in ``project_dir`` the vectors of its rows, those the repo's other snapshots
-    had read from ``cache`` (``rows_file.VectorFile``), and keep the graph again when they changed."""
     from evo_agents.kg.bench import rows_file
     from evo_agents.kg.graph.rows import RowsVectors
     from evo_agents.kg.rank import semantic
@@ -255,8 +245,6 @@ def ensure_vectors(project_dir: Path, cache: Path) -> None:
 
 @dataclass
 class Asked:
-    """What asking one repo's tasks gave: per search, the task records and the outcomes by part; build counts."""
-
     records: dict[str, list[dict]]
     outcomes: dict[str, dict[str, list[Outcome]]]
     built: int = 0
@@ -266,8 +254,6 @@ class Asked:
 
 
 def session_of(project, search: str, files: tuple | None = None, snap=None):
-    """A CLI session on ``project`` that ranks the way ``search`` says (``kg bench --search``), or by plain BM25. It
-    reads ``snap``, else the graph the bench keeps in the project (``rows_file``)."""
     from evo_agents.kg.bench import rows_file
 
     session = rows_file.RowsSession(project, "cli", snap if snap is not None else rows_file.snapshot_of(project.root))
@@ -282,8 +268,6 @@ def session_of(project, search: str, files: tuple | None = None, snap=None):
 
 
 def snapshot_session(session):
-    """A session that answers kg_search on the in-RAM snapshot ``session`` (a ``rows_file.RowsSession``) reads, as
-    its clearance and audience read it (``evo_agents.kg.snapshot.search``)."""
     from evo_agents.kg.snapshot.search import SnapshotSearch, SnapshotSession
 
     view = session.view()
@@ -294,8 +278,6 @@ def snapshot_session(session):
 
 
 def ask_repo(cache: Path, bench: str, tasks: list[Task], options: Options) -> Asked:
-    """Build each graph ``tasks`` need (one repo's) and ask each task with every search of ``options``; with ``prune``,
-    a graph goes once its last task was asked, and the clone once the repo's last was."""
     from evo_agents.kg import settings as kg_settings
 
     with kg_settings.overriding(options.tuning):
@@ -359,7 +341,6 @@ def _ask_repo(cache: Path, bench: str, tasks: list[Task], options: Options) -> A
 
 
 def ranking_digest() -> str:
-    """Digest of the code that ranks and serves a search (not of the graph's extractor): a change of it asks again."""
     from evo_agents.kg import asked, search, text
     from evo_agents.kg.rank import core as rank
     from evo_agents.kg.rank import locate, ppr, semantic
@@ -376,8 +357,6 @@ def ranking_digest() -> str:
 
 
 def ask_repo_kept(cache: Path, bench: str, tasks: list[Task], options: Options) -> Asked:
-    """``ask_repo``, keeping each repo's answer in the cache so a run that dies (out of memory, a reboot) goes on from
-    the repos it finished: the shard is named by the extractor, the searches, the question budget and the task ids."""
     lay = graphs.layout(cache)
     key = json.dumps(
         [
@@ -405,7 +384,6 @@ def ask_repo_kept(cache: Path, bench: str, tasks: list[Task], options: Options) 
 
 
 def by_repo(tasks: list[Task]) -> list[list[Task]]:
-    """The tasks in groups of one repo each, in the order the repos first come, each in its tasks' order."""
     groups: dict[str, list[Task]] = {}
     for task in tasks:
         groups.setdefault(task.repo.lower(), []).append(task)
@@ -431,8 +409,6 @@ def _asked_all(cache: Path, bench: str, groups: list[list[Task]], options: Optio
 
 
 def run_bench(cache: Path, bench: str, options: Options) -> tuple[dict[str, dict], dict[str, list[dict]], Selection]:
-    """Build what is missing and ask every selected task of ``bench`` once a search of ``options``, a repo at a time
-    (``jobs`` repos at once); per search, the set's part of the summary and its task records."""
     lay = graphs.layout(cache)
     selection = select(cache, bench, lay, options)
     write_questions(datasets.data_dir(cache, bench) / "questions.jsonl", selection)
@@ -477,7 +453,6 @@ def run_bench(cache: Path, bench: str, options: Options) -> tuple[dict[str, dict
 
 
 def score_local(name: str, question_set: QuestionSet, session_for, checkouts_for, options: Options, digest: str):
-    """A local `kg eval` set (such as evo-agents' 830 questions) on a graph of this machine, in tune and holdout."""
     parts = [p for p in options.parts if p != TEST]
     questions = [q for q in question_set.questions if q.split in parts]
     if not questions:
@@ -523,14 +498,12 @@ def local_checkouts(project: str | None):
 
 
 def rank_state() -> dict:
-    """The learned order of kg_search the run asked with ($EVO_KG_RANK, evo_agents.kg.rank.core)."""
     from evo_agents.kg.rank import core as rank
 
     return rank.state()
 
 
 def summary(benches: dict[str, dict], records: list[dict], options: Options, search: str | None = None) -> dict:
-    """The summary of a run (see the module): what it ran, with what, and its numbers per set, part and task."""
     return {
         "format": FORMAT,
         "created_at": utc_now(),
@@ -563,7 +536,6 @@ def progress_to_stderr(line: str) -> None:
 
 
 def build_bench(cache: Path, bench: str, options: Options) -> tuple[Selection, list[graphs.Built]]:
-    """Build the graphs the selected tasks of ``bench`` need, scoring nothing: ``run`` then reuses them."""
     lay = graphs.layout(cache)
     selection = select(cache, bench, lay, options)
     say = options.progress or (lambda line: None)

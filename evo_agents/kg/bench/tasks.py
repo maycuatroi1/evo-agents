@@ -59,7 +59,6 @@ class Task:
         return repo_split(self.repo)
 
     def as_question(self) -> Question:
-        """The task as one `kg eval` question: the issue verbatim, the answers as the graph names them."""
         return Question(
             id=self.id,
             text=self.question,
@@ -70,7 +69,6 @@ class Task:
         )
 
     def eval_line(self) -> dict:
-        """The question as a line of a `kg eval` set."""
         q = self.as_question()
         line = {"id": q.id, "question": q.text, "type": q.type, "files": list(self.files), "nodes": list(q.nodes)}
         if self.lines:
@@ -83,7 +81,6 @@ def _fraction(text: str) -> float:
 
 
 def repo_split(repo: str) -> str:
-    """The part a repo's tasks fall in, in every set: by the hash of its name, LocBench's repos never in tune."""
     name = repo.strip().lower()
     u = _fraction(f"kg-bench:{name}")
     part = TUNE if u < TUNE_SHARE else HOLDOUT if u < TUNE_SHARE + HOLDOUT_SHARE else TEST
@@ -122,7 +119,6 @@ def read_tasks(cache: Path, bench: str) -> list[Task]:
 
 
 def load_tasks(cache: Path, bench: str) -> tuple[list[Task], int]:
-    """The tasks of ``bench`` once the sets before it in DEDUPE_ORDER took theirs, and how many that left out."""
     if bench not in CODE_BENCHES:
         raise BenchError(f"no code bench {bench!r}: one of {', '.join(CODE_BENCHES)}")
     taken: set[str] = set()
@@ -144,7 +140,6 @@ def load_tasks(cache: Path, bench: str) -> tuple[list[Task], int]:
 
 
 def sample(tasks: list[Task], size: int, seed: int) -> list[Task]:
-    """``size`` of ``tasks``, a fixed share of each repo (see the module); all of them when ``size`` is not less."""
     if size >= len(tasks):
         return list(tasks)
     groups: dict[str, list[Task]] = {}

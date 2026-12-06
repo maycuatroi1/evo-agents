@@ -14,7 +14,6 @@ from evo_agents.kg.cli.profile import SINK
 
 
 def quietly(command):
-    """``command`` with its stdout dropped, and its errors still on stderr."""
 
     def run(args) -> int:
         with contextlib.redirect_stdout(io.StringIO()):

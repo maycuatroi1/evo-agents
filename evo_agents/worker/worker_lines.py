@@ -9,7 +9,6 @@ from datetime import datetime
 
 
 def _ago(value: str | None, now: datetime) -> str:
-    """``value``, an ISO time from the hub, as a span before ``now``: 40s ago, 12m ago, 3h ago, 2d ago."""
     if not value:
         return "never"
     seconds = max(0, int((now - datetime.fromisoformat(value)).total_seconds()))
@@ -30,8 +29,6 @@ def _updating(worker: dict) -> str:
 
 
 def _health(worker: dict) -> str:
-    """The free disk of its worktrees and each runtime's login, as its last heartbeat said; empty from an older
-    daemon or hub."""
     health = worker.get("health") or {}
     parts = []
     disk = health.get("disk") or {}
@@ -45,8 +42,6 @@ def _health(worker: dict) -> str:
 
 
 def _red_networks(worker: dict, now: datetime) -> str:
-    """The networks its latest probe did not reach, with why and when; nothing when it reached them all, or for an
-    older hub."""
     red = [
         f"{network['project']}/{network['name']} {network.get('error') or '?'} {_ago(network.get('probed_at'), now)}"
         for network in worker.get("red_networks") or ()
@@ -55,7 +50,6 @@ def _red_networks(worker: dict, now: datetime) -> str:
 
 
 def describe(worker: dict, now: datetime) -> str:
-    """One line for ``worker``, a row of GET /v1/workers."""
     version = worker.get("agent_version") or "?"
     if worker.get("agent_commit"):
         version += f" at {worker['agent_commit'][:7]}"

@@ -77,7 +77,6 @@ class Requirement:
 
 
 def _logical_lines(text: str) -> list[tuple[int, str]]:
-    """The lines of ``text`` with continuations joined and comments dropped, each with its first line number."""
     out: list[tuple[int, str]] = []
     pending, start = "", 0
     for number, raw in enumerate(text.splitlines(), 1):
