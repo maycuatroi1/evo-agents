@@ -207,6 +207,14 @@ evo-agents hub market licenses
 Once the money arrives, a hub admin of the seller marks the order paid with the invoice number. That issues the
 licence, an Ed25519 signature over the plugin, the buying hub's id and the days it covers.
 
+A licence is a token, `base64url(payload) + "." + base64url(signature)` without padding
+(`evo_agents/plugins/license.py`). The payload is JSON with sorted keys and no spaces: `v` 1, `plugin`, `publisher`,
+the buying hub's stable id `hub`, `from` and `until` (dates in UTC, `until` the first day it no longer covers), the
+seller's `order`, its own id `license`, `seller`, the `key` that signed it and when it was `issued`. The signature
+is Ed25519 over `b"evo-license/1\n" + payload`, so a signature of another kind of message never reads as a licence.
+A hub refuses a token whose key the index does not list for its seller, whose signature is wrong, or that grants
+another hub or plugin.
+
 ```sh
 evo-agents hub market orders --state open
 evo-agents hub market paid ORD-2026-0001 --invoice INV-0042

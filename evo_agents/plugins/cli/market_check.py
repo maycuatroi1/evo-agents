@@ -1,8 +1,5 @@
-"""``evo-agents plugin market-check FILE [--releases]``: the index of a market, ``market.json``, against
-plugin-market-v1 (``evo_agents.plugins.market``); with ``--releases``, the latest GitHub release of each free isolated
-plugin it lists carries the bundle and its signature, which the identity the index names signed
-(``evo_agents.plugins.releases``). It reads GitHub at ``GITHUB_API_URL`` (default https://api.github.com) with
-``GITHUB_TOKEN`` when set; exit 1 on any problem."""
+"""``evo-agents plugin market-check FILE [--releases]``: a market's ``market.json`` against plugin-market-v1, and
+with ``--releases`` the bundle and signature of each free isolated plugin's latest GitHub release."""
 
 from __future__ import annotations
 

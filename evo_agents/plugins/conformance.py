@@ -1,30 +1,5 @@
-"""``evo-agents plugin test <directory>``: what a plugin must satisfy before a hub runs it, as ``evo-agents kg connector
-test`` does for a connector of kg/1.
-
-Checks, in order:
-
-- ``manifest``: evo-plugin.json reads (``evo_agents.plugins.manifest``);
-- ``bundle``: the directory packs into a bundle (``evo_agents.plugins.bundle.pack``);
-- ``backend``: an isolated plugin that contributes to a point it serves from a backend (routes, MCP tools, jobs,
-  events, channels) declares one, and the files it names are in the bundle;
-- ``environment``: its virtual environment builds as the plugin host builds it, in a directory of its own, its
-  requirements only ``name==version --hash=sha256:...`` lines installed from the wheels in the bundle;
-- ``initialize``: started with the host's command and an environment built from nothing, it answers ``initialize``
-  within the timeout, naming plugin/1, its id and its version, and lists exactly the MCP tools the manifest
-  contributes, each with an input schema;
-- ``ping``;
-- one check per extension point it serves: each contribution called once with the smallest params plugin/1 allows,
-  and the result checked against the method's schema;
-- ``unknown-method``: a method plugin/1 lacks gets error -32601, and the backend serves on;
-- ``malformed-line``: a line that is not JSON gets error -32700 with id null, or nothing, and the backend serves on;
-- ``records``: a stand-in hub (``evo_agents.plugins.fake_hub``) answers the records API on 127.0.0.1; a plugin that
-  asks for records without ``records:use`` in its permissions, for another project's, or on behalf of a person
-  with a delegation the call did not carry fails here;
-- ``stdout``: nothing but plugin/1 responses on stdout, logs going to stderr;
-- ``shutdown``: it answers ``shutdown`` and exits within the grace period.
-
-A check that cannot run because an earlier one failed is reported as skipped, and fails. Standard library only.
-"""
+"""``evo-agents plugin test <directory>``: the checks a plugin must pass before a hub runs it, reported in order,
+a check that cannot run because an earlier one failed counting as failed."""
 
 from __future__ import annotations
 
@@ -49,7 +24,7 @@ from evo_agents.plugins.fake_hub import RECORDS, FakeHub
 from evo_agents.plugins.manifest import MANIFEST_FILE, Manifest, ManifestError, read_manifest
 from evo_agents.plugins.process import BackendGone, BackendProcess, BackendTimeout
 
-DEFAULT_TIMEOUT = 10.0  # seconds for each answer
+DEFAULT_TIMEOUT = 10.0
 PROJECT = "conformance"
 DELEGATION = "evd_conformance-delegation-not-valid-on-any-hub-0000"
 TOKEN = "evp_conformance-token-not-valid-on-any-hub-0000000"
@@ -188,7 +163,7 @@ class Session:
             self.report.add("malformed-line", [f"cannot write to it: {exc}"])
             return
         problems = (await self.ask("ping", {}))[1]
-        if len(self.process.violations) > before:  # an answer with id null is no violation; parse_line keeps it
+        if len(self.process.violations) > before:
             problems += self.process.violations[before:]
         self.report.add("malformed-line", problems)
 
@@ -212,8 +187,7 @@ async def _run_backend(manifest: Manifest, root: Path, report: Report, timeout: 
 
 async def _run_backend_on(manifest: Manifest, root: Path, report: Report, timeout: float, hub: FakeHub) -> None:
     where = placement(root, manifest.id, manifest.version)
-    # The author's own plugin, under the caller's user: root too (CI runs this as root in the hub's image), which the
-    # trampoline refuses unless told, so that the plugin host never runs a backend as root by mistake.
+    # the author's own plugin may run as root (CI in the hub's image); the plugin host never does
     command = backend_command(where, manifest.backend["entry"], keep_root=True)
     process = BackendProcess(command, backend_env(where), where.data)
     try:

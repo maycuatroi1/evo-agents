@@ -1,15 +1,11 @@
-"""The canonical byte form every hash of kg/1 is computed over, and the form of a label's principal.
-
-They sit here, below both the graph (``evo_agents.kg.protocol``) and the harness loader, which hashes a plan the same
-way and checks a knowledge.yaml's audience, so neither imports the other.
-"""
+"""The canonical byte form every hash of kg/1 is computed over, and the form of a label's principal, below both the
+graph and the harness loader so neither imports the other."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 
-# A principal of a label's audience: a member of chat <id>, or one with a grant on <project> up to <level> at least.
 PRINCIPAL = r"^(chat:[1-9][0-9]*|grant:[a-z0-9][a-z0-9_.-]*:[A-Za-z0-9][A-Za-z0-9_.-]*)$"
 
 

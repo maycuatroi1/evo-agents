@@ -1,11 +1,4 @@
-"""Git run in one directory, with typed errors, in a blocking and an asyncio flavour (docs/structure.md, section
-Shared infrastructure).
-
-``Git(directory)`` runs ``git -C directory ARGS``; ``Git(None)`` runs git where the process is. Each call returns a
-``GitResult`` (exit code, stdout, stderr), or raises: ``GitTimeout`` when git gave no answer within the timeout,
-``GitUnavailable`` when it could not start, ``GitFailed`` when it exited other than 0 and the call checks. Callers
-word their own messages from the error's fields, so each keeps saying what it said before.
-"""
+"""Git run in one directory, with typed errors, blocking or asyncio (docs/structure.md, Shared infrastructure)."""
 
 from __future__ import annotations
 

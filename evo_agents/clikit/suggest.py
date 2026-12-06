@@ -1,7 +1,5 @@
-"""What the parser says when a command line is wrong: the usage of the deepest command chosen, and a few safe
-suggestions. A command that destroys something (``remove``, ``delete``, ...) is suggested only for a word that is
-one character away from it, so a typo never leads to it by more than a slip of the finger.
-"""
+"""What the parser says when a command line is wrong: the usage of the deepest command chosen and a few safe
+suggestions, a destructive one only for a word one character away from it."""
 
 from __future__ import annotations
 
@@ -13,7 +11,6 @@ from collections.abc import Callable, Iterable, Iterator
 MAX_SUGGESTIONS = 3
 DESTRUCTIVE_VERBS = frozenset({"remove", "delete", "revoke", "drop", "prune"})
 
-# (path of words above the wrong one, the wrong word, the non-option words typed after it) -> command lines
 Elsewhere = Callable[[tuple[str, ...], str, tuple[str, ...]], list[str]]
 
 _INVALID_CHOICE = re.compile(r"invalid choice: '([^']*)'")

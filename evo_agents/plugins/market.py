@@ -1,23 +1,5 @@
-"""A plugin market: ``market.json`` in a GitHub repo, read against
-``evo_agents/harness/schemas/plugin-market.schema.json`` (the seam plugin-market-v1), and the GitHub Releases that
-carry each plugin's bundle and signature.
-
-``read_market`` takes the index as JSON bytes or as an object already parsed and gives it back checked, or raises
-MarketError listing every problem: the schema's, then what a schema cannot say. Each plugin is listed once; a paid
-plugin names a seller the index lists, whose keys' ids match their keys; a core plugin names the Python package that
-ships it in a hub's image and is not sold by subscription (a core plugin is never installed from a market); a price
-has at most two decimals; a market lists at most MAX_PLUGINS plugins and MAX_SELLERS sellers.
-
-A release of plugin ``ID`` at version ``V`` carries the bundle ``ID-V.tar.gz`` (``evo-agents plugin pack``) and its
-signature beside it, ``ID-V.tar.gz.sigstore.json`` (``python -m sigstore sign``) or ``ID-V.tar.gz.sig.json``
-(``evo-agents plugin sign``). ``release_assets`` finds them in a release as the GitHub API describes it, and
-``check_release`` checks what was downloaded: the bundle reads, its manifest is the entry's plugin by the entry's
-publisher at the release's version, and the identity the index names for the publisher signed it.
-
-A hub and the ``evo-agents plugin market-check`` command both read releases through a ``Releases`` (the latest
-release of a repo, a release by tag, an asset's bytes), so the checks here never depend on how they reach GitHub.
-Standard library only, besides ``evo_agents.schema`` and the bundle and signature modules of this package.
-"""
+"""A plugin market: ``market.json`` read against plugin-market-v1, and the checks of the GitHub release that
+carries each plugin's bundle and signature (docs/market.md)."""
 
 from __future__ import annotations
 
@@ -46,12 +28,12 @@ from evo_agents.schema import errors, validate
 MARKET_FILE = "market.json"
 SCHEMA_ID = "plugin-market-v1"
 SCHEMA_FILE = Path(__file__).resolve().parent.parent / "harness" / "schemas" / "plugin-market.schema.json"
-MAX_MARKET = 1024 * 1024  # bytes of market.json
+MAX_MARKET = 1024 * 1024
 MAX_PLUGINS = 2000
 MAX_SELLERS = 50
-DEFAULT_SOURCE = "maycuatroi1/evo-agents-market"  # the market every hub lists unless its operator says otherwise
+DEFAULT_SOURCE = "maycuatroi1/evo-agents-market"
 REPO = re.compile(r"[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}")
-SIGNATURE_SUFFIXES = (".sigstore.json", ".sig.json")  # the files beside a bundle that sign it, in order of preference
+SIGNATURE_SUFFIXES = (".sigstore.json", ".sig.json")
 _TAG = re.compile(r"v?((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]{1,40})?)")
 
 

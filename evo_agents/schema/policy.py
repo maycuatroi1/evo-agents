@@ -1,17 +1,4 @@
-"""Sensitivity labels and sink clearances (definition D8).
-
-A label is an element of L = levels x 2^projects x locations x integrity x 2^principals. The order is "may flow to":
-a lower level, a subset of projects, a less restricted location, trusted integrity and a subset of principals sit
-lower. A sink may read x when label(x) is below the sink's clearance. A source with no label is treated as the highest
-level with integrity U (fail closed).
-
-The principals are the label's audience, strings with a prefix: ``chat:<id>``, a member of that chat, and
-``grant:<project>:<level>``, one with a grant on that project up to that level at least. A reader holds an audience
-too, and sees an item only when the item's audience is a subset of the reader's, as with projects; an item with no
-audience passes this dimension for every reader. Join takes the union, meet the intersection. An audience that cannot
-be read is the highest, TOP_AUDIENCE, which only the clearance of a sink holds and no reader: the item is seen by none
-(fail closed).
-"""
+"""Sensitivity labels and sink clearances (definition D8; docs/kg.md); an unreadable label or audience fails closed."""
 
 from __future__ import annotations
 
@@ -22,8 +9,8 @@ from evo_agents.schema.canonical import PRINCIPAL
 
 DEFAULT_LEVELS = ["public", "internal", "customer", "secret"]
 DEFAULT_LOCATIONS = ["any"]
-EVERY = "*"  # the principal that stands for all of them
-TOP_AUDIENCE = frozenset({EVERY})  # the highest audience: above every other, and below only itself
+EVERY = "*"
+TOP_AUDIENCE = frozenset({EVERY})
 _PRINCIPAL = re.compile(PRINCIPAL)
 
 
@@ -51,9 +38,9 @@ def audience_below(a: frozenset[str], b: frozenset[str]) -> bool:
 class Label:
     level: int
     location: int
-    integrity: str  # "T" (parser-derived, trusted) or "U" (free text, untrusted)
+    integrity: str
     projects: frozenset[str]
-    audience: frozenset[str] = frozenset()  # principals a reader must all be (module docstring)
+    audience: frozenset[str] = frozenset()
 
     def __post_init__(self):
         if EVERY in self.audience and self.audience != TOP_AUDIENCE:
@@ -230,7 +217,7 @@ class Policy:
         if name in self.locations:
             return self.locations.index(name)
         if name is None and default_low:
-            return len(self.locations) - 1  # a sink with no location restriction may receive any location
+            return len(self.locations) - 1
         return 0 if name is None else len(self.locations) - 1
 
     def level_name(self, level: int) -> str:

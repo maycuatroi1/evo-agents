@@ -1,26 +1,5 @@
-"""The server side of the core plugin builder (``evo_agents.core_plugins.builder``): the tool its agent proposes a
-change with, the event that reads an admin's answer in the thread, and the routes of the proposals.
-
-- ``propose`` is the tool ``builder__propose`` of the hub's /mcp. It answers the agent of a chat run of @builder:
-  the run (X-Evo-Run) is a chat run whose profile is the one the project's agent type builder created, the type is on,
-  and the member who dispatched the run is an admin of the project still. It checks the change against the setting as
-  it is now, keeps it pending, shows it in the thread and tells each member who may approve it (a notice
-  ``builder_proposal`` in the Inbox). It applies nothing. It also answers the agent of the Curator's review run on a
-  night of the lens product (plan loop-engine, criterion a9), for a change of the autonomy policy alone, while the
-  night shift's owner the run proposes for holds the writer role: the proposal has no thread, and its notice links to
-  the run.
-- ``on_message`` takes ``chat.message``: a member's message in the thread of a proposal that is only ``approve N``,
-  ``reject N`` or ``rollback N`` answers it, as that member, then the hub says what happened in the thread. A member
-  who may not decide it gets the hub's refusal there. A delivery made again finds the answer done, or the refusal
-  said, and says nothing.
-- ``router`` lists and shows a project's proposals, and answers and rolls one back, under /v1/x/builder/<project>/
-  for a member with a grant on the project; the agent of a run never answers one. ``proposals/waiting`` lists the
-  pending ones the caller may decide, where the web and ``evo-agents hub intake proposal`` find those an intake made,
-  which have no thread.
-
-Approving a proposal of kind plugin_install installs the release from GitHub (``market.service.install.install_github``) with
-what the request's app holds, or, in the thread, with the hub's engine, config, blob store and Sigstore.
-"""
+"""The server side of the core plugin builder: the tool ``builder__propose``, the event that reads an answer in the
+thread, and the routes of the proposals (docs/plugins.md, Builder)."""
 
 from __future__ import annotations
 
@@ -60,9 +39,9 @@ from evo_agents.plugins.signing import default_sigstore
 
 log = logging.getLogger(__name__)
 
-TYPE = "builder"  # the agent type of the manifest
-REVIEW = "review"  # the kind of the Curator's review run, which proposes through the lens product
-CURATOR = "The Curator"  # who proposes, in the title of the notice of a proposal of a review run
+TYPE = "builder"
+REVIEW = "review"
+CURATOR = "The Curator"
 COMMAND = re.compile(r"\s*(approve|reject|roll\s*back)\s+#?([1-9][0-9]{0,17})\s*[.!]?\s*", re.IGNORECASE)
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 422)}
 ProjectName = Annotated[str, Path(pattern=PROJECT_NAME)]

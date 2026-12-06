@@ -1,29 +1,6 @@
 """Check, before a merge into main, what the release tag's gate would find drifted: one command, one pytest run.
 
-The only CI is the release tag's, so a change that breaks a test it never ran turns the tag red. The tests that went red
-that way are the global ones (they read the whole tree, not one module), and the tests of a module another change
-moved. This runs both in a single ``pytest -n auto`` command, and checks that every import of ``evo_agents`` still
-resolves, in the package and in the tests.
-
-    python scripts/drift_check.py [--base REF] [--fix]
-
-- ``--base`` is the commit the change started from: ``origin/main`` by default, a tag when a release is checked. The
-  files that differ from the merge base with it (committed, staged, unstaged and untracked) select the test modules
-  that import a changed module of evo_agents, and the changed test files themselves. A changed module that more than
-  WIDE_IMPORTERS test files import (the app factory, the config, security) is wide: its importers are the whole hub
-  suite, which is the release tag's job, so they are left out and named; the global tests and the change's own tests
-  still run.
-- ``--fix`` writes the golden CLI contract again (the REGENERATE command of tests/hub/test_contract.py) before the
-  tests run, so a command you added or changed does not fail the contract on purpose.
-- It needs no network to the hub. The hub tests among those it selects need Postgres through ``EVO_HUB_TEST_DSN``, like
-  every hub test, and skip without it.
-
-pytest runs ``-n auto``, but under a memory limit (a worker's run scope, a cgroup) it takes no more workers than fit
-in it at WORKER_MB each, so a run of 4 GB is not killed by the kernel half way.
-
-It prints the time it ran and warns above BUDGET_SECONDS: cut what it selects before the global tests, because the
-global tests are the reason for it.
-"""
+Runs the global tests and those importing a changed module under ``pytest -n auto``; checks that every import resolves."""
 
 from __future__ import annotations
 
@@ -41,15 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 PACKAGE = "evo_agents"
 BUDGET_SECONDS = 180
-# A changed module imported by more test files than this selects the whole suite; its importers are left to the tag.
 WIDE_IMPORTERS = 30
-# Memory one pytest worker of the hub tests takes, and what the agent and the parent keep, under a cgroup limit. At
-# 700 MB a worker, a run's scope of 4096 MB started 3 and the kernel killed them:
-# three workers took 4682 MB at most on #17287's change, the biggest 1197 MB in the median and 2340 MB at most.
+# At 700 MB a worker, three hub-test workers outgrew a 4096 MB run scope and the kernel killed them.
 WORKER_MB = 1536
 RESERVED_MB = 1500
 GOLDEN = "tests/hub/golden/cli-contract.json"
-# The tests that read the whole tree or the whole CLI, so any change can turn one red.
 GLOBAL_TESTS = (
     "tests/hub/test_contract.py",
     "tests/test_no_raw_sql.py",
@@ -60,7 +33,7 @@ GLOBAL_TESTS = (
 )
 
 
-sys.path.insert(0, str(ROOT))  # the imports of tests/ read ``tests.hub``, and the package may not be installed
+sys.path.insert(0, str(ROOT))
 
 
 def git(*args: str) -> list[str]:
@@ -128,7 +101,7 @@ def workers() -> str:
     except (OSError, IndexError):
         return "auto"
     limits = []
-    for group in (own, *own.parents):  # the run's scope, or a slice above it, may carry the limit
+    for group in (own, *own.parents):
         try:
             limit = (group / "memory.max").read_text().strip()
         except OSError:
@@ -184,7 +157,6 @@ def main(argv: list[str] | None = None) -> int:
         tests, files = list(GLOBAL_TESTS), []
     print(f"drift_check: {len(files)} changed files, {len(tests)} test files against {args.base}")
     command = [sys.executable, "-m", "pytest", "-q", "-n", workers(), *tests]
-    # The tests of the hub read the DSN themselves; no hub network is needed.
     pytest = subprocess.Popen(command, cwd=ROOT, env=os.environ.copy())
     problems = import_problems()
     for line in problems:

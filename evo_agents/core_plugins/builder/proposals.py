@@ -1,63 +1,5 @@
-"""The proposals of @builder (``evo_agents.core_plugins.builder``): checking one, keeping it, deciding it, applying
-it and rolling it back. Table builder_proposals, schema 0043.
-
-A proposal is a change of one setting the hub versions, as the hub's own routes make it:
-
-- ``branding``: the hub's name and colours (``evo_agents.hub.branding``); its logo and favicon are uploads, which a
-  proposal may unset and never set. A hub admin decides it.
-- ``features``: the hub's own layer of features or the project's (``target.layer``, ``evo_agents.hub.features``).
-  A hub admin decides it, as the hub's routes of features ask.
-- ``plugin_config``: the project's layer of the config of a plugin the project enabled, or the layer of one of its
-  agent profiles (``target.plugin``, ``target.agent``). A secret field is never set: the agent would see its value.
-  An admin of the project decides it.
-- ``agent``: the name, description, instructions and agent packs of an agent profile of the project
-  (``target.agent``), not the default one. An admin of the project decides it.
-- ``policy``: the project's autonomy policy (``evo_agents.hub.autonomy.core``), its keys named by their dotted path
-  (``merge.hold_until``, ``repos.<repo>.mode``); its version is the policy's revision. An admin of the project
-  decides it, and the hub writes the next revision as the policy's route does (``autonomy_policies.write``).
-- ``problem``: a problem of the project (``evo_agents.hub.problems``), new or one that exists (``target.problem``,
-  its code), its fields named as the problem's route names them (statement, who, when, workaround, metric, rank,
-  owner, status, close_reason); its version is the problem's revision, 0 for a new one, whose code the hub picks when
-  it is proposed and keeps in the target. A writer of the project decides it, and the hub writes the next revision as
-  the problem's route does (``problems.write``); rolling back a new problem drops it. It may carry ``evidence`` (plan
-  problem-intake, criterion a1): lines of sources that show the problem hurts, each as the evidence route takes one,
-  which the hub makes with the problem when a writer approves; a proposal of lines alone names an existing problem,
-  sets nothing, and writes no revision. Rolling back takes the lines it made away.
-- ``opportunity``: an opportunity of the project (``evo_agents.hub.opportunities``), new or one that exists
-  (``target.opportunity``, its code), its fields named as the opportunity's route names them (statement, beneficiary,
-  leverage, window_until, window_note, answers, metric, rank, owner, status, close_reason); its version is the
-  opportunity's revision, 0 for a new one. A writer of the project decides it, and the hub writes the next revision as
-  the opportunity's route does; rolling back a new one drops it. It may carry ``evidence`` as a problem does (plan
-  opportunity-intake, criterion a2), with the seven signals of an opportunity too; the logic is
-  ``builder.opportunity_changes``.
-- ``goal``: a goal of the project (``evo_agents.hub.goals``), new or one that exists (``target.goal``, its code or
-  alias), its fields named as the goal's route names them (statement, metric, deadline, canvas, problem, rank, owner,
-  status, close_reason); its version is the goal's revision, 0 for a new one, whose code the hub picks when it is
-  proposed and keeps in the target. An admin of the project decides it, and the hub writes the next revision as the
-  goal's route does (``goals.write``); rolling back a new goal closes it (dropped).
-- ``system``: an agent system of the project (``evo_agents.hub.system.spec``, plan multi-agent-systems, criterion
-  a11), new or one that exists (``target.system``, its slug): the spec it would have, whole, and the agent profiles
-  and named graphs it needs that the project lacks; its version is the system's revision, 0 for a new one. An admin
-  of the project decides it; approving makes the profiles and graphs, then writes the spec as the next revision.
-  Rolling back writes the revision before again, or deletes a new system. The logic is ``builder.system_changes``.
-- ``plugin``, ``plugin_install``, ``plugin_listing``: an action, not a setting (plan plugin-market, criterion a8): a
-  plugin a member asked @builder to make for an industry, installing its release on the hub (a hub admin decides it),
-  and listing it on a market. Approving one does it once, as version 1, and it never rolls back: a plugin or a listing
-  hands @builder its task in the proposal's thread for the member who approved it, an install installs the release.
-  The logic is ``builder.plugin_changes``.
-
-What each kind does (where its change applies, how it is checked, applied and rolled back) is its
-``kinds.ProposalKind``, which ``KINDS`` maps it to: ``setting_changes`` for branding, features, plugin_config, agent
-and policy, ``problem_changes``, ``goal_changes``, ``opportunity_changes``, ``system_changes`` and ``plugin_changes``
-for the others.
-
-Proposing checks the change against the setting as it is now, as its route would, and keeps the setting's version
-(``base_version``): nothing is written to the setting. Approving applies the change as the setting's next version
-only while the setting is still at that version, through the hub's own functions (the audit row of the change
-included), in a savepoint: a change the hub refuses then marks the proposal failed with why. Rolling back an applied
-proposal, while the setting is still at the version it made, makes the setting's next version a copy of the one
-before it. Each decision adds an audit row ``builder.decide``; each proposal ``builder.propose``.
-"""
+"""The proposals of @builder: checking one, keeping it, deciding it, applying it and rolling it back (docs/plugins.md,
+Builder)."""
 
 from __future__ import annotations
 
@@ -116,12 +58,12 @@ from evo_agents.hub.tables.areas.settings import PROPOSAL_KINDS, PROPOSAL_STATES
 log = logging.getLogger(__name__)
 
 PENDING, APPLIED, REJECTED, FAILED, ROLLED_BACK = PROPOSAL_STATES
-HUB_WIDE = (BRANDING, FEATURES, PLUGIN_INSTALL)  # a hub admin decides them; an admin of the project the others
-ACTIONS = plugin_changes.ACTIONS  # done once when approved, never rolled back
-BY_WRITERS = (PROBLEM, OPPORTUNITY)  # but these, which a writer of the project decides
+HUB_WIDE = (BRANDING, FEATURES, PLUGIN_INSTALL)
+ACTIONS = plugin_changes.ACTIONS
+BY_WRITERS = (PROBLEM, OPPORTUNITY)
 APPROVE, REJECT, ROLLBACK = "approve", "reject", "rollback"
-LAYERS = ("hub", "project")  # target.layer of a proposal of features
-TARGET_KEYS = {  # kind -> (the keys its target needs, those it may have)
+LAYERS = ("hub", "project")
+TARGET_KEYS = {
     BRANDING: ((), ()),
     FEATURES: (("layer",), ()),
     PLUGIN_CONFIG: (("plugin",), ("agent",)),
@@ -136,10 +78,10 @@ TARGET_KEYS = {  # kind -> (the keys its target needs, those it may have)
     SYSTEM: (("system",), ()),
 }
 MAX_ERROR_CHARS = 2000
-MAX_SHOWN_BYTES = 3000  # of the values a proposal sets, in its message in the thread
-NOTICE = "builder_proposal"  # evo_agents.hub.runs.core.NOTICE_KINDS
-AUDIT_PROPOSE = "builder.propose"  # the agent of a run proposed a change, for the run's dispatcher
-AUDIT_DECIDE = "builder.decide"  # an admin approved, rejected or rolled back a proposal
+MAX_SHOWN_BYTES = 3000
+NOTICE = "builder_proposal"
+AUDIT_PROPOSE = "builder.propose"
+AUDIT_DECIDE = "builder.decide"
 
 
 class BuilderProposal(BaseModel):
@@ -353,7 +295,7 @@ def change_of(arguments: Mapping) -> Change:
     return Change(kind, dict(target), dict(sets), tuple(unset), summary, tuple(lines))
 
 
-KINDS: dict[str, ProposalKind] = {  # kind -> where its change applies, how it is checked, applied and rolled back
+KINDS: dict[str, ProposalKind] = {
     BRANDING: setting_changes.SETTINGS,
     FEATURES: setting_changes.SETTINGS,
     PLUGIN_CONFIG: setting_changes.CONFIG,

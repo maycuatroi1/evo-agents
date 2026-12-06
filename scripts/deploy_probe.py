@@ -1,26 +1,4 @@
-"""Measure what a deploy of the hub drops, from outside: one JSON object on stdout.
-
-Every INTERVAL seconds it sends, each in a thread of its own so a held request never delays the next one, a GET of
-/v1/health/live and a GET of an authenticated read route (/v1/auth/whoami by default), and it reads the state of the
-runs named with --run. It runs DURATION seconds, or with --version until /v1/health reports that version (the new
-api took traffic) and SETTLE seconds more. Start it before the deploy:
-
-    EVO_HUB_TOKEN=... python scripts/deploy_probe.py --url https://hub.lumenops.example --version 0.42.0 \\
-        --run lumen-app/1234 > probe.json
-
-What it counts, over both routes:
-
-- ``5xx``: answers 500 to 599, from the api or from the proxy (502 and 503 while no api serves);
-- ``not_routed``: 404 from /v1/health/live, which a proxy answers while no container of the api is routed to;
-- ``connection_errors``: refused, reset or unresolved connections, and requests past --timeout;
-- ``lost_claims``: runs of --run that went to ``lost``, or back to ``queued`` from a state a worker holds, while it
-  ran: a claim or a lease the deploy broke;
-- ``switch_seconds``: from the first request that failed or took more than --slow seconds to the end of the last
-  one; ``held_max_seconds`` is the longest request, which a proxy that holds requests during the swap stretches.
-
-It exits 0 whatever it measured, 2 on a wrong argument. The token comes from the environment variable --token-env
-(EVO_HUB_TOKEN by default); it is sent as a bearer and never printed.
-"""
+"""Measure what a deploy of the hub drops, from outside: one JSON object on stdout (``docs/hub-deployment.md``)."""
 
 from __future__ import annotations
 
@@ -36,7 +14,7 @@ from dataclasses import dataclass, field
 
 LIVE = "/v1/health/live"
 HEALTH = "/v1/health"
-HELD_STATES = {"leased", "running", "interactive", "verifying", "waiting"}  # evo_agents.hub.runs.core.HELD_STATES
+HELD_STATES = {"leased", "running", "interactive", "verifying", "waiting"}
 
 
 @dataclass
@@ -48,7 +26,7 @@ class Tally:
     other_status: int = 0
     connection_errors: int = 0
     slowest: float = 0.0
-    disrupted: list[tuple[float, float]] = field(default_factory=list)  # (start, end) of failed or slow requests
+    disrupted: list[tuple[float, float]] = field(default_factory=list)
     statuses: dict[str, int] = field(default_factory=dict)
     lock: threading.Lock = field(default_factory=threading.Lock)
 

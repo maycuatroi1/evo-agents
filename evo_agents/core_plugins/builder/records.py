@@ -1,13 +1,5 @@
-"""The kinds of proposals of @builder of a record of the project that has a code and revisions: a goal, a problem and an
-opportunity (``goal_changes``, ``problem_changes``, ``opportunity_changes``), as ``RecordKind`` and ``EvidenceKind``.
-
-A proposal names a record of the project (``target.<noun>``, its code) or none, for a new one whose code the hub picks
-when it is proposed and keeps in the target. Its version is the record's revision, 0 for a new one. Approving writes
-the fields the proposal sets over those of the record as its next revision, through the record's route service;
-rolling back writes a copy of the revision before, or closes a record the proposal made. A problem and an opportunity
-may carry lines of evidence too (``EvidenceKind``), written with the record when a writer approves and taken away
-when it rolls back; a proposal of lines alone names an existing record and writes no revision.
-"""
+"""The proposals of @builder of a record with a code and revisions (a goal, a problem, an opportunity), as
+``RecordKind`` and ``EvidenceKind``."""
 
 from __future__ import annotations
 
@@ -33,13 +25,13 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 
 
 class RecordKind(ProposalKind):
-    noun: str  # goal: the key of its target and the word of its messages
-    article = "a"  # of the noun: an opportunity
+    noun: str
+    article = "a"
     model: ModuleType
     routes: ModuleType
     write_model: type[BaseModel]
-    unchanged_refused = True  # a proposal that changes none of the fields of an existing record is refused
-    dropped_note = "dropped"  # what rolling back a record the proposal made does to it, as its note says
+    unchanged_refused = True
+    dropped_note = "dropped"
 
     def fields_of(self, row: Any, access: ProjectAccess) -> dict:
         return self.routes.fields_of(row)
@@ -57,7 +49,7 @@ class RecordKind(ProposalKind):
         return target.names[self.noun]
 
     def fields(self, target: Target) -> dict:
-        assert target.record is not None  # located for a record
+        assert target.record is not None
         return target.record
 
     async def locate(self, conn: AsyncConnection, access: ProjectAccess, change: Change, lock: bool) -> Target:
@@ -85,7 +77,7 @@ class RecordKind(ProposalKind):
         refuse(problems)
         fields = {**self.fields(target), **change.sets, **dict.fromkeys(change.unset)}
         if self.reopens(change.sets) and "close_reason" not in change.sets:
-            fields["close_reason"] = None  # opened again
+            fields["close_reason"] = None
         try:
             return self.write_model.model_validate(fields)
         except ValidationError as exc:
@@ -150,7 +142,7 @@ class EvidenceKind(RecordKind):
 
     async def _held_id(self, w: Writing) -> int:
         held = await self.routes.found(w.conn, w.access.project_id, self.code(w.target))
-        assert held is not None  # located, or written by the proposal
+        assert held is not None
         return held.id
 
     async def problems(

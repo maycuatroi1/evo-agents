@@ -1,9 +1,4 @@
-"""Harness manifests: one loader and one schema set for every tool that reads a harness.
-
-A harness is a repo (or a directory) holding ``harness.yaml`` plus the files it points at:
-``contracts.yaml``, ``plans/*/*.yaml`` and, for projects with a knowledge graph, ``knowledge.yaml``.
-Readers are lenient (unknown keys become warnings); validation reports errors and warnings per file.
-"""
+"""Harness manifests: one loader and one schema set for every tool that reads a harness."""
 
 from __future__ import annotations
 
@@ -33,8 +28,8 @@ CONTRACTS = "contracts.yaml"
 DEFAULT_KNOWLEDGE = "knowledge.yaml"
 SCHEMA_DIR = Path(__file__).parent / "schemas"
 
-HUB_KEY = "hub"  # what the evo-agents hub adds to the read-only copy of a plan it keeps
-SKILL_REGISTRY = Path("~/.claude/harness/registry.json")  # the harness-engineering skill and `hub registry pull`
+HUB_KEY = "hub"
+SKILL_REGISTRY = Path("~/.claude/harness/registry.json")
 REGISTRY_PATHS = (Path("~/.evo/harness/registry.json"), SKILL_REGISTRY)
 
 
@@ -404,10 +399,6 @@ def _ontology_semantics(data: dict, path: Path) -> list[Issue]:
     return issues
 
 
-# A commit is written ``repo@sha``. A bare token of lowercase hex holding both a digit and a letter reads as
-# a commit when it is as long as an abbreviated (7 to 12) or full (40) SHA, unless it is part of a longer
-# token (UUIDs, ``sha256:``, URLs, ``key=``, the far end of ``a..b``), is cut short with an ellipsis, or
-# one of the two words before it names a digest or an ID.
 _BARE_SHA = re.compile(r"(?<![\w@:/.#=-])[0-9a-f]{7,40}(?![\w@/-]|\.\w|\.\.\.|…)")
 _NOT_A_COMMIT = re.compile(r"(?i)(?:sha-?\d+|md5|digest|hash|checksum|fingerprint|etag|uuid|run|(?:\w*[_-])?id)")
 _WORD = re.compile(r"[\w.-]*\w")
@@ -486,8 +477,6 @@ def _context_repo_issues(data: dict, known: set[str] | None) -> list[Issue]:
     return issues
 
 
-# The shape create-exec-plan asks of a plan, which a draft written by hand often misses: step ids unique and
-# acyclic, titles short enough for a step list, and acceptance criteria and steps that name each other by id.
 TITLE_LIMIT = 60  # characters, not bytes: titles are often Vietnamese
 _CRITERION_ID = re.compile(r"a\d+")
 
@@ -566,7 +555,7 @@ def _cycles(graph: dict) -> list[set]:
         work = [] if root in index else [enter(root)]
         while work:
             node, edges = work[-1]
-            nxt = next(edges, None)  # None is never a step id
+            nxt = next(edges, None)
             if nxt is not None and nxt not in index:
                 work.append(enter(nxt))
             elif nxt is not None and nxt in on_stack:

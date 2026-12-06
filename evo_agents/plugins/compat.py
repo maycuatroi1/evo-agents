@@ -1,22 +1,5 @@
 """Whether a plugin runs on a release of evo-agents: its ``engines`` range, its ``plugin_api`` and the version of
-each extension point it contributes to.
-
-``engines["evo-agents"]`` is a list of clauses separated by commas, each an operator and a version: ``>=``, ``>``,
-``<=``, ``<``, ``==`` (``==0.17.*`` takes every 0.17 release), ``!=`` and ``~=`` (``~=0.17.2`` is ``>=0.17.2,
-==0.17.*``). A version of evo-agents is dotted numbers with an optional pre-release or development suffix
-(``0.17.0rc1``, ``0.17.0.dev3``), which comes before the release it precedes, as PEP 440 orders them; missing numbers
-are zeros. As in PEP 440, ``<0.17`` leaves out the pre-releases of 0.17 too. ``plugin_api`` is the major version of
-the plugin API a plugin is written against, one of PLUGIN_API_VERSIONS.
-
-Each extension point has a version of its own (``POINT_VERSIONS``), as Backstage versions its extension points: the
-keys a contribution to the point takes and the calls the host makes for it. A contribution names the version it is
-written against with ``api`` (1 when it names none); a release that does not serve that version of the point does not
-run the plugin, so a point can change its contract in a new version while plugins written for the old one keep
-running on the releases that serve it.
-
-Plugin versions are MAJOR.MINOR.PATCH with an optional ``-pre-release``, ordered as semantic versions:
-``plugin_version_key`` sorts them, a pre-release before its release. Standard library only.
-"""
+each extension point it contributes to; and the order of plugin versions."""
 
 from __future__ import annotations
 
@@ -25,8 +8,7 @@ from collections.abc import Callable
 
 from evo_agents import __version__
 
-PLUGIN_API_VERSIONS = (1,)  # the plugin API majors this release of evo-agents runs
-# The extension points, each with the versions of its contract this release serves (docs/plugins.md).
+PLUGIN_API_VERSIONS = (1,)
 POINT_VERSIONS: dict[str, tuple[int, ...]] = {
     "channels": (1,),
     "routes": (1,),
@@ -50,8 +32,8 @@ PLUGIN_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(
 _RELEASE = re.compile(r"(\d+(?:\.\d+)*)(?:\.?(a|b|rc|dev)\.?(\d*))?")
 _CLAUSE = re.compile(r"(>=|<=|==|!=|~=|>|<)\s*(\d+(?:\.\d+)*(?:\.\*)?(?:\.?(?:a|b|rc|dev)\.?\d*)?)")
 _SUFFIX_RANK = {"dev": 0, "a": 1, "b": 2, "rc": 3}
-_RELEASE_RANK = 4  # a release sorts after its development and pre-releases
-_WIDTH = 4  # numbers compared, the missing ones zeros
+_RELEASE_RANK = 4
+_WIDTH = 4
 
 
 class SpecError(ValueError):

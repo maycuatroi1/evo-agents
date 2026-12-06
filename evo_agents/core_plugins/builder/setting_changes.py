@@ -1,7 +1,5 @@
-"""The proposals of @builder of a setting the hub keeps in layers or versions (``proposals``): ``branding`` and
-``features`` (``hub_admin.service.settings``), ``plugin_config`` (``plugins.service.configs``), ``agent`` (an agent profile) and ``policy``
-(the autonomy policy): where one applies, how it is checked, applied and rolled back, as the ``ProposalKind`` of each.
-"""
+"""The proposals of @builder of a setting the hub keeps in layers or versions: ``branding``, ``features``,
+``plugin_config``, ``agent`` and ``policy``."""
 
 from __future__ import annotations
 
@@ -69,7 +67,7 @@ class SettingsKind(LayerKind):
         return branding.normalized(change.sets) if change.kind == BRANDING else change.sets
 
     def place(self, target: Target) -> hub_settings.Place:
-        assert target.settings is not None  # located for branding or features
+        assert target.settings is not None
         return target.settings
 
     async def locate(self, conn: AsyncConnection, access: ProjectAccess, change: Change, lock: bool) -> Target:
@@ -141,7 +139,7 @@ async def _profile(conn: AsyncConnection, access: ProjectAccess, handle: str, *,
 
 class ConfigKind(LayerKind):
     def place(self, target: Target) -> Place:
-        assert target.config is not None  # located for plugin_config
+        assert target.config is not None
         return target.config
 
     async def locate(self, conn: AsyncConnection, access: ProjectAccess, change: Change, lock: bool) -> Target:
@@ -196,7 +194,7 @@ CONFIG = ConfigKind()
 
 class AgentKind(ProposalKind):
     def profile(self, target: Target) -> Profile:
-        assert target.profile is not None  # located for agent
+        assert target.profile is not None
         return target.profile
 
     async def locate(self, conn: AsyncConnection, access: ProjectAccess, change: Change, lock: bool) -> Target:
@@ -285,7 +283,7 @@ class PolicyKind(ProposalKind):
     async def body(
         self, conn: AsyncConnection, access: ProjectAccess, change: Change, target: Target, hub_version: str
     ) -> dict:
-        assert target.policy is not None  # located for policy
+        assert target.policy is not None
         body, problems = autonomy.with_changes(target.policy, change.sets, change.unset)
         if not problems:
             problems = layer_problems(change, target)

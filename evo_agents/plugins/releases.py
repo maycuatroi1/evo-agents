@@ -1,7 +1,4 @@
-"""The releases of a market's plugins on GitHub, for ``evo-agents plugin market-check --releases``: :class:`GitHubReleases`
-reads them over urllib and :func:`check_releases` says whether the latest release of each free isolated plugin proves
-what the market's index says (``evo_agents.plugins.market.fetch_release``). Standard library only.
-"""
+"""The releases of a market's plugins on GitHub, for ``evo-agents plugin market-check --releases``."""
 
 from __future__ import annotations
 

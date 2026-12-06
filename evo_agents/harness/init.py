@@ -1,21 +1,5 @@
-"""``evo-agents harness init``: a minimal harness.yaml and knowledge.yaml for the git repos of one directory.
-
-The directory becomes the harness root. Its repos are the directory itself when it is the top of a git checkout (it
-holds ``.git``) and each direct subdirectory that is one, hidden ones aside. A repo is named by its directory and keeps
-the origin its git remote names (an https URL without the user or password it may carry) and its default branch: the
-one ``origin/HEAD`` points at, else the branch checked out. Repo paths are relative to the workspace, the directory
-above the harness, where harness.yaml leaves it by default. The project, named by the directory unless the caller
-names it, is the harness's name, its ``hub.project`` and knowledge.yaml's project.
-
-knowledge.yaml follows knowledge.schema.json as it is: the default ladder of labels, a sink for Claude Code sessions
-and one of kind hub, both clearing ``internal``, a harness source and one git source per repo, each labelled
-``internal``. That is what ``evo-agents hub project register`` needs for memories and plans without a label of their
-own to be pushed. A git source reads ``origin/<branch>`` with ``fetch: true`` when its repo has an origin with that
-branch, and the local branch otherwise. The harness source leaves the repos to their git sources: it skips the
-subdirectories that are repos, and of a harness that is a repo itself it reads the harness's own files alone.
-
-Nothing is overwritten: when harness.yaml or knowledge.yaml is there already, init writes neither and names them.
-"""
+"""``evo-agents harness init``: a minimal harness.yaml and knowledge.yaml for the git repos of one directory
+(docs/kg-setup.md)."""
 
 from __future__ import annotations
 
@@ -30,16 +14,16 @@ import yaml
 from evo_agents.harness import DEFAULT_KNOWLEDGE, MANIFEST
 from evo_agents.infra.git import Git
 
-PROJECT_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,99}")  # a hub project name (harness.schema.json, the hub's table)
-SOURCE_ID = re.compile(r"[^a-z0-9_.-]+")  # what knowledge.schema.json does not take in a source id
-LEVELS = ["public", "internal", "customer", "secret"]  # evo_agents.schema.policy.DEFAULT_LEVELS, written out to edit
+PROJECT_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,99}")
+SOURCE_ID = re.compile(r"[^a-z0-9_.-]+")
+LEVELS = ["public", "internal", "customer", "secret"]
 LABEL = {"level": "internal", "integrity": "U"}
 SINKS = [
     {"id": "claude-code@anthropic", "kind": "agent-session", "clearance": {"level": "internal"}},
     {"id": "evo-hub", "kind": "hub", "clearance": {"level": "internal"}},
 ]
-HARNESS_FILES = [MANIFEST, DEFAULT_KNOWLEDGE, "contracts.yaml", "plans/*"]  # of a harness that is a repo itself
-GIT_TIMEOUT = 10  # seconds one git command that reads a repo's remote or branch may take
+HARNESS_FILES = [MANIFEST, DEFAULT_KNOWLEDGE, "contracts.yaml", "plans/*"]
+GIT_TIMEOUT_SECONDS = 10
 EXIT_USAGE = 2
 
 HEADER = {
@@ -66,7 +50,7 @@ class Repo:
     directory: Path
     origin: str | None
     branch: str | None
-    on_origin: bool  # the branch is read from origin/<branch>
+    on_origin: bool
 
 
 @dataclass(frozen=True)
@@ -85,13 +69,13 @@ def without_secret(origin: str) -> str:
 
 
 def read_repo(directory: Path) -> Repo:
-    git = Git(directory, timeout=GIT_TIMEOUT, encoding=None)
+    git = Git(directory, timeout=GIT_TIMEOUT_SECONDS, encoding=None)
     origin = git.value("config", "--get", "remote.origin.url")
     head = git.value("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
     if origin and head and head.startswith("origin/"):
         branch, on_origin = head.removeprefix("origin/"), True
     else:
-        branch = git.value("symbolic-ref", "--quiet", "--short", "HEAD")  # None on a detached HEAD
+        branch = git.value("symbolic-ref", "--quiet", "--short", "HEAD")
         tracked = branch and git.value("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}")
         on_origin = bool(origin and tracked)
     return Repo(directory.name, directory, without_secret(origin) if origin else None, branch, on_origin)

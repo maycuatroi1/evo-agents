@@ -1,22 +1,5 @@
-"""The proposals of @builder of kind ``system`` (``proposals``; plan multi-agent-systems, criterion a11): where one
-applies, how it is checked, applied and rolled back, as its ``SystemKind``.
-
-A member describes a whole agent system, or a change of one, to @builder in the designer's chat; the agent answers
-with a proposal that names the system (``target.system``, its slug) and sets:
-
-- ``spec``: the spec ``evo-agent-system/1`` the system would have, whole (``evo_agents.hub.system.spec``), so the web
-  shows the difference from the revision now as faded nodes and edges on the canvas;
-- ``agents``: the agent profiles the spec names that the project does not have yet, each as POST .../agents takes one
-  (handle, name, description, instructions, runs_on), made at version 1;
-- ``graphs``: the named graphs the spec names that the project does not have yet, each a name, a description and the
-  sources it narrows the project's build to.
-
-Its version is the system's revision, 0 for a new system. Proposing checks the spec as PUT .../systems/{slug} would,
-with the agents and graphs it brings counted as the project's; an admin of the project approving it makes the agents
-and the graphs, then writes the spec as the system's next revision, while the system is still at the revision the
-proposal saw. Rolling back writes a copy of the revision before as the next one, or deletes a system the proposal
-made; the agents and graphs it made stay, since another system may use them by then.
-"""
+"""The proposals of @builder of kind ``system``: the spec of an agent system and the agent profiles and named graphs it
+needs (docs/hub.md, Designing a system with @builder)."""
 
 from __future__ import annotations
 
@@ -43,7 +26,7 @@ from evo_agents.hub.tables import core as tables
 SET_KEYS = ("spec", "agents", "graphs")
 AGENT_KEYS = ("handle", "name", "description", "instructions", "runs_on")
 GRAPH_KEYS = ("name", "description", "sources")
-MAX_NEW = 20  # agents, and named graphs, one proposal makes
+MAX_NEW = 20
 
 
 def _slug(change: Change) -> str:
@@ -254,7 +237,7 @@ class SystemKind(ProposalKind):
     async def roll_back(self, w: Writing) -> int:
         slug, before = _slug(w.change), w.version - 1
         held = await system_store.one(w.conn, w.access.project_id, slug, lock=True)
-        assert held is not None  # located at the applied revision
+        assert held is not None
         if before == 0:
             await system_store.remove(w.conn, held.id)
             await agent_systems.record(w.conn, w.user, w.access, audit.SYSTEM_DELETE, slug, held.revision)

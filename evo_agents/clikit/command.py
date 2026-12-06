@@ -1,15 +1,5 @@
-"""Commands as objects: the one skeleton every command of evo-agents runs through.
-
-- :class:`Command` is the Command pattern with a Template Method: ``__call__`` checks the options, builds the
-  :class:`Context`, runs the command, maps a known failure to its exit status and shows the :class:`Result`. A command
-  writes ``run`` alone, plus the hooks it needs (``check``, ``failed``, ``add_arguments``).
-- :class:`Group` is a Composite: a command word holding commands and groups, which builds its own argparse subtree.
-- :class:`Arg` is an argument as a value. Options many commands share are constants (``PROJECT``), never mixins.
-
-The parser stays argparse, and ``configure`` sets the same defaults ``json_option`` sets, so ``evo-agents hub contract``
-reads a class command exactly as it reads a function. Inheritance stops at two levels: :class:`Command`, then a kind
-of command (:class:`ListCommand`) or a package's base (``evo_agents.hub.cli.base.HubCommand``).
-"""
+"""Commands as objects: the one skeleton every command of evo-agents runs through (docs/structure.md, Command
+classes)."""
 
 from __future__ import annotations
 
@@ -109,10 +99,10 @@ class Command(ABC, Generic[C]):
     name: ClassVar[str]
     help: ClassVar[str]
     arguments: ClassVar[tuple[Arg, ...]] = ()
-    output: ClassVar[JsonOutput | None] = None  # what --json prints; None: the command has no --json
+    output: ClassVar[JsonOutput | None] = None
     json_help: ClassVar[str] = "machine-readable output"
-    parser_options: ClassVar[Mapping[str, Any]] = {}  # more keywords of add_parser (description, aliases, ...)
-    examples: ClassVar[tuple[str, ...]] = ()  # command lines ``evo-agents commands`` shows
+    parser_options: ClassVar[Mapping[str, Any]] = {}
+    examples: ClassVar[tuple[str, ...]] = ()
 
     def attach(self, subparsers: argparse._SubParsersAction) -> None:
         self.configure(subparsers.add_parser(self.name, help=self.help, **self.parser_options))

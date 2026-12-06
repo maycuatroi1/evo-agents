@@ -24,7 +24,7 @@ from pathlib import Path
 
 IGNORE_FILE = Path(__file__).resolve().parents[1] / ".github/audit-ignore.txt"
 ID = re.compile(r"^(GHSA(-[0-9a-z]{4}){3}|PYSEC-\d{4}-\d+|CVE-\d{4}-\d+)$")
-FAILS = {"critical"}  # the web's levels that stop a release; high and below are annotations
+FAILS = {"critical"}
 
 
 @dataclass(frozen=True)
@@ -76,7 +76,7 @@ def web(report: dict, ignored: set[str], annotate_only: bool) -> int:
         if ghsa in ignored:
             print(f"::notice title=web advisory ignored::{text}")
         elif severity in FAILS and annotate_only:
-            continue  # the gate's own step reports it
+            continue
         elif severity in FAILS:
             print(f"::error title=web advisory::{text}")
             failed = 1

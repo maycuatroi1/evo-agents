@@ -32,7 +32,6 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "evo_agents" / "hub" / "model" / "model_catalog.json"
 
 API_FORMATS = {"openai": "openai", "claude": "anthropic", "openai-responses": "openai-responses", "gemini": "gemini"}
-# executors that speak a protocol of their own or need more than a base URL and a key (cloud accounts, cookies)
 BAD_EXECUTORS = frozenset(
     {
         "vertex",
@@ -45,17 +44,13 @@ BAD_EXECUTORS = frozenset(
         "openai-compatible",
     }
 )
-# providers OmniRoute translates from a chat API of their own (one prompt string, an app id), not a base URL and a key
 PROPRIETARY = frozenset({"oneminai", "free-ai", "dify"})
 NOT_CHAT_SETS = frozenset({"enterprise", "imageOnly", "video"})
 NOT_USABLE_FLAGS = ("deprecated", "hiddenFromDashboard", "subscriptionRisk", "noAuth", "browserBacked", "isLocalCli")
-# providers OmniRoute hides from its dashboard because it folds them into the card of another (Kimi Code's API key into
-# its OAuth login, which the hub cannot use), kept here under a name of their own
 SHOWN_HIDDEN = {"kimi-coding-apikey": "Kimi Code"}
 ENDPOINT_TAIL = re.compile(r"/(?:chat/completions|messages|responses)/?(?:\?.*)?$")
 HINT_LIMIT = 240
-NEUTRAL = "#64748B"  # the colour of a provider OmniRoute gives none
-# the group of a provider by the family of the OmniRoute file it is in; the rest see group_of
+NEUTRAL = "#64748B"
 GROUP_OF_FAMILY = {"local": "local", "gateways": "aggregator", "beatapi": "aggregator", "inference": "inference"}
 GROUPS = ("login", "apikey", "free", "aggregator", "inference", "regional", "local", "custom")
 

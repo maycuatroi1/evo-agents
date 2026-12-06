@@ -1,8 +1,4 @@
-"""The command kit of evo-agents: commands as objects over argparse (docs/structure.md, section Commands).
-
-Standard library only, and it imports no other package of evo_agents, so the hub, the worker and the knowledge graph
-build their commands on it alike.
-"""
+"""The command kit of evo-agents: commands as objects over argparse (docs/structure.md, Command classes)."""
 
 from evo_agents.clikit.command import (
     EXIT_USAGE,

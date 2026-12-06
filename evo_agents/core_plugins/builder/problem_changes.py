@@ -1,11 +1,4 @@
-"""The proposals of @builder of kind ``problem`` (``proposals``; plan problem-intake, criterion a1): where one
-applies, how it is checked, applied and rolled back, as its ``EvidenceKind`` (``records``).
-
-A proposal names a problem of the project (``target.problem``, its code) or none, for a new one whose code the hub
-picks when it is proposed and keeps in the target. Its version is the problem's revision, 0 for a new one. It may
-carry lines of evidence, written with the problem when a writer approves; a proposal of lines alone names an existing
-problem and writes no revision. Rolling back takes the lines it made away, and drops a problem it made.
-"""
+"""The proposals of @builder of kind ``problem``: where one applies, how it is checked, applied and rolled back."""
 
 from __future__ import annotations
 

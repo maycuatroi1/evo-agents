@@ -1,8 +1,5 @@
-"""What a proposal of @builder changes (``evo_agents.core_plugins.builder.proposals``): the kinds of proposals, a
-``Change`` and the ``Target`` it applies to, and the ``ProposalKind`` each kind is a subclass of, which
-``proposals.KINDS`` maps the kinds to: where a change applies, how it is checked, applied and rolled back. A module
-``*_changes`` holds the kinds of its proposals; ``records`` the base of a goal's, a problem's and an opportunity's.
-"""
+"""What a proposal of @builder changes: its kinds, a ``Change``, the ``Target`` it applies to and the ``ProposalKind``
+each kind is a subclass of."""
 
 from __future__ import annotations
 
@@ -43,7 +40,7 @@ class Change:
     sets: dict
     unset: tuple[str, ...]
     summary: str = ""
-    evidence: tuple[dict, ...] = ()  # lines of evidence of a problem, as ``ProblemEvidenceWrite`` dumps them
+    evidence: tuple[dict, ...] = ()
 
     def stored(self) -> dict:
         kept = {"set": self.sets, "unset": list(self.unset)}
@@ -58,15 +55,14 @@ class Change:
 class Target:
     title: str
     version: int
-    held: dict = field(default_factory=dict)  # the values it sets now; a profile's fields for an agent
+    held: dict = field(default_factory=dict)
     settings: hub_settings.Place | None = None
     config: Place | None = None
     schema: dict | None = None
     profile: Profile | None = None
-    policy: dict | None = None  # the body of the policy's revision now, for a policy
-    # the fields of the goal, problem or opportunity now as its route names them, {} for a new one
+    policy: dict | None = None
     record: dict | None = None
-    names: dict = field(default_factory=dict)  # what the hub adds to the target it keeps: a goal's or problem's code
+    names: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

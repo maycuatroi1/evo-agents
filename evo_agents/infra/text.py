@@ -1,8 +1,4 @@
-"""Text cut to a length (docs/structure.md, section Shared infrastructure).
-
-``shorten`` keeps the start of a text and ends it with ``...`` when it is longer than the limit; ``one_line`` first
-puts it on one line, each run of whitespace a single space. Both count characters, the mark included.
-"""
+"""Text cut to a length (docs/structure.md, Shared infrastructure)."""
 
 from __future__ import annotations
 

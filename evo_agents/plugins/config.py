@@ -1,21 +1,5 @@
-"""The config of a plugin as layers (seam plugin-v1): the defaults of the config schema its manifest gives, then the
-hub's own layer (instance), a project's, an agent profile's of that project and a run's. Each layer sets some fields;
-a field takes its value from the highest layer that sets it, whole (a layer that sets an object replaces it, it does
-not merge into it).
-
-- ``fields``: the fields a config schema declares, and which of them hold a secret (``"x-secret": true``).
-- ``check_values``: what is wrong with the values one layer sets: a field the schema does not declare, a value its
-  field refuses, a secret where none may go (a run's layer), a secret that is no string. No message ever holds a
-  secret's value.
-- ``merge``: the effective config of a stack of layers, each field with its value (none for a secret), the layer and
-  the version of that layer that set it; what is wrong with it (a field the schema requires that no layer sets, a field
-  set that the schema no longer declares, or no longer takes); and its digest.
-- ``digest``: the SHA-256 of the effective config in canonical JSON, a secret counted by the fingerprint the hub gives
-  its sealed value (``Layer.secrets``), never by the value, so that the digest changes with a secret and gives nothing
-  of it away.
-
-Standard library only, besides ``evo_agents.schema``.
-"""
+"""The config of a plugin as layers (default, instance, project, agent, run), checked against its schema, merged
+and digested without a secret's value ever leaving the hub."""
 
 from __future__ import annotations
 
@@ -27,10 +11,10 @@ from dataclasses import dataclass, field
 
 from evo_agents.schema import errors, validate
 
-LAYERS = ("default", "instance", "project", "agent", "run")  # lowest first: a later layer wins
-STORED_LAYERS = ("instance", "project", "agent")  # the layers the hub keeps in versions
+LAYERS = ("default", "instance", "project", "agent", "run")
+STORED_LAYERS = ("instance", "project", "agent")
 SECRET = "x-secret"
-MAX_LAYER_BYTES = 64 * 1024  # the values one layer sets, as JSON
+MAX_LAYER_BYTES = 64 * 1024
 MAX_SECRET_CHARS = 16 * 1024
 DIGEST_PREFIX = "sha256:"
 NO_ECHO = "the hub does not repeat a secret's value"
@@ -68,7 +52,7 @@ def _partial(schema: Mapping) -> dict:
 def _issues(schema: Mapping, values: Mapping) -> list[str]:
     try:
         return [f"{issue.path}: {issue.message}" for issue in errors(validate(dict(values), _partial(schema)))]
-    except (ValueError, KeyError, TypeError) as exc:  # a construct evo_agents.schema does not read
+    except (ValueError, KeyError, TypeError) as exc:
         return [f"the config schema holds what the hub cannot check ({exc}); fix the plugin's manifest"]
 
 

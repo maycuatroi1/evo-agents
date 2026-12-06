@@ -1,9 +1,4 @@
-"""Moments read from ISO 8601 text (docs/structure.md, section Shared infrastructure).
-
-``instant`` reads what ``datetime.fromisoformat`` reads, which since Python 3.11 takes ``Z`` for UTC; a trailing
-``z`` reads as ``Z`` (RFC 3339 allows both). It never raises: anything that is not such a text reads as None, and
-the caller words its own error.
-"""
+"""Moments read from ISO 8601 text, None for anything else (docs/structure.md, Shared infrastructure)."""
 
 from __future__ import annotations
 

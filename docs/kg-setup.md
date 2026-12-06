@@ -102,6 +102,11 @@ evo-agents kg query kg_impact --arg 'paths=["app:src/search.py"]'
 evo-agents kg eval questions.jsonl   # Recall@k, MRR and tokens of kg_search, kg_context and grep (docs/kg-eval.md)
 ```
 
+`harness validate` checks each file against its JSON Schema with the small validator of `evo_agents.schema`, which
+reads the subset the harness schemas use and two extensions that keep readers lenient while writers stay strict:
+`"x-unknown": "warn"` on an object schema reports keys outside `properties` as warnings, not errors, and
+`"x-severity": "warning"` downgrades every issue found under that schema node.
+
 ## A SQL database's schema
 
 The builtin connector `sql` reads the schema of a Postgres, MySQL 8 or SQLite database: its schemas, tables and
