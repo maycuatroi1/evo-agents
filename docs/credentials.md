@@ -521,9 +521,10 @@ The adapters of codex and opencode report a usage limit the same way Claude Code
 - codex: a turn that failed with `codexErrorInfo` `usageLimitExceeded`, or with a message such as "You've hit your
   usage limit ... try again in 2 days 4 hours". The reset is the one the message names, else the reset of the fullest
   window of the last `account/rateLimits/updated`.
-- opencode: an `APIError` whose message or body reads as a usage limit, or whose code is `usage_limit_reached`. The
-  reset comes from the body's `resets_at` or `resets_in_seconds`, else Anthropic's `anthropic-ratelimit-unified-reset`
-  header, else `retry-after`.
+- opencode: an `APIError` whose message or body reads as a usage limit, or whose code is `usage_limit_reached`. A
+  provider plan's "Weekly/Monthly Limit Exhausted" counts too; "rate limit exhausted" does not. The reset is the
+  moment the message names ("will reset at 2026-12-07 19:56:07", read as UTC when it has no offset), else the body's
+  `resets_at` or `resets_in_seconds`, else Anthropic's `anthropic-ratelimit-unified-reset` header, else `retry-after`.
 
 Each is reported on the run's lease of the variable its runtime signs in with: `OPENAI_API_KEY` for codex,
 `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` for opencode.
