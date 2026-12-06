@@ -13,7 +13,7 @@ from evo_agents.hub.server.runs.models.terminal import Refusal
 from evo_agents.hub.server.security import JOIN_HINT, PREFIXES, WORKER
 
 DEFAULT_PORTS = {"http": 80, "https": 443}
-SOCKET_ERRORS = (WebSocketDisconnect, RuntimeError, OSError)  # a socket that went away while being written to
+SOCKET_ERRORS = (WebSocketDisconnect, RuntimeError, OSError)
 
 
 async def close(websocket: WebSocket, code: int, reason: str) -> None:

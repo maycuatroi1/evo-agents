@@ -46,23 +46,23 @@ def _skills(loaded: dict[str, str], failed: set[str]) -> list[dict]:
 
 
 def summarize(runtime: str, events: Iterable) -> list[ToolFigures]:
-    started: dict[str, tuple[str, datetime]] = {}  # call id: (tool, when it started)
+    started: dict[str, tuple[str, datetime]] = {}
     ended: dict[str, datetime] = {}
     failed: set[str] = set()
-    loaded: dict[str, str] = {}  # call id of the Skill tool: the skill
+    loaded: dict[str, str] = {}
     for event in events:
         call = event.call_id
         if not call:
             continue
         if event.kind == "tool_call":
             if call in started:
-                continue  # a call is counted once
+                continue
             started[call] = (tool_name(runtime, event.title, event.tool_kind), event.at)
             skill = getattr(event, "skill", None)
             if started[call][0] == SKILL_TOOL and runtime == NAMED_BY_TITLE and isinstance(skill, str) and skill:
                 loaded[call] = skill[:MAX_NAME]
         elif call not in started:
-            continue  # an update of a call whose start is not in the log
+            continue
         if event.status == "failed":
             failed.add(call)
         if event.status in ENDED and call not in ended:

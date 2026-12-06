@@ -69,9 +69,9 @@ class MergeQueue(Job):
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
         from evo_agents.hub.server.changes.service.job import (
-            merge_gate,  # the queue's job, through the module of the Curator's changes
+            merge_gate,
         )
-        from evo_agents.hub.server.merge.service import (  # a run's pull request on github.com, judged at its head
+        from evo_agents.hub.server.merge.service import (
             ancestry as merge_ancestry,
         )
         from evo_agents.hub.server.merge.service import check as merge_check

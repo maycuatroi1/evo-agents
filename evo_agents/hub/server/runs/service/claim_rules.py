@@ -1,7 +1,5 @@
-"""What a worker's claim asks of a queued run: the projects and checkouts it serves, whose runs it may take, the
-conditions each kind of run and the run's agent profile, browser, gateway and pools set (``Claimer``, ``ClaimShape``),
-and the claim query built once per shape. The claim (``claims``) and the reasons a queued run waits (``queue_fit``)
-both read a worker through ``read_claimer``."""
+"""What a worker's claim asks of a queued run, and the claim query built once per shape. The claim and the reasons a
+queued run waits both read a worker through ``read_claimer``."""
 
 from __future__ import annotations
 
@@ -37,7 +35,7 @@ from evo_agents.hub.server.workers.repository import placement as worker_placeme
 from evo_agents.hub.server.workers.repository import quarantine as quarantines
 from evo_agents.hub.tables import core as tables
 
-Condition = tuple[str, Any]  # a key that says which rule it is, and its SQL clause on tables.runs
+Condition = tuple[str, Any]
 WRITER_ROLES = [role for role in ("reader", "writer", "admin") if holds(role, "writer")]
 
 
@@ -102,9 +100,9 @@ def _claim_conditions(
     own_repo = exists().where(checkouts.c.project_id == r.c.project_id, checkouts.c.repo == r.c.repo)
     harness = exists().where(checkouts.c.project_id == r.c.project_id, checkouts.c.repo == r.c.repos[0]["repo"].astext)
     asked: list[Any] = [r.c.runtime.in_([*runtimes, *offered])]
-    if runtimes:  # any takes a runtime of the core, never a plugin's
+    if runtimes:
         asked.append(r.c.runtime == "any")
-    asked.append(r.c.kind == "command")  # the machine's shell runs it, with no runtime
+    asked.append(r.c.kind == "command")
     conditions: list[Condition] = [
         ("queued", r.c.state == "queued"),
         ("project", r.c.project_id.in_(projects)),
@@ -112,14 +110,14 @@ def _claim_conditions(
         ("pinned", or_(r.c.pinned_worker_id.is_(None), r.c.pinned_worker_id == worker_id)),
         ("runtime", or_(*asked)),
     ]
-    if not clones:  # an older daemon fails a run of a repo it has no checkout of
+    if not clones:
         checkout = case(
             (r.c.kind.in_(("plan", "review", "judge", "replay", "history", "probe", "release")), every_repo),
             (r.c.kind == "author", harness),
             (
                 r.c.kind.in_(("chat", "browser")),
                 true(),
-            ),  # pinned to the worker the hub picked, which works without a repo it lacks
+            ),
             (
                 r.c.kind.in_(("task", "question", "command", "evolve")),
                 or_(r.c.repos.is_(None), exists().select_from(needed).where(has_needed)),
@@ -137,7 +135,7 @@ def _claim_conditions(
     said |= {"probe": probe_runs}
     said |= {"author": author_runs, "chat": chat_runs, "release": release_runs, "browser": browser_runs}
     said |= {"command": command_runs, "evolve": evolve_runs}
-    left_out = [kind for kind, runs_it in said.items() if not runs_it]  # the kinds its daemon does not say it runs
+    left_out = [kind for kind, runs_it in said.items() if not runs_it]
     if left_out:
         conditions.append(("kinds", r.c.kind.not_in(left_out)))
     typed = [kind for kind, runs_it in (("task", task_runs), ("question", question_runs)) if runs_it]
@@ -164,7 +162,6 @@ def lost_twice_here(worker_id: int):
 def dispatcher_parts(worker_id: int, owner_id: int, shared: bool) -> dict[str, Any]:
     r = tables.runs
     parts = {
-        # a node of an agent's pool takes the agent's runs of any dispatcher, a node of the shared KG pool its KG runs
         "home": or_(agent_placement.home_run(worker_id), kg_shared_pool.takes(worker_id)),
         "own": r.c.dispatched_by == owner_id,
     }
@@ -227,7 +224,7 @@ class Claimer:
     clones: bool
     steady: bool
     environments: list[str]
-    logins: dict[str, str] = field(default_factory=dict)  # the runtimes whose login blocks, by state (login_gates)
+    logins: dict[str, str] = field(default_factory=dict)
     quarantine: quarantines.Quarantine | None = None
 
     def stops(self) -> list[str]:
@@ -289,7 +286,7 @@ class ClaimShape:
     clones: bool
     steady: bool
     node: worker_placement.Placement
-    logins: tuple[tuple[str, str], ...] = ()  # the runtimes whose login blocks, and its state
+    logins: tuple[tuple[str, str], ...] = ()
 
 
 @lru_cache(maxsize=512)
@@ -334,9 +331,9 @@ def _gates(at: ClaimShape) -> list[Condition]:
         ("context_repos", context_repos_gate(at.features)),
         ("agent_pool", agent_placement.claim_gate(at.worker_id)),
         ("pool_accounts", pool_accounts.claim_gate()),
-        ("remote_outage", ~remote_outages.held(tables.runs)),  # a repo on a remote no worker reaches now
+        ("remote_outage", ~remote_outages.held(tables.runs)),
         ("placement", or_(agent_placement.home_run(at.worker_id), at.node.gate(at.worker_id))),
-        ("network", at.node.network_gate()),  # a node of the run's pool too
+        ("network", at.node.network_gate()),
         *login_gates.conditions(at.worker_id, list(at.runtimes), at.logins),
     ]
 
@@ -357,7 +354,7 @@ def context_repos_gate(features):
     if runs.CONTEXT_REPOS in (features or ()):
         return true()
     r = tables.runs
-    reads = r.c.repos.contains([{runs.READ_ONLY: True}])  # jsonb @>: an entry with read_only true
+    reads = r.c.repos.contains([{runs.READ_ONLY: True}])
     return or_(r.c.kind != "plan", r.c.repos.is_(None), ~reads)
 
 

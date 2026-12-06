@@ -1,23 +1,5 @@
-"""The environments a run's agent may run in (``docs/plugins.md``, section Environments): ``host``, the worker's own
-machine, and the environments the plugins a project enabled declare (``evo_agents.plugins.run_environments``),
-registered in that project as ``<plugin>/<name>`` while the plugin is installed, turned on and enabled there
-(``plugin_calls.enabled_query``). The environment axis of the run's agent profile names them, in order of preference
-(``evo_agents.hub.profiles``); a profile whose axis allows all runs on the host.
-
-- ``registered``: a project's environments, each name with its declaration (None for host).
-- ``check``: 422 for a dispatch under a profile that allows no environment the project registers.
-- ``offered``: the environments of plugins a worker takes: those the projects it serves enabled, of the plugins its
-  owner accepted (``workers.plugins``), when its daemon says it runs environments (``runs.ENVIRONMENTS``). A worker
-  without one claims no run whose profile allows only environments of plugins, and the run waits, queued, for one
-  that has it: it does not fail.
-- ``picked``: the environment a claim picks, the first of the profile's allowlist that is host or offered and
-  registered in the run's project, with the declaration the claim hands the worker; a run whose allowlist names none
-  by then (the plugin disabled there since) fails at the claim (``claims``).
-- ``unfit``: what keeps a pinned worker from ever claiming a run of the profile, for the 409 of a dispatch.
-
-Whether the worker can run a container at all (an engine, the image) is its preflight's to say: a run it cannot run
-there fails before its agent starts, with cause environment.
-"""
+"""The environments a run's agent may run in: the worker's own host and those the plugins a project enabled declare
+(docs/plugins.md, section Environments)."""
 
 from __future__ import annotations
 
@@ -45,7 +27,7 @@ def _declared_by(rows) -> dict[str, ContainerEnvironment]:
     for row in rows:
         try:
             manifest = manifest_of(row)
-        except ManifestError:  # stored once it passed; a manifest this release cannot read declares nothing here
+        except ManifestError:
             log.warning("a stored manifest does not read", extra={"plugin": row.name, "version": row.installed_version})
             continue
         for environment in container_environments(manifest):

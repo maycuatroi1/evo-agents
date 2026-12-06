@@ -230,7 +230,6 @@ def _last_measured(project_id: int, metric: dict, now: datetime):
     return select(func.max(s.c.measured_at)).where(*where)
 
 
-# Built once with bind parameters, as the overview's: each takes ``overview.parameters`` and :now.
 _NEEDS_YOU = _needs_you(VISIBLE, bindparam("user_id"), UNPLANNED)
 _RELEASES = _releases()
 _RUNS = _runs(VISIBLE)

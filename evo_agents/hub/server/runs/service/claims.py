@@ -1,20 +1,5 @@
-"""The claim of a worker (POST /v1/worker/claim): the claims waiting in this api process (``RunWakeups``), the run a
-worker may take now, its lease, and the RunSpec it is handed, prompt, plan, budget, Curator role, skills and agent
-profile included. The run's agent profile, at the version the run went under, decides which workers may take it and
-the runtime of a run that asks for any (``service.profiles``). A run of a plugin's runtime goes only to a worker that
-claims runs of it (``plugin_runtimes.claimable``), with the runtime's declaration as the plugin enabled on the run's
-project has it now; one whose plugin is no longer enabled there fails at the claim, saying why. The run's
-environment is the first of its profile's environment axis that the worker takes (``plugin_environments.picked``):
-the host for an axis that allows all, else host or a plugin's environment the worker's owner accepted and its daemon
-runs (``runs.ENVIRONMENTS``), recorded in runs.environment and handed with its declaration; a run whose allowlist
-names no environment its project still registers fails at the claim, saying why. A run whose profile attaches agent
-packs goes only to a worker whose daemon builds them and whose owner accepted each pack's plugin, with a presigned GET
-of the bundle of each at the version the profile pins (``agent_packs.tickets``); one the hub cannot hand a pack fails
-at the claim, saying why. A claim records the plugins of the run's project, each with its version and the digest of
-the run's effective config (``plugin_configs.record_run_plugins``). The next attempt of a plan run the hub lost, claimed
-by the worker that lost it, names that attempt and its agent's session (``lost_attempt``), for the worker to go on in
-when it still has them; claimed by any other worker, it starts afresh. What the claim asks of a run is
-``claim_rules``; the RunSpec, and where the run's agent runs, ``run_specs``."""
+"""The claim of a worker (POST /v1/worker/claim): the claims waiting in this api process, the run a worker may take now,
+its lease, and the RunSpec it is handed."""
 
 from __future__ import annotations
 
@@ -50,20 +35,20 @@ from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.workers.repository import placement as worker_placement
 from evo_agents.hub.tables import core as tables
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
+log = logging.getLogger("evo_agents.hub.server.runs")
 
-CLAIM_POLL_SECONDS = 5.0  # a waiting claim looks again this often, notification or not
+CLAIM_POLL_SECONDS = 5.0
 
 
 class RunWakeups:
     def __init__(self, listener: Listener):
         self._listener = listener
         listener.on(RUNS_CHANNEL, lambda payload: self.wake())
-        self._event = asyncio.Event()  # set by the next wake-up, then replaced
-        self.draining = False  # set by drain: no claim takes a run any more
-        self.generation = 0  # counts wake-ups; a claim waits only while it has not changed
-        self._tickets: dict[int, int] = {}  # worker id: the number of its newest claim
-        self._ends: dict[int, asyncio.Event] = {}  # worker id: set when a newer claim of it ends the waiting one
+        self._event = asyncio.Event()
+        self.draining = False
+        self.generation = 0
+        self._tickets: dict[int, int] = {}
+        self._ends: dict[int, asyncio.Event] = {}
 
     def start(self) -> None:
         self._listener.start()
@@ -145,8 +130,8 @@ class ClaimAbandoned(Exception):
         self.run_id = run_id
 
 
-AGAIN = object()  # a claim whose run its autonomy no longer lets the worker take: the next try looks again
-TRIES = 3  # claims in one try, each after one AGAIN
+AGAIN = object()
+TRIES = 3
 
 
 async def _autonomy_at_claim(conn: AsyncConnection, run_id: int, name: str, worker: tuple, asked: str, rule):
@@ -187,9 +172,9 @@ async def _claim_once(
         found = await worker_of(conn, user)
         worker_id, name, features = found.id, found.name, found.features
         node = await worker_placement.placement(conn, worker_id)
-        if not node.ready:  # a node of a pool whose doctor report is stale or has a high finding it does not accept
+        if not node.ready:
             return None
-        if agent_placement.is_agent_pool(node.pool) and found.drained_at is None:  # the pool is not out of nodes
+        if agent_placement.is_agent_pool(node.pool) and found.drained_at is None:
             await agent_placement.recovered_by(conn, worker_id)
         claimer = await read_claimer(conn, found, node)
         if claimer.stops():
@@ -202,7 +187,7 @@ async def _claim_once(
         )
         query = claim_query(claimer.shape())
         waiting = await overlap.blocked(conn, list(served))
-        if waiting:  # a step run whose files another run of its plan is editing waits in the queue
+        if waiting:
             query = query.where(tables.runs.c.id.not_in(waiting))
         row = (await conn.execute(query)).one_or_none()
         if row is None:
@@ -228,7 +213,7 @@ async def _claim_once(
                 await move_run(conn, run_id, "queued", "failed", "reaper", reason=refused, error=refused)
                 log.warning("author run failed at its claim", extra={"run_id": run_id, "worker_id": worker_id})
                 return None
-        if kind == "command":  # the shell runs it: a leased run names a runtime, here one of record only
+        if kind == "command":
             runtime = next(iter(runtimes or ()), runs.RUNTIMES[0])
         else:
             runtime = run_autonomy.claim_runtime(found) or pick_runtime(asked, runtimes, rule)
@@ -243,13 +228,13 @@ async def _claim_once(
             token_id=user.token_id,
             lease=lease,
         )
-        await record_run_plugins(conn, run_id)  # the version and config digest of each plugin of its project
+        await record_run_plugins(conn, run_id)
         spec = await dressed(await run_spec(conn, run_id, tuple(features or ())), placed, skill, blobs)
         if gone is not None and await gone():
-            raise ClaimAbandoned(run_id)  # leaving the block rolls the transaction back
+            raise ClaimAbandoned(run_id)
     log.info("run claimed", extra={"run_id": run_id, "worker_id": worker_id, "runtime": runtime})
     coordinator = kg_snapshots.SnapshotCoordinator.api
-    if coordinator is not None:  # the run's kg calls find its project's graph loading or held
+    if coordinator is not None:
         coordinator.claimed(project_id)
     return spec
 
@@ -276,14 +261,14 @@ async def wait_for_run(
             # Hung up already: a run leased now would wait out its lease with nobody to run it.
             if await is_disconnected():
                 return Claim(run=None)
-            if wakeups.draining or not wakeups.current(worker_id, number):  # stopping, or a newer claim ended this
+            if wakeups.draining or not wakeups.current(worker_id, number):
                 return Claim(run=None)
             seen = wakeups.generation
             try:
                 spec = await _try_claim(engine, user, lease, is_disconnected, blobs)
             except ClaimAbandoned as exc:
                 log.info("claim abandoned; the run stays queued", extra={"run_id": exc.run_id, "worker_id": worker_id})
-                wakeups.wake()  # the run is queued again: the other claims waiting here look at it
+                wakeups.wake()
                 return Claim(run=None)
             if spec is not None:
                 return Claim(run=spec)

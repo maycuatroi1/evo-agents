@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
-STEADY_GAP = timedelta(seconds=runs.STEADY_GAP_SECONDS)  # a worker beats when its last heartbeat came this recently
+STEADY_GAP = timedelta(seconds=runs.STEADY_GAP_SECONDS)
 
 
 async def finished_run(conn: AsyncConnection, run_id: int):

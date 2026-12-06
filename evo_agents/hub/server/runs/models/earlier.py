@@ -12,11 +12,11 @@ from evo_agents.hub import tiers
 
 STATUSES = ("open", "proposed", "rejected", "merged", "kept", "reverted")
 CLOSED = ("rejected", "merged", "kept")
-PRECEDENCE = ("kept", "merged", "proposed", "reverted", "rejected")  # the status a finding takes from its proposals
-PER_LENS = 5  # findings of one lens in the prompt
-REJECTED_SHOWN = 10  # rejected proposals in the prompt
-SIMILAR = 0.5  # of the words of two titles, for a finding to be like another
-SCAN = 2000  # findings one read examines
+PRECEDENCE = ("kept", "merged", "proposed", "reverted", "rejected")
+PER_LENS = 5
+REJECTED_SHOWN = 10
+SIMILAR = 0.5
+SCAN = 2000
 MAX_LIMIT = 100
 REPEATED = (
     "finding #{id} ({lens}, {status}) of an earlier night found this and is closed, and it cited every piece of "

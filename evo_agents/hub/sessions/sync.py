@@ -1,29 +1,5 @@
-"""``evo-agents hub sessions sync`` and ``hub sessions backfill``: the transcripts of this machine's sessions to the hub.
-
-Both find transcripts (``evo_agents.hub.sessions.transcripts``), decide the project of each from its directory as memories do
-(``load_places``, one request), leave out those of no project, and send each file's bytes the hub does not
-hold yet as parts (``evo_agents.hub.server.runs.routes.transcripts``): per project, batches of at most BATCH_PARTS parts and
-BATCH_BYTES bytes, each asked for (POST /v1/blobs/uploads, kind transcript), PUT to its presigned URL and recorded with
-the commit of its uploads (POST /v1/projects/{p}/transcripts/parts). The hub answers each part's status and what it
-holds of the file then; a part sent twice is stored once, and a client that lost its place starts again where the hub
-says (at most MAX_CONFLICTS times a file in one run). A part whose blob the project already holds is not uploaded
-again.
-
-- ``sync`` is what the hooks start in the background (``transcripts.spawn_sync``). It takes this machine's sync lock
-  (or leaves at once when another sync holds it), waits ``--wait`` seconds so the turns of a moment go together, then
-  sends the sessions the hooks queued, their subagents' transcripts, and any transcript changed since an hour before
-  the last sync (a day back the first time). It trusts ``state.json``: a file the hub held whole last time and that has
-  not changed since is not asked about. It takes the queue again before it lets the lock go, and after, starts another
-  sync when a hook queued a session meanwhile, so no Stop is left waiting for the next one.
-- ``backfill`` sends every transcript of this machine (``--since`` a day: those changed on it or later), asking the hub
-  what it holds of each first (POST .../transcripts/held), and ``--dry-run`` only counts: the sessions and files of each
-  project, those the hub holds whole, those it misses, and among these the sessions unchanged for more than
-  ENDED_AFTER (an hour), which should be on the hub already. A second run uploads nothing.
-
-A hub that does not answer stops the run, keeping what was sent; a project the member may not write to, or whose blob
-store does not answer, is an error of its own and the other projects go on. Nothing here prints a transcript's text;
-``sync`` writes one line per run to ``sync.log``. Standard library only.
-"""
+"""``evo-agents hub sessions sync`` and ``hub sessions backfill``: the transcripts of this machine's sessions to the hub,
+as parts of the bytes the hub does not hold yet."""
 
 from __future__ import annotations
 
@@ -48,22 +24,21 @@ from evo_agents.kg.project import read_bindings
 MiB = 1024 * 1024
 BATCH_PARTS = 50
 BATCH_BYTES = 64 * MiB
-LOOKUP = 500  # session ids in one held request
-ENDED_AFTER = 3600.0  # seconds without a change after which a session counts as ended
-LOOK_BACK = 3600.0  # seconds before the last sync the next one looks for changed transcripts from
-FIRST_LOOK = 86400.0  # how far back the first sync of a machine looks; backfill takes the rest
-MAX_CONFLICTS = 3  # restarts of one file in one run
+LOOKUP = 500
+ENDED_AFTER = 3600.0
+LOOK_BACK = 3600.0
+FIRST_LOOK = 86400.0
+MAX_CONFLICTS = 3
 
 
 def _put_again(exc: BaseException) -> bool:
     return isinstance(exc, HubError) and (isinstance(exc, Unreachable) or (exc.status or 0) >= 500)
 
 
-# a PUT the store refused for a moment: three tries, again after 1 s, then 2 s
 PUT_RETRY = RetryPolicy(Exponential(1.0, float("inf")), 3, _put_again)
-REFUSAL_COOLDOWN = 86400.0  # seconds a transcript another member holds is left alone
-COMMIT_SECONDS = 20.0  # what the parts request may take, plus a second for each part
-BACKFILL_LOCK_WAIT = 60.0  # seconds a backfill waits for a sync of the hooks
+REFUSAL_COOLDOWN = 86400.0
+COMMIT_SECONDS = 20.0
+BACKFILL_LOCK_WAIT = 60.0
 
 
 @dataclass
@@ -72,7 +47,7 @@ class Report:
     dry_run: bool = False
     project: str | None = None
     since: str | None = None
-    sessions: set = field(default_factory=set)  # (project, session id)
+    sessions: set = field(default_factory=set)
     transcripts: int = 0
     complete: int = 0
     missing: int = 0
@@ -132,7 +107,7 @@ class Work:
     line: int
     total: int
     restarts: int = 0
-    closed: bool = False  # another member's, or deleted on the hub: counted as skipped, not as missing
+    closed: bool = False
 
 
 class Sync:
@@ -145,9 +120,9 @@ class Sync:
         self.values = held(hub.token)
         self.now = time.time()
         self.report = Report(hub.url, dry_run, project)
-        self.progress = None  # a callable taking one line, for a backfill run by a person
+        self.progress = None
         self.unreachable = False
-        self.oldest_missing: float | None = None  # the mtime of the oldest file the run left with bytes to send
+        self.oldest_missing: float | None = None
 
     def _sort(self, found: list[local.Found]) -> dict[str, list[local.Found]]:
         places = load_places(self.hub)
@@ -282,7 +257,7 @@ class Sync:
             self.state.put(work.found, complete=True, deleted=True)
             self.report.skipped["deleted on the hub"] += 1
             work.closed = True
-        else:  # conflict or missing: from where the hub's copy ends
+        else:
             work.offset, work.line = outcome["source_bytes"], outcome["lines"] + 1
             work.restarts += 1
         return False
@@ -440,7 +415,6 @@ def sync(hub: Hub, login: str, *, wait: float = 0.0) -> Report | None:
             report = run.run(sorted(found.values(), key=lambda item: item.key), trust_state=True)
             if run.unreachable:
                 break
-            # A file left with bytes to send stays in the next sync's look back, though nothing queues it again.
             run.state.mark_synced(min(run.now, run.oldest_missing or run.now))
             run.state.save()
             with contextlib.suppress(OSError, TimeoutError):

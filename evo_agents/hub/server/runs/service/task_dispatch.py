@@ -81,7 +81,7 @@ async def dispatcher(conn: AsyncConnection, plugin_id: int, project: str):
     return enabled
 
 
-task_select = repository.task_select  # a task run with its names: plugin_api runs
+task_select = repository.task_select
 
 
 def task_view(row) -> dict:
@@ -241,7 +241,7 @@ async def hand_own_task(
     enabled = await plugin_calls.enabled_in(conn, plugin, project_id)
     if enabled is None:
         return None, f"plugin {plugin} is not enabled in the project, or it is turned off"
-    row = await enabled_type(conn, project_id, enabled.id, name, lock=True)  # one dispatch of a type at once
+    row = await enabled_type(conn, project_id, enabled.id, name, lock=True)
     refused = await type_refusal(conn, enabled, row, name)
     if refused is not None:
         return None, refused[1]
@@ -277,7 +277,7 @@ async def hand_again(conn: AsyncConnection, run_id: int, why: str, worker_id: in
     left, problem = await type_left(conn, row)
     if problem is not None:
         return None, problem
-    new_id = await repository.queue_attempt(conn, run_id, max(left, 0.0), worker_id)  # the rule's, not the old run's
+    new_id = await repository.queue_attempt(conn, run_id, max(left, 0.0), worker_id)
     await write_event(conn, new_id, {"text": f"the hub hands task run #{run_id} again: {why}", "again_of": run_id})
     await notify_queued(conn, new_id)
     await _audited(conn, enabled, row, new_id)
@@ -287,7 +287,6 @@ async def hand_again(conn: AsyncConnection, run_id: int, why: str, worker_id: in
 async def _dispatch(conn: AsyncConnection, authorization: str | None, project: str, name: str, body: TaskIn):
     plugin_id = await plugin_of_authorization(conn, authorization)
     enabled = await dispatcher(conn, plugin_id, project)
-    # one dispatch of a type at once
     row = await enabled_type(conn, enabled.project_id, plugin_id, name, lock=True)  # pyright: ignore[reportOptionalMemberAccess]
     refusal = await type_refusal(conn, enabled, row, name)
     if refusal is not None:
@@ -383,7 +382,7 @@ def _pushed_branch(run_id: int, row, body: TaskPushed) -> None:
     entries = {entry.get("repo"): entry.get("branch") for entry in row.repos or [] if isinstance(entry, dict)}
     if body.repo not in entries:
         raise HTTPException(422, f"run {run_id} does not work in {body.repo}")
-    own = entries[body.repo] if entries[body.repo] != row.branch else None  # the branch its task names for the repo
+    own = entries[body.repo] if entries[body.repo] != row.branch else None
     if own is not None:
         fits = body.branch == own and task_runs.branch_problem(own) is None
     else:

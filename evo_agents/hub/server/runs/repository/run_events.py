@@ -38,7 +38,7 @@ async def add_events(conn: AsyncConnection, run_id: int, rows: list[dict], acked
         latest = func.least(literal(max(row["seen_at"] for row in rows), DateTime(timezone=True)), func.now())
         count = count.values(
             event_seq=r.c.event_seq + len(rows),
-            last_event_at=func.greatest(r.c.last_event_at, latest),  # greatest skips the null of a run's first batch
+            last_event_at=func.greatest(r.c.last_event_at, latest),
         )
     await conn.execute(count.where(r.c.id == run_id))
 

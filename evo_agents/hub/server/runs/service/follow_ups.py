@@ -1,19 +1,5 @@
-"""A follow-up of a finished run: a message its owner sends to a plan, step or author run that ended done or failed
-queues a run that goes on from it (resume_of_run_id), whose inbox takes the message.
-
-The follow-up is reopened, pinned to the old run's worker to go on in its session and worktrees, while that worker
-may still keep them: it ran the run, beats and is not revoked, the run left a session, and it ended at most
-``runs.FOLLOW_UP_KEEP`` ago, the days a daemon keeps a run's worktrees. Otherwise it is fresh: on any fitting worker,
-in a new session, its prompt opening with the old run's summary and evidence (``run_specs``). A reopened follow-up
-whose worker stays offline goes fresh (``send_stranded_fresh``, which the reaper calls). The follow-up is refused when
-there is nothing to go on from: the run failed before its agent started (``runs.PREFLIGHT_CAUSES``), it was lost or
-cancelled, or a later run already goes on from it. Like a dispatch, a follow-up of a plan or a step waits for no run:
-while the plan has an active plan run, or the step (or, for a plan run, any step) an active one, the answer is 409.
-
-A done step stays done: the follow-up of its run reports with ``worker step`` as any run, and the hub never sets a
-done step back (``runs.service.state.step_updates``). The table of moves (``runs.TRANSITIONS``) is the same: the old run stays
-in its terminal state, and the new one starts queued.
-"""
+"""A follow-up of a finished run: a message to a plan, step or author run that ended done or failed queues a run that
+goes on from it, reopened on its worker while that worker keeps the session, else fresh."""
 
 from __future__ import annotations
 

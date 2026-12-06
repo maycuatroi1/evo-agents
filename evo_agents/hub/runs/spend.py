@@ -1,37 +1,5 @@
-"""What a run spent: its tokens and its cost by model, its own share of the agent sessions it went on in.
-
-A runtime reports a run's usage as it goes, in ``usage_update`` events (``evo_agents.worker.runtimes``), and the hub
-keeps what each run spent from them as they come (``evo_agents.hub.spend_store``), so a run shows its tokens and
-cost while it runs, waits or is parked, and after it ended in any state, not only once its worker reported its end.
-
-Reports. Each event's body reads as one report (``reports_of``), of one agent session (its ``session_id``, else the
-run's) and, for each model it names, figures of two scopes: a ``delta`` is what the report alone spent; a ``total`` is
-what the session spent so far, which goes on across the runs that go on in the session (Claude Code restores it from
-the session's transcript when it resumes it) and starts from 0 in a process that does not restore it. The runtimes
-report so:
-
-- Claude Code: ``models`` (its ``modelUsage``), each model's tokens and cost so far in the session (total), with the
-  session's cost so far (``cost``, total) and the turn's tokens (``usage``, delta). A worker of before ``models`` sent
-  the turn's tokens (delta) and the session's cost (total), of the run's model.
-- Codex: the thread's tokens so far (total) with the last turn's beside them (``last``); no cost.
-- opencode: each step's tokens and cost (delta), of the step's ``model`` when it names one.
-- an ACP agent: the session's cost so far (total).
-- a local session (``evo_agents.hub.local.sync``): each API call's tokens per model (``models``, delta, no cost), and
-  each ``cost-state`` of Claude Code's transcript (``models`` and ``cost``, total).
-
-Own share. A total counts what earlier runs of the session spent too, so the ledger takes the run's share of it:
-from where the session stood when the run began (``base``, the totals the latest earlier run of the session reported
-last, its ``ends``), each total report adds its step from the one before. A report either goes on from the one before
-or opens a process that started from 0 (``goes_on``): it goes on when its step is nearer to what its own turn spent
-(``expected``: the turn's tokens at the model's price, or Codex's last turn's tokens) than its total is, or, when that
-is not known, when its total did not fall. Deltas add up; a total takes in the deltas before it, which its count holds.
-
-Cost. A cost the runtime reported is ``reported``. Tokens no reported cost covers (a runtime that reports none, the
-messages of a local session since its last ``cost-state``) are priced at the model's list price (PRICES) as
-``estimated``; a model without a price there has none. Tokens: ``input`` is what was not read from the cache,
-``cache_read`` and ``cache_write`` the cache's (``cache_write_1h`` the part written for an hour), ``output`` holds the
-reasoning (``reasoning``, the part of it the runtime counts apart).
-"""
+"""What a run spent: its tokens and cost by model, its own share of the agent sessions it went on in, read from the
+``usage_update`` reports of each runtime (docs/workers.md)."""
 
 from __future__ import annotations
 
@@ -39,11 +7,11 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-TOKENS = ("input", "output", "cache_read", "cache_write")  # what a run is billed for, apart from each other
-PARTS = ("cache_write_1h", "reasoning")  # parts of cache_write and output
+TOKENS = ("input", "output", "cache_read", "cache_write")
+PARTS = ("cache_write_1h", "reasoning")
 FIGURES = (*TOKENS, *PARTS)
-UNKNOWN = ""  # the model or session of a report that names none
-SYSTEM_KINDS = ("output", "system")  # the kinds of the events whose raw init message names Claude Code's model
+UNKNOWN = ""
+SYSTEM_KINDS = ("output", "system")
 
 
 @dataclass(frozen=True)
@@ -60,8 +28,7 @@ class Price:
         return (cost + hour * self.input * 2) / 1_000_000
 
 
-# Anthropic's list prices of the API (the claude-api skill's table of 2026-10-06; cache reads 0.1 times the input, but
-# 0.025 for Fable 5.1 and Mythos 5.1 and 0.05 for Opus 5.5). Fast mode, long context and partner platforms are left out.
+# Anthropic's API list prices, from the claude-api skill's table; fast mode, long context and partner platforms left out.
 PRICES = {
     "claude-fable-5-1": Price(10, 50, 0.25),
     "claude-mythos-5-1": Price(10, 50, 0.25),
@@ -77,8 +44,8 @@ PRICES = {
     "claude-haiku-5-5": Price(0.1, 0.5, 0.01),
     "claude-haiku-4-5": Price(1, 5, 0.1),
 }
-_PROVIDER = re.compile(r"^(?:[a-z]{2}\.)?(?:anthropic[./])")  # anthropic/..., anthropic...., us.anthropic....
-_SUFFIX = re.compile(r"(?:\[[^\]]*\]|[-@]\d{8})$")  # [1m], a date
+_PROVIDER = re.compile(r"^(?:[a-z]{2}\.)?(?:anthropic[./])")
+_SUFFIX = re.compile(r"(?:\[[^\]]*\]|[-@]\d{8})$")
 
 
 def model_key(model) -> str:
@@ -191,7 +158,7 @@ def _total(tokens: Mapping[str, float]) -> float:
 def _claude_report(body: Mapping, session: str, model: str) -> Report | None:
     usage, cost, models = _map(body.get("usage")), _usd(body.get("cost")), _map(body.get("models"))
     turn = claude_tokens(usage)
-    if models:  # each model's totals of the session; the turn's tokens only tell how much the turn spent
+    if models:
         parts = [
             Part(model_key(name), model_usage_tokens(_map(figures)), True, _usd(_map(figures).get("costUSD")), True)
             for name, figures in models.items()
@@ -203,7 +170,7 @@ def _claude_report(body: Mapping, session: str, model: str) -> Report | None:
     if not parts:
         return None
     price = price_of(main)
-    if cost is None and models:  # the models' costs add up to the session's
+    if cost is None and models:
         reported = [part.cost for part in parts if part.cost is not None]
         cost = sum(reported) if reported else None
     expected = price.of(turn) if price is not None and turn else None
@@ -328,8 +295,8 @@ class _Series:
 class _Model:
     tokens: dict[str, _Series] = field(default_factory=dict)
     cost: _Series = field(default_factory=_Series)
-    priced: bool = False  # whether any report gave a cost
-    uncovered: dict[str, float] = field(default_factory=dict)  # tokens since the latest cost, with none of their own
+    priced: bool = False
+    uncovered: dict[str, float] = field(default_factory=dict)
     reports: int = 0
 
     def start(self, ends: Mapping) -> None:
@@ -374,7 +341,7 @@ class Spend:
     reported_usd: float | None
     estimated_usd: float | None
     reports: int
-    ends: dict  # the totals it reported last, and the session's gauge: where the session stands for the next run
+    ends: dict
 
     @property
     def cost_usd(self) -> float | None:

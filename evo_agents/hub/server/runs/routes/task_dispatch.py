@@ -1,41 +1,5 @@
-"""The API of the hub for plugins, the task runs it dispatches, and their pull requests (``evo_agents.hub.tasks.runs``;
-``docs/plugins.md``, section Agent types).
-
-A route under /v1/plugin-api/ takes the token of a plugin's backend (``Authorization: Bearer evp_...``,
-``plugin_tokens``) and no other credential: the hub's guard leaves the check to it (``security.PUBLIC_PREFIXES``).
-No token, a malformed one, or one that is revoked or whose plugin is not installed or is turned off gets 401. It acts
-in a project that enabled the plugin and granted it ``runs:dispatch``, 403 otherwise, and only on the plugin's own
-agent types and tasks, 404 for any other.
-
-- POST /v1/plugin-api/projects/{p}/agent-types/{name}/tasks: hand a task to agent type ``name`` of the plugin. 404
-  for a type its installed version does not contribute, or that the project did not enable or turned off; 409 when the
-  type's profile was deleted or its ``run_as`` no longer holds writer on the project; 403 when the primary seat of
-  ``run_as`` in the org chart ended; 429 once what is left of its cap, after its runs of the last BUDGET_HOURS and
-  what the runs not ended hold, is under the floor of a run (``task_runs.left_problem``). Otherwise a run of kind task, dispatched by ``run_as``
-  with the credential kind machine, under the type's profile, on the branch ``task/<run>`` of each repo of the project,
-  with what is left of the cap as its cost cap (``task_runs.run_budget``), queued for a worker of ``run_as`` the type
-  names (``claims``). Audited as task.dispatch in the project, ``run_as`` its actor. A task that names ``repo`` and
-  ``branch`` runs on that branch of that repo instead: 422 for a repo the project lacks or a branch a task may not
-  name (``task_runs.branch_problem``: a default branch, or a branch of another kind of run), 409 while another task
-  run of the project that is not over works on it. ``minutes`` asks for up to MAX_MINUTES of agent time. ``repos``
-  names the repos of the project the run gets a worktree of (422 for one it lacks; default: every repo), each by its
-  name or as ``{repo, base}`` (``TaskRepo``), and ``base`` a branch of origin each worktree starts from instead of the
-  default branch (``task_runs.base_problem``, 422), which the draft pull request of each push goes into too; the base a
-  repo of ``repos`` names is that repo's alone, in place of ``base``.
-- GET /v1/plugin-api/projects/{p}/tasks/{task}: a task the plugin handed, by the id its dispatch answered: the latest
-  attempt of its run, its state, branch and pull requests, ids and states only.
-
-``hand_own_task`` is the same dispatch for a core plugin's Python, in the caller's transaction, with no token and no
-``runs:dispatch`` grant: the image trusts the plugin, and the admin who enabled the type chose its run_as and its cap.
-
-POST /v1/worker/runs/{id}/task/pulls: the worker that holds a task run pushed the run's branch of a repo; the hub opens
-a draft pull request of it with the workers' App, into the base its task names for the repo or else the repo's default
-branch, or finds the one open, never merges it, keeps it in runs.pulls and says so in the run's log. A repo elsewhere,
-or a hub without the App, gets none.
-
-``task_prompt`` is the prompt of a task run at its claim, and ``task_run_ended`` stores the event task.result for the
-plugin of the run's agent type when the run ends (``runs.service.state.record_move``).
-"""
+"""The API of the hub for plugins: the task runs it dispatches and their pull requests (docs/plugins.md, section
+Agent types). Routes under /v1/plugin-api/ take only the token of a plugin's backend."""
 
 from __future__ import annotations
 

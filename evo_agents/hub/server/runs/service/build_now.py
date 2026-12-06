@@ -25,9 +25,9 @@ from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger("evo_agents.hub.server.runs.routes.build_now")
 
-BUILD_NOW = "curator.build_now"  # a member asked for a change's Builder now: "<project>/<plan> run:<id> change:<id>"
+BUILD_NOW = "curator.build_now"
 
-GATE_REFUSALS = {  # why the night shift's gate stays shut, by the word ``gate_of`` says
+GATE_REFUSALS = {
     "none": "the project has no night shift: an admin writes its charter first",
     "locked": "the night shift is queueing a run this very moment: ask again in a minute",
     "circuit": "its circuit breaker just paused the night shift: resume it first",
@@ -47,7 +47,7 @@ async def build_now(conn: AsyncConnection, user: Principal, project: str, plan_i
     access = await project_access(conn, user, project)
     check_dispatcher(access)
     await check_seat(conn, user)
-    await plan_service.visible(conn, access, plan_id, None)  # 404 for a plan the caller may not read
+    await plan_service.visible(conn, access, plan_id, None)
     change = await change_of_plan(conn, access.project_id, plan_id) if judge.is_curator_plan_id(plan_id) else None
     if change is None:
         raise HTTPException(404, f"plan {plan_id} is not one of the Curator's plans in project {access.name}")

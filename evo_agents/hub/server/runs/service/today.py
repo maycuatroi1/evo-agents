@@ -94,7 +94,7 @@ def _cost(row) -> Found:
     return Found(item, cost_usd=spent)
 
 
-REPORTS = {  # each kind of notice that only reports, one of it and some of it
+REPORTS = {
     "push_default_branch": ("a push to a default branch", "{} pushes to a default branch"),
     "merge_default_branch": ("a merge into a default branch", "{} merges into a default branch"),
     "plan_finished": ("a plan finished", "{} plans finished"),
@@ -229,14 +229,14 @@ def _count(number: int, word: str) -> str:
     return f"{number} {word}" + ("" if number == 1 else "s")
 
 
-PHRASES = {  # each kind of item, one of it and some of it
+PHRASES = {
     "release": ("a release", "{} releases"),
     "step_done": ("a plan step done", "{} plan steps done"),
     "run_failed": ("a failed run", "{} failed runs"),
     "run_parked": ("a parked run", "{} parked runs"),
     "problem": ("a problem whose metric moved", "{} problems whose metric moved"),
     "proposal": ("a proposal to answer", "{} proposals to answer"),
-    "report": ("a report of your work", "{} reports of your work"),  # an item: a project and kind of notice
+    "report": ("a report of your work", "{} reports of your work"),
 }
 
 

@@ -1,41 +1,5 @@
-"""The outputs of a local session (``evo_agents.hub.outputs``): what the evo-hub plugin takes out of a Claude Code
-session of a hub project for its run of kind local (``evo_agents.hub.local.sync``), and keeps on this machine until
-``evo_agents.hub.local.send`` sends it.
-
-What becomes an output of the session's run:
-
-- a file SendUserFile sent (the Code tab of Claude Desktop): each path of its input ``files``, else of the
-  ``attachments`` of its result, source ``sent``, with the input's ``caption``;
-- a page the Artifact tool published (no ``action``, or ``publish``, a ``file_path`` and no ``asset``, and a claude.ai
-  link in its result): the page's file, source ``sent``, its caption the page's title and link and the input's
-  ``description``;
-- a file ``evo-agents hub send FILE`` names, which is how a CLI session, which has no SendUserFile, sends one;
-- every image block of a tool's result (a browser's screenshot through MCP or Playwright, a Read of an image), source
-  ``tool``, in any of the shapes Claude Code hands a hook (IMAGE_SHAPES), MAX_IMAGES of one result at most. The tool's
-  event in the run's log keeps a link to it in place of its base64 (``reference``: the ACP ``resource_link`` of
-  ``outputs.output_link``, as a worker's run writes it, in the content of a ``tool_call_update``), which the run's
-  outputs match by SHA-256. A project whose admin turned tool images off gets none, once the sender read the switch.
-
-A shape the parser does not know is passed over, never an error: a SendUserFile without files, an Artifact call that
-is a quickstart or a listing, a block that is not an image.
-
-The PostToolUse hook only writes on this machine, in its own deadline: the bytes of an image go to
-``~/.evo/hub/local-outputs/<session id>/<sha256>``, and each output waits in that directory's ``queue.json`` (QUEUE)
-with its source, name, media type, caption (redacted here, as the run's events are) and tool call; a file sent on purpose
-waits as its path, and the sender copies it, redacting a text file (``outputs.is_text``) with ``redact_data`` as the
-events are, when it runs. The hook then starts the sender in the background (``kick``), detached from the session,
-unless one runs already or the hub did not answer any hook of this machine in the last COOLDOWN seconds; the Stop,
-UserPromptSubmit and SessionEnd hooks start it too while outputs wait. So no upload runs in a hook's deadline, and a
-hub or a blob store that does not answer leaves the outputs on this machine for a later one.
-
-A PostToolUse payload is read whole up to TOOL_PAYLOAD characters, well past the 1 MiB of the other hooks
-(``hooks.MAX_PAYLOAD``), since a screenshot's base64 is often more. A longer one still gives the tool's event: its
-session, directory, transcript, tool and tool call come from its first and last characters (``read_payload``).
-
-A question of the session's AskUserQuestion dialog carries the files the session sent (source ``sent``) since the
-person's last message (``for_question``): the turn counts up at each UserPromptSubmit (``new_turn``), and the hook
-waits up to ASK_WAIT seconds for the sender to record the files of the turn still waiting. Standard library only.
-"""
+"""The outputs of a local session: the files a Claude Code session sent or published, kept on this machine until
+``evo_agents.hub.local.send`` uploads them to its run."""
 
 from __future__ import annotations
 
@@ -58,28 +22,28 @@ from evo_agents.hub.client import FILE_MODE, hub_dir
 from evo_agents.infra.files import JsonFile, write_atomic
 from evo_agents.infra.lock import FileLock
 
-DIRECTORY = "local-outputs"  # under ~/.evo/hub
+DIRECTORY = "local-outputs"
 QUEUE = "queue.json"
 QUEUE_LOCK = "queue.lock"
-SEND_LOCK = "send.lock"  # one sender at a time per machine
+SEND_LOCK = "send.lock"
 VERSION = 1
 SEND_TOOL = "SendUserFile"
 ARTIFACT_TOOL = "Artifact"
 READ_TOOL = "Read"
 IMAGE_SHAPES = ("source: {type: base64, media_type, data}", "file: {base64, type} (Read)", "data, mimeType (MCP)")
-MAX_IMAGES = 20  # image blocks of one tool result taken
-MAX_DEPTH = 8  # levels of a result searched; what is deeper is left out of the event
-MAX_QUEUED = outputs.MAX_RUN_OUTPUTS  # outputs that wait for the hub per session
-MAX_RECORDED = 1000  # SHA-256s whose output the queue remembers, for the questions
-TOOL_PAYLOAD = 64 << 20  # characters of a PostToolUse payload parsed whole
-TAIL_CHARS = 64 << 10  # of a longer one, the end kept, where its tool_use_id is
+MAX_IMAGES = 20
+MAX_DEPTH = 8
+MAX_QUEUED = outputs.MAX_RUN_OUTPUTS
+MAX_RECORDED = 1000
+TOOL_PAYLOAD = 64 << 20
+TAIL_CHARS = 64 << 10
 READ_CHUNK = 1 << 20
-QUEUE_WAIT = 1.0  # seconds a hook waits for the queue's lock
-COOLDOWN = 15.0  # seconds no hook starts the sender after the hub did not answer (local_sync.COOLDOWN)
-SEND_WAIT = 1  # seconds the sender a hook starts waits first, so the images of a burst go together
-SWITCH_TTL = 600.0  # seconds the hooks trust the project's switch of tool images as the sender last read it
-ASK_WAIT = 3.0  # seconds a question waits for the files of its turn to be recorded
-ASK_RESERVE = 4.0  # seconds of the question hook's deadline kept for putting its questions
+QUEUE_WAIT = 1.0
+COOLDOWN = 15.0
+SEND_WAIT = 1
+SWITCH_TTL = 600.0
+ASK_WAIT = 3.0
+ASK_RESERVE = 4.0
 POLL = 0.1
 NAME_CHARS = 120
 ARTIFACT_LINK = re.compile(r"https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9_-]+")

@@ -1,45 +1,5 @@
-"""What the token of a run that runs as its owner never reaches, what its owner may let it reach, what starts no run
-while it is answered, and the audit row of each write made with it (``evo_agents.hub.server.runs.service.access``).
-
-A run's token (``security.RUN``, ``evr_...``) is its owner with the owner's grants on every project, and hub admin when
-the owner is one; ``Authenticate`` refuses it, with 403 and the reason, every path of the groups of REFUSED, whatever
-the method, and every write (POST, PUT, PATCH, DELETE) of the groups of WRITES_REFUSED. A group is a closed list of
-path patterns, each matching its prefix and everything under it (a pattern that ends in ``$`` matches that path
-alone), so a route added later under a group's prefix is refused with the group until someone takes it out of the
-group: secrets and everything that holds a credential's value (an agent's accounts and provider accounts among them),
-tokens and signing in (whoami aside), the worker protocol with the terminal, the live view, takeover and handback of a
-run, and the run access of any run, its own included, with the owner's run reach below, so no run grants running as
-its owner onward or widens what it reaches; workers and their pools; and no write of grants and users, of the owner's
-autonomy (preferences, stops, policies, the org chart but its workers), of agent profiles and types, no run started or
-messaged, no decision answered and no approval given, and nothing of the Curator's. What the agent of a run never does
-on a route open to it is the route's to refuse, as for the agent of a run on /mcp: each of those rules tests
-``Principal.acts_for_run``, which both have.
-
-Six of those groups are the owner's to open, REACH_GROUPS: ``agents`` (the writes of a project's agent profiles and
-agent types), ``workers`` (workers, worker pools, their join tokens and labels, and the org chart's workers),
-``curator`` (the Curator's writes), ``releases`` (setting a project's release schedule, resuming it and checking it
-now, which may queue the cut of a release as the schedule's owner), ``answers`` (asking an answer job of a project's
-graph, ``kg_answers.ask``, whose batches the hub queues later as review runs dispatched as the job's sender, the
-owner) and ``runs`` (starting a run, messaging one and handing an agent work: the routes of the group and every place
-``new_run_refusal`` guards). The member's run reach, ``users.run_reach``, set with PUT /v1/autonomy/run-reach (``evo-agents hub autonomy
-run-reach --allow ...``), is the set of them the tokens of their runs skip; ``security`` reads it with the token, so a
-change holds from the next request of every run. It is empty unless the member chose, which refuses as before, and a
-refusal of one of them says how the owner opens it. Every other group stays refused whatever the owner chose.
-
-While the middleware answers a request of a run's token, ACTING_RUN holds the run's id and ACTING_REACH its owner's run
-reach (``acting``), and no run is queued whatever route the request took unless that reach holds ``runs``:
-``refuse_new_run`` is the last word of every place that inserts a run (``runs.service.dispatch.insert_run``, the
-session of a chat run and a parked run's resumption), and ``new_run_refusal`` the reason a place that refuses with
-words (a mention in a chat, a core plugin's task) says. A run a token of such an owner starts never runs as the owner
-(``runs.service.access.refuse_onward``, which no reach lifts), so its own agent has no run's token and the owner's account goes
-no further than the run they let run as them; a mention it makes is a person's, hop 1 of its chain. The
-other exception is the release check now, which the middleware let through only when the owner opened ``releases``: it
-queues its cut inside ``release_dispatch``, as the schedule's owner, as the daily check would.
-
-``record_write`` adds the audit row run_access.write of each write made with a run's token, refused or not, once its
-answer started: the run, the method, the path and the status, never a query string, a body or a value; the actor is the
-owner and the token the run's.
-"""
+"""What the token of a run that runs as its owner never reaches, what its owner may let it reach, and the audit row of
+each write made with it (docs/credentials.md)."""
 
 from __future__ import annotations
 
@@ -58,21 +18,19 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-_UNDER = r"(?:/.*)?"  # the prefix itself and every path under it
+_UNDER = r"(?:/.*)?"
 _PROJECT = r"/v1/projects/[^/]+"
 _RUN = rf"{_PROJECT}/runs/[^/]+"
-# The groups a member may let the tokens of their runs reach (``users.run_reach``), in the order the hub keeps them.
 REACH_GROUPS = RUN_REACH_GROUPS
 AGENTS, WORKERS, CURATOR, RELEASES, ANSWERS, RUNS = REACH_GROUPS
 RUN_REACH_PATH = "/v1/autonomy/run-reach"
-# (group, why, path patterns): every method of a path in one of them is refused
 REFUSED = (
     (
         "secrets",
         "secrets and everything that holds a credential's value",
         (
             "/v1/secrets",
-            "/v1/secret-transfers",  # a copy of a secret from another hub writes one, as PUT /v1/secrets does
+            "/v1/secret-transfers",
             "/v1/shares",
             "/v1/accounts",
             "/v1/shared-accounts",
@@ -108,7 +66,6 @@ REFUSED = (
     ),
     (WORKERS, "workers, their pools and join tokens", ("/v1/workers", "/v1/worker-pools", "/v1/org/workers")),
 )
-# (group, why, path patterns): a write of a path in one of them is refused; reading it is not
 WRITES_REFUSED = (
     (
         "grants",
@@ -118,7 +75,6 @@ WRITES_REFUSED = (
     (
         "autonomy",
         "the owner's autonomy: preferences, stops, policies and the org chart",
-        # the org chart's workers are the group workers'
         ("/v1/autonomy", r"/v1/org(?!/workers(?:/|$))", rf"{_PROJECT}/policy"),
     ),
     (AGENTS, "a project's agent profiles and agent types", (rf"{_PROJECT}/agents", rf"{_PROJECT}/agent-types")),
@@ -129,7 +85,7 @@ WRITES_REFUSED = (
             rf"{_PROJECT}/runs$",
             rf"{_PROJECT}/plan-runs",
             rf"{_PROJECT}/author-runs",
-            rf"{_PROJECT}/cron-jobs",  # a cron job starts runs as its owner
+            rf"{_PROJECT}/cron-jobs",
             rf"{_RUN}/(?:rerun|messages)",
             rf"{_PROJECT}/local-runs/[^/]+/inbox",
             r"/v1/x/editorial/[^/]+/posts/[^/]+/run",
@@ -169,11 +125,9 @@ NEW_RUN = (
     "a run's token (evr_...) acts as its owner but starts no run and hands no agent work, so the owner's account "
     "never passes on into work of its own: the owner does that with their own sign-in"
 )
-# The run whose token the request being answered carries (``security.Authenticate``); None for any other credential.
 ACTING_RUN: ContextVar[int | None] = ContextVar("acting_run", default=None)
-# The run reach of that run's owner (``users.run_reach``): RUNS in it lets the request start runs (``new_run_refusal``).
 ACTING_REACH: ContextVar[frozenset[str]] = ContextVar("acting_reach", default=frozenset())
-MAX_PATH_CHARS = 500  # of the path an audit row names
+MAX_PATH_CHARS = 500
 
 
 def _pattern(path: str) -> str:
@@ -252,7 +206,7 @@ def refuse_new_run() -> None:
 
 
 async def record_write(engine: AsyncEngine, principal, method: str, path: str, status: int) -> None:
-    from evo_agents.hub.server.runs.service.audits import run_target  # it reads the principal this module guards
+    from evo_agents.hub.server.runs.service.audits import run_target
 
     r, p = tables.runs, tables.projects
     shown = path if len(path) <= MAX_PATH_CHARS else path[:MAX_PATH_CHARS] + "..."

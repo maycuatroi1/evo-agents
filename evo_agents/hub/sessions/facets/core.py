@@ -1,44 +1,5 @@
 """The deterministic facets of a session or a run: what its transcript or its log says, counted without any model.
-``evo_agents.hub.sessions.facets.readers`` reads a Claude Code transcript, a Codex rollout and a run's events into a ``Tally``,
-the job ``hub.analyze_facets`` (``evo_agents.hub.sessions.facets.job``) keeps each facet in session_facets, and
-``evo_agents.hub.server.collect`` counts the night's figures from them. Pure functions over JSON values, standard
-library only.
-
-A facet has FACET_VERSION: a facet of an older version is made again. Its body holds, besides the fields of a session
-digest that the figures and the evidence read (``tools``, ``bash``, ``errors``, ``commands``, ``repeated_commands``,
-``user_turns``, ``files_edited``; ``evo_agents.hub.sessions.digest``), with the same shapes:
-
-- ``errors``: each with its ``cause``, the environment cause ``review.environment_cause`` reads in its text, else
-  ``work``, and ``at``, where it first came; ``causes``, the failures per cause;
-- ``corrections``: the indexes of the turns of ``user_turns`` that read as a correction (``review.is_correction``);
-- ``files_read`` and ``files_edited``: the paths the read tools read and the edit tools wrote, in order;
-- ``kg``: the calls of the knowledge graph's tools (a name ending in ``kg_<op>``): per tool, the calls and those whose
-  result named no node (``empty``); the searches (Grep, Glob, a shell grep, rg or find) after a kg call (``searches``)
-  and the first search after an empty one (``fallbacks``); and of the files edited after the first kg call
-  (``edited``), those an earlier kg result named (``in_results``) and those among its first KG_TOP paths (``in_top``);
-- ``context``: the context of the first request of the model in the main thread and the largest (``first``, ``peak``);
-  ``compactions`` and ``compaction`` (by trigger, the largest context compacted);
-- ``tools[].output_chars``, the characters of the results the model read in the main thread, and ``tools[].ms`` with
-  ``tools[].buckets``, the time of the calls that finished, in the buckets of BUCKETS_MS;
-- ``usage``: the tokens, cache reads and cache writes included (``digest.USAGE_KEYS``), and ``cost_usd``, null when
-  the source says none;
-- ``hooks``: per hook (its name and its command), how many ran, their time and buckets, how many failed or timed out;
-- ``skills``: the skills the agent loaded (the Skill tool) or that came back into its context, and the characters of
-  their text that came into the main thread (``chars``: a load, by the Skill tool or typed as /name, or a compaction
-  bringing it back);
-- ``api_errors``: the errors of the model's API the runtime wrote, by text, each with its cause;
-- ``sources``: the characters each source of context (CONTEXT_SOURCES) put into the main thread of a Claude Code
-  session: the always-loaded files (CLAUDE.md, AGENTS.md, a memory index), the instructions of MCP servers, the list of
-  skills, the text of hooks; the output of tools is ``tools[].output_chars``. Besides them, ``skills_again``, the part of
-  ``skills`` that came as a whole list while the context, since its last compaction, already held one, and
-  ``skill_bodies``, the text of the skills loaded into the context, which none of them counts. ``loaded``: each always-loaded file, its
-  path (a home directory as ``~/``), its type, its largest size in characters and how often it came. Both are null for
-  a Codex session, a run and a digest, whose sources the facet does not see.
-
-A facet built from a digest (``digest_facet``) holds what the digest holds and null for what it does not know. Each
-list is bounded and ordered by its counts and then its text, so the same content makes the same facet. ``summary``
-gives the numbers of a facet the weekly series add up.
-"""
+Pure functions over JSON values, standard library only."""
 
 from __future__ import annotations
 
@@ -58,16 +19,16 @@ from evo_agents.kg.budget import Budget
 from evo_agents.kg.rank import explore
 from evo_agents.kg.refs import UNCOVERED_MARK
 
-FACET_VERSION = 3  # 2: sources.skills_again, sources.skill_bodies and skills[].chars; 3: kg read from text, labels
+FACET_VERSION = 3
 KINDS = ("session", "run")
 SOURCES = ("transcript", "digest", "run_log", "events")
-WORK = "work"  # the cause of a failure of the work itself, not of its environment
-BUCKETS_MS = (100, 300, 1000, 3000, 10_000, 30_000, 100_000, 300_000)  # the upper bounds; the last bucket is above
+WORK = "work"
+BUCKETS_MS = (100, 300, 1000, 3000, 10_000, 30_000, 100_000, 300_000)
 KG_TOP = 5
-HEADER_CHARS = 400  # where a kg_search result's header ends, for the mark of uncovered words
-KG_TOOL = re.compile(r"(?:^|__|/)(kg_[a-z_]+)$")  # mcp__<server>__kg_search, or <server>/kg_search in a run
+HEADER_CHARS = 400
+KG_TOOL = re.compile(r"(?:^|__|/)(kg_[a-z_]+)$")
 KG_LOOKUPS = frozenset({"kg_search", "kg_context", "kg_node", "kg_impact", "kg_path", "kg_more"})
-KG_HANDLE = re.compile(r"kg_more with handle '?([\w-]+)|\"handle\": ?\"([\w-]+)")  # a cut result's note, or its data
+KG_HANDLE = re.compile(r"kg_more with handle '?([\w-]+)|\"handle\": ?\"([\w-]+)")
 SEARCH_TOOLS = frozenset({"Grep", "Glob"})
 SEARCH_PROGRAMS = frozenset({"grep", "rg", "ag", "ack", "find", "git grep", "fd"})
 MAX_ERRORS = 50
@@ -78,41 +39,38 @@ MAX_FILES = 200
 MAX_TOOLS = 200
 MAX_HOOKS = 50
 MAX_SKILLS = 50
-MAX_LOADED = 50  # always-loaded files a facet names
-MAX_KG_PATHS = 500  # paths of kg results a facet remembers
-MAX_RESULT_PATHS = 50  # paths of one kg result
+MAX_LOADED = 50
+MAX_KG_PATHS = 500
+MAX_RESULT_PATHS = 50
 MAX_NAME = digest.MAX_NAME
 TEXT_CHARS = digest.ERROR_CHARS
 COMMAND_CHARS = digest.COMMAND_CHARS
 TURN_CHARS = digest.USER_TURN_CHARS
 HOOK_CHARS = 200
-# The sources of context a Claude Code transcript names besides the output of tools (``Tally.context_text``).
 CONTEXT_SOURCES = ("always_loaded", "mcp_instructions", "skills", "hooks")
-SKILLS_AGAIN = "skills_again"  # of ``skills``: a whole list that came while the context already held one
-SKILL_BODIES = "skill_bodies"  # the text of the skills loaded into the context, on demand rather than fixed
-FACET_SOURCES = (*CONTEXT_SOURCES, SKILLS_AGAIN, SKILL_BODIES)  # the keys of a facet's ``sources``
+SKILLS_AGAIN = "skills_again"
+SKILL_BODIES = "skill_bodies"
+FACET_SOURCES = (*CONTEXT_SOURCES, SKILLS_AGAIN, SKILL_BODIES)
 VERSION_NUMBER = re.compile(r"(?<=[=@v])\d+(?:\.\d+)+")
 HOME = re.compile(r"(?:/Users|/home)/[^/\s]+/")
 NODE_FILE = re.compile(r"^[^:\s]+:file:([^#]+)")
 NODE_SYMBOL = re.compile(r"^symbol:[^:\s]+:(.+?)::")
-# A node in a kg result's text: ``[source:path]``, ``[source:path::Symbol]``, ``[plan:x/step:1]``; a ``[more: ...]`` or
-# ``[truncated: ...]`` note holds a blank, a markdown ``[link]`` no colon.
 REF = re.compile(r"\[([^\[\]\s:]+:[^\[\]\s]+)\]")
-CONTINUED = re.compile(r"^\s+\[((?:::|#)[^\[\]\s]+)\]")  # a symbol or section of the file the line above names
-SNIPPET = re.compile(r"^\s*> ")  # the words of a document a search matched, which name no node
+CONTINUED = re.compile(r"^\s+\[((?:::|#)[^\[\]\s]+)\]")
+SNIPPET = re.compile(r"^\s*> ")
 NO_RESULTS = re.compile(
     r"^\s*(?:0 result|impact of 0 seed|context for .*: 0 nodes,|no path within|nothing visible matches)"
 )
-KG_WINDOW = 12  # the calls after a kg_search within which a read or an edit of a file it named is a click
-MAX_LABELS = 100  # the kg_search labels a facet keeps
-MAX_LABEL_RESULTS = 25  # the results (and the clicks) of one label
-MAX_AFTER_GREP = 10  # the files read or edited after the grep that followed a search
-MAX_LOOKUPS = 500  # the lookups whose tokens a facet lists
+KG_WINDOW = 12
+MAX_LABELS = 100
+MAX_LABEL_RESULTS = 25
+MAX_AFTER_GREP = 10
+MAX_LOOKUPS = 500
 QUERY_CHARS = 300
-SEPARATORS = frozenset(";&|()")  # the operators that end a simple command
+SEPARATORS = frozenset(";&|()")
 REDIRECTS = frozenset("<>&")
 SHELLS = frozenset({"bash", "sh", "zsh"})
-FLAG_C = re.compile(r"^-[a-z]*c[a-z]*$")  # bash -c, -lc, -ec
+FLAG_C = re.compile(r"^-[a-z]*c[a-z]*$")
 READ_PROGRAMS = frozenset({"cat", "head", "tail", "sed"})
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
@@ -203,7 +161,7 @@ def _text_nodes(text: str) -> tuple[list[tuple[str, str | None]], bool]:
     lines = text.splitlines()
     head = next((line for line in lines if line.strip()), "")
     nodes: dict[str, str | None] = {}
-    file = None  # the file of the last node named: kg_search writes a later node of it from ``::`` or ``#`` on
+    file = None
     for line in lines:
         if SNIPPET.match(line):
             continue
@@ -294,7 +252,7 @@ def shell_reads(command, depth: int = 0) -> list[str]:
             continue
         args = [word for word in words[1:] if not word.startswith("-") and not word.isdigit()]
         if program == "sed" and args:
-            args = args[1:]  # the script
+            args = args[1:]
         for word in args:
             if word.startswith("/dev/") or not ("/" in word or "." in word) or len(found) >= MAX_RESULT_PATHS:
                 continue
@@ -315,7 +273,7 @@ class QueryLabel:
     after_grep: list[str] = field(default_factory=list)
     left: int = KG_WINDOW
     grepped: bool = False
-    uncovered: bool = False  # the header said no shown result holds a word of the query (UNCOVERED_MARK)
+    uncovered: bool = False
 
     def touch(self, path: str, how: str) -> None:
         clicked = [r for r in self.results if r["path"] and _same_file(path, r["path"])]
@@ -344,26 +302,26 @@ class KgTrail:
     def __init__(self):
         self.calls: Counter = Counter()
         self.empty: Counter = Counter()
-        self.ranks: dict[str, int] = {}  # a path an earlier result named: the best rank it had, from 1
+        self.ranks: dict[str, int] = {}
         self.searches = 0
         self.fallbacks = 0
-        self.edited: dict[str, int | None] = {}  # a file edited after the first kg call: its best rank before
-        self._missed = False  # the last kg lookup named no node, and no search came since
+        self.edited: dict[str, int | None] = {}
+        self._missed = False
         self.lookups = 0
         self.tokens = 0
         self.lookup_tokens: list[int] = []
-        self.answer: dict | None = None  # the lookups and their tokens until a file a result named was read or edited
+        self.answer: dict | None = None
         self.chains = 0
         self.grep_after = 0
-        self.chains_uncovered = 0  # chains with a kg_search that named uncovered words, and the rest of the chains
+        self.chains_uncovered = 0
         self.chains_covered = 0
         self.grep_after_uncovered = 0
         self.grep_after_covered = 0
         self.labels: list[QueryLabel] = []
-        self._chain: list[QueryLabel] | None = None  # the lookups since the last other call; None outside a chain
-        self._queries: dict[str, str] = {}  # a kg_search call: its query
-        self._handles: set[str] = set()  # the kg_more handles a kg lookup's result gave
-        self._pages: dict[str, str] = {}  # a kg_more call: the handle it continues
+        self._chain: list[QueryLabel] | None = None
+        self._queries: dict[str, str] = {}
+        self._handles: set[str] = set()
+        self._pages: dict[str, str] = {}
 
     @property
     def used(self) -> bool:
@@ -409,7 +367,7 @@ class KgTrail:
                 {"id": cut(ident, digest.PATH_CHARS), "rank": n, "path": path}
                 for n, (ident, path) in enumerate(nodes[:MAX_LABEL_RESULTS], start=1)
             ]
-            trial = explore.marked(text)  # a candidate exploration put at rank 4 or 5, and the chance it had
+            trial = explore.marked(text)
             for item in results if trial is not None else ():
                 if item["id"] == trial[2]:
                     item |= {"explored": trial[0], "p": trial[1]}
@@ -516,26 +474,26 @@ class Tally:
         self.timing: dict[str, Timing] = {}
         self.bash_calls: Counter = Counter()
         self.bash_failed: Counter = Counter()
-        self.errors: dict[tuple[str, str], list] = {}  # (tool, text): [n, at]
-        self.commands: dict[str, list] = {}  # command: [n, at]
+        self.errors: dict[tuple[str, str], list] = {}
+        self.commands: dict[str, list] = {}
         self.user_turns: list[str] = []
         self.read: dict[str, None] = {}
         self.edited: dict[str, None] = {}
         self.kg = KgTrail()
         self.context_first: int | None = None
         self.context_peak: int | None = None
-        self.compactions: dict[str, str] = {}  # its id: its trigger
+        self.compactions: dict[str, str] = {}
         self.compacted_tokens: int | None = None
         self.usage = dict.fromkeys(USAGE_KEYS, 0)
         self.cost: float | None = None
         self.hooks: dict[tuple[str, str], Hook] = {}
-        self.skills: dict[str, list] = {}  # name: [calls, times it came back into the context, characters of its text]
+        self.skills: dict[str, list] = {}
         self.api_errors: Counter = Counter()
-        self.sources: Counter | None = None  # FACET_SOURCES: characters; None until a Claude Code main thread came
-        self.listed = False  # the main thread's context holds a whole skill list, since its last compaction
-        self.loaded: dict[str, list] = {}  # an always-loaded file's path: [its type, its largest size, how often]
+        self.sources: Counter | None = None
+        self.listed = False
+        self.loaded: dict[str, list] = {}
         self.files: list[dict] = []
-        self._open: dict[str, tuple[str, str | None, datetime | None, str | None]] = {}  # call: (tool, program, at, kg)
+        self._open: dict[str, tuple[str, str | None, datetime | None, str | None]] = {}
 
     def moment(self, at: datetime | None) -> None:
         if at is not None:

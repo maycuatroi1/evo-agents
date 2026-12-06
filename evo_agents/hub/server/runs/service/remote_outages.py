@@ -1,22 +1,4 @@
-"""Outages of a Git remote: one host that no worker reaches holds the runs of its repos, and tells their owner once.
-
-A run whose git fetch, clone, ls-remote or push could not reach its remote fails with cause ``remote_unavailable``
-(``evo_agents.hub.runs.remote_failures``; the hub reads the cause from the error line of an older daemon, which said
-``checkout`` or ``credentials``). The hub opens an outage of the remote's host (``remote_outages``, one open a host at
-most) at once for a TLS error, which no retry fixes, and for any other kind once runs on two machines failed to reach
-the host within ``REMOTE_PAIR_SECONDS``. The owner of the project of the run that opened it gets one notice
-``run_failed`` (``notified_at``), however many runs it holds.
-
-The run does not fail: it ends ``lost``, as a run whose worker went away does, and its next attempt is queued
-(``runs.repository.retry.next_attempt``), up to ``REMOTE_ATTEMPTS`` attempts; no triage thread opens and nothing else is sent.
-While the outage is open no worker claims a queued run of a repo on its host (``held``, the claim condition
-``remote_outage``), and the queue says why (``held_reasons``).
-
-The hub may not reach a remote in its member's own network, so a worker probes it: the heartbeat answer of a worker of
-feature ``remote_probes`` that serves a project with a repo on the host names the outage every
-``REMOTE_PROBE_SECONDS`` (``probes_for``), the daemon runs `git ls-remote` of the repo's origin, and its next
-heartbeat says how that went (``probed``). A probe that reached the remote ends the outage and wakes the claims, so the
-runs it held are claimed within the next heartbeats."""
+"""Outages of a Git remote: one host that no worker reaches holds the runs of its repos, and tells their owner once."""
 
 from __future__ import annotations
 
@@ -35,12 +17,12 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-REMOTE_PROBE_SECONDS = 300  # how often an open outage of a remote is probed
-REMOTE_PAIR_SECONDS = 600  # two machines that fail to reach a remote within this open its outage (a TLS error at once)
-REMOTE_ATTEMPTS = 10  # the most attempts of a run its remote's outages queue again; past it, the run fails
-OUTAGE_NOTICE = "run_failed"  # the notice kind of an outage, as the night shift's breaker sends (``infra_breaker``)
-ERROR_CHARS = 500  # the most characters of the error an outage keeps
-WAKE_RUNS = 50  # the queued runs an ended outage wakes the claims for; a claim takes any run it may, so a few suffice
+REMOTE_PROBE_SECONDS = 300
+REMOTE_PAIR_SECONDS = 600
+REMOTE_ATTEMPTS = 10
+OUTAGE_NOTICE = "run_failed"
+ERROR_CHARS = 500
+WAKE_RUNS = 50
 _KIND_WORDS = {
     "tls": "its TLS certificate is refused",
     "dns": "its name does not resolve",
@@ -121,7 +103,6 @@ async def hold_failed(
         conn, run_id, state, "lost", "reaper", reason=reason, error=error, columns=columns, token_id=token_id
     )
     next_id = (await conn.execute(next_attempt(run_id))).scalar_one()
-    # an outage spends no attempt the reaper allows: the next one may still be lost to a worker once
     await conn.execute(
         update(r).values(max_attempts=func.greatest(r.c.max_attempts, r.c.attempt + 1)).where(r.c.id == next_id)
     )
@@ -149,7 +130,7 @@ async def _open(conn: AsyncConnection, run_id: int, worker_id: int, host: str, k
             .returning(o.c.id)
         )
     ).scalar_one_or_none()
-    if opened is None:  # another report opened it meanwhile, and told the owner
+    if opened is None:
         return (await conn.execute(open_one)).scalar_one_or_none()
     await _tell_owner(conn, opened, run_id, host, kind, line)
     log.warning("remote outage opened", extra={"outage_id": opened, "host": host, "kind": kind, "run_id": run_id})
@@ -175,7 +156,7 @@ async def _failed_elsewhere(conn: AsyncConnection, run_id: int, worker_id: int, 
 
 async def _tell_owner(conn: AsyncConnection, outage_id: int, run_id: int, host: str, kind: str, error: str) -> None:
     from evo_agents.hub.server.notifications.service.notifier import (
-        NOTIFIER,  # it reads runs through the routes that import this module
+        NOTIFIER,
     )
 
     r, p, o = tables.runs, tables.projects, tables.remote_outages
@@ -214,7 +195,7 @@ async def probes_for(conn: AsyncConnection, worker_id: int) -> list[dict]:
         .order_by(o.c.id, pr.c.project_id, pr.c.name)
     )
     found = {}
-    for row in (await conn.execute(query)).all():  # the first repo on the host of each outage gives the origin
+    for row in (await conn.execute(query)).all():
         found.setdefault(row.id, row)
     if not found:
         return []

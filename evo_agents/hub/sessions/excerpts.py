@@ -1,22 +1,5 @@
-"""What the model of the night's history run reads of a session or a run (``evo_agents.hub.curator.history``): an excerpt of
-its transcript, cut around its errors and the person's corrections rather than handed whole, since a model reading a
-long trace finds its faults badly (TRAIL, Deshpande et al. 2025). Pure functions over JSON values, standard library
-only.
-
-A transcript is read one line at a time into entries (``Entry``): what the person wrote, what the agent said, each tool
-call and its result, and the errors of the model's API, each with where it came (``L<line>`` of the session's own
-transcript file, ``#<seq>`` of a run's event) and its text cut to ENTRY_CHARS. A tool result that failed and an error of
-the API are anchors, and so is a turn of the person that reads as a correction (``review.is_correction``). A Claude Code
-transcript is read through its user and assistant lines, a Codex rollout through its items, a run through its events.
-
-``Cutter`` keeps an excerpt within EXCERPT_CHARS while the lines go by, holding no more than it may show: the whole
-transcript while it fits; else its first HEAD entries, each anchor with WINDOW entries before it and after it, the
-earliest anchors first, and its last TAIL entries, with ``[... n lines left out ...]`` where entries were left out.
-
-The same readers give the entries of each line with a longer text (``chars``: its start and its end, where a failed
-command says why), for the words the hub indexes for search and the lines a reader asks for around one
-(``evo_agents.hub.sessions.index``, ``evo_agents.hub.server.history.service.search``).
-"""
+"""What the model of the night's history run reads of a session or a run: an excerpt of its transcript cut around
+its errors and the person's corrections rather than the whole. Standard library only."""
 
 from __future__ import annotations
 
@@ -28,14 +11,14 @@ from dataclasses import dataclass
 from evo_agents.hub.curator import review
 from evo_agents.hub.sessions import digest
 
-EXCERPT_CHARS = 16_000  # of one item's excerpt
-ENTRY_CHARS = 400  # of one entry's text
-ANCHOR_CHARS = 1_000  # of an anchor's text
-HEAD = 3  # entries at the start: the task
-TAIL = 3  # entries at the end: how it ended
-WINDOW = 2  # entries before and after an anchor
-MAX_KEPT = 400  # entries a cut excerpt holds while it reads, at most
-MAIN = "main"  # the session's own transcript file (evo_agents.hub.sessions.transcripts.MAIN)
+EXCERPT_CHARS = 16_000
+ENTRY_CHARS = 400
+ANCHOR_CHARS = 1_000
+HEAD = 3
+TAIL = 3
+WINDOW = 2
+MAX_KEPT = 400
+MAIN = "main"
 INPUT_KEYS = ("command", "file_path", "path", "pattern", "query", "url", "description", "prompt", "skill")
 
 
@@ -87,15 +70,15 @@ def _texts(content) -> str:
 class Cutter:
     def __init__(self, limit: int = EXCERPT_CHARS):
         self.limit = limit
-        self.count = 0  # entries seen
+        self.count = 0
         self.anchors = 0
-        self.whole: list[tuple[int, Entry]] | None = []  # every entry while they fit
+        self.whole: list[tuple[int, Entry]] | None = []
         self.whole_chars = 0
         self.head: list[tuple[int, Entry]] = []
         self.before: deque = deque(maxlen=WINDOW)
         self.tail: deque = deque(maxlen=TAIL)
-        self.kept: dict[int, Entry] = {}  # the anchors and their windows
-        self.after = 0  # entries still to keep after the last anchor
+        self.kept: dict[int, Entry] = {}
+        self.after = 0
         self.kept_anchors = 0
 
     def add(self, item: Entry | None) -> None:
@@ -140,7 +123,7 @@ class Cutter:
                 break
             windows.append(index)
             used += size
-        while True:  # the marks of the cuts take room too: the latest windows give it back
+        while True:
             text = _rendered(fixed | {index: self.kept[index] for index in windows})
             if len(text) <= self.limit or not windows:
                 return text
@@ -159,7 +142,7 @@ def _rendered(chosen: dict[int, Entry]) -> str:
 
 class ClaudeEntries:
     def __init__(self, chars: int | None = None, *, sidechain: bool = False):
-        self.tools: dict[str, str] = {}  # the id of a call: its tool
+        self.tools: dict[str, str] = {}
         self.chars = chars
         self.sidechain = sidechain  # read the lines of a subagent too (its file is a sidechain throughout)
 

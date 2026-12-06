@@ -1,48 +1,5 @@
-"""A run's log, its live stream, the owner's messages to its agent, and the log and diff its worker uploads.
-``docs/workers.md`` is the protocol; ``runs`` holds the queue and ``runs.service.state`` the moves, which write ``state``
-events of their own.
-
-POST /v1/worker/runs/{id}/events takes a batch of at most MAX_BATCH_EVENTS events and MAX_BATCH_BYTES of request
-from the worker that claimed the run, while it holds the run and after (its spool may be sent once the run ended).
-Each event carries the worker's own ``seq``, 1 for the run's first and one more for each next. ``runs.events_acked``
-is the highest of those stored with none missing below, answered as ``ack_seq``: an event at or below it is a resend
-and is skipped, and one after a gap is not stored, so the daemon sends again from ``ack_seq + 1``. Events stored after
-the run ended write its tool figures again (``tool_stats.record``). The hub numbers what it stores itself
-(``run_events.seq``, which ``runs.event_seq`` counts): the worker's events and its own (``state`` on each move,
-``user_message`` for each message), under the run's row lock, so a reader never sees a number before the ones below
-it. A NUL character in a body is stored as U+FFFD (``runs.without_nul``), since jsonb holds none. A body whose JSON
-is over MAX_EVENT_BODY_BYTES is cut (``runs.fit_event_body``) and the event marked truncated. A run keeps at most
-MAX_RUN_EVENTS events of the worker and the owner, and past them RESERVED_RUN_EVENTS more of the kinds that carry its
-spend and state (``runs.RESERVED_EVENT_KINDS``): the other events of a batch past the cap are dropped and
-acknowledged, and a run with no room left at all gets 413 with the ack in its detail; the hub's state events are
-written past it. A note that names a step of a chat run's setup (``chat_runs.SETUP_FIELD``) wakes its chat's streams,
-as the worker taking the run's inbox does, since the thread shows that step (``chats.service.progress``).
-
-Readers of the project read a run's events (GET .../runs/{id}/events?after=SEQ) and stream them (GET
-.../runs/{id}/stream), for the runs of plans they may read (``runs.readable_run``). The stream is server-sent events
-through FastAPI's EventSourceResponse: each event has the hub's seq as its id, a reconnecting client's Last-Event-ID
-(or ``after`` on the first connection) says where to go on, FastAPI sends a ``: ping`` comment after 15 idle seconds,
-and an ``end`` event closes the stream once the run is final and every event of it was sent. The answer carries
-``Cache-Control: no-cache, no-transform``, so a proxy between the hub and the browser neither caches nor compresses
-it: a compressing one holds the events back until its buffer fills. A stream holds no database connection while it
-waits: ``RunStreams`` wakes it when EVENTS_CHANNEL is notified with its run's id, on the api process's one LISTEN
-connection (``listen``), and it looks again every STREAM_POLL_SECONDS besides.
-
-The owner sends the run's agent a message (POST .../runs/{id}/messages, at most MAX_MESSAGE_BYTES of UTF-8) while the
-run is queued or held (an author run also while parked: the message is its owner's reply in the chat, and the hub
-queues the run that resumes it on the same worker, whose inbox takes it, as an answer to a parked plan run's decision
-does; and not once the owner ended its chat), from a web session when the run is on a worker set to take runs
-dispatched from the web only (``runs.web_only_steering``: a token gets 403 then): it waits in run_inbox, the log gets
-a ``user_message`` event, and the heartbeat counts it until the worker takes it with POST
-/v1/worker/runs/{id}/inbox, which also acknowledges the ones handed to the agent.
-The owner's answer to a decision of the run comes the same way (``decisions``), as a message that names the decision
-(``decision_id``); acknowledging it records when the answer reached the agent (``decisions.delivered_at``).
-
-When the run ends, its worker uploads the whole log (blob kind run-log) and the diff of its commits (run-diff)
-through the blob store's uploads and commit (POST /v1/worker/runs/{id}/uploads and /blobs, as the worker's owner,
-who must still hold writer); the run records each blob, and readers get a presigned URL of the diff from GET
-.../runs/{id}/diff.
-"""
+"""A run's log, its live stream, the owner's messages to its agent, and the log and diff its worker uploads
+(docs/workers.md)."""
 
 from __future__ import annotations
 
@@ -97,7 +54,7 @@ from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)
 
-STREAM_POLL_SECONDS = 5.0  # a stream looks again this often, notification or not
+STREAM_POLL_SECONDS = 5.0
 EVENT_REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 413, 422)}
 
 
@@ -116,7 +73,7 @@ class BatchRoute(APIRoute):
                 if size > runs.MAX_BATCH_BYTES:
                     return refusal
                 chunks.append(chunk)
-            request._body = b"".join(chunks)  # what Request.body() returns from now on
+            request._body = b"".join(chunks)
             return await handler(request)
 
         return bounded

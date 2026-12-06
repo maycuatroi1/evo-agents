@@ -1,33 +1,5 @@
-"""The job hub.analyze_facets: the deterministic facet of every session and every run that ended, made once, kept in
-session_facets (schema 0054), and made again when its content or FACET_VERSION changed. ``evo_agents.hub.sessions.facets.core``
-describes a facet; ``evo_agents.hub.server.collect`` counts the night's figures from the facets.
-
-Each pass, every 5 minutes, takes up to PASS_ITEMS things to analyze, the latest first, and stops after PASS_SECONDS,
-leaving the rest to the next pass:
-
-- a session whose transcripts the hub holds (``session_transcripts`` with parts, content not deleted), quiet for
-  SETTLE, whose facet is missing, of another version, made from its digest, or made from other content: its
-  fingerprint is the md5 of its files' chains of hashes, ``file:sha256`` joined by commas in the order of the files'
-  bytes (``fingerprint``). Its parts are read from the blob store, gunzipped, a line at a time;
-- a run that ended (``runs.TERMINAL_STATES``, a local run's ``ended``) SETTLE ago, whose facet is missing, of another
-  version, or made before its log came or more events arrived: its fingerprint is its log's hash and its count of
-  events (``run_fingerprint``). The log a worker uploaded (blob kind run-log) when there is one, else the run's events
-  on the hub, read EVENT_PAGE at a time;
-- a session the hub holds only the digest of, quiet for SETTLE, whose facet is missing, of another version or made
-  from another digest (the md5 of the digest's JSON): the facet of the digest (``facets.digest_facet``). A facet made
-  from transcripts is never replaced by one from a digest.
-
-It holds no lock on the tables the hub writes to: what it reads comes in short reads, each its own transaction, the
-blobs and the parsing outside any, and a facet is written with one upsert of its row, so a part, an event or a digest
-arriving meanwhile waits for nothing. A blob store that does not answer, or a blob that is missing, fails the attempt:
-the facet made before stays, the row counts ``attempts`` and keeps the ``error``, and the next attempt waits
-RETRY_FIRST, twice as long after each failure up to RETRY_MAX. The same content makes the same facet, so a pass that
-runs twice, or two at once, writes the same rows. The job is queued once at a time and runs one at a time (the lock
-and the queueing lock of ``hub.analyze_facets``).
-
-``coverage`` counts, for the night's figures, the sessions with transcripts and how many have a facet of their
-content at this version, those waiting, the failed attempts, the facets made from digests, and the same for runs.
-"""
+"""The job hub.analyze_facets: the deterministic facet of every session and every run that ended, kept in
+session_facets and made again when its content or FACET_VERSION changed."""
 
 from __future__ import annotations
 
@@ -61,12 +33,12 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-SETTLE = timedelta(minutes=10)  # a session or a run this quiet is analyzed; one that is still going waits
+SETTLE = timedelta(minutes=10)
 PASS_ITEMS = 200
 PASS_SECONDS = 240.0
 RETRY_FIRST = timedelta(minutes=5)
 RETRY_MAX = timedelta(days=1)
-ERROR_CHARS = 2000  # migration 0054's bound of session_facets.error
+ERROR_CHARS = 2000
 EVENT_PAGE = 500
 RUN_ENDED = (*runs.TERMINAL_STATES, "ended")
 WRITTEN = (
@@ -93,11 +65,11 @@ class Unavailable(Exception):
 @dataclass(frozen=True)
 class Todo:
     kind: str
-    source: str  # transcript, digest or run: what the candidate query found
+    source: str
     project_id: int
     session_id: str | None = None
     run_id: int | None = None
-    digest: object = None  # the digest's row, for a session the hub holds only the digest of
+    digest: object = None
 
 
 @dataclass(frozen=True)
@@ -368,7 +340,7 @@ async def _run(engine: AsyncEngine, store, item: Todo, scratch: Path | None) -> 
             source = "run_log"
         except Unavailable:
             if store is not None and await asyncio.to_thread(store.has_blob, row.log_sha256):
-                raise  # the log is there but cannot be read now: try again later
+                raise
             builder = RunFacet(row.runtime)
     if source == "events":
         await stored_events(engine, item.run_id, builder)
@@ -475,7 +447,7 @@ async def analyze_facets(
             break
         try:
             made = await make(engine, store, item, scratch)
-        except Exception as exc:  # one facet that cannot be made leaves the others their turn
+        except Exception as exc:
             if not isinstance(exc, Unavailable):
                 log.exception("a facet could not be made", extra={"kind": item.kind, "run_id": item.run_id})
             retry_at = await failed(engine, item, f"{type(exc).__name__}: {exc}", moment)

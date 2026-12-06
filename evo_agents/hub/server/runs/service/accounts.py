@@ -1,18 +1,4 @@
-"""The account a member picks by hand for a run (``docs/credentials.md``, section "Accounts"): ``account`` on the body
-of a dispatch of steps, a plan run or an author run, and on a rerun, where none keeps the one picked for the run rerun.
-
-A name is one of the dispatcher's own live env secrets, or provider accounts (``provider_accounts``), bound to the
-run's project: a name that is neither of theirs is 404, whoever's it is; one past its end, paused, not bound to the project, or bound there only to workers
-the run might not go to, is 422 saying why. ``<login>/<name>`` names the env secret ``name`` of member ``login`` that a
-share for every run lends to the dispatcher on the run's project (``share_leases``: theirs, a unit of their primary
-seat or above, or all): 404 when no such share covers them, 422 when its owner paused it, it ended or its owner bound
-it to the project no more. It goes on any worker, as a share lends on any. Its share still decides each ask for the
-run's leases: while it lends nothing (``share_leases._refusal``), the run takes an account by the rules, its own first. The pick is written to run_accounts with how ``manual`` in the
-transaction that queues the run, and ``accounts.service.choice.choose_accounts`` keeps it on every ask for the run's leases;
-an account picked by hand never fails over to another one. A provider account picked is written for the variable
-``gateway:<prefix>`` (``gateway_runs.PICK_PREFIX``): the run's model must be one of its prefix, and its gateway key
-reaches that account alone (``gateway.service.accounts``). Audit rows name it by its secret's id, never its name.
-"""
+"""The account a member picks by hand for a run (docs/credentials.md, section Accounts)."""
 
 from __future__ import annotations
 
@@ -29,7 +15,7 @@ from evo_agents.hub.server.runs.models.placement import POOL_KEY
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables import core as tables
 
-MANUAL = "manual"  # run_accounts.how of an account picked by hand (evo_agents.hub.accounts.CHOICES)
+MANUAL = "manual"
 
 
 @dataclass(frozen=True)
@@ -141,7 +127,7 @@ async def pick_account(
     query = _secret_query(user.user_id)
     query = query.where(s.c.id == secret_id) if secret_id is not None else query.where(s.c.name == bare)
     row = (await conn.execute(query)).one_or_none()
-    if row is None and secret_id is not None:  # a rerun of a run that took a shared account by hand
+    if row is None and secret_id is not None:
         return await _pick_shared(conn, user, access, secret_id=secret_id)
     if row is None or row.kind not in ("env", PROVIDER_KIND) or row.deleted_at is not None:
         label = name if row is None else row.name
@@ -177,7 +163,6 @@ def split_account(name: str) -> tuple[str | None, str]:
 async def _pick_shared(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, *, name=None, owner=None, secret_id=None
 ) -> Picked:
-    # share_leases reaches the routes of runs, which import this module
     from evo_agents.hub.server.credentials.service.share_leases import grantee_clause, live_share
 
     s, cs, csp, a, u = (
@@ -202,7 +187,7 @@ async def _pick_shared(
         .outerjoin(a, a.c.secret_id == s.c.id)
         .where(
             live_share(),
-            cs.c.run_id.is_(None),  # one for a single run is an admin's answer to that run's request
+            cs.c.run_id.is_(None),
             exists().where(csp.c.share_id == cs.c.id, csp.c.project_id == access.project_id),
             await grantee_clause(conn, user.user_id),
             s.c.owner_id != user.user_id,

@@ -1,7 +1,5 @@
-"""The talk of one hook of a local session with the hub (``evo_agents.hub.local.sync``): registering the session as
-a local run, its state, its events, the questions of an AskUserQuestion dialog and their answers, and what the member
-answered on the hub for the agent. Standard library only.
-"""
+"""The talk of one hook of a local session with the hub: registering the session as a local run, its state, events,
+AskUserQuestion dialogs and the answers the member gave on the hub. Standard library only."""
 
 from __future__ import annotations
 
@@ -20,10 +18,10 @@ from evo_agents.hub.local import outputs as local_outputs
 from evo_agents.hub.local.store import prune
 from evo_agents.infra.text import shorten
 
-BATCH = 100  # events in one request
-BATCHES = 3  # requests of events one run sends at most
-MAX_QUESTIONS = 4  # questions of one dialog put to the hub
-MAX_ASKS = 5  # dialogs whose answers are still awaited, kept in the session's file
+BATCH = 100
+BATCHES = 3
+MAX_QUESTIONS = 4
+MAX_ASKS = 5
 QUESTION_CHARS = 2000
 LABEL_CHARS = 200
 DESCRIPTION_CHARS = 1000
@@ -88,7 +86,7 @@ class Delivery:
         rec["run_id"] = int(view["id"])
         rec["sent"] = view.get("state")
         if not rec["events"] and isinstance(view.get("last_seq"), int):
-            rec["seq"] = view["last_seq"]  # the hub has events of an earlier life of this session
+            rec["seq"] = view["last_seq"]
         prune(time.time())
 
     def moved(self) -> bool:
@@ -111,9 +109,9 @@ class Delivery:
                 if attempt or transient(exc) or exc.status not in (404, 409):
                     raise
                 if wanted == "ended":
-                    self.rec["sent"] = "ended"  # it ended already, or the hub never had it
+                    self.rec["sent"] = "ended"
                     return
-                self.register(None)  # the run ended or is gone: the session registers again
+                self.register(None)
                 if wanted == self.rec["sent"]:
                     return
 
@@ -128,9 +126,7 @@ class Delivery:
             ack = answer.get("ack_seq") if isinstance(answer, dict) else None
             if not isinstance(ack, int):
                 break
-            if (
-                ack < batch[0]["seq"] - 1
-            ):  # the hub lacks events this machine dropped: number what is left after its last
+            if ack < batch[0]["seq"] - 1:
                 for number, event in enumerate(events, start=ack + 1):
                     event["seq"] = number
                 rec["seq"] = ack + len(events)
@@ -153,7 +149,7 @@ class Delivery:
             body, keys = found
             view = self._decision({**body, "output_ids": attached} if attached else body)
             if view is None:
-                continue  # the hub will not take this question: the dialog still opens
+                continue
             if not entries:
                 asks = rec.setdefault("asks", {})
                 asks[str(self.payload.get("tool_use_id") or "last")] = entries
@@ -198,7 +194,7 @@ class Delivery:
                 self.call("POST", f"{self.base()}/{rec['run_id']}/decisions/{entry['decision']}/answered", body)
             except HubError as exc:
                 if transient(exc) or exc.status not in (404, 409, 422):
-                    raise  # kept in the file: the next hook tells the hub
+                    raise
         for name in [k for k, v in asks.items() if v is entries]:
             del asks[name]
         if entries:
@@ -214,7 +210,7 @@ class Delivery:
         except HubError as exc:
             if transient(exc) or exc.status not in (404, 405):
                 raise
-            return  # a hub that has no inbox for local runs: nothing to hand over
+            return
         messages = answer.get("messages") if isinstance(answer, dict) else None
         for message in messages or []:
             if isinstance(message, dict) and isinstance(message.get("text"), str) and message["text"].strip():

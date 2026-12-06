@@ -16,12 +16,12 @@ from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables import core as tables
 
-# The keys of a run's usage the usage card reads (web/src/components/runs/usage-model.ts), each runtime's own
+# web/src/components/runs/usage-model.ts reads the same keys.
 USAGE_KEYS = (
-    *("input_tokens", "cache_read_input_tokens", "output_tokens", "output_tokens_details"),  # Claude Code
-    *("inputTokens", "cachedInputTokens", "outputTokens", "reasoningOutputTokens"),  # Codex, as it streams them
-    *("cached_input_tokens", "reasoning_output_tokens"),  # Codex, as its worker reports the run's total
-    *("input", "output", "reasoning", "cache_read", "cache"),  # opencode
+    *("input_tokens", "cache_read_input_tokens", "output_tokens", "output_tokens_details"),
+    *("inputTokens", "cachedInputTokens", "outputTokens", "reasoningOutputTokens"),
+    *("cached_input_tokens", "reasoning_output_tokens"),
+    *("input", "output", "reasoning", "cache_read", "cache"),
 )
 
 

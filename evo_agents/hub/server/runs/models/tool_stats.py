@@ -13,8 +13,8 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.sessions.digest import TOOL_NAME
 
 TOOL_EVENTS = ("tool_call", "tool_call_update")
-ENDED = ("completed", "failed")  # the statuses that end a call
-NAMED_BY_TITLE = "claude-code"  # the runtime whose title of a call is its tool's name
+ENDED = ("completed", "failed")
+NAMED_BY_TITLE = "claude-code"
 UNNAMED = "unknown"
 STATS_DAYS = 7
 MAX_STATS_DAYS = 90
@@ -26,7 +26,7 @@ class ToolFigures:
     calls: int = 0
     errors: int = 0
     duration_ms: int = 0
-    skills: list[dict] = field(default_factory=list)  # the Skill tool's: per skill, its calls and errors
+    skills: list[dict] = field(default_factory=list)
 
 
 class ToolStat(BaseModel):

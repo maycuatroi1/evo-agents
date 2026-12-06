@@ -1,17 +1,4 @@
-"""The browser of a run on the hub's side (plan agent-browser, criterion a3): which worker may take a run dispatched
-with browser, and what a rerun asks.
-
-A worker whose heartbeat lists the feature browser (``runs.BROWSER``) reports its Chromium in workers.browser
-(``models.browser.BrowserReport``), max among it: how many browser runs it holds at once. The claim hands it a browser
-run only while it holds fewer than that (``claim_gate``; the claim locks the worker's row, so two claims of one worker
-never both take the last one), and never hands one to any other worker; a run without a browser claims as before. A
-dispatch pinned to a worker that does not report the feature is refused (``unfit``) rather than queued for good.
-
-A dispatch may name browser identities (criterion a4): ``resolve`` finds each, the caller's own of that name before
-the project's, and the dispatch pins the run to the one worker that holds them all. The claim hands such a run only to
-that worker, and only while none of its identities is held by another run (``claim_gate``); ``browser_holds`` gives
-them to the run as it is claimed and takes them back as it leaves the held states. A rerun keeps them while they are
-still live and the caller's to use (``rerun_browser``)."""
+"""The browser of a run on the hub's side: which worker may take a run dispatched with browser, and what a rerun asks."""
 
 from __future__ import annotations
 
@@ -45,8 +32,8 @@ def claim_gate(worker_id: int, features):
     )
     room = select(func.coalesce(w.c.browser["max"].as_integer(), 1)).where(w.c.id == worker_id).scalar_subquery()
     b = tables.browser_identities
-    elsewhere = and_(b.c.worker_id != worker_id, r.c.kind != browser_login.KIND)  # a Move's session opens it anew
-    taken = exists().where(  # an identity of the run another run holds, or one this worker does not hold
+    elsewhere = and_(b.c.worker_id != worker_id, r.c.kind != browser_login.KIND)
+    taken = exists().where(
         b.c.id == any_(r.c.browser_identities),
         b.c.deleted_at.is_(None),
         or_(b.c.held_by_run.is_not(None), elsewhere),
@@ -85,7 +72,7 @@ async def resolve(conn: AsyncConnection, user: Principal, access: ProjectAccess,
     )
     found: dict = {}
     for row in sorted((await conn.execute(query)).all(), key=lambda row: row.owner_kind != "member"):
-        found.setdefault(row.name, row)  # the caller's own first
+        found.setdefault(row.name, row)
     missing = [name for name in names if name not in found]
     if missing:
         raise HTTPException(

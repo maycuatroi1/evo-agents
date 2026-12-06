@@ -1,18 +1,5 @@
-"""Which networks a run needs (plan workers-know-their-networks, criteria a3 and a4): the labels net=<name> the hub adds
-to its selector, so only a worker whose daemon reaches each of them takes it (``workers.repository.placement``).
-
-- ``asked``, in ``runs.service.dispatch.insert_run`` before the agent's pool is stamped, so every kind of run gets it:
-  every run of a project asks the project's default networks; a plan run asks too the networks of the plan and of
-  each of its steps not done, a step run those of its step; both ask the plan's ``worker_labels``. A run that resumes
-  another keeps the selector it carries.
-- ``watch``, after the stamp: when no ready node of the run's pool reaches a network it asks, the admins of the
-  project get one notice ``network_unreached`` for each outage of that network (``project_networks.unreached_notified_at``,
-  cleared once a run queues while a node reaches it again).
-- ``reaching`` and ``waits`` say, for a queued run, each network it asks and the nodes of its pool that reach it now:
-  the queue's diagnosis (``queue_fit``) and Run.network_wait of `evo-agents hub run show` read them.
-- ``uncovered`` says whether a plan run would wait for good because no node reaches every network its steps need at
-  once; the dispatch then queues a run of each step ready instead (``runs.service.dispatch.queue_plan_run``).
-"""
+"""Which networks a run needs: the labels net=<name> the hub adds to its selector, so only a worker whose daemon
+reaches each of them takes it."""
 
 from __future__ import annotations
 
@@ -30,7 +17,7 @@ from evo_agents.hub.server.runs.models.placement import normalized
 from evo_agents.hub.server.workers.repository import placement as worker_placement
 from evo_agents.hub.tables import core as tables
 
-NETWORK_NOTICE = "network_unreached"  # runs.NOTICE_KINDS
+NETWORK_NOTICE = "network_unreached"
 PREFIX = f"{runs.NETWORK_LABEL}="
 
 
@@ -190,7 +177,7 @@ async def watch(conn: AsyncConnection, values: dict) -> None:
 
 async def _notify(conn: AsyncConnection, project_id: int, name: str, profile_id: int | None) -> None:
     from evo_agents.hub.server.notifications.service.notifier import (
-        NOTIFIER,  # notifications import the claim, which imports this
+        NOTIFIER,
     )
 
     home = await _home(conn, profile_id)

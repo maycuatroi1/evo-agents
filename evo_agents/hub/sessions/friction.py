@@ -1,30 +1,5 @@
-"""The skills a session loads and the friction after each load, and the kind of each Bash command that failed: what the
-digest of a session (``evo_agents.hub.sessions.digest``) holds so the Curator can tell, for each skill and each program, whether
-it gets called, whether it snags, and, with the runs (``evo_agents.hub.server.collect``), whether the work gets done.
-
-A Claude Code session loads a skill through the Skill tool (its input's ``skill``) or when the person types ``/name``,
-which the transcript holds as ``<command-name>/name</command-name>`` in a message of the person, with no Skill tool
-call and no PreToolUse hook. The commands built into Claude Code are written the same way (``/compact``, ``/clear``,
-``/model``: BUILTIN_COMMANDS) and are not skills. A Codex session loads one when the person names it (``$name``): the
-rollout then holds a message of the person that starts with ``<skill>`` and names it in ``<name>``. A skill the Codex
-model reads on its own through the shell leaves no such sign, and is not counted.
-
-Each load opens a window that the next turn of the person closes (``SkillTally``). In it the tally counts the Bash
-commands, the ones that failed by kind, and the times the person interrupted the agent (Claude Code's ``[Request
-interrupted by user``, Codex's ``turn_aborted``); the turn that closes it counts as a correction when it reads as one
-(``review.is_correction``). A skill loaded again while its window is open adds a load, not a second window.
-
-A failed Bash command is of one of KINDS (``error_kind``): ``usage`` when the program was called wrong, ``environment``
-when its environment failed it (the hub or the network, a timeout, a command the harness blocked:
-``review.environment_cause``), ``other`` otherwise. For evo-agents the exit status says it (EXIT_KINDS, docs/hub.md),
-from the first line of the result Claude Code writes, ``Exit code N``, or from the exit code Codex records, when the
-command ran evo-agents alone; anything else is read from the output (USAGE, ``usage:``, ``unrecognized arguments``,
-``invalid choice``). A failure counts for a program (``blame``) when the command ran that program alone, or when a
-line of the output starts with the program's name and a colon, as argparse and most tools write their errors; the
-failure of another command that runs several programs counts for none of them (``BashTally.compound``), since its exit
-status is its last part's and its output may be any part's. Standard library only: the Stop hook runs on a core
-install.
-"""
+"""The skills a session loads, the friction after each load and the kind of each failed Bash command, which the
+digest of a session holds for the Curator."""
 
 from __future__ import annotations
 
@@ -36,20 +11,19 @@ from collections import Counter, defaultdict
 from evo_agents.hub.client import EXIT_TEMPFAIL, EXIT_UNAVAILABLE, EXIT_USAGE
 from evo_agents.hub.curator.review import environment_cause, is_correction
 
-MAX_NAME = 200  # characters of a tool, program, skill or model name
-MAX_SKILLS = 100  # skills one digest lists, the most loaded first
+MAX_NAME = 200
+MAX_SKILLS = 100
 MAX_PROGRAMS = 100
-# Programs whose first argument names what they do.
 SUBCOMMANDS = frozenset(
     {"git", "gh", "docker", "kubectl", "npm", "pnpm", "yarn", "uv", "pip", "cargo", "go", "make", "evo-agents", "evo"}
 )
 VALUED_OPTIONS = {"git": ("-C", "-c", "--git-dir", "--work-tree"), "docker": ("--context", "-H")}
 SKIPPED_PROGRAMS = frozenset({"cd", "pushd", "export", "source", ".", "set", "time", "env", "sudo", "nohup"})
 SHELL_LEADS = frozenset({"if", "then", "else", "elif", "do", "while", "until", "!", "{", "(", "time"})
-SHELL_BLOCKS = frozenset({"for", "case", "select", "function"})  # the words after these name no program
+SHELL_BLOCKS = frozenset({"for", "case", "select", "function"})
 SHELL_ENDS = frozenset({"fi", "done", "esac", "}", ")", "break", "continue"})
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*")
-OPERATORS = "();<>|&\n"  # the characters of the shell's operators, a line end among them
+OPERATORS = "();<>|&\n"
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][\w.-]*)\1")
 EVO_AGENTS = "evo-agents"
 
@@ -57,7 +31,7 @@ KINDS = ("usage", "environment", "other")
 KIND_FIELDS = {"usage": "usage_errors", "environment": "env_errors", "other": "other_errors"}
 # What an exit status of evo-agents says (docs/hub.md, "Exit status"); 1 says nothing, and the output is read instead.
 EXIT_KINDS = {EXIT_USAGE: "usage", EXIT_UNAVAILABLE: "environment", EXIT_TEMPFAIL: "environment"}
-EXIT_LINE = re.compile(r"\A\s*Exit code (-?\d+)\b")  # the first line of a failed Bash result in Claude Code
+EXIT_LINE = re.compile(r"\A\s*Exit code (-?\d+)\b")
 USAGE = re.compile(
     r"^\s*usage:|unrecognized arguments|invalid choice|the following arguments are required|unrecognized option"
     r"|illegal option|unknown option",
@@ -65,7 +39,6 @@ USAGE = re.compile(
 )
 TIMEOUT = re.compile(r"\btimed out\b|\bReadTimeout\b|\bTimeoutError\b|\bno answer within\b", re.I)
 
-# The commands built into Claude Code, which a transcript writes as it writes a skill the person typed.
 BUILTIN_COMMANDS = frozenset(
     {
         "add-dir", "agents", "bashes", "bug", "clear", "color", "compact", "config", "context", "cost", "doctor",
@@ -77,8 +50,8 @@ BUILTIN_COMMANDS = frozenset(
 )  # fmt: skip
 COMMAND_NAME = re.compile(r"<command-name>\s*/?([^<>\s]+)\s*</command-name>")
 COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.S)
-INTERRUPTED = "[Request interrupted by user"  # what Claude Code writes when the person stops the agent
-CODEX_SKILL = re.compile(r"\A\s*<skill>\s*<name>\s*([^<>\n]+?)\s*</name>")  # Codex's message of a skill named with $
+INTERRUPTED = "[Request interrupted by user"
+CODEX_SKILL = re.compile(r"\A\s*<skill>\s*<name>\s*([^<>\n]+?)\s*</name>")
 SKILL_FIELDS = (
     "calls",
     "typed",
@@ -103,13 +76,13 @@ def _label(words: list[str]) -> str | None:
     words = list(words)
     while words and (ASSIGNMENT.fullmatch(words[0]) or words[0] in SKIPPED_PROGRAMS or words[0] in SHELL_LEADS):
         if words.pop(0) in ("cd", "pushd", "source", "."):
-            return None  # its argument is a directory or a file, not a program
+            return None
     if not words or words[0] in SHELL_ENDS:
         return None
     name = os.path.basename(words[0]) or words[0]
     given = words[1:]
     while given and given[0] in VALUED_OPTIONS.get(name, ()):
-        given = given[2:]  # an option and its value, before the subcommand
+        given = given[2:]
     rest = [word for word in given if not word.startswith("-")]
     if name.startswith("python") and len(words) > 2 and words[1] == "-m":
         return cut(f"{name} -m {words[2]}")
@@ -137,13 +110,13 @@ def _operator(token: str) -> bool:
 def simple_commands(command: str) -> list[list[str]] | None:
     try:
         lexer = shlex.shlex(_without_heredocs(command), posix=True, punctuation_chars=OPERATORS)
-        lexer.whitespace = " \t\r"  # a line end separates commands
+        lexer.whitespace = " \t\r"
         lexer.whitespace_split = True
         tokens = list(lexer)
     except ValueError:
         return None
     groups: list[list[str]] = [[]]
-    target = False  # the token after a redirection names a file
+    target = False
     for index, token in enumerate(tokens):
         if target:
             target = False
@@ -152,7 +125,7 @@ def simple_commands(command: str) -> list[list[str]] | None:
             if not target:
                 groups.append([])
         elif not (token.isdigit() and index + 1 < len(tokens) and _operator(tokens[index + 1])):
-            groups[-1].append(token)  # a digit before an operator is the descriptor of 2>&1
+            groups[-1].append(token)
     return [words for words in groups if words]
 
 
@@ -266,7 +239,7 @@ class SkillTally:
     def __init__(self):
         self.figures: dict[str, Counter] = {}
         self.open: set[str] = set()
-        self.calls: dict[str, str] = {}  # tool call id: the skill it loads
+        self.calls: dict[str, str] = {}
         self.interrupts = 0
         self.turns = 0
 

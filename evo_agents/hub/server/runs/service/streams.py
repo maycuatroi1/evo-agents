@@ -37,7 +37,7 @@ class RunStreams:
         self._listener.start()
 
     def _notified(self, payload: str | None) -> None:
-        if payload is None:  # connected again: every stream looks
+        if payload is None:
             targets = [wakeup for group in self._waiting.values() for wakeup in group]
         elif payload.isdigit():
             targets = list(self._waiting.get(int(payload), ()))

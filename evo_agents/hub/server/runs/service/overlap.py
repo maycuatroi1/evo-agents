@@ -1,10 +1,4 @@
-"""Which queued step runs wait for another run of their plan and repo (``evo_agents.hub.overlap``).
-
-A queued step run is passed over by every claim while a step run of the same plan and repo that a worker holds has
-edited a file the step names in its what or note. The claim drops it from the query (``blocked``), and the run's view
-says who it waits for (``waits``, Run.overlap_wait). It is taken once those runs end; a step that names no path, or
-runs that have edited none of them, never wait.
-"""
+"""Which queued step runs wait for another run of their plan and repo that edited a file the step names."""
 
 from __future__ import annotations
 

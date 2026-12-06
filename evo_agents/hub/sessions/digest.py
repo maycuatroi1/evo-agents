@@ -1,59 +1,5 @@
-"""The digest of a Claude Code or Codex session: what the Stop hook of the evo-hub plugin tells the hub about a session,
-built on this machine from the session's transcript. A Codex session's transcript is a rollout (``codex exec`` / the
-app-server session log); ``_CodexTally`` reads it to the same fields, so one digest shape serves both runtimes.
-
-A session counts once its transcript holds MIN_MESSAGES messages: lines from the person or the model, meta lines left
-out, as the ``digest`` of the harness-engineering skill counts them (``harness.py``), so the two agree on which
-sessions have a digest. The digest keeps that skill's fields and adds the figures of each tool:
-
-- ``cwd``, ``messages``, ``started_at`` and ``ended_at`` (the first and last of those lines), ``model`` (the one most
-  of the model's messages name) and ``models``, and ``usage``, the tokens of every message of the model counted once:
-  ``input_tokens``, ``output_tokens``, ``cache_creation_input_tokens`` and ``cache_read_input_tokens``;
-- ``tools``: per tool, under ``gen_ai.tool.name`` as OpenTelemetry's GenAI conventions name it, how many calls and how
-  many of them failed (a tool result marked as an error);
-- ``bash``: the same per program of the Bash calls (``friction.programs``: each part's first word that is not ``cd``
-  or a variable, with the subcommand of the tools that have one, ``git push`` or ``python -m pytest``), a command that
-  runs several programs counting a call for each; a failure counts for a program when the command ran it alone or its
-  output names it (``friction.blame``), and ``bash_kinds`` splits those by kind: ``usage_errors``, ``env_errors`` and
-  ``other_errors`` (``friction.error_kind``); ``bash_compound`` counts the commands that ran several programs, and their
-  failures that count for none, by kind;
-- ``skills``: per skill loaded, through the Skill tool or typed by the person as ``/name`` (``calls``, ``typed`` of
-  them, ``failed`` Skill calls), and in the windows from each load to the person's next turn the Bash commands
-  (``bash``), their failures by kind, the person's interrupts and corrections (``friction.SkillTally``); a Codex
-  session counts a skill only when the person named it, which its rollout marks; ``interrupts`` and ``turns`` are the
-  session's (the turns of the person);
-- ``user_turns``: what the person wrote, each cut to USER_TURN_CHARS, the first MAX_USER_TURNS of them; text that
-  starts with ``<`` (command output, reminders) is not the person's;
-- ``commands``: the Bash commands, each once, the most repeated first, and ``repeated_commands`` those run more than
-  once with their count;
-- ``errors``: the text of each failed tool result, cut to ERROR_CHARS, with its tool and how often it came;
-- ``files_read``, how many files the Read tool read, and ``files_edited``, the files the edit tools wrote;
-- ``peak_context_tokens``: the largest context one message of the model read, its ``input_tokens`` plus
-  ``cache_creation_input_tokens`` plus ``cache_read_input_tokens``, each message counted once; None when no message
-  says its usage;
-- ``compactions``: how many times the session's context was compacted, the ``compact_boundary`` lines Claude Code
-  writes (``{"type": "system", "subtype": "compact_boundary", "uuid": ..., "compactMetadata": {"trigger": "auto"}}``,
-  ``trigger`` ``manual`` for /compact; read from real transcripts of Claude Code 2.1.246 to 2.1.293), each uuid
-  once, since a resumed session may copy a line;
-- ``tool_result_chars``: per tool, the characters of the text of its results the model read, each result once, the
-  most first;
-- ``spool_results``: how many results the PostToolUse hook of the plugin cut and wrote whole to a spool file
-  (``evo_agents.hub.spool``), each result once, read from the note the hook put in the result's place
-  (``spooled_chars``); ``spool_original_chars``: the characters those results had before the cut, as their notes say;
-  ``spool_reads``: the calls whose input names the spool directory (``names_spool``), the agent reading a spool file
-  again. Only counts leave the machine, never a spool file or its text.
-
-The last six leave out the lines of a subagent (``isSidechain``), whose context is its own, and the peak leaves out
-the messages no model sent (``<synthetic>``). A Codex session has no spool (the hook leaves a Codex result as it is):
-its ``spool_results`` and ``spool_original_chars`` are 0, and ``spool_reads`` counts the shell runs that name the spool
-directory.
-
-The digest goes to the hub only through ``evo_agents.hub.redact`` (the hook does that), and the hub's PUT checks it
-against the same limits. ``DigestState`` (~/.evo/hub/digest-state.json) remembers per hub and per session what was
-pushed last and what waits for a later Stop or SessionEnd, and ``head`` counts the first messages of a transcript for
-the sweep of SessionStart, which finds the sessions no hook pushed. Standard library only: the hook runs on a core
-install.
-"""
+"""The digest of a Claude Code or Codex session that the Stop hook of the evo-hub plugin sends the hub, built on this
+machine from the session's transcript. MIN_MESSAGES counts messages as the harness-engineering skill's digest does."""
 
 from __future__ import annotations
 
@@ -71,8 +17,6 @@ from pathlib import Path
 
 from evo_agents.hub.client import FILE_MODE
 from evo_agents.hub.sessions import friction
-
-# The hub's checks of a digest (``server.digests``) and the tests read these here.
 from evo_agents.hub.sessions.friction import MAX_NAME as MAX_NAME
 from evo_agents.hub.sessions.friction import MAX_PROGRAMS as MAX_PROGRAMS
 from evo_agents.hub.sessions.friction import MAX_SKILLS as MAX_SKILLS
@@ -80,7 +24,7 @@ from evo_agents.hub.sessions.friction import program as program
 from evo_agents.infra.files import JsonFile, write_atomic
 from evo_agents.infra.times import instant
 
-MIN_MESSAGES = 6  # a session with fewer is not digested (harness.py digest)
+MIN_MESSAGES = 6
 MAX_SESSION_ID = 100
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}")
 MAX_CWD = 4096
@@ -97,23 +41,17 @@ MAX_TOOLS = 200
 MAX_MODELS = 20
 MAX_COUNT = 10**9
 USAGE_KEYS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
-# The tokens of the context a message of the model read: what it sent, what it wrote to the cache and what it read
 CONTEXT_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
-COMPACT_BOUNDARY = "compact_boundary"  # the subtype of the system line Claude Code writes where it compacted
-TOOL_NAME = "gen_ai.tool.name"  # OpenTelemetry GenAI's attribute for the name of a tool
+COMPACT_BOUNDARY = "compact_boundary"
+TOOL_NAME = "gen_ai.tool.name"
 READ_TOOLS = frozenset({"Read"})
 EDIT_TOOLS = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})
 SHELL_TOOLS = frozenset({"Bash"})
-SKILL_TOOL = "Skill"  # Claude Code's tool that loads a skill, named by its input's ``skill``
-SYNTHETIC_MODEL = "<synthetic>"  # what Claude Code writes for a message no model sent
-# A thinking block's signature opens with a protobuf naming the block's kind: field 8, ``thinking`` or ``narration``.
-# A narration is the short update to the person the Claude app shows as the agent's words (``thinking`` holds it), seen
-# in transcripts of Claude Code 2.1.274 to 2.1.308; nothing else in the transcript tells it from thinking.
+SKILL_TOOL = "Skill"
+SYNTHETIC_MODEL = "<synthetic>"
+# Field 8 of a thinking signature's protobuf names ``thinking`` or ``narration``: nothing else tells them apart.
 NARRATION_KIND = b"B\tnarration"
-SIGNATURE_HEAD = 64  # characters of the signature's base64 that hold the kind
-# The spool of the PostToolUse hook (``evo_agents.hub.spool``): its directory under the home, as a call that reads a
-# spool file names it, and the note it puts in the place of a result it cut, which names the result's size and the
-# file under that directory (``spool.note``: a long output, or a Read with its lines).
+SIGNATURE_HEAD = 64
 SPOOL_DIRECTORY = ".evo/tool-output"
 SPOOL_NOTE = re.compile(
     r"\[evo-hub: (?:this output has (?P<output>[\d,]+) characters|the read returned [\d,]+ lines \((?P<read>[\d,]+) "
@@ -121,20 +59,15 @@ SPOOL_NOTE = re.compile(
 )
 STATE_FILE = "digest-state.json"
 STATE_VERSION = 1
-KEEP_SECONDS = 90 * 86400  # a session the state remembers, after its last push
-MAX_SESSIONS = 500  # sessions the state remembers per hub, the newest
-SWEEP_DAYS = 7  # how far back SessionStart looks for sessions whose digest never left this machine (hooks)
+KEEP_SECONDS = 90 * 86400
+MAX_SESSIONS = 500
+SWEEP_DAYS = 7
 
-# A Codex rollout (``codex exec`` / the app-server session log a Codex session's transcript_path names): one JSON object
-# a line, ``type`` and ``payload``, the first line ``session_meta``. The digest is read through the normalized item
-# stream (``event_msg`` of ``item_completed``), the token counts (``token_count``) and the compactions, so a Codex
-# session's digest has the shape of a Claude Code one.
-CODEX_META = "session_meta"  # the first line of a Codex rollout
-CODEX_SHELL_TOOL = "shell"  # a Codex command execution in the tools tally (its programs are in ``bash``)
-CODEX_PATCH_TOOL = "apply_patch"  # a Codex file change in the tools tally
-CODEX_SEARCH_TOOL = "web_search"  # a Codex web search in the tools tally
-CODEX_LC = ("-lc", "-c", "-ic")  # a login shell's flag before the command it runs
-# A Codex ``total_token_usage`` key mapped to a digest usage key; ``input_tokens`` is handled apart (cached removed).
+CODEX_META = "session_meta"
+CODEX_SHELL_TOOL = "shell"
+CODEX_PATCH_TOOL = "apply_patch"
+CODEX_SEARCH_TOOL = "web_search"
+CODEX_LC = ("-lc", "-c", "-ic")
 CODEX_USAGE = {
     "output_tokens": "output_tokens",
     "cached_input_tokens": "cache_read_input_tokens",
@@ -253,14 +186,14 @@ class _Tally:
         self.errors: Counter = Counter()
         self.read: set[str] = set()
         self.edited: set[str] = set()
-        self.tool_uses: dict[str, tuple[str, str | None]] = {}  # tool_use id: (tool, the command of a Bash call)
-        self.models: dict[str, str] = {}  # message id: model
-        self.usage: dict[str, dict] = {}  # message id: its usage; each line of a message holds the whole
-        self.contexts: dict[str, int] = {}  # message id: the tokens of its context, the main thread's
-        self.compactions: set[str] = set()  # the uuids of the compact boundaries
-        self.result_chars: dict[str, tuple[str, int]] = {}  # tool_use id: (tool, characters of its result)
-        self.spooled: dict[str, int] = {}  # tool_use id: the characters of its result before the spool hook cut it
-        self.spool_reads: set[str] = set()  # the tool_use ids of the calls that name the spool directory
+        self.tool_uses: dict[str, tuple[str, str | None]] = {}
+        self.models: dict[str, str] = {}
+        self.usage: dict[str, dict] = {}
+        self.contexts: dict[str, int] = {}
+        self.compactions: set[str] = set()
+        self.result_chars: dict[str, tuple[str, int]] = {}
+        self.spooled: dict[str, int] = {}
+        self.spool_reads: set[str] = set()
 
     def add(self, line) -> None:
         if isinstance(line, dict) and line.get("type") == "system" and line.get("subtype") == COMPACT_BOUNDARY:
@@ -437,12 +370,12 @@ class _CodexTally:
         self.skills = friction.SkillTally()
         self.errors: Counter = Counter()
         self.edited: set[str] = set()
-        self.models: Counter = Counter()  # the models of the turns, as a Counter of names
+        self.models: Counter = Counter()
         self.totals: dict = dict.fromkeys(USAGE_KEYS, 0)
         self.peak: int | None = None
         self.compactions: set[str] = set()
-        self.chars: Counter = Counter()  # per tool, the characters of its results the model read
-        self.spool_reads = 0  # the shell runs that name the spool directory
+        self.chars: Counter = Counter()
+        self.spool_reads = 0
 
     def add(self, line) -> None:
         if not isinstance(line, dict):
@@ -474,7 +407,7 @@ class _CodexTally:
         last = info.get("last_token_usage")
         if isinstance(last, dict):
             value = _count(last.get("input_tokens"))
-            if value:  # a request that read no context (an aborted or empty turn) does not set the peak, never 0
+            if value:
                 self.peak = value if self.peak is None else max(self.peak, value)
         total = info.get("total_token_usage")
         if isinstance(total, dict):
@@ -578,7 +511,7 @@ class _CodexTally:
             "compactions": min(len(self.compactions), MAX_COUNT),
             "tool_result_chars": [{TOOL_NAME: name, "chars": n} for name, n in _ranked(self.chars)[:MAX_TOOLS]],
             **friction.digest_fields(self.bash, self.skills),
-            "spool_results": 0,  # the spool hook leaves a Codex result as it is
+            "spool_results": 0,
             "spool_original_chars": 0,
             "spool_reads": min(self.spool_reads, MAX_COUNT),
         }
@@ -654,7 +587,7 @@ class DigestState:
         held["sessions"] = {
             key: value for key, value in kept[:MAX_SESSIONS] if now - (value.get("at") or 0) < KEEP_SECONDS
         }
-        self._write(data)  # only ever an optimization: the next Stop builds and pushes again
+        self._write(data)
 
     def _write(self, data: dict) -> None:
         with contextlib.suppress(OSError):
@@ -683,4 +616,4 @@ class DigestState:
         held["swept"] = {
             key: mark for key, mark in merged.items() if isinstance(mark[1], (int, float)) and mark[1] >= since
         }
-        self._write(data)  # lost, the next sweep reads those transcripts again
+        self._write(data)

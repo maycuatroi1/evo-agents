@@ -1,36 +1,4 @@
-"""The transcripts of Claude Code and Codex sessions on this machine, as the hub keeps them: found, read and cut into
-parts here; ``evo_agents.hub.sessions.sync`` sends the parts and ``evo_agents.hub.server.runs.routes.transcripts`` keeps them.
-
-A session's transcript is the JSONL file its runtime writes, one JSON object a line, and the hub takes it whole: the
-session's own file (``file`` MAIN) and each of its subagents' (``subagents/...``), every line, with no threshold of
-messages. Where they are:
-
-- Claude Code: ``<projects>/<slug>/<session id>.jsonl``, and its subagents' under ``<projects>/<slug>/<session
-  id>/subagents/`` (``agent-<id>.jsonl``, or deeper for a workflow's agents), read from Claude Code 2.1.2xx. The
-  projects directories are ``$CLAUDE_CONFIG_DIR/projects`` (else ``~/.claude/projects``), every ``~/.claude*/projects``
-  (another config directory, as a second account uses) and those where a hook found a transcript. ``<slug>`` is the
-  directory the session started in, as ``evo_agents.hub.memory.places.slug`` names it, and decides its project as
-  memories decide theirs (``Places``).
-- Codex: ``$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl`` (else ``~/.codex``), and ``archived_sessions``. Codex
-  compresses an older rollout to ``.jsonl.zst``, which is read through ``compression.zstd`` (Python 3.14), the
-  ``zstandard`` module or the ``zstd`` command, whichever is there; without any, the file is skipped and said so. The
-  first line, ``session_meta``, names the session (``session_id``), the thread (``id``) and the directory (``cwd``): a
-  thread other than the session is a subagent, ``subagents/<thread id>.jsonl``. Read from codex-cli 0.163.
-
-A part is the whole lines from one byte of the file to at most PART_BYTES further (the first line whole however long),
-each line redacted on this machine with ``evo_agents.hub.redact.redact_data`` (a line that is not JSON with
-``redact``), the machine's hub token among the values replaced, as the digest is. A line redaction leaves unchanged
-keeps its bytes; another is written again as compact JSON. A line over MAX_LINE_BYTES becomes a note of its size
-(OMITTED). Line N of what the hub holds is line N of the file. The part is gzip of those lines (mtime 0, so the same
-lines make the same bytes) and goes as one blob of kind KIND, named by its SHA-256; the hub chains the parts' hashes
-into the transcript's (``chain``). A line not finished yet (no line break at the end) waits for the next part, so the
-hub never holds half a line.
-
-``~/.evo/hub/transcripts/`` (DIRECTORY) holds what this machine keeps of it: ``state.json`` (per hub, how far into
-each file the hub holds it, the projects directories seen and when the last sync ran), ``queue.json`` (the sessions
-the hooks named since), ``sync.lock`` (one sync at a time per machine), ``sync.log`` (one line per sync) and
-``parts/`` (the parts of a batch until it is sent). Standard library only: the hooks run on a core install.
-"""
+"""The transcripts of Claude Code and Codex sessions on this machine: found, read and cut into the parts the hub keeps."""
 
 from __future__ import annotations
 
@@ -60,20 +28,20 @@ from evo_agents.infra.lock import FileLock
 from evo_agents.infra.times import instant
 
 MiB = 1024 * 1024
-KIND = "transcript"  # the blob kind of a part (evo_agents.hub.blobs.core.KIND_LIMITS)
-MAIN = "main"  # the session's own transcript; a subagent's is subagents/...
+KIND = "transcript"
+MAIN = "main"
 FILE_KEY = re.compile(r"main|subagents(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}){1,5}")
 MAX_FILE_KEY = 512
 RUNTIMES = ("claude-code", "codex")
 CLAUDE, CODEX = RUNTIMES
-PART_BYTES = 8 * MiB  # of the file one part covers at most, unless its first line alone is longer
-MAX_LINE_BYTES = 32 * MiB  # a longer line is kept as a note of its size
-MAX_PART_BYTES = 48 * MiB  # gzip of one part at most, the blob kind's limit
-OMITTED = "evo-hub-omitted"  # the type of the note in place of a line over MAX_LINE_BYTES
-META_BYTES = 1 * MiB  # of a rollout's first line read for its session_meta
-HEAD_LINES = 50  # lines of a Claude Code transcript read for its directory
-MAX_DEPTH = 5  # directories under subagents/
-DIRECTORY = "transcripts"  # under ~/.evo/hub
+PART_BYTES = 8 * MiB
+MAX_LINE_BYTES = 32 * MiB
+MAX_PART_BYTES = 48 * MiB
+OMITTED = "evo-hub-omitted"
+META_BYTES = 1 * MiB
+HEAD_LINES = 50
+MAX_DEPTH = 5
+DIRECTORY = "transcripts"
 STATE_FILE = "state.json"
 QUEUE_FILE = "queue.json"
 LOCK_FILE = "sync.lock"
@@ -81,14 +49,14 @@ QUEUE_LOCK = "queue.lock"
 LOG_FILE = "sync.log"
 PARTS_DIR = "parts"
 STATE_VERSION = 1
-MAX_LOG_BYTES = 256 * 1024  # sync.log is cut to its last half past this
-QUEUE_WAIT = 2.0  # seconds a hook waits for the queue's lock
-MAX_QUEUE = 500  # sessions the queue keeps, the newest
+MAX_LOG_BYTES = 256 * 1024
+QUEUE_WAIT = 2.0
+MAX_QUEUE = 500
 DISABLE_VARIABLE = "EVO_HUB_TRANSCRIPTS"
-RUN_VARIABLE = "EVO_RUN_ID"  # the agent of a worker run: its log is on the hub already
+RUN_VARIABLE = "EVO_RUN_ID"
 OFF = frozenset({"0", "off", "false", "no"})
-SETTLE = 15  # seconds the sync a hook starts waits first, so the turns of a moment go in one part
-SWEEP_EVERY = 3600.0  # seconds after which SessionStart starts a sync though nothing is queued
+SETTLE = 15
+SWEEP_EVERY = 3600.0
 CHUNK = 1 * MiB
 
 
@@ -100,12 +68,12 @@ class Unreadable(Exception):
 class Found:
     path: Path
     session_id: str
-    file: str  # MAIN or subagents/...
+    file: str
     runtime: str
-    slug: str | None  # the directory its project is decided by; None when it cannot be told
+    slug: str | None
     cwd: str | None
     mtime: float
-    size: int  # on disk, compressed for a .zst
+    size: int
 
     @property
     def key(self) -> str:
@@ -451,7 +419,7 @@ def read_part(
     consumed, lines, first, last, cwd = 0, 0, None, None, None
     with open_source(found.path) as stream:
         if _skip(stream, start) < start:
-            return None  # the file is shorter than what the hub holds of it
+            return None
         while consumed < limit:
             raw, length, ended = _line(stream)
             if not ended:
@@ -503,7 +471,7 @@ def _read_json(path: Path) -> dict:
 
 
 def _write_json(path: Path, data: dict) -> None:
-    with contextlib.suppress(OSError):  # an optimization: the hub says again what it holds
+    with contextlib.suppress(OSError):
         _file(path).write(data)
 
 

@@ -63,7 +63,7 @@ def _run(row) -> OverviewRun:
     fields = dict(row._mapping)
     if fields["kind"] != "plan":
         fields["steps_done"] = fields["steps_total"] = None
-    fields["plan_id"] = fields["plan_id"] or ""  # a local run on no plan, as Run shows one
+    fields["plan_id"] = fields["plan_id"] or ""
     return OverviewRun(**fields)
 
 
@@ -76,7 +76,7 @@ def _parks_at(state: str, waiting_since: datetime | None, parked_at: datetime | 
 def parks_at(fields: dict, wait: timedelta) -> datetime | None:
     waiting_since, parked_at = fields.pop("waiting_since"), fields.pop("parked_at")
     kind = fields.pop("run_kind")
-    if kind == "local":  # no worker holds it and nothing parks it: it waits as long as it takes
+    if kind == "local":
         return None
     return _parks_at(fields["run_state"], waiting_since, parked_at, wait)
 

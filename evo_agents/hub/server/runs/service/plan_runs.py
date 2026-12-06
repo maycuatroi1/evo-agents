@@ -30,7 +30,7 @@ from evo_agents.hub.server.runs.service.views import current_plan, text_or_none
 from evo_agents.hub.server.security import MACHINE, Principal, holds
 from evo_agents.hub.tables import core as tables
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
+log = logging.getLogger("evo_agents.hub.server.runs")
 
 
 async def held_plan_run(
@@ -260,7 +260,7 @@ async def write_step_report(engine, user: Principal, run_id: int, key: str, body
         def updates_for(held_step):
             if held_step.get("status") != "done":
                 return updates
-            if body.status == "done":  # a resend: the step is done already
+            if body.status == "done":
                 return None
             raise HTTPException(409, f"step {key} of plan {plan_id} is done already, and the hub never sets it back")
 
