@@ -348,6 +348,12 @@ take the same turn:
    when every one is paused, none, and an event says that. An event names the account by its secret's id, never by
    name or value.
 
+Round-robin and weighted round-robin are one stride scheduler (`evo_agents/hub/accounts.py`, `pick`): each account
+keeps a `rotation` that grows by `STRIDE` divided by its weight (by `STRIDE` alone in plain round-robin) each time a run
+takes it, and the account with the lowest rotation is next. An account that lags the others by more than the longest
+stride among them (just added, or back from a pause) counts as that far behind, so it takes one turn and not a burst.
+Ties go to the lower priority, then the name.
+
 A member may also pick the account by hand when dispatching: `account` on the body of `POST .../runs`,
 `.../plan-runs` and `.../author-runs` (`--account NAME` on `evo-agents hub run dispatch|plan|author`, and the Account
 select of every dispatch form on the web) names one of their env secrets bound to the project. The hub checks it in the

@@ -1,13 +1,4 @@
-"""Runs on a provider account's model, through the model gateway behind the hub (plan model-providers).
-
-A provider account's models are named as the gateway reads them, ``<alias>/<model>``: the alias is the catalog's for
-the account's provider (``model_catalog``), or ``evo-<secret id>`` for an endpoint a member named (custom-openai,
-custom-anthropic), the prefix of its node at the gateway (``server.gateway.service.sync``). A run whose model has such a prefix
-records it in runs.gateway_provider; only a daemon of GATEWAY_RUN_AGENT or later claims it, as an older one would run
-it on its own sign-in. The worker's lease of such a run (kind and provider ``gateway``) carries the hub's gateway
-route, a token of the run, the model and the API format its runtime speaks (RUNTIME_FORMATS); never a provider's key
-nor the gateway's. A pure module: the server, the CLI and the worker read it.
-"""
+"""Runs on a provider account's model, through the model gateway behind the hub."""
 
 from __future__ import annotations
 
@@ -15,14 +6,14 @@ import re
 
 from evo_agents.hub.model import catalog as model_catalog
 
-GATEWAY = "gateway"  # credential_leases.provider and the kind of a gateway lease
-GATEWAY_RUN_AGENT = (0, 46, 0)  # the first daemon release that runs a run through the gateway route
+GATEWAY = "gateway"
+GATEWAY_RUN_AGENT = (0, 46, 0)
 RUNTIME_FORMATS = {"claude-code": "anthropic", "opencode": "openai", "codex": "openai-responses"}
 GATEWAY_RUNTIMES = tuple(RUNTIME_FORMATS)
-CUSTOM_PROVIDERS = ("custom-openai", "custom-anthropic")  # a node of its own at the gateway, prefixed evo-<id>
+CUSTOM_PROVIDERS = ("custom-openai", "custom-anthropic")
 CUSTOM_PREFIX = re.compile(r"evo-([1-9][0-9]{0,17})")
-PICK_PREFIX = "gateway:"  # run_accounts.env_var of a provider account picked by hand: gateway:<prefix>
-ROUTE = "/v1"  # where the hub serves the gateway's client endpoints to runs
+PICK_PREFIX = "gateway:"
+ROUTE = "/v1"
 
 
 def takes_gateway_runs(agent_version: str | None) -> bool:

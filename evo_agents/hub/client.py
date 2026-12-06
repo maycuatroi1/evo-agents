@@ -1,36 +1,6 @@
 """The hub client behind ``evo-agents hub login``, ``logout``, ``whoami``, ``token`` and ``admin``.
 
-Standard library only, but for the harness.yaml read through ``evo_agents.harness`` (PyYAML, the core package's only
-dependency) when there is one. A login lives in a directory, mode 0700, where ``config.json`` holds ``{url, login}``
-and ``token`` the machine token, both files 0600. One machine keeps a login per hub: ``hub login --url`` writes the
-login of a hub into the directory that already holds that hub's login, else into ~/.evo/hub when it holds none, else
-into a new ~/.evo/hub-HOST (``login_dir``), so a second hub's login keeps the first. A command signs in with, first
-to last: EVO_HUB_TOKEN with EVO_HUB_URL (below); the login of $EVO_HUB_HOME when it is set; inside a harness whose
-harness.yaml names ``hub: {url: https://agents.northwind.example}``, the login whose URL is exactly that one after
-``check_url`` (``harness_hub_url``), and no other: with none, NotSignedIn names the ``hub login --url`` to run; else
-the login of ~/.evo/hub. A harness without ``hub.url`` signs in as it did before it had one. The harness is the one at
-or above CLAUDE_PROJECT_DIR, the directory a hook names (``look_from``) or the current directory.
-Each file is written to a temporary file in the same directory, flushed to disk and renamed over the old one, so a
-crash leaves the old file or the new one, never half a token. EVO_HUB_TOKEN and EVO_HUB_URL, both set, come before any
-login on disk (``env_credentials``): the worker daemon sets them for the agent of a run its owner lets run as them
-(``docs/credentials.md``, "A run that runs as its owner"), so ``evo-agents hub ...`` in that run acts as the owner
-with no login on the worker; ``hub logout`` leaves them, and the login on disk, alone.
-
-Requests carry the token as a Bearer header and never follow a redirect, which would hand the header to whatever
-host the redirect names. A hub URL must be https, or http to a loopback address for local runs. Every request has
-a timeout, and a hub or a GitHub that does not answer is an error naming its URL.
-
-``Connections`` keeps HTTP(S) connections to hubs open between requests, for callers that send many small ones, such
-as ``evo-agents hub mcp`` (``evo_agents.hub.mcp.proxy``): a TLS handshake costs more than the request itself. It sends
-the same requests ``_send`` does, answers and fails the same way, and falls back to ``_send`` when a proxy is
-configured for the hub.
-
-Sign-in is GitHub's device flow: the CLI asks GitHub for a user code, the person enters it at the verification
-URL, and the CLI polls until GitHub hands over a token, honouring ``interval`` and adding SLOW_DOWN_STEP seconds on
-every ``slow_down``. The client id comes from the hub (GET /v1/auth/config). GitHub's own URL comes from
-EVO_HUB_GITHUB_URL (default https://github.com), never from the hub, so a hub cannot send the person to a sign-in
-page of its choosing. The GitHub token goes to the hub once, which trades it for a hub token, and is not kept.
-"""
+Standard library only, but for PyYAML when there is a harness.yaml to read."""
 
 from __future__ import annotations
 
@@ -60,29 +30,27 @@ from evo_agents.infra.files import write_private
 
 DEFAULT_GITHUB_URL = "https://github.com"
 GITHUB_URL_VARIABLE = "EVO_HUB_GITHUB_URL"
-TIMEOUT = 30.0  # seconds for one HTTP request
-DEVICE_SCOPE = "read:user"  # reading the login needs nothing more
+TIMEOUT = 30.0
+DEVICE_SCOPE = "read:user"
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
-DEFAULT_INTERVAL = 5  # seconds between polls when GitHub does not say
-SLOW_DOWN_STEP = 5  # seconds added to the interval on every slow_down
-POLL_FAILURES = 3  # network failures in a row while polling before giving up
-# The exit statuses of evo-agents (docs/hub.md, "Exit status"), as sysexits.h names the last two. evo-cli reads 2 with
-# argparse's "invalid choice" or "unrecognized arguments" as an evo-agents too old for the command it ran.
-EXIT_FAILED = 1  # any other failure: the hub refused the request, a file could not be read, ...
-EXIT_USAGE = 2  # the command line is wrong (argparse's own status)
-EXIT_UNAVAILABLE = 69  # the hub or the network could not be reached (EX_UNAVAILABLE)
-EXIT_TEMPFAIL = 75  # the hub answered 5xx or 429: try again later (EX_TEMPFAIL)
+DEFAULT_INTERVAL_SECONDS = 5
+SLOW_DOWN_STEP_SECONDS = 5
+POLL_FAILURES = 3
+# evo-cli reads exit 2 with argparse's "invalid choice" as an evo-agents too old for the command it ran.
+EXIT_FAILED = 1
+EXIT_USAGE = 2
+EXIT_UNAVAILABLE = 69
+EXIT_TEMPFAIL = 75
 LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
-IDLE_TIMEOUT = 30.0  # seconds a kept-alive connection may wait unused before it is closed rather than reused
-MAX_IDLE = 8  # kept-alive connections per hub
+IDLE_TIMEOUT_SECONDS = 30.0
+MAX_IDLE = 8
 DIR_MODE = 0o700
 FILE_MODE = 0o600
 LOGIN_HINT = "run `evo-agents hub login --url URL`"
-HOME_VARIABLE = "EVO_HUB_HOME"  # the directory of the login, instead of ~/.evo/hub
-# A token and its hub that come before any login on disk, both set: a run's own token (evr_...) as its daemon sets them
+HOME_VARIABLE = "EVO_HUB_HOME"
 TOKEN_VARIABLE = HUB_TOKEN_ENV
 URL_VARIABLE = HUB_URL_ENV
-TRANSIENT = frozenset({408, 429, 502, 503, 504})  # answers that may not come again
+TRANSIENT = frozenset({408, 429, 502, 503, 504})
 
 
 class HubError(Exception):
@@ -90,7 +58,7 @@ class HubError(Exception):
         super().__init__(message)
         self.status = status
         self.code = code
-        self.payload = payload  # the hub's JSON error body, such as the current version a 409 carries
+        self.payload = payload
 
     @property
     def from_hub(self) -> bool:
@@ -126,11 +94,11 @@ def transient(exc: HubError) -> bool:
 @dataclass(frozen=True)
 class Credentials:
     url: str
-    login: str  # empty for those of TOKEN_VARIABLE, which name no login: GET /v1/auth/whoami says it
+    login: str
     token: str
-    run: int | None = None  # a worker token's, for the agent of this run (``evo_agents.hub.mcp.proxy``)
-    from_env: bool = False  # read from TOKEN_VARIABLE and URL_VARIABLE, not from a login directory
-    source: str = field(default="", compare=False)  # where the login came from, as ``hub whoami`` says it
+    run: int | None = None
+    from_env: bool = False
+    source: str = field(default="", compare=False)
 
     def __repr__(self) -> str:  # the token stays out of tracebacks
         run = "" if self.run is None else f", run={self.run}"
@@ -165,7 +133,7 @@ def _selected() -> tuple[Path, str, str | None]:
     return directory, str(directory), None
 
 
-_start: Path | None = None  # where a hook's session is (``look_from``), before CLAUDE_PROJECT_DIR and the cwd
+_start: Path | None = None
 
 
 def look_from(directory: Path | str | None) -> None:
@@ -201,7 +169,7 @@ def harness_hub_url(start: Path | None = None) -> tuple[str, Path] | None:
 
 @functools.lru_cache(maxsize=8)
 def _manifest_hub_url(manifest: Path, mtime_ns: int, size: int) -> str | None:
-    from evo_agents.harness import load_yaml  # PyYAML, imported only where there is a harness.yaml
+    from evo_agents.harness import load_yaml
 
     try:
         data = load_yaml(manifest)
@@ -387,11 +355,11 @@ def _dropped(sock) -> bool:
 
 
 class Connections:
-    def __init__(self, idle_timeout: float = IDLE_TIMEOUT, max_idle: int = MAX_IDLE, clock=time.monotonic):
+    def __init__(self, idle_timeout: float = IDLE_TIMEOUT_SECONDS, max_idle: int = MAX_IDLE, clock=time.monotonic):
         self.idle_timeout = idle_timeout
         self.max_idle = max_idle
         self.clock = clock
-        self.opened = 0  # connections opened so far
+        self.opened = 0
         self._lock = threading.Lock()
         self._idle: dict[tuple, list[tuple[float, http.client.HTTPConnection]]] = {}
 
@@ -469,7 +437,7 @@ class Connections:
         return response.status, body
 
 
-CONNECTIONS = Connections()  # the process's kept-alive connections to hubs
+CONNECTIONS = Connections()
 
 
 def json_body(raw: bytes):
@@ -641,7 +609,7 @@ def start_device_flow(base: str, client_id: str) -> DeviceCode:
     return DeviceCode(
         *fields,
         expires_in=_seconds(data.get("expires_in"), 900),
-        interval=_seconds(data.get("interval"), DEFAULT_INTERVAL),
+        interval=_seconds(data.get("interval"), DEFAULT_INTERVAL_SECONDS),
     )
 
 
@@ -676,7 +644,7 @@ def wait_for_token(
         if error == "authorization_pending":
             continue
         if error == "slow_down":
-            interval = max(interval + SLOW_DOWN_STEP, _seconds(data.get("interval"), 0))
+            interval = max(interval + SLOW_DOWN_STEP_SECONDS, _seconds(data.get("interval"), 0))
             continue
         if error == "expired_token":
             raise HubError("the code expired before it was entered on GitHub: run `evo-agents hub login` again")

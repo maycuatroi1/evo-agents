@@ -1,28 +1,18 @@
-"""Files a person attaches to a message: to a run's agent (``POST /v1/projects/{p}/runs/{id}/messages``) or in a group
-chat (``POST /v1/chats/{id}/messages``). docs/hub.md, section "Attachments of messages", is the guide.
+"""Files a person attaches to a message to a run's agent or in a group chat (docs/hub.md, Attachments of messages).
 
-The sender uploads each file first (``POST .../attachments``), which the hub streams into its blob store as a blob of
-kind KIND, at most MAX_FILE_BYTES, and keeps as an ``attachments`` row of its uploader and target (one run or one
-chat) that no message holds yet. The message then names at most MAX_PER_MESSAGE of those ids (``attachment_ids``),
-and the hub ties them to the message it stores, in the same transaction: a run_inbox row, or a chat message, set
-once. A file no message took within STALE_AFTER goes (hub.cleanup_uploads); the files of a run's messages go with
-the run's events (hub.prune_run_events); the files of a chat's messages stay with the chat.
-
-The names and limits here are shared by the hub, its CLI and the worker, so this module imports nothing of the
-server.
-"""
+The hub, its CLI and the worker share these names and limits, so this module imports nothing of the server."""
 
 from __future__ import annotations
 
 import re
 from datetime import timedelta
 
-KIND = "attachment"  # the blob kind of an attachment's bytes (evo_agents.hub.blobs.core.KIND_LIMITS)
+KIND = "attachment"
 MiB = 1024 * 1024
 MAX_FILE_BYTES = 50 * MiB
 MAX_PER_MESSAGE = 10
 MAX_NAME_CHARS = 255
-STALE_AFTER = timedelta(hours=24)  # an attachment no message took by then is deleted, row and blob
+STALE_AFTER = timedelta(hours=24)
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 

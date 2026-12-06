@@ -1,22 +1,6 @@
-"""What a Judge found wrong in a change, remembered across its rounds (plan super-board-parity-1, step 3): each finding
-has an id that stays the same for as long as the change lives, its dimension, its path and line, and its text. Pure
-functions over plain values, standard library only, so the hub's merge queue (``evo_agents.hub.merge.gate``), the
-worker and, later, the Curator's Judge and the Judge of a GitHub pull request share them.
+"""What a Judge found wrong in a change, remembered across its rounds by an id that lives as long as the change.
 
-**A round.** A Judge ends its verdict with ``findings``, what it finds wrong in the change at the head it judges, one
-problem each, with the file and line where it is (``read_new``), and ``prior``, a mark for each finding of an earlier
-round its prompt listed (``prompt_lines``): ``fixed``, ``not_fixed`` or ``no_longer_applies``, with the file:line that
-shows it (``read_marks``). The hub does not take the Judge's word for it (``check``): an open finding it left
-unmarked, marked ``not_fixed``, or marked without a file:line fails the finding's dimension, and so does a new finding
-on a dimension the Judge passed.
-
-**The ledger** (``record_round``) is the list of every finding of the change, the oldest first, each a dict: ``id``
-(``F1``, ``F2``, and on), ``dimension``, ``path`` and ``line`` (None when it names none), ``text``, ``status``
-(``open``, ``fixed`` or ``no_longer_applies``), ``run_id`` and ``head_sha`` of the round that raised it, ``marks``
-(what each later round said of it), and ``posted`` once a comment named it. A dimension a Judge failed with no finding
-of its own gets one, of the dimension's reason, so the next round has it to check. A ledger read from a verdict kept
-before findings existed is empty: nothing to check.
-"""
+Pure functions over plain values, standard library only, so the merge queue, the worker and the Judges share them."""
 
 from __future__ import annotations
 
@@ -26,11 +10,11 @@ from collections.abc import Iterable, Mapping
 OPEN, FIXED, NOT_FIXED, GONE = "open", "fixed", "not_fixed", "no_longer_applies"
 MARKS = (FIXED, NOT_FIXED, GONE)
 CLOSED = (FIXED, GONE)
-MAX_NEW = 50  # findings a round raises
-MAX_LEDGER = 200  # findings a change keeps; the oldest closed ones go first
-MAX_MARKS = 10  # marks a finding keeps, the newest
+MAX_NEW = 50
+MAX_LEDGER = 200
+MAX_MARKS = 10
 MAX_TEXT_CHARS = 1000
-MAX_PATH_CHARS = 500  # tiers.MAX_PATH_CHARS
+MAX_PATH_CHARS = 500
 MAX_WHERE_CHARS = MAX_PATH_CHARS + 20
 MAX_DIMENSION_CHARS = 64
 ID = re.compile(r"F[1-9][0-9]{0,4}")
@@ -213,7 +197,7 @@ def record_round(
     for offset, item in enumerate(raised):
         item.update(id=f"F{number + offset}", status=OPEN, run_id=run_id, head_sha=head, marks=[], posted=False)
     kept += raised
-    while len(kept) > MAX_LEDGER:  # the oldest closed finding goes first, else the oldest
+    while len(kept) > MAX_LEDGER:
         index = next((i for i, item in enumerate(kept) if item.get("status") != OPEN), 0)
         kept.pop(index)
     return kept, raised

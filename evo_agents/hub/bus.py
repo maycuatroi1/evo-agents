@@ -1,22 +1,6 @@
-"""The hub's optional event bus on RabbitMQ: what a commit stores for plugins and members goes out within seconds, by
-a broker, whatever the procrastinate queues are busy with (``docs/hub.md``, section Event bus).
+"""The hub's optional event bus on RabbitMQ (docs/hub.md, section Event bus).
 
-The bus is on when EVO_HUB_BROKER_URL names a broker (``amqp://`` or ``amqps://``); without it nothing here opens a
-connection, and the hub delivers through the outbox and its jobs alone (``evo_agents.hub.plugin.events``,
-``evo_agents.hub.server.notifications``). The outbox in Postgres stays what is true either way: a delivery's state, when
-it is due and its tries. The broker only carries the news that something is due.
-
-``soon`` is what a transaction that stored something to go out at once calls. Without the bus it queues the job that
-delivers it (``jobs.soon``); with it, it sends a notification on the Postgres channel CHANNEL instead, which reaches
-the delivery process (``evo-agents hub deliver``, ``evo_agents.hub.deliverer``) once the transaction commits. That
-process publishes on the topic exchange EXCHANGE: the id of each delivery to a plugin that is due, with the routing
-key ``plugin.<plugin>.<kind>`` (``routing_key``), which the plugin's quorum queue (``queue_name``) takes with a single
-active consumer, so one consumer at a time delivers a plugin's events, in order; and a pass of the notifications with
-the key NOTIFICATIONS_KEY, to the queue NOTIFICATIONS_QUEUE.
-
-``check`` is the ``broker`` of ``/v1/health``: ``off`` without the variable, else ``ok`` when the broker takes a
-connection and ``error`` when it does not, which leaves the hub healthy, as it still delivers through Postgres.
-"""
+The outbox in Postgres stays what is true; the broker only carries the news that a delivery is due."""
 
 from __future__ import annotations
 
@@ -34,14 +18,14 @@ if TYPE_CHECKING:  # the config reads the variable here on a client install too,
 log = logging.getLogger(__name__)
 
 BROKER_VARIABLE = "EVO_HUB_BROKER_URL"
-CHANNEL = "hub_bus"  # the Postgres channel a transaction tells the delivery process on what it stored to go out
-EXCHANGE = "hub.events"  # topic exchange: plugin.<plugin>.<kind>, notifications
+CHANNEL = "hub_bus"
+EXCHANGE = "hub.events"
 NOTIFICATIONS_KEY = "notifications"
 NOTIFICATIONS_QUEUE = "hub.notifications"
 QUEUE_PREFIX = "hub.plugin."
 QUEUE_ARGUMENTS = {"x-queue-type": "quorum", "x-single-active-consumer": True}
-CHECK_TIMEOUT = 3.0  # seconds for the broker to take the connection of a health check
-CHECK_EVERY = 15.0  # seconds a health check's answer is kept, so a busy probe does not open a connection each time
+CHECK_TIMEOUT_SECONDS = 3.0
+CHECK_EVERY_SECONDS = 15.0
 
 
 class BrokerUrlError(ValueError):
@@ -89,12 +73,12 @@ async def soon(task: str, conn: AsyncConnection) -> None:
 _checked: dict[str, tuple[float, str]] = {}
 
 
-async def check(url: str | None = None, *, timeout: float = CHECK_TIMEOUT) -> str:
+async def check(url: str | None = None, *, timeout: float = CHECK_TIMEOUT_SECONDS) -> str:
     url = broker_url() if url is None else url
     if url is None:
         return "off"
     kept = _checked.get(url)
-    if kept is not None and time.monotonic() - kept[0] < CHECK_EVERY:
+    if kept is not None and time.monotonic() - kept[0] < CHECK_EVERY_SECONDS:
         return kept[1]
     import aio_pika
 
@@ -102,7 +86,7 @@ async def check(url: str | None = None, *, timeout: float = CHECK_TIMEOUT) -> st
         connection = await asyncio.wait_for(aio_pika.connect(url, timeout=timeout), timeout)
         await connection.close()
         status = "ok"
-    except Exception as exc:  # any failure to reach the broker is its error, never the hub's
+    except Exception as exc:
         log.warning("health check: broker unavailable", extra={"error": type(exc).__name__})
         status = "error"
     _checked[url] = (time.monotonic(), status)

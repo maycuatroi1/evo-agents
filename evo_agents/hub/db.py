@@ -1,37 +1,4 @@
-"""The hub's Postgres access: one psycopg 3 ``AsyncConnectionPool`` per process, and a SQLAlchemy engine on it.
-
-The lifespan of the api and of the worker opens the pool after migrating, then the engine on that pool
-(``make_engine``); on shutdown it disposes of the engine, then closes the pool. The engine keeps no connection of its
-own (``NullPool``): each one it hands out is taken from the pool (``async_creator=pool.getconn``), and closing it
-gives it back, because the pool is made with ``close_returns=True``. The pool's size, timeout and check govern both,
-and a connection is checked before it is handed out, so the pool recovers by itself after Postgres restarts. A
-Postgres that went away without closing its connections (its container killed on a stalled host, its address
-dropped, no reset sent) leaves them open on this side, and a query on one would wait forever: the check gives up after
-``CHECK_TIMEOUT``, and TCP keepalives (``CONNECT_KWARGS``) fail a connection whose peer stopped answering, so the pool
-replaces it and reaches the Postgres that came back. A connection that breaks while out (Postgres restarted in the
-middle of its query) goes back to the pool too, which replaces it (``PooledConnection``): psycopg's own ``close()``
-returns at once on a broken connection, so it never went back, and a pool whose connections all broke that way served
-nothing again until the process restarted. To
-``NullPool`` each checkout is a new connection, so the dialect's connect hook runs on every one; what it changes on
-the psycopg connection, the engine undoes as it gives the connection back (``make_engine``).
-
-``engine.begin()`` gives an ``AsyncConnection`` whose transaction commits when the block ends cleanly and rolls
-back otherwise; queries on it are SQLAlchemy Core on ``evo_agents.hub.tables.core``. ``driver(conn)`` is the psycopg
-connection under it, in the same transaction: what procrastinate defers a job on (``evo_agents.hub.jobs``), and
-nothing else; ``docs/hub.md`` (Data access) says how queries are written.
-
-The pool times each connection it hands out (``TimedPool``): one held ``HOLD_LOG_SECONDS`` or longer is logged as
-``pool connection held long`` with its holder, the request path the api's middleware set in ``holder`` and the name of
-the task that took it, the call site that took it (``call_site``, the first frame of the hub's code, not a library's)
-and ``held_ms``, and a ``PoolTimeout`` is logged as ``pool timeout`` with the connections out at that moment, each with
-its holder and how long it has held it: what the log says of who emptied the pool.
-
-The api opens a second, small pool beside it (``open_heartbeat_pool``, ``EVO_HUB_HEARTBEAT_POOL_SIZE`` connections)
-for the workers' heartbeats and claims alone (``HEARTBEAT_PATHS``), the check of their token included: whatever holds
-the main pool (a graph's load, a slow page, a burst of requests stalled behind the event loop), a worker still gets a
-connection, made and checked as the main pool's are, so it reconnects after Postgres restarts the same way. Postgres
-must allow the connections of both pools.
-"""
+"""The hub's Postgres access: one psycopg 3 ``AsyncConnectionPool`` per process, and a SQLAlchemy engine on it."""
 
 from __future__ import annotations
 
@@ -57,10 +24,9 @@ from evo_agents.hub.config.core import HubConfig
 log = logging.getLogger(__name__)
 
 APPLICATION_NAME = "evo-agents-hub"
-CONNECT_TIMEOUT = 10  # seconds for libpq to establish one connection
-CHECK_TIMEOUT = 5.0  # seconds the check of a pooled connection may take before the pool drops it as dead
-# libpq's TCP keepalives and user timeout: a connection whose peer stopped answering fails within about 25 s, idle or
-# waiting for a reply, instead of waiting forever for a server that is gone
+CONNECT_TIMEOUT = 10
+CHECK_TIMEOUT = 5.0
+# Without keepalives a connection to a server that is gone waits forever; these fail it within about 25 s.
 KEEPALIVES = {"keepalives": 1, "keepalives_idle": 10, "keepalives_interval": 5, "keepalives_count": 3}
 CONNECT_KWARGS = {
     "application_name": APPLICATION_NAME,
@@ -68,24 +34,22 @@ CONNECT_KWARGS = {
     "tcp_user_timeout": 30_000,
     **KEEPALIVES,
 }
-HOLD_LOG_SECONDS = 1.0  # a pooled connection held this long or longer is logged with its holder (``TimedPool``)
-HOLDERS_LOGGED = 30  # of the connections out when the pool times out, the longest held ones logged
+HOLD_LOG_SECONDS = 1.0
+HOLDERS_LOGGED = 30
 
-# the request path, set by the api's middleware
 holder: ContextVar[str] = ContextVar("evo_hub_pool_holder", default="-")
 
 
-# the frames ``_call_site`` passes over: the standard library's, the installed packages' and this module's
 _LIBRARY = tuple({sysconfig.get_paths()[key] for key in ("stdlib", "platstdlib", "purelib", "platlib")} | {__file__})
 
-_WRAPPERS = frozenset({"__aenter__", "__aexit__"})  # a context manager that begins a transaction for its caller
+_WRAPPERS = frozenset({"__aenter__", "__aexit__"})
 
 
 def _call_site() -> str:
     frame = sys._getframe(1)
     while frame is not None:
         path = frame.f_code.co_filename
-        ours = "evo_agents/" in path and path != __file__  # the hub's, installed in site-packages or not
+        ours = "evo_agents/" in path and path != __file__
         wrapper = frame.f_code.co_name in _WRAPPERS
         if not wrapper and (ours or not (path.startswith(_LIBRARY) or path.startswith("<"))):
             short = path[path.rfind("evo_agents/") :] if ours else path.rsplit("/", 1)[-1]
@@ -114,8 +78,8 @@ class PooledConnection(psycopg.AsyncConnection):
 
 class TimedPool(AsyncConnectionPool):
     def __init__(self, *args, **kwargs):
-        self._out: dict[int, tuple[float, str]] = {}  # id of a connection out: (when it was taken, who took it)
-        self._sites: dict[int, str] = {}  # id of a connection out: the call site that took it (``_call_site``)
+        self._out: dict[int, tuple[float, str]] = {}
+        self._sites: dict[int, str] = {}
         super().__init__(*args, **kwargs)
 
     async def getconn(self, timeout: float | None = None):
@@ -177,10 +141,8 @@ def create_pool(config: HubConfig, *, heartbeat: bool = False) -> AsyncConnectio
     return pool
 
 
-# the pools made last: the process's one, then the api's pool of the heartbeats and claims
 live: list[TimedPool] = []
 
-# the requests served on the heartbeat pool (``engine_for``)
 HEARTBEAT_PATHS = frozenset({route("worker/heartbeat"), route("worker/claim")})
 
 
@@ -204,7 +166,7 @@ async def open_pool(config: HubConfig, *, heartbeat: bool = False) -> AsyncConne
 
 def make_engine(pool: AsyncConnectionPool) -> AsyncEngine:
     engine = create_async_engine("postgresql+psycopg://", poolclass=NullPool, async_creator=pool.getconn)
-    event.listen(engine.sync_engine.pool, "close", _undo_connect_hook)  # kept by dispose(), which recreates the pool
+    event.listen(engine.sync_engine.pool, "close", _undo_connect_hook)
     return engine
 
 

@@ -1,13 +1,6 @@
-"""Deleting files people attached to messages (``evo_agents.hub.attachments``): one its uploader deletes before sending
-it (``evo_agents.hub.server.attachments``), those no message took within STALE_AFTER (the job hub.cleanup_uploads),
-and those of the messages to runs that ended more than EVO_HUB_RUN_LOG_DAYS ago, which go with the runs' events (the
-job hub.prune_run_events, through ``evo_agents.hub.server.runs.service.reaper.prune_run_events``). The files of chat messages
-stay with the chat.
+"""Deleting files attached to messages: one its uploader drops, those no message took, and those of old runs.
 
-``drop`` deletes the rows a condition selects, holding the blob lock exclusively, and ``blob_gc.forget`` records each
-blob that nothing refers to any longer for deletion in the same transaction (``evo_agents.hub.blobs.gc``); its object
-goes now when the store answers (``output_prune.delete_objects``), else at the next pass of hub.prune_kg_artifacts.
-"""
+The files of a chat message stay with the chat."""
 
 from __future__ import annotations
 

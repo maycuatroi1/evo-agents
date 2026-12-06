@@ -1,30 +1,17 @@
-"""The schedule of a cron job (``docs/hub.md``, Cron jobs): reading its five cron fields, checking its IANA time zone,
-how often it fires at most, and its next fire. The one helper of the hub for them: the routes of
-``evo_agents.hub.server.cron.service.jobs`` check a job with it and list its next fire, and the job that fires the jobs reads
-the minutes it fires at with it.
+"""The schedule of a cron job (docs/hub.md, Cron jobs): its five cron fields, its IANA time zone and its next fire.
 
-A cron is the five fields minute, hour, day of month, month and day of week, read by croniter in the job's time zone:
-wall-clock times there, so a job at 09:00 in Asia/Ho_Chi_Minh fires at 02:00 UTC. No alias (``@daily``), no field of
-seconds, no hashed ``H``. A cron that reads but never fires (``0 0 30 2 *``) is refused too.
-
-``closest_minutes`` is the smallest gap, in wall-clock minutes, between two fires among the first SAMPLE fires from a
-fixed start; a job that sends an agent a message or runs a plan may fire every AGENT_MINUTES at most, a job that runs
-a shell command every COMMAND_MINUTES at most (``MIN_MINUTES``). The gaps of a cron repeat with its fields, and the
-smallest one shows within the first fires of any cron fine enough to break the limits.
-
-Outside ``evo_agents.hub.server``: the hub's job worker imports it. croniter is an import of the hub-server extra.
-"""
+The one helper of the hub for them, read by the routes of cron jobs and by the job that fires them."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-AGENT_MINUTES = 15  # a job of kind agent or plan fires at most every 15 minutes
-COMMAND_MINUTES = 5  # a job of kind command at most every 5 minutes
+AGENT_MINUTES = 15
+COMMAND_MINUTES = 5
 MIN_MINUTES = {"agent": AGENT_MINUTES, "plan": AGENT_MINUTES, "command": COMMAND_MINUTES}
 FIELDS = 5
-SAMPLE = 2000  # fires read to find the smallest gap
+SAMPLE = 2000
 START = datetime(2024, 1, 1) - timedelta(minutes=1)  # a Monday of a leap year, so 00:00 of it is the first fire read
 
 

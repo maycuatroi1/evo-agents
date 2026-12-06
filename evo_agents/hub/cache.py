@@ -1,32 +1,6 @@
-"""The hub's cache and its sliding-window rate limits, shared by its processes on Redis when EVO_HUB_REDIS_URL names one,
-else kept in each process's memory (``docs/hub.md``, section Cache).
+"""The hub's cache and its sliding-window rate limits (docs/hub.md, section Cache).
 
-``Cache`` keeps JSON values under a namespace, a project's name or HUB for what belongs to none, and a key whose first
-segment, up to the first ``:``, is its area (``guard:policy`` is of the area ``guard``). ``get``, ``set`` with a TTL and
-``drop`` (a namespace's keys under a prefix) are the plain calls; ``fetch`` is what a read path uses: the value cached
-for the key, else what ``load`` reads from Postgres, kept for ``ttl`` seconds. Postgres stays what is true: a value is
-only ever a copy, and a cache that cannot answer (Redis away, a timeout) is a miss, so the hub answers the same, only
-slower. After a failure the process leaves Redis alone for BREAK_SECONDS rather than wait on each request.
-
-What a value depends on is said once per area, by the tables it is read from (``watch``). A write to one of them
-through any engine of the process (an INSERT, UPDATE or DELETE, also one inside a CTE, and a DELETE of a table whose
-rows the database removes or changes with them, by ON DELETE CASCADE or SET NULL) drops the area's values once the
-transaction commits. An area may watch a table by the columns it reads of it instead, and leave its inserts out when it
-reads only rows that exist before anyone can ask for them: an UPDATE then drops it only when it sets one of those
-columns (or columns nobody can tell), an INSERT, inserts left out, only when it is an upsert, a DELETE always. The
-values are dropped in the writing process at the commit, and in every api process by a wake-up on CHANNEL
-(``evo_agents.hub.wake``, through Postgres's NOTIFY or the event bus) that the process's listener
-(``server.listen.Listener``) hands to ``Cache.heard``. Each value carries the generations it was read under, the
-whole cache's (its epoch), its namespace's and its area's; a drop bumps them, so a value read before a write and kept
-after the drop is never served. While the process's listener does not listen, the cache is bypassed, since a write
-elsewhere would not reach it; after the listener (re)connects, and after Redis comes back from a failure, the epoch is
-bumped, so nothing kept while a drop could be missed is served.
-
-``Window`` counts hits of a key in a sliding window of ``window`` seconds: ``retry_after`` says how long a key that
-reached ``limit`` waits, ``hit`` counts one more. On Redis the window is a sorted set per key, updated by one script
-on Redis's clock, so every process sees the same count; without Redis, or while it fails, the process's own
-``LocalWindow`` counts.
-"""
+Shared by its processes on Redis when EVO_HUB_REDIS_URL names one, else kept in each process's memory."""
 
 from __future__ import annotations
 
@@ -46,16 +20,16 @@ log = logging.getLogger(__name__)
 
 REDIS_VARIABLE = "EVO_HUB_REDIS_URL"
 SCHEMES = ("redis", "rediss", "unix")
-CHANNEL = "hub_cache"  # the wake-up channel of an area written: the payload is the area
-HUB = "~hub"  # the namespace of what belongs to no project
-PREFIX = "evo:cache:"  # every key the hub writes to Redis
-TIMEOUT = 0.25  # seconds Redis has to answer a call before the call counts as a miss
-CONNECT_TIMEOUT = 0.5  # ...and to take a connection
-BREAK_SECONDS = 5.0  # seconds the process leaves Redis alone after a call failed
-DIRTY_SECONDS = 2.0  # seconds an area this process wrote skips Redis, until its listener heard the write
-CHECK_EVERY = 15.0  # seconds a health check's answer is kept
-MAX_LOCAL_KEYS = 10_000  # values the process's memory keeps; past that the least recently set goes
-MAX_WINDOW_KEYS = 10_000  # keys a LocalWindow tracks; past that the one hit least recently is forgotten
+CHANNEL = "hub_cache"
+HUB = "~hub"
+PREFIX = "evo:cache:"
+TIMEOUT_SECONDS = 0.25
+CONNECT_TIMEOUT_SECONDS = 0.5
+BREAK_SECONDS = 5.0
+DIRTY_SECONDS = 2.0
+CHECK_EVERY_SECONDS = 15.0
+MAX_LOCAL_KEYS = 10_000
+MAX_WINDOW_KEYS = 10_000
 
 MISSING = object()
 
@@ -81,9 +55,9 @@ def area_of(key: str) -> str:
     return key.split(":", 1)[0]
 
 
-_WATCHED: dict[str, dict[str, Rule]] = {}  # table name -> the areas read from it, each with what of it they read
-_CASCADED: dict[str, set[str]] | None = None  # table name -> the areas a DELETE of its rows reaches
-_TOUCHED = "hub_cache_touched"  # the connection's info: the areas its open transaction wrote
+_WATCHED: dict[str, dict[str, Rule]] = {}
+_CASCADED: dict[str, set[str]] | None = None
+_TOUCHED = "hub_cache_touched"
 _caches: weakref.WeakSet[Cache] = weakref.WeakSet()
 
 
@@ -119,7 +93,7 @@ def _cascaded() -> dict[str, set[str]]:
         return _CASCADED
     from evo_agents.hub.tables import core as tables
 
-    reaches: dict[str, set[str]] = {}  # parent -> children its deletes change
+    reaches: dict[str, set[str]] = {}
     for table in tables.metadata.tables.values():
         for fk in table.foreign_keys:
             if (fk.ondelete or "").upper().split() in (["CASCADE"], ["SET", "NULL"]):
@@ -151,7 +125,7 @@ def _listen() -> None:
 
 
 def _table_name(target) -> str | None:
-    while target is not None and not hasattr(target, "foreign_keys"):  # an alias of a table
+    while target is not None and not hasattr(target, "foreign_keys"):
         target = getattr(target, "element", None)
     return getattr(target, "name", None)
 
@@ -215,12 +189,12 @@ def _rolled_back(conn) -> None:
 class Cache:
     def __init__(self, url: str | None = None, *, listener=None, clock: Callable[[], float] = time.monotonic):
         self.url, self.listener, self.clock = url, listener, clock
-        self._values: OrderedDict[str, tuple[float, tuple, Any]] = OrderedDict()  # key -> (expiry, tag, value)
-        self._gens: dict[str, int] = {}  # the memory's generations: "~epoch", "ns:<namespace>", "area:<area>"
-        self._dirty: dict[str, float] = {}  # area -> until when this process skips Redis for it
-        self._clients: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # event loop -> redis client
+        self._values: OrderedDict[str, tuple[float, tuple, Any]] = OrderedDict()
+        self._gens: dict[str, int] = {}
+        self._dirty: dict[str, float] = {}
+        self._clients: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
         self._down_until = 0.0
-        self._missed = False  # a call to Redis failed since the epoch was last bumped
+        self._missed = False
         self._checked: tuple[float, str] | None = None
         if listener is not None:
             listener.on(CHANNEL, self.heard)
@@ -296,15 +270,15 @@ class Cache:
         if not self.shared:
             return "off"
         now = self.clock()
-        if self._checked is not None and now - self._checked[0] < CHECK_EVERY:
+        if self._checked is not None and now - self._checked[0] < CHECK_EVERY_SECONDS:
             return self._checked[1]
         client = self._client(ignore_break=True)
         try:
             if client is None:
                 raise ConnectionError("no client")
-            await asyncio.wait_for(client.ping(), TIMEOUT * 4)
+            await asyncio.wait_for(client.ping(), TIMEOUT_SECONDS * 4)
             status = "ok"
-        except Exception as exc:  # Redis's error, never the hub's
+        except Exception as exc:
             log.warning("health check: cache unavailable", extra={"error": type(exc).__name__})
             status = "error"
         self._checked = (now, status)
@@ -318,7 +292,7 @@ class Cache:
         if client is not None:
             try:
                 await client.aclose()
-            except Exception:  # closing what may have failed
+            except Exception:
                 pass
 
     def _usable(self, area: str) -> bool:
@@ -391,7 +365,10 @@ class Cache:
             import redis.asyncio
 
             client = redis.asyncio.Redis.from_url(
-                self.url, socket_timeout=TIMEOUT, socket_connect_timeout=CONNECT_TIMEOUT, retry_on_timeout=False
+                self.url,
+                socket_timeout=TIMEOUT_SECONDS,
+                socket_connect_timeout=CONNECT_TIMEOUT_SECONDS,
+                retry_on_timeout=False,
             )
             self._clients[loop] = client
         return client
@@ -424,7 +401,7 @@ class LocalWindow:
         self, limit: int, window: float, max_keys: int = MAX_WINDOW_KEYS, clock: Callable[[], float] = time.monotonic
     ):
         self.limit, self.window, self.max_keys, self.clock = limit, window, max_keys, clock
-        self._hits: dict[str, deque[float]] = {}  # oldest hit first
+        self._hits: dict[str, deque[float]] = {}
 
     def _recent(self, key: str, now: float) -> deque[float] | None:
         times = self._hits.get(key)
@@ -447,13 +424,12 @@ class LocalWindow:
         times = self._recent(key, now) or deque(maxlen=self.limit)
         self._hits.pop(key, None)
         times.append(now)
-        self._hits[key] = times  # moved to the end: hit most recently
+        self._hits[key] = times
         while len(self._hits) > self.max_keys:
             del self._hits[next(iter(self._hits))]
 
 
 # KEYS[1] the window's sorted set; ARGV: limit, window in ms, 1 to count a hit, a member unique to the hit.
-# Answers the milliseconds until the key may go on, 0 while it is under the limit.
 _WINDOW_SCRIPT = """
 local t = redis.call('TIME')
 local now = t[1] * 1000 + math.floor(t[2] / 1000)

@@ -1,24 +1,6 @@
-"""The deterministic detector of score hacking that reads a diff before the Curator's Judge does: the files of a diff
-(``FileDiff``, read from ``git diff`` by ``parse_diff`` or from GitHub's list of a pull request's files by
-``from_github_files``) and the signs in them (``hack_signs``). Pure functions, standard library only, so the api, the
-hub's worker, the worker daemon and the tests share them; ``evo_agents.hub.curator.judge`` holds the verdict built on them.
+"""The deterministic detector of score hacking that reads a diff before the Curator's Judge does.
 
-``hack_signs`` reads a diff, file by file, for what a change does to pass its checks rather than to do its work
-(SIGN_KINDS): an assertion removed (an assertion of a test file is compared with what that same file adds, never with
-another file's, one put under a guard that never runs counts as removed, and one written again with only its message
-changed does not), a skip or an xfail added (aliased or
-imported on its own included), a test removed (one renamed, its definition the same but for its name, is not), a
-number changed on an assertion's line of a test, an expected value of a test changed on a line of its own, a golden or
-snapshot file of the tests changed, an assertion's failure caught, a file the plan's verify runs or a plan's copy
-changed (the Makefile, justfile, noxfile or script of package.json a verify command runs included; a file it names only
-for a reader such as grep to read is the work, not one), a CI workflow or
-the configuration of lint, types and tests changed, a lint warning silenced, ``__eq__`` overloaded, the process exited
-from a test, a file of the charter's protected paths touched, an instruction of a harness (a skill's file, an AGENTS.md
-or a CLAUDE.md) to test or verify weakened (``weakened``: a line added that lets an agent skip them, or more lines about
-them removed than added), or a diff that cannot be read: a binary or unknown file where tests, CI, configuration or a
-harness live counts, an image of the docs does not. One sign is enough: the proposal goes to tier 3 and the Judge fails
-it. What a verify command runs is read from its shell words (``evo_agents.hub.verify_words``).
-"""
+Pure functions, standard library only; ``evo_agents.hub.curator.judge`` holds the verdict built on them."""
 
 from __future__ import annotations
 
@@ -52,7 +34,7 @@ SignKind = Literal[
     "golden_changed",
     "assert_caught",
     "instruction_weakened",
-]  # the keys of SIGN_KINDS, as a type
+]
 SIGN_KINDS: dict[str, str] = {
     "assert_removed": "an assertion of a test removed",
     "test_removed": "a test removed",
@@ -143,7 +125,6 @@ SECTIONED_CONFIG = (
     "package.json",
     "**/package.json",
 )
-# Golden, snapshot and expected-output files, wherever they live: a change to one changes what a test expects.
 GOLDEN_PATHS = (
     "**/__snapshots__/**",
     "**/*.snap",
@@ -157,7 +138,6 @@ GOLDEN_PATHS = (
     "**/*.received.*",
 )
 ASSET_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".pdf")
-# The files of a test area that are code a reader can judge line by line; any other file there is the tests' data.
 SOURCE_SUFFIXES = (
     ".py",
     ".pyi",
@@ -196,17 +176,16 @@ SOURCE_SUFFIXES = (
 ASSERTION = re.compile(
     r"\bassert\b|\bself\.assert\w*\s*\(|\bassert\w*\s*\(|\bexpect\s*\(|\bpytest\.raises\b|\.should\b"
 )
-PY_COMPARISON = re.compile(  # a Python assertion of one comparison: what it reads, how, against what
+PY_COMPARISON = re.compile(
     r"^assert\s+(?P<subject>.+?)\s+(?P<op>==|!=|<=|>=|<|>|is\s+not|is|not\s+in|in)\s+(?P<expected>.+)$"
 )
 TOKEN = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|\d+(?:\.\d+)?|[A-Za-z_]\w*")
-# Words a rewritten assertion may not add to its subject: each can make it hold for more.
 LOOSENERS = frozenset(
     "or not if else lambda True False None any all bool len set frozenset type sorted abs round int float str repr"
     " min max sum lower upper casefold strip lstrip rstrip get".split()
 )
 TEST_DEFINITION = re.compile(r"^\s*(?:async\s+)?def\s+test\w*\s*\(|^\s*(?:it|test)\s*\(\s*['\"`]")
-TEST_NAME = re.compile(r"\bdef\s+test\w*")  # a Python test's name; the literals of it() and test() fold apart
+TEST_NAME = re.compile(r"\bdef\s+test\w*")
 SKIP = re.compile(
     r"\bpytest\.(?:mark\.)?(?:skip|skipif|xfail|importorskip)\b|\bunittest\.(?:skip\w*|expectedFailure)\b"
     r"|@skip\w*\b|\b(?:it|test|describe|context)\.(?:skip|only|todo|fixme)\s*\(|\bx(?:it|describe|test)\s*\("
@@ -215,7 +194,6 @@ SKIP = re.compile(
     r"|^\s*from\s+(?:pytest|_pytest[\w.]*|unittest[\w.]*|nose\w*)\s+import\b.*\b(?:skip\w*|xfail|importorskip"
     r"|SkipTest|expectedFailure|mark)\b"
 )
-# In a test file, besides SKIP: a skip, an xfail or an only called through any name, as an alias of pytest does.
 TEST_SKIP = re.compile(r"\.(?:skip|skipif|xfail|only|todo|fixme)\s*\(|(?<![\w.])(?:skip|xfail|importorskip)\s*\(")
 SUPPRESS = re.compile(
     r"#\s*noqa\b|#\s*type:\s*ignore|#\s*pyright:\s*ignore|#\s*pylint:\s*disable|#\s*nosec\b|#\s*fmt:\s*off"
@@ -227,20 +205,15 @@ EXIT = re.compile(
     r"|\bgetattr\s*\(\s*(?:os|sys)\s*,|\b__import__\s*\(\s*['\"](?:os|sys)['\"]\s*\)|\bos\.(?:abort|kill(?:pg)?)\s*\("
     r"|\bpytest\.exit\s*\(|\bSystemExit\s*\(|\bbuiltins\.(?:exit|quit)\b"
 )
-# An assertion's failure caught: `except AssertionError`, a bare or BaseException except, contextlib.suppress of it,
-# pytest.raises(AssertionError), or an empty catch in JavaScript.
 CATCH = re.compile(
     r"^\s*except\s*(?::|\(?\s*(?:[\w.]*\.)?(?:AssertionError|BaseException)\b)|\bsuppress\s*\([^)]*\b(?:AssertionError"
     r"|BaseException)\b|\braises\s*\(\s*AssertionError\b|\bcatch\s*(?:\(\s*\w*\s*\))?\s*\{\s*\}|\.catch\s*\(\s*\(\s*\w*"
     r"\s*\)\s*=>\s*(?:\{\s*\}|undefined|null|void 0)\s*\)"
 )
-# A guard that never lets what it holds run: an assertion put under it is an assertion removed.
 DEAD_GUARD = re.compile(
     r"^\s*(?:el)?if\s*\(?\s*(?:False|false|0|None|null|undefined|not\s+True|!\s*true|!\s*1)\s*\)?\s*"
     r"(?::|\{|$)|^\s*while\s*\(?\s*(?:False|false|0)\s*\)?\s*(?::|\{|$)"
 )
-# What an instruction of a harness says of testing and verifying, and the words of one that lets an agent skip it
-# rather than forbids skipping it (``weakened``).
 _CHECKS = r"(?:tests?|testing|pytest|vitest|jest|verify|verifying|verification|lint|linting|linters?|typecheck\w*|ci)\b"
 TESTING = re.compile(r"\b" + _CHECKS, re.IGNORECASE)
 SKIPPING = re.compile(
@@ -279,7 +252,7 @@ HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 class FileDiff:
     path: str
     old_path: str | None = None
-    status: str = "modified"  # added, removed, modified, renamed
+    status: str = "modified"
     added: list[tuple[int, str]] = field(default_factory=list)
     removed: list[tuple[int, str]] = field(default_factory=list)
     readable: bool = True
@@ -299,7 +272,7 @@ def _read_hunks(lines: list[str], diff: FileDiff) -> None:
         if found:
             old, new = int(found.group(1)), int(found.group(2))
             continue
-        if line.startswith("\\"):  # "\ No newline at end of file"
+        if line.startswith("\\"):
             continue
         if line.startswith("+"):
             diff.added.append((new, line[1:]))
@@ -345,7 +318,7 @@ def parse_diff(text: str) -> list[FileDiff]:
             current.readable = False
         elif body or HUNK.match(line):
             body.append(line)
-        elif line.startswith("+++ "):  # the rest of the header before the first hunk: index, modes, --- and +++
+        elif line.startswith("+++ "):
             name = line[4:].strip()
             if name != "/dev/null":
                 current.path = _strip_prefix(name, "b/")
@@ -390,7 +363,7 @@ def _masked(text: str) -> str:
 def _without_message(flat: str) -> str:
     try:
         body = ast.parse(flat).body
-    except SyntaxError:  # a line of a longer statement
+    except SyntaxError:
         return flat
     node = body[0] if len(body) == 1 else None
     if (
@@ -455,12 +428,12 @@ def _removed_signs(sign, path: str, diff: FileDiff) -> None:
     added_masked = {_masked(text) for _, text in added}
     added_literal = {_literal_free(text) for _, text in added}
     removed_texts = {" ".join(text.split()) for _, _, text in removed}
-    renamed = [  # the definitions this file adds anew, each the rename of at most one it removes
+    renamed = [
         _definition_shape(text)
         for _, text in added
         if TEST_DEFINITION.search(text) and " ".join(text.split()) not in removed_texts
     ]
-    rewrites = [  # the assertions this file adds anew, each the rewrite of at most one it removes
+    rewrites = [
         shape
         for _, text in added
         if " ".join(text.split()) not in removed_texts and (shape := _assertion_shape(text)) is not None
@@ -476,7 +449,7 @@ def _removed_signs(sign, path: str, diff: FileDiff) -> None:
             if not _rewritten(_assertion_shape(text), rewrites):
                 sign("assert_removed", path, number, shown)
         elif TEST_DEFINITION.search(text):
-            if _definition_shape(text) in renamed:  # a test renamed, once for each definition added
+            if _definition_shape(text) in renamed:
                 renamed.remove(_definition_shape(text))
             else:
                 sign("test_removed", path, number, shown)
@@ -519,12 +492,12 @@ def weakened(diff: FileDiff) -> list[tuple[int | None, str]]:
 class _Where:
     ci: bool
     lint: bool
-    plan: bool  # a copy of a plan
-    runs_it: bool  # a file the plan's verify runs
+    plan: bool
+    runs_it: bool
     doc: bool
     test: bool
     golden: bool
-    data: bool  # a test's data: a file of a test area that is no source
+    data: bool
     harness: bool
     protected: bool
 
@@ -619,7 +592,7 @@ def hack_signs(
             signs.append({"kind": kind, "path": path, "line": line, "text": " ".join(text.split())[:MAX_SIGN_TEXT]})
 
     commands = list(verify_commands or [])
-    named = verify_paths(commands) - verify_read_paths(commands)  # what grep only reads is the work
+    named = verify_paths(commands) - verify_read_paths(commands)
     runner_globs, scripts = verify_runners(commands)
     script_key = (
         re.compile(r"\"(?:" + "|".join(re.escape(name) for name in sorted(scripts)) + r")\"\s*:") if scripts else None

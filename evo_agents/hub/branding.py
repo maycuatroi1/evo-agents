@@ -1,18 +1,6 @@
-"""The branding of a hub (criterion a11 of plan hub-agent-plugins): the product's name, a logo and a favicon, and the
-colours of the tokens of web/DESIGN.md that a client may set, each for the light and the dark theme.
+"""The branding of a hub: the product's name, a logo, a favicon and the colours of web/DESIGN.md a client may set.
 
-A field left unset keeps what the web has without branding: its own name, the mark, the favicon, and the colours of
-web/DESIGN.md (DEFAULTS, copies of web/src/app/globals.css). Only the four tokens of TOKENS may change, never a raw
-colour, and only to colours that keep the contrast web/DESIGN.md asks of them (CHECKS, WCAG 2.2 AA): text at least
-4.5:1 on each ground it is drawn on, the selected nav item's icon at least 3:1. ``problems`` checks one write: the
-fields it sets, then the colours the branding would have after it, each theme whole (a token left unset counts with
-its default), so a brand colour that fails on the default soft ground is refused before it is saved.
-
-The logo and the favicon are images in the blob store (``evo_agents.hub.server.hub_admin.routes.branding``); a write of the fields
-sets neither, only the upload route does, and unsetting one goes back to the mark and the favicon of the web.
-
-Standard library only.
-"""
+``problems`` refuses a colour that breaks the contrast web/DESIGN.md asks of its token. Standard library only."""
 
 from __future__ import annotations
 
@@ -21,14 +9,13 @@ import re
 from collections.abc import Mapping
 
 FIELDS = ("name", "colors", "logo", "favicon")
-ASSETS = ("logo", "favicon")  # set by uploading an image, never by a write of the fields
+ASSETS = ("logo", "favicon")
 THEMES = ("light", "dark")
 TOKENS = ("brand", "brand-hover", "brand-soft", "on-brand")
 MAX_NAME = 60
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
-# The tokens CHECKS reads, as web/src/app/globals.css sets them (the Colour section of web/DESIGN.md).
 DEFAULTS = {
     "light": {
         "canvas": "#ffffff",
@@ -50,7 +37,6 @@ DEFAULTS = {
     },
 }
 
-# (foreground, ground, least ratio, what draws it): the pairs web/DESIGN.md measures for the tokens of TOKENS.
 CHECKS = (
     ("brand", "surface", 4.5, "links and the running pill on a card"),
     ("brand", "canvas", 4.5, "links on the page"),

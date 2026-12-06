@@ -1,9 +1,6 @@
-"""The provider and category of an account, read from the variable its secret sets (``docs/credentials.md``, section
-"Accounts"): a table here, no column. A pure module: the server and the CLI both read it.
+"""The provider and category of an account, read from the variable its secret sets (docs/credentials.md, Accounts).
 
-``model`` accounts sign an agent's runtime in, so a run's cost belongs to them; every other variable is a ``service``
-credential, which carries no cost.
-"""
+A pure module that the server and the CLI both read."""
 
 from __future__ import annotations
 
@@ -14,7 +11,6 @@ Category = Literal["model", "service"]
 PROVIDERS: tuple[str, ...] = get_args(Provider)
 CATEGORIES: tuple[str, ...] = get_args(Category)
 
-# Exact variable names, then prefixes, then suffixes; the first match wins, no match is "other".
 _NAMES: dict[str, Provider] = {
     "CLAUDE_CODE_OAUTH_TOKEN": "claude",
     "ANTHROPIC_API_KEY": "anthropic",

@@ -1,27 +1,6 @@
-"""The features of the hub that a hub admin turns on and off (criterion a11 of plan hub-agent-plugins), as core
-declares them: each by its id, the layers it may be set on (the hub's own, ``instance``; a project's, ``project``),
-the paths of the API it owns and the tools of the hub's /mcp it answers.
+"""The features of the hub that a hub admin turns on and off, as core declares them.
 
-A feature is on unless a layer turns it off, or off unless a layer turns it on when it says so (``default``: canvas, srs
-and tasks, which a project turns on as it enabled them when they were plugins, and docs). A project's layer, when it
-sets a feature, wins over the hub's own, so a hub admin may turn a feature off for the whole hub and back on for one
-project; a feature set for the whole hub only
-(``instance`` alone among its layers) reads the hub's own layer alone. ``evo_agents.hub.server.hub_admin.service.settings`` keeps
-the layers as versioned settings and answers 404 to the routes and tools of a feature that is off; the web leaves it
-out of its menus and answers 404 to its pages.
-
-canvas, srs, tasks and docs run on the extension points of the plugins (``evo_agents.hub.plugin.calls.BUILTIN``): their
-routes stay under /v1/x/<feature>/<project>/ and their tools on /mcp keep the names ``<feature>__<tool>``
-(``tool_prefixes``), so turning one off answers 404 to both, and the hub reaches its jobs, events and knowledge graph
-source in the projects it is on in only.
-
-The
-market (``evo_agents.hub.server.market``) owns /v1/market and its pages; installing from a GitHub release stays. The
-seller, off unless a hub admin turns it on, owns /v1/seller, where the hub sells paid plugins
-(``evo_agents.hub.server.seller``); its public API for buying hubs, /v1/seller-api, checks the feature itself.
-
-Standard library only, besides the names of the knowledge graph's tools.
-"""
+Each has an id, the layers it may be set on, the API paths it owns and the tools of the hub's /mcp it answers."""
 
 from __future__ import annotations
 
@@ -36,7 +15,7 @@ INSTANCE = "instance"
 PROJECT = "project"
 LAYERS = (INSTANCE, PROJECT)
 
-_PROJECT = r"(?P<project>[a-z0-9][a-z0-9-]{0,99})"  # base.models.PROJECT_NAME, as a group of a route's path
+_PROJECT = r"(?P<project>[a-z0-9][a-z0-9-]{0,99})"
 
 
 def _owned(*heads: str) -> re.Pattern:
@@ -46,11 +25,11 @@ def _owned(*heads: str) -> re.Pattern:
 @dataclass(frozen=True)
 class Feature:
     id: str
-    layers: tuple[str, ...]  # where it may be set: the hub's own layer, and a project's when it owns project routes
-    routes: tuple[re.Pattern, ...] = ()  # the API paths it owns, whole; a group ``project`` names the project's
-    tools: frozenset[str] = field(default_factory=frozenset)  # the tools of the hub's /mcp it owns
-    default: bool = True  # whether it is on where no layer sets it
-    tool_prefixes: tuple[str, ...] = ()  # it owns every tool of the hub's /mcp whose name starts with one of these
+    layers: tuple[str, ...]
+    routes: tuple[re.Pattern, ...] = ()
+    tools: frozenset[str] = field(default_factory=frozenset)
+    default: bool = True
+    tool_prefixes: tuple[str, ...] = ()
 
     def per_project(self) -> bool:
         return PROJECT in self.layers

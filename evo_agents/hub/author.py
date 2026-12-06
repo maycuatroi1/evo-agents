@@ -1,50 +1,6 @@
-"""The author run, as the hub models it: a run that writes an execution plan from a member's request, with the
-create-exec-plan skill, on one of the member's own workers. Pure functions over JSON values, standard library only, so
-the api, the worker daemon and the agent's commands share them.
+"""The author run: a run that writes an execution plan from a member's request with the create-exec-plan skill.
 
-An author run (``runs.RUN_KINDS``, kind ``author``) is dispatched by a member with the writer role on the project
-(POST /v1/projects/{p}/author-runs, ``evo-agents hub run author``): a request of at most MAX_REQUEST_BYTES of UTF-8,
-the worker it runs on (one of the member's own: an author run is always pinned), and optionally a model. It runs on
-one of AUTHOR_RUNTIMES alone, since only there does the worker know how to turn off the tools that would ask the
-member a question nobody at the worker's machine can answer (QUESTION_TOOLS). Its repos are the project's harness,
-where plans live, then each repo of the project the worker has a checkout of; the worker claims it only with a
-checkout of the harness, and only when its daemon says it runs author runs (``run_kinds``), so an older daemon never
-does.
-
-It reads; it never writes code. Its worktrees are detached at the commit origin's default branch has, nothing is
-committed or pushed at its end, and its GitHub token reads only. Its agent has the skill AUTHOR_SKILL as the hub holds
-it in the global scope when the run is claimed: the claim names that version, with a presigned GET of its bundle, and
-the worker writes it under SKILLS_DIR in the run's directory, so nobody runs ``evo-agents hub skills sync`` on the
-worker's machine. A hub without that skill fails the run at its claim, saying so. The agent works in EVO_RUN_KIND
-``author``, the mode of create-exec-plan for an author run, and never calls ``evo-agents hub plan``.
-
-The agent puts the plan on the hub with PUT_COMMAND (PUT /v1/worker/runs/{id}/plan), which works inside an author run
-alone: the hub stores it in the run's project as the member who dispatched the run, with the checks of PUT
-/v1/projects/{p}/plans/{id}, and records the run on the revision. An author run writes one plan: the one it was
-dispatched on (``evo-agents hub run author --plan ID``), else the one its first write creates. It reads the plan as the
-hub holds it, with its revision, through READ_COMMAND, and replaces it only with ``--if-revision``; and it never
-changes the progress the hub holds (``progress_problem``): that is what plan and step runs write.
-
-The agent talks with the member in the run's chat, never through a question tool. The last message of each of its
-turns is a message of the chat (the worker posts it, POST /v1/worker/runs/{id}/chat, at most MAX_CHAT_BYTES), and the
-run then waits for the member's reply (``waiting``): the time it waits does not count toward its timeout, the worker
-keeps its slot for DECISION_WAIT_SECONDS, and then the run is parked as a plan run waiting for a decision is. The
-member replies with a message to the run (POST .../runs/{id}/messages, ``evo-agents hub run send``), which starts the
-agent's next turn in the same session (REPLY_PROMPT); a reply to a parked author run queues the run that resumes it on
-the same worker, in that session (RESUME_PROMPT). The run waits after every turn, the plan on the hub or not, so the
-member can ask for changes; it ends ``done`` when the member ends the chat (POST .../runs/{id}/finish, ``evo-agents hub
-run finish``). The chat is read with GET .../runs/{id}/chat: the agent's messages and the member's, in order, over the
-run and the runs that resume it (``chat_status`` says whose turn it is).
-
-On a worker whose daemon says it does ``runs.AUTHOR_DECISIONS`` (a feature of its heartbeat), the agent also asks the
-member a question with options as a decision, with ASK_COMMAND and a category of ASK_CATEGORIES, as a plan run's agent
-does: the hub notifies the member, who answers it with a click, and the prompt's rules say so (``build_author_prompt``
-with ``decisions``). Open questions still go in the chat, and the last message of a turn still is the agent's message
-of the chat. A turn that ends with a decision it asked unanswered waits until the member answered each one, replied
-in the chat, or ended it; an answer alone does not start a turn while another of those decisions is open. The agent's
-next turn takes every answer and reply there is (``reply_prompt``). A worker whose daemon does not say it keeps the
-rules of a chat alone, so an older daemon's agent never runs a command its worker refuses.
-"""
+Pure functions over JSON values, standard library only, so the api, the worker daemon and the agent share them."""
 
 from __future__ import annotations
 
@@ -52,39 +8,33 @@ from typing import Literal, get_args
 
 from evo_agents.hub.runs.core import MAX_PROMPT_BYTES, RESULT_DIR, RESULT_FILE, ROTATION_STANCE, SHORT_BYTES, clip
 
-AUTHOR_SKILL = "create-exec-plan"  # the global skill the agent writes the plan with
-AUTHOR_RUNTIMES = ("claude-code",)  # opencode and codex take no author run yet
-# Claude Code's tools that ask the person at the terminal a question: in an author run nobody is there, and an answer
-# the runtime would make up is not the member's. The worker turns them off for the run's agent.
+AUTHOR_SKILL = "create-exec-plan"
+AUTHOR_RUNTIMES = ("claude-code",)
+# Nobody is at the worker's terminal, and an answer the runtime would make up is not the member's.
 QUESTION_TOOLS = ("AskUserQuestion",)
-MAX_REQUEST_BYTES = 16 * 1024  # the member's request, as UTF-8
+MAX_REQUEST_BYTES = 16 * 1024
 AuthorTimeout = Literal[1, 2, 4]
-AUTHOR_TIMEOUT_CHOICES: tuple[int, ...] = get_args(AuthorTimeout)  # hours of agent time an author run may take
+AUTHOR_TIMEOUT_CHOICES: tuple[int, ...] = get_args(AuthorTimeout)
 DEFAULT_TIMEOUT_H = 2
-SKILLS_DIR = ".claude/skills"  # under the run's directory, the agent's working directory: where the skill is written
-PUT_COMMAND = "evo-agents worker put"  # the agent's command that puts the plan it wrote on the hub
-READ_COMMAND = "evo-agents worker plan --json"  # the agent's command that reads the run's plan as the hub holds it
-# What the progress of a plan is, which only plan and step runs, and members, write: of each step, and of each repo.
+SKILLS_DIR = ".claude/skills"
+PUT_COMMAND = "evo-agents worker put"
+READ_COMMAND = "evo-agents worker plan --json"
 STEP_PROGRESS = ("status", "done_at", "descoped_at", "evidence", "proofs")
 REPO_PROGRESS = ("status", "merged_at")
 TITLE_PREFIX = "Plan from: "
 REPOS_BYTES = 3 * 1024
-MAX_CHAT_BYTES = 16 * 1024  # one message of the agent in the run's chat, as UTF-8; the worker cuts a longer one
-MAX_CHAT_MESSAGES = 1000  # the latest messages GET .../runs/{id}/chat returns
+MAX_CHAT_BYTES = 16 * 1024
+MAX_CHAT_MESSAGES = 1000
 CHAT_CUT_MARK = "\n[cut by the worker: the message was {total} bytes]"
-CHAT_AGENT = "agent"  # the mark of a hub ``system`` event that holds a message of the agent in the chat (``chat``)
-# Whose turn the chat of an author run is, by the state of the run that takes the next message: the agent works on
-# it, the member is asked for a reply, or the chat is over.
+CHAT_AGENT = "agent"
 CHAT_STATUSES = ("working", "waiting", "ended")
-FINISH_COMMAND = "evo-agents hub run finish"  # the member's command that ends the chat, and the run done
-# What the agent is told when the member replied in the chat: the reply follows.
+FINISH_COMMAND = "evo-agents hub run finish"
 REPLY_PROMPT = (
     "The member replied in the chat of this author run; the reply follows. Go on in this session from where you "
     "stopped: when the reply asks for changes to the plan you put, read it as the hub holds it now with "
     f"`{READ_COMMAND}` and put your version with `--if-revision`. End your turn with your message to the member, as "
     "before."
 )
-# What the agent is told when the member answered the decisions it asked, without a reply in the chat.
 ANSWERS_PROMPT = (
     "The member answered the decisions you asked in this author run; the answers follow, each naming its decision, "
     "the option the member chose and the member's own words. Go on in this session from where you stopped: when an "
@@ -92,12 +42,10 @@ ANSWERS_PROMPT = (
     f"`{READ_COMMAND}` and put your version with `--if-revision`. End your turn with your message to the member, as "
     "before."
 )
-# What follows REPLY_PROMPT when answers to decisions come with the member's reply.
 ANSWERS_TOO = (
     " Answers to decisions you asked come with it, each naming its decision, the option the member chose and the "
     "member's own words."
 )
-# And when a parked author run goes on, as a new run, in the same session and worktrees.
 RESUME_PROMPT = (
     "This author run was parked while it waited for the member's reply, and goes on now as run #{id}, in the same "
     "session and the same worktrees; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use it. "
@@ -105,7 +53,6 @@ RESUME_PROMPT = (
     "decision, the option chosen and the member's words), or both. Go on from where you stopped, and end your turn "
     "with your message to the member, as before."
 )
-# And when it goes on as the next attempt of an author run the hub lost mid-turn (its worker stopped extending the lease).
 LOST_PROMPT = (
     "Your turn was cut off: the hub lost author run #{lost} while you worked, and it goes on now as run #{id}, in the "
     "same session and the same worktrees; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use "
@@ -113,8 +60,8 @@ LOST_PROMPT = (
     "check the worktrees to see how far your work went. Then go on from where you stopped, and end your turn with "
     "your message to the member, as before."
 )
-ASK_COMMAND = "evo-agents worker ask"  # the agent's command that asks the member a decision
-ASK_CATEGORIES = ("scope", "architecture")  # the categories of runs.DECISION_CATEGORIES an author run asks in
+ASK_COMMAND = "evo-agents worker ask"
+ASK_CATEGORIES = ("scope", "architecture")
 
 
 class AuthorProblem(ValueError):
@@ -318,8 +265,6 @@ def _rules(skill_version: int, plan: tuple[str, int] | None, decisions: bool = F
     ]
 
 
-# A plan run checks out only the repos the plan works in, so a design the plan points to in another repo was missing
-# from it, and its agent read a stale clone elsewhere on the machine instead.
 CONTEXT_REPOS_RULE = (
     "- A plan run checks out only the repos its plan works in (the plan's repos and each step's repo), while this run "
     "has every repo of the project. When the plan points to files of another repo that its steps read and do not "

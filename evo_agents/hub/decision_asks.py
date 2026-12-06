@@ -1,28 +1,16 @@
-"""What a decision carries besides its question and options, so the person asked can answer on a phone with one tap:
-why the agent recommends the option it does (``recommended_reason``), whether the act it asks about can be undone and
-how (``reversible``, ``undo``), and the refs of what the question rests on (``evidence``). All of it is optional: a
-worker or a skill that predates it still asks.
+"""What a decision carries besides its question and options: the reason for its pick, the undo, and the evidence refs.
 
-The hub (``evo_agents.hub.server.decisions.models``) and ``evo-agents worker ask`` both read evidence with
-``evidence_ref``, which takes a ref in one of the forms of ``review.parse_evidence`` (``session:ID[:FIELD:INDEX]``,
-``transcript:ID[:FILE]:LINE``, ``run:ID:SEQ``, ``code:REPO:PATH[:LINE]``, ``memory:ID:REV``) or ``run:ID``,
-``output:ID``, ``P-<n>/E-<n>`` (a line of evidence of a problem) or an https URL, and gives it back as the command
-line writes it. Only the form is checked: a ref names something the person may follow, not something the hub vouches
-for.
-
-ASK_RULE is the line of the prompts of plan runs and author runs that tells the agent to fill them. Standard library
-only: the worker imports it without the hub-server extra.
-"""
+All of it is optional, so a worker or a skill that predates it still asks."""
 
 from __future__ import annotations
 
 import re
 from urllib.parse import urlsplit
 
-MAX_REASON_CHARS = 500  # why the agent recommends its option
-MAX_UNDO_CHARS = 500  # how to undo the act a decision asks about
-MAX_EVIDENCE = 20  # the refs of one decision
-MAX_REF_CHARS = 2048  # one ref, an https URL the longest
+MAX_REASON_CHARS = 500
+MAX_UNDO_CHARS = 500
+MAX_EVIDENCE = 20
+MAX_REF_CHARS = 2048
 
 RUN_REF = re.compile(r"^run:([1-9][0-9]{0,18})$")
 OUTPUT_REF = re.compile(r"^output:([1-9][0-9]{0,18})$")
@@ -73,6 +61,6 @@ def evidence_ref(text: str) -> str:
         kind = ref.partition(":")[0]
         if kind == "run":
             raise RefProblem(f"run evidence is run:ID or run:ID:SEQ, whole numbers from 1, not {ref[:80]!r}") from None
-        if kind in EVIDENCE_KINDS:  # its kind is right: what parse_evidence says of it helps more
+        if kind in EVIDENCE_KINDS:
             raise RefProblem(str(exc)) from None
         raise RefProblem(f"evidence is {FORMS}, not {ref[:80]!r}") from None

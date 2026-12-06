@@ -1,34 +1,6 @@
 """Accounts and how a run picks one: the rules both ends of ``evo-agents hub account`` share, and the pick itself.
-Standard library only, so the command line reads the bounds without the server; ``docs/credentials.md``, section
-"Accounts", describes the design built on it.
 
-An **account** is a member's env secret: one value for one variable, such as a token of ``claude setup-token`` for
-CLAUDE_CODE_OAUTH_TOKEN. A member may keep several accounts for the same variable, bound to the same project; a run
-gets one of them, and keeps it for its whole life. Each account has a ``weight`` (an integer from 0 to MAX_WEIGHT, 1
-by default; weight 0 takes it out of a weighted pool), a ``priority`` (0 to MAX_PRIORITY, 0 by default, the lower the
-sooner in a fill-first pool), can be paused and resumed by its owner, and cools down until a time after its runtime
-said its usage limit was reached.
-
-A member's **policy** for a project says how runs of theirs there pick among their accounts: ``strategy`` (one of
-STRATEGIES, round-robin by default), how long an account cools down when its limit came without a reset time
-(``cooldown_seconds``), whether a run that hits the limit goes on with another account (``failover``) and at most how
-many times (``max_failovers``). A member without a policy for a project has DEFAULT_POLICY.
-
-``pick`` chooses among the accounts that may be used now. Round-robin and weighted round-robin are one stride
-scheduler: each account keeps a ``rotation`` that grows by STRIDE divided by its weight (by STRIDE alone in plain
-round-robin) each time a run takes it, and the account with the lowest rotation is next. Taking turns, no account lags
-the furthest by more than the longest stride among them; one that does (just added, or back from a pause) counts as
-that far behind, so it takes its turn and not a burst of them. Ties go to the lower priority, then the name.
-Fill-first takes the lowest priority, then the name.
-
-Quota-pacing reads each account's usage windows (``accounts.last_usage``: ``five_hour`` and ``seven_day``, the share of
-the limit used, 0 to 1, and when it resets), and a window not reported yet, or whose reset has passed, counts as
-unused. It leaves out every account whose five-hour window is at ``five_hour_ceiling_pct`` or over while another is
-under it, then every account with no more than ``hard_reserve_pct`` of its weekly window left while another has more,
-and takes the one with the most of its weekly window left per hour until that window resets: the quota that expires
-soonest is spent first. An account with no weekly window reported counts a whole week ahead. Equal accounts take turns
-as in round-robin.
-"""
+Standard library only, so the command line reads the bounds without the server (docs/credentials.md, Accounts)."""
 
 from __future__ import annotations
 
@@ -40,7 +12,7 @@ from evo_agents.infra.times import instant
 
 QUOTA_PACING = "quota-pacing"
 STRATEGIES = ("round-robin", "weighted-round-robin", "fill-first", QUOTA_PACING)
-Strategy = Literal["round-robin", "weighted-round-robin", "fill-first", "quota-pacing"]  # STRATEGIES, as a type
+Strategy = Literal["round-robin", "weighted-round-robin", "fill-first", "quota-pacing"]
 assert get_args(Strategy) == STRATEGIES
 DEFAULT_STRATEGY = "round-robin"
 MIN_COOLDOWN_SECONDS = 60
@@ -52,12 +24,10 @@ MAX_WEIGHT = 1000
 MAX_PRIORITY = 1000
 DEFAULT_WEIGHT = 1
 DEFAULT_PRIORITY = 0
-STRIDE = 1_000_000.0  # how far a run moves an account of weight 1 in the rotation
-RENEW_WITHIN_DAYS = 30  # an account that ends this soon is shown with a reminder to renew it
-DEFAULT_HARD_RESERVE_PCT = 10  # quota-pacing keeps this share of a weekly window while another account has more
-DEFAULT_FIVE_HOUR_CEILING_PCT = (
-    90  # quota-pacing leaves an account this hot in its five-hour window while another is not
-)
+STRIDE = 1_000_000.0
+RENEW_WITHIN_DAYS = 30
+DEFAULT_HARD_RESERVE_PCT = 10
+DEFAULT_FIVE_HOUR_CEILING_PCT = 90
 MAX_PCT = 100
 FIVE_HOUR, SEVEN_DAY = "five_hour", "seven_day"
 WEEK_HOURS = 7 * 24.0
@@ -71,12 +41,7 @@ DEFAULT_POLICY = {
     "five_hour_ceiling_pct": DEFAULT_FIVE_HOUR_CEILING_PCT,
 }
 
-# How a run came by its account (run_accounts.how): picked by hand when it was dispatched, bound to the worker that
-# runs it, listed by the Curator's charter, taken from the project's pool, every account was cooling down and the
-# run took the one whose cooldown ends first, or shared with the run's principal by another member.
 CHOICES = ("manual", "worker", "charter", "pool", "cooling", "shared")
-# ``needs-relogin`` is only in the view of an account (GET /v1/accounts): an OAuth account whose cooldown is the one
-# a refused refresh token sets, which only a new oauth-login ends. ``account_state`` itself says "cooling" for it.
 ACCOUNT_STATES = ("ready", "cooling", "paused", "expired", "needs-relogin")
 
 
@@ -164,7 +129,7 @@ def pick(
     pool = usable(candidates, strategy)
     if not pool:
         return None
-    if strategy == QUOTA_PACING:  # the best paced, taking turns among equals
+    if strategy == QUOTA_PACING:
         now = now or datetime.now(UTC)
         ranked = paced(pool, pacing or Pacing(), now)
         best = weekly_pace(ranked[0], now)
