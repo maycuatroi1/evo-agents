@@ -1,11 +1,4 @@
-"""The answer the Orchestrator of a project's default system gives in the owner's place (plan
-owner-asked-only-owner-calls, a3): a decision of reach, or a credential request the hub did not answer itself
-(``decision_asks.for_orchestrator``), that its ops batch held for it (``asks``). The Orchestrator did the step with the
-owner's rights, then answers with an option, its words, or both (``ops.service.actions.answer_decision``). The answer
-reaches the run as a person's would (a parked run resumes), the decision keeps ``answered_via='orchestrator'``, the
-person asked gets a notice naming ``evo-agents hub decision reverse``, which reverses it as it does the autopilot's
-(``reversals``), and the audit row decision.answer ends ``by=orchestrator`` with its run. Never an option that waits or
-ends the run: the person asked chooses those alone."""
+"""The answer the Orchestrator gives in the owner's place to a decision its ops batch held (docs/hub.md, Ops)."""
 
 from __future__ import annotations
 
@@ -31,7 +24,6 @@ VIA = "orchestrator"  # the decision's answered_via when the Orchestrator answer
 
 
 def words_of(handle: str, reason: str, text: str | None) -> str:
-    """The words of the Orchestrator's answer: who answered in the owner's place, why, and its own words."""
     said = f"@{handle}, the Orchestrator of the project, did the step with the owner's rights and answered in the " + (
         f"owner's place: {reason.strip()}"
     )
@@ -52,10 +44,6 @@ async def answer_by_orchestrator(
     text: str | None,
     reason: str,
 ) -> int:
-    """Answer decision ``decision_id`` of the project in the owner's place as Orchestrator ``handle`` (its run
-    ``orchestrator_run``), in the caller's transaction under the locks an answer takes; the run whose inbox took the
-    answer. 409 for a decision that is no longer open, of another reason, or whose run takes no answer; 422 for an
-    option it lacks, or one that waits or ends the run."""
     run_id, run_state, kind = await resume.lock_run_of(conn, project_id, plan_id, decision_id)
     row = await repository.locked_for_hub(conn, decision_id)
     if row.state != "open":

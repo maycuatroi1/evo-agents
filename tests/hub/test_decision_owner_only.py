@@ -1,9 +1,3 @@
-"""The owner is asked only what the owner alone can answer (plan owner-asked-only-owner-calls, a1 and a2): a question
-of a plan, author or chat run, but a credential request, carries a reason of ``decision_asks.OWNER_ONLY_REASONS`` or is
-refused with 409, the reason card only for a class the run's card leaves at ask; a question of scope, architecture or
-triage carries a recommendation and whether it can be undone, or is refused with 422; the reason is kept and shown.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -50,20 +44,20 @@ def test_ask_without_owner_only_reason_is_refused():
             ),
         )
     request = DecisionAsk(category="credential", question="The bot token?", credential_request={"env_var": "BOT_TOKEN"})
-    admit_ask(7, "plan", request)  # a credential request carries no reason
-    admit_ask(7, "task", DecisionAsk(category="scope", question="Keep v1?", options=OPTIONS))  # a task run as before
+    admit_ask(7, "plan", request)
+    admit_ask(7, "task", DecisionAsk(category="scope", question="Keep v1?", options=OPTIONS))
 
 
 def test_card_reason_only_for_a_class_at_ask():
     at_a5, at_a3 = a_card(None), a_card("A3")
     asked = [name for name in at_a3.categories if name not in autonomy_card.FREE_CATEGORIES]
     assert asked, at_a3.categories
-    for category in asked:  # a class the card leaves at ask takes the reason card
+    for category in asked:
         admit_ask(
             7, "plan", DecisionAsk(category=category, question="Go ahead?", options=OPTIONS, owner_only="card"), at_a3
         )
     body = DecisionAsk(category="scope", question="Keep v1?", options=OPTIONS, owner_only="card", **GROUNDED)
-    for made in (at_a3, at_a5, None):  # scope is of no class: the reason card never holds for it
+    for made in (at_a3, at_a5, None):
         error = refused("plan", body, made)
         assert error.status_code == 409 and '"Decision:"' in error.detail
     assert autonomy_card.class_at_ask(at_a5, asked[0]) is None, "an A5 card leaves no class at ask"
@@ -80,7 +74,6 @@ def test_scope_ask_needs_recommendation_and_reversible():
         assert error.status_code == 422 and "--undo" in error.detail, "reversible yes goes with how to undo it"
         admit_ask(7, kind, DecisionAsk(**base, **{**GROUNDED, "reversible": True, "undo": "Put the route back."}))
         admit_ask(7, kind, DecisionAsk(**base, **GROUNDED))
-    # a category of a class asks without them, as before
     admit_ask(
         7, "plan", DecisionAsk(category="spend_money", question="Buy a GPU box?", options=OPTIONS, owner_only="money")
     )
@@ -134,8 +127,6 @@ def test_the_ask_commands_take_an_owner_only_reason():
     with pytest.raises(SystemExit):
         worker_args("triage", "ask-owner", "--question", "q", "--option", "y=Y", "--reason", "r", "--owner-only", "x")
 
-
-# On the hub
 
 if pg.DSN:
     from sqlalchemy import select

@@ -7,10 +7,6 @@ project's default system does in an ops thread the hub opened to it for a batch 
 - ``redeliver RUN --reason TEXT``: the same, to a healthy worker of the project.
 - ``answer-wait DECISION --text TEXT --reason TEXT``: answer a stuck wait of the batch, which wakes its run; a
   decision a person must make is never one.
-- ``answer-decision DECISION --option KEY --text TEXT --reason TEXT`` (an option, words, or both): answer a decision of the batch in the owner's
-  place once you did its step with the owner's rights: a question of reach or a credential request the hub did not
-  answer itself, never a decision of another reason. Never an option that waits or ends the run, never a secret's
-  value in TEXT; the owner may reverse it with ``evo-agents hub decision reverse``.
 - ``curator-resume --reason TEXT``: let the Curator's schedules its breaker paused run again.
 - ``read NOTICE --reason TEXT``: mark a notice of the project read.
 - ``finding --lens LENS --severity low|medium|high --title TEXT --body TEXT --reason TEXT``: write a finding for the

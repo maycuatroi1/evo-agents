@@ -404,9 +404,6 @@ async def ops_config(conn: AsyncConnection, project_id: int) -> OpsConfig:
 
 
 async def holds_decisions(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether the default system of project ``project_id`` turns ops on and its ops are not paused: a decision of
-    reach, and a credential request the hub did not answer itself, then waits in the queue for the Orchestrator before
-    its person is told (``decisions.service.asks``)."""
     s = tables.agent_systems
     query = select(s.c.spec, s.c.ops_paused_at).where(s.c.project_id == project_id, s.c.is_default)
     row = (await conn.execute(query)).one_or_none()

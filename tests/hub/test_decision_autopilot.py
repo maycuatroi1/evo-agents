@@ -169,7 +169,7 @@ def test_irreversible_unrecommended_or_class_decisions_are_never_answered(client
     worker, run_id = running(client, hub)
     left = [
         ask(client, worker, run_id, reversible=False, undo=None),
-        ask(client, worker, run_id),  # made of unknown reversibility below, as a decision asked before 0303 may be
+        ask(client, worker, run_id),
         ask(client, worker, run_id, recommended=None, recommended_reason=None, owner_only="owner_voice"),
         ask(client, worker, run_id),  # made a class category below: never, and no policy lists one
         ask(client, worker, run_id, category="scope"),  # a category the policy does not list

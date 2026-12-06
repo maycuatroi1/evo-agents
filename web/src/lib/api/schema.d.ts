@@ -24273,7 +24273,7 @@ export interface components {
             answered_by: string | null;
             /**
              * Answered Via
-             * @description the kind of channel of a core plugin the answer came through, such as telegram; autopilot, rule or precedent for an answer the hub gave in the place of the person asked; null for an answer from the web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision
+             * @description the kind of channel of a core plugin the answer came through, such as telegram; autopilot, rule or precedent for an answer the hub gave in the place of the person asked, orchestrator for one the Orchestrator of the project gave once it did the step with the owner's rights; null for an answer from the web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision
              */
             answered_via?: string | null;
             /**

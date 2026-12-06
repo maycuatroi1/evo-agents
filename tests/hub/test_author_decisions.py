@@ -363,7 +363,7 @@ def test_a_channel_gets_the_recommended_reason_reversible_undo_and_decision_evid
     assert deliver(client)["failed"] == 0
     decision = northwind.outgoing[-1].extra["decision"]
     grounds = ("recommended_reason", "reversible", "undo", "evidence")
-    asked_with = ("The dashboard needs concurrent writers.", False, None, [])  # what a scope question must carry
+    asked_with = ("The dashboard needs concurrent writers.", False, None, [])
     assert {key: decision[key] for key in grounds} == dict(zip(grounds, asked_with, strict=True))
     given = {"recommended_reason": "It is reversible.", "reversible": True, "undo": "Drop the table."}
     given |= {"evidence": ["run:3", "P-1/E-1"]}

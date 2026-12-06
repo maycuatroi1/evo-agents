@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from sqlalchemy import BigInteger, Text, and_, case, false, func, insert, literal, or_, select, true, update
+from sqlalchemy import BigInteger, Text, and_, case, exists, false, func, insert, literal, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql import Select
@@ -539,11 +539,26 @@ async def remind_due(
     query = (
         select(d.c.id)
         .join_from(d, r, r.c.id == d.c.run_id)
-        .where(*_late(never), d.c.project_id == project_id, d.c.reminded_at.is_(None), late)
+        .where(*_late(never), d.c.project_id == project_id, d.c.reminded_at.is_(None), late, ~_with_orchestrator())
         .order_by(d.c.id)
         .limit(batch)
     )
     return list((await conn.execute(query)).scalars())
+
+
+def _with_orchestrator():
+    d, i, b = tables.decisions, tables.ops_items, tables.ops_batches
+    live = (
+        select(i.c.id)
+        .join(b, b.c.id == i.c.batch_id)
+        .where(i.c.decision_id == d.c.id, i.c.state == "pending", b.c.state.in_(("open", "ready", "running")))
+    )
+    return and_(_for_orchestrator(), exists(live))
+
+
+def _for_orchestrator():
+    d = tables.decisions
+    return or_(d.c.owner_only == decision_asks.REACH_REASON, d.c.credential_request.is_not(None))
 
 
 async def lock_to_remind(conn: AsyncConnection, decision_id: int):
@@ -642,8 +657,6 @@ async def hub_row(conn: AsyncConnection, decision_id: int):
 
 
 async def asked_row(conn: AsyncConnection, decision_id: int):
-    """What the notice of decision ``decision_id`` to the person asked names (``service.asks``): its run and the run's
-    kind, its project (id and name), plan, step, category, question and state, and the person asked (``asked``)."""
     d, r, p = tables.decisions, tables.runs, tables.projects
     query = (
         select(
@@ -666,8 +679,6 @@ async def asked_row(conn: AsyncConnection, decision_id: int):
 
 
 async def held_for_ops(conn: AsyncConnection, thread_id: int) -> list[int]:
-    """The open decisions of reach and credential requests the batch of ops thread ``thread_id`` holds pending, by id:
-    those the Orchestrator neither answered nor the person asked was told of yet (``service.asks.pass_on``)."""
     d, i, b = tables.decisions, tables.ops_items, tables.ops_batches
     query = (
         select(d.c.id)
@@ -676,7 +687,7 @@ async def held_for_ops(conn: AsyncConnection, thread_id: int) -> list[int]:
             b.c.thread_id == thread_id,
             i.c.state == "pending",
             d.c.state == "open",
-            or_(d.c.owner_only == decision_asks.REACH_REASON, d.c.credential_request.is_not(None)),
+            _for_orchestrator(),
         )
         .order_by(d.c.id)
     )
@@ -852,9 +863,6 @@ async def merged_count(conn: AsyncConnection, decision_id: int) -> int:
     return (await conn.execute(query)).scalar_one()
 
 
-# Answers that answer a question asked again (``service.precedents``)
-
-
 async def precedents(
     conn: AsyncConnection,
     project_id: int,
@@ -865,10 +873,6 @@ async def precedents(
     hub_vias: tuple[str, ...],
     limit: int,
 ) -> list:
-    """(id, question, options, answer_option, answer_text) of the decisions of the project of ``category`` asked of
-    ``asked`` that a person answered in the last ``days`` days (an answer by nobody, or through one of ``hub_vias``,
-    is none), of a run that is neither ``run_id`` (a run that asks again asks anew) nor a local session, with no
-    credential request, approval nor wait; the latest answered first, at most ``limit``."""
     d, r = tables.decisions, tables.runs
     query = (
         select(d.c.id, d.c.question, d.c.options, d.c.answer_option, d.c.answer_text)

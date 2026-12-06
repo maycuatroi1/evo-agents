@@ -8,8 +8,7 @@ chat run does, and the hub checks the frame again on each call, so an agent that
 
 - POST /v1/worker/runs/{id}/triage/rerun: run the failed step again (``controls.rerun_in``), on its agent's pool, with a
   runtime or account the owner names, for the causes of ``triage_rules.RERUN_CAUSES``, within the chain cap; a plan run
-  only for the causes of ``triage_rules.PLAN_RERUN`` (``controls.rerun_plan_in``); a verify that failed, once the agent
-  pushed the commit that fixes the code (``fixed``) or edited the plan. Nobody picks the machine. The rerun never runs as its owner (``runs.service.access``), whatever the failed run did: only the owner lets a
+  only for the causes of ``triage_rules.PLAN_RERUN`` (``controls.rerun_plan_in``), or a verify fixed by a commit (``fixed``). Nobody picks the machine. The rerun never runs as its owner (``runs.service.access``), whatever the failed run did: only the owner lets a
   run act as them.
 - POST /v1/worker/runs/{id}/triage/invite: invite the agent of another project, one the failed run's error names, into
   the thread's chat, so a mention can hand it work (a chat's mention limits, the hop of 3, stay). It is the group chat's

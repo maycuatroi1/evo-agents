@@ -7,12 +7,10 @@ whatever the agent was told:
 - run the failed step again for its owner (``RERUN_CAUSES``: the causes the policy table of the design report gives
   an automatic rerun), at most ``RERUN_CAP`` times in a chain of reruns and ``CAUSE_CAP`` time for each cause; a cause
   the hub guessed first has to be confirmed by the agent after it read the log; a failed plan run is run again only
-  for the causes of ``PLAN_RERUN``: a program missing, once the agent installed it on the worker it runs on
-  (``lacks_program``), a 5xx of the hub, or a branch, an origin or a verify the agent set right itself;
+  for the causes of ``PLAN_RERUN``, once the agent set them right itself (``lacks_program``: installed on the worker);
 - change the ``verify`` or narrow the ``what`` of a step of the failed run's plan that is still ``pending`` and
   names a repo of that run (``edit_problems``), as a new revision under the owner's name, never losing a clause of
-  the ``verify``; the ``verify_failed`` cause is rerun only together with such an edit, or once the agent pushed a
-  commit that fixes the code onto the run's branch (``triage rerun --fixed COMMIT``);
+  the ``verify``; the ``verify_failed`` cause is rerun only together with such an edit or ``--fixed COMMIT``;
 
 - ask the worker of a run that is stale (it wrote no event for ``triage.STALE_MINUTES`` while its worker heartbeats)
   to stop it, and run it again once it has ended, as for the cause ``stale``;

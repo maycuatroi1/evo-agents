@@ -1,18 +1,6 @@
 """The decision whose answer the hub gave a question asked again: decisions.precedent_id.
 
-Revision ID: 0304
-Revises: 0303
-Create Date: 2026-12-06
-
-Plan owner-asked-only-owner-calls, step 2. A question of a run that asks what a person answered in the last 30 days,
-of the same project and category, takes that answer from the hub at once (``answered_via`` precedent): decisions
-gains precedent_id, the decision answered, NULL on every row this revision finds and on any other answer.
-decisions_answerer_check, as 0292 made it, takes a decision answered through a precedent by nobody too: every row this
-revision finds holds the narrower check already. The names below are copies of 0292's, never imports.
-
-Going back gives each decision answered through a precedent the person it was asked of, else the owner of its run, as
-the one who answered it, puts 0292's check back, and drops the column.
-"""
+Revision ID: 0304 (revises 0303). The answerer check takes a decision answered through a precedent by nobody."""
 
 import sqlalchemy as sa
 from alembic import op

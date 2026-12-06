@@ -294,9 +294,6 @@ def category_left_to_agent(made: Card | None, category: str) -> tuple[str, str] 
 
 
 def class_at_ask(made: Card | None, category: str) -> str | None:
-    """The class of ``category`` when card ``made`` leaves it at ask, so a question of it may give the reason card
-    (``decision_asks.CARD_REASON``); None for a run without a card and a category of no class (architecture, scope,
-    triage)."""
     if made is None or category in FREE_CATEGORIES or category not in made.categories:
         return None
     return next((name for name, categories in CLASS_CATEGORIES.items() if category in categories), None)

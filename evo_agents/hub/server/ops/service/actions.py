@@ -14,10 +14,6 @@ the chat run; the hub runtime's tools call the same code (``hub_runtime.tools``)
   409 when none is.
 - POST /v1/worker/runs/{id}/ops/answer-wait: answer a stuck wait of the batch (a decision of category wait, never a
   decision a person must make) with a text, which wakes its run (``run_waits.wake``).
-- POST /v1/worker/runs/{id}/ops/answer-decision: answer a decision of the batch in the owner's place once the
-  Orchestrator did its step with the owner's rights: a question of reach or a credential request the hub did not answer
-  itself (``decision_asks.for_orchestrator``), never one of another reason (409). The decision keeps answered_via
-  orchestrator and the owner may reverse it (``decisions.service.orchestrated``).
 - POST /v1/worker/runs/{id}/ops/curator-resume: let the Curator's schedules of the project run again that its breaker
   paused (never those a person paused), as ``evo-agents hub curator resume`` does.
 - POST /v1/worker/runs/{id}/ops/read: mark a notice of the project read.
@@ -143,7 +139,6 @@ async def answer_wait(conn: AsyncConnection, run: AgentRun, body: OpsWaitIn) -> 
 
 
 async def answer_decision(conn: AsyncConnection, run: AgentRun, body: OpsDecisionIn) -> OpsActed:
-    """Answer decision ``body.decision_id`` of the batch in the owner's place, which reaches its run."""
     frame, batch = await ops_frame(conn, run)
     await item(conn, batch.id, "decision_id", body.decision_id)
     row = await store.decision_row(conn, body.decision_id)

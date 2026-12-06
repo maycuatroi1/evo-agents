@@ -1,13 +1,6 @@
 """An agent's question: the gate it passes before the hub keeps anything of it (``admit_ask``), the decision stored with
 its notification and its event (``store_decision``), and a credential request the hub may answer itself
-(``_ask_credential``, ``_ask_access`` for one that asks for the owner's hub account alone). ``ask`` is the worker's route.
-
-A question of reach and a credential request the hub did not answer itself (``decision_asks.for_orchestrator``), of a
-project whose default system's ops are on and not paused (``ops_queue.holds_decisions``), wait in the ops queue before
-the person asked is told: their ``decision.opened`` becomes an item of a batch, whose Orchestrator does the step with
-the owner's rights and answers (``ops.service.actions.answer_decision``). The person is told (``pass_on``) when the
-Orchestrator asks the owner the batch's one decision, or when the batch's thread ended with the decision still open.
-A decision of an ops thread's own run is never held: no batch would take it."""
+(``_ask_credential``, ``_ask_access`` for one that asks for the owner's hub account alone). ``ask`` is the worker's route."""
 
 from __future__ import annotations
 
@@ -48,8 +41,6 @@ MAX_OPEN_DECISIONS = 20  # a run's agent asks at most this many before one is an
 # The kinds of run whose agent the hub holds to asking for a credential with a credential request, and to doing on its
 # own what its autonomy card leaves to it: the agents that follow a plan or write one. A chat run asks triage alone, and a local run asks on a route of its own (runs.routes.local).
 CREDENTIAL_GATED_KINDS = ("plan", "author")
-# The kinds of run whose agent asks its owner only what the owner alone can answer, and says why (``owner_only``, one of
-# ``decision_asks.OWNER_ONLY_REASONS``): a credential request carries none, and a wait does not come through here.
 OWNER_ONLY_GATED_KINDS = ("plan", "author", "chat")
 DECIDE_YOURSELF = (
     'Decide it yourself, and write the choice, why and how to undo it on a line that starts with "Decision:" in the '
@@ -114,16 +105,12 @@ async def _notify_asked(
 
 
 async def _held_for_ops(conn: AsyncConnection, project_id: int, run_id: int, body: DecisionAsk) -> bool:
-    """Whether the decision ``body`` asks for run ``run_id`` waits in the ops queue of the project before the person
-    asked is told, as the module's docstring says."""
     if not decision_asks.for_orchestrator(body.owner_only, body.credential_request):
         return False
     return await ops_queue.holds_decisions(conn, project_id) and not await ops_queue.ops_run(conn, run_id)
 
 
 async def pass_on(conn: AsyncConnection, decision_id: int) -> bool:
-    """Tell the person asked of decision ``decision_id``, held for the Orchestrator, once it is still open and they
-    were not told of it yet; whether they were told now."""
     row = await repository.asked_row(conn, decision_id)
     if row is None or row.state != "open" or await repository.told_of(conn, decision_id, [row.asked]):
         return False
@@ -233,11 +220,6 @@ def _in_its_category(run_id: int, kind: str, category: str) -> None:
 
 
 def admit_owner_only(run_id: int, kind: str, body: DecisionAsk, card: autonomy_card.Card | None = None) -> None:
-    """The gate of a question the agent of a run of ``kind`` asks its owner (OWNER_ONLY_GATED_KINDS), but a credential
-    request: 409 without a reason only the owner answers (``owner_only``), and for the reason card when the card of
-    the run leaves the class of the category at no ask (``autonomy_card.class_at_ask``), each reason telling the agent
-    to decide it itself; 422 for a question of ``decision_asks.RECOMMENDED_CATEGORIES`` without a recommendation and
-    its reason (but for ``decision_asks.NO_RECOMMENDATION_REASONS``), or without saying whether it can be undone."""
     if kind not in OWNER_ONLY_GATED_KINDS or body.credential_request is not None:
         return
     reason = body.owner_only

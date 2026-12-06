@@ -1,16 +1,4 @@
-"""Answers that answer a question asked again (plan owner-asked-only-owner-calls, a5): a question of a run that asks
-what a decision of the same project and category asked of the same person asks (``likeness``, as ``twins`` compares
-an open one), when a person answered that decision in the last ``DAYS`` days, takes that answer from the hub at once,
-in the person's place: ``answered_via`` precedent, ``precedent_id`` the decision answered. The option of the same key
-is chosen, else the one of the same label, else none and the person's words alone. The person asked gets a notice
-naming the decision answered, and may reverse the answer as one of the autopilot (``reversals``).
-
-Only a person's own answer is a precedent: one the hub gave in a person's place (``HUB_VIAS``: autopilot, rule,
-precedent, orchestrator), and one by nobody (a wait, a credential request the hub answered), are none. A run that asks
-again what it asked already asks anew, as for ``twins``. What no precedent answers is what no rule answers
-(``rules.matching``), and an answer that chose an option that waits or ends the run gives none. An answer rule of the
-project answers first, and an open decision that asks the same takes the question (``twins``) before a precedent.
-"""
+"""Answers that answer a question asked again with a person's answer of the last DAYS days (docs/autonomy.md)."""
 
 from __future__ import annotations
 
@@ -31,10 +19,10 @@ from evo_agents.hub.server.runs.service.run_events import write_user_message
 
 log = logging.getLogger("evo_agents.hub.server.decisions")
 
-VIA = "precedent"  # the decision's answered_via when the answer of an earlier one answered it
-HUB_VIAS = ("autopilot", "rule", VIA, "orchestrator")  # the answers given in a person's place: no precedent
-DAYS = 30  # how old a person's answer may be and still answer a question asked again
-LIMIT = 500  # the answered decisions read for one question at most, the latest first
+VIA = "precedent"
+HUB_VIAS = ("autopilot", "rule", VIA, "orchestrator")
+DAYS = 30
+LIMIT = 500
 
 
 def _leaves(option: dict | None) -> bool:
@@ -42,8 +30,6 @@ def _leaves(option: dict | None) -> bool:
 
 
 async def matching(conn: AsyncConnection, project_id: int, run_id: int, kind: str, asked: int, body: DecisionAsk):
-    """The latest decision a person answered that answers the decision ``body`` asks of ``asked`` for run ``run_id``
-    of ``kind``, as the module says; None for none, and for a decision no precedent answers."""
     if kind == "local" or body.credential_request is not None or body.approval is not None:
         return None
     if body.category in NEVER or body.category == runs.WAIT_DECISION_CATEGORY:
@@ -60,8 +46,6 @@ async def matching(conn: AsyncConnection, project_id: int, run_id: int, kind: st
 
 
 def _chosen(options: list[dict], precedent) -> tuple[dict | None, str | None]:
-    """(the option of the new decision the precedent's answer chooses: the one of its key, else of its label, never
-    one that waits nor one that ends the run; the label of the precedent's option)."""
     old = next((option for option in precedent.options if option["key"] == precedent.answer_option), None)
     label = None if old is None else old["label"]
     by_key = next((option for option in options if option["key"] == precedent.answer_option), None)
@@ -71,8 +55,6 @@ def _chosen(options: list[dict], precedent) -> tuple[dict | None, str | None]:
 
 
 def _words(precedent, chosen: dict | None, label: str | None) -> str:
-    """The words of a precedent's answer: the decision answered, its option's label when the new decision has no such
-    option, and the words the person gave with it."""
     said = [f"Answered as decision #{precedent.id}, which asked the same, was answered by a person."]
     if chosen is None and label:
         said.append(f"Their answer: {label}.")
@@ -84,10 +66,6 @@ def _words(precedent, chosen: dict | None, label: str | None) -> str:
 async def answer_by_precedent(
     conn: AsyncConnection, decision_id: int, run_id: int, kind: str, body: DecisionAsk, precedent
 ) -> None:
-    """Answer decision ``decision_id``, which ``body`` just asked for run ``run_id`` of ``kind`` (its row locked), with
-    the answer of decision ``precedent``, in the caller's transaction: the answer in the run's inbox, a notice to the
-    person asked naming the decision answered and how to reverse it, the audit row decision.answer ending
-    ``by=precedent precedent:<id>``."""
     hub = await repository.hub_row(conn, decision_id)
     options = await repository.options_of(conn, decision_id)
     chosen, label = _chosen(options, precedent)

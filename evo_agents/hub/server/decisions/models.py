@@ -6,10 +6,6 @@ only with ``recommended``), whether the act it asks about can be undone (``rever
 it can), and the refs of what it rests on (``evidence``, each in a form of ``evo_agents.hub.decision_asks``); a ref in
 no such form is 422. A decision asked without them shows null and an empty list.
 
-A question may carry why only the owner can answer it (``owner_only``, one of ``decision_asks.OWNER_ONLY_REASONS``);
-the gate of ``service.asks`` holds the agent of a plan, author or chat run to giving one. A decision asked without it
-shows null.
-
 A decision of category credential may carry a request (``credential_request``, ``evo_agents.hub.credentials.requests``):
 the variable the run needs, the name of the secret that keeps its value and whether it asks for the owner's account on
 the hub. Such a decision takes no options of the agent's: the hub gives it those of ``credential_requests.options``.
@@ -365,7 +361,8 @@ class Decision(BaseModel):
     answered_via: str | None = Field(
         None,
         description="the kind of channel of a core plugin the answer came through, such as telegram; autopilot, "
-        "rule or precedent for an answer the hub gave in the place of the person asked; null for an answer from the "
+        "rule or precedent for an answer the hub gave in the place of the person asked, orchestrator for one the "
+        "Orchestrator of the project gave once it did the step with the owner's rights; null for an answer from the "
         "web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision",
     )
     answer_run_id: int | None = Field(

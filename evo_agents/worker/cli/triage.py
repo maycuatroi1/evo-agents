@@ -4,8 +4,7 @@ is the frame the hub enforces), for a merge check the hub holds (``evo_agents.hu
 Orchestrator of an agent system in a thread the hub opened to it (``evo_agents.hub.server.orchestrator``).
 
 - ``rerun --reason TEXT [--runtime NAME] [--account NAME] [--confirm-cause] [--fixed COMMIT]``: run the failed run of
-  the thread again for its owner, with a runtime or account that is a fit candidate; ``--fixed`` names the commit that
-  fixes the code a verify failed on.
+  the thread again for its owner, with a runtime or account that is a fit candidate, or ``--fixed`` the commit that fixes a verify.
 - ``plan STEP --reason TEXT --if-revision N [--verify TEXT] [--what TEXT] [--rerun ...]``: change the ``verify`` or
   narrow the ``what`` of a pending step of the failed run's plan, as a new revision under the owner's name.
   ``plan --edits FILE ...`` does it for several steps at once, one revision and one ``Decision:`` line: FILE (``-``
@@ -24,8 +23,7 @@ Orchestrator of an agent system in a thread the hub opened to it (``evo_agents.h
   to the plan run when the pull request caused it after all.
 
 - ``answer --text TEXT --reason TEXT``, ``reassign HANDLE --note TEXT --reason TEXT``, ``ask-owner --question TEXT
-  --option KEY=LABEL[:DESCRIPTION] ... --reason TEXT --owner-only REASON [--recommended KEY --recommended-reason TEXT]
-  [--reversible yes|no --undo TEXT] [--context TEXT]``: the Orchestrator answers the thread (an
+  --option KEY=LABEL[:DESCRIPTION] ... --reason TEXT --owner-only REASON [...]``: the Orchestrator answers the thread (an
   escalation's wait wakes with the text; with no wait the text goes to the agent of the thread), gives its work to
   another agent node of the system at the hop of the work, or asks the person at the origin a decision.
 

@@ -97,7 +97,7 @@ def ask(client, worker: dict, run_id: int, **extra):
         **extra,
     }
     if body["recommended"] is None and "recommended_reason" not in extra:
-        body["recommended_reason"] = None  # no recommendation, no reason for it
+        body["recommended_reason"] = None
     body = {key: value for key, value in body.items() if value is not None}
     return client.post(f"/v1/worker/runs/{run_id}/decisions", json=body, headers=worker["headers"])
 

@@ -10,17 +10,8 @@ The hub (``evo_agents.hub.server.decisions.models``) and ``evo-agents worker ask
 line writes it. Only the form is checked: a ref names something the person may follow, not something the hub vouches
 for.
 
-ASK_RULE is the line of the prompts of plan runs and author runs that tells the agent to fill them.
-
-A question the agent of a plan, author or chat run asks its owner carries why only the owner can answer it
-(``owner_only``, ``evo-agents worker ask --owner-only REASON``), one of OWNER_ONLY_REASONS; every other choice is the
-agent's, written on a "Decision:" line. A credential request and a wait carry none. A question of one of
-RECOMMENDED_CATEGORIES carries a recommendation and whether it can be undone, unless its reason is one of
-NO_RECOMMENDATION_REASONS (``evo_agents.hub.server.decisions.service.asks``). OWNER_ONLY_RULE says it in the prompts.
-A question of reach and a credential request go to the Orchestrator of a project whose ops are on before the owner
-(``for_orchestrator``).
-
-Standard library only: the worker imports it without the hub-server extra.
+ASK_RULE and OWNER_ONLY_RULE are lines of the prompts of runs (docs/notifications.md). Standard library only: the
+worker imports it without the hub-server extra.
 """
 
 from __future__ import annotations
@@ -49,7 +40,6 @@ ASK_RULE = (
 )
 
 
-# Why only the owner can answer a question, and what each covers (plan owner-asked-only-owner-calls, a1).
 OWNER_ONLY_TEXT = {
     "product_scope": "what the product does or leaves out, its priorities",
     "people": "who is responsible or approves, or a message to a real person",
@@ -64,9 +54,7 @@ OWNER_ONLY_TEXT = {
 OWNER_ONLY_REASONS = tuple(OWNER_ONLY_TEXT)
 CARD_REASON = "card"
 REACH_REASON = "reach"
-# reasons whose question has no option for the agent to recommend
 NO_RECOMMENDATION_REASONS = ("owner_voice", "physical")
-# the categories of no class of action, whose question carries a recommendation and whether it can be undone
 RECOMMENDED_CATEGORIES = ("scope", "architecture", "triage")
 OWNER_ONLY_RULE = (
     "- Ask the owner only what the owner alone can answer, and say why with `--owner-only REASON`, one of: "
@@ -79,9 +67,6 @@ OWNER_ONLY_RULE = (
 
 
 def for_orchestrator(owner_only: str | None, credential_request) -> bool:
-    """Whether the Orchestrator of a project whose ops are on does a decision's step with the owner's rights and answers
-    it in the owner's place (``evo-agents worker ops answer-decision``): a question of reach, or a credential request
-    the hub did not answer itself. A question of any other reason is the owner's alone."""
     return owner_only == REACH_REASON or credential_request is not None
 
 

@@ -1,10 +1,3 @@
-"""The Orchestrator does the owner's step first (plan owner-asked-only-owner-calls, a3): in a project whose default
-system has ops on, a decision of reach waits in the ops queue before the owner is told; the Orchestrator does the step
-with the owner's rights and answers it with ``evo-agents worker ops answer-decision``, which posts a ``Decision:`` line,
-keeps ``answered_via`` orchestrator and is reversed by the owner; what it leaves reaches the owner with its one
-ask-owner. A project without ops tells the owner at once.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -14,9 +7,12 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import select
+from datetime import timedelta
+
+from sqlalchemy import func, select, update
 
 from evo_agents.hub import hub_events
+from evo_agents.hub.server.decisions.service import reminders
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_chat_runs import (  # noqa: F401 (fixtures)
@@ -28,7 +24,7 @@ from tests.hub.test_chat_runs import (  # noqa: F401 (fixtures)
 )
 from tests.hub.test_ops_batches import batches, due, run_pass
 from tests.hub.test_ops_threads import lead_claims, ops, ops_on, ops_threads_of, root_of, threads_pass
-from tests.hub.test_runs import OWNER, PROJECT
+from tests.hub.test_runs import OWNER, PROJECT, set_run
 from tests.hub.test_system_orchestrator import audited, led_desk
 
 OPTIONS = [{"key": "granted", "label": "Access granted"}, {"key": "skip", "label": "Skip the deploy check"}]
@@ -52,7 +48,6 @@ def asked(client, worker: dict, run_id: int, body: dict) -> int:
 
 
 def told(db, decision_id: int) -> list[str]:
-    """The kinds of what the owner was told of decision ``decision_id``: its notification and the notices naming it."""
     n, u = tables.notifications, tables.users
     query = (
         select(n.c.kind)
@@ -65,8 +60,7 @@ def told(db, decision_id: int) -> list[str]:
 
 
 def queued_thread(client, db, worker: dict, run_id: int, *bodies: dict) -> tuple[list[int], dict]:
-    """The decisions ``bodies`` run ``run_id`` asks once the queue is on, and the ops thread their batch opened."""
-    run_pass(client)  # the pass that turns the queue on starts at the newest event
+    run_pass(client)
     ids = [asked(client, worker, run_id, body) for body in bodies]
     assert run_pass(client)["queued"] == len(ids)
     due(db)
@@ -90,7 +84,6 @@ def test_reach_decision_goes_to_the_ops_queue_first(client, hub, hub_db):
     assert f"`evo-agents worker ops answer-decision {reach} --option KEY --reason TEXT`" in root, root
     assert f"answer-decision {scope}" not in root and "answer-decision takes no decision of another reason" in root
 
-    # What the Orchestrator cannot do goes into its one ask-owner, and the owner then hears of the decision it left.
     run_id = thread["orchestrator_run_id"]
     lead_claims(client, lead, run_id)
     ask = {
@@ -117,7 +110,7 @@ def test_orchestrator_answers_and_owner_reverses(client, hub, hub_db):
 
     refused = ops(client, lead, run_id, "answer-decision", {"decision_id": scope, "option": "skip", "reason": "r"}, 409)
     assert "the owner's to make" in refused["message"], refused
-    ops(client, lead, run_id, "answer-decision", {"decision_id": reach, "reason": "r"}, 422)  # no option, no text
+    ops(client, lead, run_id, "answer-decision", {"decision_id": reach, "reason": "r"}, 422)
     ops(client, lead, run_id, "answer-decision", {"decision_id": reach, "option": "nope", "reason": "r"}, 422)
     reason = "granted the log reader role with the owner's account"
     acted = ops(client, lead, run_id, "answer-decision", {"decision_id": reach, "option": "granted", "reason": reason})
@@ -164,3 +157,33 @@ def test_project_without_ops_asks_the_owner(client, hub, hub_db):
     reach = asked(client, studio, parent, REACH)
     assert told(hub_db, reach) == ["decision"], "no ops: the owner is told at once, as before"
     assert run_pass(client).get("queued", 0) == 0 and ops_threads_of(hub_db) == []
+
+
+def remind_pass(client) -> int:
+    return client.portal.call(reminders.remind_pass, client.app.state.engine, 50, timedelta(days=7))
+
+
+def reminded(db, decision_id: int) -> bool:
+    d = tables.decisions
+    return sql(db, select(d.c.reminded_at.is_not(None)).where(d.c.id == decision_id)) == [(True,)]
+
+
+def test_held_decision_is_not_reminded_and_reaches_the_owner_when_the_batch_ends(client, hub, hub_db):
+    studio, _, lead, parent = led_desk(client, hub)
+    ops_on(hub_db)
+    (reach, scope), thread = queued_thread(client, hub_db, studio, parent, REACH, SCOPE)
+    d = tables.decisions
+    sql(hub_db, update(d).values(asked_at=func.now() - timedelta(hours=48)).where(d.c.id.in_([reach, scope])))
+
+    remind_pass(client)
+    assert reminded(hub_db, scope) and not reminded(hub_db, reach)
+    assert told(hub_db, reach) == []
+
+    run_id = thread["orchestrator_run_id"]
+    lead_claims(client, lead, run_id)
+    set_run(hub_db, run_id, state="done", finished_at=func.now())
+    threads_pass(client)
+    assert [state for _, state, _, _ in batches(hub_db)] == ["done"]
+    assert told(hub_db, reach) == ["decision"], "the batch ended with the decision open: the owner is told now"
+
+    assert remind_pass(client) == 1 and reminded(hub_db, reach)

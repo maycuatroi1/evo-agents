@@ -77,7 +77,7 @@ def fake(monkeypatch):
     return FakeChannel
 
 
-GROUNDED = {  # what a plan run's question of architecture carries (docs/notifications.md)
+GROUNDED = {
     "recommended": "yes",
     "recommended_reason": "The disk of the hub fills in a month.",
     "reversible": False,

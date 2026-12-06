@@ -1,18 +1,6 @@
 """The Orchestrator's answers in the owner's place, answered by nobody.
 
-Revision ID: 0305
-Revises: 0304
-Create Date: 2026-12-06
-
-Plan owner-asked-only-owner-calls, step 3. The Orchestrator of a project whose ops are on does the step of a decision
-of reach, or of a credential request the hub did not answer itself, with the owner's rights and answers it in the
-owner's place (``evo-agents worker ops answer-decision``): the decision keeps answered_via orchestrator and no person
-who answered it. decisions_answerer_check, as 0304 set it, takes such a decision too: every row this revision finds
-holds the narrower check already. The names below are copies of 0304's, never imports.
-
-Going back gives each decision the Orchestrator answered the person it was asked of, else the owner of its run, as the
-one who answered it, and puts 0304's check back.
-"""
+Revision ID: 0305 (revises 0304). The answerer check takes a decision answered_via orchestrator."""
 
 import sqlalchemy as sa
 from alembic import op

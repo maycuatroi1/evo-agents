@@ -7497,8 +7497,6 @@ def test_0301_keeps_digest_times_gathering_quiet_channels_and_carried_deliveries
 
 
 def test_0303_keeps_why_only_the_owner_answers_a_decision_and_going_back_drops_it(hub_db):
-    """0303 adds decisions.owner_only, NULL for a decision asked before it, under a check of the reasons of
-    decision_asks; going back drops it."""
     move_to(hub_db, "0302")
     assert "owner_only" not in columns(hub_db, "decisions")
     move_to(hub_db, "0303")
@@ -7511,8 +7509,6 @@ def test_0303_keeps_why_only_the_owner_answers_a_decision_and_going_back_drops_i
 
 
 def test_0304_keeps_the_decision_a_precedent_answer_came_from_and_going_back_drops_it(hub_db):
-    """0304 adds decisions.precedent_id, NULL on every row it finds, and lets decisions_answerer_check take an answer
-    through a precedent by nobody; going back drops the column and puts 0292's check back."""
     move_to(hub_db, "0303")
     assert "precedent_id" not in columns(hub_db, "decisions")
     assert "precedent" not in _constraint(hub_db, "decisions_answerer_check")
@@ -7528,8 +7524,6 @@ def test_0304_keeps_the_decision_a_precedent_answer_came_from_and_going_back_dro
 
 
 def test_0305_lets_the_orchestrator_answer_a_decision_by_nobody_and_going_back_puts_0304s_check_back(hub_db):
-    """0305 lets decisions_answerer_check take an answer the Orchestrator gave in the owner's place, by nobody; going
-    back puts 0304's check back."""
     move_to(hub_db, "0304")
     assert "orchestrator" not in _constraint(hub_db, "decisions_answerer_check")
     move_to(hub_db, "0305")
