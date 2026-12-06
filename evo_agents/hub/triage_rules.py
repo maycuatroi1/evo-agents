@@ -7,10 +7,12 @@ whatever the agent was told:
 - run the failed step again for its owner (``RERUN_CAUSES``: the causes the policy table of the design report gives
   an automatic rerun), at most ``RERUN_CAP`` times in a chain of reruns and ``CAUSE_CAP`` time for each cause; a cause
   the hub guessed first has to be confirmed by the agent after it read the log; a failed plan run is run again only
-  for a program missing, once the agent installed it on the worker it runs on (``lacks_program``);
+  for the causes of ``PLAN_RERUN``: a program missing, once the agent installed it on the worker it runs on
+  (``lacks_program``), a 5xx of the hub, or a branch, an origin or a verify the agent set right itself;
 - change the ``verify`` or narrow the ``what`` of a step of the failed run's plan that is still ``pending`` and
   names a repo of that run (``edit_problems``), as a new revision under the owner's name, never losing a clause of
-  the ``verify``; the ``verify_failed`` cause is rerun only together with such an edit.
+  the ``verify``; the ``verify_failed`` cause is rerun only together with such an edit, or once the agent pushed a
+  commit that fixes the code onto the run's branch (``triage rerun --fixed COMMIT``);
 
 - ask the worker of a run that is stale (it wrote no event for ``triage.STALE_MINUTES`` while its worker heartbeats)
   to stop it, and run it again once it has ended, as for the cause ``stale``;
@@ -31,7 +33,7 @@ KINDS = ("step", "plan", "author")  # the kinds of run whose failure opens a thr
 RERUN_CAP = 2  # automatic reruns in one chain of runs (each rerun has its failed run as ``parent_run_id``)
 CAUSE_CAP = 1  # automatic reruns of one chain for one cause
 EDITABLE = ("verify", "what")  # the keys of a step the agent may change
-VERIFY_WITH_EDIT = "verify_failed"  # rerun only by an edit of the plan (``triage plan --rerun``)
+VERIFY_WITH_EDIT = "verify_failed"  # rerun only by an edit of the plan (``triage plan --rerun``) or a fix of the code
 MISSING_TOOL = "missing_tool"
 OFF_PATH = re.compile(r"not on (?:this worker's|the run's) PATH", re.I)  # what the preflight says of a program
 NOT_A_COMMAND = "not runnable as a shell command"  # a verify in prose, which fails on every worker alike
@@ -52,6 +54,9 @@ RERUN_CAUSES = {
     "checkout": "on a worker that has a checkout of every repo of the run",
     VERIFY_WITH_EDIT: "after the verify or the what of a step was edited",
     "stale": "once it has ended (``triage cancel`` asks its worker to stop it), on a worker of the owner that is fit",
+    "origin": "once the project lists an origin for the repo",
+    "branch_mismatch": "once the run's branch holds what the worktree had",
+    "push_conflict": "once the run's commits are on top of the remote branch",
 }
 
 
@@ -66,7 +71,8 @@ def named_in(text: str | None, names) -> dict[str, str]:
 
 
 SAME_WORKER = (MISSING_TOOL, "network", "hub_5xx")  # the rerun stays on the worker of the failed run
-PLAN_RERUN = (MISSING_TOOL, "hub_5xx")  # the causes a plan run is run again of by the agent; any other is the owner's
+# the causes a plan run is run again of by the agent; any other is the owner's
+PLAN_RERUN = (MISSING_TOOL, "hub_5xx", "origin", "branch_mismatch", "push_conflict", VERIFY_WITH_EDIT)
 NEW_ACCOUNT = ("rate_limit", "account_auth")  # the rerun takes an account the run did not, or another runtime
 
 
@@ -82,8 +88,11 @@ def clauses(verify: str) -> list[str]:
     return [part.strip() for part in re.split(r"&&|;|\n", verify) if part.strip()]
 
 
-def rerun_problem(cause: str | None, *, inferred: bool, confirmed: bool, edited: bool) -> str | None:
-    """Why a run that failed of ``cause`` is not rerun by the agent, or None when it may be."""
+def rerun_problem(
+    cause: str | None, *, inferred: bool, confirmed: bool, edited: bool, fixed: bool = False
+) -> str | None:
+    """Why a run that failed of ``cause`` is not rerun by the agent, or None when it may be; ``fixed`` when the agent
+    named the commit that fixes the code."""
     if cause == REFUSAL:
         return (
             "the model refused the request (model_refusal), and a rerun on the same model meets the same refusal: ask "
@@ -94,10 +103,11 @@ def rerun_problem(cause: str | None, *, inferred: bool, confirmed: bool, edited:
             f"cause {cause or 'unknown'} has no automatic rerun: ask the owner with a decision, one option per thing "
             "you can do"
         )
-    if cause == VERIFY_WITH_EDIT and not edited:
+    if cause == VERIFY_WITH_EDIT and not edited and not fixed:
         return (
             "a run that failed its verify is rerun by the agent only together with an edit of the plan "
-            "(`triage plan --rerun`); when the code is wrong, ask the owner"
+            "(`triage plan --rerun`) or a fix of the code: when the code is wrong, fix it, push the commit onto the "
+            "run's branch and rerun with --fixed COMMIT"
         )
     if inferred and not confirmed:
         return (

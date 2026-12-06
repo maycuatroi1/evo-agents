@@ -8,7 +8,8 @@ chat run does, and the hub checks the frame again on each call, so an agent that
 
 - POST /v1/worker/runs/{id}/triage/rerun: run the failed step again (``controls.rerun_in``), on its agent's pool, with a
   runtime or account the owner names, for the causes of ``triage_rules.RERUN_CAUSES``, within the chain cap; a plan run
-  only for a program it lacked or a 5xx of the hub, ``triage_rules.PLAN_RERUN`` (``controls.rerun_plan_in``). Nobody picks the machine. The rerun never runs as its owner (``runs.service.access``), whatever the failed run did: only the owner lets a
+  only for the causes of ``triage_rules.PLAN_RERUN`` (``controls.rerun_plan_in``); a verify that failed, once the agent
+  pushed the commit that fixes the code (``fixed``) or edited the plan. Nobody picks the machine. The rerun never runs as its owner (``runs.service.access``), whatever the failed run did: only the owner lets a
   run act as them.
 - POST /v1/worker/runs/{id}/triage/invite: invite the agent of another project, one the failed run's error names, into
   the thread's chat, so a mention can hand it work (a chat's mention limits, the hop of 3, stay). It is the group chat's
@@ -166,8 +167,11 @@ async def audited(conn: AsyncConnection, frame: Frame, action: str, tail: str) -
     await Auditor(conn, frame.access.project_id, frame.owner).record(action, target)
 
 
-async def rerun_failed(conn: AsyncConnection, frame: Frame, options: RerunOptions, *, edited: bool) -> int:
-    """Run the failed run again as ``options`` say, once the frame allows it; the id of the new run."""
+async def rerun_failed(
+    conn: AsyncConnection, frame: Frame, options: RerunOptions, *, edited: bool, fixed: bool = False
+) -> int:
+    """Run the failed run again as ``options`` say, once the frame allows it; the id of the new run. ``fixed`` when the
+    agent named the commit that fixes the code."""
     failed = frame.failed
     plan_run = failed.kind == "plan" and frame.cause in triage_rules.PLAN_RERUN
     if failed.kind != "step" and not plan_run:
@@ -183,7 +187,7 @@ async def rerun_failed(conn: AsyncConnection, frame: Frame, options: RerunOption
     if frame.auto_reruns >= 1:
         raise Conflict(f"run {failed.id} was rerun by the agent once already: ask the owner")
     problem = triage_rules.rerun_problem(
-        frame.cause, inferred=frame.inferred, confirmed=options.cause_confirmed, edited=edited
+        frame.cause, inferred=frame.inferred, confirmed=options.cause_confirmed, edited=edited, fixed=fixed
     )
     if problem:
         raise Unprocessable(problem)
@@ -210,10 +214,11 @@ async def rerun(engine: AsyncEngine, user: Principal, run_id: int, body: TriageR
     id, the answer)."""
     async with UnitOfWork(engine) as conn:
         frame = await frame_of(conn, user, run_id)
-        new_id = await rerun_failed(conn, frame, body, edited=False)
+        new_id = await rerun_failed(conn, frame, body, edited=False, fixed=body.fixed is not None)
+        fix = f", after fix {body.fixed}" if body.fixed else ""
         text = (
             f"Decision: ran run #{frame.failed.id} again as run #{new_id} "
-            f"(cause {frame.cause}): {body.reason} Undo: cancel run #{new_id}."
+            f"(cause {frame.cause}{fix}): {body.reason} Undo: cancel run #{new_id}."
         )
         message_id = await said(conn, frame, text)
         await audited(conn, frame, audit.RUN_TRIAGE_RERUN, f" rerun:{new_id}")

@@ -91,3 +91,14 @@ def test_a_cause_without_a_policy_a_guess_and_a_verify_alone_are_not_rerun():
     assert rules.rerun_problem("verify_failed", **{**ok, "edited": True}) is None
     assert "--confirm-cause" in rules.rerun_problem("network", inferred=True, confirmed=False, edited=False)
     assert rules.rerun_problem("network", inferred=True, confirmed=True, edited=False) is None
+
+
+def test_a_branch_an_origin_and_a_fixed_verify_are_rerun_by_the_agent():
+    ok = {"inferred": False, "confirmed": False, "edited": False}
+    for cause in ("origin", "branch_mismatch", "push_conflict"):
+        assert rules.rerun_problem(cause, **ok) is None
+        assert cause in rules.PLAN_RERUN
+    assert "--fixed COMMIT" in rules.rerun_problem("verify_failed", **ok)
+    assert rules.rerun_problem("verify_failed", **ok, fixed=True) is None
+    assert "verify_failed" in rules.PLAN_RERUN
+    assert "no automatic rerun" in rules.rerun_problem("credentials", **ok, fixed=True)

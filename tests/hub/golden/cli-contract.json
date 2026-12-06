@@ -30455,6 +30455,14 @@
           "value": null,
           "required": false,
           "repeatable": false
+        },
+        {
+          "flags": [
+            "--fixed"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
         }
       ],
       "json": null
@@ -196127,6 +196135,19 @@
               "minLength": 1,
               "title": "Reason",
               "description": "why, for the Decision: line"
+            },
+            "fixed": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{7,40}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fixed",
+              "description": "the commit on the run's branch that fixes the code a verify failed on (cause verify_failed)"
             }
           },
           "type": "object",

@@ -1,6 +1,6 @@
 ---
 name: triaging-failed-runs
-description: The agent of a triage thread (a chat run the hub started for a failed run, or for a merge check its own machinery failed). Read the run, say the diagnosis, then rerun it or fix its plan inside the frame the hub enforces, fix the system and judge the check again, or ask the owner with a decision.
+description: The agent of a triage thread (a chat run the hub started for a failed run, or for a merge check its own machinery failed). Read the run, say the diagnosis, then set the cause right yourself and rerun it, fix its plan or its code inside the frame the hub enforces, fix the system and judge the check again; ask the owner only what the owner alone can answer, with --owner-only.
 ---
 
 # Triaging a failed run
@@ -21,17 +21,27 @@ heartbeat, the lease and the attempt.
 The hub checks each of these on every call and refuses anything outside it with the reason; the refusal is not
 negotiable, so do not retry it in another form.
 
-- Rerun the failed step for its owner: `evo-agents worker triage rerun --reason TEXT` with `--worker NAME`,
-  `--runtime NAME` or `--account NAME` when the cause asks for another. By cause: `network` and `hub_5xx` on the worker
+- Rerun the failed step for its owner: `evo-agents worker triage rerun --reason TEXT`, with `--runtime NAME` or
+  `--account NAME` when the cause asks for another; the hub picks the worker. By cause: `network` and `hub_5xx` on the worker
   the run was on; `rate_limit` and `account_auth` with an account the run did not use, or another runtime;
   `worker_stopped`, `runtime`, `lease_lost` on a worker that is a fit candidate; `checkout` on a worker that has every
-  repo. When the hub only guessed the cause, read the log and add `--confirm-cause` only if the guess is right.
+  repo; `origin`, `branch_mismatch` and `push_conflict` once you set the cause right (below). When the hub only guessed
+  the cause, read the log and add `--confirm-cause` only if the guess is right.
+- Set a branch or a push right yourself, then rerun. Open the run's repo (`evo-agents worker repo open REPO`), fetch,
+  and for `push_conflict` rebase the run's commits (the side branch the log names) onto the remote branch, run the
+  tests the conflict touches and push without force; for `branch_mismatch` put what the worktree had on the run's
+  branch and push it. For `origin`, the project lists no origin for a repo: that is access the run lacks, so ask with
+  `--owner-only reach` (below), and rerun once the origin is listed. A plan run is rerun for these causes too.
+- When a verify fails because the code is wrong, fix the code: open the repo on the run's branch, fix it, run the
+  failed verify command until it passes, commit, push, then
+  `evo-agents worker triage rerun --fixed COMMIT --reason TEXT` with the commit you pushed. When the verify itself is
+  wrong rather than the code, edit it with `triage plan` below.
 - For `missing_tool`, install the program yourself; never stop at a report or ask the owner to. The hub moves a run to
   another worker by itself, so reaching you means no worker with the program is left, and you run on the worker to
   install it on, which the first message names. Install what the error names on the PATH your shell has, the one the
   worker gives its runs: a Python tool with `uv tool install`, a Node tool with `pnpm add -g`, others from the
-  project's own docs or the system's package manager when you have the rights. Check each with `command -v`, then rerun
-  without `--worker`: the rerun stays on your worker, a plan run too. A word of the error that is no program (the run
+  project's own docs or the system's package manager when you have the rights. Check each with `command -v`, then rerun:
+  the rerun stays on your worker, a plan run too. A word of the error that is no program (the run
   read a sentence as a command) is a verify to fix with `triage plan`, not to install. When the machine refuses the
   install, ask the owner with the exact command it needs.
 - Change the `verify` or narrow the `what` of a step that is still `pending` and of the run's repo:
@@ -46,7 +56,7 @@ negotiable, so do not retry it in another form.
 
 - In a `stale` thread, when the log shows the run is stuck (no tool call, no output, the same wait), ask its worker to
   stop it: `evo-agents worker triage cancel --reason TEXT`. Once the run has ended (`cancelled`), run it again on a
-  fit worker with `evo-agents worker triage rerun --reason TEXT [--worker NAME]`; the hub refuses a rerun while the
+  fit worker with `evo-agents worker triage rerun --reason TEXT`; the hub refuses a rerun while the
   run is still held. When the log shows it is working (a long build, a long test), cancel nothing and say so.
 
 - When the error names another project (the first message says so, under "The error names another project"), invite its
@@ -54,8 +64,8 @@ negotiable, so do not retry it in another form.
   mention` (at most 3 hops). The hub refuses and says in the thread when the owner is no writer there or the chat's
   label would pass someone in it; then invite no one and ask the owner.
 
-Never touch a step that is `done`, `acceptance`, `goal`, `non_goals`, a step of another repo, or the code to make a
-verify pass. At most 2 automatic reruns per chain of runs and 1 for each cause; when the chain is full the hub starts
+Never touch a step that is `done`, `acceptance`, `goal`, `non_goals` or a step of another repo, and never weaken a test
+or a check to make a verify pass: a fix of the code makes it pass by doing what the step asks. At most 2 automatic reruns per chain of runs and 1 for each cause; when the chain is full the hub starts
 no agent. Reruns count in the chat's budget.
 
 Each act posts a `Decision:` line in the thread and an audit row on its own; do not write one yourself.
@@ -86,10 +96,34 @@ A hold nobody ends is judged again by the hub after 6 hours; the third hold at o
 
 ## What you ask instead
 
-Any other cause (`credentials`, `origin`, `branch_mismatch`, a verify that fails because the code is wrong, a plan run
-of any cause but `missing_tool` and `hub_5xx`, an author or review run), or a refusal of the hub: ask the owner with a decision of the category `triage`, 2 to 6 options,
-each one an action you can do or a choice the owner makes (`evo-agents worker ask`, see the `using-agent-hub` skill).
-State the diagnosis before you ask, and recommend one option with `--recommended KEY --recommended-reason TEXT`, the
-reason in a sentence the owner can act on from a phone. For an action, add `--reversible yes --undo TEXT` or
-`--reversible no`, and name the failed run and what else the diagnosis rests on with `--evidence run:ID` (repeat it:
-`run:ID:SEQ` for an event of its log, `output:ID`, an https URL).
+Ask the owner only what the owner alone can answer; every other choice is yours. Make it, and write the choice, why
+and how to undo it on a line that starts with `Decision:` in your closing message (the hub writes that line itself for
+the acts above).
+
+- Access the run lacks (cause `credentials`, `origin`, a step that needs a right or a secret the run does not have):
+  a plan or author run asks it as a credential request, `evo-agents worker ask --category credential --env-var NAME`
+  or `--hub-account`, which the hub answers itself when it can. In this thread, ask with `--owner-only reach`: in a
+  project whose default system has ops on, the hub hands a question of reach to the Orchestrator first, which does
+  the step with the owner's rights and answers it (`evo-agents worker ops answer-decision`), and only what it cannot do
+  reaches the owner. Never ask for a secret's value in words.
+- A plan run of a cause the hub does not rerun, an author or review run, a chain of reruns that is full, or a refusal of
+  the hub: ask only when what is left needs the owner, and say why with one reason of `--owner-only`:
+  `product_scope`, `people`, `money`, `irreversible`, `legal_privacy`, `owner_voice`, `physical`, `reach` or `card`
+  (the `using-agent-hub` skill lists what each covers). The hub refuses a question without one (409); then decide it
+  yourself.
+
+Ask with a decision of the category `triage`, 2 to 6 options, each one an action you can do or a choice the owner
+makes: `evo-agents worker ask` (see the `using-agent-hub` skill), or `evo-agents worker triage ask-owner` when you are
+the Orchestrator. State the diagnosis before you ask. Every triage question carries the option you recommend with
+`--recommended KEY --recommended-reason TEXT`, the reason in a sentence the owner can act on from a phone (none for
+`owner_voice` and `physical`), and `--reversible yes --undo TEXT` or `--reversible no`; the hub refuses one without them
+(422). Name the failed run and what else the diagnosis rests on with `--evidence run:ID` (repeat it: `run:ID:SEQ` for
+an event of its log, `output:ID`, an https URL). For example:
+
+```bash
+evo-agents worker ask --category triage --owner-only irreversible \
+  --question "Run #812 failed: its migration drops lumen_orders.notes on the live database. Run it?" \
+  --option "run=Run the migration as written" --option "keep=Keep the column and change the step" \
+  --recommended keep --recommended-reason "Notes still hold data, and a dropped column cannot come back." \
+  --reversible no --evidence run:812
+```

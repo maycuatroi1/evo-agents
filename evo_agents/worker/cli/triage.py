@@ -3,8 +3,9 @@ triage thread does on its own for a failed run (``evo_agents.hub.server.triage.s
 is the frame the hub enforces), for a merge check the hub holds (``evo_agents.hub.server.merge.service.holds``), or the
 Orchestrator of an agent system in a thread the hub opened to it (``evo_agents.hub.server.orchestrator``).
 
-- ``rerun --reason TEXT [--runtime NAME] [--account NAME] [--confirm-cause]``: run the failed run of
-  the thread again for its owner, with a runtime or account that is a fit candidate.
+- ``rerun --reason TEXT [--runtime NAME] [--account NAME] [--confirm-cause] [--fixed COMMIT]``: run the failed run of
+  the thread again for its owner, with a runtime or account that is a fit candidate; ``--fixed`` names the commit that
+  fixes the code a verify failed on.
 - ``plan STEP --reason TEXT --if-revision N [--verify TEXT] [--what TEXT] [--rerun ...]``: change the ``verify`` or
   narrow the ``what`` of a pending step of the failed run's plan, as a new revision under the owner's name.
   ``plan --edits FILE ...`` does it for several steps at once, one revision and one ``Decision:`` line: FILE (``-``
@@ -77,11 +78,19 @@ class TriageRerun(ChatCommand):
     name = "rerun"
     words = "chat triage rerun"
     help = "run the failed run of the thread again for its owner"
-    arguments = FRAME
+    arguments = (
+        *FRAME,
+        Arg(
+            "--fixed",
+            metavar="COMMIT",
+            help="cause verify_failed: the commit you pushed onto the run's branch that fixes the code",
+        ),
+    )
 
     def run(self, ctx: AgentRunContext) -> Result:
         ctx.check()
-        answer = ctx.in_chats("triage/rerun", {"reason": _text(ctx.args.reason), **_options(ctx.args)})
+        fixed = {"fixed": ctx.args.fixed} if ctx.args.fixed else {}
+        answer = ctx.in_chats("triage/rerun", {"reason": _text(ctx.args.reason), **_options(ctx.args), **fixed})
         said = f"Ran the failed run again as run #{answer['run_id']}; the Decision line is message #{answer['message_id']}."
         return Result(answer, Text(said))
 

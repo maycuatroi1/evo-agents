@@ -88,10 +88,34 @@ list them; without evo-kg, evo-hub serves them from the hub's graph.
   the agent it gives the work to, wakes your run.
 - As the Orchestrator, in a thread the hub opened to you: `evo-agents worker triage answer --text TEXT --reason WHY`,
   `triage reassign HANDLE --note TEXT --reason WHY`, or `triage ask-owner --question TEXT --option KEY=LABEL ...
-  --reason WHY`.
+  --reason WHY --owner-only REASON` with `--recommended KEY --recommended-reason TEXT` and `--reversible yes --undo
+  TEXT` or `--reversible no`.
 
 ## Asking the person
 
+- Ask the person only what they alone can answer. Every other choice is yours: make it, and write the choice, why and
+  how to undo it on a line that starts with `Decision:` (in the evidence of a plan step, in a chat run's reply). In a
+  plan, author or chat run each question says why with `--owner-only REASON`, one of:
+
+  | Reason | The question is about |
+  | --- | --- |
+  | `product_scope` | what the product does or leaves out, its priorities |
+  | `people` | who is responsible or approves, or a message to a real person |
+  | `money` | spending money, buying a machine, a price |
+  | `irreversible` | an act on real data or a real environment that cannot be undone |
+  | `legal_privacy` | personal data, a license, compliance |
+  | `owner_voice` | a story, a taste or content only the owner has |
+  | `physical` | something a person must do in the physical world |
+  | `reach` | a step that needs access the run does not have |
+  | `card` | a class of action your autonomy card leaves at ask |
+
+  The hub refuses a question without a reason (409), and `card` for a class the card does not leave at ask; decide
+  those yourself. A credential request (`--category credential`) and a wait carry no reason.
+- A question of reach goes through the Orchestrator first: in a project whose default system has ops on, the hub puts
+  it, and a credential request it cannot answer itself, in the ops queue. The Orchestrator does the step with the
+  owner's rights and answers in the owner's place with `evo-agents worker ops answer-decision DECISION --option KEY
+  --reason TEXT` (or `--text TEXT`); only what it cannot do reaches the owner, in its one `evo-agents worker triage
+  ask-owner`. The owner may reverse such an answer with `evo-agents hub decision reverse`.
 - A question with 2 to 6 natural options is a decision: `ask_member` in a session of a hub project, `evo-agents worker
   ask` in a worker's plan, author or chat run. The person may answer it on a phone with one tap, so the question carries
   what they need to answer without opening anything else:
@@ -104,14 +128,16 @@ list them; without evo-kg, evo-hub serves them from the hub's graph.
 - For example, in a plan run:
 
   ```bash
-  evo-agents worker ask --category merge --question "Merge PR #241 into main now?" \
+  evo-agents worker ask --category merge --owner-only card --question "Merge PR #241 into main now?" \
     --option "merge=Merge it now" --option "wait=Wait for the review" \
     --recommended merge --recommended-reason "The verify of step 3 passed and the PR touches no risk path." \
     --reversible yes --undo "Revert the merge commit on main." \
     --evidence run:812 --evidence https://github.com/maycuatroi1/evo-agents/pull/241 --step 3
   ```
 
-- Without `--recommended`, `worker ask` warns on stderr and asks anyway. A ref in no form above is refused, and the
+- A question of `scope`, `architecture` or `triage` also carries `--recommended` with `--recommended-reason` (not for
+  `owner_voice` or `physical`) and `--reversible yes --undo TEXT` or `--reversible no`; the hub refuses one without them
+  (422). For another category, without `--recommended`, `worker ask` warns on stderr and asks anyway. A ref in no form above is refused, and the
   question with it.
 
 ## Reading results
