@@ -1,19 +1,4 @@
-"""Proposals of a canvas: what an agent or the hub proposes instead of writing it (``propose``), the proposals a member
-reads (``proposals``), and a writer's decision on one (``accept``, ``reject``).
-
-A run that no member commanded, a task run of @strategist (its brainstorm), the value check (naming the evidence it
-proposes a change of status on) and later the Loop, only proposes: a new claim, which starts as an assumption, or a change of a claim named at the rev it was read at
-(``base_rev``, else a 409 as for an edit). The rules of ``rules`` are checked when it is made and again when it is
-accepted, so an agent's proposal never moves a claim to validated, and so are the links it adds (``links``). A proposal
-keeps the fields it sets, why, whether
-it rests on simulated users (``synthetic``) and its provenance. A writer accepts it, which writes the rev as that
-writer's own (kind ``proposal``; the proposal names the claim and the rev), or rejects it, with why; a writer rejects
-open proposals of a canvas together too, with one reason for all (``reject_many``). Once its claim changes, an open
-proposal goes stale (``writes.write_rev``) and is accepted no more; so do the open proposals the Loop's brainstorm of a
-goal made once that goal's statement or metric changes (``brainstorms.stale_for_goal``, from ``server.goals.service``): they
-were brainstormed for a goal that is no more. The caller holds the transaction and the lock of the canvas and has
-checked the role; a refusal raises CanvasError and the transaction writes nothing.
-"""
+"""Proposals of a canvas: what an agent or the hub proposes instead of writing it, and a writer's decision."""
 
 from __future__ import annotations
 
@@ -149,7 +134,7 @@ async def accept(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, propo
     _open(row)
     why = f"proposal {row.id}: {row.reason}"[:MAX_REASON_CHARS]
     if row.kind == "create":
-        await writes.room(conn, canvas, 1)  # a new claim is an assumption: no rule of its status holds it back
+        await writes.room(conn, canvas, 1)
         content = await writes.new_content(conn, canvas, row.fields)
         content = await links.resolved(conn, writer.access, writer.sink, None, content)
         claim_id, number = await writes.insert_claim(conn, writer, canvas, content, why, "proposal")
@@ -158,7 +143,7 @@ async def accept(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, propo
     else:
         number = number_of(row.claim)
         claim = await reads.claim(conn, writer.access, canvas, number, lock=True)
-        if claim.rev != row.base_rev:  # writes.write_rev makes it stale first; a row written around it lands here
+        if claim.rev != row.base_rev:
             raise CanvasError(
                 409, f"{claim.code} changed since rev {row.base_rev}, which proposal {row.id} was made at"
             )
@@ -167,7 +152,7 @@ async def accept(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, propo
         )
         evidence = await writes.facts(conn, [claim.id])
         rules.check(number, claim.content(), after, evidence[claim.id], writer.author.actor)
-        rev = await writes.write_rev(conn, writer, claim, after, why, "proposal")  # stale, as every open one of it
+        rev = await writes.write_rev(conn, writer, claim, after, why, "proposal")
         await _decided(conn, writer, row.id, status="accepted", rev=rev)
     await writes.touch(conn, canvas)
     return number, rev

@@ -14,8 +14,8 @@ from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server.merge.models.passes import MAX_REASON_CHARS
 from evo_agents.hub.server.merge.models.post_merge import MAX_NOTE_CHARS
 
-MAX_EVENTS = 100  # of a merge request's ledger, the newest, on the route
-MAX_SAMPLES = 50  # on the route, those waiting for an answer first
+MAX_EVENTS = 100
+MAX_SAMPLES = 50
 
 
 class MergeEvent(BaseModel):

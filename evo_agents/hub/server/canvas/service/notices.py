@@ -1,13 +1,4 @@
-"""The notice ``canvas_baseline``: a baseline of a canvas waits for the review of the project's writers (criterion a6 of
-plan living-lean-canvas).
-
-The hub sends it into the Inbox of each writer and admin of the project who may read the canvas's label through the
-project's hub sink and may decide at least one waiting item of the baseline (one who changed the status of every item
-may not, unless the config's ``self_approval`` is on). Telegram, a members' channel like the web, forwards it as it forwards every notice; the link opens the
-baseline's page on the hub's web (``web/src/app/(app)/p/[project]/x/canvas``), where each item is decided. A decision
-needs no run, so the baseline is no decision of the hub (``decisions.run_id`` is NOT NULL); it is a notice, as
-@builder's proposals are.
-"""
+"""The notice ``canvas_baseline``: a baseline of a canvas waits for the project's writers."""
 
 from __future__ import annotations
 
@@ -24,7 +15,7 @@ from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import holds
 
-NOTICE = "canvas_baseline"  # evo_agents.hub.runs.core.NOTICE_KINDS
+NOTICE = "canvas_baseline"
 
 
 def link(project: str, slug: str, number: int) -> str:

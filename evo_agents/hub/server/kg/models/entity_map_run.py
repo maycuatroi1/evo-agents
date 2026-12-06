@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub.kg.runs import entity_map as model
 
-KG_ENTITY_MAP = "kg.entity_map"  # the audit action of an asked-for run and of its review run
+KG_ENTITY_MAP = "kg.entity_map"
 MAX_LISTED = 10
 ERROR_CHARS = 2000
 

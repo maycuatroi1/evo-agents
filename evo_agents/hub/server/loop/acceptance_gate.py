@@ -1,23 +1,4 @@
-"""A build of the Loop keeps every acceptance criterion of its use cases, or asks their owner (plan
-delivered-means-verified, criterion a3).
-
-The author run of a build is told each criterion of each of its use cases by id (``UC ORD-1 ac2``, ``texts``) and asked
-to name every id in the acceptance of its plan. When the run ends, the plan the build would deliver (the run's own, or
-one that covers the build) is read (``gaps``): a criterion its acceptance does not name, one its non-goals name, or an
-open question marked ``blocking: true`` keeps the build from its deliver (``rules.move_build``). The build waits for a
-person instead (``waiting_human``, ``acceptance_gap``), and ``ask`` puts a decision of category loop to the owner of the
-use cases (the config ``owners`` of the plugin srs for the group of their codes, else the owner of the goal) with two
-options:
-
-- ``rewrite``: the build is queued again with the owner's words, and a new author run writes the plan again with them
-  (``texts`` carries the words; a plan that covers the build is not taken in its place).
-- ``waive``: each criterion the plan leaves out is waived for this version with the owner's words as the reason (a row
-  of ``srs_acceptance_results``, as ``hub srs ac waive`` writes), the blocking questions of that revision of the plan
-  stand as answered, and the build goes on to its deliver at the next tick.
-
-A criterion waived already is not asked for. A build with no use case, or whose use cases hold no criterion and whose
-plan asks nothing blocking, goes on as before. Nothing here changes the ledger of delivery.
-"""
+"""Keeps a build of the Loop from its deliver until its plan names every acceptance criterion, or asks the owner."""
 
 from __future__ import annotations
 
@@ -62,8 +43,8 @@ log = logging.getLogger(__name__)
 
 GAP = ACCEPTANCE_GAP
 REWRITE, WAIVE = "rewrite", "waive"
-SRS = "srs"  # the plugin whose config names the owners of use cases
-WAIVED_OUTCOME = "waived"  # srs_acceptance_results.outcome of a waiver
+SRS = "srs"
+WAIVED_OUTCOME = "waived"
 OPTIONS = (
     (
         REWRITE,
@@ -72,7 +53,7 @@ OPTIONS = (
     ),
     (WAIVE, "Waive them", "the criteria the plan leaves out are waived for this version, your words as the reason"),
 )
-SHOWN = 20  # criteria and questions a decision lists
+SHOWN = 20
 QUESTION_CHARS = 300
 
 

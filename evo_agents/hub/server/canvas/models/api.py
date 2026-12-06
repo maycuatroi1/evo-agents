@@ -48,7 +48,7 @@ from evo_agents.hub.tables.areas.canvas import (
     VERDICTS,
 )
 
-CODE = r"^(?:[Cc][Ll]-)?[1-9][0-9]{0,8}$"  # content.CODE
+CODE = r"^(?:[Cc][Ll]-)?[1-9][0-9]{0,8}$"
 Reason = Field("", max_length=MAX_REASON_CHARS, description="why, kept with each rev it writes")
 UseCases = Field(description="the codes of the use cases of the plugin srs it links, sorted")
 SignalKeys = Field(description="the keys of the project's signals it links, sorted")

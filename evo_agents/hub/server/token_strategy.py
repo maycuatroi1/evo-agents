@@ -1,30 +1,4 @@
-"""The Token strategy at a run's claim (plan token-and-quota-economy, criterion a3): the hub rates the run's difficulty
-and gives it the model of the strategy before its credentials are leased (``evo_agents.hub.model.router`` has the
-rules), and keeps what it did on the run (``runs.routing``).
-
-``decide`` runs in the claim's transaction, once the run is leased, for a run of a routed kind and runtime that names no
-model and whose agent profile does not pin one, while the project's policy has routing on:
-
-- it rates the run: a step by its plan (``rate_step``), any other run by its request or chat message and the role of its
-  agent (``rate_prompt``), a chat run that works on plan steps at least as hard as the hardest of them (``with_steps``:
-  the coordinator of a plan handed to a system, its open steps; an ask that names a step, that step); a free prompt
-  the rules cannot rate is left to the worker's scorer, unless ``routing.scorer`` is ``off``;
-- a run whose run before it failed on easy or medium goes one level up: the run it retries or reruns, else the last run
-  of the same step and kind (the next dispatch of the step);
-- it reads the quota of the run's subscription: the env accounts of a model the run may be leased (its agent's account
-  pool, else its dispatcher's own), the most of a weekly window left among those not paused nor cooling down, a weekly
-  budget counting as one (``accounts.service.budgets``); none live: used up;
-- it takes the strategy's model for the difficulty (``model_router.choose``) and places it: a gateway model goes through
-  the gateway when the gateway serves its prefix, the worker's daemon runs gateway runs and the run may use an account
-  of the prefix (``gateway.service.accounts``), and sets ``runs.gateway_provider``, so the run's lease is a gateway key of the
-  run (``gateway.service.leases``); a runtime's own model is Claude Code's, so a run on another runtime keeps its own model.
-  A model the run cannot take falls back to the ladder's, and a model the profile's allowlist leaves out is not taken.
-
-A run the hub leaves to the scorer gets the strategy's model of each difficulty (``choices``), the medium one leased
-first; when the worker's report names another, ``reported`` moves the run's gateway prefix to that model's, and the
-worker takes its leases again before its agent starts. ``reported`` also keeps what the hub rated in every later report
-of the run, which carries the worker's own record. ``recommend`` gives a step's difficulty and model to its handoff.
-"""
+"""The Token strategy at a run's claim: rate the run's difficulty and pick the model for it."""
 
 from __future__ import annotations
 
@@ -47,8 +21,8 @@ from evo_agents.hub.server.runs.service.views import current_plan
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.hub.tables import core as tables
 
-MAX_RATED_CHARS = 20_000  # of a request or a chat message the rules read
-USED_UP = Quota(weekly_left=0.0, five_hour_used=1.0, known=True)  # every account of the subscription paused or cooling
+MAX_RATED_CHARS = 20_000
+USED_UP = Quota(weekly_left=0.0, five_hour_used=1.0, known=True)
 
 
 def _run_query(run_id: int):
@@ -268,7 +242,7 @@ async def _routing_of(conn: AsyncConnection, row) -> dict | None:
     if model_router.pinned_by_profile(profiles.allowed(_permissions(row), "model")):
         return None
     from evo_agents.hub.server.autonomy.service.policies import (
-        effective_policy,  # it imports the Loop, which reads runs
+        effective_policy,
     )
 
     return model_router.routing_section(await effective_policy(conn, row.project_id))
@@ -352,10 +326,10 @@ async def reported(conn: AsyncConnection, run_id: int, routing: dict) -> dict:
     r = tables.runs
     row = (await conn.execute(select(r.c.routing).where(r.c.id == run_id))).first()
     stored = row.routing if row is not None and isinstance(row.routing, Mapping) else None
-    if stored is None or "strategy" not in stored:  # the worker's own rating, as before the hub rated runs
+    if stored is None or "strategy" not in stored:
         return routing
     merged = {**{key: value for key, value in stored.items() if key in model_router.HUB_KEYS}, **routing}
-    for key in model_router.HUB_KEYS:  # a key the worker left null keeps the hub's
+    for key in model_router.HUB_KEYS:
         if routing.get(key) is None and stored.get(key) is not None:
             merged[key] = stored[key]
     held = stored.get("choices")
@@ -364,7 +338,7 @@ async def reported(conn: AsyncConnection, run_id: int, routing: dict) -> dict:
     if stored.get("pending"):
         merged["pending"] = False
     if stored.get("pending") and model in choices.values():
-        split = gateway_runs.split(model)  # a choice of a prefix the gateway serves went through it at the claim
+        split = gateway_runs.split(model)
         merged["gateway"] = split[0] if split is not None else None
         if merged["gateway"] != stored.get("gateway"):
             await conn.execute(update(r).values(gateway_provider=merged["gateway"]).where(r.c.id == run_id))
@@ -376,7 +350,7 @@ async def recommend(conn: AsyncConnection, project_id: int, owner_id: int, plan:
     if step is None:
         return {"difficulty": None, "recommended_model": None, "routing_reason": None}
     rating = model_router.rate_step(step, plan)
-    level = rating.difficulty or model_router.FALLBACK  # the rules rate every step
+    level = rating.difficulty or model_router.FALLBACK
     from evo_agents.hub.server.autonomy.service.policies import effective_policy
 
     policy = await effective_policy(conn, project_id)

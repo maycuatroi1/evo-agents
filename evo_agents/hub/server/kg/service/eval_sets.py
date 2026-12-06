@@ -25,7 +25,7 @@ def parsed(name: str, entries: list[dict]) -> QuestionSet:
     lines = [json.dumps({"set": name})] + [json.dumps(entry, ensure_ascii=False) for entry in entries]
     try:
         return parse_set(lines)
-    except QuestionError as exc:  # line 1 is the header: line n + 1 is question n
+    except QuestionError as exc:
         raise HTTPException(422, f"{exc} (line n + 1 is question n)") from None
 
 

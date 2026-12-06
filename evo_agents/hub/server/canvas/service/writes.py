@@ -1,17 +1,4 @@
-"""Keeping canvases: a new canvas, archiving one, an edit of its claims (``edit``), an undo (``undo``), and evidence
-(``add_evidence``, ``withdraw_evidence``, ``confirm_evidence``).
-
-Every change of a claim is a new rev with the claim's whole content and its provenance (``Author``). An edit names
-each claim it changes with the rev it was read at (``base_rev``): the claim's rev goes up by an UPDATE that holds only
-while the rev is still that one, in the transaction that writes the rev, and a claim changed since makes the whole
-edit a 409 whose detail holds, per claim, the rev asked for, the rev it is at, who changed it, both contents and what
-differs. An undo takes back the claim's current rev by writing the content of the rev before it; undoing a first rev
-archives the claim. The rules of ``rules`` hold on every path, and a link an edit adds is checked against the project
-(``links``). Every rev emits the event ``canvas.claim``
-(``events``) in its transaction. Evidence is no part of a rev: it is only added, and withdrawn by marking it. The
-caller holds the transaction and the lock of the canvas (``reads.canvas(lock=True)``) and has checked the role; a
-refusal raises CanvasError, and the transaction writes nothing.
-"""
+"""Keeping canvases: a new canvas, archiving one, edits and undos of claims, and evidence."""
 
 from __future__ import annotations
 
@@ -244,7 +231,7 @@ async def undone(conn: AsyncConnection, row: ClaimRow, since: int | None = None)
             raise CanvasError(409, f"{row.code} is at its first rev and archived already: there is nothing to undo")
         return replace(row.content(), archived=True)
     before = await store.rev(conn, row.id, since - 1)
-    if before is None:  # a rev is never deleted; this is a broken row
+    if before is None:
         raise CanvasError(409, f"{row.code} has no rev {since - 1} to go back to")
     return before.content
 

@@ -1,22 +1,5 @@
-"""The key of the entities step of a build on the hub (plan kg-zip-to-answers, step 2): a strategy whose ``entities``
-mapping reaches an OpenAI-compatible ``url`` (such as OpenRouter) through an llm-backend sink names the variable of its
-key in ``key_env``; the hub's build (``evo_agents.hub.kg.build.build.run_build``) opens it here from a member's secret and
-hands it to the step in memory (``evo_agents.kg.entities.core.run``, ``keys``), never through the environment of the worker.
-
-The secret is a live one, not expired, sealed, of a member (never an agent profile's), and either bound to the project
-for any worker (a binding with no worker and no pool), or owned by the member who created the project
-(``projects.created_by``), so a project made from an upload uses its creator's key without a step by hand. Two kinds
-answer: an env secret whose ``env_var`` is ``key_env``, and a provider account whose base URL is on the host of the
-mapping's url. A bound secret comes before the creator's own, the env kind before the provider kind, the newest first.
-
-A key goes only where it belongs, since a writer of the project's settings names both the url and ``key_env``: the url
-is https, an env secret answers only when its variable is one of ``KEY_HOSTS`` and the url is on that variable's host
-(OPENROUTER_API_KEY to openrouter.ai, never GITHUB_TOKEN anywhere), and a provider account only on its base URL's host.
-
-Nothing here logs, returns into coverage or writes the value: the build records ``secret:<id>`` alone, as the audit
-names a secret. Without EVO_HUB_SECRETS_KEY (no sealer) or without a secret that answers, the step stops before any
-call and says why in its coverage (``evo_agents.kg.entities.core``).
-"""
+"""Opens the key of a build's entities step from a member's secret, only for the host it belongs to
+(docs/kg-strategies.md)."""
 
 from __future__ import annotations
 
@@ -31,7 +14,6 @@ from evo_agents.hub.tables import core as tables
 
 ENV_KIND = "env"
 
-# The variables of an env secret the build hands to an entities url, each with the hosts its key belongs to.
 KEY_HOSTS = {
     "OPENROUTER_API_KEY": frozenset({"openrouter.ai"}),
     "OPENAI_API_KEY": frozenset({"api.openai.com"}),

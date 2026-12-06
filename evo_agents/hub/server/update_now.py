@@ -1,20 +1,4 @@
-"""An owner's Update now of a worker, and the commit of the tag nightly the hub last read.
-
-POST /v1/workers/{id}/update-now asks the worker's daemon to update itself to nightly now rather than once idle: it
-claims no new run, lets the runs it holds end (none is stopped), updates, and claims again. POST
-/v1/workers/{id}/update-now/cancel withdraws the request. Both take the rights and the refusals of drain
-(``evo_agents.hub.server.workers.routes.workers``): the owner or a hub admin, 404 for anyone else, 409 for a revoked worker; and the
-hub refuses a request with 409 and why when the worker's version is locked, when its daemon does not say update_now
-in its features, or when it runs the commit of nightly the hub read already. Asking again while a request is open, or
-cancelling when none is, changes nothing and is not audited; every other request and cancel is.
-
-The heartbeat answer carries the open request (``update_now``) to a daemon that says update_now, and the hub ends the
-request on the heartbeat that shows it ended (``settle``): current, the daemon runs the commit of nightly the hub
-read; failed or impossible, as the daemon reports them in self_update.update_now for this request; impossible too
-when the worker's version is locked, when the daemon says it is locked or cannot update itself (self_update.state),
-or when it no longer says update_now. The worker keeps the last request with how and when it ended
-(workers.update_*), which GET /v1/workers shows.
-"""
+"""An owner's Update now of a worker, and the commit of the tag nightly the hub last read."""
 
 from __future__ import annotations
 
@@ -35,7 +19,7 @@ log = logging.getLogger(__name__)
 
 LOCKED = "its owner locked the worker's version"
 NOT_SAID = f"its daemon does not say {runs.UPDATE_NOW} in its features"
-CANNOT = ("locked", "unsupported")  # the states of self_update in which the daemon cannot update itself
+CANNOT = ("locked", "unsupported")
 
 
 async def nightly_read(conn: AsyncConnection) -> NightlyRead | None:

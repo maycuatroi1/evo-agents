@@ -1,61 +1,4 @@
-"""The night's figures of a project and its review run: the job ``curator.collect`` and what ``fire_schedules`` asks
-of it. ``evo_agents.hub.curator.review`` holds the model (lenses, causes, the prompt), ``evo_agents.hub.server.curator`` the
-night shift whose schedule queues the run, and ``evo_agents.hub.server.proposals`` what the run writes.
-
-``collect`` is the job ``curator.collect``, every minute: it first measures the knowledge graph of each project with a
-night shift whose last measure is old enough (``kg_health.measure``); then for each night_shift schedule that is not
-paused, inside its charter's window, under the schedule's row lock (a schedule another job holds is passed over), it
-counts the night's figures once (``ensure_figures``), as the owner of the schedule may read the project, and keeps them
-in curator_figures; then, when the night shift may queue a run now (no run of the schedule queued or held, under the
-night's runs and budget, the worker on duty live), it queues the night's review run (``queue_review``). Each pass also
-opens again the proposals deferred until a moment that has passed. ``fire_schedules`` asks ``queue_review`` too before
-it queues a plan run, so the review comes first in a night whichever job runs first.
-
-The figures are counted without any model, over the REVIEW_DAYS (the charter's ``review.days``) before the moment they
-are counted, from what the hub holds and the schedule's owner may read: per tool, the calls and failures of the runs
-that ended (run_tool_stats) and of the sessions; per Bash program, those of the sessions, with their failures of a
-wrong call (usage_errors) and of the environment (env_errors) as the sessions' digests tell them
-(``evo_agents.hub.sessions.friction``); per skill (``skills``), its loads in the sessions' digests (typed with /name among them)
-and in runs, the friction in those sessions from each load to the person's next turn (Bash commands, failures by kind,
-interrupts, corrections) next to the baseline of every digest that counts skills, and what came of the runs that loaded
-it (done, the steps they reported done after the worker ran their verify again, failed and lost by cause); the failures
-that come from the environment, from the sessions' failed results, the failed tool calls of the runs and the errors of
-the runs, by cause (``review.environment_cause``); the runs that failed or were lost, by cause: the one the worker
-reported (runs.failure_cause), else the one read in the error (``review.run_cause``); the commands run again and again
-across sessions; the turns of the person that correct the agent; the open items of the plans (tech_debt, debt,
-open_questions); the steps of active plans that have not moved for STUCK_DAYS; the runs, sessions and decisions of the
-span; and what the worker on duty last said of keeping the project's graph fresh (``kg_sync_figures``), a sync that
-failed with its error;
-and the health of the project's knowledge graph (``kg_health``, ``evo_agents.hub.server.kg.routes.health``): how far each git
-source lags its default branch and the files it lacks or holds stale, at the latest measure, what the builds of the span
-covered, and what agents got from the graph; and the ``runtime`` and the ``harness`` of the sessions and runs
-(``evo_agents.hub.server.runtime_figures``): their tokens, the prompt cache, the context, the compactions, the cost of
-each session, run and merged pull request, the time of each hook and tool, and what the harness puts into every
-context, by source, with the always-loaded files of each repo; and the ``product`` the lens product reads
-(``evo_agents.hub.server.product_figures``): the active goals with their metrics, the signals of the span and the
-canvases of a project that enables the plugin canvas. The sessions are their facets
-(``evo_agents.hub.server.facet_figures``):
-each session's whose transcripts or digest the owner may read, a digest the job hub.analyze_facets has not read yet as
-its facet would be, and a local run's only when its member is the schedule's owner. The night's figures add ``weekly``,
-the weekly series of every facet the owner may read, over the whole history, ``facets``, how far the facets of the
-project are (``evo_agents.hub.sessions.facets.job.coverage``, and under ``llm`` those of the model), and ``clusters``, the groups
-of the facets of the model of 3 sessions or more, counted again (``evo_agents.hub.server.history``). Each entry names
-evidence a finding can cite as it is
-(``session:ID:FIELD:INDEX``, ``run:ID:SEQ``). Learned skills waiting for review and the open items of reports live in
-files, not on the hub: the worker counts them in the review run's worktrees (``evo_agents.worker.run.ReviewRun``). A
-session, a plan, and the runs of a plan, that the schedule's owner may not read through the project's hub sink are left
-out. The review run counts as one of the night's runs, and its cost as part of the night's. The same data counted again
-gives the same figures: every list is ordered by its counts and then by keys.
-
-The review run is a run of kind review, dispatched as the owner of the schedule (dispatched_via schedule), pinned to the
-worker on duty, which must say it runs review runs, over the repos of the project the worker has a checkout of, with the
-Reviewer's runtime and model of the charter and the night's caps, the review's own (``review.budget_usd``) below them.
-A project has at most one review run a night, and one active at a time; under the charter's review.trigger, only a
-night it is due (``review_trigger``), with figures from the previous review. Its prompt is ``review.build_review_prompt``
-over the night's figures and the lenses of the night, which the run's first event names, and on a night of the lens
-product the plugins it may propose through (PRODUCT_PLUGINS the project enables); ``looks_through`` tells those
-plugins whether a run is such a review run.
-"""
+"""The night's figures of a project and the queueing of its review run (job ``curator.collect``)."""
 
 from __future__ import annotations
 
@@ -109,19 +52,19 @@ from evo_agents.hub.tables.areas.kg import OPTIMIZE_ACTIVE
 
 log = logging.getLogger(__name__)
 
-REVIEW = "curator.review"  # a schedule queued the night's review run: "<project> run:<id> night=<date> lenses=..."
-STUCK_DAYS = 3  # a step of an active plan that has not moved for this long is stuck
-MAX_FAILED_EVENTS = 2000  # failed tool calls of runs one count reads
-TOP = 30  # entries of a list of figures
-SAMPLES = facet_figures.SAMPLES  # runs, sessions and evidence an entry names
+REVIEW = "curator.review"
+STUCK_DAYS = 3
+MAX_FAILED_EVENTS = 2000
+TOP = 30
+SAMPLES = facet_figures.SAMPLES
 OPEN_ITEMS = 50
 CLOSED = frozenset({"done", "fixed", "resolved", "answered", "closed", "wontfix", "dropped", "merged", "cancelled"})
 DEBT_SECTIONS = ("tech_debt", "debt", "open_questions")
-PRODUCT_PLUGINS = ("canvas", "builder")  # the plugins the lens product proposes through, where the project enables them
-SHELL_TOOLS = frozenset({"Bash", "shell"})  # Claude Code's and Codex's tool of the commands a digest's bash counts
-KIND_KEYS = ("usage_errors", "env_errors")  # the kinds of a program's failures the figures name
-COMPOUND_KEYS = ("calls", "errors", "usage_errors", "env_errors", "other_errors")  # a digest's bash_compound
-DIGEST_PARTS = ("tools", "bash_kinds", "bash_compound", "skills", "interrupts", "turns")  # what _skill_digests reads
+PRODUCT_PLUGINS = ("canvas", "builder")
+SHELL_TOOLS = frozenset({"Bash", "shell"})
+KIND_KEYS = ("usage_errors", "env_errors")
+COMPOUND_KEYS = ("calls", "errors", "usage_errors", "env_errors", "other_errors")
+DIGEST_PARTS = ("tools", "bash_kinds", "bash_compound", "skills", "interrupts", "turns")
 
 
 def _ended_runs(project_id: int, plans: list[str], since: datetime, until: datetime):
@@ -130,9 +73,7 @@ def _ended_runs(project_id: int, plans: list[str], since: datetime, until: datet
         r.c.project_id == project_id,
         r.c.kind != "local",
         (r.c.plan_id.in_(plans)) | (r.c.kind == "review"),
-        r.c.id.not_in(
-            kg_answer_runs.answer_runs()
-        ),  # the runs of answer jobs ask a writer's questions, not the night's
+        r.c.id.not_in(kg_answer_runs.answer_runs()),
         r.c.finished_at >= since,
         r.c.finished_at < until,
     )
@@ -238,7 +179,7 @@ def _baseline(rows) -> dict:
     base = Counter()
     for row in rows:
         if not isinstance(row.skills, list):
-            continue  # a digest of a client that did not count skills
+            continue
         base["digests"] += 1
         for item in _list(row.tools):
             if isinstance(item, dict) and item.get("gen_ai.tool.name") in SHELL_TOOLS:
@@ -442,7 +383,7 @@ async def _counted(
         "skills": skills,
         **ran,
         **planned,
-        "learned_skills": None,  # in files of the worktrees: the review run's worker counts them
+        "learned_skills": None,
         "decisions": await _decision_figures(conn, access.project_id, plans, since),
         "kg_health": await kg_health.figures(conn, access, plans, since, until, held),
         "runtime": spent,
@@ -525,12 +466,12 @@ async def ensure_figures(conn: AsyncConnection, due, night: date, access: Projec
 @dataclass(frozen=True)
 class Gate:
     night: date
-    figures: object  # curator NightFigures
+    figures: object
     budget: dict
     access: ProjectAccess
     duty: Duty
-    inside: bool = True  # inside the window; outside it, the gate is for the Curator's changes alone (shift_hours)
-    avoid: frozenset[str] = frozenset()  # runtimes whose dependency waits its backoff (infra_breaker): none queued on
+    inside: bool = True
+    avoid: frozenset[str] = frozenset()
 
 
 def _review_budget(charter: dict, budget: dict) -> dict | None:
@@ -582,14 +523,14 @@ async def queue_review(conn: AsyncConnection, due, gate: Gate, *, hold: bool = F
     except Exception:
         log.exception("the night's figures were not counted", extra={"project": due.project})
         return None
-    if row is None or row.run_id is not None:  # not due yet under review.trigger, or reviewed already
+    if row is None or row.run_id is not None:
         return None
     optimized = None
     if gate.inside:
         try:
             async with conn.begin_nested():
                 optimized = await kg_optimize.night_run(conn, due, gate.night)
-        except Exception:  # the night's review goes on without its KG optimize run
+        except Exception:
             log.exception("the night's KG optimize run did not start", extra={"project": due.project})
         if hold and kg_optimize.holds_review(optimized, await conn.scalar(select(func.now()))):
             log.info("the review run waits for the KG optimize run's measure", extra={"project": due.project})
@@ -627,7 +568,7 @@ async def queue_review(conn: AsyncConnection, due, gate: Gate, *, hold: bool = F
     }
     try:
         run_id = await insert_run(conn, values)
-    except IntegrityError as exc:  # another review run of the project is active
+    except IntegrityError as exc:
         if isinstance(exc.orig, psycopg.errors.UniqueViolation):
             return None
         raise
@@ -719,8 +660,8 @@ async def queue_optimize_review(conn: AsyncConnection, due, gate: Gate, optimize
 
 
 async def _remembered(conn: AsyncConnection, row, run_id: int, lenses: list[str]) -> tuple[dict, list]:
-    from evo_agents.hub.server.history.service import readers  # it reads the proposals and runs of these routes
-    from evo_agents.hub.server.playbook import service as playbook  # they read the proposals and runs of these routes
+    from evo_agents.hub.server.history.service import readers
+    from evo_agents.hub.server.playbook import service as playbook
     from evo_agents.hub.server.runs.service import earlier
 
     access = await readers.owner_access(conn, row.dispatched_by, row.project_id)
@@ -730,8 +671,8 @@ async def _remembered(conn: AsyncConnection, row, run_id: int, lenses: list[str]
 
 
 async def _assigned(conn: AsyncConnection, owner_id: int, project_id: int, night: date | None) -> list[dict]:
-    from evo_agents.hub.server.history.service import readers  # it reads the proposals and runs of these routes
-    from evo_agents.hub.server.probes.service import fixes as probe_fixes  # it reads these routes' runs
+    from evo_agents.hub.server.history.service import readers
+    from evo_agents.hub.server.probes.service import fixes as probe_fixes
     from evo_agents.hub.server.security import MACHINE, Principal
 
     access = await readers.owner_access(conn, owner_id, project_id)
@@ -750,10 +691,10 @@ async def review_prompt(conn: AsyncConnection, view) -> str:
         await conn.execute(select(r.c.project_id, r.c.schedule_night, r.c.dispatched_by).where(r.c.id == view.id))
     ).one()
     answering = await kg_answers.prompt_of(conn, view.id)
-    if answering is not None:  # the run of a batch of an answer job: its questions, never the Curator's prompt
+    if answering is not None:
         return answering
     asking = await kg_init_db.STORE.of_questions_run(conn, view.id)
-    if asking is not None:  # the run that writes a kg_init run's starter questions: counts only, never an item
+    if asking is not None:
         return review.build_review_prompt(
             view.project,
             None,
@@ -764,7 +705,7 @@ async def review_prompt(conn: AsyncConnection, view) -> str:
             optimize=["", ((asking.body or {}).get("questions") or {}).get("prompt") or ""],
         )
     mapping = await kg_entity_map_db.STORE.of_agent_run(conn, view.id)
-    if mapping is not None:  # the review run of an entity map run: counts only, never an item
+    if mapping is not None:
         return review.build_review_prompt(
             view.project,
             None,
@@ -775,7 +716,7 @@ async def review_prompt(conn: AsyncConnection, view) -> str:
             optimize=["", (mapping.body or {}).get("prompt") or ""],
         )
     initiated = await kg_init_db.STORE.of_agent_run(conn, view.id)
-    if initiated is not None:  # the review run of a kg_init run: no night, its own lens and prompt
+    if initiated is not None:
         earlier, playbook = await _remembered(conn, row, view.id, ["kg_init"])
         return review.build_review_prompt(
             view.project,
@@ -824,7 +765,7 @@ async def review_prompt(conn: AsyncConnection, view) -> str:
         assignments=assignments,
         optimize=None if optimized is None else optimize_model.prompt_lines(optimized.id, optimized.body or {}),
     )
-    if entities is not None and entities[2] > 0:  # the entities step's items that only a run with claude answers
+    if entities is not None and entities[2] > 0:
         prompt += kg_entity_relay.prompt_line(view.project, entities[2])
     return prompt + await system_curation.prompt_section(conn, row.project_id, list(lenses), charter, held)
 
@@ -866,7 +807,7 @@ async def collect(
     engine: AsyncEngine, *, now: datetime | None = None, github_app=None, blobs=None, data_dir=None
 ) -> dict:
     from evo_agents.hub.server.curator.repository.shift import due_schedules
-    from evo_agents.hub.server.curator.service.shift import gate_of  # it imports this module
+    from evo_agents.hub.server.curator.service.shift import gate_of
 
     measured = optimized = initiated = mapped = None
     if data_dir is not None:
@@ -874,7 +815,7 @@ async def collect(
             "measuring the knowledge graphs failed",
             lambda: kg_health.measure(engine, github_app=github_app, blobs=blobs, data_dir=data_dir, now=now),
         )
-        optimized = await _side(  # by the database's clock
+        optimized = await _side(
             "moving the KG optimize runs on failed",
             lambda: kg_passes.advance_optimize(engine, blobs=blobs, data_dir=data_dir),
         )
@@ -899,7 +840,7 @@ async def collect(
                     queued = await queue_review(conn, row, gate, hold=data_dir is not None)
                     word = "review" if queued is not None else "collected"
                 outcomes[word] += 1
-        except Exception:  # one schedule failing leaves the others their turn
+        except Exception:
             log.exception("collecting a night failed", extra={"project": row.project, "schedule_id": row.id})
             outcomes["failed"] += 1
     found: dict = {**dict(sorted(outcomes.items())), "reopened": reopened}

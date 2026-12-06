@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-MAX_REASON_CHARS = 1000  # of an admin's reason for a pass, in the ledger's line
-AUDIT_REASON_CHARS = 300  # of it in the audit's target
-PERSON = "person"  # the key of the detail of a ledger line that is an admin's pass: their login
+MAX_REASON_CHARS = 1000
+AUDIT_REASON_CHARS = 300
+PERSON = "person"
 
 
 @dataclass(frozen=True)

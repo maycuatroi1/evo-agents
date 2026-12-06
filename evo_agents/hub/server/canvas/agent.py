@@ -1,30 +1,4 @@
-"""The tools of the plugin canvas on the hub's /mcp, which @strategist's agent reads, edits, proposes, adds evidence
-and judges with (criteria a5 and a4 of plan living-lean-canvas): ``canvas__read``, ``canvas__signals``,
-``canvas__edit``, ``canvas__undo``, ``canvas__propose``, ``canvas__evidence`` and ``canvas__judge``.
-
-The hub lists them in a session whose project enabled the plugin, and checks their arguments against the manifest's
-schemas first (``tools``). Each acts for a person (``acting``); a refusal is the tool's error text, and nothing is
-written.
-
-- ``read`` and ``signals`` answer anyone with a grant on the project, through the session's sink.
-- ``edit`` and ``undo`` answer the agent of a chat run of @strategist alone (the profile of the project's agent type
-  ``strategist``, while it is on), for a person who holds writer: the member's command applies at once, written as an
-  agent's rev for that member, with the run, its runtime and model and the message that asked for it. A claim it makes
-  starts as an assumption. ``undo`` without claims takes back the member's last command (``commands``).
-- ``propose`` and ``evidence`` answer the agent of a chat or task run of @strategist: a proposal changes nothing until
-  a writer accepts it, so a task run (a brainstorm) changes no claim; a new claim proposed carries a test card with a
-  hypothesis and a test. Evidence an agent adds counts toward validated only once a writer confirms it; a simulation
-  is always synthetic. ``propose`` also answers the agent of the Curator's review run on a night of the lens product
-  (``acting.proposing_run``; plan loop-engine, criterion a9), for the night shift's owner; every other tool that
-  writes refuses it.
-- ``judge`` answers the agent of a judging run alone, the task run the value check hands @strategist (``judging``):
-  the items of its run, and a verdict with why on each. A judging run calls no other tool of the plugin: each refuses
-  it, so it reads nothing but its items and changes, proposes and adds nothing.
-
-Nothing here moves a claim to validated (``rules.check`` refuses an agent that, whoever asked), confirms evidence,
-decides a proposal or a baseline: those routes refuse the token of a run. An edit or an undo queues a build of the
-project's knowledge graph, as the routes do.
-"""
+"""The MCP tools of the canvas that @strategist's agent reads, edits, proposes, adds evidence and judges with."""
 
 from __future__ import annotations
 
@@ -57,11 +31,11 @@ from evo_agents.hub.server.canvas.service.commands import undo_command, undone_t
 from evo_agents.hub.server.signals.service import readable
 from evo_agents.hub.tables.areas.canvas import CELLS
 
-SHOWN_REVS = 10  # of a claim, the latest
+SHOWN_REVS = 10
 SHOWN_PROPOSALS = 50
 DEFAULT_DAYS = 30
 DEFAULT_LIMIT = 50
-FEEDBACK_CHARS = 300  # of a piece of feedback a series shows
+FEEDBACK_CHARS = 300
 RACE = "another write in the project took a claim's number at the same moment: nothing was written; try again"
 CLAIM_FIELDS = ("cell", "text", "status", "confidence", "delivery", "position", "test_card", "archived", *LINKS)
 

@@ -1,45 +1,4 @@
-"""The hub's merge queue on GitLab, up to its gate before merge (plan gitlab-merge-queue, criterion a4; the rules are
-``evo_agents.hub.merge.gate``'s): the job that reads the merge requests of each repo an autonomy policy has in mode
-auto, opens those of the hub's runs, runs the gates on each one and queues its Judges; the hand-off of the Curator's
-merge requests its Judge passed. ``evo_agents.hub.server.merge.service.judge`` holds the judge runs; ``service.gate_pass`` the pass over one repo, and
-``repository.gate`` the queries of the rows and their ledger.
-
-``advance`` is one pass of the job ``hub.merge_queue``. For each project with a policy (or with merge requests still
-in its queue), and each repo of it: a repo in mode off has its merge requests leave the queue (``closed``), open for a
-person again. A repo in mode auto that no forge secret of the project covers is left as it is: the hub cannot read
-GitLab for it, and nothing of it moves. Otherwise the hub opens the forge secret (``forge.forge_token``) and, through
-the GitLab client, for as long as the pass needs it:
-
-- opens the merge request of each plan whose steps in the repo are all done, from the branch the plan names for it,
-  once a plan run or step run of the plan ended done since the repo went to mode auto (``merge_gate.auto_since``), and
-  of each task run that ended done since then and pushed its branch of the repo; or takes the merge request open of
-  that branch already. GitLab refusing is kept as the row's reason, and tried again after OPEN_RETRY. Each opening is
-  audited (``merge.open``).
-- takes each merge request labeled ``merge.opt_in_label`` by a member of role Developer or above (resource label
-  events), and finds the merge request of each Curator's change handed to it (``curator_judged``) by its branch.
-- reads each merge request of the queue again: out of scope, it leaves the queue; a new head sends it back to the
-  first gate; in ``gating`` it runs gates 0 to 3 and computes the risk (gate 6) with the knowledge graph, read as the
-  admin who wrote the policy; in ``judging`` it queues the next judge run (``merge_judge.queue_judge``) or, after
-  JUDGE_ATTEMPTS runs without a verdict, blocks it.
-- follows each merge of the repo's target branch on: its checks, PROD, the rollback and the revert of a culprit
-  (``evo_agents.hub.server.merge.service.post_merge``), whose revert it gates by its pipeline and by its diff undoing the one
-  merged, with no Judge;
-- moves the turn of the repo's target branch on: the merge requests ``ready`` are rebased, tested and merged one at a
-  time, a revert first (``evo_agents.hub.server.merge.service.turn``).
-
-The breaker of the repo (``evo_agents.hub.server.merge.service.breaker``) trips on what follows a merge; while it is tripped,
-the merge requests at their gates wait, those ready or in their turn are paused, and a revert alone moves on.
-
-A gate that does not pass leaves the merge request ``gating`` with why when it waits for something on GitLab (its
-pipeline, the project's settings, the end of its draft), or ``blocked`` with why; a blocked one moves only after a
-new push, or, held at gate 3 for a person, once an admin passes it (``evo_agents.hub.server.merge.service.passes``). Each new
-reason, and each gate passed at a head, is a line of the ledger (merge_events), and the hub
-comments on the merge request once for each reason that blocks it or each setting it misses; held by a Judge, the
-comment names the Judge's findings open, each one whole the first time and by its id after that. A new patch drops the
-Judges' verdicts and keeps their findings (``findings.carried``), for the next Judge to mark. GitLab failing leaves
-the repo for the next pass. A merge request out of scope, or of a project without a policy, is never written to, as
-before the policy (criterion a9). ``evo_agents.hub.server.merge.routes.view`` shows the queue.
-"""
+"""The merge queue's job up to its gate before merge (docs/merge-queue.md, The gates)."""
 
 from __future__ import annotations
 
@@ -201,7 +160,7 @@ async def advance(engine: AsyncEngine, sealer, *, blobs=None, data_dir=None, tra
                 project = await _load(conn, project_id)
             for repo, settings in project.policy[autonomy.REPOS].items():
                 await _repo(engine, sealer, project, repo, settings, outcomes, reader, transport)
-        except Exception:  # one project failing leaves the others their pass
+        except Exception:
             log.exception("a project's merge queue failed", extra={"project_id": project_id})
             outcomes["failed"] += 1
     return dict(sorted(outcomes.items()))
@@ -213,14 +172,14 @@ async def _repo(engine, sealer, project: Project, repo: str, settings: dict, out
     target = settings[autonomy.TARGET_BRANCH]
     if settings["mode"] != autonomy.AUTO or not origin or project_of(origin) is None or not target:
         async with engine.begin() as conn:
-            waiting = (*merge_gate.QUEUED_STATES, "paused")  # paused: its breaker tripped
+            waiting = (*merge_gate.QUEUED_STATES, "paused")
             for row in await queries.waiting_rows(conn, project.id, repo, waiting):
                 await close(conn, row, f"the policy has {repo} in mode {settings['mode']}: a person merges it")
                 outcomes["closed"] += 1
         return
     async with engine.begin() as conn:
         token = await forge_token(conn, sealer, project.id, origin)
-    if token is None:  # nothing of the repo moves, and its merge requests stay as they are on GitLab
+    if token is None:
         outcomes["no_forge"] += 1
         return
     from evo_agents.hub.server.merge.service.gate_pass import RepoPass  # it imports this module

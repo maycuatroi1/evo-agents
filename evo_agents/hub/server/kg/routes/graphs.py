@@ -1,17 +1,4 @@
-"""The named graphs of a project (``docs/kg.md``, Named graphs; ``evo_agents.hub.kg.store.named_graphs``).
-
-A named graph is a name and a set of the project's sources (repos, uploads, connectors); one source can be in several.
-The kg tools take ``graph`` and then answer from the nodes and edges of its sources alone, on the project's one build
-(``evo_agents.kg.graph.scope``). ``default`` is every source and has no row.
-
-- GET /v1/kg/{project}/graphs: ``default`` and the named graphs, with the sources of the newest build.
-- POST /v1/kg/{project}/graphs {name, sources, description}: a writer, or the agent of a run of the project, adds one.
-- PATCH /v1/kg/{project}/graphs/{name} {rename, description, sources, add, remove}: renames it, sets its sources, or
-  gives it sources and strips it of others.
-- DELETE /v1/kg/{project}/graphs/{name}: takes it away; the build and its sources stay.
-
-Every write is audited as ``kg.graph``.
-"""
+"""Routes of the named graphs of a project (docs/kg.md, Named graphs)."""
 
 from __future__ import annotations
 

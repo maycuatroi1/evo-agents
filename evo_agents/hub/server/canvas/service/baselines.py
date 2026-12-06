@@ -1,32 +1,4 @@
-"""Baselines of a canvas (criterion a6 of plan living-lean-canvas): what members approve so that a claim's status takes
-effect for the Loop, and the snapshot each approval leaves.
-
-The status in effect. A claim's status changes at once when a member edits it, but takes effect only through an
-approved baseline: its status in the latest approved snapshot of its canvas (``effective``), assumption for a claim no
-snapshot holds yet.
-
-What a baseline asks (``items_for``). One item per claim not archived, the first of these that holds:
-
-- ``value_check``: an open proposal of the value check (the hub's, naming its evidence) to move the claim to a status;
-- ``status``: members moved the claim's status away from the status in effect;
-- ``overdue``: an assumption or a claim in testing whose test card's deadline passed (in UTC) with no real evidence,
-  which a reviewer extends with a new deadline or retires;
-- ``new``: a claim no snapshot holds, at assumption, which joins the snapshot as it is, decided by no one.
-
-Each item keeps the status in effect (``from``), the status the claim was at (``at``), the one asked (``to``), the
-claim's rev and evidence, and who may not decide it (``proposers``): every member who wrote a rev that changed the
-claim's status since the status in effect (a rev an earlier baseline's decision wrote aside), and the writer who opened
-it at once. What the value check or an overdue card asks, the hub proposed: any other writer decides it. With the
-config's ``self_approval`` on (read by ``self_approval``), the proposers are kept as they are but bar nobody
-(``ItemRow.barred``): any writer decides the item, a proposer too.
-
-A baseline is proposed by the plugin's job each week (``schedule``), or opened at once by a writer for one claim
-(``open_now``); the job's proposal expires every proposal before it that is still open, whose undecided claims it asks
-again. Once every item has a decision, the baseline is approved (``approve``): its snapshot holds each claim not
-archived with its code, rev, the status in effect and the SHA-256 of its content, and is never changed; the event
-``canvas.baseline`` names every change of status that took effect. ``decisions`` decides an item. The caller holds the
-transaction and the lock of the canvas.
-"""
+"""Baselines of a canvas: what members approve so that a claim's status takes effect."""
 
 from __future__ import annotations
 
@@ -58,7 +30,7 @@ from evo_agents.hub.server.canvas.service import events
 from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.plugins import config as plugin_config
 
-PLUGIN = MANIFEST["id"]  # acting.PLUGIN, not imported here: it loads the server's agent types
+PLUGIN = MANIFEST["id"]  # not acting.PLUGIN: importing acting loads the server's agent types
 
 
 async def baselines(conn: AsyncConnection, canvas: CanvasRow, limit: int = MAX_LISTED) -> list[BaselineRow]:

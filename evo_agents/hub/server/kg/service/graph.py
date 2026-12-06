@@ -43,8 +43,8 @@ def hub_ceiling(access: ProjectAccess) -> Label:
         rules.check_push({"level": rules.levels[0]}, access.role)
     except Refused as exc:
         raise HTTPException(exc.status, str(exc)) from None
-    assert rules.hub_sink is not None  # check_push refuses a project without one
-    return rules.clearance_label(rules.hub_sink)  # the highest audience: an item with one may be pushed
+    assert rules.hub_sink is not None
+    return rules.clearance_label(rules.hub_sink)
 
 
 async def writer_access(engine: AsyncEngine, user, project: str, doing: str) -> ProjectAccess:

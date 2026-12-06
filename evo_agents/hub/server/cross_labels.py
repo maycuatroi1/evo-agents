@@ -1,17 +1,4 @@
-"""What of another project may enter a run: the one check every read across projects and every delegated answer pass
-(``docs/hub.md``, Agents across projects).
-
-A run of project P takes an item of project Q (a knowledge graph element, a memory, the answer of an agent of Q) only
-when the hub sink of P clears the item's label. The two projects have ladders of their own, so the check goes by
-names: a level or location of Q passes when P's ladder has the same name at or below what P's hub sink clears, and
-when every lower level (location) of Q passes too, so that the check is one ceiling on Q's ladder (``Gate.ceiling``),
-which the graph can read with as it reads with any clearance. A name P's ladder lacks stops the ceiling below it: it
-fails closed, as ``evo_agents.hub.access`` does. An item that names projects besides Q, or whose label cannot be read,
-never passes; P without a hub sink takes nothing from another project.
-
-``Gate.why`` says why an item does not pass, for the count and the reasons the agent is told (``withheld``); the
-items are left out, never shown in part.
-"""
+"""What of another project may enter a run: the label check of every read across projects."""
 
 from __future__ import annotations
 
@@ -36,8 +23,8 @@ def _cleared(source: list[str], target: list[str], cap: int) -> int:
 class Gate:
     target: ProjectRules
     source: ProjectRules
-    ceiling: Label | None  # on the source's ladder; None when nothing passes
-    closed: str | None = None  # why nothing passes, when ``ceiling`` is None
+    ceiling: Label | None
+    closed: str | None = None
 
     @property
     def sink(self) -> str:

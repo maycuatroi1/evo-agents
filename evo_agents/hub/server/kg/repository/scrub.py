@@ -1,48 +1,4 @@
-"""Copies of secrets on the hub, for a hub admin: the graph a project's builds keep in the hub's tables, and the graph
-files older builds uploaded and the source blobs the project holds in the blob store, read with the patterns of the
-git connector (``evo_agents.kg.scrub``); the objects are deleted on request.
-
-POST /v1/admin/kg/scrub reads one page of a project's objects of kind kg-graph and kg-blob, by SHA-256 after
-``after``, at most ``limit`` of them and PAGE_BYTES of their bytes, and answers those holding a secret: hash, kind,
-size, the secrets by kind (never a value), and their state. Pass ``next`` as ``after`` for the next page; it is null
-after the last. The first page (no ``after``) also reads the graph of the project's main branch in the hub's tables
-(``kg_graph_rows``: the names and properties of its nodes, the properties of its edges and its full-text rows) and
-answers, as ``graph``, how many of those rows hold a secret and the secrets by kind. A graph file is read from the
-bucket. A source blob is read
-as the file the items of the project's run logs say it is (``props.path``), as the git connector reads it on a
-machine: the path decides whether a bare value after ``=`` is an expression (code) or a literal (config files,
-documents). A blob no item names with a path is read as a document. The paths come from every run log of the project,
-ingested or pending, read once when a page first finds a source blob that may hold a secret and remembered until new
-runs come; a run's log never changes, so only the new ones are read then. Run logs hold no file text, only
-references, and are not themselves scanned.
-
-The state says what a deletion would break, and nothing that is in use is deleted:
-
-- the graph in the hub's tables is in use: the kg_* tools read it, and a purge never deletes it. A build from a clean
-  corpus rewrites its rows, and the next scrub finds none holding a secret.
-- a graph file is ``old``: the tools no longer read one, so none is in use.
-- a source blob is ``live`` when a run still in use refers to it: a run pending its commit, or, for each source of the
-  project, its newest full run (a complete listing and an ok end) or a run after that. The build merges every run, and
-  for a source whose connector lists everything each time, the items of its newest full run are its live items. Push
-  a run with the secret redacted (``kg sync``, then ``hub kg push``), and the blob becomes old.
-- everything else is ``old``.
-
-A run log the bucket does not hold as the hub recorded it stops a page that found a source blob, and a purge, with 503:
-without it no blob can be called old, nor read as its file.
-
-POST /v1/admin/kg/scrub/purge takes the hashes a scan found. It reads each one again and keeps those that hold no
-secret, are live, or are not the project's, then, in one transaction holding the blob lock exclusively
-(``evo_agents.hub.blobs.gc``): the builds pointing at a graph it deletes lose ``artifact_sha256`` and get
-``artifact_pruned_at``, as the retention does; the project's ``blobs`` rows of the deleted objects go; ``forget``
-records the objects no other row refers to; and an audit row ``kg.scrub`` counts what went. Then the objects are
-deleted from the bucket. Another project holding the same bytes keeps
-its row and the object.
-
-Liveness comes from the runs, not from the merged state, which only the worker computes: when the merge kept an
-older record than the newest full run holds (a removal the deletion guard held back, a machine pushing an older
-checkout after a newer one), a blob in use counts as old. Deleting it makes the project's next build fail, naming the
-blob; pushing a newer run of that source mends it.
-"""
+"""Finds and purges copies of secrets in a project's graph rows and blobs, for a hub admin (docs/hub.md)."""
 
 from __future__ import annotations
 
@@ -76,10 +32,10 @@ SOURCE_KIND = "kg-blob"
 KINDS = (ARTIFACT_KIND, SOURCE_KIND)
 DEFAULT_LIMIT = 200
 MAX_LIMIT = 1000
-PAGE_BYTES = 256 * 1024 * 1024  # bytes of objects one page reads at most, beyond its first object
+PAGE_BYTES = 256 * 1024 * 1024
 MAX_PURGE = 1000
-GRAPH_BATCH = 5000  # rows of the graph tables a scan reads, then checks in a thread, at a time
-LIVE_CACHE = 8  # projects whose live blobs and blob paths the api remembers, until their runs change
+GRAPH_BATCH = 5000
+LIVE_CACHE = 8
 
 
 class ScrubFound(BaseModel):
@@ -338,7 +294,7 @@ def _log_paths(store: BlobStore, rows: list, scratch: Path, known: dict[str, fro
 async def blob_paths(state, project_id: int) -> dict[str, frozenset[str]]:
     rows = await _logs(state.engine, project_id)
     read, known = _path_cache.get(project_id, (frozenset(), {}))
-    if not read <= {row.log_sha256 for row in rows}:  # not the runs it was read from: another database
+    if not read <= {row.log_sha256 for row in rows}:
         read, known = frozenset(), {}
     todo = [row for row in rows if row.log_sha256 not in read]
     if not todo:

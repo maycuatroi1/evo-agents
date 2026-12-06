@@ -1,30 +1,4 @@
-"""The kg_init run of a project (plan kg-data-profile-curator, criterion a5): the Curator configures the project's
-knowledge graph from its own data profile, without waiting for a person. A run is a row of kg_init_runs; the job
-curator.collect moves it on each minute (``advance``):
-
-- ``queued``: asked for by the first successful build of a project with a knowledge config, by a profile that changed a
-  lot since the last run's (``evo_agents.hub.kg.runs.init_db.KG_INIT.on_build``), or by a call (POST /v1/kg/{project}/init,
-  ``evo-agents hub kg init --project P``; POST /v1/admin/kg-init for every project, an admin's). A project with no eval
-  set, or only its commits' set with under 30 questions, first gets a review run with lens kg_questions that writes the
-  starter questions, waited for until it ends or for two hours (``evo_agents.hub.server.kg.routes.questions``). The hub measures the
-  starter questions (the tune split of the project's eval set, by words and by meaning when the graph has vectors),
-  writes the prompt (the profile, the build's coverage, the strategies, the measures, the optimize loop's last figures)
-  and queues a review run with lens kg_init on the project's default agent pool, under the charter's review cost cap
-  (``kg_init.HUB_CAP_USD`` without a charter). No night shift is needed. The run stays queued, and says why in
-  ``body["notes"]``, while no node of the pool fits it or another review run of the project is active.
-- ``running``: the agent decides and applies. It records its decision with POST /v1/kg/{project}/init/{id}/decision
-  (``evo-agents hub kg init --decide FILE``): the hub validates it (``evo_agents.kg.init_run.parse_decision``: each
-  part cites figures), sets the strategy and the settings with their reasons and figures in the settings' history, and
-  queues a rebuild when a setting needs one. Sources and changes to the KG code, a dependency or the worker's runtime go
-  through the proposal flow (kg_propose); the decision keeps them with their reasons.
-- ``done`` once the review run ended with a decision, ``failed`` once it ended without one.
-
-The prompt holds counts, shapes and figures, never the text or the name of an item: what a sink may not see cannot
-reach a prompt. One run of a project is in flight at a time: a second call returns the first. Limits on the hub: the
-candidate strategies are not measured here (the figures are those of the current settings), a strategy the Curator
-creates sets its settings and keeps its identifiers, ontology and steps as pending for the proposal flow, and the
-``strategy`` setting is set to built-in strategies only, as the worker that builds cannot read a file created here.
-"""
+"""The kg_init run, in which the Curator configures a project's graph from its data profile (docs/kg.md)."""
 
 from __future__ import annotations
 

@@ -1,9 +1,4 @@
-"""Draft branches of a project's graph (``evo_agents.hub.server.kg.routes.branches``): who may read and change them, and one
-transaction per request around ``evo_agents.hub.kg.store.branches``, audited as ``kg.branch`` once a write is done.
-
-Each function raises ``kg_branches.BranchError`` for a refused operation, which the route answers; nothing it began
-is kept then. The writes take ``may_change``, the check of the named graphs' routes (``kg_graphs.may_change``), from
-the route, as a service does not import a route module."""
+"""Who may read and change the draft branches of a project's graph, a transaction per request."""
 
 from __future__ import annotations
 

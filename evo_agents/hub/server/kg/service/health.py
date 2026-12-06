@@ -1,7 +1,4 @@
-"""The health of a project's knowledge graph (``evo_agents.hub.server.kg.routes.health`` says what a measure holds): which
-projects are due, the measure of each git source against the forge, the eval and the review of the graph as the night
-shift's owner reads it, the signals the eval pushes, the night's figures, and the history the route lists. Each step
-of the job opens its own transactions with UnitOfWork; the queries are ``kg.repository.health``'s."""
+"""The steps of the graph's health measure, its signals, figures and history."""
 
 from __future__ import annotations
 
@@ -98,7 +95,7 @@ async def _forge(app, token: str, owner: str, name: str, commit: str | None) -> 
     if commit:
         try:
             found["compared"] = await pulls.compare(app, token, owner, name, commit, head["sha"])
-        except GitHubRefused as exc:  # a commit GitHub does not know: pushed nowhere, or gone after a force-push
+        except GitHubRefused as exc:
             found["compare_why"] = str(exc)
     return found
 
@@ -114,7 +111,7 @@ async def measure_source(app, source: dict, held, origin: str | None, now: datet
         entry["why"] = NO_APP
     elif found is None:
         entry["why"] = OFF_GITHUB
-    if entry["why"] is not None or held is None or app is None or found is None:  # held, app and found: for the types
+    if entry["why"] is not None or held is None or app is None or found is None:
         return entry
     owner, name = found
     try:
@@ -244,7 +241,7 @@ async def load_snapshot(engine: AsyncEngine, row, graphs) -> tuple[Held | None, 
             return None, None
     try:
         return await kg_snapshots.load(engine, row.project_id), None
-    except Exception as exc:  # the measure of the sources stands without a score and a queue
+    except Exception as exc:
         log.exception("loading the snapshot of a graph failed", extra={"project": row.project})
         return None, {"why": f"loading the graph failed: {type(exc).__name__}"}
 
@@ -277,7 +274,7 @@ async def measure_eval(
         )
     except GraphUnavailable as exc:
         return {"why": str(exc)}
-    except Exception as exc:  # the measure of the sources stands without a score
+    except Exception as exc:
         log.exception("the retrieval evaluation of a graph failed", extra={"project": row.project})
         return {"why": f"the evaluation failed: {type(exc).__name__}"}
 
@@ -316,7 +313,7 @@ async def measure_review(
         return await asyncio.to_thread(review, row.project, access, sink, graphs, dismissed, loaded=loaded)
     except GraphUnavailable as exc:
         return {"why": str(exc)}
-    except Exception as exc:  # the measure stands without the queue's counts
+    except Exception as exc:
         log.exception("counting the review queue of a graph failed", extra={"project": row.project})
         return {"why": f"counting the review queue failed: {type(exc).__name__}"}
 
@@ -370,7 +367,7 @@ async def measure(engine: AsyncEngine, *, github_app=None, blobs=None, data_dir=
             body, build_id = await measure_project(
                 engine, row, github_app=github_app, blobs=blobs, data_dir=data_dir, now=now
             )
-        except Exception as exc:  # one project failing leaves the others their measure
+        except Exception as exc:
             log.exception("measuring a knowledge graph failed", extra={"project": row.project})
             body, build_id, error = {}, None, (f"{type(exc).__name__}: {exc}")[:ERROR_CHARS]
         give_back()  # the project's snapshot is gone: what it took goes back before the next one is made
@@ -434,7 +431,7 @@ async def figures(
     sources = [
         {key: value for key, value in entry.items() if key != "off"} if isinstance(entry, dict) else entry
         for entry in body.get("sources") or []
-    ]  # the paths a source's files are off by are for the tier rules; the figures keep their counts and samples
+    ]
     return {
         "measured_at": measured.measured_at.isoformat() if measured is not None else None,
         "build": body.get("build"),

@@ -1,20 +1,4 @@
-"""What a use case waits for between its deliver done and ``delivered`` (plan delivered-means-verified, criteria a2,
-a5 and a6), and the first-pass rate of the project's deliveries.
-
-``srs_ledger.sync`` asks it for each ``delivering`` row whose deliver is done:
-
-- ``release_branch``: each repo the plan run changed reached its release branch (``repos.<repo>.release_branch``, else
-  its target branch, else its default branch), as ``release_reads`` read it on the forge and wrote in the deliver's
-  ``detail["release"]``; a repo not read yet, or whose merge is not in the branch, waits with its branch and its PR.
-- ``acceptance``: each criterion of the use case in its document's approved version (else the latest) has a result
-  passed or waived (``srs.service.acceptance``); with ``loop.delivery.qa`` person, a passed result a run's agent
-  recorded counts only once a member records one too. The criteria unchecked, or passed by an agent alone, are named.
-- ``failed``: a criterion whose newest result failed.
-
-A use case without criteria is delivered as before, flagged ``no_acceptance``. ``returned`` finds the use cases the
-Loop delivered that a criterion failed after; ``first_pass_rate`` is the share of the Loop's deliveries of the last
-WINDOW_DAYS days that no criterion sent back, which ``measure`` writes as the signal FIRST_PASS_RATE of the project.
-"""
+"""What a use case waits for between its deliver done and ``delivered``, and the first-pass rate."""
 
 from __future__ import annotations
 
@@ -38,8 +22,8 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-RELEASE, ACCEPTANCE, FAILED = "release_branch", "acceptance", "failed"  # what a use case waits on
-PASSED, CLEARED = "passed", "cleared"  # outcomes of srs_acceptance_results, with FAILED and waived
+RELEASE, ACCEPTANCE, FAILED = "release_branch", "acceptance", "failed"
+PASSED, CLEARED = "passed", "cleared"
 USE_CASE = "use_case"
 FIRST_PASS_RATE = "delivery.first_pass_rate"
 WINDOW_DAYS = 90
@@ -80,9 +64,9 @@ async def releases(conn: AsyncConnection, project_id: int, delivers: Iterable) -
 class Criteria:
     total: int = 0
     unchecked: list[str] = field(default_factory=list)
-    unsigned: list[str] = field(default_factory=list)  # passed by a run's agent alone, with qa person
+    unsigned: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
-    failed_at: dict[str, object] = field(default_factory=dict)  # criterion id -> when its failed result was recorded
+    failed_at: dict[str, object] = field(default_factory=dict)
 
 
 async def _version(conn: AsyncConnection, document_id: int) -> int | None:
@@ -144,7 +128,7 @@ def waiting_on(release: Mapping | None, repos: Iterable[str], criteria: Criteria
     if criteria is not None and (criteria.unchecked or criteria.unsigned):
         wait = {"on": ACCEPTANCE, "criteria": [*criteria.unchecked, *criteria.unsigned]}
         if criteria.unsigned:
-            wait["person"] = list(criteria.unsigned)  # passed by an agent, waiting for a member's verdict
+            wait["person"] = list(criteria.unsigned)
         waits.append(wait)
     return waits
 

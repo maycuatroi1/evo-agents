@@ -1,32 +1,4 @@
-"""What follows a merge of the hub's merge queue on GitLab (plan gitlab-merge-queue, criterion a6; the rules are
-``evo_agents.hub.post_merge``'s): ``follow`` moves, in a pass of the job hub.merge_queue over one repo, the merges of
-its target branch on through their checks, PROD, the rollback and the revert; ``merged`` is what the hub does at once
-when its queue merged a merge request (the revert it was, the audit sample); ``revert_gated`` gates a revert the hub
-opened; the admin's answers (``answer_sample``, ``approve_release``, ``ask_revert``) back the routes of
-``evo_agents.hub.server.merge.routes.view``. Its queries are ``repository.post_merge``'s.
-
-A merge goes ``merged`` (the hub waits for its commit's pipeline on the target branch) to ``verifying`` (its UAT check,
-the job ``jobs.uat_check``, or the pipeline itself when the repo names none, there being then no check after deploy),
-then, once the checks of the branch settle it (``post_merge.settle``), to ``releasing`` when the repo names a PROD
-deploy job, else ``done``. In ``releasing`` it waits for its deploy in merge order (``post_merge.deploy_target``: one
-deploy of a branch at a time, ``prod_release`` immediate, after_uat or manual, the last asking each admin of the project
-in the Inbox), then its deploy job and its PROD check job run; passed, it is ``done``, with every merge its deploy
-carried. A PROD check that fails again after its retry, or has no result, rolls PROD back (``rolling_back``: the job
-``jobs.rollback`` with EVO_ROLLBACK_TO_SHA at the last commit whose PROD check passed) before anything else. The
-culprit of a check goes ``reverting``: the hub opens its revert on ``evo-revert/<iid>``, first in the queue, gated by
-its pipeline and by its diff undoing the merged one; once the revert merges, the culprit is ``reverted``. When the hub
-cannot tell the culprit, it reverts nothing and asks each admin of the project in the Inbox, listing the suspects; an
-admin asks for the revert of one (``ask_revert``). Once the checks of a pass are settled, and again before the turn,
-the repo's breaker may trip (``service.breaker.watch``); tripped, PROD starts no deploy and a deploy job that failed is
-not run again, while a deploy under way, the rollback and the reverts go on.
-
-Each step is a line of the ledger (``uat_check``, ``prod_deploy``, ``prod_check``, ``retried``, ``rollback``,
-``revert_opened``, ``reverted``, ``sampled``, ``sample_answered``); a wait only updates the row's reason. What acts on
-GitLab is audited too: ``merge.deploy``, ``merge.rollback``, ``merge.revert``. The Inbox notices are of the existing
-kind ``merge_default_branch``, naming the repo, the branch and the commits, with what the hub asks in ``details.ask``
-(``sample``, ``release``, ``revert``) and a link to the project's merge queue. GitLab refusing a call for one merge
-leaves it waiting with why; GitLab failing leaves the repo for the next pass. No token is ever in a row or a line.
-"""
+"""What follows a merge: checks, PROD, revert, rollback and audit samples (docs/merge-queue.md)."""
 
 from __future__ import annotations
 
@@ -51,7 +23,7 @@ from evo_agents.hub.server.merge.service.gate import hold, ready
 
 log = logging.getLogger(__name__)
 
-draw = random.random  # the audit sample's draw; the tests fix it
+draw = random.random
 
 
 def with_item(follow: dict | None, key: str, item: str) -> dict:
@@ -69,7 +41,7 @@ async def mark_behind(conn: AsyncConnection, culprit) -> None:
 async def tell_admins(
     conn: AsyncConnection, project, row, *, title: str, body: str, details: dict, sha: str | None = None
 ) -> None:
-    from evo_agents.hub.server.notifications.service.notifier import NOTIFIER  # it reaches the plugins' channels
+    from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
     commits = [found for found in (sha or row.after_sha,) if found]
     for user_id in await merges.admins(conn, project.id):
@@ -243,7 +215,7 @@ class After:
             what = f"the hub runs manual job {name}" + (f" to put PROD back at {short(to)}" if to else "")
             await self.moved(row, stage, "played", kind, what, {"job": name, "to": to})
             return None
-        if step == "retry" and stage == "deploy" and self.found.tripped:  # the breaker runs no deploy job again
+        if step == "retry" and stage == "deploy" and self.found.tripped:
             step = "failed" if job.status == "failed" else "none"  # pyright: ignore[reportOptionalMemberAccess]
         if step == "retry":
             again = await self.gl.retry_job(self.path, job.id)  # pyright: ignore[reportOptionalMemberAccess]
@@ -447,18 +419,18 @@ class After:
         rows = await self.rows(*post_merge.FLIGHT_STATES)
         if not rows:
             return
-        if not self.jobs["prod_deploy"]:  # the policy no longer names a deploy: the hub leaves PROD alone
+        if not self.jobs["prod_deploy"]:
             for row in rows:
                 if row.state == "releasing":
                     await self.finish(row.id, "done", "the policy names no PROD deploy job any more")
-            rows = [row for row in rows if row.state == "rolling_back"]  # a rollback under way ends
+            rows = [row for row in rows if row.state == "rolling_back"]
             if not rows:
                 return
         flight = [row for row in rows if row.state == "rolling_back" or (row.follow or {}).get("deploy")]
         try:
             if flight:
                 await (self.rolling_back(flight[0]) if flight[0].state == "rolling_back" else self.deployed(flight[0]))
-            elif not self.found.tripped:  # the repo's breaker tripped: no deploy starts
+            elif not self.found.tripped:
                 await self.next_deploy(rows)
         except GitLabRefused as exc:
             await self.refused((flight or rows)[0].id, exc)
@@ -513,7 +485,7 @@ class After:
         name = self.jobs["prod_deploy"]
         pipeline = (target.follow or {}).get("pipeline")
         job = (await self.jobs_of(pipeline)).get(name) if pipeline else None
-        if job is None:  # nothing to deploy: PROD stays where it is
+        if job is None:
             why = f"job {name} is not in pipeline {pipeline} of {short(target.after_sha)}: nothing was deployed"
             async with self.engine.begin() as conn:
                 for row in [*carried, target]:

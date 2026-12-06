@@ -1,16 +1,4 @@
-"""What one tick of the Loop reads of a project (``model.View``), in the tick's transaction: the loop section of its
-policy, its goals with whether each one's metric meets its target now, its work items that are not finished and the
-chains an event needs, the claims of those with their cell and their status as the newest approved baseline holds it,
-the frame tasks, approvals, runs, plans and merge requests the work items wait on, when the weekly look at the goals
-comes, and whether a solution goes through use cases (``loop.use_cases``: auto does when the plugin srs is on in the
-project and it has an SRS document not archived).
-
-Everything is read with SQLAlchemy Core on the hub's tables: the claims, use cases and tasks of the core plugins canvas,
-srs and tasks through ``tables.areas.canvas``, ``tables.areas.srs`` and ``tables.areas.tasks``, never by importing a plugin. A goal's
-metric is summed up as a test card of the canvas sums up signals of a key of kind number: its ``aggregate`` over its
-``window_days`` (90 when it names none), of its tenant when it names one, the percentiles the nearest rank; nothing
-calls a model.
-"""
+"""What one tick of the Loop reads of a project (``model.View``), with SQLAlchemy Core on the hub's tables."""
 
 from __future__ import annotations
 
@@ -64,22 +52,22 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.srs import PENDING_SPLIT
 from evo_agents.plugins import config as plugin_config
 
-TASKS = "tasks"  # the core plugin whose tasks a build waits on
-SRS = "srs"  # the core plugin whose SRS documents put a project in use cases (loop.use_cases auto)
-NUMBER = "number"  # tables.areas.signals: the kind of key a goal's metric names
-OPEN_PROPOSAL = "open"  # canvas_proposals.status
+TASKS = "tasks"
+SRS = "srs"
+NUMBER = "number"
+OPEN_PROPOSAL = "open"
 OPEN_FINDING, DECIDE = (
     "open",
     "decide",
-)  # tables.areas.srs.FINDING_STATUSES, FINDING_LEVELS: a finding that holds approval
-REQUEST_CHANGES = "request_changes"  # tables.areas.srs.REVIEW_DECISIONS
+)
+REQUEST_CHANGES = "request_changes"
 COMPARE = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt}
 UTC_ZONE = "UTC"
-PG_TIMEZONES = table("pg_timezone_names", column("name", Text))  # the zones Postgres knows
-CHECK_JOBS = ("uat_check", "prod_check")  # a repo naming either waits for them after a merge
-MAX_HOPS = 20  # how far a run handed out is followed through the runs that resume it or retry it
-RELEASED = ("merged", "not-needed")  # the status of a repo of a plan once a person merged it, or it needs nothing
-CLOSED_MERGE = "closed"  # merge_gate.STATES: it left the queue; merged by a person when its ledger says so
+PG_TIMEZONES = table("pg_timezone_names", column("name", Text))
+CHECK_JOBS = ("uat_check", "prod_check")
+MAX_HOPS = 20
+RELEASED = ("merged", "not-needed")
+CLOSED_MERGE = "closed"
 
 
 async def measure(
@@ -366,7 +354,7 @@ def _steps_done(body: dict | None) -> bool | None:
 async def run_chains(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, list[int]]:
     r = tables.runs
     chains = {run_id: [run_id] for run_id in ids}
-    frontier = {run_id: run_id for run_id in chains}  # a run reached -> the run handed out it goes on from
+    frontier = {run_id: run_id for run_id in chains}
     for _ in range(MAX_HOPS):
         if not frontier:
             break
@@ -403,7 +391,7 @@ async def _run_rows(conn: AsyncConnection, project_id: int, ids: Sequence[int]) 
     made = await _proposals(conn, [row.id for row in rows if row.kind == "task"])
     found = {}
     for row in rows:
-        repos = tuple(entry["repo"] for entry in work_repos(row.repos) if entry.get("repo"))  # none it only read
+        repos = tuple(entry["repo"] for entry in work_repos(row.repos) if entry.get("repo"))
         found[row.id] = RunView(
             row.id,
             row.kind,

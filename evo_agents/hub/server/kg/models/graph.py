@@ -11,10 +11,10 @@ from pydantic import UUID4, BaseModel, Field, model_validator
 
 from evo_agents.hub.memory.core import AGENT_SINK
 
-MAX_CHECK = 10_000  # hashes in one blobs/check
-MISSING_SHOWN = 100  # missing blobs named in a refused commit
+MAX_CHECK = 10_000
+MISSING_SHOWN = 100
 BUILDS_LIMIT = 100
-GRAPHS_TRIED = 10  # kept graphs a tool call may find its snapshot among: the newest, or one it still holds
+GRAPHS_TRIED = 10
 CLI_SINK = "cli"
 LOG_KIND = "kg-log"
 

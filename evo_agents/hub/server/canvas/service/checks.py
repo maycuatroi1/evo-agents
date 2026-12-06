@@ -1,32 +1,4 @@
-"""The check of a claim's test card against the project's signals (criterion a4 of plan living-lean-canvas): evidence
-and proposals the hub writes, never a change of status.
-
-Numbers. A claim not archived and not retired whose test card names a key of kind number (``metric``), with an
-aggregate, a comparator and a threshold, is checked: the key's signals measured in the last ``window_days`` (90 when
-the card names none), of the card's tenant when it names one, are summed up by ``aggregate`` (``last``, ``mean``,
-``sum``, ``count``, and ``p50`` and ``p90`` as the nearest rank, Postgres's percentile_disc) and compared with
-``threshold`` by ``comparator``: met, not met, or insufficient while fewer than ``min_samples`` (1 when the card names
-none) are in the window. Nothing calls a model: the same signals give the same result.
-
-Feedback. A test card whose metric is a key of kind feedback, or ``feedback``, counts what @strategist judged of the
-claim in the window (``judging``; of that key, or of every item for ``feedback``): the value is how many items support
-the claim, the samples how many support or contradict it, and the comparison is the same.
-
-What it writes. Met and not met become a piece of evidence the hub writes, of kind signal for a number and feedback for
-feedback, that supports or contradicts the claim; its ``basis`` holds the value, the samples, the window, the ids of
-the first and last signal or item, and the result, and its link opens the key's signals on the web. It is synthetic
-when any signal or item it sums up is, rests on a run when the agent of a run pushed any of them, and carries the
-claim's label joined with theirs. A claim gets at most one such piece a day, and only when the result changed since the
-last one, withdrawn or not; insufficient writes nothing. A new piece makes the hub's open proposals of the claim stale.
-
-What it proposes. On the claim's latest result: met while the claim is an assumption or testing proposes validated;
-not met once the test card's deadline passed proposes invalidated, unless the claim is invalidated or retired already.
-Each is proposed once per piece of evidence (``proposals.propose`` with ``evidence_id``) for a member to accept, later
-on the baseline. The rules of status hold as on every path, so validated is never proposed without real evidence that
-supports the claim; a refusal is logged and nothing is proposed.
-
-The caller holds the transaction and the canvas's row lock (``store.lock_canvas``).
-"""
+"""The check of a claim's test card against the project's signals, as evidence and proposals."""
 
 from __future__ import annotations
 
@@ -50,16 +22,16 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.tables.areas.canvas import MAX_REASON_CHARS
 from evo_agents.schema.policy import join_all
 
-log = logging.getLogger("evo_agents.hub.server.canvas.checks")  # the name it logged under before the layers
+log = logging.getLogger("evo_agents.hub.server.canvas.checks")
 
-DEFAULT_WINDOW_DAYS = MAX_WINDOW_DAYS  # of a test card that names none
-CHECK = "check"  # the key of the basis of a check's evidence: number or feedback
-STOPPED = ("retired",)  # the statuses a check leaves alone
-NUMBER_NEEDS = ("aggregate", "comparator", "threshold")  # of a test card on a key of kind number, beside its metric
-FEEDBACK_NEEDS = ("comparator", "threshold")  # of a test card on feedback
+DEFAULT_WINDOW_DAYS = MAX_WINDOW_DAYS
+CHECK = "check"
+STOPPED = ("retired",)
+NUMBER_NEEDS = ("aggregate", "comparator", "threshold")
+FEEDBACK_NEEDS = ("comparator", "threshold")
 COMPARE = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt}
-OPEN_TO_VALIDATE = ("assumption", "testing")  # what met proposes to move to validated
-CLOSED = ("invalidated", "retired")  # what not met past the deadline leaves alone
+OPEN_TO_VALIDATE = ("assumption", "testing")
+CLOSED = ("invalidated", "retired")
 
 
 @dataclass(frozen=True)
@@ -88,7 +60,7 @@ async def hub_context(conn: AsyncConnection, project_id: int, config=None) -> Hu
 
 @dataclass(frozen=True)
 class Measure:
-    check: str  # number or feedback
+    check: str
     metric: str
     value: float | None
     samples: int
@@ -287,7 +259,7 @@ async def check_claim(conn: AsyncConnection, hub: Hub, canvas: CanvasRow, claim:
     if result != "insufficient":
         try:
             written = await record(conn, hub, claim, found, result)
-        except CanvasError as exc:  # a claim that holds as much evidence as it may
+        except CanvasError as exc:
             log.info("value check writes no evidence", extra={"claim": claim.code, "why": exc.message})
             written = None
         if written is not None:

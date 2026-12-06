@@ -140,7 +140,7 @@ async def tell(engine: AsyncEngine) -> dict:
         try:
             async with UnitOfWork(engine) as conn:
                 word = await _tell_one(conn, row, row.project)
-        except Exception:  # one upload failing leaves the others their turn
+        except Exception:
             log.exception("telling the end of a kg upload's flow failed", extra={"project": row.project, "id": row.id})
             word = "failed_to_tell"
         if word is not None:

@@ -1,30 +1,4 @@
-"""@strategist judges whether feedback and evidence that is not a number support a claim, in a judging run of its own
-(criterion a4 of plan living-lean-canvas; checkpoint question 4: @strategist judges, no agent type judge).
-
-What is judged. For a claim not archived and not retired whose test card holds a hypothesis:
-
-- each piece of feedback of the signal key its test card names, when that key is of kind feedback, measured in the
-  card's window (90 days when it names none), of its tenant when it names one;
-- each of its interviews, experiments and market figures that points neither way (neutral), not withdrawn, added by a
-  person or confirmed by a writer: an agent's own evidence waits for a writer, so judging never launders it.
-
-An item judged for a claim is not judged again for it.
-
-The pass. When a canvas has items to judge and no judging run of it is still going, the value check hands @strategist
-a judging run (``dispatch``): a task run of the agent type strategist (``task_dispatch.hand_own_task``, as srs hands
-@ba a review), under the type's run_as and within the type's cap of the last 24 hours, which brainstorms share; when it
-is not dispatched, the items wait for the next pass. The run gets at most MAX_ITEMS items and MAX_PASS_CHARS of their
-text, those the type's run_as reads through the project's hub sink, oldest first, each kept as a row of canvas_judgings
-naming the run. An item a run ended without judging goes to the next one, up to MAX_TRIES runs.
-
-The run. Its context is fresh, and it sees only what ``canvas__judge`` shows (``judge``): each claim's hypothesis and
-test card, and the items. ``canvas__judge`` answers the agent of that run alone, for the items of its pass, and every
-other tool of the plugin refuses a judging run (``agent``). The criteria are the skill evidence-judging of the pack. A
-verdict is supports, contradicts or irrelevant with why, given once per item. A verdict of supports or contradicts on a
-piece of evidence becomes a piece of evidence of kind feedback the hub writes, whose ``basis`` names the item; the
-verdicts on feedback are counted by the check of the test card (``checks``), which runs again for each claim a call
-judged. Nothing here changes a claim's status.
-"""
+"""@strategist's judging runs of feedback and evidence that is not a number."""
 
 from __future__ import annotations
 
@@ -47,7 +21,7 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 from evo_agents.hub.tables.areas.canvas import MAX_SUMMARY_CHARS
 
-log = logging.getLogger("evo_agents.hub.server.canvas.judging")  # the name it logged under before the layers
+log = logging.getLogger("evo_agents.hub.server.canvas.judging")
 
 
 async def _feedback(conn: AsyncConnection, hub: checks.Hub, claim: ClaimRow, key_id: int, room: int) -> list[Item]:

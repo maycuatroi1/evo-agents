@@ -10,17 +10,17 @@ from datetime import date, datetime
 from evo_agents.hub.server.canvas.models.content import code
 from evo_agents.hub.server.canvas.models.rows import ClaimRow
 
-DEFAULT_STATUS = "assumption"  # in effect for a claim no snapshot holds yet
-OVERDUE_STATUSES = ("assumption", "testing")  # what a past deadline without real evidence asks a reviewer about
-ASKED = ("status", "value_check")  # items that ask for a status
-DECIDES = {  # kind of item -> what a member decides of it
+DEFAULT_STATUS = "assumption"
+OVERDUE_STATUSES = ("assumption", "testing")
+ASKED = ("status", "value_check")
+DECIDES = {
     "status": ("accepted", "rejected", "deferred"),
     "value_check": ("accepted", "rejected", "deferred"),
     "overdue": ("extended", "retired", "deferred"),
     "new": (),
 }
-MAX_LISTED = 100  # baselines one read lists
-SELF_APPROVAL = "self_approval"  # the config's field that lets a proposer decide the item too
+MAX_LISTED = 100
+SELF_APPROVAL = "self_approval"
 
 
 @dataclass(frozen=True)

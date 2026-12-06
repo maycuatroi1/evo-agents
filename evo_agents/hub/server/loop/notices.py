@@ -1,30 +1,4 @@
-"""What the Loop of a project tells people on its own clock, and its part of the morning brief (plan loop-engine,
-criterion a8; the report's sections Goal and Trang Quyết định).
-
-``facts`` is the Loop's part of a morning brief at a moment: the runs it handed out and the work items it finished in
-the 24 hours before, the work items that wait for a person now by reason, and its breaker; None when the project's Loop
-is off, so the brief of a project without the Loop has no such part. ``blocks`` writes it in markdown. The Curator's
-morning brief carries it (``evo_agents.hub.server.brief``).
-
-``send`` is the job ``hub.loop_notices``, every 5 minutes in the hub's worker. For each project whose Loop is on, in a
-transaction of its own that holds the project's row of loop_states, at the local time of the Loop's zone
-(``loop.timezone``, else the charter's, else UTC):
-
-- ``goal_review``, gate 1: on the first day of a month (or the first pass after it, within REVIEW_DAYS, for a hub that
-  was down), each admin of the project and each owner of one of its active goals gets the notice once that month: the
-  active goals with their metric, whether it meets its target, and their deadline; it links to the decision board,
-  where it stays until a goal gets a revision or the month ends. Nobody has to answer: a goal left alone stays.
-- ``loop_brief``: a project whose Curator sends no morning brief (no night_shift schedule under a charter, or the
-  feature curator off) gets the Loop's part of it at BRIEF_AT, within ``curator.BRIEF_GRACE``, once a local day, for
-  each owner of an active goal.
-- ``srs_adopt``: a plan the Loop has not adopted holds use cases of the backlog of an active goal out of any build
-  (``adopt.waiting``): the goal's owner (its admins when it has none) gets the notice once for that goal and plan, with
-  the command that adopts it.
-
-Each goes to a member who holds a grant on the project, once: the hub looks for the notice of that month (or day) it
-sent them already, by its details. The web, Telegram and the other channels get them as any notice
-(``NOTIFIER.notify``); Telegram shows a kind it does not know as a notice with its title and link.
-"""
+"""What the Loop tells people on its own clock (goal review, brief, adopt) and its part of the morning brief."""
 
 from __future__ import annotations
 
@@ -48,13 +22,13 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-GOAL_REVIEW, LOOP_BRIEF, SRS_ADOPT = "goal_review", "loop_brief", "srs_adopt"  # runs.NOTICE_KINDS
-BRIEF_AT = "07:00"  # the local time of a loop_brief
-REVIEW_DAYS = 7  # the first days of a month a goal_review may still go out in
-WINDOW = timedelta(hours=24)  # what a brief counts as handed out and finished
-MAX_LISTED = 10  # work items a brief names
-NIGHT_SHIFT = "night_shift"  # schedules.kind of the Curator's night shift, whose brief carries the Loop's part
-REASON_WORDS = {  # model.REASONS of waiting_human, as a brief says them
+GOAL_REVIEW, LOOP_BRIEF, SRS_ADOPT = "goal_review", "loop_brief", "srs_adopt"
+BRIEF_AT = "07:00"
+REVIEW_DAYS = 7
+WINDOW = timedelta(hours=24)
+MAX_LISTED = 10
+NIGHT_SHIFT = "night_shift"
+REASON_WORDS = {
     "srs_review": "an SRS version to review",
     "srs_finding": "a settle chat of a finding",
     "srs_changes": "changes asked of an SRS version",

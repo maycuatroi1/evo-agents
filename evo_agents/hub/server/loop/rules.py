@@ -1,48 +1,4 @@
-"""The engine ``rules/1``: the table of rules from a delta to a work item of the report's section Loop (plan loop-engine,
-criterion a4), as three pure functions over a ``View`` (``model.Engine``). Nothing here reads a table or writes. The
-engine of this release is ``rules/2`` (``rules2``), which builds on these functions; rules/1 stays as it was, and the
-work items it made read and move as before.
-
-What an event makes (``rules``):
-
-- ``canvas.baseline`` moving a claim to testing (row 3): a ``use_case`` work item for the claim, when it serves an
-  active goal with a metric (``View.goal_of_canvas``); it waits in watching (reason ``stable``) until the baseline has
-  been approved ``loop.stable_hours``. Key ``use_case:<canvas>:<claim>:b<baseline>``.
-- ``canvas.baseline`` moving a claim to validated, invalidated or retired (rows 4 and 5): nothing new; the result is
-  noted once in the claim's chain, and invalidated or retired comments on each open frame task of the chain. The work
-  items the claim's end leaves stale are cancelled by ``reconcile``, which reads the claim's status.
-- ``srs.version.approved`` of a version a ``use_case`` work item's run drafted, or adding or changing a use case a
-  claim with a chain links (row 6): that ``use_case`` work item done, and for each use case the version added, a
-  ``build`` work item waiting (reason ``auto_tasks``) for the frame task the plugin srs makes of it, when the project
-  enables the plugin tasks. The Loop makes no task. Key ``build:<external key of the frame task>``
-  (``tables.areas.srs.frame_task_key``), known before the task exists.
-- ``tasks.status``, ``canvas.claim``, ``signal.posted`` and any other version approved: nothing (rows 8, 12); a task
-  closed is read by ``reconcile``, and the value check of the canvas runs on signals by itself.
-
-What the clock makes (``scheduled``, rows 1 and 2): a ``brainstorm`` for each active goal with a metric whose target is
-not met (no signal in the window counts as not met) and that has no brainstorm unfinished: first for its newest
-revision (key ``brainstorm:<goal>:r<revision>``), else for this week once its time came, when no brainstorm of the goal
-was made since and no proposal of a claim a brainstorm of the goal made is still open (key
-``brainstorm:<goal>:<ISO week>``).
-
-Where a work item moves (``reconcile``): cancelled when its goal is paused or closed (row 14), its claim invalidated
-or retired (row 4), or its frame task closed before a run was handed out for it (row 8); a ``use_case`` waiting out
-``loop.stable_hours`` to queued; a ``build`` from its frame task's approval to the task, then to queued once the task
-is ready (group todo, the split run ended, in an active sprint when ``loop.require_sprint``; row 7); a ``build``
-whose author run wrote a plan and ended to done, with a ``deliver`` of that plan (row 9); a ``deliver`` whose merge
-requests are all through to done (row 10; one a person merged on GitLab, which the queue closed, is through), one
-reverted a failure (row 11), and one whose repos the queue does not merge to a person (``merge_manual``) until the
-plan marks them merged (the tick marks such a repo merged once the pull request of its run's branch, or those of its
-steps, merged, ``github_merges``). A run a person cancelled cancels its work item.
-Test cards past their deadline make nothing (row 13): the canvas's baseline asks about them.
-
-A work item waits for a person (``waiting_human``), and fails nothing, while its run's agent waits for its owner (an
-author's question, a plan run's decision), while the version a use_case drafted waits for its review or for the settle
-chat of an open finding of level decide, and while a merge request of its plan is held. A failure (a run failed or lost
-for good, a run that ended without what it was for, a revert) queues it again the first time, puts it in triage the
-second and asks a person from the third (``failure``; the tick's ``stall`` opens the thread and asks the decision);
-changes asked of a use_case's version queue it again with no failure.
-"""
+"""The engine ``rules/1``: the Loop's rule table as three pure functions over a ``View``."""
 
 from __future__ import annotations
 
@@ -98,7 +54,7 @@ from evo_agents.hub.server.loop.model import (
 )
 from evo_agents.hub.tables.areas.srs import code_key, frame_task_key
 
-NOTED_RESULTS = (VALIDATED, *ENDED_CLAIMS)  # what a baseline writes into a claim's chain
+NOTED_RESULTS = (VALIDATED, *ENDED_CLAIMS)
 ENDED_COMMENT = "Claim {claim} of canvas {canvas} is {status} since baseline {baseline}: the Loop stops its work items."
 
 
@@ -169,7 +125,7 @@ def _chains(event: Event, view: View) -> list[tuple[ItemView, list[str]]]:
     for item in view.items:
         if item.kind != USE_CASE:
             continue
-        follows = view.drafts.get(item.id)  # a later version of the document its run drafted (a settle chat's)
+        follows = view.drafts.get(item.id)
         if (drafted is not None and drafted in item.runs) or (
             not item.finished and follows is not None and follows.document_id == payload.get("document_id")
         ):
@@ -223,7 +179,7 @@ def _brainstorm(view: View, goal) -> WorkSpec | None:
         return None
     weekly, last = f"brainstorm:{goal.code}:{view.week}", view.brainstormed.get(goal.id)
     if weekly in view.keys or (last is not None and last >= view.week_at):
-        return None  # this week's look came, or a brainstorm of the goal was made since it came
+        return None
     return WorkSpec(BRAINSTORM, weekly, goal.id, owner=STRATEGIST, detail={"week": view.week})
 
 
@@ -274,7 +230,7 @@ def triaged(item: ItemView, view: View) -> Transition | None:
         item.failures,
         item.attempts,
     ):
-        return None  # the tick has not opened this failure's thread yet
+        return None
     chat = view.runs.get(triage["run_id"]) if isinstance(triage.get("run_id"), int) else None
     since = triage.get("at")
     waited = since is None or view.now >= datetime.fromisoformat(since) + timedelta(minutes=TRIAGE_WAIT_MINUTES)
@@ -336,7 +292,7 @@ def _drafted(item: ItemView, view: View) -> Transition | None:
 def _frame(item: ItemView, view: View) -> Transition | None:
     approval = view.approvals.get(item.detail.get("version_id"))
     if approval is None:
-        return None  # the plugin srs has not handled the approval yet
+        return None
     task = view.tasks.get(item.task_id) if item.task_id is not None else view.frames.get(item.detail.get("frame"))
     if task is None:
         return cancel(item, "no_frame_task", frame=item.detail.get("frame"))
@@ -487,7 +443,7 @@ class Rules:
             if goal.status != ACTIVE or not goal.has_metric or goal.reached or goal.id in busy:
                 continue
             if goal.srs_document_id is not None:
-                continue  # a goal that aims at an SRS document goes from its backlog, not from claims (srs_rules)
+                continue
             spec = _brainstorm(view, goal)
             if spec is not None:
                 effects.append(spec)
@@ -502,7 +458,7 @@ class Rules:
         if item.state == WATCHING and item.reason == "triage":
             return triaged(item, view)
         if item.state == WAITING_HUMAN and item.reason == "loop_decision":
-            return None  # the person's answer moves it (``stall.answer``)
+            return None
         return self.move(item, view)
 
     def move(self, item: ItemView, view: View) -> Transition | None:

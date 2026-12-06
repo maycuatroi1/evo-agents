@@ -1,7 +1,4 @@
-"""One pass of the job hub.merge_queue over one repo of the hub's merge queue on GitLab, with its GitLab project open
-(``service.gate`` runs it for each repo the queue takes): it opens the merge requests of the runs whose work is done,
-takes those labeled, finds those of the Curator's changes, moves each merge request of the queue through its gates,
-then what follows its merges (``service.post_merge``) and the turn of its target branch (``service.turn``)."""
+"""One pass of the job hub.merge_queue over one repo of the merge queue."""
 
 from __future__ import annotations
 
@@ -38,8 +35,8 @@ class RepoPass:
         self.target: str = settings[autonomy.TARGET_BRANCH]
         self.label: str = project.policy["merge"]["opt_in_label"]
         self._checked: list[str] | None = None
-        self._project_id: int | None = None  # the GitLab project's id
-        self.tripped = False  # the repo's breaker tripped (service.breaker): a revert alone moves on
+        self._project_id: int | None = None
+        self.tripped = False
 
     async def run(self) -> None:
         self.tripped = await breaker.tripped(self.engine, self.project.id, self.repo)
@@ -78,7 +75,7 @@ class RepoPass:
         found = []
         for plan_id, run_id in await queries.done_plans(conn, self.project.id, since):
             if judge.is_curator_plan_id(plan_id):
-                continue  # the Curator's merge request opens with its push, and comes through curator_judged
+                continue
             body = await plan_body(conn, self.project.id, plan_id)
             if body is None or not merge_gate.plan_ready(body, self.repo, self.target):
                 continue
@@ -181,7 +178,7 @@ class RepoPass:
                     await set_row(conn, candidate.row_id, **mr_values)
                     row = await row_of(conn, candidate.row_id)
                     await record(conn, row, "opened" if opened else "queued", reason=why)
-            except IntegrityError:  # the merge request is in the queue already, under another source
+            except IntegrityError:
                 return
             if opened:
                 target = f"{self.project.name}/{self.repo} !{mr.iid} source={candidate.source}"
@@ -243,8 +240,8 @@ class RepoPass:
             fork=mr.source_project_id is not None and mr.source_project_id != mr.target_project_id,
             draft=mr.draft,
             source=row.source if row.source != "label" or self.label in mr.labels else None,
-            labeler_ok=True,  # checked when the queue took it (take_labeled)
-            paused=self.tripped and row.source != "revert",  # the revert of a failure goes on (merge_breaker)
+            labeler_ok=True,
+            paused=self.tripped and row.source != "revert",
         )
         return merge_gate.scope(facts)
 
@@ -268,7 +265,7 @@ class RepoPass:
                 await wait(conn, row, why)  # pyright: ignore[reportArgumentType]
                 return
             if row.state == "ready" and (row.reason or "").startswith(merge_gate.WAITS):  # pyright: ignore[reportOptionalMemberAccess]
-                await set_row(conn, row.id, reason=None)  # pyright: ignore[reportOptionalMemberAccess]  # what it waited for on GitLab is over: its turn may come
+                await set_row(conn, row.id, reason=None)  # pyright: ignore[reportOptionalMemberAccess]
         if row.state == "gating":  # pyright: ignore[reportOptionalMemberAccess]
             await self.gate(row_id, mr)
         elif row.state == "judging":  # pyright: ignore[reportOptionalMemberAccess]
@@ -360,14 +357,13 @@ class RepoPass:
                 await hold(conn, row, 2, problem, blocked=True)
                 return
         files = merge_gate.files_of(await self.gl.merge_request_diffs(self.path, mr.iid))
-        # its diff must undo the one merged, in the place of gate 3 and the Judges
         if row.source == "revert":  # pyright: ignore[reportOptionalMemberAccess]
             await post_merge.revert_gated(self, row_id, mr, files)
             return
         hacked = self.hacked(files, body)
         passed_by = None
         if hacked is not None:
-            passed_by = await passes.passes(self.engine, row_id, hacked, sha=mr.sha)  # an admin's pass of this head
+            passed_by = await passes.passes(self.engine, row_id, hacked, sha=mr.sha)
             if passed_by is None:
                 async with self.engine.begin() as conn:
                     row = await row_of(conn, row_id, lock=True)
@@ -415,7 +411,7 @@ class RepoPass:
                 why, detail = passed_by if gate == 3 and passed_by is not None else (None, None)
                 await record(conn, row, "gate", gate=gate, passed=True, reason=why, sha=mr.sha, detail=detail)
             same = (row.verdict or {}).get("fingerprint") == fingerprint  # pyright: ignore[reportOptionalMemberAccess]
-            verdict = row.verdict if same else findings.carried(row.verdict)  # pyright: ignore[reportOptionalMemberAccess]  # a new patch: its findings stay
+            verdict = row.verdict if same else findings.carried(row.verdict)  # pyright: ignore[reportOptionalMemberAccess]
             await set_row(
                 conn,
                 row.id,  # pyright: ignore[reportOptionalMemberAccess]
@@ -424,7 +420,7 @@ class RepoPass:
                 fingerprint=fingerprint,
                 risk=risk,
                 verdict=verdict,
-                title=mr.title,  # the Judge reads them as they are now
+                title=mr.title,
                 description=merge_gate.kept_description(mr.description),
             )
             row = await row_of(conn, row_id)
@@ -482,7 +478,7 @@ class RepoPass:
         if row.state != "blocked" and not (row.state == "gating" and row.reason.startswith("gate 0 ")):
             return
         new, still = [], []
-        if row.state == "blocked" and merge_gate.held_at(row.reason) in (5, 7):  # held by a Judge: its findings
+        if row.state == "blocked" and merge_gate.held_at(row.reason) in (5, 7):
             new, still = findings.unposted(findings.ledger_of(row.verdict))
         if row.reason == row.commented and not new:
             return

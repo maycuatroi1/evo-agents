@@ -1,20 +1,4 @@
-"""Who answers for a run, and the card of its autonomy (plan autonomy-levels, criterion a12).
-
-The person a decision goes to (``asked_of``), stored on the decision when it is asked (decisions.asked_of, schema 0115):
-
-- a run whose principal is an intern: the person their primary seat reports to (``org.mentor``); once the decision has
-  been open ESCALATE_AFTER, the leads of the intern's unit too (``escalate``, run by the hourly job hub.expire_seats),
-  each told once and each then allowed to answer it;
-- a run the hub made on its own (``run_autonomy.HUB_KINDS``): the sponsor of its agent profile's live seat;
-- any other run: its principal; a run without one (a local run, one queued before schema 0113) its owner, as before.
-
-So an intern never answers a decision of their own run (403): the decisions of a merge, a deploy or any other class
-their autonomy holds are their mentor's. A notice of a class in notify goes to the principal, and to the person they
-report to when they are an intern (``told_to``).
-
-The card (``card``) is what the claim puts first in the prompt of a run with an agent (``autonomy_card.card``): the
-run's snapshot as it is at the claim, with its principal's role, unit and mentor.
-"""
+"""Who answers a run's decisions, and the autonomy card in its prompt."""
 
 from __future__ import annotations
 
@@ -29,7 +13,7 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
 from evo_agents.hub.tables import core as tables
 
-ESCALATE_AFTER = timedelta(hours=24)  # an intern's decision open this long goes to the leads of their unit too
+ESCALATE_AFTER = timedelta(hours=24)
 ESCALATE_BATCH = 500
 
 
@@ -95,7 +79,6 @@ async def card(conn: AsyncConnection, run_id: int) -> autonomy_card.Card | None:
 
 
 async def escalate(engine: AsyncEngine) -> int:
-    # notifications reaches the run service, which builds a claim's card from this module
     from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
     d, r, n = tables.decisions, tables.runs, tables.notifications
@@ -106,7 +89,7 @@ async def escalate(engine: AsyncEngine) -> int:
             .join_from(d, r, r.c.id == d.c.run_id)
             .where(
                 d.c.state == "open",
-                d.c.category != runs.WAIT_DECISION_CATEGORY,  # a wait asks nobody: the hub answers it
+                d.c.category != runs.WAIT_DECISION_CATEGORY,
                 d.c.asked_of.is_not(None),
                 r.c.principal_id.is_not(None),
                 d.c.asked_of != r.c.principal_id,

@@ -1,15 +1,4 @@
-"""Agent profiles in the database (``evo_agents.hub.tables.areas.profiles``): a profile as the hub holds it, the default
-profile of a project and the version rows, for the routes of ``agent_profiles``, the registration of a project
-(``projects``) and the runs (``runs.service.profiles``).
-
-A version row holds the profile whole as that version had it (``snapshot``), its agent packs with the version each
-pins; it is written in the transaction that makes the version. A row written before the packs (schema 0041) has no
-``packs`` key, read as none, and one written before 0215 no ``starters`` key, one written before 0217 no
-``runs_on`` key (``worker``). ``ensure_default`` gives a project its
-default profile when it has none: the registration of a new project calls it, and so does a run queued in a project
-that has none (one inserted outside the API), so that every run records a profile. ``create_pool`` gives an agent its
-own pool when the agent is created (since 0189).
-"""
+"""Agent profiles and their version rows in the database."""
 
 from __future__ import annotations
 
@@ -25,7 +14,7 @@ from evo_agents.hub import profiles
 from evo_agents.hub.tables import core as tables
 
 DEFAULT_DESCRIPTION = "The project's default agent: every permission, no instructions."
-POOL_PREFIX = "agent-"  # an agent's pool is ``agent-<handle>``; a member's pool never starts with it
+POOL_PREFIX = "agent-"
 SNAPSHOT = (
     "handle",
     "name",
@@ -54,12 +43,12 @@ class Profile:
     avatar_sha256: str | None
     is_default: bool
     permissions: dict
-    packs: list  # the agent packs it attaches, each {"plugin", "name", "version"} (agent_packs)
-    starters: list  # the questions the chat home offers, at most profiles.MAX_STARTERS
-    runs_on: Literal["worker", "hub"]  # where its runs run: worker or hub (profiles.RUNS_ON, since 0217)
-    home_pool: str | None  # the name of its own pool (``agent-<handle>``); None for an agent deleted before 0189
-    account_pool_id: int | None  # its account pool (``account_pools``); None until an admin attaches one
-    account_pool: str | None  # that pool's name
+    packs: list
+    starters: list
+    runs_on: Literal["worker", "hub"]
+    home_pool: str | None
+    account_pool_id: int | None
+    account_pool: str | None
     version: int
     created_by: str
     created_at: datetime

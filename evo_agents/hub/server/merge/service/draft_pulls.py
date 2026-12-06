@@ -1,33 +1,4 @@
-"""The draft pull requests the hub opens for the branch of a chat run (``chats.routes.agents.pushed``) or a task run
-(``task_dispatch.pushed``), from the push that opens one to the end that closes it. Nothing here merges.
-
-Opening (``open_for``, with one token of the workers' App, ``pulls.SERVER_PERMISSIONS["open"]``). The base is the one
-the run's task names, else the one the worker names (the branch of origin the run's branch was made from,
-``worker.runner.pull_base``), else, from a worker that names none, whichever of the project's default branch and the
-repo's default branch on GitHub the head has fewer commits beyond (``pick_base``). Before it opens one, the hub
-compares base...head on GitHub (``pulls.compare_paths``): a branch with no commit the base lacks, or whose changes are
-only paths a run makes beside the work (``runs.WORKER_MADE``: a ``.venv``), gets no pull request (``Made.nothing`` says
-why), and the one open of it already is closed with a comment that says so. One open of the branch into another base
-than the one the worker or the task names is moved to it. The run keeps each pull request it pushed to (runs.pulls,
-``kept``): repo, number, url, branch, base, head and state ``open``.
-
-Settling (``settle_pass``, in each pass of the reaper). The drafts kept open on runs queued in the last WATCH_DAYS, the
-newest run's copy of each, are read at most every CHECK_MINUTES, SETTLE_BATCH a pass, the one read longest ago first,
-GitHub outside any transaction:
-
-1. GitHub says it is merged or closed: it is kept so (state merged or closed), nothing else.
-2. Its head is in its base (GitHub compares base...head as behind or identical): closed, with a comment naming the
-   merged pull request that holds its head (GET .../commits/{sha}/pulls), else saying its commits are in the base.
-3. It changes no file, or only paths a run makes beside the work: closed, with a comment saying so.
-4. Once the trace of its run ended (``settled``: no run of the trace, or of the run's session for a run of no trace,
-   still to end, the last of them ended SETTLE_MINUTES ago), a merged pull request of the same repo into the same base
-   that a message of those runs links (``linked``) and that changes a path the draft changes replaced it: closed, with a
-   comment naming it. Else the hub cannot tell whether the work still stands, and opens the thread of rule draft to the
-   Orchestrator of the run's agent (``orchestrator.on_draft``), once; the draft keeps ``asked_at`` and is read again
-   for 1 to 3 only. An agent no Orchestrator orchestrates gets no thread, its draft left as it is.
-
-A close GitHub refuses leaves the draft open, read again later, its comment not written twice (``commented``).
-"""
+"""The draft pull requests the hub opens for run branches, from opening to close (docs/hub.md)."""
 
 from __future__ import annotations
 
@@ -47,11 +18,10 @@ from evo_agents.hub.server.merge.service import pulls
 
 log = logging.getLogger(__name__)
 
-SHOWN_PATHS = 5  # paths a reason names
-DRAFT_TITLE = "[Draft]"  # chat_runs.DRAFT_TITLE: the title of a pull request on a repo that takes no draft
+SHOWN_PATHS = 5
+DRAFT_TITLE = "[Draft]"
 PULL_URL = re.compile(r"^https://github\.com/(?P<owner>[^/\s]+)/(?P<repo>[^/\s]+)/pull/(?P<number>\d+)$")
-IN_BASE = ("behind", "identical")  # how GitHub compares base...head when every commit of head is in base
-# (connection, the draft's run, the lines of the thread, its key): opens the thread of rule draft (``orchestrator.on_draft``)
+IN_BASE = ("behind", "identical")
 Ask = Callable[[AsyncConnection, int, list[str], str], Awaitable[object]]
 
 
@@ -340,7 +310,7 @@ async def settle_pass(engine: AsyncEngine, app, ask: Ask | None = None, batch: i
     for draft in drafts:
         try:
             done[await settle_one(engine, app, draft, ask)] += 1
-        except Exception as exc:  # one draft never stops the reaper's pass
+        except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
             log.warning("draft pull request not settled", extra={"pull": draft.url, "error": error})
             done["error"] += 1

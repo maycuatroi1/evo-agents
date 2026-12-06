@@ -1,17 +1,4 @@
-"""``loop adopt``: a plan that is on the hub becomes a deliver of the Loop (plan srs-backlog-loop, criterion a6).
-
-An admin of the project, or the writer who owns the goal, names a plan, a goal that aims at an SRS document and the
-codes of the use cases the plan delivers. The deliver is a work item of kind ``deliver`` with no build above it
-(``parent_id`` NULL), key ``deliver:<plan>``, ``plan_id`` the plan, the goal, the problem or opportunity of the goal and
-the document and use cases as its ancestors; it goes through admission, the caps and the merge queue as the deliver of a
-build does. In the same transaction the use cases are ``delivering`` in the ledger (``srs_ledger.hold``), so no build
-takes them. A plan already completed has nothing to run: the deliver is made ``done`` and the use cases ``delivered`` at
-once, with the plan and its merge requests as evidence (``srs_ledger.sync``).
-
-``waiting`` lists what waits for an adopt: for each active goal of the project whose baseline is confirmed, each plan
-that holds groups of its backlog out of any build (``backlog.split_of``), with the use cases of those groups. The
-decision board shows each at gate 3 (``srs_adopt``) and ``loop.notices`` tells the goal's owner once.
-"""
+"""``loop adopt``: a plan on the hub becomes a deliver of the Loop for use cases of an SRS goal."""
 
 from __future__ import annotations
 
@@ -32,7 +19,7 @@ from evo_agents.hub.server.security import holds
 from evo_agents.hub.srs.backlog import DELIVERING, ref_key
 from evo_agents.hub.tables import core as tables
 
-ADOPT = "loop.adopt"  # a plan adopted as a deliver: "<project>/goal G-<n> plan=<plan> use_cases=<count>"
+ADOPT = "loop.adopt"
 MAX_CODES = 200
 
 

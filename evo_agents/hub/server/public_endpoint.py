@@ -1,17 +1,4 @@
-"""The base URL of a provider account, checked: the hub stores and calls only an https root on the public internet.
-
-``base_url`` normalizes and checks the text a member gave: https, a host, an optional port and path, no user,
-password, query or fragment, and a host that is not a name of a private network: a single label (``postgres``,
-``hub``, the names of the hub's own compose network), ``localhost`` or a name under one of PRIVATE_SUFFIXES.
-``public_addresses`` resolves the host and refuses it unless every address it resolves to is public
-(``address_refusal``): no loopback, private (RFC 1918), link-local and the metadata address 169.254.169.254, CGNAT
-(100.64.0.0/10), multicast, reserved or unspecified, IPv6 unique-local (fc00::/7) or an IPv4 address mapped into IPv6
-that is any of these. The hub checks both when a member writes the URL and again before each call, as DNS may change
-after the write; the call goes to the address checked (``evo_agents.hub.server.accounts.service.probe``), so a second answer
-of the resolver cannot send it elsewhere.
-
-No message repeats more of the URL than its host, which the member typed.
-"""
+"""The base URL of a provider account, checked to be an https root on the public internet."""
 
 from __future__ import annotations
 

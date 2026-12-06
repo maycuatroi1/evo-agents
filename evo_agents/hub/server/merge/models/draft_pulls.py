@@ -5,13 +5,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-KINDS = ("chat", "task")  # the kinds of run whose branch gets a draft pull request
-WATCH_DAYS = 30  # a draft kept on a run queued longer ago is read no more
-CHECK_MINUTES = 10  # a draft is read at most this often
-SETTLE_MINUTES = 30  # a trace whose last run ended this long ago, none still to end, has ended
-SETTLE_BATCH = 20  # drafts one pass reads
-MAX_LINKED = 5  # pull requests of a trace's messages one draft reads
-MAX_PULLS = 50  # the pull requests a run keeps (runs.pulls), one for each repo of its project at most
+KINDS = ("chat", "task")
+WATCH_DAYS = 30
+CHECK_MINUTES = 10
+SETTLE_MINUTES = 30
+SETTLE_BATCH = 20
+MAX_LINKED = 5
+MAX_PULLS = 50
 
 
 @dataclass(frozen=True)

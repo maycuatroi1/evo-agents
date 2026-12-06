@@ -1,14 +1,4 @@
-"""Optional paging of the lists the API answers with a bare JSON array.
-
-GET /v1/projects, /v1/projects/{project}/plans, /v1/skills, /v1/workers and /v1/admin/users take ``limit`` (1 to
-MAX_LIMIT) and ``offset``. Without either the answer is the whole list, as it always was, so a client that does not
-page (the command line, ``mirror.py``, the web) reads what it read before. With them it is that slice of the list, in
-the list's own order. The body stays a list either way, and the header X-Total-Count holds the length of the whole
-list, so a client asks for the next page until ``offset`` plus what it got reaches that count.
-
-A list the database filters is cut in SQL (``Page.rows``); a list filtered after the query, as the label rule filters
-plans, is cut after that filter (``Page.of``), so the count and the page are what the caller may see.
-"""
+"""Optional ``limit``/``offset`` paging of the lists the API answers as a bare JSON array."""
 
 from __future__ import annotations
 
@@ -21,10 +11,9 @@ from sqlalchemy import Row, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 MAX_LIMIT = 1000
-MAX_OFFSET = 1_000_000  # far past any list here, and an OFFSET Postgres always takes
+MAX_OFFSET = 1_000_000
 TOTAL_COUNT = "X-Total-Count"
 
-# The 200 of a paged list, for a route's ``responses``: the X-Total-Count header it carries.
 PAGED: dict[int | str, dict[str, Any]] = {
     200: {
         "headers": {
@@ -69,7 +58,6 @@ class Page:
             self.response.headers[TOTAL_COUNT] = str(count)
 
 
-# The whole list: the default of a paged handler called as a function.
 WHOLE = Page()
 
 
@@ -83,5 +71,4 @@ def _asked(
     return Page(limit, offset, response)
 
 
-# The page a request asks for, as a handler's parameter: ``page: Paging = WHOLE``.
 Paging = Annotated[Page, Depends(_asked)]

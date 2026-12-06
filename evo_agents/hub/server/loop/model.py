@@ -1,26 +1,4 @@
-"""The Loop's words and shapes (plan loop-engine, contract loop/1): the kinds, cycles, states and reasons of a work
-item, the kinds of its ledger, and what an engine reads and returns. Pure: no query, no write.
-
-An engine sits behind ``Engine``, three functions that read and never write:
-
-- ``rules(event, view)``: what one event of hub_events makes, each a ``WorkSpec`` (a work item that should exist, made
-  once by its key), a ``Transition`` (an existing work item moves) or a ``Note`` (a result written into the chain of a
-  claim);
-- ``scheduled(view)``: what the clock makes, read on each tick (a goal's new revision, the weekly look at each goal);
-- ``reconcile(item, view)``: where an unfinished work item moves now, from what the view holds of its ancestors and
-  of the run, plan and merge requests it waits on; None while it stays.
-
-The tick (``evo_agents.hub.server.loop.tick``) builds the view, calls the engine and writes what it returns. Changing
-the engine changes the code behind these three functions alone: the rows of loop/1 read the same, and a new engine
-goes on from the cursor with the same keys, so it makes no work item again.
-
-The engine of this release is ``rules/2`` (plan problem-oriented-hub, criterion a6; ``rules2``), which goes from the
-problem a goal answers: each work item it makes carries that problem (``problem_id``), a claim of the cells Solution
-and Unique value proposition moved to testing makes a ``use_case`` only in a project of use cases (``loop.use_cases``,
-``View.use_cases``) and a ``build`` straight from the claim otherwise, and a claim of the Problem cell makes a
-``discover``. ``rules/1`` (``rules``) stays, and its work items read and move as before. Everything here was added to
-loop/1: no word of it changed.
-"""
+"""The Loop's words and shapes (contract loop/1) and the ``Engine`` interface. Pure: no query, no write."""
 
 from __future__ import annotations
 
@@ -31,9 +9,9 @@ from typing import Protocol
 
 from evo_agents.hub.srs.backlog import Group
 
-ENGINES = ("rules/1", "rules/2")  # loop_items.engine of the core work items, oldest first
+ENGINES = ("rules/1", "rules/2")
 RULES_1, RULES_2 = ENGINES
-ENGINE = RULES_2  # the engine of this release (plan problem-oriented-hub): it goes from the problem a goal answers
+ENGINE = RULES_2
 
 KINDS = ("brainstorm", "use_case", "build", "deliver", "discover", "act")
 BRAINSTORM, USE_CASE, BUILD, DELIVER, DISCOVER, ACT = KINDS
@@ -47,19 +25,15 @@ CYCLE_OF = {
     DISCOVER: BUSINESS,
     ACT: BUSINESS,
 }
-# The kinds a core plugin's Loop rules make (extension point loop_rules): of cycle business, so they count against
-# ``loop.business.max_running`` with the core work items of that cycle. The routes and the web know the core kinds of
-# KINDS alone: a work item of these kinds is read through its plugin until the Loop's pages show them.
 PLUGIN_KINDS = ("growth_idea", "growth_draft", "growth_publish", "growth_invite", "growth_review")
 CYCLE_OF.update(dict.fromkeys(PLUGIN_KINDS, BUSINESS))
-ACCEPTANCE_GAP = "acceptance_gap"  # the reason of a build whose plan leaves out a criterion (acceptance_gate)
-PLUGIN_OFF = "plugin_off"  # the cancelled reason of a plugin's work item whose plugin is off in the project
-PLUGIN_ENGINE = "plugin/{}"  # loop_items.engine of the work items a plugin's rules made
+ACCEPTANCE_GAP = "acceptance_gap"
+PLUGIN_OFF = "plugin_off"
+PLUGIN_ENGINE = "plugin/{}"
 
 STATES = ("queued", "running", "watching", "waiting_human", "done", "cancelled")
 QUEUED, RUNNING, WATCHING, WAITING_HUMAN, DONE, CANCELLED = STATES
-FINISHED = (DONE, CANCELLED)  # tables.areas.loop.FINISHED
-# Why a work item stands where it does, by state; done has no reason.
+FINISHED = (DONE, CANCELLED)
 REASONS = {
     QUEUED: ("breaker", "concurrency", "rate", "worker", "type_refused", "out_of_scope"),
     RUNNING: (),
@@ -87,11 +61,10 @@ REASONS = {
         "person",
         "dropped",
         "manual",
-        "baseline",  # an admin's fix of a goal's baseline took the use cases of the build (baseline.fix)
+        "baseline",
     ),
 }
 ALL_REASONS = tuple(reason for reasons in REASONS.values() for reason in reasons)
-# The ledger of a work item (loop_item_events.kind)
 EVENT_KINDS = (
     "created",
     "ready",
@@ -106,21 +79,15 @@ EVENT_KINDS = (
     "noted",
 )
 CREATED, READY, ADMITTED, DISPATCHED, WAITING, FAILED, TRIAGED, ASKED, DONE_EVENT, CANCELLED_EVENT, NOTED = EVENT_KINDS
-STRATEGIST, BA = "@strategist", "@ba"  # who a business work item stands for: the agent types of canvas and srs
+STRATEGIST, BA = "@strategist", "@ba"
 OWNER_OF = {BRAINSTORM: STRATEGIST, USE_CASE: BA, DISCOVER: STRATEGIST}
-# rules/2: the cells of the canvas whose claims a baseline moved to testing make core work items (tables.areas.canvas.CELLS);
-# a claim of any other cell makes none, whatever a core plugin's rule makes of it
 PROBLEM_CELL = "problem"
 SOLUTION_CELLS = ("solution", "unique_value_proposition")
-# loop.use_cases: always and never fix whether a solution goes through use cases of SRS documents; auto does when the
-# plugin srs is on in the project and it has an SRS document not archived
 USE_CASE_MODES = ("always", "never", "auto")
 ALWAYS, NEVER, AUTO_MODE = USE_CASE_MODES
-ACT_KEY = "act:"  # the start of the key of an act: ``act:<canvas>:<claim>:b<baseline>`` (loop/1 addition, rules/2)
-CLAIM_BUILD = "build:claim:"  # the start of the key of a build rules/2 made straight from a claim
-SRS_BUILD = (
-    "build:srs:"  # the start of the key of a build made of one group of an SRS goal's backlog (plan srs-backlog-loop)
-)
+ACT_KEY = "act:"
+CLAIM_BUILD = "build:claim:"
+SRS_BUILD = "build:srs:"
 
 
 def item_stem(key: str) -> str:
@@ -128,20 +95,17 @@ def item_stem(key: str) -> str:
     return head if key.startswith(SRS_BUILD) and head and last.isdigit() else key
 
 
-# Claims, goals, tasks and runs as the engine reads them
 TESTING, VALIDATED, INVALIDATED, RETIRED = "testing", "validated", "invalidated", "retired"
-ENDED_CLAIMS = (INVALIDATED, RETIRED)  # a claim whose chain the Loop cancels
-ACTIVE, PAUSED, CLOSED = "active", "paused", "closed"  # goals.STATUSES
-TODO, DOING, DONE_GROUP, CANCELLED_GROUP = "todo", "doing", "done", "cancelled"  # groups of the plugin tasks
+ENDED_CLAIMS = (INVALIDATED, RETIRED)
+ACTIVE, PAUSED, CLOSED = "active", "paused", "closed"
+TODO, DOING, DONE_GROUP, CANCELLED_GROUP = "todo", "doing", "done", "cancelled"
 CLOSED_GROUPS = (DONE_GROUP, CANCELLED_GROUP)
-RUN_ENDED = ("done", "failed", "lost", "cancelled")  # runs.TERMINAL_STATES
-MERGE_FINAL = "done"  # merge_gate.STATES: what follows its merge is over
+RUN_ENDED = ("done", "failed", "lost", "cancelled")
+MERGE_FINAL = "done"
 MERGED, REVERTED = "merged", "reverted"
-MERGE_HELD = ("blocked", "paused")  # merge_gate.STATES: a merge request that waits for a person
-ASKING = ("waiting", "parked")  # the states of a run whose agent waits for its owner's answer
-DRAFT, IN_REVIEW, WITHDRAWN = "draft", "in_review", "withdrawn"  # tables.areas.srs.VERSION_STATES
-# Triage and the person (the report's section Triage): the failure that opens triage, the one that asks a person, and
-# how long the third hand-out waits at most for the chat run of the triage thread.
+MERGE_HELD = ("blocked", "paused")
+ASKING = ("waiting", "parked")
+DRAFT, IN_REVIEW, WITHDRAWN = "draft", "in_review", "withdrawn"
 TRIAGE_AT, ASK_AT = 2, 3
 TRIAGE_WAIT_MINUTES = 60
 
@@ -179,7 +143,7 @@ class ClaimView:
     status: str | None
     use_cases: tuple[str, ...] = ()
     cell: str | None = None
-    delivery: str = "code"  # canvas_claims.delivery: code takes the build path, action an act work item
+    delivery: str = "code"
 
 
 @dataclass(frozen=True)

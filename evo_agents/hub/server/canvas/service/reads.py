@@ -1,11 +1,4 @@
-"""Who may do what with the canvases of a project (``reader``, ``writer``, ``admin``), and what a member reads of them:
-the canvases they see (``canvases``), one canvas (``canvas``) and one claim of it (``claim``).
-
-A canvas carries a label (the project's default, or one an admin gave it when it was made), and every row of it
-carries the same; a canvas is read under that label through the sink X-Evo-Sink names, else the project's hub sink, as
-plans are read (``ProjectAccess.visible``). A canvas the member cannot see answers the 404 of one that does not exist.
-A piece of evidence is read under its own label, so one above what the member may read is counted, never shown.
-"""
+"""Who may do what with the canvases of a project, and what a member reads of them."""
 
 from __future__ import annotations
 

@@ -1,44 +1,4 @@
-"""Health endpoints, both without sign-in.
-
-``/v1/health`` reports the package version and the schema revision read from Postgres, and the blob store (R2)
-after a HeadBucket on its bucket. It answers 503 naming the component that failed when Postgres does not answer
-within HEALTH_TIMEOUT or the bucket does not answer; both are checked at the same time. A hub without the
-EVO_HUB_S3_* variables reports ``r2: unconfigured`` and stays healthy, as it was configured. ``gateway`` is the model
-gateway (``gateway.client.omniroute``): ``off`` without EVO_HUB_GATEWAY_SECRET, else ``ok`` when its health check answers and
-``error``, which fails the check, when it does not. ``broker`` is the event bus (``evo_agents.hub.bus``): ``off``
-without EVO_HUB_BROKER_URL, else ``ok`` when the broker takes a connection and ``error`` when it does not, which leaves
-the status ``ok``: the hub still delivers through Postgres and its jobs. ``cache`` is the shared cache
-(``evo_agents.hub.cache``): ``off`` without EVO_HUB_REDIS_URL, each process keeping its own, else ``ok`` when Redis
-answers a PING and ``error`` when it does not, which leaves the status ``ok`` too: the hub reads Postgres instead.
-``heartbeat_db`` is the same check on the api's pool of the workers' heartbeats and claims (``db.HEARTBEAT_PATHS``),
-and fails the status as ``db`` does: workers that cannot reach it hold no run. ``pools`` gives, for the main pool
-(``api``) and the heartbeat pool (``heartbeat``), its largest size, the connections it holds, those free and the
-requests waiting for one: a main pool with none free and requests waiting beside a heartbeat pool that serves is a
-heavy request holding the main one.
-``reaper_last_pass_at`` is when the newest pass of the reaper (the job hub.recover_runs, every minute) that succeeded
-ended (``repository.reaper_pass``): one older than REAPER_STALE, or none while the hub's worker has queued the job,
-fails the status as ``reaper``, since a hub whose reaper stopped ends no run past its timeout and no run whose lease
-ran out. A hub whose worker never queued it (a new database) reports null and stays healthy.
-``commit``, ``nightly``, ``behind_nightly`` and ``behind_nightly_since`` say which build the hub runs and whether it
-runs behind the tag nightly; none of them fails the status (below, The build and nightly).
-``/v1/health/live``
-only says the process serves requests: it is the container healthcheck, and a database or R2 outage must not
-get the container restarted.
-
-The build and nightly (plan customer-hub-ops-from-cli, criterion a4). ``version`` is the package version the hub
-runs; ``commit`` the commit its image was built from, when the build passed EVO_HUB_COMMIT (deploy/hub/Dockerfile),
-else null. ``nightly`` is the commit the tag nightly pointed to when the job hub.read_nightly last read it, the package
-version at that commit and the time of the read (``evo_agents.hub.nightly``), null until a read succeeded.
-``behind_nightly`` is true when the hub runs behind it: with a commit, nightly is another commit whose version is not
-older; without one, nightly's version is newer. Null while nightly or its version is unread.
-``behind_nightly_since`` is when the read first found the hub behind, kept until a read finds it caught up.
-
-The notice hub_behind: once the hub has run behind nightly for HUB_BEHIND_AFTER (24 hours), the job hub.read_nightly
-sends each hub admin (EVO_HUB_ADMINS, those who have signed in) one notice naming the version the hub runs and
-nightly's (``tell_behind``), once for as long as it stays behind. A read that finds the hub caught up marks those
-notices read, which closes them, and the next time it falls behind is told again. Nothing is sent while nightly or its
-version is unread. The hub never deploys itself: the notice says what to deploy, an operator deploys it.
-"""
+"""Health endpoints, without sign-in, and the notice that the hub runs behind nightly."""
 
 from __future__ import annotations
 
@@ -59,8 +19,8 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-HUB_BEHIND_AFTER = timedelta(hours=24)  # behind nightly this long, the hub tells its hub admins once
-UPDATE_LINK = "/admin"  # where a notice hub_behind links: the hub's administration
+HUB_BEHIND_AFTER = timedelta(hours=24)
+UPDATE_LINK = "/admin"
 
 
 class Nightly(BaseModel):
@@ -189,7 +149,7 @@ async def tell_behind(engine: AsyncEngine, admins: frozenset[str], now: datetime
                 link=UPDATE_LINK,
             )
             sent += 1
-        if sent:  # no hub admin signed in yet: the next pass tries again
+        if sent:
             await conn.execute(update(n).values(behind_told_at=now))
             log.warning("the hub runs behind nightly: hub admins told", extra={"sent": sent, **details})
     return {"sent": sent, "closed": 0}

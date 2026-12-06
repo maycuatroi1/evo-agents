@@ -1,59 +1,4 @@
-"""Knowledge graphs on the hub: machines push the logs of their connector runs, the worker merges and builds, and the
-api answers the kg_* tools from the latest build.
-
-Pushing (the writer role, and a hub sink in the project's knowledge.yaml; ``evo-agents hub kg push`` does it all):
-
-- PUT /v1/kg/{project}/config (``kg_config``) sends the knowledge config the build reads (``evo_agents.hub.kg.protocol``).
-  It must keep the registered ladder, and every source the hub holds runs of, pending ones included, must stay
-  cleared by the hub sink.
-- GET /v1/kg/{project}/runs lists the runs the hub has (``ingested``) and those still waiting for blobs.
-- A run is pushed in three steps. (1) The client uploads its log, ``<run_id>.jsonl.gz`` as the corpus wrote it,
-  through the blob uploads (kind kg-log) without committing it. (2) POST /v1/kg/{project}/runs {run_id,
-  log_upload_id} seals the upload, reads the sealed copy whole and labels every item as the build will; when an item
-  carries a label the hub sink does not clear, the answer is 422 naming the items, the upload and its objects are
-  deleted, and nothing is written. Otherwise the log is committed as a blob of the project, the run waits in
-  kg_pending_runs, and the answer lists the blobs the log refers to that the project does not hold. A run whose log
-  the project holds already (an earlier attempt) is named by ``log_sha256`` instead of an upload. (3) Once the
-  client has uploaded and committed those blobs, POST /v1/kg/{project}/runs/{run_id}/commit checks that the project
-  holds every one, then in one transaction writes kg_ingests, an audit row and a queued build. Every step is
-  idempotent by run id: a run the hub has answers ``ingested`` and writes nothing.
-- POST /v1/kg/{project}/blobs/check returns the hashes of a list that the project does not hold.
-- GET /v1/kg/{project}/sources/{source}/state (writer) is what the hub holds of a source, which ``kg sync`` reads
-  instead of a corpus: its newest runs, cursor, lineage and epoch, and live items (``evo_agents.hub.kg.store.source_state``).
-  Step (2) keeps what the log says of its source (``kg_ingest.RunFacts``) with the run.
-- DELETE /v1/kg/{project}/sources/{source} (``evo-agents hub kg forget-source``, ``kg_config``) takes every run of a
-  source off the hub. A source the config no longer declares takes the highest label, so PUT config refuses to drop
-  a source the hub holds runs of and names this command. In one transaction holding the blob lock exclusively
-  (``evo_agents.hub.blobs.gc``) it deletes the source's kg_pending_runs and kg_ingests rows and the project's
-  ``blobs`` rows of their logs, records the logs nothing else refers to for deletion (the next prune deletes the
-  objects), writes an audit row ``kg.forget`` and queues a build. The blobs the runs refer to stay the project's, as
-  those of superseded runs do. A source the config still declares comes back with the next push of a machine that
-  holds its runs. The uploads of an uploaded archive's source (``evo_agents.hub.kg.sources.uploads``) go too, with
-  their archives and items.
-
-Building: POST /v1/kg/{project}/builds (writer) queues a build; GET /v1/kg/{project}/builds lists the builds, newest
-first, and the jobs of the project still in the queue; GET /v1/kg/{project}/builds/{id} is one build. A build keeps
-its graph in the hub's tables (``graph_kept``) and uploads no file. An older build may still name the graph file it
-uploaded (``artifact_sha256``), or the build whose file it reused (``artifact_reused_from``), until the retention
-deletes it (``artifact_pruned_at``, ``evo_agents.hub.kg.build.prune``). A build job
-holds the lock and the queueing lock ``kg:<project>``, so one runs at a time and at most one waits; queueing while one
-waits returns the waiting build. The waiting job's row is locked until the queueing transaction commits, and the
-worker takes jobs with SKIP LOCKED, so a build that is already queued always sees the run that asked for it. A build
-of a project whose graph holds its group chats (``kg_sources.reads_chats``) shows no ``nodes`` and ``edges``: its
-totals count messages most members may not read, and kg_status and the web's graph pages count what each reader sees.
-
-Reading: POST /v1/kg/{project}/tools/{tool} {arguments, sink} answers one of the seven kg_* tools of ``kg serve`` for a
-member, from the latest successful build whose graph the hub's tables hold (``evo_agents.hub.kg.serve.graph``), with the hub's read rule:
-the meet of the member's grant and the sink's clearance, holding the audience the database gives the member at this
-call (``evo_agents.hub.server.kg.service.audience``). The sink defaults to Claude Code's; ``cli``, when the project
-declares no such sink, reads through the hub sink, as the local ``cli`` sink reads everything on the machine. The answer
-is the MCP tool result, an error included; a graph that cannot be fetched is 503, and one whose bytes are not those the
-build recorded is 502 and is never opened. The kg_* tools of /mcp (``evo_agents.hub.server.mcp.core``) answer through the
-same ``tool_result``, so the REST route and MCP read and filter alike; for the agent of a run, the audience a result
-reveals is noted as what the run was shown before the result goes back (``run_audience``). ``unknown_refs`` reads the
-same graph with the same rule for a plugin's tool that only needs to know which node ids and paths it lacks
-(``plugin_calls.CoreContext.graph_refs``).
-"""
+"""Pushing connector runs, queueing builds and answering the kg_* tools on the hub."""
 
 from __future__ import annotations
 
@@ -103,7 +48,7 @@ from evo_agents.hub.server.security import CurrentUser
 from evo_agents.kg import call_timing
 from evo_agents.schema.policy import Label, Policy
 
-log = logging.getLogger("evo_agents.hub.server.kg")  # the name its log lines had before the layers
+log = logging.getLogger("evo_agents.hub.server.kg")
 
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 409, 422, 503)}
 
@@ -175,7 +120,7 @@ async def _discard_upload(request: Request, user, project_id: int, upload_id: uu
     if declared is not None:
         try:
             await asyncio.to_thread(blob_store(request).discard, [str(upload_id)])
-        except Exception:  # the hourly cleanup removes what is left
+        except Exception:
             log.warning("uploaded objects not deleted; the hourly cleanup removes them", extra={"uploads": 1})
     return declared
 
@@ -198,7 +143,7 @@ async def push_run(request: Request, project: ProjectName, body: RunPush, user: 
     engine = request.app.state.engine
     run_id = str(body.run_id)
     access, ceiling, knowledge, ingested, pending = await service.push_access(engine, user, project, body.run_id)
-    if ingested is not None or pending is not None:  # pushed before: the new upload is not needed
+    if ingested is not None or pending is not None:
         return await _pushed_before(request, user, access.project_id, body, ingested, pending)
 
     store = blob_store(request)
@@ -240,7 +185,7 @@ async def push_run(request: Request, project: ProjectName, body: RunPush, user: 
             message = f"the log of run {run_id} was not uploaded as declared: {exc.problems[0]['problem']}"
             return error_response(request, 422, message + "; nothing was written", detail=exc.problems)
     else:
-        assert body.log_sha256 is not None  # one of the two, as RunPush checks
+        assert body.log_sha256 is not None
         size = await service.log_size(engine, access.project_id, body.log_sha256)
         if size is None:
             raise HTTPException(422, f"project {project} holds no blob {body.log_sha256}: upload the log of the run")

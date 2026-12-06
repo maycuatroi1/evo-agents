@@ -1,23 +1,4 @@
-"""The review queue of a project's knowledge graph for the hub's web page and ``evo-agents hub kg review``.
-
-- GET /v1/kg/{project}/review?rule=&cluster=&state=: the items of the latest build's review queue the member can see
-  (``evo_agents.kg.views.review``), open ones by default, ``dismissed`` or ``all`` on asking, of one rule or one cluster
-  when given, with how many each rule has open and dismissed, and whether the member may dismiss.
-- POST /v1/kg/{project}/review/{fingerprint}/dismiss {reason}: a writer dismisses an item they can see, with a reason.
-  The dismissal is kept by the item's fingerprint, so it holds in every later build that finds the same item;
-  dismissing it again replaces the reason. 404 for an item the writer cannot see, as for one that does not exist.
-- DELETE /v1/kg/{project}/review/{fingerprint}/dismiss: a writer takes a dismissal back, whoever made it (a member, or
-  a core plugin through its API), so the item is open again; 404 for an item the writer cannot see or that is not
-  dismissed. The audit row names the item and who had dismissed it.
-- POST /v1/kg/{project}/review/apply {origin, run_id, max_decisions, rules, dry_run}: a writer's loop (the KG optimize
-  loop) applies the fixes of the open items it can see (``detail.fix``) as active decisions, in the queue's order, at
-  most ``max_decisions`` in a call, an item's fix in part when the cap falls inside it; a decision a proposed or active
-  one already says is skipped. Each step names the loop and its run; ``hub kg decisions undo`` takes one back. The
-  items of cluster_without_knowledge take no decision: they come back as the report. One build is queued.
-
-Access and visibility are those of the graph's other web reads (``evo_agents.hub.server.kg.routes.web``): a grant on the
-project, the grant's ceiling with the member's audience, and every node through the session's ``Visibility``.
-"""
+"""Routes of the review queue of a project's graph (docs/kg.md, Review)."""
 
 from __future__ import annotations
 

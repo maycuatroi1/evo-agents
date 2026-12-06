@@ -1,36 +1,4 @@
-"""Admission of the Loop's work items (plan loop-engine, criterion a5): the last step of a tick, which checks each
-queued work item before a run is handed out for it, oldest first.
-
-The checks, in order; the first that fails is the work item's reason, and it stays queued, no run handed out:
-
-1. ``breaker``: the Loop's breaker tripped. The Loop being on is the tick's own check: a tick of a Loop that is off
-   does nothing, and turning it off cancelled every work item not finished.
-   ``out_of_scope``: a ``build`` of the backlog with a use case whose repo is no repo of the project, or one an answer
-   rule of the project closed (``decision_rules.item_key``, set on a decision its run asked). Its author run would ask
-   the same question again each round; it waits instead, naming the use cases and repos or the rule, until an admin
-   sets the use cases aside (``loop baseline``) or adds the repo, or the rule is dropped.
-2. ``concurrency``: the work items of its cycle running reach ``loop.business.max_running`` or
-   ``loop.development.max_running`` (0 stops the cycle); for a ``deliver``, also the Loop's delivers holding a repo
-   its plan's open steps name reach ``loop.repo_max_running``: one holds a repo while its plan run is in flight there,
-   or while a merge request of its plan on that repo is not merged.
-3. ``rate``: the runs the Loop handed out in the last 60 minutes (its ledger's ``dispatched`` rows) reach
-   ``loop.dispatches_per_hour``.
-4. ``worker``: for a ``build`` or a ``deliver``, no live, ready node of the pool of the project's default agent serves
-   the project, owned by a writer, or none of them has a free slot (the runs it holds and those queued for it counted).
-
-A work item that passes them goes to the hand-out (``Dispatch``), which hands out its run in the tick's transaction or
-says why not: a task run's agent type off, its run_as no writer, or its daily cap spent is ``type_refused``, as
-``task_dispatch.hand_own_task`` refuses it (``loop.caps.hand_task``). A run handed out moves the work item to running
-with the run, adds one to its attempts, writes the ledger row ``dispatched`` with the run, and counts against the
-checks of the work items after it in the same pass. Without a hand-out for its kind a work item that passes stays
-queued with no reason. A reason is written, with its ledger row (``waiting``, or ``ready`` once none holds), only when
-it changes; its figures (the cap and the count, the worker and why) go into the work item's detail too, where the
-routes read them, and are written again without a ledger row when they change under the same reason, so a tick that
-finds the same reasons and figures writes nothing.
-
-There is no budget among the checks (checkpoint of step 1, answer 1): the Loop reserves nothing, holds nothing back for
-lack of money and settles no cost. What a run may cost is its own cap (``loop.caps``). Nothing here calls a model.
-"""
+"""Admission of the Loop's queued work items: breaker, concurrency, rate and worker checks before a hand-out."""
 
 from __future__ import annotations
 
@@ -69,12 +37,10 @@ from evo_agents.hub.tables import core as tables
 log = logging.getLogger(__name__)
 
 BREAKER, CONCURRENCY, RATE, WORKER, TYPE_REFUSED, OUT_OF_SCOPE = REASONS[QUEUED]
-WORKER_KINDS = (BUILD, DELIVER)  # the kinds whose runs go to the default agent's pool: author runs and plan runs
+WORKER_KINDS = (BUILD, DELIVER)
 RATE_WINDOW = timedelta(hours=1)
-NOT_MERGED = (*merge_gate.QUEUED_STATES, "paused")  # a merge request of the queue its repo still waits on
-HANDED_REASONS = (WORKER, TYPE_REFUSED)  # why a hand-out hands out no run
-# The figures of a reason admission writes into a work item's detail (``refusal``, ``_refused_by``); each hold puts
-# its own in the place of those of the reason before.
+NOT_MERGED = (*merge_gate.QUEUED_STATES, "paused")
+HANDED_REASONS = (WORKER, TYPE_REFUSED)
 FIGURE_KEYS = (
     *("cycle", "running", "max_running", "repos", "repo_max_running"),
     *("dispatched", "dispatches_per_hour", "worker", "why"),
@@ -89,9 +55,7 @@ class LoopWorker:
     owner_id: int | None = None
     free: int = 0
     down: str | None = None
-    selector: tuple[
-        str, ...
-    ] = ()  # the labels the runs carry: the pool's, and a plan's worker_labels; no worker is pinned
+    selector: tuple[str, ...] = ()
 
     @property
     def problem(self) -> str | None:
@@ -112,7 +76,7 @@ class Capacity:
 
     def take(self, item: ItemView, repos: Iterable[str]) -> None:
         if item.kind == ACT:
-            return  # a task of the plugin tasks holds no slot of the cycle and no hand-out of the hour
+            return
         self.running[CYCLE_OF[item.kind]] += 1
         self.dispatched += 1
         if item.kind == DELIVER:
@@ -130,8 +94,6 @@ class Handed:
     started: bool = False
 
 
-# A hand-out: (the tick's connection, the project, a work item that passed the checks, the tick's view, worker
-# loop.worker) -> what it did, or None when it hands out no run for that kind of work item.
 Dispatch = Callable[[AsyncConnection, int, ItemView, View, LoopWorker], Awaitable[Handed | None]]
 
 
@@ -171,7 +133,7 @@ def refusal(item: ItemView, repos: Sequence[str], capacity: Capacity, policy: Ma
     if scope is not None:
         return OUT_OF_SCOPE, scope
     if item.kind == ACT:
-        return None  # only the breaker holds an act: its task is no run
+        return None
     cycle = CYCLE_OF[item.kind]
     most = int(policy[cycle]["max_running"])
     if capacity.running[cycle] >= most:

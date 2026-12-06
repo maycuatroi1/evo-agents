@@ -372,6 +372,142 @@ bytes the blob store holds and the deletions still pending, graph builds that fa
 and the audit rows of the last 24 hours. The rows of every table are on its Diagnostics page. The trail keeps
 `EVO_HUB_AUDIT_DAYS` days of rows (365 by default, at least 30): the worker's daily `hub.prune_audit` deletes older ones.
 
+### The audit trail
+
+`evo_agents/hub/server/audit.py` writes one row per command that changes something: who did it (the user and the
+token they used), the action, its target, the project it happened in and when. A row is inserted in the transaction of
+the change it describes, so a change that rolls back leaves none, and rows are never updated. A target names things
+(a project, a login, a host, an id); it never holds content, a secret, a token, a URL's query, a prompt or evidence.
+When the caller names no project, the project comes from the target: its first name for `grant`, `project`, `plan`,
+`kg` and `blob` actions, the project of `skill:project/<project>/<name>`, the project of the memory a `memory` action
+names. Signing in and out, tokens, global skills, personal memories, workers, secrets and the org chart are in no
+project.
+
+A run's target is `<project>/<plan>#<step> run:<id>` (`<project>/<plan> run:<id>` for a plan run); "run target"
+below means that. The actions and their targets:
+
+- Signing in: `auth.login`, `auth.logout`, `token.revoke`; `auth_app.create`, `auth_app.revoke` for a first-party app,
+  `app:<name>` (its sign-ins are `auth.login` rows of that target); `user_email.add`, `user_email.remove`,
+  `email:<id> user=<login>`, never the address; `user.admin`, `user:<login> admin=on|off`.
+- Projects: `grant.put`, `grant.delete`, `project.register`, `project.update`, `project.archive`, `project.unarchive`
+  (the project); `project.self_managed`, `<project> self_managed=true owners=<owners>` or `self_managed=false`;
+  `project.network`, `<project> network=<name> kind=<create|update|delete> targets=<n>`; `dlp.policy`, `<project>
+  mode=<m> kinds=<n> keywords=<n>`; `webhook.create|update|delete`, `<project> webhook=<id>`.
+- Invite links: `invite.create`, `invite.accept`, `invite.revoke`, `invite:<id> kind=<kind> [project=<p> role=<r>
+  max_level=<l>] [for=<login>]`; a join link's rows are in its project.
+- Knowledge graph: `blob.commit`, `kg.config`, `kg.ingest`, `kg.build` (the project); `kg.prune`, `<project>
+  keep=<n>`; `kg.scrub`, `<project> artifacts=<n> blobs=<n>`; `kg.forget`, `<project> source=<id> runs=<n>`;
+  `kg.review`, `<project> item=<fingerprint>`; `kg.decision`, `<project> decision=<n> action=<action>`;
+  `kg.settings`, `<project> change=<id> kind=<set|undo>`; `kg.eval_set`, `<project> set=<name> version=<n>
+  questions=<n>`; `kg.upload`, `<project> source=<id> upload=<id> bytes=<n>`; `kg.graph`, `<project> graph=<name>
+  kind=<create|update|delete> sources=<n>`; `kg.branch`, `<project> branch=<name> kind=<create|apply|merge|drop>
+  ops=<n>`.
+- Hub admin: `logs.read`, `service=<service> since=<duration>[ grep=<JSON-quoted, masked text>]`;
+  `settings.branding`, `settings.features`, `branding v<n>`, `features v<n>` or `<project>/features v<n>`, then
+  ` fields=<names>` or ` rollback-to=v<n>`; `settings.outputs`, `<project>/outputs tool_images=on|off`.
+- Workers: `worker.pair`, `pairing:<id> name=<n>`; `worker.join`, `worker:<id> name=<n> pairing:<id>` or `... pool:<id>
+  join_token:<id>`; `worker.register`, `worker.drain`, `worker.undrain`, `worker.revoke`; `worker.dispatch_from`,
+  `... owner=<login> dispatch_from=<any|web>`; `worker.update`, `worker:<id> name=<n> owner=<login>` then each changed
+  field as `<field>=<was>-><is>`; `worker.update_now`, `worker.update_now_cancel`, `worker.browser_install`,
+  `worker.browser_install_cancel`, `worker:<id> name=<n> owner=<login>`; `worker.share`, `worker.unshare`, `...
+  unit=<slug> by=<owner|admin>` then ` shared=false->true` or ` shared=true->false` when sharing changed.
+- Worker pools, `pool:<id> name=<n>` first: `worker_pool.create`, `worker_pool.update` (changed fields as for
+  `worker.update`), `worker_pool.token` (` join_token:<id> hours=<h> max_uses=<n>`), `worker_pool.token_revoke`,
+  `worker_pool.delete`, `worker_pool.node_add`, `worker_pool.node_remove` (` worker:<id> name=<n>`),
+  `worker_pool.kg_shared` (` owner=<login>`, ` kg_shared=off` or ` project=<name>`).
+- Runs, on the run target: `run.cause`, `run.priority` (` priority=<was>-><new>`), `run.profile`
+  (` profile=@<was>:v<n>->@<new>:v<n>`), `run.dispatch`, `run.dispatch_plan`, `run.dispatch_system`
+  (` system:<slug> trace:<id>`), `run.dispatch_author` (`<project>/author run:<id>`), `run.dispatch_task`
+  (`<project>/task run:<id> assets=<n>`), `run.step_report` (` status=<s>`), `run.cancel`, `run.approve`,
+  `run.rerun`, `run.message` (names the message, not its text), `run.output_delete` (` output:<id>`), `run.takeover`,
+  `run.handback`, `run.finish`, `run.open_repo` (` repo=<name>`), `run.triage_rerun`, `run.triage_invite`,
+  `run.triage_plan_edit`, `run.triage_cancel`; `loop.item_state`, `<project> loop_item:<id> state=<was>-><new>`;
+  `terminal.open`, `terminal.close` (` to_worker=<n> to_browser=<n>
+  end=<idle|timeout|browser|worker|protocol|shutdown>`), never the bytes.
+- Systems and their Orchestrator: `orchestrator.answer`, `orchestrator.reassign`, `orchestrator.ask_owner`;
+  `ops.rerun`, `ops.redeliver`, `ops.answer_wait`, `ops.curator_resume`, `ops.read`, `ops.finding`, `ops.priority`,
+  `ops.plan_dispatch`; `work.set`, `work.handled`; `system.create`, `system.update`, `system.delete`,
+  `system.default`, `system.ops-pause`, `system.ops-resume`, `<project> system=<slug> revision=<n>`.
+- Decisions and notifications: `decision.answer`, `<project>/<plan>[#<step>] decision:<id> run:<id> option=<k>`;
+  `decision.remind`, `decision:<id> run:<id> backups=<n>`; `decision.reverse`, `... option=<k>
+  reverses=<via>:<option> sent=<inbox|resumed|follow_up> run:<id>`; `decision.rule`, `decision.rule_drop`, `<project>
+  rule:<id> decision:<id> category=<c> option=<k>` or `<project> rule:<id>`; `notification.read`,
+  `notification.unread`, `notifications:<id>,<id>` or `:all`; `notification.settings`, `notifications:settings
+  run_outputs=off`; `push_device.add`, `push_device.remove`, `push_device:<id> kind=<kind> user=<login>
+  by=<member|hub>`, never its endpoint or token.
+- Secrets, by id and never by name or value: `secret.put`, `secret.delete`; `secret.bind`, `secret:<id> run:<id>
+  decision:<id> by=<hub|owner>`; `secret.rebind`, `secret:<id> workers=<names>`, `pools=<names>` or `anywhere`;
+  `secret.copy_out`, `secret:<id> to=<hub url> transfer=<n>`, and `secret.copy_in`, `secret:<id> from=<hub url>
+  transfer=<n>`, one on each hub; `secret.scrub`, `<project> scrub=<id> sha256=<first 8 hex digits> <kind>=<rows> ...
+  kg_build=<id or none>`; `share.create`, `share:<id> secret:<id> credential=<class> grantee=<kind>[:<who>]
+  projects=<names> level=<level>` and each limit set, `share.terms_ack` (` warning=<the terms warning, word for
+  word>`), `share.revoke` (` by=<owner|admin>`).
+- Accounts: `account.set`, `secret:<id> weight=<n> priority=<n> paused=<yes|no>[ renamed=yes]`;
+  `account.policy-put`, `account.policy-delete`, `<project> strategy=<s> cooldown=<seconds> failover=<yes|no>
+  max_failovers=<n>`; `account.failover`, `<run target> env=<variable> from=secret:<id> to=secret:<id>`;
+  `provider-account.put|set|delete`, `[<project>/@<handle> ]secret:<id> provider=<catalog id> host=<host>[
+  fields=<names>]`, never its key or the path of its base URL; `account-pool.create|delete|add|remove|attach|policy`,
+  `<project> account-pool:<id>[ secret:<id>| agent:@<handle>| strategy=<s> ...]`; `agent-account.put|set|delete`,
+  `<project>/@<handle> secret:<id>[ fields=<names>]`; `credential.lease`, `... run:<id> secrets=<names>
+  github-app=<accounts> repos=<repos>`; `credential.revoke`, `... run:<id> leases=<n> secrets=<names>
+  github-app=<tokens> by=<worker|run-<state>|...>`.
+- Agents: `agent.create`, `agent.update`, `agent.delete`, `<project>/@<handle> v<version>[ fields=<names>]`
+  (`agent.placement` is no longer written); `agent-type.enable`, `agent-type.disable`, `<project>/plugin:<name>
+  agent-type:<type>`, then ` @<handle> run-as=<login> workers=<names> daily-usd=<cap>` or ` run:<id>`.
+- Cron jobs: `cron.create`, `cron.update`, `cron.delete`, `cron.pause`, `cron.resume`, `cron.run`, `cron.offer`,
+  `cron.dismiss`, `<project> cron=<name> revision=<n>`.
+- Guard: `guard-term.add|remove`, `<project> guard-term:<id>`; `guard-target.add|remove|set`, `<project>
+  guard-target:<id>[ language=<code>]`; never the term.
+- Browsers: `browser_identity.create|delete|save|lease|login|disable|enable|default|needs_login`, `<project>
+  browser-identity:<id>[ version=<n>][ run:<id>]`; `browser.view`, `browser.control`, the run target then `start` or
+  `end=<how>`, never a key, a text, a URL or a frame.
+- Group chats: `chat.create`, `chat.add`, `chat.remove`, `chat.message`, `chat:<id>` then `person:<login>`,
+  `agent:@<handle>` or `message:<id>`; `chat.share`, `chat:<id> shared:<login>,<login>`; `chat.image`, `chat:<id>
+  image:<first 16 of its SHA-256>|none`; `chat.label`, `chat:<id> label:<level>|default`; `chat.bridge`,
+  `chat.unbridge`, `chat:<id> bridge:<id> kind:<kind>[ via=<web|cli|bot|admin>]`; `chat.bridge_set`, `...
+  state=<active|paused> bot_turns=<n>`.
+- Plugins: `plugin.publish|install|upgrade|remove|disable`, `plugin:<name>@<version>`;
+  `plugin.publisher.add|remove`, `publisher:<id> signer:<signer>`; `market.source.add|remove`,
+  `market:<OWNER/REPO>`; `market.request`, `<project>/market:<source id>/<plugin>`; `plugin.project-enable`,
+  `plugin.grant`, `plugin.project-disable`, `<project>/plugin:<name>@<version>[ permissions=<names>]`;
+  `plugin.notify`, `task.dispatch`; `plugin.config`, `plugin:<name> config instance v<n>`, `<project>/plugin:<name>
+  config project v<n>` or `<project>/@<handle>/plugin:<name> config agent v<n>`, then ` fields=<names>` or
+  ` rollback-to=v<n>`.
+- Selling and buying plugins, never a key or a licence token: `market.listing.add|change`, `listing:<plugin>
+  usd=<price> state=<state>`; `market.bundle.upload`, `listing:<plugin>@<version>`; `market.order.create`,
+  `market.order.paid`, `market.order.cancel`, `order:<n> hub:<hub id>[ plugin=<plugin> usd=<total>][
+  invoice=<invoice>]`; `market.license.issue`, `license:<id> order:<n> hub:<hub id> plugin=<plugin> until=<date>`;
+  `market.payout`, `payout:<YYYY-MM> publisher:<id> usd=<share>`; `market.order.place`, `market:<source
+  id>/<plugin> order:<n>`; `market.license.receive`, `market.license.lapse`, `license:<id> plugin=<plugin>
+  until=<date>`.
+- Revisions, never a value: `policy.set`, `<project>/policy revision=<n> keys=<changed keys>`; `goal.set`,
+  `problem.set`, `opportunity.set`, `<project>/<goal G-n|problem P-n|opportunity O-n> revision=<n> fields=<names>`;
+  `rule.set`, `rule.accept`, `rule.retire`, `<project>/rule R-<n> ...` or `personal rule R-<n> ...`; each then
+  ` proposal=<id>` for a proposal of @builder and ` copy-of=<n>` for a rollback. `problem.evidence`,
+  `opportunity.evidence`, `<project>/problem P-<n> evidence=E-<n>[,...] added|confirmed[ proposal=<id>]`, never an
+  excerpt; `intake.start`, `intake.put`, `<project>/intake I-<n>` then ` started sources=<n>` or ` put
+  candidates=<n> promises=<n> questions=<n> proposals=<ids> tasks=<n>`.
+- Org chart and autonomy, in no project: `org.unit_create|unit_edit|unit_archive`, `unit:<slug> ...
+  revision=<n>`; `org.seat_add|seat_edit|seat_end`, `seat:<id> unit=<slug> login=<l> role=<role> ... revision=<n>`,
+  changed fields as `<field>=<was>-><is>`; `autonomy.ceiling_set`, `ceiling unit:<slug> level=A5->A1[ K5=ask ...]
+  revision=<n>`; `autonomy.pref_set`, `pref <login> level=A5->A2 ... revision=<n>`; `autonomy.stop`,
+  `autonomy.stop.lift`, `stop:<id> <login:<l>|unit:<slug>|all>[ runs=<n> leases=<n>]`, never the reason. In the
+  run's project: `autonomy.refused`, `autonomy.asked`, `autonomy.notified`, `run:<id> <class> <act>` then
+  ` mode=<mode>` or ` decision:<id>`; `autonomy.backup`, `run:<id> <target> at=<location> made=<ISO time>`;
+  `autonomy.decided`, `run:<id> principal=<login> agent=<handle> <class> mode=<mode> result=<result> <act>`.
+- Run access: `run_access.grant`, `run_access.revoke`, the run target then ` by=dispatch|rerun of run:<id>|access`
+  or ` by=access tokens=<n>|token`; `run_access.write`, the run target then `<method> <path> <status>`, never a query
+  or a body; `run_access.reach`, `reach <login> <before>-><after>`.
+- Merge queue: `merge.open`, `<project>/<repo> !<iid> source=<source>[ plan=<id>] run:<id>`; `merge.judge`, `...
+  run:<id> first|second model=<model>`; `merge.merge`, `... into=<branch> sha=<head> before=<head before>`;
+  `merge.triage`, `<repo> #<n> check:<id> rejudge|return chat_run:<id>`; `merge.pass`, `... gate=<n> sha=<head>
+  reason=<cut reason>`; `merge.deploy`, `merge.rollback`, `merge.revert`, `merge.release`, `merge.sample` (` job=<name>
+  sha=<commit>`, ` to=<commit>`, ` revert=!<iid> branch=<branch>`, ` approved`, ` revert=asked`, ` sample=<id>
+  result=<ok|faulty>`); `merge.breaker`, `<project>/<repo> cause=<cause> causes=<...> paused=<!iid,...>`;
+  `merge.resume`, `<project>/<repo> resumed=<!iid,...>`.
+- Signals: `signal.key-add`, `signal.key-archive`, `<project> key=<name>`; `signal.ingest-create`,
+  `signal.ingest-revoke`, `<project> ingest:<id> name=<name>`.
+
 ### Signing in from a first-party app
 
 A first-party app with its own enterprise sign-in can sign its people in to the hub with no GitHub account. A hub
@@ -4858,7 +4994,10 @@ as a document. The first page that meets a source blob that may hold a secret re
 those paths, so it takes longer; the api keeps them, and reads only the logs of new runs after that. Run logs hold
 references only and are not themselves scanned. Each object found has a state. `live` is a source blob that a run still in use refers to: a run waiting for its commit, the newest full
 run of its source (a complete listing and an ok end), or a run after that. Anything else is `old`, every graph file among them, since the tools no longer read one. Counting changes
-nothing.
+nothing. Liveness comes from the runs, not from the merged state only the worker computes: when the merge kept an
+older record than the newest full run holds, a blob in use counts as old, and deleting it makes the next build fail
+naming the blob, which a newer run of that source mends. A run log the bucket does not hold as recorded stops the page
+and the purge with 503, since no blob can be called old without it.
 
 `--purge` says what it is about to delete and asks first (`--yes` when no terminal can answer), then has the hub
 delete the old objects (`POST /v1/admin/kg/scrub/purge`, at most 1000 hashes a request). The hub reads each one again

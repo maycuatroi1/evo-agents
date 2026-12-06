@@ -1,24 +1,4 @@
-"""Which ended runs of a worker had their work merged: POST /v1/worker/merged (plan super-board-parity-1, step 1).
-
-A daemon keeps the directory and worktrees of each run it ran for 7 days after the run ended (``worker.daemon``,
-``KEEP_WORKTREES``). On each turn of its cleanup it names the ended runs whose worktrees it still keeps, and the hub
-answers with those whose work it knows merged; the daemon removes them in that turn instead of waiting out the 7 days.
-A run counts as merged here when:
-
-- it is a plan run or a run of one step whose plan marks every repo of the run released (``status`` merged or
-  not-needed, ``loop.view.RELEASED``): a person marking it, or the Loop once the pull requests of a deliver's plan run
-  merged (``loop.github_merges``);
-- it built or judged a change of the Curator the hub merged (``curator_changes.state`` merged);
-- it made, or judged, a merge request the merge queue on GitLab merged (``merge_queue.merged_at``);
-- it is a task run whose every pull request (``runs.pulls``) GitHub says merged, read with the workers' App and a token
-  of pull_requests read alone (``pulls.SERVER_PERMISSIONS["pulls"]``), outside any transaction.
-
-Only runs of the worker whose token asks, in a terminal state, and that no run still going on resumes, are answered;
-any other id is left out, as is a run whose pull request GitHub cannot read now (the next turn asks again). The
-answer is a hint: the daemon keeps a run it holds, a parked one, one another run adopted and a directory a later run
-uses, whatever the hub says. A daemon of a release before this route never asks, and one that gets 404 from an older
-hub keeps waiting out the 7 days.
-"""
+"""POST /v1/worker/merged: which ended runs of a worker had their work merged (docs/workers.md)."""
 
 from __future__ import annotations
 

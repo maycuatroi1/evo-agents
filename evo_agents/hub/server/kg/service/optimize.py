@@ -1,4 +1,4 @@
-"""The KG optimize loop of a project (``evo_agents.hub.server.kg.routes.optimize`` says what it does): the measure of the
+"""The KG optimize loop of a project (docs/kg.md, The optimize loop): the measure of the
 graph, the phases ``advance`` moves a run through, the morning brief's facts, and starting and listing the runs. Each
 phase and each request opens its own transactions with UnitOfWork; the queries are ``kg.repository.optimize``'s."""
 
@@ -90,7 +90,7 @@ def _measure_graph(
                 kept[f"{at:g}"] = (found.get("series") or {}).get("kg_search")
             return model.figures((found.get("methods") or {}).get("kg_search"))
 
-        held: dict = {}  # the holdout's per-question series at each weight, for the Pareto choice
+        held: dict = {}
         words = asked(holdout, meaning=False, at=weight, kept=held if tune else None)
         meaning, why = None, None
         info = store.vector_info()
@@ -146,12 +146,12 @@ async def measure_graph(engine: AsyncEngine, row, blobs, data_dir: Path | None, 
         )
     except GraphUnavailable as exc:
         return {"why": str(exc)}
-    review = await measure_review(engine, row, blobs, data_dir, graphs, loaded)  # the same snapshot
+    review = await measure_review(engine, row, blobs, data_dir, graphs, loaded)
     return {**found, "review": review}
 
 
 Measure = Callable[[AsyncEngine, object, object, "Path | None", float, bool], Awaitable[dict]]
-Apply = Callable[..., Awaitable[None]]  # (engine, ctx, blobs, data_dir, body): kg_optimize._apply
+Apply = Callable[..., Awaitable[None]]
 
 
 async def _sessions(conn: AsyncConnection, project_id: int, since: datetime) -> dict:
@@ -206,7 +206,7 @@ async def night_run(conn: AsyncConnection, due, night: date):
         async with conn.begin_nested():
             values = {"project_id": due.project_id, "via": "night", "night": night, "state": "measuring", "body": {}}
             await repo.insert_run(conn, **values)
-    except IntegrityError:  # another pass started it, or a run was asked for in between
+    except IntegrityError:
         return None
     log.info("kg optimize run of the night started", extra={"project": due.project, "night": night.isoformat()})
     return await repo.night_row(conn, due.project_id, night)
@@ -264,7 +264,7 @@ async def _measuring(engine: AsyncEngine, ctx, blobs, data_dir, measure: Measure
         settings = await kg_semantic.read(conn, ctx.project_id)
         gate = model.semantic_gate(graph.get("words"), graph.get("meaning"), settings.mode, graph.get("why_meaning"))
         gate["previous"] = settings.mode
-        gate["applied"] = False  # the gate advises; the Curator's kg_init run decides the mode
+        gate["applied"] = False
         asked = model.best_weight(graph.get("tuned") or {}, weight, sessions["new_labels"])
         asked = model.gate_weight(asked, graph.get("holdout_series"), weight)
         asked["previous"] = weight
@@ -363,7 +363,7 @@ async def _after(engine: AsyncEngine, ctx, blobs, data_dir, now: datetime, measu
     if graph.get("why"):
         raise MeasureFailed(graph["why"])
     gate = body.get("semantic") or {}
-    mode = gate.get("previous") or "off"  # the mode in effect: the loop never changes it
+    mode = gate.get("previous") or "off"
     body["after"] = {
         "build_id": graph.get("build_id"),
         "holdout": _in_effect(graph, mode),
@@ -375,7 +375,7 @@ async def _after(engine: AsyncEngine, ctx, blobs, data_dir, now: datetime, measu
     body["regressions"] = regressed
     async with UnitOfWork(engine) as conn:
         body["pulls"] = await _pulls(conn, ctx.agent_run_id)
-        body["handover"] = model.handover(body)  # the numbers the next kg_init run decides keep or revert from
+        body["handover"] = model.handover(body)
         await repo.set_run(
             conn, ctx.id, state="done", body=body, after_build_id=graph.get("build_id"), ended_at=func.now()
         )
@@ -454,7 +454,7 @@ async def advance(
         except MeasureFailed as exc:
             await _fail(engine, ctx, str(exc))
             word = "failed"
-        except Exception as exc:  # one run failing leaves the others their turn
+        except Exception as exc:
             log.exception("a kg optimize run failed", extra={"project": ctx.project, "optimize_run_id": ctx.id})
             await _fail(engine, ctx, f"{type(exc).__name__}: {exc}")
             word = "failed"
@@ -488,7 +488,7 @@ async def start(conn: AsyncConnection, user: Principal, project: str) -> tuple[O
     try:
         async with conn.begin_nested():
             row = await repo.insert_run(conn, **values, body={})
-    except IntegrityError:  # another call started one in between
+    except IntegrityError:
         found = await repo.active_of(conn, access.project_id)
         if found is None:
             raise

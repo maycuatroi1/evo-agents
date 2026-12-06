@@ -76,7 +76,7 @@ async def save_config(engine: AsyncEngine, user, project: str, body: KgConfig) -
 
 async def _drop_source(conn: AsyncConnection, project_id: int, source: str) -> tuple[int, int, int]:
     ingested, pending, logs = await repository.drop_runs(conn, project_id, source)
-    if logs:  # a log names its run, so no other run of the project refers to it
+    if logs:
         hashes = sorted(logs)
         await repository.drop_logs(conn, project_id, hashes)
         recorded = await blob_gc.forget(conn, {sha: (logs[sha], LOG_KIND) for sha in hashes})

@@ -1,7 +1,4 @@
-"""The SQL the value check reads and writes: the keys of the project's signal registry, the figures of a key's signals
-and of a claim's judged feedback in a window, the newest result of a claim's check, the hub's proposals that rest on
-it, and Postgres's clock.
-"""
+"""The SQL the value check reads and writes."""
 
 from __future__ import annotations
 

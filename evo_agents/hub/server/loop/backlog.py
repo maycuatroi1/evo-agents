@@ -1,21 +1,4 @@
-"""The backlog of a goal that aims at an SRS document, read from the hub (plan srs-backlog-loop, criterion a2): the
-approved use cases of the goal's document that the ledger does not keep out, in groups. The rules are pure
-(``evo_agents.hub.srs.backlog``); this reads what they need.
-
-A use case is approved when the document's approved version holds it, or when a review approved it in a version still
-in review and ``srs.use_case.approved`` told of it (the newest event of a use case wins: one that says it was removed
-takes it out). The goal's heading limits them to those under it. The ledger is ``delivery``: a use case it says
-delivered, delivering or unknown is out of the backlog. A goal with no SRS document, or one that is not there any more,
-has no backlog: ``scope`` is None and ``open_of`` None, so a Loop with no goal of that kind does as it did.
-
-A group of the backlog that a plan of the project names one use case of (``srs_backlog.held``) gets no build: the plan
-is active or completed, no work item of the Loop has it (the deliver of a build or of ``loop adopt``), and the use
-case's ledger row, if any, is not an admin's. Such a plan delivers the use cases already, mostly one written before they
-were approved; the goal's owner adopts it (``loop adopt``, the decision board's ``srs_adopt``), or an admin sets the use
-case undelivered for a build to take it.
-
-``use_cases`` reads a document's approved use cases whatever a goal says, for the baseline.
-"""
+"""Reads the backlog of a goal that aims at an SRS document from the hub (rules: ``evo_agents.hub.srs.backlog``)."""
 
 from __future__ import annotations
 
@@ -42,8 +25,8 @@ from evo_agents.hub.srs.backlog import (
 from evo_agents.hub.tables import core as tables
 
 USE_CASE = "use_case"
-PLAN_AREAS = ("active", "completed")  # plans.AREAS
-REMOVED = "removed"  # use_case_reviews.REMOVED: the change an event tells of a use case a version drops
+PLAN_AREAS = ("active", "completed")
+REMOVED = "removed"
 
 
 async def _from_version(conn: AsyncConnection, document_id: int, number: int) -> list[UseCase]:

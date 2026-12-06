@@ -1,35 +1,4 @@
-"""The rules a core plugin adds to the Loop (extension point ``loop_rules``, version 1; plan autonomous-oss-growth, step
-15, criterion a12).
-
-A core plugin's manifest contributes ``loop_rules``: each names a Python handler, the events it reads (events of the hub
-or ``plugin.<id>.<name>`` of the plugin's own, ``hub_events.own_kind``), whether it also reads the clock, and the kinds
-of work items it makes (``model.PLUGIN_KINDS``), each with how its work gets done: ``task`` (a task run of the plugin's
-own agent type, through ``task_dispatch.hand_own_task`` like the core kinds') or ``job`` (the plugin's own code does
-it: the work item runs with no run of the hub, and the plugin moves it).
-
-The handler is ``handler(params, context)``, awaited, in the tick's transaction but with no connection of it: ``params``
-is ``{project, project_id, rule, event, now, items, goals}``, ``event`` the event read (None for the clock), ``items``
-the plugin's own work items not finished (id, kind, key, state, reason, detail, failures, attempts, run_id, goal_id,
-claim_id, parent_id). It returns ``{"effects": [...]}``, each a dict of ``effect``:
-
-- ``work``: ``kind``, ``key`` and ``detail`` (a ``task`` and a ``title`` for a task run), with the ancestors it comes of,
-  ``goal_id``, ``claim_id``, ``parent_id``, ``use_case``, ``task_id`` (each must exist in the project); a ``WorkSpec``,
-  which carries the problem its goal answers as a core work item does (plan problem-oriented-hub);
-- ``move``: ``item_id`` of one of the plugin's own work items, ``state`` (queued, watching, waiting_human, done or
-  cancelled), its ``reason`` of that state (``model.REASONS``), ``detail``, and ``failed`` to count a failure when it
-  moves back to queued; a ``Transition``;
-- ``note``: ``claim_id``, ``key`` and ``detail``; a ``Note``.
-
-Nothing else: the hub writes no row a handler names, and an effect that does not read, names a kind the rule did not
-declare or touches a work item of another plugin is left out with a log line. A work item made goes through the same path
-as a core one: its key is ``<plugin>:<key>``, so the same delta read twice makes nothing more; admission checks the
-breaker, the concurrency cap of its cycle (business), the rate of hand-outs and, for a task, the daily cap of the agent
-type; stalls and triage count its failures. A handler that raises or takes more than HANDLER_TIMEOUT seconds makes
-nothing for that call. The core table of rules is untouched: a plugin's rule runs beside it, never in its place.
-
-A plugin turned off in a project (or one whose manifest no longer declares a work item's kind) makes no work there, and
-its work items not finished are cancelled with reason ``plugin_off`` (``RuleSet.reconcile``).
-"""
+"""The rules a core plugin adds to the Loop through the extension point ``loop_rules`` (version 1)."""
 
 from __future__ import annotations
 
@@ -75,9 +44,9 @@ from evo_agents.hub.server.loop.rules import asks, cancel, run_end, run_of, tria
 log = logging.getLogger(__name__)
 
 POINT = "loop_rules"
-HANDLER_TIMEOUT = 20  # seconds a handler may take
-MAX_EFFECTS = 50  # effects of one call the hub takes
-MAX_KEY_CHARS = 400  # a work item's key before the plugin's id is put in front of it
+HANDLER_TIMEOUT = 20
+MAX_EFFECTS = 50
+MAX_KEY_CHARS = 400
 MAX_DETAIL_BYTES = 16 * 1024
 MOVE_STATES = {QUEUED: READY, WATCHING: WAITING, WAITING_HUMAN: WAITING, DONE: DONE_EVENT, CANCELLED: CANCELLED_EVENT}
 TASK, JOB = "task", "job"
@@ -91,7 +60,7 @@ class Rule:
     handler: Callable
     on: frozenset[str]
     schedule: bool
-    kinds: Mapping[str, Mapping]  # kind -> {"run": task|job, "agent_type": ...}
+    kinds: Mapping[str, Mapping]
 
     @property
     def engine(self) -> str:
@@ -171,7 +140,7 @@ def _work(rule: Rule, raw: dict, view: View) -> WorkSpec | str:
         return "use_case is a string"
     detail = {**detail, "plugin": rule.plugin, "rule": rule.name}
     goal = view.goals.get(ancestors["goal_id"]) if ancestors["goal_id"] is not None else None
-    problem = None if goal is None else goal.problem_id  # the problem its goal answers, as a core work item's
+    problem = None if goal is None else goal.problem_id
     spec = WorkSpec(kind=kind, key=f"{rule.plugin}:{key}", use_case=use_case, detail=detail, **ancestors)
     opportunity = None if goal is None else goal.opportunity_id
     if opportunity is not None:
@@ -297,7 +266,7 @@ class RuleSet:
                 return moved
         if item.state == WATCHING and item.reason == "triage":
             return triaged(item, view)
-        return None  # a waiting_human work item of loop_decision waits for the person's answer (``stall.answer``)
+        return None
 
 
 async def load_rules(conn: AsyncConnection, project_id: int, engine: Any = None) -> RuleSet:
@@ -327,8 +296,7 @@ async def load_rules(conn: AsyncConnection, project_id: int, engine: Any = None)
 
 
 async def hand_out(conn: AsyncConnection, project_id: int, item: ItemView) -> Handed:
-    # Imported here: task_dispatch's own imports go round a cycle when it is the first module of the server a process
-    # loads (``loop.caps`` says the same).
+    # imported here: task_dispatch's imports cycle when it is the first server module a process loads
     from evo_agents.hub.server.runs.service.state import write_event
     from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 

@@ -11,8 +11,8 @@ from evo_agents.hub.kg.runs import answers as model
 from evo_agents.hub.server.errors import ErrorBody
 
 MAX_LISTED = 50
-MAX_LINES = 1000  # lines of one page of GET .../lines
-MAX_REPLIES = 1000  # lines of one reply
+MAX_LINES = 1000
+MAX_REPLIES = 1000
 
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 409, 422)}
 

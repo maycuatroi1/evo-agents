@@ -1,17 +1,4 @@
-"""The web's way to send a part of an archive (plan kg-upload-archive): PUT
-/v1/kg/{project}/uploads/{upload_id}/parts/{number} with the part's bytes as the body.
-
-The CLI PUTs each part to the blob store through a presigned URL (``evo_agents.hub.server.kg.routes.uploads``). A browser
-cannot: the web's Content-Security-Policy keeps connect-src at 'self', and the bucket would need a CORS rule for the
-hub's origin. So the web sends each part to the hub's own origin, as it sends a file attached to a message, and the hub
-relays it to the store as that part of the multipart upload. A part is at most PART_SIZE (64 MiB), below the 100 MB a
-proxy such as Cloudflare lets through.
-
-Only the sender of an upload still ``uploading`` sends its parts, each of exactly its size (422 otherwise, 413 past
-it). The hub streams the body into a temporary file while it counts it, outside any transaction, so parallel parts
-do not wait on one another, then hands the file to the store. Sending a part again replaces it. POST .../complete then
-joins the parts as for the CLI. The log carries counts and ids, never a path or a byte of the archive.
-"""
+"""Relays a part of an archive the web uploads to the blob store, since the browser cannot PUT there."""
 
 from __future__ import annotations
 

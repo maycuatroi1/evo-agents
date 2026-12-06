@@ -1,24 +1,4 @@
-"""What a wait (a decision of category wait, ``run_waits``) waits for, as every view of a decision shows it in
-``waiting_on``: null for any other decision.
-
-``kind`` says which of six it is, and the field of that name holds what the hub knows of it:
-
-- ``merge_check``: the merge check whose verdict answers it (``merge.service.check._open_wait``, merge_checks.decision_id): its
-  pull request, repo, head, state and the state of each Judge;
-- ``agent_answer``: the run of another agent whose end answers it (``agent_asks.open_wait``, decisions.awaits_run_id):
-  the agent's handle and project, that run and its state, the question the waiting run asked and when that run last did
-  something;
-- ``workflow_run``: a run of a GitHub Actions workflow (``workflow_waits``): the hub's latest read of it, made by the
-  poll of the reaper and kept in workflow_run_reads, never read from GitHub for a view; before the first read, only the
-  repo and run id the wait names;
-- ``plan_step``: a step of a plan (event ``plan.step``): the plan, the step and the status it waits for, and, when the
-  caller reads that plan, the step's title and status now and the run working on it;
-- ``event``: any other event of the hub: its kind, a name for a kind the hub knows, and the pairs of ``contains``; a
-  wait for a network (`worker wait --network`, kind ``runs.NETWORK_WAIT``) shows as one, the network its pair;
-- ``time``: a wait on its time alone.
-
-The views read it in a few queries a page (``fill``), whatever the number of waits on it.
-"""
+"""What a wait decision waits for, as every view of a decision shows it in ``waiting_on``."""
 
 from __future__ import annotations
 
@@ -36,8 +16,8 @@ from evo_agents.hub.plans.core import step_key
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
-QUESTION_BYTES = 1000  # of the question an agent asked another, in UTF-8
-EVENT_NAMES = {  # a name a person reads for a kind of hub event the hub knows
+QUESTION_BYTES = 1000
+EVENT_NAMES = {
     hub_events.CLAIM: "A claim of a Lean Canvas",
     hub_events.BASELINE: "A baseline of a Lean Canvas, approved",
     hub_events.SIGNALS: "Signals posted to the project",
@@ -249,7 +229,7 @@ async def _agent_answers(conn: AsyncConnection, waits: dict[int, tuple]) -> dict
         if child is None:
             continue
         question = thread = None
-        if child.chat_id is not None:  # the waiting run's message to the agent, else the one that started its run
+        if child.chat_id is not None:
             said = select(m.c.body, func.coalesce(m.c.thread_root_id, m.c.id)).order_by(m.c.id.desc()).limit(1)
             mine = said.where(m.c.chat_id == child.chat_id, m.c.run_id == run_id, m.c.created_at <= asked_at)
             row = (await conn.execute(mine)).one_or_none()

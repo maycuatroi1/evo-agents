@@ -1,20 +1,4 @@
-"""The plan that already delivers what a build of the Loop holds, so the build ends with a deliver of it.
-
-A build of a group of the backlog holds its use cases in ``delivering`` from the tick that made it until its deliver
-ends (``srs_ledger.hold``), so ``backlog.naming`` no longer holds that group for a plan written later. A member's author
-run, or a person, can still write a plan for those use cases while the build waits in the queue; the build's own author
-run then finds the plan and reuses it (the harness asks for that rather than a second plan of the same scope) and puts
-none. Before this module, such a build waited for a person (``author_question``) or failed for want of a plan, its use
-cases held in ``delivering`` with no deliver (work items 200, 201, 211 and 217, 2026-11-19).
-
-``covering`` finds, for each build, the one plan that covers it: every use case the build holds in the ledger is named
-in the plan as a whole word (``srs_backlog.names`` on ``plan_text``, non-goals left out, as ``backlog.naming`` reads
-plans); the plan is active, or completed and neither abandoned nor superseded; and no work item of the Loop has it but
-builds and a deliver that is not cancelled. When several plans cover a build, the one a deliver of the Loop has wins;
-when that leaves more than one, none does, and a person adopts one (``loop adopt``). The rules (``rules.move_build``)
-end a queued build covered by a plan before any author run is handed out for it, and a build whose author run ended
-done with no plan of its own; ``author_mode.turn_ended`` ends a covered build's author run whose turn left no question.
-"""
+"""Finds the one plan that already delivers what a build of the Loop holds, so the build ends with a deliver of it."""
 
 from __future__ import annotations
 
@@ -29,7 +13,7 @@ from evo_agents.hub.server.loop.model import BUILD, CANCELLED, DELIVER, Cover
 from evo_agents.hub.srs.backlog import DELIVERING, names, plan_text
 from evo_agents.hub.tables import core as tables
 
-ACTIVE, COMPLETED = "active", "completed"  # plans.AREAS a covering plan may be in
+ACTIVE, COMPLETED = "active", "completed"
 
 
 async def covering(conn: AsyncConnection, project_id: int, build_ids: Iterable[int]) -> dict[int, Cover]:
@@ -57,13 +41,13 @@ async def covering(conn: AsyncConnection, project_id: int, build_ids: Iterable[i
     plans = {}
     for plan_id, area, body in await conn.execute(query.order_by(p.c.plan_id)):
         if area == COMPLETED and isinstance(body, dict) and body.get("status") in PLAN_ABANDON_STATUSES:
-            continue  # dropped, not delivered
+            continue
         plans[plan_id] = (area == COMPLETED, plan_text(body))
     if not plans:
         return {}
     query = select(i.c.plan_id, i.c.kind, i.c.state).where(i.c.project_id == project_id, i.c.plan_id.in_(sorted(plans)))
-    others: set[str] = set()  # plans a work item of the Loop has that is no build and no live deliver
-    delivered: set[str] = set()  # plans a deliver of the Loop not cancelled has
+    others: set[str] = set()
+    delivered: set[str] = set()
     for plan_id, kind, state in await conn.execute(query):
         if kind == DELIVER and state != CANCELLED:
             delivered.add(plan_id)

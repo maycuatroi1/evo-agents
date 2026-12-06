@@ -1,12 +1,4 @@
-"""The events the plugin canvas emits (criterion a6 of plan living-lean-canvas; ``evo_agents.hub.plugin.events``):
-``canvas.claim`` on every rev of a claim, whatever wrote it (an edit, an undo, an import, an accepted proposal, the
-decision on an item of a baseline), and ``canvas.baseline`` when a baseline is approved, with the changes of status it
-makes take effect. Plugins granted ``canvas:read`` get them, at least once; the hub keeps them in hub_events, where the
-Loop reads them by cursor. Each is emitted in the transaction that made it.
-
-A payload carries ids, codes and statuses, never the text of a claim or of evidence: a plugin that needs more reads the
-canvas through the API with its grant. ``v`` is the version of its shape.
-"""
+"""The events the canvas emits: ``canvas.claim`` on every rev and ``canvas.baseline`` on an approval."""
 
 from __future__ import annotations
 

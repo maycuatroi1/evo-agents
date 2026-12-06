@@ -1,21 +1,4 @@
-"""What the hub checks after a pull request that passed the merge check was merged on github.com (plan
-super-board-parity-2): that the merge happened at the head the hub judged, and that the merge commit sits on the base.
-
-``settle`` runs on each pass of the job hub.merge_queue, after ``check.advance``; it first comments on the pull
-request of each check that settled (``evo_agents.hub.server.merge.service.comments``). For each check that passed and
-has no merge recorded yet (merged within the last WINDOW_DAYS), it reads the pull request with the workers' GitHub App
-(a token of pull_requests and contents read). A pull request still open or closed unmerged is left for the next pass. A merged
-one gets its merge recorded in the check's verdict (``verdict.merged``: the merge commit, the head GitHub merged, the
-head the hub judged, how the base stands to the merge commit, when it was seen), and the project's owner gets one
-notice when ``problems`` finds any:
-
-- the pull request merged at another head than the one judged (someone pushed after the verdict, and the merge did
-  not pin the head), or
-- the merge commit is not on the base branch (GitHub's compare says the base neither contains it nor is it).
-
-A merge with no problem records ``on_base`` true and tells nobody. The check is the hub's own read of GitHub: it never
-trusts what the agent says it merged.
-"""
+"""Checks that a pull request that passed the merge check merged at the judged head onto its base."""
 
 from __future__ import annotations
 
@@ -36,8 +19,8 @@ from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
 log = logging.getLogger(__name__)
 
-WINDOW_DAYS = 14  # a passed check older than this and still unmerged is no longer looked up
-ON_BASE = ("ahead", "identical")  # GitHub's compare of merge_commit...base: the base holds the merge commit
+WINDOW_DAYS = 14
+ON_BASE = ("ahead", "identical")
 
 
 def on_base(status: str | None) -> bool:
