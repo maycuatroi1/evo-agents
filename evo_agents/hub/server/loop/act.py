@@ -1,17 +1,4 @@
-"""The ``act`` work item of the engine ``rules/2`` (plan problem-intake, criterion a3): a claim of a solution whose
-delivery is ``action`` needs no plan and no build, so its work item hands out a task of the plugin tasks instead of a
-run.
-
-The task carries the problem, the goal, the claim and its test card (``description``). It is assigned to the member
-who created the claim while they hold a grant on the project, else the owner of its goal, else a member who may write
-in the project; it is due on the test card's deadline while that day has not passed. The work item stands as running
-with no run; ``rules2`` moves it from the task alone: done when the task is done, a failure (queued again, then
-triage, then a person, as for any kind) when the task is cancelled or past its due day.
-
-A task of an earlier attempt that is still open is the work item's task again, so a failure for being overdue does not
-make a second task; a cancelled one is not, and the next attempt makes a new one. The task is made through the tables,
-as the plugin srs makes its frame tasks: the hub layer does not import a core plugin.
-"""
+"""The ``act`` work item of ``rules/2``: a claim delivered by action gets a task of the plugin tasks, not a run."""
 
 from __future__ import annotations
 
@@ -35,8 +22,8 @@ from evo_agents.hub.tables.areas.tasks import MAX_TITLE_CHARS
 from evo_agents.hub.tasks import status as task_status
 from evo_agents.plugins import config as plugin_config
 
-TASKS = "tasks"  # the core plugin whose tasks an act becomes
-KEY = "act:{project}:{item}:a{attempt}"  # tasks_items.external_key of the task of one attempt
+TASKS = "tasks"
+KEY = "act:{project}:{item}:a{attempt}"
 CAUSE = "made by the Loop for an act work item"
 MAX_DESCRIPTION_BYTES = 20_000
 

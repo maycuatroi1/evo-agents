@@ -1,33 +1,4 @@
-"""The hand-out of the Loop (plan loop-engine, criterion a6): ``hand_out``, the ``admit.Dispatch`` every tick uses,
-which builds the run of a work item that passed admission through a run kind the hub has already, in the tick's
-transaction. The admission pass writes the rest: the work item running with its run, its attempts, its ledger row.
-
-- ``brainstorm``: a task run of agent type strategist of the plugin canvas, through ``hand_own_task``
-  (``caps.hand_task``): the goal, its metric and target and the canvas it drives (``texts.brainstorm_task``).
-- ``use_case``: a task run of agent type ba of the plugin srs, the same way: the claim, its test card, the goal and
-  the use cases it links, and once a reviewer asked for changes of the version it drafted, their words
-  (``texts.use_case_task``). ``srs__propose`` takes that run's version, written as the goal's owner (``runs_of``).
-- ``build``: an author run of the frame task, in Loop mode (``author.build_author_prompt``), its request the frame
-  task, its child tasks as the plan's steps, the use case at its version, the claim and its test card
-  (``texts.author_request``); for a build rules/2 made straight from a claim, the problem, the goal, the claim and its
-  test card (``texts.claim_request``).
-- ``discover``: a task run of agent type strategist, as a brainstorm's: the claim of the Problem cell, its test card
-  to run, the goal and the problem it answers (``texts.discover_task``).
-- a kind of a core plugin's Loop rule (``model.PLUGIN_KINDS``): a task run of the plugin's own agent type, or none for
-  a work item the plugin's own job does (``plugin_rules.hand_out``).
-- ``deliver``: a plan run of the plan the build's author run wrote, over the repos of its steps not done.
-
-An author run and a plan run go to any node of the pool of the project's default agent (the run's selector, no pin; a
-plan's ``worker_labels`` add to it), in the name of the owner of the node that stands for the pool, who must hold
-writer on the project (the checkpoint of step 1, answer 6), dispatched with a machine credential, with the caps of
-``loop.caps`` (``caps.run_budget``) and the project's default agent profile; each is linked to the frame task (a link
-``run`` of the plugin tasks) and audited as ``loop.dispatch``. A worker that cannot take it (its daemon, its checkouts,
-the owner's role), an author run whose harness no project of the owner's lists an origin for (``repo_origins``, as the
-run's leases read it: the worker's preflight would fail the run, cause origin), or a plan that cannot run (no step
-left, a step with no repo, a repo without its origin, another run of the plan active), hands out nothing: the work
-item stays queued with reason ``worker`` and the hub's why. The Loop merges nothing and starts no job: a plan run's
-merge requests go through the merge queue as any plan run's do.
-"""
+"""The hand-out of the Loop: builds the run of an admitted work item through a run kind the hub already has."""
 
 from __future__ import annotations
 
@@ -65,7 +36,7 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-DISPATCH = "loop.dispatch"  # a run the Loop handed out: "<project> item:<id> run:<id> kind=<kind>"
+DISPATCH = "loop.dispatch"
 DISPATCHED_VIA = "machine"  # the credential of the Loop's runs: no web session, so a web-only worker takes none
 PLAN_RUNTIME = "any"
 
@@ -280,7 +251,7 @@ async def hand_out(
     if item.kind == DELIVER:
         return await _plan_run(conn, project_id, item, view, worker)
     if item.kind in PLUGIN_KINDS:
-        return await plugin_rules.hand_out(conn, project_id, item)  # a core plugin's rule (extension point loop_rules)
+        return await plugin_rules.hand_out(conn, project_id, item)
     return None
 
 

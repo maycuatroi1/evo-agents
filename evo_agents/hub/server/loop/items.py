@@ -1,17 +1,4 @@
-"""The work items of a project's Loop as its pages read them (plan loop-engine, criterion a10): GET
-/v1/projects/{p}/loop/items lists them, newest first, and GET /v1/projects/{p}/loop/goals measures each goal against
-its target with its work items by state, for the hub's web at ``/p/<project>/loop`` and ``/p/<project>/goals``.
-
-A work item says what it is (kind, cycle), where it stands and why (``state``, ``reason`` and the figures of that
-reason, ``waiting``), how often a run was handed out for it and failed, who it stands for, and its ancestors by their
-codes: the goal, the claim of a canvas, the use case of an SRS document and its version, the frame task, the plan and
-the run in flight, the work item it came of and the first of its chain (``root``), and the problem it goes from (plan
-problem-oriented-hub: the one its goal answered when the engine rules/2 made it; every member reads a problem). Each
-ancestor shows as its own route shows it: a claim, a document and a task under their labels through the reader's
-sink, a plan and its run when the reader reads that plan's runs (``board_items.Reading``); one the reader may not read
-is left out and named in ``hidden``. Nothing here writes, and a project whose Loop is off reads as one with no work
-item.
-"""
+"""The work items of a project's Loop and its goals measured against their targets, as its pages read them."""
 
 from __future__ import annotations
 
@@ -29,12 +16,10 @@ from evo_agents.hub.server.loop.model import ALL_REASONS, CYCLES, FINISHED, KIND
 from evo_agents.hub.server.loop.view import COMPARE, measure
 from evo_agents.hub.tables import core as tables
 
-MAX_ITEMS = 500  # the most work items one read lists
+MAX_ITEMS = 500
 DEFAULT_ITEMS = 200
-MAX_DEPTH = 8  # how far up a work item's chain is followed to its first (a use_case, a build, a deliver: 3)
-STAGES = ("claim", "use_case", "task", "plan", "run")  # the ancestors a reader may be kept from
-# The figures of each reason a work item shows (``admit.refusal`` writes those of admission into its detail in the
-# place of those of its reason before; the engine's transitions add theirs)
+MAX_DEPTH = 8
+STAGES = ("claim", "use_case", "task", "plan", "run")
 FIGURES = {
     "concurrency": ("cycle", "running", "max_running", "repos", "repo_max_running"),
     "rate": ("dispatched", "dispatches_per_hour"),
@@ -47,7 +32,7 @@ FIGURES = {
     "loop_decision": ("failures",),
     "merge_manual": ("by_hand",),
 }
-GAP_FIGURES = ("plan", "criteria", "questions")  # of acceptance_gap, under its detail's acceptance
+GAP_FIGURES = ("plan", "criteria", "questions")
 Figure = int | float | str | list[str]
 
 
@@ -171,8 +156,6 @@ def _query():
 
 async def rows_of(conn: AsyncConnection, project_id: int, *where, limit: int | None = None) -> list:
     i = tables.loop_items
-    # the kinds of a core plugin's Loop rules (``model.PLUGIN_KINDS``) are not listed here: the routes name the core
-    # kinds alone
     query = _query().where(i.c.project_id == project_id, i.c.kind.in_(KINDS), *where).order_by(i.c.id.desc())
     return list(await conn.execute(query if limit is None else query.limit(limit)))
 
@@ -225,7 +208,7 @@ def _item(reading: Reading, row, root: int, labels: Mapping[str, Mapping]) -> Lo
     use_case = None
     document, version = _drafted(row)
     label = (row.document_label if row.document_slug else labels.get(document)) if document is not None else None
-    if label is not None:  # a document its detail names but the project no longer has is no ancestor
+    if label is not None:
         if reading.label(label):
             use_case = LoopUseCaseRef(document=document, code=row.use_case, version=version)
         else:

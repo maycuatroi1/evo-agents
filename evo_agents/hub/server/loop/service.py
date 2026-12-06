@@ -1,8 +1,4 @@
-"""What the routes of a project's Loop (``routes``) read and write, each in a transaction of its own: its state and the
-reset of its breaker, its work items and goals, the decision board, the baseline of a goal and the adoption of a plan.
-Who may read is checked here (a grant on the project); the rest is the Loop's modules. The graph a baseline shows is
-read by the route between two of these transactions, so the one that writes never waits on it.
-"""
+"""What the routes of a project's Loop read and write, each in a transaction of its own."""
 
 from __future__ import annotations
 

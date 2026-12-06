@@ -1,14 +1,4 @@
-"""One work item of a project's Loop with its chain (plan loop-engine, criterion a10): GET
-/v1/projects/{p}/loop/items/{id}, which the hub's web shows at ``/p/<project>/loop/items/<id>``.
-
-The chain is every work item that came of the first one (``LoopItem.root``), in the order they came of each other; its
-path is the first one, down to this work item, then on through the one work item each came of it, while there is only
-one. The stages of the path run from the problem the chain goes from (plan problem-oriented-hub) and the goal to the
-claim, the use case, the frame task, the plan, the runs handed out, the merge requests of the plan and the release,
-each as its own route shows it (``items``): an ancestor the reader
-may not read is left out and named in ``hidden``, and so are the merge requests of a plan they may not read. The
-ledger is what happened to this work item, oldest first. Nothing here writes.
-"""
+"""One work item of a project's Loop with its chain, path stages and ledger, for its route."""
 
 from __future__ import annotations
 
@@ -30,7 +20,7 @@ from evo_agents.hub.server.loop.model import ALL_REASONS, DISPATCHED, EVENT_KIND
 from evo_agents.hub.server.loop.view import TASKS, run_chains, status_groups
 from evo_agents.hub.tables import core as tables
 
-CHAIN_STAGES = ("claim", "use_case", "task", "plan", "runs", "merges")  # what a reader may be kept from
+CHAIN_STAGES = ("claim", "use_case", "task", "plan", "runs", "merges")
 PLAN_LINE_CHARS = 160
 
 

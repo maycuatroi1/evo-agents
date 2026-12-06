@@ -1,24 +1,4 @@
-"""Whether the change of a deliver reached the release branch of each repo (plan delivered-means-verified, criterion
-a2; the tick's step after ``github_merges``, before ``reconcile``).
-
-A repo whose policy sets ``release_branch`` to a branch other than its target branch (``verification.releases``)
-merges into the one and releases from the other, so a deliver done there is not delivered yet. For each deliver done
-that a ``delivering`` use case waits on (``srs_ledger.held``), each such repo not read in the branch yet is looked up,
-at most MAX_READS repos a tick, the oldest deliver first:
-
-- the merge: the newest row of the merge queue of the deliver's plan in the repo with its commit (``after_sha``, into
-  its ``target_branch``), else what ``github_merges.settled`` reads of the pull requests of the run's branch on GitHub
-  (``pulls.branch_pulls``, with the workers' App) or of the merge requests updated since the run was queued on GitLab
-  (with the project's forge secret);
-- the branch: a merge into the release branch itself is in it; else GitHub compares the release branch with the merge
-  commit (``pulls.compare_status``, behind or identical when the branch holds it), GitLab reads their merge base
-  (``merge_base``, the commit itself when the branch holds it).
-
-What it read goes in the deliver's ``detail["release"]``: for each repo the branch, the pull request (or merge
-request), the merge commit and ``in``. A repo with no merge found, a forge failing or refusing, or an App not installed
-leaves it waiting and the next tick reads it again; a repo read in its branch is not read again. The forges are called
-outside any transaction.
-"""
+"""Reads on the forge whether a done deliver's merge reached the release branch of each repo."""
 
 from __future__ import annotations
 
@@ -46,8 +26,8 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-MAX_READS = 10  # repos a tick looks up on their forge
-HELD = ("behind", "identical")  # how GitHub compares a commit the base branch holds with it
+MAX_READS = 10
+HELD = ("behind", "identical")
 
 
 @dataclass(frozen=True)
@@ -56,11 +36,11 @@ class Reach:
     plan_id: str | None
     repo: str
     release: str
-    branch: str | None  # the branch the plan run worked in
-    since: datetime | None  # when the deliver's run was queued
-    target: Target | None  # owner/name on GitHub; None elsewhere
+    branch: str | None
+    since: datetime | None
+    target: Target | None
     origin: str | None
-    queued: tuple | None  # (target_branch, after_sha, iid) of the queue's newest merge of it
+    queued: tuple | None
 
 
 async def wanted(conn: AsyncConnection, project_id: int) -> list[Reach]:

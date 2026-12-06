@@ -1,12 +1,6 @@
-"""Which work item of the Loop a run was handed out for (plan loop-engine, criterion a6), for the code that treats the
-Loop's runs apart from a member's: the prompt of an author run in Loop mode (``runs.service.claims``), its end when a
-turn leaves the plan on the hub and asks nothing (``author_mode``), and the version @ba writes in a use_case task run
-(the core plugin srs's ``srs__propose``).
+"""Which work item of the Loop a run was handed out for.
 
-A run is the Loop's when a ``dispatched`` row of a work item's ledger names it, or names a run it goes on from: one it
-resumes (``resume_of_run_id``) or retries (``parent_run_id``), at most MAX_HOPS back. Only the hub's tables are read:
-nothing here imports the rest of the Loop, so a plugin and the run service may import it without a cycle.
-"""
+Only the hub's tables are read, so a plugin and the run service may import this without a cycle."""
 
 from __future__ import annotations
 
@@ -15,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.tables import core as tables
 
-DISPATCHED = "dispatched"  # model.DISPATCHED: the ledger row of a run handed out
-MAX_HOPS = 20  # view.MAX_HOPS
+DISPATCHED = "dispatched"
+MAX_HOPS = 20
 
 
 async def earlier_runs(conn: AsyncConnection, run_id: int) -> list[int]:

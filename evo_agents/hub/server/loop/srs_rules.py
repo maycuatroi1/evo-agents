@@ -1,16 +1,4 @@
-"""What the Loop makes of the backlog of a goal that aims at an SRS document (plan srs-backlog-loop, criterion a3): a
-pure function over a ``View``, read by ``rules2`` on each tick; nothing here reads a table or writes.
-
-``View.backlogs`` holds the groups of the backlog of each active goal whose baseline an admin confirmed (a goal that is
-not confirmed has none, so no build is made for it). Each group gets one ``build`` of cycle development, key
-``build:srs:<document id>:<group key>:<round>``, whose detail names the group and its use cases (code, title, version)
-under ``backlog`` (with the repo of a use case whose fields name one); ``srs_document_id`` of the work item is the document. The author run it gets writes one plan for all of
-them (``texts.srs_request``) and a ``deliver`` of that plan goes on as rows 9 to 11 of rules/1 do. While a build or its
-deliver is not over, its use cases are ``delivering`` in the ledger and so out of the backlog (``srs_ledger``), so a group
-has at most one build under way; a use case approved into the group meanwhile is in the next round, which is the number
-of builds of that group made before, plus one, finished and cancelled ones included. A tick of a Loop enabled late reads
-the backlog as it is: a use case approved before the Loop came on is in a build as any other.
-"""
+"""What the Loop makes of the backlog of a goal that aims at an SRS document: one build per group. Pure."""
 
 from __future__ import annotations
 

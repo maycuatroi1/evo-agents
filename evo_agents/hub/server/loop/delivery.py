@@ -1,12 +1,4 @@
-"""The ledger of what is delivered of an SRS document (plan srs-backlog-loop, criterion a2): the rows of
-``srs_delivery`` (``evo_agents.hub.tables.areas.delivery``) as functions. The states, sources and the use of the ledger in a
-backlog are in ``evo_agents.hub.srs.backlog``.
-
-``record`` puts a use case of a document in a state, from a source, with its evidence, and says whether anything
-changed; a second call with the same state, source and evidence writes nothing, so a tick or a retry never moves
-``updated_at``. ``read`` gives a document's rows by ``ref_key``, ``states`` only their states, as ``backlog`` takes them.
-Nothing here decides who may write: the caller (the Loop, a route of the admin) did.
-"""
+"""The ledger of what is delivered of an SRS document (``srs_delivery``) as functions; writes are idempotent."""
 
 from __future__ import annotations
 

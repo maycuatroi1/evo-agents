@@ -501,6 +501,10 @@ evo-agents hub loop resume --project demo     # an admin resets the breaker that
 work item with its chain, the stages from the problem and the goal to the release, and its ledger; `GET .../loop/goals`
 each goal's metric now against its target with its work items by state; `POST .../loop/resume` the admin's reset, `POST .../loop/adopt` the adoption of a plan and
 `GET .../goals/{ref}/baseline` with `POST .../baseline/fix` and `.../baseline/confirm` the baseline of a goal (section SRS là nguồn).
+`POST .../loop/items/{id}/state` (`evo-agents hub loop item ITEM --state STATE`) lets a writer unstick a work item:
+`queued` hands it out again at the next tick (its ended run let go), `done` closes it as delivered, `cancelled` closes
+it with reason `person`. A finished work item, or one whose run is in flight, answers 409 (cancel the run and the
+engine moves the work item); the move goes into its ledger with who made it and is audited as `loop.item_state`.
 Reading needs a grant on the project; each ancestor shows as its own route shows it, and one the reader may not read is
 named in `hidden`. The web has the pages Problems (`/p/{p}/problems`, a problem's page with the chains that go from
 it), Goals (`/p/{p}/goals`), Loop (`/p/{p}/loop`, by state or by chain, each chain's rail starting from its problem)

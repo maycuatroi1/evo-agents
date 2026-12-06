@@ -1,26 +1,4 @@
-"""What the Loop writes in the ledger of delivery (``delivery``) for the use cases of a build it makes or a deliver it
-adopts (plan srs-backlog-loop, criteria a3 and a6): ``delivering`` while a work item is on them, ``delivered`` when its
-deliver is done, ``undelivered`` again when it is cancelled. The rows are of source ``deliver``, with ``item_id`` the
-work item that holds them; a use case an admin or the knowledge graph put in another state is not touched, as only a
-row that is ``delivering`` is read here.
-
-- ``hold`` puts the use cases of a work item in ``delivering``, in the transaction that made the work item.
-- ``sync`` reads each such row's work item: a ``build`` through its newest ``deliver`` (else, for a build done with a
-  plan that a deliver of the Loop had already, as ``covering`` lets one be, the newest deliver of that plan), a
-  ``deliver`` itself. A deliver
-  done makes the use case ``delivered`` with the plan and the merge requests of the queue as its evidence
-  (``plan``, ``merges``, ``after_sha``, ``build``, ``deliver``); one cancelled, or a build cancelled before it had a
-  deliver, puts it back in the backlog. A tick calls it after it reconciled the work items, so a deliver that moved this
-  tick is read in it.
-
-A deliver done is not enough on its own (plan delivered-means-verified, ``verification``): the use case stays
-``delivering`` while a repo its plan run changed has not reached its release branch or a criterion of it is not passed
-(or waived), its row's evidence saying what it waits on (``waiting_on``), and goes to ``delivered`` once nothing is
-left, flagged ``no_acceptance`` when it has no criteria and ``first_pass`` when no criterion failed on the way. A use
-case the Loop delivered that a criterion fails after goes back to ``undelivered`` (``returned``, ``returns`` counted
-across its rows); each tick that delivers or returns one writes the project's ``delivery.first_pass_rate``. A row
-delivered before the gate keeps its state until a criterion of it fails.
-"""
+"""What the Loop writes in the ledger of delivery for the use cases its builds and delivers hold."""
 
 from __future__ import annotations
 
@@ -60,7 +38,7 @@ async def hold(
     for code in codes:
         row = {"item": item_id, **(evidence or {})}
         if ref_key(code) in returns:
-            row["returns"] = returns[ref_key(code)]  # how many times a failed criterion sent it back
+            row["returns"] = returns[ref_key(code)]
         done = await delivery.record(
             conn, project_id, document_id, code, DELIVERING, FROM_DELIVER, row, goal_id=goal_id, item_id=item_id
         )
@@ -95,10 +73,10 @@ async def held(conn: AsyncConnection, project_id: int) -> list[tuple]:
     builds = [row.id for row in found.values() if row.kind == BUILD]
     if builds:
         query = select(*columns).where(i.c.parent_id.in_(builds), i.c.kind == DELIVER).order_by(i.c.id)
-        children = {row.parent_id: row for row in await conn.execute(query)}  # the newest of each build wins
+        children = {row.parent_id: row for row in await conn.execute(query)}
         joined = {row.id: row.plan_id for row in found.values() if row.kind == BUILD and row.id not in children}
         joined = {build: plan for build, plan in joined.items() if plan}
-        if joined:  # a build done with a plan whose deliver another build or an adopt made
+        if joined:
             query = select(*columns).where(
                 i.c.project_id == project_id, i.c.kind == DELIVER, i.c.plan_id.in_(sorted(set(joined.values())))
             )
@@ -150,7 +128,7 @@ async def sync(conn: AsyncConnection, project_id: int) -> int:
     changed = moved = 0
     for row, item, target in found:
         if target is None and item.state != CANCELLED:
-            continue  # a build whose deliver is not made yet
+            continue
         gone = item if target is None else target
         before = row.evidence if isinstance(row.evidence, dict) else {}
         if gone.state == DONE and target is not None:

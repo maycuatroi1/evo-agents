@@ -1,14 +1,4 @@
-"""The words and shapes of a project's decision board (plan loop-engine, criterion a8): what an item of the board is, who
-may decide it, and the members of the project by role. ``board`` gathers the items, ``board_gates`` the three gates and
-``board_chain`` what the Loop's chain waits on.
-
-An item says what waits (``kind``, in its ``group``), since when, who may decide it (``decided_by``, a rule in a word,
-and ``deciders``, the logins that may now) and where (``link``, the page of the hub's web whose buttons call the
-object's own route). Its ``title`` is the hub's own line, from codes, numbers and states, and from a question or a
-summary only where the member reading the board may read it. A proposal of a claim also says what it proposes
-(``proposal``: the claim's cell and sentence, its test card, the run that made it and the goal that run brainstormed
-for), so a member judges a run's proposals on the board and opens the canvas only for the one to accept.
-"""
+"""The words and shapes of a project's decision board: its items, who may decide them, members by role."""
 
 from __future__ import annotations
 
@@ -41,14 +31,10 @@ KINDS_OF = {
 }
 KINDS = tuple(kind for kinds in KINDS_OF.values() for kind in kinds)
 GROUP_OF = {kind: group for group, kinds in KINDS_OF.items() for kind in kinds}
-# Who may decide an item: an admin of the project; a writer (or an admin), of a canvas's baseline one who proposed
-# none of its items (any writer once the plugin canvas's self_approval is on); the member a run stands for; a writer
-# who wrote none of the SRS versions under review (any writer once the plugin srs's self_approval is on); a member of
-# the settle chat.
 DECIDED_BY = ("admin", "writer", "run_owner", "srs_reviewer", "chat_member")
 ADMIN, WRITER, RUN_OWNER, SRS_REVIEWER, CHAT_MEMBER = DECIDED_BY
 TITLE_CHARS = 200
-QUOTED_CHARS = 160  # of a question or a summary in a title
+QUOTED_CHARS = 160
 
 
 class BoardGoal(BaseModel):
@@ -143,7 +129,7 @@ class People:
         return [m.login for m in self.members if m.user_id in wanted]
 
 
-SELF_APPROVAL = "self_approval"  # the field of the configs of srs and canvas that lets a proposer decide too
+SELF_APPROVAL = "self_approval"
 
 
 async def self_approval(conn: AsyncConnection, plugin: str, project_id: int) -> bool:

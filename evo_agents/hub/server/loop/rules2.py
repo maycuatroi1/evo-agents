@@ -1,41 +1,4 @@
-"""The engine ``rules/2`` (plan problem-oriented-hub, criterion a6): the Loop goes from the problem a goal answers. It
-is the engine ``rules/1`` (``rules``) with the changes below, three pure functions over a ``View``
-(``model.Engine``); nothing here reads a table or writes.
-
-- Each work item it makes carries the problem of the project its goal answers (``WorkSpec.problem_id``, from
-  ``GoalView.problem_id``); one that comes of another work item (the build of a use case, the deliver of a build)
-  carries that one's problem when it has one. The same holds for the opportunity a goal answers
-  (``WorkSpec.opportunity_id``, plan opportunity-intake): a goal answers a problem or an opportunity, never both. The brainstorm of a goal that answers a problem names the problem, its
-  metric and the claims that link it (``texts.brainstorm_task``).
-- ``canvas.baseline`` moving a claim to testing makes a work item by the claim's cell, when the claim serves an active
-  goal with a metric (``View.goal_of_canvas``):
-
-  - Solution or Unique value proposition: in a project of use cases (``View.use_cases``, the policy's
-    ``loop.use_cases``) the ``use_case`` of rules/1 (row 3, key ``use_case:<canvas>:<claim>:b<baseline>``), and the
-    rest of its chain as rules/1 has it; otherwise a ``build`` straight from the claim, whose author run in Loop mode
-    takes the problem, the goal, the claim and its test card as its request (``texts.claim_request``), then a
-    ``deliver`` of the plan it wrote as rules/1's (rows 9 to 11). Key ``build:claim:<canvas>:<claim>:b<baseline>``.
-  - the same cells, when the claim's delivery is ``action`` (plan problem-intake): an ``act``, whatever the project's
-    use cases. It needs no code: ``act.hand_out`` makes a task of the plugin tasks with the problem, the goal, the
-    claim and its test card, for the claim's creator or the project's writer. The work item is done when the task is
-    done; a task cancelled, gone or past its due day is a failure as for any kind (queued again, triage, a person).
-    Key ``act:<canvas>:<claim>:b<baseline>``.
-  - Problem: a ``discover`` (cycle business) of @strategist, whose task run runs the claim's test card
-    (``texts.discover_task``): done once that run is done; a run that fails, is lost or ends on its caps counts a
-    failure as for any kind (queued again, then triage, then a person). Key ``discover:<canvas>:<claim>:b<baseline>``.
-  - any other cell: no core work item. A core plugin's rule makes what it makes of the same event, as before (the
-    campaign of the plugin marketing for a claim of the cells Channels and Customer segments).
-
-  Each waits in watching (reason ``stable``) until the baseline has been approved ``loop.stable_hours``, as row 3's.
-- A goal that aims at an SRS document whose baseline an admin confirmed gets a ``build`` for each group of its backlog on
-  each tick (``srs_rules``, plan srs-backlog-loop); it makes no brainstorm. Key ``build:srs:<document>:<group>:<round>``.
-- Everything else is rules/1's: the result of a claim validated, invalidated or retired noted in its chain (rows 4 and
-  5), an approved version answering a use_case (row 6), the brainstorms of the clock (rows 1 and 2), the stale work
-  items cancelled, failures, triage, and where each work item of rules/1's kinds moves.
-
-rules/2 goes on from the cursor rules/1 left, with the same keys for the same deltas, so it makes no work item again;
-the work items rules/1 made move as rules/1 moves them, and one made of them carries the problem of its goal.
-"""
+"""The engine ``rules/2``: ``rules/1`` going from the problem or opportunity a goal answers. Pure."""
 
 from __future__ import annotations
 
@@ -81,7 +44,7 @@ from evo_agents.hub.server.loop.rules import (
 from evo_agents.hub.server.loop.srs_rules import srs_builds
 
 STABLE = "stable"
-ACTION = "action"  # canvas_claims.delivery: the claim is delivered by a task, not by code
+ACTION = "action"
 
 
 def _problem(spec: WorkSpec, view: View) -> int | None:

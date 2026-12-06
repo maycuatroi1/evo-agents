@@ -1,13 +1,4 @@
-"""The decision board of a project (plan loop-engine, criterion a8; the report's section Trang Quyết định): GET
-/v1/projects/{p}/decision-board gathers everything of the project that waits for a person, which the web shows at
-``/p/<project>/decide`` and the Loop's notices link to.
-
-The three gates come first (``board_gates``): the goals (gate 1), the canvases (gate 2) and the policy (gate 3); then
-what the Loop's chain waits on a person for (``board_chain``): the exceptions and the SRS. Each item says what waits,
-since when, who may decide it and where; every button of the web calls the object's own route, so who may do what is
-as it was. The board reads and never writes, for anyone with a grant on the project, and holds only what that member
-may read; a project whose Loop is off still has its gates.
-"""
+"""The decision board of a project: everything that waits for a person, gates first."""
 
 from __future__ import annotations
 
