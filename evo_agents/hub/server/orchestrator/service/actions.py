@@ -29,6 +29,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import chats, triage_rules
@@ -41,7 +42,7 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.service.agents import AgentRun, agent_run
 from evo_agents.hub.server.chats.service.runs import agent_access, chat_run, post_agent
 from evo_agents.hub.server.decisions.models import DecisionAsk
-from evo_agents.hub.server.decisions.service.asks import store_decision
+from evo_agents.hub.server.decisions.service.asks import admit_owner_only, store_decision
 from evo_agents.hub.server.orchestrator.models import (
     Escalated,
     EscalateIn,
@@ -250,13 +251,23 @@ async def reassign(conn: AsyncConnection, sealer, run: AgentRun, body: Orchestra
 async def ask_owner(conn: AsyncConnection, run: AgentRun, body: OrchestratorAskOwnerIn, row) -> OrchestratorActed:
     """Ask the person at the origin of the work of the thread of Orchestrator run ``run`` (its locked ``row``, as
     ``held_plan_run`` reads it) a decision of category triage; the thread stays open for the answer or reassign that
-    follows the owner's answer."""
+    follows the owner's answer. The question passes the gate of a chat run's question (``admit_owner_only``): 409
+    without a reason only the owner answers, 422 without a recommendation and whether it can be undone."""
     frame = await frame_of(conn, run)
     if frame.thread.rule == triage_rules.OPS and frame.thread.outcome == "ask_owner":
         raise Conflict(f"ops thread #{frame.thread.id} asked the owner its one decision of the batch already")
-    ask = DecisionAsk(
-        category=runs.CHAT_DECISION_CATEGORY, question=body.question, context=body.context, options=body.options
-    )
+    asked = body.model_dump(include={"owner_only", "recommended", "recommended_reason", "reversible", "undo"})
+    try:
+        ask = DecisionAsk(
+            category=runs.CHAT_DECISION_CATEGORY,
+            question=body.question,
+            context=body.context,
+            options=body.options,
+            **asked,
+        )
+    except ValidationError as exc:
+        raise Unprocessable(f"run {run.run_id}: {exc.errors()[0]['msg']}") from None
+    admit_owner_only(run.run_id, "chat", ask)
     view = await store_decision(conn, run.run_id, row, ask)
     text = f"Decision: asked the owner (decision #{view.id}): {body.question} Why: {body.reason}"
     message_id = await said(conn, frame, text)

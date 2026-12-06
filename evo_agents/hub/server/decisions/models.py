@@ -6,6 +6,10 @@ only with ``recommended``), whether the act it asks about can be undone (``rever
 it can), and the refs of what it rests on (``evidence``, each in a form of ``evo_agents.hub.decision_asks``); a ref in
 no such form is 422. A decision asked without them shows null and an empty list.
 
+A question may carry why only the owner can answer it (``owner_only``, one of ``decision_asks.OWNER_ONLY_REASONS``);
+the gate of ``service.asks`` holds the agent of a plan, author or chat run to giving one. A decision asked without it
+shows null.
+
 A decision of category credential may carry a request (``credential_request``, ``evo_agents.hub.credentials.requests``):
 the variable the run needs, the name of the secret that keeps its value and whether it asks for the owner's account on
 the hub. Such a decision takes no options of the agent's: the hub gives it those of ``credential_requests.options``.
@@ -59,6 +63,11 @@ REASON = (
 )
 REVERSIBLE = "for an act: whether it can be undone; null when the question asks about no act, or nobody said"
 UNDO = f"how to undo the act, at most {decision_asks.MAX_UNDO_CHARS} characters; only with reversible true"
+OWNER_ONLY = (
+    f"why only the owner can answer it, one of {', '.join(decision_asks.OWNER_ONLY_REASONS)}; a plan, author or chat run "
+    "gives one with every question but a credential request"
+)
+OwnerOnly = Literal[decision_asks.OWNER_ONLY_REASONS]  # pyright: ignore[reportInvalidTypeForm]
 EVIDENCE = f"what the question rests on, at most {decision_asks.MAX_EVIDENCE} refs, each one of {decision_asks.FORMS}"
 
 
@@ -158,6 +167,7 @@ class DecisionAsk(BaseModel):
     evidence: list[EvidenceRef] = Field(
         default_factory=list, max_length=decision_asks.MAX_EVIDENCE, description=EVIDENCE
     )
+    owner_only: OwnerOnly | None = Field(default=None, description=OWNER_ONLY)
     step_key: str | None = Field(
         default=None, min_length=1, max_length=200, pattern=LINE, description="the step of the plan it is about"
     )
@@ -263,6 +273,7 @@ class DecisionAsk(BaseModel):
             "reversible": self.reversible,
             "undo": self.undo,
             "evidence": self.evidence or None,
+            "owner_only": self.owner_only,
             "credential_request": None if request is None else request.model_dump(),
             "approval": None if self.approval is None else self.approval.model_dump(),
             "label": self.label,
@@ -337,6 +348,9 @@ class Decision(BaseModel):
     undo: str | None = Field(None, description="how to undo the act, when it can be")
     evidence: list[str] = Field(
         default_factory=list, description=f"what the question rests on, as refs: {decision_asks.FORMS}"
+    )
+    owner_only: OwnerOnly | None = Field(
+        None, description=f"{OWNER_ONLY}; null for a question asked without one or before schema 0303"
     )
     state: Literal[runs.DECISION_STATES]  # pyright: ignore[reportInvalidTypeForm]
     owner: str = Field(description="the login of the run's owner")

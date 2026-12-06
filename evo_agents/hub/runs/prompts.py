@@ -8,7 +8,7 @@ over JSON values, so the api and the worker daemon share them; the states of a r
 from __future__ import annotations
 
 from evo_agents.hub.autonomy.card import checkpoint_rule, decision_lines, ships, with_card
-from evo_agents.hub.decision_asks import ASK_RULE
+from evo_agents.hub.decision_asks import ASK_RULE, OWNER_ONLY_RULE
 from evo_agents.hub.outputs import OUTPUTS_DIR
 from evo_agents.hub.plans.core import step_key
 from evo_agents.hub.proofs import criteria, prompt_lines, result_how, worker_how
@@ -271,6 +271,7 @@ def _plan_rules(autonomy) -> list[str]:
         "none is left, end your turn. The answer comes back in this session as a message naming the decision's id, "
         "and the time you wait does not count toward the run's timeout.",
         ASK_RULE,
+        OWNER_ONLY_RULE,
         WAIT_RULE.format(step="KEY"),
         NETWORK_RULE.format(step=" --step KEY"),
         CREDENTIAL_RULE.format(step="KEY"),
@@ -278,8 +279,8 @@ def _plan_rules(autonomy) -> list[str]:
         ATTACH_RULE,
         PROPOSE_RULE,
         "- A step blocked by what only the owner can change (a permission of the GitHub App, access to a service, a "
-        "push the remote refuses; a credential it lacks is asked as above) is a scope decision, not a stop: ask it, "
-        "naming what the owner must do, with a way around the block among the options when there is one, and end "
+        "push the remote refuses; a credential it lacks is asked as above) is a scope decision, not a stop: ask it "
+        "with `--owner-only reach`, naming what the owner must do, with a way around the block among the options when there is one, and end "
         "your turn. When the answer did not lift the block, ask again with what you found; never end the run on it.",
         _push_rule(autonomy),
         ROTATION_STANCE,
@@ -450,6 +451,7 @@ def _step_session_rules(key: str, autonomy) -> list[str]:
         "answer; when none is left, end your turn. The answer comes back in this session as a message naming the "
         "decision's id, and the time you wait does not count toward the run's timeout.",
         ASK_RULE,
+        OWNER_ONLY_RULE,
         WAIT_RULE.format(step=key),
         NETWORK_RULE.format(step=f" --step {key}"),
         CREDENTIAL_RULE.format(step=key),

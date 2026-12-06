@@ -50,6 +50,7 @@ from __future__ import annotations
 
 from typing import Literal, get_args
 
+from evo_agents.hub.decision_asks import OWNER_ONLY_RULE
 from evo_agents.hub.runs.core import MAX_PROMPT_BYTES, RESULT_DIR, RESULT_FILE, ROTATION_STANCE, SHORT_BYTES, clip
 
 AUTHOR_SKILL = "create-exec-plan"  # the global skill the agent writes the plan with
@@ -273,7 +274,7 @@ def _asking(tools: str, decisions: bool) -> str:
         "`--recommended-reason TEXT`, for an act `--reversible yes` with `--undo TEXT` (how to undo it) or "
         "`--reversible no`, `--evidence REF` for each thing it rests on (run:ID, output:ID, P-3/E-2, code:REPO:PATH, "
         f"an https URL), and a short context with `--context-file` under {RESULT_DIR}/; the member answers it with a "
-        "click, on the web or a phone. Ask the decisions of a turn "
+        f"click, on the web or a phone. {OWNER_ONLY_RULE[2:]} Ask the decisions of a turn "
         "together, then end the turn with your message in the chat: what you found, what you decided yourself, and "
         "the decisions you asked. An open question, without options, goes in that message. The run waits until the "
         "member answered every decision you asked or replied in the chat, and your next turn takes all of it. When "
@@ -287,8 +288,8 @@ def _loop_rules(tools: str, decisions: bool) -> list[str]:
     command = " or ".join([f"`{ASK_COMMAND} --category {first}`", *(f"`--category {name}`" for name in others)])
     ask = (
         f"ask it as a decision with {command}, its options as `--option KEY=LABEL[:DESCRIPTION]`, the one you "
-        "recommend with `--recommended KEY` and why with `--recommended-reason TEXT`, and `--evidence REF` for what "
-        "it rests on, or, when that command refuses, "
+        "recommend with `--recommended KEY` and why with `--recommended-reason TEXT`, why only a member can answer it "
+        "with `--owner-only REASON`, and `--evidence REF` for what it rests on, or, when that command refuses, "
         if decisions
         else ""
     )

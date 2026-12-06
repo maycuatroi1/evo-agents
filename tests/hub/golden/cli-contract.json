@@ -9132,6 +9132,7 @@
           "reversible",
           "undo",
           "evidence",
+          "owner_only",
           "state",
           "owner",
           "asked_of",
@@ -9302,6 +9303,7 @@
           "reversible",
           "undo",
           "evidence",
+          "owner_only",
           "state",
           "owner",
           "asked_of",
@@ -9421,6 +9423,7 @@
           "reversible",
           "undo",
           "evidence",
+          "owner_only",
           "state",
           "owner",
           "asked_of",
@@ -30845,6 +30848,25 @@
         },
         {
           "flags": [
+            "--owner-only"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "product_scope",
+            "people",
+            "money",
+            "irreversible",
+            "legal_privacy",
+            "owner_voice",
+            "physical",
+            "reach",
+            "card"
+          ]
+        },
+        {
+          "flags": [
             "--recommended"
           ],
           "value": "string",
@@ -32237,6 +32259,61 @@
           ],
           "value": "string",
           "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--owner-only"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "product_scope",
+            "people",
+            "money",
+            "irreversible",
+            "legal_privacy",
+            "owner_voice",
+            "physical",
+            "reach",
+            "card"
+          ]
+        },
+        {
+          "flags": [
+            "--recommended"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--recommended-reason"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--reversible"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "yes",
+            "no"
+          ]
+        },
+        {
+          "flags": [
+            "--undo"
+          ],
+          "value": "string",
+          "required": false,
           "repeatable": false
         }
       ],
@@ -141670,6 +141747,29 @@
               "title": "Evidence",
               "description": "what the question rests on, as refs: run:ID, run:ID:SEQ, output:ID, P-<n>/E-<n>, an https URL, session:ID[:FIELD:INDEX], transcript:ID[:FILE]:LINE, code:REPO:PATH[:LINE] or memory:ID:REV"
             },
+            "owner_only": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "product_scope",
+                    "people",
+                    "money",
+                    "irreversible",
+                    "legal_privacy",
+                    "owner_voice",
+                    "physical",
+                    "reach",
+                    "card"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Only",
+              "description": "why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request; null for a question asked without one or before schema 0303"
+            },
             "state": {
               "type": "string",
               "enum": [
@@ -142071,6 +142171,29 @@
               "maxItems": 20,
               "title": "Evidence",
               "description": "what the question rests on, at most 20 refs, each one of run:ID, run:ID:SEQ, output:ID, P-<n>/E-<n>, an https URL, session:ID[:FIELD:INDEX], transcript:ID[:FILE]:LINE, code:REPO:PATH[:LINE] or memory:ID:REV"
+            },
+            "owner_only": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "product_scope",
+                    "people",
+                    "money",
+                    "irreversible",
+                    "legal_privacy",
+                    "owner_voice",
+                    "physical",
+                    "reach",
+                    "card"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Only",
+              "description": "why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request"
             },
             "step_key": {
               "anyOf": [
@@ -157597,6 +157720,29 @@
               "title": "Evidence",
               "description": "what the question rests on, at most 20 refs, each one of run:ID, run:ID:SEQ, output:ID, P-<n>/E-<n>, an https URL, session:ID[:FIELD:INDEX], transcript:ID[:FILE]:LINE, code:REPO:PATH[:LINE] or memory:ID:REV"
             },
+            "owner_only": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "product_scope",
+                    "people",
+                    "money",
+                    "irreversible",
+                    "legal_privacy",
+                    "owner_voice",
+                    "physical",
+                    "reach",
+                    "card"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Only",
+              "description": "why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request"
+            },
             "step_key": {
               "anyOf": [
                 {
@@ -169349,6 +169495,83 @@
               "minLength": 1,
               "title": "Reason",
               "description": "why, for the Decision: line"
+            },
+            "owner_only": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "product_scope",
+                    "people",
+                    "money",
+                    "irreversible",
+                    "legal_privacy",
+                    "owner_voice",
+                    "physical",
+                    "reach",
+                    "card"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Only",
+              "description": "why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request"
+            },
+            "recommended": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+                  "description": "letters, digits, _ and -, at most 32"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recommended",
+              "description": "the key of the option the Orchestrator recommends"
+            },
+            "recommended_reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recommended Reason",
+              "description": "why the agent recommends that option, at most 500 characters; only with recommended"
+            },
+            "reversible": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reversible",
+              "description": "for an act: whether it can be undone; null when the question asks about no act, or nobody said"
+            },
+            "undo": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Undo",
+              "description": "how to undo the act, at most 500 characters; only with reversible true"
             }
           },
           "type": "object",

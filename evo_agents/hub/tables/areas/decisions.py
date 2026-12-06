@@ -79,6 +79,7 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         when("reversed_at"),  # when a person reversed the answer the hub gave in their place (0292)
         Column("merged_into", BigInteger),  # the open decision asking the same, whose answer this one takes (0293)
         Column("rule_id", BigInteger),  # the answer rule that answered it, or its answer set (0293)
+        Column("owner_only", Text),  # why only the owner can answer it, a reason of decision_asks; NULL: none (0303)
         ForeignKeyConstraint(["answered_by"], ["users.id"], ondelete="RESTRICT", name="decisions_answered_by_fkey"),
         ForeignKeyConstraint(["asked_of"], ["users.id"], ondelete="RESTRICT", name="decisions_asked_of_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT", name="decisions_project_id_fkey"),

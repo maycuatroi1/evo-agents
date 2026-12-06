@@ -868,8 +868,9 @@ def doing(key: int) -> list[dict]:
 
 
 def asking(step: int) -> dict:
-    """``evo-agents worker ask``: an architecture decision of step ``step``, two options, no recommended (a deploy
-    question is the agent's own at A5, which the hub refuses: test_decisions' autonomy_gate)."""
+    """``evo-agents worker ask``: an architecture decision of step ``step``, two options, the second recommended with
+    why, and the reason only the owner answers it (a deploy question is the agent's own at A5, which the hub refuses:
+    test_decisions' autonomy_gate)."""
     return {
         "cli": [
             "ask",
@@ -883,6 +884,12 @@ def asking(step: int) -> dict:
             "no=Wait",
             "--recommended",
             "no",
+            "--recommended-reason",
+            "One file holds for now.",
+            "--reversible",
+            "no",
+            "--owner-only",
+            "product_scope",
             "--step",
             str(step),
         ]

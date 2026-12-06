@@ -23,7 +23,8 @@ Orchestrator of an agent system in a thread the hub opened to it (``evo_agents.h
   to the plan run when the pull request caused it after all.
 
 - ``answer --text TEXT --reason TEXT``, ``reassign HANDLE --note TEXT --reason TEXT``, ``ask-owner --question TEXT
-  --option KEY=LABEL[:DESCRIPTION] ... --reason TEXT [--context TEXT]``: the Orchestrator answers the thread (an
+  --option KEY=LABEL[:DESCRIPTION] ... --reason TEXT --owner-only REASON [--recommended KEY --recommended-reason TEXT]
+  [--reversible yes|no --undo TEXT] [--context TEXT]``: the Orchestrator answers the thread (an
   escalation's wait wakes with the text; with no wait the text goes to the agent of the thread), gives its work to
   another agent node of the system at the hop of the work, or asks the person at the origin a decision.
 
@@ -41,6 +42,7 @@ import sys
 from pathlib import Path
 
 from evo_agents.clikit import Arg, Group, Result, Text, UsageError
+from evo_agents.worker.cli.ask import OWNER_ONLY_ARG
 from evo_agents.worker.cli.base import AgentRunContext, ChatCommand
 
 REASON = Arg("--reason", required=True, metavar="TEXT", help="why, for the Decision line (- for stdin)")
@@ -262,10 +264,17 @@ class TriageAskOwner(ChatCommand):
         ),
         Arg("--context", metavar="TEXT", help="markdown the person reads with the question"),
         ORCHESTRATOR_REASON,
+        OWNER_ONLY_ARG,
+        Arg("--recommended", metavar="KEY", help="the key of the option you recommend"),
+        Arg("--recommended-reason", metavar="TEXT", help="why you recommend that option; needs --recommended"),
+        Arg(
+            "--reversible", choices=("yes", "no"), help="whether the act it asks about can be undone (--undo says yes)"
+        ),
+        Arg("--undo", metavar="TEXT", help="how to undo the act"),
     )
 
     def run(self, ctx: AgentRunContext) -> Result:
-        from evo_agents.worker.agent_input import decision_option
+        from evo_agents.worker.agent_input import decision_extras, decision_option
         from evo_agents.worker.runner import decisions as run_decisions
 
         args = ctx.args
@@ -275,6 +284,9 @@ class TriageAskOwner(ChatCommand):
             "options": [decision_option(text) for text in args.option],
             "reason": _text(args.reason),
             **({"context": _text(args.context)} if args.context else {}),
+            **({"owner_only": args.owner_only} if args.owner_only else {}),
+            **({"recommended": args.recommended} if args.recommended else {}),
+            **decision_extras(args.recommended, args.recommended_reason, args.reversible, args.undo, None),
         }
         answer = ctx.in_chats("triage/ask-owner", body)
         decision_id = run_decisions.note_decision(ctx.home, ctx.run_id, answer.get("decision_id"))

@@ -50,6 +50,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.dialects.postgresql import JSONB, REGCLASS
 from sqlalchemy.exc import OperationalError
 
+from evo_agents.hub import decision_asks
 from evo_agents.hub import migrate as hub_migrate
 from evo_agents.hub.migrate import LOCK_KEY, MigrationError, alembic_config, head_revision, revisions
 from evo_agents.hub.tables import core as hub_tables
@@ -7493,6 +7494,20 @@ def test_0301_keeps_digest_times_gathering_quiet_channels_and_carried_deliveries
     assert query(hub_db, select(d.c.state)) == [("delivered",)], "a carried delivery reads delivered"
     assert "carried" not in _constraint(hub_db, "notification_deliveries_state_check")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0301") :]
+
+
+def test_0303_keeps_why_only_the_owner_answers_a_decision_and_going_back_drops_it(hub_db):
+    """0303 adds decisions.owner_only, NULL for a decision asked before it, under a check of the reasons of
+    decision_asks; going back drops it."""
+    move_to(hub_db, "0302")
+    assert "owner_only" not in columns(hub_db, "decisions")
+    move_to(hub_db, "0303")
+    assert "owner_only" in columns(hub_db, "decisions")
+    check = _constraint(hub_db, "decisions_owner_only_check")
+    assert all(reason in check for reason in decision_asks.OWNER_ONLY_REASONS), check
+    move_to(hub_db, "0302", down=True)
+    assert "owner_only" not in columns(hub_db, "decisions")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0303") :]
 
 
 # Expand only: during a rollout the old api runs on the schema the new api just migrated, so upgrade() may add but

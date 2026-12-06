@@ -252,6 +252,11 @@ on the card, so it is refused too: the merge queue and the release hold it. A K5
 `merge`. This is a fixed rule, read from the run's snapshot; no model is asked. A run without a snapshot asks as before
 (`docs/notifications.md`, Decisions).
 
+A plan, author or chat run asks only what its owner alone can answer, and names why with `owner_only`
+(`docs/notifications.md`, Only what the owner alone can answer). The reason `card` is for a class the card leaves at
+ask (`autonomy_card.class_at_ask`), and the hub answers 409 to it for any other question; a step that needs access the
+run does not have is asked with the reason `reach`. Every other choice is the agent's, written on a `Decision:` line.
+
 A decision goes to one person (`decisions.asked_of`): for a run whose principal is an intern, the person their seat
 reports to, and the leads of their unit too once it has been open 24 hours; for a run the hub makes on its own, the
 sponsor of its agent; for any other run, its principal. An intern never answers a decision of their own run (403). A

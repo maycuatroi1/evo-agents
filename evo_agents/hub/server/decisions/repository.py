@@ -47,6 +47,7 @@ def shown():
         d.c.reversible,
         d.c.undo,
         d.c.evidence,
+        d.c.owner_only,
         d.c.state,
         owner.c.login.label("owner"),
         asked.c.login.label("asked_of"),

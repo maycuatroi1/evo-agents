@@ -125,7 +125,6 @@ def test_serve_hands_uvicorn_the_proxies_it_may_believe(monkeypatch, tmp_path):
     import uvicorn
 
     from evo_agents.hub.cli import SERVE
-
     from evo_agents.hub.server import app
 
     calls = []

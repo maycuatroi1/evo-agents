@@ -8,6 +8,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from evo_agents.hub import decision_asks
 from evo_agents.hub.autonomy import card as autonomy_card
 from evo_agents.hub.autonomy import levels as autonomy_levels
 from evo_agents.hub.autonomy.card import DECISION_CATEGORIES
@@ -39,6 +40,13 @@ MAX_OPEN_DECISIONS = 20  # a run's agent asks at most this many before one is an
 # The kinds of run whose agent the hub holds to asking for a credential with a credential request, and to doing on its
 # own what its autonomy card leaves to it: the agents that follow a plan or write one. A chat run asks triage alone, and a local run asks on a route of its own (runs.routes.local).
 CREDENTIAL_GATED_KINDS = ("plan", "author")
+# The kinds of run whose agent asks its owner only what the owner alone can answer, and says why (``owner_only``, one of
+# ``decision_asks.OWNER_ONLY_REASONS``): a credential request carries none, and a wait does not come through here.
+OWNER_ONLY_GATED_KINDS = ("plan", "author", "chat")
+DECIDE_YOURSELF = (
+    'Decide it yourself, and write the choice, why and how to undo it on a line that starts with "Decision:" in the '
+    "evidence of the step (in a chat run, in your reply)."
+)
 
 
 def _asked_step(run_id: int, plan, key: str | None) -> str | None:
@@ -190,16 +198,57 @@ def _in_its_category(run_id: int, kind: str, category: str) -> None:
         raise Unprocessable(f"run {run_id} is a {kind} run: its agent asks decisions of {allowed}, not {category!r}")
 
 
+def admit_owner_only(run_id: int, kind: str, body: DecisionAsk, card: autonomy_card.Card | None = None) -> None:
+    """The gate of a question the agent of a run of ``kind`` asks its owner (OWNER_ONLY_GATED_KINDS), but a credential
+    request: 409 without a reason only the owner answers (``owner_only``), and for the reason card when the card of
+    the run leaves the class of the category at no ask (``autonomy_card.class_at_ask``), each reason telling the agent
+    to decide it itself; 422 for a question of ``decision_asks.RECOMMENDED_CATEGORIES`` without a recommendation and
+    its reason (but for ``decision_asks.NO_RECOMMENDATION_REASONS``), or without saying whether it can be undone."""
+    if kind not in OWNER_ONLY_GATED_KINDS or body.credential_request is not None:
+        return
+    reason = body.owner_only
+    if reason is None:
+        log.info("decision refused: no owner-only reason", extra={"run_id": run_id, "category": body.category})
+        raise Conflict(
+            f"run {run_id}: the owner is asked only what the owner alone can answer, and the question gives no reason "
+            f"for it: ask with --owner-only REASON, one of {', '.join(decision_asks.OWNER_ONLY_REASONS)}, when one "
+            f"holds. Else the choice is yours. {DECIDE_YOURSELF}"
+        )
+    if reason == decision_asks.CARD_REASON and autonomy_card.class_at_ask(card, body.category) is None:
+        log.info("decision refused: card reason off ask", extra={"run_id": run_id, "category": body.category})
+        raise Conflict(
+            f"run {run_id}: the reason card holds for a class your autonomy card leaves at ask, and it leaves the "
+            f"class of {body.category!r} at no ask (or {body.category!r} is of no class). Give another reason when "
+            f"one holds; else the choice is yours. {DECIDE_YOURSELF}"
+        )
+    if body.category not in decision_asks.RECOMMENDED_CATEGORIES:
+        return
+    missing = []
+    if reason not in decision_asks.NO_RECOMMENDATION_REASONS and (
+        body.recommended is None or body.recommended_reason is None
+    ):
+        missing.append("--recommended KEY with --recommended-reason TEXT")
+    if body.reversible is None or (body.reversible and body.undo is None):
+        missing.append("--reversible yes with --undo TEXT, or --reversible no")
+    if missing:
+        raise Unprocessable(
+            f"run {run_id}: a question of {body.category} carries {' and '.join(missing)}, so the project's autopilot "
+            "can answer it when it can be undone"
+        )
+
+
 def admit_ask(run_id: int, kind: str, body: DecisionAsk, card: autonomy_card.Card | None = None) -> None:
     """The gate of a decision the agent of a run of ``kind`` asks, before the hub stores anything of it: 422 for a
     category the run does not ask in (``_in_its_category``), and for a question of a plan run or an author run that
     asks in words for a credential's value (``credential_requests.prose_credential``), whose reason names the command
     that asks it as a credential request; 409 for a question of such a run about a class its autonomy ``card`` leaves to
-    the agent (``autonomy_card.left_to_agent``), whose reason quotes the card's rule. A refused question is kept
-    nowhere: the reason repeats a variable's name or the card's line at most, and the log line says the run, the
-    category and the class alone."""
+    the agent (``autonomy_card.left_to_agent``), whose reason quotes the card's rule; then the gate of the reason only
+    the owner answers (``admit_owner_only``), for a chat run too. A refused question is kept nowhere: the reason
+    repeats a variable's name or the card's line at most, and the log line says the run, the category and the class
+    alone."""
     _in_its_category(run_id, kind, body.category)
     if kind not in CREDENTIAL_GATED_KINDS or body.credential_request is not None:
+        admit_owner_only(run_id, kind, body, card)
         return
     refusal = credential_requests.prose_credential(body.category, body.question, body.context)
     if refusal is not None:
@@ -219,6 +268,7 @@ def admit_ask(run_id: int, kind: str, body: DecisionAsk, card: autonomy_card.Car
             f"hub takes no question of it; the card's rule: {rule!r}. Do it yourself without asking, and write the "
             'choice, why and how to undo it on a line that starts with "Decision:" in the evidence of the step.',
         )
+    admit_owner_only(run_id, kind, body, card)
 
 
 async def _ask_credential(conn: AsyncConnection, user: Principal, run_id: int, row, body: DecisionAsk) -> Decision:

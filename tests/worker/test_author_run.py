@@ -425,6 +425,12 @@ def ask_decision(category: str, question: str) -> dict:
             "b=Second",
             "--recommended",
             "a",
+            "--recommended-reason",
+            "It is the smaller change.",
+            "--reversible",
+            "no",
+            "--owner-only",
+            "product_scope",
         ]
     }
 

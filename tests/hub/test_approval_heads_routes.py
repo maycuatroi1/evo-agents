@@ -35,6 +35,7 @@ HEAD, NEW_HEAD = "a" * 40, "b" * 40
 SCOPE = approval_heads.scope_of(["app/models.py", "app/migrations/0004_add_index.py"], "needs-you: run the backfill")
 OPTIONS = [{"key": "merge", "label": "Merge it"}, {"key": "wait", "label": "Not yet"}]
 KEY = "merge acme/app#12"
+WHY = {"owner_only": "irreversible"}  # a merge is asked as an act that cannot be undone
 
 
 def answer(client, headers, decision_id: int, option: str) -> None:
@@ -62,7 +63,7 @@ def asking(client, hub):
 def test_approval_head_a_merge_decision_keeps_its_head_and_the_hook_opens_the_gate_there_alone(client, hub, asking):
     run_id, worker = asking
     bound = {"pull": "acme/app#12", "head": HEAD, "scope": SCOPE}
-    asked = {"category": "merge", "question": "Merge #12 of acme/app?", "options": OPTIONS, "approval": bound}
+    asked = {"category": "merge", "question": "Merge #12 of acme/app?", "options": OPTIONS, "approval": bound, **WHY}
     response = client.post(f"/v1/worker/runs/{run_id}/decisions", json=asked, headers=worker["headers"])
     assert response.status_code == 201, response.text
     decision = response.json()
@@ -90,7 +91,7 @@ def test_approval_head_a_merge_decision_keeps_its_head_and_the_hook_opens_the_ga
 
 def test_approval_head_a_decision_without_one_holds_as_before(client, hub, asking):
     run_id, worker = asking
-    asked = {"category": "merge", "question": "Merge #12 of acme/app?", "options": OPTIONS}
+    asked = {"category": "merge", "question": "Merge #12 of acme/app?", "options": OPTIONS, **WHY}
     decision = client.post(f"/v1/worker/runs/{run_id}/decisions", json=asked, headers=worker["headers"]).json()
     assert decision["approval"] is None
     answer(client, hub["owner"], decision["id"], "merge")

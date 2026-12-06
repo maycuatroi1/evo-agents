@@ -52,7 +52,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from starlette.requests import Request
 
-from evo_agents.hub import outputs, profiles
+from evo_agents.hub import decision_asks, outputs, profiles
 from evo_agents.hub.blobs.core import BlobStoreUnavailable, blob_key
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
@@ -209,8 +209,17 @@ TOOLS = [
                 "description": "2 to 6 options",
             },
             "reason": _TEXT,
+            "owner_only": {
+                "type": "string",
+                "enum": list(decision_asks.OWNER_ONLY_REASONS),
+                "description": "why only the owner can answer it; without one the hub refuses, and the choice is yours",
+            },
+            "recommended": _TEXT,
+            "recommended_reason": _TEXT,
+            "reversible": {"type": "boolean"},
+            "undo": _TEXT,
         },
-        ["question", "options", "reason"],
+        ["question", "options", "reason", "owner_only"],
     ),
     _function(
         "ops_action",

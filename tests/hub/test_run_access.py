@@ -115,6 +115,9 @@ QUESTION = {
     "context": "## Why\nThe plan leaves it open.",
     "options": [{"key": "sqlite", "label": "Keep SQLite"}, {"key": "postgres", "label": "Move to Postgres"}],
     "recommended": "postgres",
+    "recommended_reason": "The dashboard needs concurrent writers.",
+    "reversible": False,
+    "owner_only": "product_scope",
     "step_key": "1",
 }
 

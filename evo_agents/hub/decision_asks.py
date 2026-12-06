@@ -10,8 +10,15 @@ The hub (``evo_agents.hub.server.decisions.models``) and ``evo-agents worker ask
 line writes it. Only the form is checked: a ref names something the person may follow, not something the hub vouches
 for.
 
-ASK_RULE is the line of the prompts of plan runs and author runs that tells the agent to fill them. Standard library
-only: the worker imports it without the hub-server extra.
+ASK_RULE is the line of the prompts of plan runs and author runs that tells the agent to fill them.
+
+A question the agent of a plan, author or chat run asks its owner carries why only the owner can answer it
+(``owner_only``, ``evo-agents worker ask --owner-only REASON``), one of OWNER_ONLY_REASONS; every other choice is the
+agent's, written on a "Decision:" line. A credential request and a wait carry none. A question of one of
+RECOMMENDED_CATEGORIES carries a recommendation and whether it can be undone, unless its reason is one of
+NO_RECOMMENDATION_REASONS (``evo_agents.hub.server.decisions.service.asks``). OWNER_ONLY_RULE says it in the prompts.
+
+Standard library only: the worker imports it without the hub-server extra.
 """
 
 from __future__ import annotations
@@ -37,6 +44,34 @@ ASK_RULE = (
     "KEY` and `--recommended-reason TEXT` (why that option, in a sentence or two); for an action, add `--reversible "
     "yes` with `--undo TEXT` (how to undo it) or `--reversible no`; and `--evidence REF` for each thing the question "
     "rests on, repeated: run:ID, output:ID, P-3/E-2, code:REPO:PATH or an https URL."
+)
+
+
+# Why only the owner can answer a question, and what each covers (plan owner-asked-only-owner-calls, a1).
+OWNER_ONLY_TEXT = {
+    "product_scope": "what the product does or leaves out, its priorities",
+    "people": "who is responsible or approves, or a message to a real person",
+    "money": "spending money, buying a machine, a price",
+    "irreversible": "an act on real data or a real environment that cannot be undone",
+    "legal_privacy": "personal data, a license, compliance",
+    "owner_voice": "a story, a taste or content only the owner has",
+    "physical": "something a person must do in the physical world",
+    "reach": "a step that needs access the run does not have",
+    "card": "a class of action your autonomy card leaves at ask",
+}
+OWNER_ONLY_REASONS = tuple(OWNER_ONLY_TEXT)
+CARD_REASON = "card"
+# reasons whose question has no option for the agent to recommend
+NO_RECOMMENDATION_REASONS = ("owner_voice", "physical")
+# the categories of no class of action, whose question carries a recommendation and whether it can be undone
+RECOMMENDED_CATEGORIES = ("scope", "architecture", "triage")
+OWNER_ONLY_RULE = (
+    "- Ask the owner only what the owner alone can answer, and say why with `--owner-only REASON`, one of: "
+    + "; ".join(f"{name} ({text})" for name, text in OWNER_ONLY_TEXT.items())
+    + ". Every other choice is yours: make it, and write the choice, why and how to undo it on a line that starts "
+    'with "Decision:". A question of scope, architecture or triage also carries `--recommended KEY` with '
+    "`--recommended-reason TEXT` (not for owner_voice or physical) and `--reversible yes --undo TEXT` or "
+    "`--reversible no`; the hub refuses one without them."
 )
 
 
