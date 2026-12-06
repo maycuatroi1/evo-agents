@@ -1,16 +1,4 @@
-"""Binding stage: edges a person declared in ``bindings/*.yaml``, reviewed in git.
-
-    version: 1
-    bindings:
-      - from: billing:src/billing/invoice.py::total   # any reference the index can resolve
-        rel: implements
-        to: usecase:KB-01
-        note: optional
-      - same_as: [usecase:KB-01, "https://wiki.example.test/kb-01"]
-
-A binding that does not resolve is a build error: a declared fact that silently drops is worse than a
-build that stops.
-"""
+"""Binding stage: edges a person declared in ``bindings/*.yaml``; one that does not resolve fails the build."""
 
 from __future__ import annotations
 

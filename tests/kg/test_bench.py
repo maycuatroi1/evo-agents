@@ -433,10 +433,10 @@ def test_a_build_past_the_cap_evicts_another_extractors_graphs_then_the_least_re
     old = cache / "kg" / "0123456789abcdef"  # an extractor no run builds any more, with a memo
     write(old / "home" / "acme__r0-aaaaaaaaaaaa" / graphs.MARKER, json.dumps({"bytes": 10}))
     write(old / "memo" / "acme__r0.sqlite", "memo")
-    gone = time.time() - 2 * graphs.GRACE
+    gone = time.time() - 2 * graphs.GRACE_SECONDS
     os.utime(old / "home" / "acme__r0-aaaaaaaaaaaa" / graphs.MARKER, (gone, gone))
-    _used(lay, one, 3 * graphs.GRACE)  # used before two, so evicted before it
-    _used(lay, two, 2 * graphs.GRACE)
+    _used(lay, one, 3 * graphs.GRACE_SECONDS)  # used before two, so evicted before it
+    _used(lay, two, 2 * graphs.GRACE_SECONDS)
 
     need = sum(sizes) // 2  # the mean graph: what the next build is taken to need
     cap = graphs.Room(cap_gb=(sizes[1] + need + 100) / graphs.GB, reserve_gb=0)
@@ -460,7 +460,7 @@ def test_a_build_short_of_the_reserve_evicts_what_no_run_uses_or_stops_before_wr
     )
     with pytest.raises(graphs.DiskFull, match="under the 10.0 GB reserve"):
         graphs.build_graph(lay, two, git_url=git_url, room=tight)  # one was used just now: another run may read it
-    _used(lay, one, 2 * graphs.GRACE)
+    _used(lay, one, 2 * graphs.GRACE_SECONDS)
     with pytest.raises(graphs.DiskFull):
         graphs.build_graph(lay, two, git_url=git_url, room=tight, keep=frozenset({lay.name(one)}))
     assert lay.built(one) and not lay.project_dir(two).exists() and not lay.clone(two.repo).exists()  # nothing written

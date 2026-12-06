@@ -1,22 +1,5 @@
-"""Curation: the decisions writers of a project took on the hub (``evo_agents.hub.kg.sources.decisions``), applied at the
-binding stage of the next build.
-
-The hub gives them as one binding item whose props say ``curation: true`` and whose YAML body lists the active
-decisions, oldest first:
-
-    version: 1
-    decisions:
-      - {decision: 3, kind: merge, ids: [billing:src/a.py, billing:src/b.py]}
-      - {decision: 4, kind: link, from: usecase:KB-01, rel: implements, to: billing:src/a.py}
-      - {decision: 5, kind: deprecate, id: billing:src/old.py, reason: replaced by a.py}
-      - {decision: 6, kind: deprecate, from: a, rel: calls, to: b, reason: the call was removed}
-
-A merge is a ``same_as`` of bindings: the smallest id stays and the others become its aliases. A link is an edge with
-status ``declared`` and the prop ``decision``. A deprecation marks the node or edge it names with the prop
-``deprecated`` (its reason and decision) once the graph is assembled (``apply``); the tools leave such parts out
-unless asked (``evo_agents.kg.serve.core``). Unlike a binding file, a decision whose ids the graph no longer holds is an
-orphan, never an error: it is skipped and the hub shows it in its queue, so no decision can break a build.
-"""
+"""Curation: the hub's decisions on a project's graph (merge, link, deprecate), applied at the binding stage;
+a decision whose ids the graph no longer holds is an orphan, never an error."""
 
 from __future__ import annotations
 
@@ -28,9 +11,8 @@ from evo_agents.kg.pipeline.binding import BINDING_VERSION, binding_item, resolv
 from evo_agents.kg.pipeline.stages import edge, item_unit
 
 CURATION_VERSION = "1"
-# The binding stage of a binding item, a curation item or a binding file (``bind``), keyed by the whole index.
 BINDING = Stage("binding", f"{BINDING_VERSION}.{CURATION_VERSION}")
-CURATION_FACTS = ("same", "deprecate")  # the facts assembly keeps until entity resolution
+CURATION_FACTS = ("same", "deprecate")
 
 
 def is_curation(record: dict) -> bool:
@@ -113,7 +95,7 @@ def apply(graph: Graph) -> dict:
             continue
         deprecated = {"reason": f["reason"], "decision": f["decision"]}
         target["props"] = {**(target.get("props") or {}), "deprecated": deprecated}
-        if target.get("guards"):  # each branch a reader may be given (``evo_agents.kg.assembly``)
+        if target.get("guards"):
             target["guards"] = [(label, {**props, "deprecated": deprecated}) for label, props in target["guards"]]
         marked += 1
     return {"deprecated": marked, "orphans": orphans}

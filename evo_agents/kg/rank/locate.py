@@ -1,27 +1,6 @@
 """Locating code for a question: which files and symbols of a code graph a bug report or a task is about.
 
-``SnapshotView.search`` ranks every node by its words alone. A report of a defect is a poor query for that: it is long,
-it quotes a template, a log and a snippet, and the nodes it is about are named in it (a path, a traceback line, a
-function) more often than they share its words. ``arrange`` reads the text matches again, the way a developer reads
-the report, in four steps, none of which trains anything:
-
-1. Anchors. What the text names exactly (``anchors``): a path, a ``File "x.py", line 12, in f`` line of a traceback
-   and the symbol that holds that line, a dotted or camelCase or snake_case name, a backticked word. Each is looked up
-   by its exact name; a name that many nodes carry anchors each of them less.
-2. Neighbours. The best nodes lend part of their score to what they call, what calls them, what they inherit from or
-   override, the files they import and are imported by, and the files and symbols the commits that match the query
-   changed or mention. Only edges read from the source (``parsed``) or resolved with a confidence of CONF_FLOOR or
-   more carry anything.
-3. Files. A file scores what its best node scores, and a little of what the next ones add.
-4. Regions. Results are the best symbol of each file in the order of the files, then the next ones: an agent reads
-   five results as five places, not five spots of one file.
-
-A graph that is not code (a hub's plans, chats and documents) is left as ``SnapshotView.search`` ranks it: ``arrange``
-returns None unless most of the best matches are code.
-
-The numbers of ``Params`` are tuned on the tune part of ``kg bench`` (docs/kg-bench.md), the harness's own question set
-and the public benches alike, by random search from outside this module: nothing here reads a question set.
-"""
+docs/kg-rank-design.md, section Locating code, has its four steps; nothing here reads a question set."""
 
 from __future__ import annotations
 
@@ -34,17 +13,17 @@ CODE_EXT = frozenset(
     "ex exs erl hs ml clj vue svelte".split()
 )
 CODE_KINDS = frozenset({"Symbol", "File"})
-CONF_FLOOR = 0.5  # a resolved edge below this confidence carries no score
+CONF_FLOOR = 0.5
 EXPAND_RELS = ("calls", "imports", "inherits", "overrides", "changes", "mentions", "defines", "member_of")
 
 
 @dataclass(frozen=True)
 class Params:
-    pool: int = 80  # text matches read
-    expand_from: int = 12  # the best nodes that lend their score to their neighbours
-    anchor: float = 4.0  # the score an exactly named node gains, times its strength
-    name_hits: int = 12  # a name that more nodes carry than this anchors none
-    expand: float = 0.2  # the share of a node's score a neighbour gains
+    pool: int = 80
+    expand_from: int = 12
+    anchor: float = 4.0
+    name_hits: int = 12
+    expand: float = 0.2
     expand_rels: tuple = (
         ("calls", 0.42),
         ("imports", 1.12),
@@ -55,15 +34,15 @@ class Params:
         ("tests", 0.72),
         ("cochange", 0.57),
     )
-    sharp: float = 3.0  # the text match is raised to this power: above 1 favours the best matches
-    size_pen: float = 0.0  # a symbol of many lines weighs 1 / (1 + this * log(lines / 20)) of one of a few
-    file_extra: float = 0.5  # the share of its next two nodes' scores a file adds to its best
-    non_code: float = 0.2  # a file or a document that is not source weighs this much against source
-    other_kind: float = 1.0  # a node that is neither a symbol nor a file (a commit, a section) weighs this much
-    test_path: float = 0.5  # a test file weighs this much against the rest (the search already weighs it down)
-    second: float = 1.5  # a file's second node comes after this many files' first nodes, its third after twice as many
-    commit: float = 0.5  # the share of a commit's score its changed files gain
-    weak: float = 0.0  # a file under this share of the best file's score is left out
+    sharp: float = 3.0
+    size_pen: float = 0.0
+    file_extra: float = 0.5
+    non_code: float = 0.2
+    other_kind: float = 1.0
+    test_path: float = 0.5
+    second: float = 1.5
+    commit: float = 0.5
+    weak: float = 0.0
 
 
 DEFAULT = Params()
@@ -77,7 +56,7 @@ class Cand:
     path: str | None
     line: int | None
     end: int | None
-    rel: float = 0.0  # the text match, 1 for the best
+    rel: float = 0.0
     anchor: float = 0.0
     from_pool: bool = True
 
@@ -93,11 +72,11 @@ class Cand:
 @dataclass
 class Pool:
     cands: dict[str, Cand] = field(default_factory=dict)
-    order: list[str] = field(default_factory=list)  # the text order
-    links: dict[str, list[tuple[str, str, float]]] = field(default_factory=dict)  # id -> [(other, rel, conf)]
-    text: bool = True  # the matches were scored by BM25 (False: by rank alone)
-    exact: set[str] = field(default_factory=set)  # the matches the search gave no score: an id or a name is the query
-    scores: dict[str, float] = field(default_factory=dict)  # the text score of each match, as the search gave it
+    order: list[str] = field(default_factory=list)
+    links: dict[str, list[tuple[str, str, float]]] = field(default_factory=dict)
+    text: bool = True
+    exact: set[str] = field(default_factory=set)
+    scores: dict[str, float] = field(default_factory=dict)
 
 
 _TRACE = re.compile(r'File "([^"\n]+)", line (\d+)(?:, in ([\w<>.]+))?')
@@ -111,7 +90,7 @@ _VERSION = re.compile(r"^\d+(?:\.\d+)+$")
 
 @dataclass(frozen=True)
 class Anchor:
-    kind: str  # "path", "line" or "name"
+    kind: str
     text: str
     line: int | None = None
     strength: float = 1.0
@@ -210,7 +189,7 @@ def _rels(scored, top_only: bool = False) -> dict[str, float]:
         if best and score is not None:
             rels[node_id] = max(score, 0.0) / best
         elif best:
-            rels[node_id] = 1.0  # an exact hit
+            rels[node_id] = 1.0
         else:
             rels[node_id] = 1.0 / (1.0 + place / 5.0)
     return rels
@@ -315,9 +294,7 @@ def gather(store, query: str, scored, params: Params = DEFAULT, found: list[Anch
             if rel not in EXPAND_RELS or (e["status"] != "parsed" and (e.get("conf") or 0.0) < CONF_FLOOR):
                 continue
             if rel in ("changes", "mentions"):
-                if (
-                    e["src"] != c.id
-                ):  # a commit lends to what it changed; a file or a symbol does not walk to its commits
+                if e["src"] != c.id:
                     continue
                 other = e["dst"]
             else:
@@ -334,8 +311,8 @@ def gather(store, query: str, scored, params: Params = DEFAULT, found: list[Anch
     return pool
 
 
-COCHANGE_COMMITS = 200  # the commits that changed a file read for what changed with it
-COCHANGE_MAX_FILES = 40  # a commit of more files than this says nothing of what belongs together
+COCHANGE_COMMITS = 200
+COCHANGE_MAX_FILES = 40
 COCHANGE_KEEP = 6
 
 

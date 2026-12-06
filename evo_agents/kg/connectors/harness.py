@@ -1,25 +1,6 @@
 """Builtin ``harness`` connector: the harness directory itself, working tree included.
 
-The harness is where plans, contracts, bindings and the ontology are edited, often before they are
-committed, so this connector reads the files on disk. Revisions are git blob SHAs of the content, so an
-unchanged file keeps its revision whether or not it is committed.
-
-Kinds: manifest (harness.yaml), contracts, knowledge, plan, binding, ontology, registry (other root
-YAML files such as deployments.yaml), markdown, yaml. Bindings live where knowledge.yaml's ``bindings``
-points (default ``bindings/``), so a harness whose ``bindings/`` holds another tool's format keeps it.
-
-In a harness whose harness.yaml names a hub project, the hub holds the plans and ``plans/`` only copies of them: the
-run reads the plans through ``ctx.plans``, which ``kg sync`` passes, and each plan the hub holds becomes the item of
-its copy at the hub's revision, with the hub's label and a link to its page, whatever the file on disk holds
-(``hub_plans``). A plan the hub does not list is read from disk, and so is every plan when the hub is not read.
-
-With ``history: true`` on the source (default false), a harness that is a git checkout also yields, after its files,
-the commit items of its HEAD's history as the git connector makes them (``git.history_items``): ids
-``<source>:commit:<sha>``, the paths each changed, the message as text. The run's cursor keeps where that history was
-read to under ``history`` next to the hub's ``plans``, and a run carries on the part it did not read itself, so the
-plans the hub held and the commit read survive each other's runs; a run with the same input reads only the commits
-since. A source without ``history`` reads no commit and keeps the cursor as before.
-"""
+Plans the hub holds come from the hub (``hub_plans``); ``history: true`` adds the commits of HEAD (docs/kg.md)."""
 
 from __future__ import annotations
 
@@ -116,7 +97,7 @@ def checkout_state(root: Path) -> tuple[set[str], dict[str, str], str]:
     times: dict[str, str] = {}
     if not gitcli.is_repo(root):
         return clean, times, ""
-    try:  # each as far as it goes: a checkout without an origin still has its commit times
+    try:
         head = gitcli.resolve(root, "HEAD")
         clean = gitcli.tracked_clean(root)
         times = gitcli.last_change_times(root, head)
@@ -180,7 +161,7 @@ class HarnessConnector(SourceConnector):
         bindings = bindings_dir(ctx.harness)
         include, exclude = ctx.source.get("include"), ctx.source.get("exclude")
         assets = ctx.source.get("assets", True)
-        scip = Scip(ctx.source, self.root)  # the SCIP index of the tree, when the source's code backend reads one
+        scip = Scip(ctx.source, self.root)
         count = 0
         for full, rel in walk(self.root):
             kind = harness_kind(rel, bindings)
@@ -188,7 +169,7 @@ class HarnessConnector(SourceConnector):
             if not wanted and not (assets and not matches(rel, DEFAULT_EXCLUDE + list(exclude or []))):
                 continue
             if hub_plans.plan_copy(rel) in from_hub:
-                continue  # a copy of a plan the hub holds: the hub's revision stands for it below
+                continue
             data = full.read_bytes()
             rev_time = times.get(rel) if rel in clean else None
             rev_time = rev_time or epoch_to_iso(full.stat().st_mtime)

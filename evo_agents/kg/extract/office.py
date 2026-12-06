@@ -1,24 +1,5 @@
-"""The kg/1 items of one file of an uploaded archive (``evo_agents.kg.archive``), as the hub's extraction of an upload
-(``evo_agents.hub.kg.build.upload_extract``) gives them to the source of the upload.
-
-Each file is one item, ``<source>:file:<path>``, titled by its path, with ``props.path`` and ``props.bytes``:
-
-- PDF with a text layer, docx, xlsx, pptx and html: markdown, through markitdown (the ``ingest`` extra), of kind
-  ``pdf``, ``docx``, ``xlsx``, ``pptx`` or ``html``;
-- markdown, text, code and config files: their text, of the kind a git source gives them (``connectors._files``);
-- CSV and TSV: kind ``table``, with ``props.columns`` and ``props.rows``; each sheet of an xlsx is also an item of kind
-  ``table``, ``<source>:table:<path>#<sheet>``, whose parent is the workbook;
-- JSON and JSON Lines holding objects: kind ``json``, and each object (at most MAX_RECORDS of a file) an item of kind
-  ``record``, ``<source>:record:<path>#<n>``, whose parent is the file.
-
-A document's markdown is cut into sections at its headings, and a section longer than PASSAGE_CHARS into passages
-(``kg.text.split_passages``), each a fragment, so the whole of a long text is searched.
-
-What cannot be read this way is an asset (path, size and media type, never its bytes), and ``read`` says why: a PDF
-without a text layer (``no_text_layer``), a file over MAX_FILE_BYTES (``too_large``), another binary file
-(``binary``), a file whose reading took longer than ``seconds`` (``timeout``), and a file the converter failed on or
-that the ``ingest`` extra is needed for (``unreadable``). No OCR, and no content of an image, audio or video.
-"""
+"""The kg/1 items of one file of an uploaded archive (``evo_agents.kg.archive``), as the hub's extraction of an
+upload gives them to the source of the upload."""
 
 from __future__ import annotations
 
@@ -35,11 +16,11 @@ from evo_agents.kg.connectors._files import KIND_BY_SUFFIX, LANGUAGE_BY_SUFFIX
 from evo_agents.kg.text import split_markdown, split_passages
 
 MiB = 1024 * 1024
-MAX_FILE_BYTES = 64 * MiB  # a larger file is an asset
-READ_SECONDS = 120.0  # what reading one file may take
-PASSAGE_CHARS = 20_000  # a section longer than this is cut into passages
-MAX_RECORDS = 10_000  # records of one JSON file
-MAX_TABLE_CHARS = 1_000_000  # of a table's text; its rows are all counted
+MAX_FILE_BYTES = 64 * MiB
+READ_SECONDS = 120.0
+PASSAGE_CHARS = 20_000
+MAX_RECORDS = 10_000
+MAX_TABLE_CHARS = 1_000_000
 MARKITDOWN = {".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx", ".html": "html", ".htm": "html"}
 TABLES = {".csv": ",", ".tsv": "\t"}
 RECORDS = {".json", ".jsonl", ".ndjson"}
@@ -106,7 +87,7 @@ def _converter(suffix: str):
     try:
         from markitdown import StreamInfo
         from markitdown.converters import DocxConverter, HtmlConverter, PdfConverter, PptxConverter, XlsxConverter
-    except ImportError:  # the ingest extra is not installed
+    except ImportError:
         raise Unreadable("unreadable") from None
     kind = MARKITDOWN[suffix]
     converter = {

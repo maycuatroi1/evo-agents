@@ -1,29 +1,5 @@
 """Receiver types for the ``python-ast`` code backend: the class a variable, a ``self`` attribute or the result of a
-call is an instance of, read off one file without importing or running it.
-
-A type is an expression the link stage evaluates (``pipeline.link``), a list so it can be stored as a fact:
-
-    ["ann", via]          an instance of the class ``via`` names: an annotation such as X, "X", Optional[X],
-                          X | None, type[X] or Self
-    ["ret", via, item]    what a call of the callee ``via`` names returns: an instance of the callee when it is a
-                          class, else the class its return annotation names; ``item`` picks one item of a tuple
-    ["one", [type, ...]]  the class every one of these types names, when they all name the same one
-
-``via`` is a list of ``[kind, value, qualname]`` entries, as a call carries them (``extract.python``). A call through
-a typed receiver, ``x.m()``, becomes ``["typed", type, "m"]``: the link stage looks ``m`` up the chain of the class
-the type names, so an inherited method is found too. ``calls`` yields, besides each call, each attribute read that is
-not a call's callee nor part of a signature (a decorator, an annotation), so a property or a method handed on as a
-callback is found the same way.
-
-Types are flow-insensitive per scope. A name has a type when every binding of it in the scope gives one: an
-annotated parameter, an annotated assignment, an assignment of a call, of another typed name, of ``a or b`` or
-``a if c else b``, or one item of a call that returns a tuple. Bindings that give different types make a ``one``
-type, so the link stage keeps the name only when they all name the same class. Assigning None neither gives a type
-nor takes one away. Any other binding (an unannotated parameter, a loop, ``with ... as``, ``except ... as``, a walrus,
-an augmented assignment, an import, an untyped value) leaves the name untyped. A function sees the typed names of
-the scope around it that it does not bind itself. A class's attribute gets a type the same way from the annotations
-and assignments of its body, from ``self.x = ...`` in its methods, and from a property with a return annotation.
-"""
+call is an instance of, read off one file without importing or running it."""
 
 from __future__ import annotations
 
@@ -31,11 +7,9 @@ import ast
 from collections import deque
 from collections.abc import Iterator
 
-# Annotations that never name a class of the project.
 BUILTINS = frozenset(
     "None bool int float complex str bytes bytearray object list dict set frozenset tuple type Any".split()
 )
-# Subscripted forms whose first argument is the class: Optional[X], type[X], Annotated[X, ...], ClassVar[X].
 WRAPPERS = frozenset(
     {"Optional", "Annotated", "Final", "ClassVar", "Required", "NotRequired", "ReadOnly", "type", "Type"}
 )
@@ -45,8 +19,7 @@ SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
 COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 FUNCS = (ast.FunctionDef, ast.AsyncFunctionDef)
-MAX_ONE = 4  # different types one name may take before it has none
-# Nodes a scope's walk does not go into: nested scopes, and nodes with nothing that binds a name below them.
+MAX_TYPES_PER_NAME = 4
 NESTED = frozenset({*SCOPES, *COMPREHENSIONS})
 NO_DESCENT = NESTED | {ast.Name, ast.Constant}
 
@@ -76,7 +49,7 @@ def super_member(func: ast.expr, cls: str) -> str | None:
         return None
     first = inner.args[0] if inner.args else None
     if first is not None and not (isinstance(first, ast.Name) and first.id == cls.rpartition(".")[2]):
-        return None  # super(Other, self): the chain of another class, not followed
+        return None
     return func.attr
 
 
@@ -213,7 +186,7 @@ def one_of(kinds: list[list]) -> list | None:
         for k in kind[1] if kind[0] == "one" else [kind]:
             if k not in flat:
                 flat.append(k)
-    if not flat or len(flat) > MAX_ONE:
+    if not flat or len(flat) > MAX_TYPES_PER_NAME:
         return None
     return flat[0] if len(flat) == 1 else ["one", flat]
 
@@ -243,7 +216,7 @@ class FileTypes:
         self.top_names = top_names
         self.top_classes = top_classes
         self.attrs: dict[str, dict[str, list]] = {}
-        self._bound: dict[int, set[str]] = {}  # bound_names of the nested scopes, by node id
+        self._bound: dict[int, set[str]] = {}
 
     def bound(self, node: ast.AST) -> set[str]:
         if id(node) not in self._bound:
@@ -278,7 +251,7 @@ class FileTypes:
         member = super_member(func, cls) if cls else None
         if member:
             return [["super", cls, member]]
-        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Call):  # f().m()
+        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Call):
             inner = self.callee(func.value.func, env, cls, types)
             return [["typed", ["ret", inner, None], func.attr]] if inner else None
         names = dotted(func)
@@ -294,7 +267,7 @@ class FileTypes:
             local = [["local", "", ".".join(names)]]
             return local + ([self.class_member(head, rest[0])] if len(rest) == 1 and head in self.top_classes else [])
         via = env.via(names)
-        owner = env.via(names[:-1]) if rest and names[-2].lstrip("_")[:1].isupper() else []  # C.m(), m maybe inherited
+        owner = env.via(names[:-1]) if rest and names[-2].lstrip("_")[:1].isupper() else []
         return via + ([["typed", ["ann", owner], names[-1]]] if owner else []) or None
 
     def self_callee(self, head: str, rest: list[str], cls: str) -> list[list] | None:
@@ -343,7 +316,7 @@ class FileTypes:
         out = Bindings(outer)
         if isinstance(node, FUNCS):
             single = (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)
-            for arg in _arguments(node):  # *args and **kwargs hold many values: no type
+            for arg in _arguments(node):
                 typed = arg in single and arg.annotation is not None
                 out.bind(arg.arg, self.annotation(arg.annotation, env, cls) if typed else None)
         handled: set[int] = set()
@@ -389,7 +362,7 @@ class FileTypes:
                 stores.append(child)
         if not stores:
             return
-        types = self.scope(func, env, cls, outer)  # only for a method that sets an attribute of its own
+        types = self.scope(func, env, cls, outer)
         handled: set[int] = set()
         for stmt in assigns:
             for target, value, item, annotation in _targets(stmt):

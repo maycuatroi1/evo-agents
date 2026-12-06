@@ -1,37 +1,5 @@
-"""``kg bench compare`` and ``kg bench show``: two summaries paired task by task, one summary checked.
-
-Compare. For each set in both summaries, the tasks of the part asked for that both ran (same set, id and method, not
-skipped) are paired on the set's primary metric; the paired differences are resampled BOOTSTRAP times with a fixed
-seed. A set *regressed* when the mean difference is below minus 2 standard errors (the standard deviation of the
-resampled means), and *improved* when the 95% interval of the resampled means lies above 0. ``--gate`` fails on any
-regression; ``--target A,B --min-targets N`` fails unless N of the listed sets improved; ``--p95-ms`` fails when the
-after summary's kg_search p95 over the part passes it; ``--tokens-drop R`` fails unless the mean tokens per paired
-question fell by at least the ratio R.
-
-Show. Prints a summary's numbers per set and part and checks it: ``--require`` names the sets that must have tasks
-in ``--split``; a summary with a ``test`` part fails without ``--sealed``. The thresholds read keys of the part of a
-required set (``benches.SET.parts.SPLIT``): ``abstain`` (share of questions without an answer the method abstained
-on) for ``--abstain-min``, ``false_abstain`` (share of answerable ones it abstained on) for ``--false-abstain-max``,
-``precision`` (mean line precision) for ``--precision-min``; ``--arms`` reads the summary's ``arms`` and
-``--cost-max`` its ``cost.usd``. ``--curator-agrees N`` reads the summary's ``curator`` block (see below). A key the
-summary lacks fails the check that reads it. A summary of one part only
-(``kg links eval``) names it as its ``split``, which the checks read when ``--split`` is not given.
-
-Curator block (``bench/results/curator.json``, ``curator-base.json``). A bench summary whose top-level ``benches`` and
-``tasks`` are those of the config the Curator chose, plus ``curator.benches.SET`` with:
-
-- ``chosen``: ``candidate`` (the name of its entry in ``candidates``), ``strategy`` (``name``, ``self_made``),
-  ``settings`` (as decided), ``applied`` (the query keys the bench asked under) and ``unapplied`` (build keys a bench
-  run cannot apply: the graphs were built with the defaults);
-- ``inputs``: every file the Curator run read, each ``name``, ``path`` (relative to the file), ``sha256`` and ``part``
-  (``none`` or ``tune``);
-- ``candidates``: at least four configs besides the Curator's, each ``name``, ``kind``, ``search``, ``settings`` and
-  ``parts.SPLIT`` with ``n``, ``primary`` and ``tasks`` ([{"id", "v", "tokens"}], the primary metric per task).
-
-``--curator-agrees N`` fails unless N of the required sets have the Curator's config within SE_GATE standard errors of
-the best candidate (the paired bootstrap of best minus Curator on the tasks every candidate ran), and fails when an input
-is a file of holdout or test (by its ``part``, a path that names either, or a SHA-256 that differs from the file).
-"""
+"""``kg bench compare`` and ``kg bench show``: two summaries paired task by task with a bootstrap, one summary
+checked against its thresholds and the Curator's block (docs/kg-bench.md)."""
 
 from __future__ import annotations
 
@@ -182,7 +150,7 @@ def pair(before: dict, after: dict, bench: str, split: str, arms: tuple[str, str
 @dataclass
 class Verdict:
     rows: list[Paired]
-    checks: list[tuple[str, bool, str]] = field(default_factory=list)  # (name, passed, detail)
+    checks: list[tuple[str, bool, str]] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -451,7 +419,7 @@ def curator_checks(
         out.append(
             (
                 "curator-set",
-                True,  # informational: only the count in curator-agrees decides
+                True,
                 f"{bench}: {'within' if found['ok'] else 'outside'} {SE_GATE:g} SE: Curator {found['chosen_primary']} ({found['chosen']}), best {found['best_primary']} "
                 f"({found['best']}), gap {found['gap']:+.4f}, SE {found['se']:.4f}, n {found['n']}",
             )

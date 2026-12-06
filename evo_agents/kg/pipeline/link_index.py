@@ -23,20 +23,20 @@ def build_index(facts_by_item: dict[str, list[dict]], identifiers: list[dict]) -
         "plan": {},
         "step": {},
         "url": {},
-        "pr": {},  # "<repo>#57" and "<owner>/<repo>#57" -> the pull request
-        "commit": defaultdict(list),  # the first 7 characters of a SHA -> the commits read that start with them
+        "pr": {},
+        "commit": defaultdict(list),
         "path": defaultdict(list),
         "dir": defaultdict(list),
         "module": defaultdict(list),
-        "modsuffix": defaultdict(list),  # "core.log" -> modules ending with it, "src.core.log": a src/ layout
+        "modsuffix": defaultdict(list),
         "symbol": defaultdict(list),
         "symname": defaultdict(list),
-        "def": {},  # "<file item>::<qualname>" -> the symbol it defines there
-        "pkgdef": defaultdict(list),  # "<package>::<qualname>" -> the symbols there, "jvm:com.acme.a::A.f"
-        "tsconfig": {},  # "<repo>:<dir>" -> baseUrl and paths of the tsconfig.json there
-        "scip": {},  # a SCIP symbol string -> the Symbol node its index defines
-        "tabledef": defaultdict(list),  # a table's name in lower case -> the places code defines a table of it
-        "classes": {},  # class symbol -> (its file item, its qualname)
+        "def": {},
+        "pkgdef": defaultdict(list),
+        "tsconfig": {},
+        "scip": {},
+        "tabledef": defaultdict(list),
+        "classes": {},
     }
     with_bases: list[dict] = []
     typed: list[dict] = []
@@ -59,7 +59,7 @@ def build_index(facts_by_item: dict[str, list[dict]], identifiers: list[dict]) -
     index["dirsuffix"] = {"/".join(d.split("/")[i:]) for d in index["dir"] for i in range(d.count("/") + 1)}
     index["read_repos"] = {e["repo"] for entries in index["path"].values() for e in entries if e.get("repo")}
     index["past"] = _past_paths(index["commit"])
-    # Once per build, not once per item: a project with thousands of known URLs spent most of a link run here.
+    # Once per build, not per item: with thousands of known URLs this dominated a link run.
     index["url_prefix"] = {url_prefix(u) for u in index["url"]}
     index["identifiers"] = [
         {"kind": i["kind"], "pattern": i["pattern"], **({"aliases": i["aliases"]} if i.get("aliases") else {})}
@@ -94,7 +94,7 @@ def _return_types(index: dict, functions: list[dict]) -> None:
 def _overriders(index: dict, methods: list[dict], classes: list[dict]) -> None:
     direct: dict[str, set[str]] = defaultdict(set)
     owner_of: dict[str, str] = {}
-    members: dict[str, dict[str, str]] = defaultdict(dict)  # class -> its methods by name
+    members: dict[str, dict[str, str]] = defaultdict(dict)
     for f in methods:
         owner, _, name = f["qualname"].rpartition(".")
         cls = index["def"].get(f"{f['file']}::{owner}")
@@ -143,7 +143,7 @@ def _learn(index: dict, f: dict) -> None:
         index["commit"][f["key"][:7]].append(entry)
     elif kind == "path":
         index["path"][f["key"]].append({"node": f["node"], "repo": f.get("repo"), "source": f["source"]})
-    elif kind == "dir":  # every item under a directory names it: keep one entry per node
+    elif kind == "dir":
         entry = {"node": f["node"], "repo": f.get("repo")}
         if entry not in index["dir"][f["key"]]:
             index["dir"][f["key"]].append(entry)
@@ -158,7 +158,7 @@ def _learn(index: dict, f: dict) -> None:
         index["tabledef"][f["key"]].append({k: f.get(k) for k in ("file", "node", "path", "repo", "form", "schema")})
     elif kind == "scip":
         index["scip"].setdefault(f["key"], f["node"])
-    elif kind == "alias":  # a module-level name bound to a def of its file
+    elif kind == "alias":
         index["def"].setdefault(f["key"], f["node"])
     elif kind == "tsconfig":
         index["tsconfig"].setdefault(f["key"], {"base": f["base"], "paths": f["paths"]})

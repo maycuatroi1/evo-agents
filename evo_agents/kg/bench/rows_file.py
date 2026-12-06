@@ -1,10 +1,5 @@
-"""A bench graph as the bench keeps it: the rows of a build made in memory (``build.build_rows``), pickled and
-compressed into ROWS in the graph's project, no graph file, and its summary into SUMMARY, which a profile reads
-without the rows. ``RowsSession`` asks the tools of ``kg serve`` over the
-snapshot of those rows, ``VectorFile`` keeps the vectors of a repo's snapshots in a file of their own, and
-``local_snapshot`` builds a project of this machine in memory for a local question set.
-
-A snapshot read from ROWS is kept while its file does not change, so the tasks asked of one graph read it once."""
+"""A bench graph as the bench keeps it: the rows of a build made in memory, pickled and compressed in the graph's
+project, and the session that asks the tools of ``kg serve`` over them."""
 
 from __future__ import annotations
 
@@ -24,12 +19,12 @@ from evo_agents.kg.snapshot.core import Snapshot, SnapshotView, StoreRows
 
 ROWS = "graph.rows"
 SUMMARY = "graph.summary.json"
-ROWS_FORMAT = 1  # of the file: a change builds the bench's graphs again (``graphs.extractor``)
-LEVEL = 1  # zlib's fastest, as ``evo_agents.kg.packed``
-BUILD = 1  # the build id a bench graph's summary names: one build per graph
+ROWS_FORMAT = 1
+LEVEL = 1
+BUILD = 1
 UNREADABLE = (OSError, ValueError, zlib.error, pickle.UnpicklingError, EOFError)
 
-_held: dict[str, tuple[tuple[int, int], Snapshot]] = {}  # the last snapshot read, by its file and that file's stamp
+_held: dict[str, tuple[tuple[int, int], Snapshot]] = {}
 
 
 def _write(path: Path, value) -> None:

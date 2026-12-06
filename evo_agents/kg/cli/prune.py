@@ -1,11 +1,6 @@
-"""``evo-agents kg prune``: the retention of a project's built graphs on the hub (``evo-agents hub kg prune``, which a
-hub admin runs; ``evo_agents.hub.kg.build.prune``), for the project of the current directory, ``--project``, or every
-project with ``--all``.
+"""``evo-agents kg prune``: the retention of a project's built graphs on the hub (``evo-agents hub kg prune``).
 
-By default it only counts: the artifacts of graphs older than the ``--keep`` newest that would leave the bucket.
-``--delete`` deletes them. A machine keeps no run logs, graph history or memo to prune: its kg home holds what a sync
-needs only.
-"""
+It only counts unless ``--delete``; a machine keeps nothing to prune."""
 
 from __future__ import annotations
 

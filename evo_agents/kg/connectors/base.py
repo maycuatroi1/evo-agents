@@ -1,12 +1,6 @@
 """A connector as a class: one run over a source, iterated for its kg/1 messages (docs/kg-protocol.md).
 
-``Connector`` holds how a run ended: an exception it raised, held so the run counts as failed instead of stopping
-the sync, and the exit code and stderr of an external command. ``SourceConnector`` is the builtin connectors'
-Template Method: ``hello``, the messages of ``items``, then ``closed``, or a ``config`` error and a failed ``closed``
-when ``items`` raises ConfigError. ``FunctionConnector`` adapts a connector written as a function of a
-ConnectorContext (an entry point, a core plugin's contribution, ``python:module:function``), which yields its own
-``hello`` and ``closed``. The registry of the names lives in ``connectors.registry``.
-"""
+A failed run is held as failed rather than stopping the sync; the registry of names lives in ``connectors.registry``."""
 
 from __future__ import annotations
 
@@ -29,8 +23,6 @@ class ConnectorContext:
     harness: Harness | None = None
     cursor: object = None
     env: dict[str, str] = field(default_factory=dict)
-    # The plans of the hub, for the harness connector of a harness with a hub project: what ``kg sync`` gets from
-    # evo_agents.hub.kg.client.plans.reader(), which this package does not import. None: the copies in plans/ are read.
     plans: Callable | None = None
 
     @property
@@ -56,7 +48,7 @@ class Connector(ABC):
     def __iter__(self) -> Iterator[dict]:
         try:
             yield from self.messages()
-        except Exception as exc:  # the run is reported as failed, not raised
+        except Exception as exc:
             self.exception = f"{type(exc).__name__}: {exc}"
 
     @abstractmethod

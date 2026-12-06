@@ -1,65 +1,6 @@
-"""Builtin ``git`` connector: every selected file of a repo at one ref.
+"""Builtin ``git`` connector: every selected file of a repo at one ref, its commit history and its pull requests.
 
-Source config (knowledge.yaml)::
-
-    - id: billing
-      connector: git
-      repo: billing-service               # a repo name from harness.yaml, or `path:`
-      ref: HEAD                           # default HEAD of the checkout
-      fetch: true                         # optional: with ref origin/<branch>, fetch that branch first
-      include: ["docs/*", "*.py"]         # optional globs; default: markdown, yaml, text, code
-      exclude: ["tests/fixtures/*"]
-      allow: [".claude/CLAUDE.md"]        # optional globs exempt from DEFAULT_EXCLUDE
-      code: {backend: auto}               # python-ast, graphify-ast (needs the graphify extra), scip or none
-                                          # scip: {backend: scip, scip_index: index.scip}, type-resolved calls
-
-Paths matching ``DEFAULT_EXCLUDE`` (build output, lock files, virtualenvs, ``.claude/``, ``.agents/``, ...)
-at any depth, and ``state/`` at the root only, are skipped unless they match an ``allow`` glob. The source's
-own ``exclude`` always wins over ``allow``, and an allowed path still goes through ``include`` or the
-default suffixes; one that is not selected becomes a path-only asset like any other file. Globs use fnmatch,
-where ``*`` also matches ``/``.
-
-``fetch: true`` makes the run fetch the ref's branch from ``origin`` (with a timeout, never prompting)
-before reading it, so the source follows the remote without anyone fetching the clone by hand. It only
-applies to a ref of the form ``origin/<branch>``. A failed fetch (offline, no access) does not fail the
-run: it logs a warning and reads the ref as the clone has it. Without the key nothing is fetched.
-
-Item IDs are ``<source>:file:<path>``; the revision is the blob SHA, so it changes exactly when the
-content does, and the revision time is that of the last commit on the ref that touched the file. Within one ref
-the corpus keeps the record with the latest such time, so a force-push that moves a file back to an older commit
-shows only once the file changes again. A change of the source's ``ref``, ``repo`` or ``path`` starts a new epoch
-(``evo_agents.kg.corpus``): the next run's records replace those read from the old ref, even where its commits
-are newer.
-
-The run's cursor (``read_cursor``) names the commit read, when it was read (``at``), how far it is behind the remote's
-default branch as the clone has it then, where links at that commit start, and ``input``, a digest of what besides
-the commit decides the items (``read_input``). A sync whose source's last run was ok asks ``read_already`` first:
-when the ref still resolves to that commit and the input is the same, the run would read the same items, so the sync
-reads nothing and keeps no log (``evo_agents.kg.sync``). An item's ``uri`` links to its file by branch, never by commit,
-which would change every item's hash on every commit; the tools show the link at the commit read instead
-(``evo_agents.kg.freshness``).
-
-Before a file's text becomes an item, ``evo_agents.kg.redact`` replaces each secret in it (a private key in PEM, a
-provider's key, the password of a URI, the literal value of a variable named as a secret) with a marker that names
-its kind, ``[redacted:password]``; the rest of the text stays, so the file's structure still enters the graph. The
-item's ``props.redactions`` counts the markers by kind, and the sync's audit line repeats those counts by item id.
-
-Besides the files, a run reads the history of the ref: an item ``<source>:commit:<sha>`` (kind ``commit``) for each
-commit reachable from the commit read, with its parents, its committer time, its author's email (``author_email``, as
-the commit records it; the build keeps it on the Commit node, labelled as the source like every other prop) and the
-paths it changed that the source does not exclude (a merge's against its first parent, at most MAX_COMMIT_PATHS of
-them, ``files`` counting them all) and its message as the item's text, with its secrets redacted like a file's and
-cut at MAX_TEXT_CHARS, labelled integrity U as it is free text: the link stage reads the codes it names. For a repo
-whose origin is on GitHub it also reads the pull requests (``github``): an item ``<source>:pr:<number>`` (kind
-``pr``) with the title, the state (open, closed or merged), the head and base branches, the merge commit and the
-body as the item's text (redacted and cut the same way), labelled integrity U; ``pulls: false`` on the source turns
-that off. A run whose cursor has the input of this run reads only the commits since the cursor's commit and the pull
-requests updated since the newest one it saw (``pulls.since`` in the cursor); their listings are then not complete,
-so nothing read before goes. Any other run reads the whole history, and its complete listing of commits removes those
-the ref no longer reaches. So does a run whose ref no longer reaches the cursor's commit (a force-push or a rewrite
-of the history, ``rewritten``), with a warning that says so; the deletion guard holds its removals as any others, so
-a rewrite of much of the history waits for ``kg sync --accept-removals``. A pull request is never removed.
-"""
+Configuration and behaviour: docs/kg-setup.md (Sources and labels) and docs/kg.md (commits and pull requests)."""
 
 from __future__ import annotations
 
@@ -78,11 +19,9 @@ from evo_agents.kg.extract.scip_index import Scip
 from evo_agents.kg.protocol import canonical_json, finalize_item, sha256
 from evo_agents.kg.redact import redact_file
 
-# Keys of a source that say when or how it runs, or what the build does with its items: they leave the items as they
-# are, so changing one does not make the next sync read the commit again.
 NOT_READ = frozenset({"refresh", "timeout", "fetch", "deletion", "credentials", "label", "code"})
-MAX_TEXT_CHARS = 20_000  # characters of a commit message or a pull request's body the item keeps
-MAX_COMMIT_PATHS = 100  # paths a commit item names; a commit over that is a sweep, and the graph keeps its first ones
+MAX_TEXT_CHARS = 20_000
+MAX_COMMIT_PATHS = 100
 
 
 def repo_dir(ctx) -> Path:
@@ -123,7 +62,7 @@ def _code() -> str:
     for module in (sys.modules[__name__], gitcli, github, sys.modules[selected.__module__], redact):
         try:
             digest.update(Path(module.__file__).read_bytes())
-        except (OSError, TypeError):  # no source file to read: the version alone stands for it
+        except (OSError, TypeError):
             digest.update(module.__name__.encode())
     return digest.hexdigest()
 
@@ -350,7 +289,7 @@ class GitConnector(SourceConnector):
         others = [(sha, path) for sha, path in tree if assets and not selected(path, include, exclude, allow)]
         times = gitcli.last_change_times(repo, commit)
         fallback_time = gitcli.commit_time(repo, commit)
-        scip = Scip(source, repo)  # the SCIP index of the checkout, when the source's code backend reads one
+        scip = Scip(source, repo)
 
         count = 0
         batch = 200
@@ -368,12 +307,12 @@ class GitConnector(SourceConnector):
                     assets=assets,
                 )
                 if item is None:
-                    continue  # binary, too large or not UTF-8: outside the listing, like a deleted file
+                    continue
                 # No commit in props: it would change every item's hash on every commit.
                 item["props"]["repo"] = repo_name
                 yield finalize_item(scip.annotate(item))
                 count += 1
-        for sha, path in others:  # known by path only: never read, so no blob fetch
+        for sha, path in others:
             uri = gitcli.web_url(origin, branch, path) if origin else None
             rev_time = times.get(path, fallback_time)
             item = asset_item(f"{sid}:file:{path}", path, rev=sha, rev_time=rev_time, uri=uri, size=0)

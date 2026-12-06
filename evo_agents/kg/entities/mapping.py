@@ -1,11 +1,4 @@
-"""The ``entities`` mapping of the build step ``evo_agents.kg.entities.core``: its check, its ceiling and what a model is asked.
-
-``check`` reads the setting and says what is wrong with it, ``enabled`` gives the mapping a strategy turns on,
-``Spend`` counts one build's calls, tokens and cost against the ceiling, and ``prompt`` and ``parse_answer`` are the
-question a model gets and the reading of its answer, ``quoted`` and ``quote_line`` the reading of a quote it gives.
-``goes_on`` says whether a build stopped at the ceiling after reading items, so the next one should follow at once.
-``evo_agents.kg.entities.core`` imports each name it uses from here, so callers keep reading them there.
-"""
+"""The ``entities`` mapping of the build step ``evo_agents.kg.entities.core``: its check, its ceiling and what a model is asked."""
 
 from __future__ import annotations
 
@@ -21,33 +14,31 @@ DEFAULT_MAX_TOKENS = 400_000
 DEFAULT_MAX_COST = 5.0
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 STYLES = ("closed", "lightrag")
-OTHER = "Other"  # the kind of a lightrag entity whose type is none of the mapping's node kinds
-CEILING = "the ceiling of this build was reached"  # how coverage["entities"]["stopped"] starts at the ceiling
+OTHER = "Other"
+CEILING = "the ceiling of this build was reached"
 MAX_EVIDENCE = 200
-QUOTE_JOIN = " … "  # between the quotes of a model that gave its evidence as a list of them
-# How a lightrag answer is read, part of its mapping's digest (``entities.config_digest``): raising it asks the memo's
-# lightrag items again. 2: evidence given as a list of quotes is read as its quotes, not as the list's repr.
+QUOTE_JOIN = " … "
 LIGHTRAG_READ = 2
 
 FIELDS = {
-    "items",  # record kinds read; the prose kinds when absent
-    "model",  # the name recorded as the evidence of what it stated
-    "sink",  # a policy sink of kind llm-backend; absent: the model is local
-    "command",  # argv of a local model
-    "url",  # an OpenAI-compatible endpoint
-    "key_env",  # the variable that holds its key
-    "node_kinds",  # the kinds it may state, all in the ontology
-    "relations",  # the relations it may state
+    "items",
+    "model",
+    "sink",
+    "command",
+    "url",
+    "key_env",
+    "node_kinds",
+    "relations",
     "max_calls",
     "max_tokens",
     "max_cost",
-    "price",  # {"input": cost per million tokens in, "output": per million out}, for a model that reports no cost
-    "max_chars",  # characters of an item sent
-    "synonym_threshold",  # the cosine from which two entities are synonyms, when the graph has vectors (entity_links)
-    "jobs",  # calls at once (default 1); not part of what is memoized
-    "style",  # what the model is asked: closed (the default) or lightrag (``prompt``)
-    "reasoning",  # of a url model, sent as the request's ``reasoning`` (OpenRouter's): {"enabled": false} turns it off
-    "merge",  # whether the model merges entities and summarizes descriptions (entity_merge); default: lightrag only
+    "price",
+    "max_chars",
+    "synonym_threshold",
+    "jobs",
+    "style",
+    "reasoning",
+    "merge",
 }
 _INTS = ("max_calls", "max_tokens", "max_chars", "jobs")
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_.:/-]{0,79}$")

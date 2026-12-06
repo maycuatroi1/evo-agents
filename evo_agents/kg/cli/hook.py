@@ -1,10 +1,5 @@
-"""``evo-agents kg hook``: the Claude Code hook entry points, and :func:`run_hook`, which runs one without the rest of
-the command tree.
-
-``session-start`` prints a short note on the bound project; ``post-tool`` joins the labels of an evo-kg result into
-the session label; ``post-search`` says what the graph links to the lines a Grep, rg or grep matched, as the hub
-answers it (``evo_agents.hub.kg.client.grep_hook``; ``evo_agents.cli.main`` runs it before building any parser).
-"""
+"""``evo-agents kg hook``: the Claude Code hook entry points (``session-start``, ``post-tool``, ``post-search``),
+and :func:`run_hook`, which runs one without the rest of the command tree."""
 
 from __future__ import annotations
 
@@ -40,7 +35,7 @@ class SessionStart(KgCommand):
         try:
             _, status = hub_status(None, timeout=PROBE_TIMEOUT)
         except (ProjectError, HubError):
-            return Result(None)  # not inside a project, not signed in, or the hub does not answer in time: say nothing
+            return Result(None)
         note = render_brief(status)
         session = read_session(current_session_id(hook_payload()))
         if session is not None:

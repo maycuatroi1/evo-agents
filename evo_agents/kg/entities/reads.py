@@ -1,9 +1,5 @@
-"""The reads of a graph that the entity map run makes as the run's sink (``evo_agents.hub.kg.runs.entity_map``): rows
-of the one build of a snapshot view (``evo_agents.kg.snapshot.core.SnapshotView``) that a reader up to a ceiling (level,
-location) and the view's audience sees. The hub module turns the rows into what the agent reads.
-
-A ceiling of None sees nothing. A view holds one build, the one read.
-"""
+"""The reads of a graph that the entity map run makes as the run's sink: rows of the one build of a snapshot view
+that a reader up to a ceiling (level, location) and the view's audience sees; a ceiling of None sees nothing."""
 
 from __future__ import annotations
 
@@ -30,7 +26,6 @@ def edge_rows(view, ceiling: tuple[int, int] | None, rel: str) -> Iterator[tuple
 
 def item_rows(view, ceiling: tuple[int, int] | None) -> Iterator[tuple]:
     for row in sorted((r for r in view.snap.units.values() if r[2] == ""), key=lambda r: r[1]):
-        # a unit without a level or location is read as the lowest, as ``SnapshotView.unit_spans`` reads it
         seen = within(view.reader, row[7]) and Visibility.reads((row[8] or 0, row[9] or 0), view.reader, ceiling)
         yield row[1], row[3], row[4], 1 if seen else 0
 
@@ -39,7 +34,6 @@ def cluster_rows(view) -> list[tuple]:
     found = view.snap.found
     if found is None:
         return []
-    # a node's pair holds None where it is in no cluster of a level
     return sorted(
         (c, found.clusters[c]["level"], nid) for nid, pair in found.members.items() for c in pair if c in found.clusters
     )

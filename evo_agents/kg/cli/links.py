@@ -1,17 +1,5 @@
-"""``evo-agents kg links``: the edge model M3 (``evo_agents.kg.links``), docs/kg-links.md.
-
-``propose`` trains the model on a build made in memory of the project's corpus on this machine, chooses its threshold on hidden edges, scores the
-candidate edges (the review queue's ambiguous and dangling names, resolved edges to a shared name, tests to code
-files, and with ``--docs`` documents to code files) and lists those it proposes. ``--review FILE`` reads the review
-queue from a file (``evo-agents hub kg review --json``); ``--hub`` reads it from the hub and sends each proposal there as a proposal
-(``kg_propose``), at most ``--max``, which a writer or the Curator accepts or rejects. Nothing is written to a graph.
-
-``eval`` measures the model on hidden edges of such a build and of a sample of the bench's tune graphs, and
-writes a summary ``kg bench show`` checks (``evo_agents.kg.bench.links_eval``).
-
-``calibrate`` proposes the ``synonym_of`` threshold of the entities step from true pairs and decoys
-(``evo_agents.kg.entities.calibrate``); it calls no model but the embedder.
-"""
+"""``evo-agents kg links``: propose, evaluate and calibrate with the edge model M3 (``evo_agents.kg.links``),
+docs/kg-links.md. Nothing is written to a graph."""
 
 from __future__ import annotations
 
@@ -27,7 +15,7 @@ from evo_agents.kg.cli.base import JSON, Failed, Json, KgCommand, KgContext, Sho
 from evo_agents.kg.entities import calibrate
 from evo_agents.kg.rank import semantic
 
-DEFAULT_MAX = 50  # proposals sent to the hub in one call
+DEFAULT_MAX = 50
 
 MODEL_ARGS = (
     Arg("--model", choices=links.MODELS, default=links.MODELS[0], help="graph model (default %(default)s)"),
@@ -65,7 +53,7 @@ def open_build(project_name: str | None):
     except (ProjectError, BenchError) as exc:
         raise links_failed(str(exc)) from None
     view = snap.view()
-    return project, view, cast(int, view.latest_ready())  # a build made in memory is ready
+    return project, view, cast(int, view.latest_ready())
 
 
 def proposal_lines(proposed: list[dict], found: list, sent: list[dict], args) -> list[str]:
@@ -174,7 +162,7 @@ class LinksEval(KgCommand):
             benches = [s for s in args.bench.split(",") if s]
             cache = datasets.cache_dir(args.cache) if benches else None
             for bench in benches:
-                assert cache is not None  # a bench asked means its cache was named
+                assert cache is not None
                 found = links_eval.tune_graphs(cache, bench, args.graphs, args.seed)
                 if not found:
                     raise links_failed(

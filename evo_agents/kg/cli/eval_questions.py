@@ -71,7 +71,7 @@ class KgEvalQuestions(KgCommand):
         except ProjectError as exc:
             if not args.project or "/" in args.project:
                 raise project_failed(exc) from exc
-            name = args.project  # a hub project with no harness on this machine: give its checkouts with --repo
+            name = args.project
         try:
             credentials = load_credentials()
             questions, skipped = plan_questions(

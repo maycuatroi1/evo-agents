@@ -11,34 +11,27 @@ BACKTICK = re.compile(r"`([^`\n]{2,200})`")
 QUALIFIED_SYMBOL = re.compile(r"(?<![\w/.-])(?:([A-Za-z0-9_.-]+):)?((?:[\w.-]+/)*[\w.-]+\.\w{1,6})::([A-Za-z_][\w.]*)")
 REPO_PATH = re.compile(r"(?<![\w/.:@-])([A-Za-z0-9_.-]+):((?:[\w.-]+/)*[\w.-]+\.[A-Za-z][A-Za-z0-9]{0,5})(?![\w/])")
 PATH = re.compile(r"(?<![\w/.:@-])((?:[\w.-]+/)+[\w.-]+\.[A-Za-z][A-Za-z0-9]{0,5})(?![\w/])")
-# A path whose file name holds spaces (`reports/Backend tập trung cho agent.md`), up to its first extension: linked only
-# when it is a file of the project as written.
 SPACED_PATH = re.compile(
     r"(?<![\w/.:@-])((?:[\w.-]+/)+[\w.-][^\n/`'\"()\[\]<>|*]{0,150}?\.[A-Za-z][A-Za-z0-9]{0,5})(?![\w/])"
 )
-# A path whose directories hold spaces (`research_notes/Browser cho agent/literature.md`): the first segment has none,
-# so prose before it stays out; it ends at the first file name it can, and may start at an earlier path, so its
-# tails are tried too (SPACED_START).
 SPACED_DIR_PATH = re.compile(
     r"(?<![\w/.:@-])([\w.-]+/(?:[^\n/`'\"()\[\]<>|*]{1,150}/)+?[\w.-][^\n/`'\"()\[\]<>|*]{0,150}?\.[A-Za-z][A-Za-z0-9]{0,5})"
     r"(?![\w/])"
 )
 SPACED_START = re.compile(r"(?<![\w/.:@-])[\w.-]+/")
-# A document at a repo's root named in capitals (CLUSTER.md, AGENTS.md): one of the step's or the item's repo.
 ROOT_DOC = re.compile(r"(?<![\w/.:@-])([A-Z][A-Z0-9_-]*\.md)(?![\w/])")
 DOI = re.compile(r"(?<![\w/.])10\.\d{4,9}/[^\s)\]>,;]+")
 MD_LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 REPO_SHA = re.compile(r"(?<![\w/.-])([A-Za-z0-9_.-]+)@([0-9a-f]{7,40})\b")
 BARE_SHA = re.compile(r"(?<![\w/.@-])([0-9a-f]{7,40})(?![\w-])")
 PLAN_STEP = re.compile(r"(?<![\w/.-])([a-z0-9][a-z0-9-]{2,})#(\d+)\b")
-GITHUB_PULL = re.compile(r"(?<![\w/.-])([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(\d+)\b")  # owner/repo#57
-PULL_WORD = re.compile(r"\b(?:PR|[Pp]ull [Rr]equest) ?#(\d+)\b")  # "PR #57" in the text of a step of that repo
+GITHUB_PULL = re.compile(r"(?<![\w/.-])([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(\d+)\b")
+PULL_WORD = re.compile(r"\b(?:PR|[Pp]ull [Rr]equest) ?#(\d+)\b")
 TOKEN = re.compile(r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_.-]*[A-Za-z0-9])(?![\w-])")
 SYMBOLISH = re.compile(r"^[A-Za-z_][\w]*(?:\.[A-Za-z_]\w*)*(?:\(\))?$")
-# `cd ~/github/evo-cli`, `cd /srv/app`, `cd "$HOME/x"`: a shell command moving into a tree named by its last segment.
 CD = re.compile(r"(?<![\w-])cd\s+['\"]?((?:~|/|\$)[^\s;&|()'\"]*)")
-REPO_BEFORE = re.compile(r"([A-Za-z0-9_.-]+)(?:'s)?[\s`'\"]*$")  # `evo-cli tests/x.py`, evo-cli's `tests/x.py`
-REPO_AFTER = re.compile(r"^[`'\"]*\s+(?:of|in|from|của|trong)\s+[`'\"]?([A-Za-z0-9_.-]+)")  # tests/x.py of evo-cli
+REPO_BEFORE = re.compile(r"([A-Za-z0-9_.-]+)(?:'s)?[\s`'\"]*$")
+REPO_AFTER = re.compile(r"^[`'\"]*\s+(?:of|in|from|của|trong)\s+[`'\"]?([A-Za-z0-9_.-]+)")
 PLACEHOLDERS = frozenset({"x", "xx", "xxx", "y", "z", "n", "foo", "bar", "baz", "name", "example", "placeholder"})
 PLAN_FILE = re.compile(r"(^|/)plans/(active|completed)/([^/]+\.ya?ml)$")
 LOCKFILE = re.compile(

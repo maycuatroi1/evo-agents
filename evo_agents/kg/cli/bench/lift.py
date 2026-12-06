@@ -1,11 +1,5 @@
 """``kg bench lift``: Claude Code with and without evo-kg on steps of the project's plans that are done
-(``evo_agents.kg.bench.lift``, docs/kg-bench.md "Lift").
-
-The tasks come from the plans under ``--plans`` (a harness's ``plans/`` copies): each step done on or after
-``--since`` whose repo is ``--repo`` (``replay.step_repo``) and whose evidence names commits (``handoff.commits_of``)
-that ``--checkout`` resolves. Its base commit is the first parent of the oldest of them (``replay.base_of``), as a
-Curator replay takes it; its answer the files they changed (each against its first parent) that the base commit holds,
-generated files left out, kept when there are 1 to MAX_FILES of them."""
+(``evo_agents.kg.bench.lift``, docs/kg-bench.md "Lift")."""
 
 from __future__ import annotations
 
@@ -123,7 +117,6 @@ class BenchLift(KgCommand):
         if _git(checkout, "rev-parse", "--git-dir")[0] != 0:
             raise Failed(f"{checkout} is not a git checkout", 2)
         if _git(checkout, "rev-parse", "--is-shallow-repository")[1].strip() == "true":
-            # a clone of a shallow checkout lacks the objects past its boundary and git calls it corrupt
             raise Failed(f"{checkout} is a shallow clone: give --checkout a full clone (git fetch --unshallow)", 2)
         found = plan_tasks(Path(args.plans), checkout, args.repo, args.since)
         tasks = lift.sample(found, args.tasks or None, args.seed)

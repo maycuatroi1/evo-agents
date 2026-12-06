@@ -1,19 +1,5 @@
 """The base of the knowledge graph's class commands (``evo_agents.clikit``): their context, their failures and how
-they print.
-
-- :class:`KgContext` gives a command its project, resolved on first use from ``--project`` (a name or a harness path)
-  or from the current directory; a project that does not resolve is ``error: <message>`` and exit status 2.
-- :class:`KgCommand` runs in a :class:`KgContext` and turns a :class:`Failed` into its line on stderr and its exit
-  status; with ``hub_errors``, a hub that cannot be reached, refuses the caller or is not signed in to is
-  ``error: the hub: <message>`` and exit status 1.
-- :class:`Shown` is the result of a command with ``--json``: it writes its view either way, so the command says how
-  its JSON reads (:class:`Json`, as the kg commands have always printed it).
-
-The arguments many commands share are constants here (:data:`PROJECT`, :data:`JSON`); so are the helpers several
-commands use: the argument type :func:`bounded`, the ``--repo NAME=PATH`` reader :func:`repo_overrides`, the hub
-project of ``kg prune`` and ``kg scrub`` (:func:`hub_project_args`) and :func:`on_hub`, which runs an ``evo-agents
-hub kg`` command for a project.
-"""
+they print, and the arguments and helpers several commands share."""
 
 from __future__ import annotations
 
@@ -30,7 +16,7 @@ from evo_agents.kg.project import Project, ProjectError, resolve_project
 
 PROJECT = Arg("--project", help="project name or harness path (default: from the cwd)")
 JSON = Arg("--json", action="store_true", help="machine-readable output")
-WITH_PROJECT = (PROJECT, JSON)  # what every command on one project takes first
+WITH_PROJECT = (PROJECT, JSON)
 
 
 class Failed(Exception):

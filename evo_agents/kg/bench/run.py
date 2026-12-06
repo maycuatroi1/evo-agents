@@ -1,15 +1,5 @@
 """``kg bench run``: each task through kg_search (and the other methods asked for) on its own graph, no model called,
-scored as `kg eval` scores a question, into one summary JSON.
-
-The summary (FORMAT) holds what makes a number comparable: the revision of each dataset, evo-ak's version and the
-commit of its checkout, the extractor of the graphs, the settings, the seed and the sample, then per set and part
-the `kg eval` row of the primary method, the primary metric (PRIMARY) per language, and per task the metrics
-``compare`` pairs. A set's primary metric: ContextBench and SWE-Explore F1 by line (SWE-Explore with 5 results, as
-its explorers return 5 regions), LocBench and MuLocBench Acc@5 by file, a local set such as evo-agents hit@5.
-
-A set too large to build within ``max_hours`` (at the mean build time measured so far) is sampled (``tasks.sample``),
-and the summary names the sample. The ``test`` part only runs with ``sealed``.
-"""
+scored as `kg eval` scores a question, into one summary JSON (docs/kg-bench.md, "Run")."""
 
 from __future__ import annotations
 
@@ -45,13 +35,11 @@ PRIMARY = {
     datasets.LOCBENCH: "acc_file@5",
     datasets.MULOCBENCH: "acc_file@5",
 }
-LOCAL_PRIMARY = f"hit@{HIT_K}"  # a local question set (evo-agents)
+LOCAL_PRIMARY = f"hit@{HIT_K}"
 LIMITS = {datasets.SWE_EXPLORE: 5}
 DEFAULT_LIMIT = 10
 DEFAULT_BUDGET_TOKENS = 3000
 MAX_HOURS = 6.0
-# plain: plain BM25 (SnapshotView.plain_search), the sets' baseline; snapshot: the graph's ranking on an in-RAM snapshot of the
-# build (evo_agents.kg.snapshot.core), kg_search only
 SEARCHES = ("graph", "bm25", "plain", "files", "hybrid", "snapshot")
 
 
@@ -60,21 +48,21 @@ class Options:
     parts: tuple[str, ...] = (TUNE, HOLDOUT)
     sealed: bool = False
     methods: tuple[str, ...] = ("kg_search",)
-    limit: int | None = None  # None: LIMITS, else DEFAULT_LIMIT
+    limit: int | None = None
     budget_tokens: int = DEFAULT_BUDGET_TOKENS
     line_budget: int = LINE_BUDGET
-    searches: tuple[str, ...] = ("graph",)  # each asked on the same graphs in one pass, into a summary of its own
+    searches: tuple[str, ...] = ("graph",)
     sample: int | None = None
     seed: int = 0
     max_hours: float | None = MAX_HOURS
     git_url: str = graphs.GITHUB_URL
-    prune: bool = False  # delete each graph after its last task, each clone after its repo's (graphs.prune_*)
-    room: graphs.Room = graphs.Room()  # the cap on the graphs and the free space a build leaves (graphs.make_room)
-    jobs: int = 1  # repos asked at once, each in a process of its own
-    exclude: tuple[str, ...] = ()  # repos (OWNER/NAME) left out before sampling, for ones too big for the disk
-    like: Path | None = None  # a summary whose tasks (by id) are the ones to ask, instead of a sample
-    tuning: dict | None = None  # settings of kg.settings the search is asked under, on the defaults (--settings)
-    progress: object = None  # a callable(str) for progress lines
+    prune: bool = False
+    room: graphs.Room = graphs.Room()
+    jobs: int = 1
+    exclude: tuple[str, ...] = ()
+    like: Path | None = None
+    tuning: dict | None = None
+    progress: object = None
 
     @property
     def search(self) -> str:
@@ -290,7 +278,7 @@ def _ask_repo(cache: Path, bench: str, tasks: list[Task], options: Options) -> A
     asked = Asked({s: [] for s in options.searches}, {s: {} for s in options.searches})
     last = {(t.repo.lower(), t.commit.lower()): i for i, t in enumerate(tasks)}
     for i, task in enumerate(tasks):
-        ahead = frozenset(lay.name(t) for t in tasks[i:])  # graphs this repo's later tasks read: never evicted
+        ahead = frozenset(lay.name(t) for t in tasks[i:])
         result = graphs.build_graph(lay, task, git_url=options.git_url, room=options.room, keep=ahead)
         if result.error:
             asked.failed += 1
@@ -351,7 +339,6 @@ def ranking_digest() -> str:
 
     modules = (asked, locate, ppr, rank, search, semantic, serve, serve_search, snapshot, snapshot_search, text)
     parts = [Path(m.__file__).read_bytes() for m in modules]
-    # the learned order: on or off, and which model (a run with it on never reuses the answers of one without)
     parts.append(json.dumps(rank.state(), sort_keys=True).encode())
     return hashlib.sha256(b"\0".join(parts)).hexdigest()[:12]
 
@@ -362,7 +349,7 @@ def ask_repo_kept(cache: Path, bench: str, tasks: list[Task], options: Options) 
         [
             lay.extractor,
             ranking_digest(),
-            "warm",  # searches time a graph read once before (graphs.warm), not a cold one
+            "warm",
             bench,
             options.searches,
             options.methods,
@@ -399,7 +386,7 @@ def _asked_all(cache: Path, bench: str, groups: list[list[Task]], options: Optio
     # spawn: a child starts clean, with no lock or thread (the embedding model's) a fork would copy mid-use
     context = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(max_workers=options.jobs, mp_context=context) as pool:
-        largest = sorted(range(len(groups)), key=lambda g: -len(groups[g]))  # the long repos start first
+        largest = sorted(range(len(groups)), key=lambda g: -len(groups[g]))
         futures = {g: pool.submit(ask_repo_kept, cache, bench, groups[g], options) for g in largest}
         try:
             return [futures[g].result() for g in range(len(groups))]
@@ -525,7 +512,7 @@ def summary(benches: dict[str, dict], records: list[dict], options: Options, sea
         "cost": {
             "usd": 0.0,
             "model_calls": 0,
-        },  # run calls no model; a hybrid summary's cost is set by `merge --ledger`
+        },
         "benches": benches,
         "tasks": records,
     }

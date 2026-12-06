@@ -1,20 +1,6 @@
 """The plans of the hub, for the harness connector of a harness whose harness.yaml names a hub project.
 
-There the hub holds the plans and ``plans/`` only copies, which lag whenever nobody exported since the last change.
-``kg sync`` hands the connector a reader (``ConnectorContext.plans``, ``evo_agents.hub.kg.client.plans.reader``, which this
-package does not import): ``reader(harness, project, held)`` gives None on a machine not signed in to a hub,
-``{"error": ...}`` when the hub could not be read, else ``{"plans": [...]}``, each plan with its ``plan_id``,
-``area``, ``revision``, ``digest``, ``label``, ``text`` (its copy at that revision, as ``hub plan export`` writes it),
-``updated_at`` and ``url`` (its page on the hub).
-
-Each plan read from the hub becomes the item ``plans/<area>/<id>.yaml`` (``item``): that text, the hub's label on
-it, which raises the source's label and never lowers it, the link to its page, and the revision's time; the files of
-that plan under ``plans/`` are not read. The run ends with a cursor that keeps, for each plan, what the item was made
-of but its text (``held``). A run that does not read the hub (not signed in, the hub down, no reader) reads the
-plans from disk, except that a copy which is, as the hub wrote it, the revision the cursor holds gives the very item
-the hub's revision gave: so a laptop offline for a day keeps the hub's labels, and a plan whose revision did not change
-gives the same item whether or not the hub was read, which leaves the corpus as it was and builds nothing.
-"""
+Each plan the hub holds becomes the item of its copy at the hub's revision and label (docs/kg.md, Plans of the hub)."""
 
 from __future__ import annotations
 
@@ -28,7 +14,7 @@ from evo_agents.kg.ids import epoch_to_iso, parse_utc
 from evo_agents.kg.protocol import finalize_item
 
 AREAS = ("active", "completed")
-HELD = ("area", "revision", "digest", "label", "updated_at", "url")  # what the cursor keeps of each plan
+HELD = ("area", "revision", "digest", "label", "updated_at", "url")
 
 
 def plan_copy(rel: str) -> str | None:
@@ -71,7 +57,7 @@ def read(ctx, root: Path):
     if ctx.plans is not None:
         try:
             found = ctx.plans(ctx.harness, project, held)
-        except Exception as exc:  # a reader that fails leaves the copies, as a hub that cannot be read does
+        except Exception as exc:
             found = {"error": f"the plans of hub project {project} were not read ({type(exc).__name__})"}
         if found is not None and (found.get("error") or not isinstance(found.get("plans"), list)):
             yield {"type": "log", "level": "warning", "message": str(found.get("error") or "the hub sent no plans")}

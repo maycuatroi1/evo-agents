@@ -1,26 +1,6 @@
-"""A learned order of the first results of a code question (model M1): a LightGBM LambdaMART model that picks, from
-the nodes ``evo_agents.kg.rank.locate`` found for a kg_search, the ones read first, from numbers alone.
+"""A learned order of the first results of a code question: a LightGBM LambdaMART model over numbers alone.
 
-``locate`` reads a question by hand-set weights (its step 3 orders files by a weighted sum, then places each file's
-nodes). Here each of its first TOP_FILES files is described by FILE_FEATURES, numbers only: the text match (the BM25
-score, whether the search matched it exactly, the share of the query's words in its name and its path), the anchors the
-question names and how many hops of the graph a file is from one, the score each kind of edge lent it, its kind and
-whether it is a test, a source file or a document, the PageRank of the candidates' graph seeded by their text match, its
-degree in that graph and in the whole graph, the status of the edges that reached it, how many other candidates share
-its directory, whether a test is linked to it, how many commits changed it and how long ago the last one did next to
-the other candidates, the lines it spans, the prior an agent's clicks gave it (``evo_agents.kg.asked``), and the cosine
-of its embedding when the search ranked by meaning. Each of the first PER_FILE nodes of the first FILES files then adds
-NODE_FEATURES: where locate placed it, its own score, text match and anchor next to its file's best, its kind and the
-lines it spans, whether the question names it, and the number of results asked for. No word of a project is a
-feature, so the model file holds no text of any project, and one model serves every graph. The model scores each node;
-the SLOTS it scores best are read first, then the others in ``locate.place``'s order. With the model on, a pool whose
-best text matches are mostly documents is read the same way (``locate.arrange``).
-
-The model ships in the package (MODEL_FILE). kg_search uses it when LightGBM is installed (the ``rank`` extra) and the
-setting is on: ``Session.rank`` when a caller sets it, else $EVO_KG_RANK (on or off), else DEFAULT_ON. Without either
-the order is the one ``locate`` gives. ``evo-agents kg rank train`` makes the model from labels this module never reads
-(``evo_agents.kg.bench.rank_train``); docs/kg-bench.md, section Learned ranking (M1), has how and what it scored.
-"""
+It reorders the nodes ``locate`` found; docs/kg-bench.md, section Learned ranking (M1), has its features and scores."""
 
 from __future__ import annotations
 
@@ -40,18 +20,17 @@ from evo_agents.kg.rank import locate
 
 MODEL_FILE = Path(__file__).with_name("rank_model.txt")
 ENV = "EVO_KG_RANK"
-DEFAULT_ON = False  # off: on by default it reorders what tests of serve, eval and hybrid fix (docs/kg-bench.md, M1)
-TOP_FILES = 30  # the files of locate's order described by FILE_FEATURES (their neighbourhood is read among these)
-FILES = 15  # the files whose nodes the model orders
-PER_FILE = 6  # the nodes of each of them it orders, locate's best first
-SLOTS = 3  # the first places of the reading the model fills; locate's order follows
+DEFAULT_ON = False
+TOP_FILES = 30
+FILES = 15
+PER_FILE = 6
+SLOTS = 3
 PAGERANK_STEPS = 15
 PAGERANK_DAMPING = 0.85
-MAX_HOPS = 4  # a file this many hops or more from every anchor, or with no anchor at all
+MAX_HOPS = 4
 KIND_CODE = {"Symbol": 0, "File": 1, "Document": 2, "Section": 3}
 
 FILE_FEATURES = (
-    # the question
     "q_words",
     "q_anchors",
     "q_trace",
@@ -59,12 +38,10 @@ FILE_FEATURES = (
     "q_cands",
     "q_files",
     "q_text",
-    # the file in locate's order
     "loc_score",
     "loc_ratio",
     "loc_rank",
     "loc_gap",
-    # its text match
     "n_nodes",
     "n_text",
     "n_symbols",
@@ -77,11 +54,9 @@ FILE_FEATURES = (
     "name_cover",
     "path_cover",
     "sym_cover",
-    # what the question names
     "anchor_max",
     "anchor_file",
     "anchor_hops",
-    # what the graph lent it
     "base_max",
     "exp_calls",
     "exp_imports",
@@ -95,19 +70,16 @@ FILE_FEATURES = (
     "links_resolved",
     "pagerank",
     "deg_pool",
-    # what it is
     "kind",
     "is_test",
     "is_source",
     "is_doc",
     "depth",
     "span",
-    # its neighbourhood among the candidates
     "same_dir",
     "same_dir_top",
     "same_parent",
     "has_test",
-    # the whole graph
     "imports_in",
     "defines",
     "commits",
@@ -116,14 +88,12 @@ FILE_FEATURES = (
     "cosine",
 )
 NODE_FEATURES = (
-    # where locate put the node
     "file_rank",
     "node_rank",
     "placed",
     "node_ratio",
     "node_in_file",
     "file_ratio",
-    # the node itself
     "node_rel",
     "node_anchor",
     "node_kind",
@@ -135,14 +105,11 @@ NODE_FEATURES = (
     "node_from_text",
     "node_member",
     "node_first",
-    # what the question names of it
     "node_named",
     "node_named_any_case",
     "parent_ratio",
-    # its file's nodes
     "file_lines",
     "file_nodes",
-    # the results asked for
     "limit",
 )
 FEATURES = FILE_FEATURES + NODE_FEATURES
@@ -191,14 +158,14 @@ def _load(path: str, _mtime: int, _size: int) -> Ranker | None:
         return None
     text = Path(path).read_text(encoding="utf-8")
     booster = lightgbm.Booster(model_str=text)
-    if tuple(booster.feature_name()) != FEATURES:  # a model of other features (an older one) is not used
+    if tuple(booster.feature_name()) != FEATURES:
         return None
     return Ranker(booster, hashlib.sha256(text.encode()).hexdigest()[:12])
 
 
 class Ranker:
     def __init__(self, model, digest: str = ""):
-        self.model = model  # anything with predict(rows) -> scores
+        self.model = model
         self.digest = digest
 
     def scores(self, rows: list[list[float]]) -> list[float]:
@@ -220,7 +187,7 @@ class Ranker:
         return chosen + [i for i in locate.place(ranked, params) if i not in seen]
 
 
-IPS_CLIP = 0.02  # a propensity under this counts as this: no sample weighs more than 1 / IPS_CLIP
+IPS_CLIP = 0.02
 
 
 def explore_samples(labels: Iterable[Mapping]) -> list[tuple[float, float, int]]:
@@ -305,7 +272,7 @@ def _pagerank(pool: locate.Pool, base: dict[str, float]) -> dict[str, float]:
     rank = dict(seed)
     linked = [i for i in ids if out[i]]
     for _ in range(PAGERANK_STEPS):
-        lone = sum(rank[i] for i in ids if not out[i])  # a candidate with no link gives back to the seeds
+        lone = sum(rank[i] for i in ids if not out[i])
         nxt = {i: (1 - PAGERANK_DAMPING + PAGERANK_DAMPING * lone) * seed[i] for i in ids}
         for i in linked:
             share = PAGERANK_DAMPING * rank[i] / len(out[i])
@@ -348,7 +315,7 @@ def _snapshot_counts(snap, out: dict[str, dict]) -> dict[str, dict]:
 
 def _asked(store, ids: list[str]) -> dict[str, float]:
     try:
-        return store.ranker._asked_priors(ids)  # the snapshot's asked rows (``snapshot_text.Ranker``)
+        return store.ranker._asked_priors(ids)
     except Exception:  # noqa: BLE001 - a graph without the asked index, or a reader of another kind
         return {}
 

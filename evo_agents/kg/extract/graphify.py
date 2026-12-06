@@ -1,15 +1,4 @@
-"""``graphify-ast`` code backend: graphify's tree-sitter extractors (Apache-2.0), called per file.
-
-Optional: ``pip install 'evo-ak[graphify]'``. graphify extracts one file at a time; this module
-maps its nodes to symbols (qualified names built from its contains and method edges) and keeps its
-same-file calls, and gives the upper-case names a JS or TS module's top level declares symbols of kind
-``constant``. Relative JS and TS imports are resolved here from the import specifiers, because a
-single-file run of graphify cannot see the target file. The calls graphify left unresolved become
-``xrefs``: each with the ``via`` entries ``xref.call_via`` derives from the file's own imports, which the
-link stage resolves against the identifier index. A class carries its ``bases`` the same way, and a call
-through ``this``, ``self`` or ``super`` a reference the link stage looks up along the class's chain
-(``extract.classes``).
-"""
+"""``graphify-ast`` code backend: graphify's tree-sitter extractors (Apache-2.0), called per file."""
 
 from __future__ import annotations
 
@@ -23,9 +12,7 @@ from evo_agents.kg.extract import classes, xref
 
 JS_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
 IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["'](\.{1,2}/[^"']+)["']""")
-# A JS or TS module constant: an upper-case name a top-level const, let or var declares (``export const STALL_MS``).
 CONSTANT = re.compile(r"^(?:export\s+)?(?:const|let|var)\s+(_?[A-Z][A-Z0-9_]*)\s*[:=]", re.MULTILINE)
-# Extractors of their own that mark no node ``_callable``: their definitions are found by shape instead.
 STRUCTURAL = {"extract_go", "extract_rust", "extract_bash"}
 
 

@@ -1,33 +1,6 @@
-"""Search by meaning next to BM25: a multilingual embedding model run on this machine (the hub's or a worker's; the API backend
-below is opt-in and sends texts to OpenRouter), a vector for each row of the full-text index that has a body, and the two rankings fused.
+"""Search by meaning next to BM25: an embedding model's vector for each row with a body, fused with BM25 by rank.
 
-A project chooses, ``off`` by default (``Settings``): ``off`` writes no vector and searches by words alone; ``index``
-writes the vectors with each build, but ``kg_search`` still ranks by words unless the caller asks for both (``kg bench
---search hybrid``, the KG optimize loop), so the two are compared on one build; ``on`` writes them and ``kg_search``
-ranks by both. The choice is the hub project's row of kg_semantic, which the build reads
-(``evo_agents.hub.kg.build.build``) and ``evo-agents kg semantic`` sets; a ``<kg home>/<project>/semantic.json`` is what
-the engine's own builds read.
-
-What is embedded is what the full-text index holds for a row (``evo_agents.kg.search``): its name, its path and its
-body, cut at EMBED_CHARS, for every row with a body: a node's own row, and each passage of a long section or file,
-which already starts with its document's name and the headings above it. The index folds ``đ`` to ``d``, and the
-query is folded the same way. Rows without a body (most symbols, directories, repos) get no vector: their names are
-what BM25 finds them by.
-
-This module reads and writes no file of a graph: ``index`` embeds the rows a ``Graph`` gives and hands the vectors
-back to it, ``matrix`` makes one matrix of the rows a reader loads. The rows of a build keep them
-(``evo_agents.kg.graph.rows.RowsVectors``), the hub's graph in kg_embeddings and the head's vectors (``evo_agents.hub
-.kg_graph_rows``). A reader without them, or without the model, searches by words. Embedding is the slow part, so
-each vector is also kept in a ``Cache`` by model and digest of its text: a build embeds only the rows whose text
-changed since. The hub keeps that cache in its database (``evo_agents.hub.kg.store.semantic``).
-
-A search (``evo_agents.kg.snapshot.text``) fuses the two rankings by reciprocal rank fusion (Cormack et al., 2009): a
-node scores 1 / (RRF_K + its rank by words) plus SEMANTIC_WEIGHT / (RRF_K + its rank by meaning), each over the nodes
-the list holds, the ranking by meaning weighed like the one by words (``search.weight``: background down, named nodes
-up) and holding the SEMANTIC_POOL nearest. The model is loaded once a process (``embedder``), through fastembed, the
-optional extra ``evo-ak[semantic]``; without it ``index`` and ``on`` write nothing and search by words
-(docs/kg-semantic.md).
-"""
+docs/kg-semantic.md has the modes, what is embedded, the fusion and the API backend."""
 
 from __future__ import annotations
 
@@ -47,13 +20,11 @@ from evo_agents.kg.protocol import canonical_json, sha256
 MODES = ("off", "index", "on")
 DEFAULT_MODEL = "BAAI/bge-m3"
 SETTINGS_FILE = "semantic.json"
-EMBED_CHARS = 2_000  # of a row's text, about the 512 tokens the model reads; a long body has passages for the rest
+EMBED_CHARS = 2_000
 BATCH = 16
 RRF_K = 60
-SEMANTIC_WEIGHT = 0.5  # tuned on the tune split of the evo-agents questions: 0.25 to 5 move hit@5 by under a point
-SEMANTIC_POOL = 100  # the nearest nodes the ranking by meaning holds
-# The models this code knows how to load and what they are. BGE-M3: dense vectors of 1,024, over 100 languages, read
-# through its ONNX export, CLS pooling, normalized. Any other name is read as a model fastembed itself lists.
+SEMANTIC_WEIGHT = 0.5
+SEMANTIC_POOL = 100
 KNOWN_MODELS = {
     "BAAI/bge-m3": {"dim": 1024, "pooling": "CLS", "file": "onnx/model.onnx", "extra": ["onnx/model.onnx_data"]},
 }
@@ -67,7 +38,7 @@ class SemanticUnavailable(RuntimeError):
 class Settings:
     mode: str = "off"
     model: str = DEFAULT_MODEL
-    embed_chars: int = EMBED_CHARS  # of a row's text that are embedded (kg.settings)
+    embed_chars: int = EMBED_CHARS
 
     def __post_init__(self):
         if self.mode not in MODES:
@@ -80,7 +51,7 @@ class Settings:
         return self.mode != "off"
 
     def to_json(self) -> dict:
-        return {"mode": self.mode, "model": self.model}  # embed_chars lives in kg.settings
+        return {"mode": self.mode, "model": self.model}
 
     @classmethod
     def of(cls, data) -> Settings:
@@ -108,7 +79,7 @@ def write_settings(root: Path, settings: Settings) -> Path:
 class Embedder:
     name: str
     dim: int
-    chunk = BATCH * 8  # texts ``index`` hands one ``embed`` call, kept to the cache after each
+    chunk = BATCH * 8
 
     def embed(self, texts: Sequence[str]) -> list:
         raise NotImplementedError
@@ -153,10 +124,10 @@ class FastEmbedder(Embedder):
 OPENROUTER_URL = "https://openrouter.ai/api/v1/embeddings"
 OPENROUTER_MODELS = {"BAAI/bge-m3": "baai/bge-m3"}
 OPENROUTER_BATCH = 64
-OPENROUTER_THREADS = 4  # requests in flight at once
-OPENROUTER_USD_PER_MTOKEN = 0.01  # baai/bge-m3 on OpenRouter, measured 2026-10-29 (provider Parasail)
-OPENROUTER_MAX_USD = 55.0  # a run that would pass this stops; the owner decides past 60
-BACKEND_ENV = "EVO_KG_EMBEDDINGS"  # "openrouter" turns the API backend on; unset (default) is the local fastembed model
+OPENROUTER_THREADS = 4
+OPENROUTER_USD_PER_MTOKEN = 0.01
+OPENROUTER_MAX_USD = 55.0
+BACKEND_ENV = "EVO_KG_EMBEDDINGS"
 
 
 def spend_ledger() -> Path:
@@ -173,7 +144,7 @@ def spent_usd(ledger: Path | None = None) -> float:
 
 
 class OpenRouterEmbedder(Embedder):
-    chunk = OPENROUTER_BATCH * OPENROUTER_THREADS  # one call fills every request in flight
+    chunk = OPENROUTER_BATCH * OPENROUTER_THREADS
 
     def __init__(self, name: str):
         if name not in OPENROUTER_MODELS:
@@ -250,7 +221,6 @@ def model_dir() -> Path:
     return Path(os.environ.get("EVO_KG_MODEL_DIR") or "~/.cache/evo-agents/models").expanduser()
 
 
-# Factories by model name ahead of fastembed's: a test, or a host with a model of its own, puts one here.
 FACTORIES: dict[str, Callable[[], Embedder]] = {}
 _LOADED: dict[str, Embedder] = {}
 _FAILED: dict[str, str] = {}
@@ -363,7 +333,7 @@ class Indexed:
     embedded: int = 0
     digest: str | None = None
     error: str | None = None
-    total: int = 0  # the rows with a body; ``rows`` is less when the time budget stopped the embedding
+    total: int = 0
 
     @property
     def partial(self) -> bool:
@@ -389,9 +359,9 @@ def _rows_digest(model: str, rows: list, digests: list[str]) -> str:
 def _write_vectors(
     graph: Graph, settings: Settings, rows: list, digests: list[str], held: dict, dim: int | None
 ) -> tuple[int, str]:
-    if dim is None:  # every vector came from the cache
+    if dim is None:
         dim = KNOWN_MODELS.get(settings.model, {}).get("dim") or (len(next(iter(held.values()))) // 2 if held else 0)
-    if len(held) < len(set(digests)):  # the budget ran out: the rows without a vector wait
+    if len(held) < len(set(digests)):
         kept = [(r, d) for r, d in zip(rows, digests, strict=True) if d in held]
         rows, digests = [r for r, _ in kept], [d for _, d in kept]
     digest = _rows_digest(settings.model, rows, digests)
@@ -419,7 +389,7 @@ def index(
     digests = [text_digest(settings.model, text) for *_, text in rows]
     digest = _rows_digest(settings.model, rows, digests)
     held_info = graph.info()
-    if held_info is not None and held_info.digest == digest:  # the graph holds these vectors already
+    if held_info is not None and held_info.digest == digest:
         graph.set_mode(settings.mode)
         return Indexed(settings.mode, len(rows), 0, digest, total=len(rows))
     try:
@@ -432,7 +402,7 @@ def index(
         step = getattr(model, "chunk", BATCH * 8)
         done = 0
         started = time.monotonic()
-        for start in range(0, len(todo), step):  # by length, so a batch pads little; kept as it goes
+        for start in range(0, len(todo), step):
             if budget is not None and time.monotonic() - started >= budget:
                 break
             part = todo[start : start + step]
@@ -473,7 +443,7 @@ class Matrix:
     node_ids: list[str]
     kinds: list[str]
     auds: list[str | None]
-    vectors: object  # numpy array, rows x dim, float32
+    vectors: object
 
 
 _MATRICES: dict[tuple, Matrix] = {}
@@ -539,7 +509,7 @@ def query_vector(store, query: str, want: bool | None):
     if found is None or want is False or (want is None and found.mode != "on") or not query.strip():
         return None
     try:
-        with phase("embed"):  # the model's run on the query, its first load in the process included
+        with phase("embed"):
             return embedder(found.model).query(query_text(query))
     except SemanticUnavailable:
         return None

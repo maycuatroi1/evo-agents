@@ -86,4 +86,4 @@ class ConnectorRun:
         finally:
             close = getattr(messages, "close", None)
             if close is not None:
-                close()  # an external command still running is killed
+                close()

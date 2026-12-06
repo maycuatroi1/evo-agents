@@ -1,31 +1,6 @@
 """Personalized PageRank around a question's matches, after HippoRAG 2 (Gutiérrez et al., arXiv 2502.14802).
 
-HippoRAG 2 seeds a random walk with restart at the entities a query matches and at the passages it matches, and ranks
-the passages by where the walk settles: a passage that many matching entities reach over a few hops rises even when its
-own words miss the query. A project turns the walk on with the ``walk`` key of its KG settings
-(``evo_agents.kg.settings``); without it nothing here runs and kg_search and kg_context rank as they always have.
-
-The walk, as ``Walk`` sets it:
-
-- seeds. An entity node (one the ``entities`` build step stated, ``entity:<kind>:<name>``) among the text matches
-  restarts the walk by its text match divided by the number of documents that mention it, as HippoRAG divides an
-  entity's weight by its passages; any other text match restarts it by ``passage_seed`` (0.05, HippoRAG 2's
-  ``passage_node_weight``) times its text match. A graph whose matches hold no entity (no ``entities`` step ran) seeds
-  at the text matches alone, the best weighed most and a node of many edges less (``fallback_seeds``).
-- subgraph. The edges are read up to ``hops`` hops from the seeds, both ways along each, at most ``fanout`` per node
-  and ``max_nodes`` nodes in all. An edge weighs its relation (``REL_WEIGHTS``) times its status (``STATUS_WEIGHTS``)
-  times its confidence when it was not read from a source; one under ``conf_floor`` carries nothing.
-- visibility. The walk never enters a node or an edge its reader does not see: ``Visibility.seen`` (the serving session's, which
-  compares level, location and audience with the reader's clearance, and leaves deprecated elements out) is asked of
-  every seed, edge and node before it joins the subgraph, so no score flows through a hidden element.
-- the walk itself. ``damping`` (0.5, HippoRAG 2's) is the share of the mass that follows an edge at each step; the
-  rest restarts at the seeds. ``steps`` iterations.
-- the ranking (``order``). kg_search lists the best ``top_matches`` (3) text matches first, then what the walk reached;
-  a reached node that is no text match ranks by its score divided by log2(2 + its edges in the subgraph), so a hub
-  that touches every seed cannot outrank the best matches by the mass it gathers alone.
-
-Nothing here calls a model or reads a question set; numpy, when it is installed, only makes the walk faster.
-"""
+The walk never enters a node or an edge its reader does not see; docs/kg-rank-design.md, The walk, has the method."""
 
 from __future__ import annotations
 
@@ -36,11 +11,11 @@ from evo_agents.kg.visibility import Visibility
 
 try:
     import numpy as _np
-except ImportError:  # the walk then runs as a loop of the standard library
+except ImportError:
     _np = None
 
-ENTITY_PREFIX = "entity:"  # the ids of the nodes the entities step states (evo_agents.kg.entities.core.entity_id)
-DEFAULT_REL = 1.0  # a relation the table does not list: one a project's ontology adds or a model stated
+ENTITY_PREFIX = "entity:"
+DEFAULT_REL = 1.0
 REL_WEIGHTS = {
     "calls": 0.6,
     "imports": 1.0,
@@ -61,22 +36,22 @@ REL_WEIGHTS = {
     "depends_on": 0.5,
     "child_of": 0.4,
     "part_of": 0.4,
-    "in_source": 0.0,  # every node of a source shares it: a hub that says nothing of the question
-    "in_repo": 0.0,  # the same of a repo
-    "implemented_by": 0.0,  # an entity to its code (kg.entities.map): ENTITY_CODE_WEIGHT under entity_code, else none
+    "in_source": 0.0,
+    "in_repo": 0.0,
+    "implemented_by": 0.0,
 }
 ENTITY_CODE_REL = "implemented_by"
-ENTITY_CODE_WEIGHT = 0.8  # implemented_by's weight when the project's entity_code setting is on
+ENTITY_CODE_WEIGHT = 0.8
 STATUS_WEIGHTS = {
     "declared": 1.0,
     "parsed": 1.0,
     "introspected": 1.0,
     "resolved": 1.0,
     "extracted": 1.0,
-    "proposed": 0.0,  # nobody stated it: never walked
+    "proposed": 0.0,
 }
-SURE = frozenset({"declared", "parsed", "introspected"})  # read from a source: their confidence is 1
-DOCUMENTS_READ = 500  # the edges into an entity ``_documents_of`` reads to count the documents that mention it
+SURE = frozenset({"declared", "parsed", "introspected"})
+DOCUMENTS_READ = 500
 
 
 class WalkError(ValueError):
@@ -85,19 +60,19 @@ class WalkError(ValueError):
 
 @dataclass(frozen=True)
 class Walk:
-    damping: float = 0.5  # HippoRAG 2's: the share of the mass that follows an edge at each step
-    passage_seed: float = 0.05  # HippoRAG 2's passage_node_weight: a matched non-entity node's share of a seed
-    hops: int = 2  # edges read away from the seeds
-    max_nodes: int = 3000  # nodes of the subgraph in all
-    fanout: int = 60  # edges of one node read, the heaviest first; a hub's others are left out
-    widen: int = 80  # nodes of a hop, by the mass that reached them, read for the next hop
-    seeds: int = 40  # text matches, best first, the walk may restart at
-    steps: int = 30  # iterations of the walk
-    keep: int = 60  # nodes the walk reached beyond the text matches that kg_search lists
-    top_matches: int = 3  # text matches kg_search lists, by text score, before any node the walk alone reached
-    conf_floor: float = 0.5  # an edge of a lower confidence carries no walk
-    context: bool = True  # kg_context fills its budget past its seeds by the walk, not by hops from them
-    entity_code: bool = False  # the entity_code setting, not a key of walk (of)
+    damping: float = 0.5
+    passage_seed: float = 0.05
+    hops: int = 2
+    max_nodes: int = 3000
+    fanout: int = 60
+    widen: int = 80
+    seeds: int = 40
+    steps: int = 30
+    keep: int = 60
+    top_matches: int = 3
+    conf_floor: float = 0.5
+    context: bool = True
+    entity_code: bool = False
 
 
 _RANGES = {
@@ -113,7 +88,7 @@ _RANGES = {
     "top_matches": (0, 20),
     "conf_floor": (0.0, 1.0),
 }
-KEYS = tuple(f.name for f in fields(Walk) if f.name != "entity_code")  # entity_code is a KG setting of its own
+KEYS = tuple(f.name for f in fields(Walk) if f.name != "entity_code")
 
 
 def check(value) -> dict | None:
@@ -198,7 +173,7 @@ class Reader:
 
 
 def weight(e: dict, walk: Walk) -> float:
-    status = e.get("status") or ""  # an edge with no status weighs 0 (STATUS_WEIGHTS)
+    status = e.get("status") or ""
     conf = 1.0 if status in SURE else float(e.get("conf") or 0.0)
     if conf < walk.conf_floor:
         return 0.0
@@ -239,7 +214,7 @@ def personalized(adj: dict[str, dict[str, float]], seeds: dict[str, float], walk
     return run_csr(adj, seeds, walk)
 
 
-TOL = 1e-12  # the L1 change of the scores of one step under which the walk has settled and stops early
+TOL = 1e-12
 
 
 def run_csr(
@@ -258,7 +233,7 @@ def _walk_loop(adj, restart: dict[str, float], walk: Walk, tol: float) -> dict[s
     out_w = {i: sum(links.values()) for i, links in adj.items()}
     rank = dict(restart)
     for _ in range(walk.steps):
-        lone = sum(r for i, r in rank.items() if not out_w.get(i))  # a node of no edge gives back to the seeds
+        lone = sum(r for i, r in rank.items() if not out_w.get(i))
         nxt = {i: (1 - walk.damping + walk.damping * lone) * r for i, r in restart.items()}
         for i, r in rank.items():
             ow = out_w.get(i)
