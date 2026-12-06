@@ -1,27 +1,4 @@
-"""The outputs of local sessions (``evo_agents.hub.local.outputs``) to their runs on the hub, for ``evo-agents hub send``
-(``evo_agents.hub.cli.send``).
-
-- ``hub send FILE... [--caption TEXT]``, for the agent of a Claude Code session of a hub project, a CLI session above
-  all, which has no SendUserFile: each file becomes an output of source ``sent`` of the session's local run, at once
-  when the hub answers, else it waits on this machine like the outputs of the hooks. The session is ``--session``, else
-  the one of CLAUDE_CODE_SESSION_ID (Claude Code sets it for its tools), else the newest session of the working
-  directory, as a plan write finds its run (``local.sync.live_session``).
-- ``hub send --queued [--wait SECONDS]``, which the hooks start in the background (``local.outputs.kick``): it sends
-  what every session of this machine queued, then looks again before it ends, so an output a hook queued meanwhile
-  does not wait for the next hook. One sender runs at a time per machine.
-
-Per session, the sender reads the session's run and project from its local session file, copies each file sent on
-purpose next to the queue under its SHA-256 (a text file redacted with ``redact_data``, this machine's hub token among
-the values replaced, as the run's events are), reads the project's switch of tool images (``GET .../output-settings``;
-off, the images taken are deleted unsent), then sends the outputs in batches of MAX_BATCH: the presigned uploads of
-the bytes the project lacks (``POST .../output-uploads``), the PUTs, and the outputs (``POST .../outputs``). A batch
-the hub refuses goes again output by output, and an output it still refuses (a limit, the switch, a name) is dropped
-and named in the log. A hub or blob store that does not answer, a 5xx or a refused token ends the run and keeps every
-output on this machine, and a hub that did not answer holds the hooks back for ``local.outputs.COOLDOWN`` seconds; a
-session the hub does not know (404, 403), or of no hub project, loses its queue. Each run that did something writes
-one line to ``send.log`` (names and counts, never a file's content). The queues of sessions untouched for KEEP_DAYS
-are deleted. Standard library only.
-"""
+"""``evo-agents hub send``: uploads the outputs of local sessions to their runs on the hub."""
 
 from __future__ import annotations
 
@@ -48,23 +25,22 @@ from evo_agents.infra.retry import Exponential, RetryPolicy
 LOG_FILE = "send.log"
 MAX_LOG_BYTES = 256 * 1024
 KEEP_DAYS = 7
-PASSES = 20  # passes over the queues one run makes at most
+PASSES = 20
 REQUEST_TIMEOUT = 30.0
 RECORD_TIMEOUT = 120.0  # the hub reads every upload back to hash it before it records
-EDIT_WAIT = 10.0  # seconds the sender waits for a queue's lock
+EDIT_WAIT = 10.0
 CHUNK = 1 << 20
-CLI_LOCK_WAIT = 30.0  # seconds ``hub send FILE`` waits for a sender of the hooks
+CLI_LOCK_WAIT = 30.0
 SEND_KEYS = ("project", "run_id", "session_id", "outputs", "queued")
-GONE = (403, 404)  # the hub does not know the session's run, or not as this member's
+GONE = (403, 404)
 NO_RUN, REFUSED, UNREGISTERED = "no hub project", "refused lately", "not registered yet"
-REGISTER_WAIT = 20.0  # seconds a run waits for a session to register, whose first hook queued outputs
+REGISTER_WAIT = 20.0
 
 
 def _put_again(exc: BaseException) -> bool:
     return isinstance(exc, HubError) and transient(exc)
 
 
-# a PUT the store refused for a moment: three tries, again after 1 s, then 2 s
 PUT_RETRY = RetryPolicy(Exponential(1.0, float("inf")), 3, _put_again)
 
 
@@ -74,10 +50,10 @@ class Stopped(Exception):
 
 @dataclass
 class Report:
-    recorded: dict[str, dict] = field(default_factory=dict)  # key of the item: the output the hub answered
+    recorded: dict[str, dict] = field(default_factory=dict)
     sessions: set[str] = field(default_factory=set)
-    unregistered: set[str] = field(default_factory=set)  # sessions whose outputs wait for the session to register
-    dropped: list[str] = field(default_factory=list)  # "name: why" of each output dropped
+    unregistered: set[str] = field(default_factory=set)
+    dropped: list[str] = field(default_factory=list)
     stopped: str | None = None
 
     def line(self, waiting: int) -> str:
@@ -134,7 +110,7 @@ def stage(queue: Queue, item: dict, token: str) -> tuple[str, int]:
     if path.stat().st_size > outputs.MAX_FILE_BYTES:
         raise ValueError(f"larger than {outputs.MAX_FILE_BYTES} bytes")
     queue.dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd, partial = tempfile.mkstemp(dir=queue.dir, prefix=".stage.", suffix=".part")  # created 0600
+    fd, partial = tempfile.mkstemp(dir=queue.dir, prefix=".stage.", suffix=".part")
     digest = hashlib.sha256()
     try:
         with os.fdopen(fd, "wb") as target:
@@ -260,7 +236,7 @@ class Sender:
         return outcomes
 
     def send(self, queue: Queue, base: str, items: list[dict]) -> dict[str, dict]:
-        best: dict[str, dict] = {}  # per SHA-256 in the queue's order, the item of the source kept longest
+        best: dict[str, dict] = {}
         for item in items:
             held = best.get(item["sha256"])
             if held is None or outputs.KEPT_ORDER[item["source"]] > outputs.KEPT_ORDER[held["source"]]:
@@ -294,7 +270,7 @@ class Sender:
                     self.report.recorded[item["key"]] = outcome
                     keep = {"id": outcome["id"], "turn": item["turn"], "source": item["source"], "name": item["name"]}
                     data["recorded"].pop(item["sha256"], None)
-                    data["recorded"][item["sha256"]] = keep  # the newest last, so the oldest go first
+                    data["recorded"][item["sha256"]] = keep
                 queue.unstage(data, item["sha256"])
             for stale in list(data["recorded"])[: -local_outputs.MAX_RECORDED]:
                 del data["recorded"][stale]
@@ -327,7 +303,7 @@ def send_all(hub: Hub, report: Report) -> float:
         if len(report.recorded) == before:
             down = hooks.HookState(hub_dir()).down_since(hub.url, time.time(), local_outputs.COOLDOWN) is not None
             if down or not report.unregistered or time.monotonic() - started >= REGISTER_WAIT:
-                break  # a hub that did not answer registers nobody
+                break
             time.sleep(1.0)
     return seen
 

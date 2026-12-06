@@ -1,71 +1,5 @@
-"""The local session on the hub: what the evo-hub plugin tells the hub about a Claude Code session on this machine.
-
-A session of Claude Code (the CLI, or the Code tab of Claude Desktop) whose directory belongs to a hub project is
-registered as a run of kind ``local`` (``evo_agents.hub.server.runs.routes.local``) at its first turn, and the hooks keep it
-current:
-
-- ``user-prompt`` (UserPromptSubmit): registers the session (``PUT .../local-runs/<session id>``, which says again that
-  it is there when it is) and reports ``running``; a Desktop session whose account now reads otherwise
-  (``local.account``) registers again with the new one;
-- ``local-tool`` (PostToolUse of every tool): the words the agent wrote since the last hook and the tool that ran, as
-  the log of the run, redacted here as the digest is (``evo_agents.hub.redact``, this machine's hub token among the
-  values replaced); the files the tool sent and the images of its result wait on this machine as the run's outputs,
-  the event holding a reference to each image instead of its base64, and go to the hub from a sender in the
-  background (``evo_agents.hub.local.outputs``, ``evo_agents.hub.local.send``);
-- ``stop`` (the Stop hook of ``evo_agents.hub.hooks`` calls ``on_stop``): the last words, then ``idle``;
-- ``local-tool`` and ``stop`` also send what the session spent since the last hook, from the transcript's usage and
-  Claude Code's ``cost-state`` lines (``evo_agents.hub.local.usage``), so the run shows its tokens and cost by model;
-- ``session-end`` (the SessionEnd hook of ``evo_agents.hub.hooks`` calls ``on_session_end`` once it pushed the
-  session's digest): ``ended``;
-- ``local-ask`` (PreToolUse of AskUserQuestion): each question of the dialog is put to the hub as a decision of the
-  run (category ``question``, its options keyed 1, 2, .., carrying the files the session sent since the person's last
-  message: ``local.outputs.for_question``), so the member can answer it on the web, in Telegram or
-  with ``hub decision answer`` too; the hook does not wait, so the dialog opens at once. When the person answers in
-  the dialog, ``local-tool`` (PostToolUse of AskUserQuestion) reports it (``.../decisions/<id>/answered``): the first
-  answer wins on the hub, and a later one gets 409, which is left alone. An answer the hook cannot report waits in the
-  session's file for the next hook that reaches the hub;
-- an answer that came from the hub after the session stopped waiting (or while the dialog was open) is in the run's
-  inbox, and ``user-prompt`` hands it to the agent as ``additionalContext`` of the person's next message and
-  acknowledges it with the next one. The ``ask_member`` MCP tool of the hub holds for an answer itself.
-
-Every hook registers a session it does not know yet, so a Claude that fires only some of these events still shows its
-sessions; a hub that never sees SessionEnd ends a run silent for 24 hours. The plan and step of the run are the hub's
-to set: a plan write that names the run sets them (``run_for`` gives the id to ``evo_agents.hub.cli.plan`` and to the
-MCP proxy), whether it comes from ``hub plan step``, ``evo harness step`` through the hub, or the ``plan_step`` tool.
-
-What this machine keeps is ``~/.evo/hub/local/<session id>.json`` (``evo_agents.hub.local.store``): the run's id, the
-project, the state last sent, the position in the transcript and the events that wait for the hub (at most
-MAX_PENDING; the oldest go first). Events are redacted before they are written there. The files of sessions untouched
-for KEEP_DAYS are deleted when a session registers. What one hook says to the hub is ``evo_agents.hub.local.delivery``.
-
-It never fails or holds a session, as every hook of the plugin: the exit status is 0 whatever happens; a hub that did
-not answer one hook of the machine, or answered with a failure that may pass (``client.transient``: a 502 or a 404 of
-the proxy in front of it while it is redeployed, a 503, 429), is left alone for COOLDOWN seconds (a dialog's questions
-and answers try it anyway) while events wait on disk for a later hook; one that refused the session is left alone for
-REFUSAL_COOLDOWN; a hook past its deadline sends nothing more; PostToolUse asks the hub at
-most once every FLUSH_EVERY seconds and waits LOCK_WAIT_TOOL for the session's file at most, so a tool call costs a
-file write and, now and then, one short request. A session outside a hub project sends nothing: its first hook asks
-the hub which project the directory belongs to (``MemorySync.project_of``, as the digest does) and writes the answer in
-the file, and the later hooks stop at that file. ``EVO_HUB_LOCAL_SYNC=0`` (or ``off``) turns all of it off, and the
-agent of a worker run (EVO_RUN_ID) never registers one: its run is on the hub already. The digest of the Stop hook is
-not touched by either. Standard library only.
-
-The last hook of a turn is Stop, so what it could not send (the hub was down then) has no later hook of its session to
-send it: the run would stay ``running`` on the hub until the person's next message, or until the hub ends it silent.
-Each session's file keeps the state its last hook wanted, and a Stop that reached the hub then sends, before its
-deadline, what up to SWEEP other sessions of the machine left waiting: their events and the end of their turn
-(``idle``, ``ended``), for sessions touched in the last SWEEP_HOURS and not refused lately. A session whose hook holds
-its file at that moment is left to that hook.
-
-Some turns end with no Stop at all: Claude Code runs none for a turn the person interrupts (Esc) or an API error ends,
-and a Stop that failed before it wrote the file (an evo-ak it could not start) leaves ``running`` there. So the sweep
-also reads the end of the transcript of each session whose file still says the turn runs (``turn_over``; the path its
-hooks gave, else Claude Code's own place for it): a turn whose last record is the agent's end of turn, an API error or
-the person's interruption, the file untouched for SETTLE seconds, or one where the model owes an answer (a message of
-the person or a tool's result last) untouched for DEAD_AFTER, a session that died, is over, and the sweep sends its last
-words and ``idle``. A tool call with no result yet is a turn under way, since a tool may run for hours. The Stop of a
-session outside any hub project sweeps too, unless the hub was found down lately.
-"""
+"""The local session on the hub: the evo-hub plugin's hooks register a Claude Code session of a hub project as a run of
+kind ``local`` and keep its state, events and questions current (docs/hub.md, Local sessions)."""
 
 from __future__ import annotations
 
@@ -87,49 +21,46 @@ from evo_agents.hub.sessions import digest
 from evo_agents.infra.text import shorten
 
 DISABLE_VARIABLE = "EVO_HUB_LOCAL_SYNC"
-SESSION_VARIABLE = "CLAUDE_CODE_SESSION_ID"  # set by Claude Code in the environment of its tools
+SESSION_VARIABLE = "CLAUDE_CODE_SESSION_ID"
 OFF = frozenset({"0", "off", "false", "no"})
-MAX_PENDING = 500  # events kept for a hub that does not answer
-FLUSH_EVERY = 2.0  # seconds between two requests of PostToolUse
-FIRST_READ = 200_000  # bytes of a transcript read from its start when the session registers late; more is history
-MAX_READ = 1 << 20  # bytes of a transcript one hook reads
-TEXT_CHARS = 4000  # characters of one message of the agent in the log
-INPUT_CHARS = 300  # characters of a tool's input in the log
-OUTPUT_CHARS = 400  # and of its result
+MAX_PENDING = 500
+FLUSH_EVERY = 2.0
+FIRST_READ = 200_000
+MAX_READ = 1 << 20
+TEXT_CHARS = 4000
+INPUT_CHARS = 300
+OUTPUT_CHARS = 400
 TITLE_CHARS = 120
-REFUSAL_COOLDOWN = 600.0  # seconds a hub that refused the session is left alone
-# Seconds the sync of a local session leaves a hub that did not answer alone, whichever hook of the machine found it so;
-# Stop and SessionStart wait hooks.COOLDOWN. A dialog's questions and answers do not wait at all.
+REFUSAL_COOLDOWN = 600.0
 COOLDOWN = 15.0
-PLAN_FALLBACK_SECONDS = 12 * 3600  # run_for without a session id takes the newest session of the directory this young
+PLAN_FALLBACK_SECONDS = 12 * 3600
 LOCK_WAIT = 3.0
 LOCK_WAIT_TOOL = 1.0
-# Per hook: the timeout of one request, and the seconds after which the run sends nothing more.
 LIMITS = {
     "user-prompt": (4.0, 8.0),
     "tool": (1.5, 3.0),
     "stop": (2.5, 6.0),
     "session-end": (2.0, 3.0),
     "ask": (3.0, 8.0),
-    "tool-ask": (3.0, 6.0),  # PostToolUse of AskUserQuestion: it reports the answers of the dialog
+    "tool-ask": (3.0, 6.0),
 }
 BUDGET = {
     "user-prompt": 12.0,
     "tool": 8.0,
     "ask": 10.0,
-}  # of the commands that are a hook of their own; Stop and SessionEnd run within the budget of ``hooks``
+}
 STATES = {"user-prompt": "running", "tool": "running", "stop": "idle", "session-end": "ended", "ask": "running"}
-ENDS = ("idle", "ended")  # what a turn or a session ends in: no later hook of that session sends it again
-SWEEP = 3  # other sessions whose waiting events and end of turn one Stop sends at most, after its own
-SWEEP_HOURS = 24  # sessions touched longer ago are left as they are: the hub ends a run silent for 24 hours itself
-SETTLE = 90.0  # seconds a transcript stays untouched before a sweep reads its turn: the session's own Stop goes first
-DEAD_AFTER = 1800.0  # seconds a turn whose model owes an answer may stay untouched before its session counts as dead
-TAIL = 256 * 1024  # bytes of a transcript's end read for how its last turn ended
-INTERRUPTED = "[Request interrupted by user"  # how Claude Code marks a turn the person stopped, with a tool or not
-TURN_ENDS = frozenset({"end_turn", "stop_sequence", "refusal"})  # stop reasons of the agent's last message of a turn
+ENDS = ("idle", "ended")
+SWEEP = 3
+SWEEP_HOURS = 24
+SETTLE = 90.0
+DEAD_AFTER = 1800.0
+TAIL = 256 * 1024
+INTERRUPTED = "[Request interrupted by user"
+TURN_ENDS = frozenset({"end_turn", "stop_sequence", "refusal"})
 ASK_TOOL = "AskUserQuestion"
-ANSWER_CHARS = 1000  # of one answer given in a dialog, kept until the hub has it
-NOTE_CHARS = 4000  # what the inbox hands the agent at one message of the person
+ANSWER_CHARS = 1000
+NOTE_CHARS = 4000
 
 
 def enabled(env: Mapping[str, str] | None = None) -> bool:
@@ -277,7 +208,7 @@ def agent_words(rec: dict, transcript: Path) -> list[str]:
             if block.get("type") == "text":
                 text = block.get("text")
             elif block.get("type") == "thinking" and digest.is_narration(block.get("signature")):
-                text = block.get("thinking")  # the update the Claude app shows as the agent's words
+                text = block.get("thinking")
             else:
                 continue
             if isinstance(text, str) and text.strip():
@@ -349,7 +280,7 @@ def _hook_events(hook: str, payload: dict, rec: dict, found: local_outputs.Found
         events += tool_events(payload, found)
     if hook == "user-prompt" and rec.get("offset") is None and transcript:
         with contextlib.suppress(OSError):
-            rec["offset"] = os.stat(transcript).st_size  # what is in the transcript now is not this turn's
+            rec["offset"] = os.stat(transcript).st_size
     return events
 
 
@@ -378,7 +309,7 @@ def sync(hook: str, payload: dict, hub: Hub, login: str, now: float | None = Non
         rec = store.load() or store.fresh(cwd)
         transcript = _absolute(payload.get("transcript_path"))
         if transcript:
-            rec["transcript"] = transcript  # where a sweep reads how a turn no Stop reported ended
+            rec["transcript"] = transcript
         title = _title(payload) if hook == "user-prompt" else None
         _append(rec, _hook_events(hook, payload, rec, found), hub.token)
         if asking:
@@ -424,9 +355,9 @@ def _deliver(delivery: Delivery, title: str | None, wanted: str, due: bool, now:
     except Late:
         return False
     except HubError as exc:
-        if transient(exc):  # no answer, or the hub restarting or busy: any hook tries again after COOLDOWN
+        if transient(exc):
             delivery.state.mark_down(delivery.hub.url, _now())
-        else:  # a refusal: the token, the role, another member's session
+        else:
             delivery.rec["refused_at"] = now
         return False
     delivery.rec["refused_at"] = None
@@ -559,13 +490,13 @@ def hook_run(hook: str, payload: dict) -> list[str]:
         return []
     try:
         credentials = load_credentials()
-    except HubError:  # not signed in, or a file that cannot be read: nothing to send
+    except HubError:
         return []
     try:
         timeout = LIMITS[limit_key(hook, payload)][0]
         return sync(hook, payload, Hub(credentials.url, credentials.token, timeout=timeout), credentials.login)
     except Exception:
-        return []  # the session goes on; what waits stays in its file
+        return []
 
 
 def answers_context(notes: list[str]) -> str:

@@ -1,7 +1,5 @@
-"""What a local session keeps on this machine (``evo_agents.hub.local.sync``): its file
-``~/.evo/hub/local/<session id>.json``, the lock its hooks take on it, and the pruning of the files of old sessions.
-Standard library only.
-"""
+"""What a local session keeps on this machine between its hooks: its file, the lock its hooks take on it, and the
+pruning of old sessions' files. Standard library only."""
 
 from __future__ import annotations
 
@@ -16,7 +14,7 @@ from evo_agents.hub.client import FILE_MODE, hub_dir
 from evo_agents.infra.files import JsonFile, write_atomic
 from evo_agents.infra.lock import FileLock
 
-DIRECTORY = "local"  # under ~/.evo/hub
+DIRECTORY = "local"
 VERSION = 1
 KEEP_DAYS = 7
 
@@ -54,7 +52,7 @@ class Store:
         return rec if rec is not None and rec.get("hub") == self.url else None
 
     def save(self, rec: dict) -> None:
-        with contextlib.suppress(OSError):  # only ever what waits for the hub
+        with contextlib.suppress(OSError):
             self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             write_atomic(self.path, json.dumps(rec, ensure_ascii=False).encode(), FILE_MODE)
 

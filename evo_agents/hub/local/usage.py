@@ -1,18 +1,5 @@
-"""What a local session spent, from Claude Code's transcript, for the run the hub keeps of it (``local.sync``).
-
-Each hook that reads the agent's words reads the transcript's new lines for usage too, from where the last one stopped
-(``rec["usage_at"]``, a byte offset for the session's transcript and for each of its subagents' under
-``<session id>/subagents/``), from the start of each file: the session's run counts all it spent. It sends:
-
-- for the API calls of the lines read, one ``usage_update`` with each model's tokens added up (``scope`` delta): an
-  assistant message is written once a content block with the same usage, so each message id counts once, the last
-  one counted kept across hooks (``rec["usage_last"]``); a message of no model (``<synthetic>``) counts nothing;
-- for each ``cost-state`` line of the session's transcript, Claude Code's own count of the session so far, one
-  ``usage_update`` of its ``totalCostUSD`` and ``modelUsage`` (``scope`` total), which the hub takes as reported.
-
-The hub (``evo_agents.hub.runs.spend``) prices the tokens no ``cost-state`` covers yet at list prices. At most
-MAX_READ bytes of each file a hook. Standard library only.
-"""
+"""What a local session spent, read from the new lines of Claude Code's transcript and sent to its run on the hub.
+docs/hub.md, Local sessions, says what each hook reports."""
 
 from __future__ import annotations
 
@@ -22,9 +9,9 @@ from pathlib import Path
 
 from evo_agents.hub.sessions import digest
 
-MAX_READ = 1 << 20  # bytes of one file a hook reads
-MAX_SUBAGENTS = 50  # subagent transcripts read a hook, the latest first
-TOKEN_KEYS = {  # a Claude usage's keys, as modelUsage names them
+MAX_READ = 1 << 20
+MAX_SUBAGENTS = 50
+TOKEN_KEYS = {
     "input_tokens": "inputTokens",
     "output_tokens": "outputTokens",
     "cache_read_input_tokens": "cacheReadInputTokens",
@@ -98,7 +85,7 @@ class UsageReader:
         if item.get("type") == "cost-state" and key == "main":
             state = _cost_state(item, self.session_id)
             if state is not None:
-                self._flush()  # the calls before it, then Claude Code's count, which holds them
+                self._flush()
                 self.bodies.append(state)
             return
         message = item.get("message") if item.get("type") == "assistant" else None
@@ -108,7 +95,7 @@ class UsageReader:
         if not isinstance(model, str) or not model or model == digest.SYNTHETIC_MODEL:
             return
         if message_id is not None and message_id == self.last.get(key):
-            return  # another content block of a message counted already
+            return
         self.last[key] = message_id
         _add(self.models, model, message["usage"])
 
