@@ -1,32 +1,5 @@
-"""The agent profile of a run (``evo_agents.hub.profiles``) where runs are dispatched, rerun, claimed and handed out.
-
-A dispatch names a profile by handle or none, which means the project's default (``profile_store.ensure_default``).
-``choose`` first refuses a runtime the project does not register (``plugin_runtimes.check``), then resolves the
-profile and checks what the dispatch asks against its allowlists, each refusal a 422 that says which allowlist leaves
-what out: the run's project (a profile of another project needs the dispatcher to be a
-writer there too, and its project axis to name this one), the runtime (a plugin's runtime as one of the core's; any,
-which takes a runtime of the core, needs the axis to allow one), the model (none named on a profile that limits
-models takes the first it allows), the worker it is pinned to or, unpinned, at least one worker of the dispatcher's
-the profile allows, the account picked by hand (and one for a variable the agent has accounts of its own for), the environment (at least one of the axis's allowlist registered in
-the project, ``plugin_environments.check``), and for an author run the skill create-exec-plan. A deleted profile takes
-no new run (422). A worker pinned to the run whose daemon does not apply profiles, for a profile that needs one
-(``profiles.needs_worker``), that could never take an environment the profile allows, or that could never build the
-agent packs it attaches (``profiles.packs_unfit``), is 409, as for any worker that could never claim the run.
-
-A run records the profile and the version it was dispatched under; the claim applies that version's rules
-(``claim_clause``): a worker takes the run only when the worker axis names it or one of its labels, the runtime axis
-one of its runtimes, the environment axis host or an environment of a plugin the worker takes, and, for a profile
-that needs it, when its daemon says it applies profiles, and for one that attaches agent packs, when its daemon says it
-builds them (``runs.AGENT_PACKS``) and its owner accepted each pack's plugin. A run asking for any runtime gets the first of the worker's
-runtimes of the core that the profile allows (``pick_runtime``); a run of a plugin's runtime keeps the one it asked
-for. Its environment is the first of the axis's allowlist the worker takes (``plugin_environments.pick``), the host
-for an axis that allows all. A run under a profile that is not its project's default that would run on Claude Code
-there goes only to a daemon that gives its agent a config dir of its own (``runs.AGENT_HOME``), and its claim says so
-(``own_home``). The claimed run carries the
-profile at its version (``run_profile``) for its worker, and the person who dispatched it (``run_origin``), whom the
-worker names as co-author of the commits its agent authors. A run without a profile, one from before schema 0030, is
-claimed as before.
-"""
+"""The agent profile of a run where runs are dispatched, rerun, claimed and handed out; each refusal of an allowlist is
+a 422 that says which allowlist leaves what out."""
 
 from __future__ import annotations
 
@@ -61,7 +34,7 @@ NOTHING = "nothing was dispatched"
 class Chosen:
     profile: Profile
     model: str | None
-    gateway: str | None = None  # the prefix of a model the run takes through the gateway (``gateway.service.accounts``)
+    gateway: str | None = None
 
     def columns(self) -> dict:
         return {
@@ -81,7 +54,7 @@ class Asked:
     model: str | None
     pinned: object | None = None
     picked: tuple = ()
-    selector: tuple = ()  # the labels the run asks of its worker, and the taints it tolerates (worker_placement)
+    selector: tuple = ()
     tolerations: tuple = ()
 
 
@@ -236,7 +209,7 @@ async def choose(
     if profile is None:
         profile = await profile_named(conn, user, access, handle)  # pyright: ignore[reportArgumentType]  # no default: 404
     if (why := pool_accounts.needs_pool(profile, access.name)) is not None:
-        raise HTTPException(422, why)  # a run of it would wait for an account no one can give it
+        raise HTTPException(422, why)
     _runtime(profile, asked)
     await _environment(conn, access, profile, asked)
     model = _model(profile, asked.model)

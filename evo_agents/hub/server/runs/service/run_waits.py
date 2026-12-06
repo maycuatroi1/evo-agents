@@ -87,8 +87,8 @@ def _ask(project: str, wake_at: datetime, body: WaitIn) -> WaitAsk:
     )
 
 
-WAIT_KINDS = ("plan", "chat")  # the kinds of run whose agent waits (``runner.traits.Kind.waits`` of the worker)
-CHECKS = {  # the event kinds the hub reads from GitHub, and what checks a wait on one in the route
+WAIT_KINDS = ("plan", "chat")
+CHECKS = {
     hub_events.WORKFLOW_RUN: workflow_waits.checked,
     hub_events.PULL_REQUEST: workflow_waits.checked_pull,
 }
@@ -113,7 +113,7 @@ async def _within_limits(conn: AsyncConnection, run_id: int, row) -> None:
 async def wait(engine: AsyncEngine, github_app, user: Principal, run_id: int, body: WaitIn) -> Decision:
     wake_at = wake_time(body, datetime.now(UTC))
     check = CHECKS.get(body.on or "")
-    if check is not None:  # a run or a pull request the hub can read, on a GitHub repo of the project
+    if check is not None:
         async with UnitOfWork(engine) as conn:
             _, row = await held_plan_run(conn, user, run_id, kinds=WAIT_KINDS)
             repos = await workflow_waits.github_repos(conn, row.project_id)
@@ -304,7 +304,7 @@ async def resume_answered(engine: AsyncEngine, batch: int) -> int:
         async with UnitOfWork(engine) as conn:
             if row.plan_id is not None:
                 await lock_plan(conn, row.project_id, row.plan_id)
-            if not await repository.lock_stranded(conn, row.id):  # answered, resumed or ended meanwhile
+            if not await repository.lock_stranded(conn, row.id):
                 continue
             new_id = await resume_parked(conn, None, row.id, "as an answer it had not taken was in its inbox")
             await repository.move_untaken(conn, row.id, new_id)

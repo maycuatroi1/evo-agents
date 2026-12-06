@@ -1,9 +1,5 @@
-"""The priority of a run (runs.priority, one of ``runs.PRIORITIES``, ``runs.DEFAULT_PRIORITY`` unless set): the order
-a worker claims queued runs in, by priority first and then by id (``claim_order``, ``claim_rules._claimable``), how
-many queued runs a node takes before a run waiting for its slot (``ahead``), and the change of the priority of a
-queued run by a writer of its project (``change_priority``: POST /v1/projects/{p}/runs/{id}/priority, ``evo-agents
-hub run priority``), which ``set_priority`` does for the Orchestrator's ops action too. A held run keeps its slot
-whatever its priority: only the queue's order changes."""
+"""The priority of a run: the order a worker claims queued runs in, by priority then id, and a writer's change of the
+priority of a queued run."""
 
 from __future__ import annotations
 
@@ -23,9 +19,9 @@ from evo_agents.hub.server.runs.service.views import run_view
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables import core as tables
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger
+log = logging.getLogger("evo_agents.hub.server.runs")
 
-RANKS = {level: rank for rank, level in enumerate(runs.PRIORITIES)}  # urgent 0, then high, medium and low
+RANKS = {level: rank for rank, level in enumerate(runs.PRIORITIES)}
 
 
 def rank(column):

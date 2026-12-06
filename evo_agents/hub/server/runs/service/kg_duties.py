@@ -1,10 +1,4 @@
-"""The projects whose knowledge graph a worker keeps fresh (feature kg_sync of its daemon): those it serves whose night
-shift names it and whose graph is on (feature kg). The heartbeat answer lists them (``kg_duties``) to a daemon that says
-kg_sync, and the routes a worker pushes and reads a project's graph through (``evo_agents.hub.server.kg.routes.worker``) take
-only a worker on duty for that project (``duty_refusal``): a worker never writes to the graph of a project it does not
-serve, nor to one whose night shift another worker keeps. The night shift runs on the pool of the project's default
-agent and is kept by one node of it (``keeper``): its live node of the lowest id that serves the project and is online,
-so another node takes it over when that one goes offline or leaves."""
+"""The projects whose knowledge graph a worker keeps fresh, and the refusal of a worker that is not on duty for one."""
 
 from __future__ import annotations
 
@@ -23,9 +17,7 @@ NIGHT_SHIFT = "night_shift"
 
 def keeper(s):
     w, wp, pl, a = tables.workers, tables.worker_projects, tables.worker_pools, tables.agent_profiles
-    # ``s`` sits two levels up from these subqueries and ``node`` names it in no FROM of its own, so SQLAlchemy would
-    # add it to their FROM lists instead: correlate it by hand (a cross join returns a row per schedule, and Postgres
-    # refuses a scalar subquery with more than one).
+    # correlated by hand: SQLAlchemy would add ``s`` to these subqueries' FROM lists, a row per schedule
     home = (
         select(pl.c.id)
         .join(a, a.c.id == pl.c.agent_id)

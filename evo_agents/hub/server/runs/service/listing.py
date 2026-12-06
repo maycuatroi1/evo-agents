@@ -1,10 +1,5 @@
-"""Listing and showing runs: GET /v1/projects/{p}/runs, a page of the project's runs newest first with how many are
-in each state under the other filters, and GET .../runs/{id}.
-
-With ``group=session`` the list holds each chat session once, as its latest run: a session is listed when any of its
-runs matches the search, and its state is its latest run's, which the state filter and the counts read, so the counts
-and the total count what the pages list. Every other run is listed as it is. ``session_run_id`` lists the runs of one
-chat session alone, the turns a grouped row stands for."""
+"""Listing and showing runs: a page of a project's runs newest first, with counts per state, grouped by chat session on
+request, and one run."""
 
 from __future__ import annotations
 
@@ -78,7 +73,6 @@ def _list_conditions(
     if kind:
         listed = or_(listed, r.c.kind == bindparam("kind", type_=String))
     unplanned = and_(listed, r.c.plan_id.is_(None), bindparam("unplanned", type_=Boolean))
-    # A local run is its member's alone (:viewer): only they list it, whatever its plan.
     mine = and_(r.c.kind == "local", r.c.dispatched_by == bindparam("viewer"))
     others = and_(r.c.kind != "local", or_(one_of(r.c.plan_id, name="plans"), unplanned))
     found = [r.c.project_id == bindparam("project_id"), or_(mine, others)]
@@ -123,9 +117,9 @@ def _list_statements(states: bool, **shape: bool):
 @functools.cache
 def _grouped_statements(states: bool, *, text: bool, number: bool, **shape: bool):
     r, u, w = tables.runs, tables.users, tables.workers
-    entry = func.coalesce(chat_session(r), r.c.id)  # a chat session, or a run of its own
+    entry = func.coalesce(chat_session(r), r.c.id)
     columns = [r.c.id, r.c.state, func.row_number().over(partition_by=entry, order_by=r.c.id.desc()).label("nth")]
-    if text:  # a session any of whose runs the text finds
+    if text:
         columns.append(func.bool_or(_searched(number)).over(partition_by=entry).label("matched"))
     listed = (
         select(*columns)

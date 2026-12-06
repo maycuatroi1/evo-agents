@@ -126,9 +126,7 @@ class Delivery:
             ack = answer.get("ack_seq") if isinstance(answer, dict) else None
             if not isinstance(ack, int):
                 break
-            if (
-                ack < batch[0]["seq"] - 1
-            ):
+            if ack < batch[0]["seq"] - 1:
                 for number, event in enumerate(events, start=ack + 1):
                     event["seq"] = number
                 rec["seq"] = ack + len(events)

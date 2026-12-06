@@ -1,16 +1,5 @@
-"""A run whose worker lacks a program goes to the next worker, before anything else is tried.
-
-The hub cannot tell which programs a worker has, so a run nobody pinned may be claimed by one that lacks a program its
-verify calls, while another worker of its owner has it. The preflight of that worker says so before the run's agent
-starts (the run is still ``leased``, ``triage_rules.lacks_program``). Then the run does not fail: it ends ``lost``, as a
-run that lost its worker does, and its next attempt (``runs.repository.retry.next_attempt``) is pinned to the best fit worker it was
-not tried on (``candidates.candidates_of``, the owner's own before a shared one). Nothing is sent to its owner and no
-triage thread opens. So the run's ``max_attempts`` bounds how many workers are tried.
-
-The run fails as it always did, and its triage thread opens, when a person pinned it to that worker (the first attempt
-says so: the pins of the later ones are the hub's), on its last attempt, or when no fit worker is left. The agent of that
-thread then installs the program on a worker the run was tried on (``triage.service.facts.install_worker``) and runs it again.
-"""
+"""A run whose worker lacks a program goes to the next worker, before anything else is tried (docs/workers.md, Failure
+triage)."""
 
 from __future__ import annotations
 

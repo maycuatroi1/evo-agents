@@ -47,13 +47,11 @@ from evo_agents.hub.server.security import Principal, still_live
 
 log = logging.getLogger("evo_agents.hub.server.runs.routes.run_events")
 
-RecordTools = Callable[[AsyncConnection, int], Awaitable[object]]  # tool_stats.record, which the route passes
+RecordTools = Callable[[AsyncConnection, int], Awaitable[object]]
 
-# A tool call of a chat run's agent changes what its thread says it does (``chat_runs.activity``): the hub wakes the
-# chat's streams on one at most once each CALL_WAKE_SECONDS a run, in this process, as often as a stream polls.
 CALL_WAKE_SECONDS = 5.0
-_CALL_WAKES: dict[int, float] = {}  # run id: when its chat was last woken for a tool call (time.monotonic)
-_CALL_WAKES_MAX = 4096  # runs kept; past it, those woken longer ago than CALL_WAKE_SECONDS go
+_CALL_WAKES: dict[int, float] = {}
+_CALL_WAKES_MAX = 4096
 
 
 def _call_wake_due(run_id: int, now: float) -> bool:
@@ -89,7 +87,7 @@ def fresh_events(events: list[EventIn], acked: int) -> list[EventIn]:
 
 
 async def _event_rows(conn: AsyncConnection, sealer, run_id: int, first: int, fresh: list[EventIn]) -> list[dict]:
-    leased = await run_values(conn, sealer, run_id)  # the floor S3, whatever the daemon did
+    leased = await run_values(conn, sealer, run_id)
     rows = []
     for number, event in enumerate(fresh, start=first):
         stored, cut = runs.fit_event_body(runs.without_nul(masked(event.body, leased)))  # pyright: ignore[reportArgumentType]
@@ -123,14 +121,14 @@ async def store_events(
     if not kept:
         return EventsAck(ack_seq=ack, stored=0)
     fresh = kept
-    if state in runs.TERMINAL_STATES:  # the spool's last events, after the end: the figures take them in
+    if state in runs.TERMINAL_STATES:
         await record_tools(conn, run_id)
-    if any(event.kind == "usage_update" for event in fresh):  # what the run spent so far, whatever its state
+    if any(event.kind == "usage_update" for event in fresh):
         await spend_store.record_safely(conn, run_id)
     if any(event.kind == "system" and chat_runs.SETUP_FIELD in event.body for event in fresh):
-        await wake_run_chat(conn, run_id)  # a step of a chat run's setup: its thread shows it (chat_progress)
+        await wake_run_chat(conn, run_id)
     elif any(event.kind == "tool_call" for event in fresh) and _call_wake_due(run_id, time.monotonic()):
-        await wake_run_chat(conn, run_id)  # what a chat run's agent does now: its thread shows it (chat_progress)
+        await wake_run_chat(conn, run_id)
     await notify_events(conn, run_id)
     cut = sum(1 for row in rows if row["truncated"])
     log.debug("run events stored", extra={"run_id": run_id, "stored": len(fresh), "truncated": cut})
@@ -152,7 +150,7 @@ async def take_inbox(engine: AsyncEngine, user: Principal, run_id: int, ack: int
             raise HTTPException(404, NOT_HELD.format(id=run_id))
         if ack is not None:
             await repository.mark_delivered(conn, run_id, ack)
-            await wake_run_chat(conn, run_id)  # a chat message the agent took leaves step inbox (chat_progress)
+            await wake_run_chat(conn, run_id)
         rows = await repository.waiting_messages(conn, run_id)
         files = await attachment_store.of_inbox(conn, [row.id for row in rows])
         ending = await repository.ending_answers(conn, [row.decision_id for row in rows if row.decision_id])
@@ -231,7 +229,7 @@ async def follow(
                 yield ServerSentEvent(data=event, id=str(event.seq))
             if len(rows) == STREAM_BATCH:
                 continue
-            if state in runs.TERMINAL_STATES or state == "ended":  # ended: a local run's end
+            if state in runs.TERMINAL_STATES or state == "ended":
                 yield ServerSentEvent(event="end", data={"state": state, "last_seq": seen})
                 return
             await wakeup.wait(poll)
@@ -261,7 +259,6 @@ async def _leave(
     files = await attachment_store.take(conn, body.attachment_ids, user.user_id, run_id=run_id)
     inbox_run = run_id if follow_up is None else follow_up
     if resumes:
-        # it moves runs through this module
         from evo_agents.hub.server.decisions.service.resume import resume_parked
 
         why = f"as {user.login} replied in its chat"

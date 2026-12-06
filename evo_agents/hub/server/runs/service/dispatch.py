@@ -1,10 +1,4 @@
-"""Dispatching: the runs of a plan's steps (POST /v1/projects/{p}/runs), a plan run (POST .../plan-runs) and an author
-run (POST .../author-runs), and what each refuses: a caller without writer, a worker not the caller's or one that could
-never claim the run, a repo without an origin, a step not ready, a plan the Curator made, and what the agent profile
-the dispatch names (the project's default without one) does not allow (``service.profiles``), and a caller whose
-primary seat in the org chart ended (``check_seat``). The night shift queues
-its runs through ``insert_run`` and ``unfit`` too (``evo_agents.hub.server.curator``, ``collect``, ``changes``):
-``insert_run`` gives a run whose values name no profile the project's default."""
+"""Dispatching the runs of a plan's steps, a plan run and an author run, and what each refuses."""
 
 from __future__ import annotations
 
@@ -59,7 +53,7 @@ from evo_agents.hub.server.workers.repository import placement as worker_placeme
 from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.runtimes import is_plugin_runtime
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
+log = logging.getLogger("evo_agents.hub.server.runs")
 
 
 def check_dispatcher(access: ProjectAccess) -> None:
@@ -83,11 +77,11 @@ class Pinned:
     runtimes: dict
     checkouts: dict
     agent_version: str | None
-    run_kinds: tuple[str, ...] = ()  # the kinds of run its daemon said it runs
-    features: tuple[str, ...] = ()  # what its daemon said it does besides them (runs.HUB_FEATURES)
-    labels: tuple[str, ...] = ()  # its owner's labels, which an agent profile's worker axis may name
-    plugins: tuple[str, ...] = ()  # the plugins whose runtimes and environments its owner lets it take
-    pool: str | None = None  # the pool it is a node of, which an agent profile's worker axis may name
+    run_kinds: tuple[str, ...] = ()
+    features: tuple[str, ...] = ()
+    labels: tuple[str, ...] = ()
+    plugins: tuple[str, ...] = ()
+    pool: str | None = None
 
 
 async def pinnable(conn: AsyncConnection, user: Principal, access: ProjectAccess, worker_id: int) -> Pinned:
@@ -110,7 +104,7 @@ async def pinnable(conn: AsyncConnection, user: Principal, access: ProjectAccess
         worker_placement.pool_name(w).label("pool"),
     ).where(w.c.id == worker_id)
     row = (await conn.execute(query)).one_or_none()
-    if row is None or (row.owner_id != user.user_id and not row.shared_here):  # one answer for both, and for none
+    if row is None or (row.owner_id != user.user_id and not row.shared_here):
         raise HTTPException(
             403,
             f"a run goes only to a worker of the member who dispatches it or to one shared in project {access.name}, "
@@ -223,7 +217,7 @@ def unfit(
             "runs: upgrade it and restart its daemon"
         )
     usable = [name for name in runs.RUNTIMES if available(worker.runtimes.get(name))]
-    if kind == "command":  # the machine's shell runs it, with no runtime
+    if kind == "command":
         pass
     elif runtime == "any" and not usable:
         problems.append("it reports no runtime available")
@@ -284,7 +278,7 @@ async def _refuse_without_origin(
 async def _refuse_without_git_secret(
     conn: AsyncConnection, access: ProjectAccess, user: Principal, repos: list[str], what: str
 ) -> None:
-    from evo_agents.hub.server.credentials.service import coverage  # its share rules read the runs' routes
+    from evo_agents.hub.server.credentials.service import coverage
 
     origins = await repo_origins(conn, access.project_id, user.user_id, repos)
     found = await coverage.uncovered(
@@ -334,19 +328,19 @@ async def insert_run(conn: AsyncConnection, values: dict, who: run_autonomy.For 
     if "profile_id" not in values:
         default = await ensure_default(conn, values["project_id"])
         values = {**values, "profile_id": default.id, "profile_version": default.version}
-    values = await run_networks.asked(conn, values)  # net=<name> of each network it needs, the plan's worker_labels
-    values = await agent_placement.stamp(conn, values)  # an agent in pool mode: its pool's nodes take the run
+    values = await run_networks.asked(conn, values)
+    values = await agent_placement.stamp(conn, values)
     await run_networks.watch(conn, values)
     values = await run_autonomy.stamp(conn, values, who)
     if values.get("as_owner"):
-        values = {**values, "as_owner_since": func.now()}  # let at dispatch (run_access)
+        values = {**values, "as_owner_since": func.now()}
     await autonomy_hold.hold(conn, values.get("principal_id"))
     async with conn.begin_nested():
         return (await conn.execute(insert(r).values(**values).returning(r.c.id))).scalar_one()
 
 
 async def warned(conn: AsyncConnection, view: Run) -> Run:
-    from evo_agents.hub.server.runs.service import queue_fit  # it reads the candidates, whose controls import this
+    from evo_agents.hub.server.runs.service import queue_fit
 
     try:
         async with conn.begin_nested():
@@ -438,13 +432,13 @@ async def queue_run(
         "browser_identities": list(identities),
         "as_owner": as_owner,
         **_listed(placed),
-        **({} if plugin_config is None else {"plugin_config": plugin_config}),  # a JSON null is no layer
+        **({} if plugin_config is None else {"plugin_config": plugin_config}),
         **({} if chosen is None else chosen.columns()),
     }
     try:
         run_id = await insert_run(conn, values)
     except IntegrityError as exc:
-        if isinstance(exc.orig, psycopg.errors.UniqueViolation):  # another dispatch of the step got in first
+        if isinstance(exc.orig, psycopg.errors.UniqueViolation):
             raise HTTPException(409, f"step {key} of plan {held.plan_id} has an active run already") from None
         if isinstance(exc.orig, psycopg.errors.CheckViolation):
             raise HTTPException(422, f"step {key}: its repo or branch name is not one a run can hold") from None
@@ -458,7 +452,7 @@ async def queue_run(
 
 async def refuse_curator_plan(conn: AsyncConnection, access: ProjectAccess, plan_id: str) -> None:
     from evo_agents.hub.server.changes.service.policy import (
-        refuse_manual_dispatch,  # it queues runs through this package
+        refuse_manual_dispatch,
     )
 
     await refuse_manual_dispatch(conn, access.project_id, plan_id)
@@ -561,7 +555,7 @@ def _pending(step) -> bool:
     return not isinstance(step, dict) or step.get("status") in (None, "pending")
 
 
-NO_PENDING = "has no pending step"  # in the refusal of a plan run of a plan with nothing to do (a cron job pauses)
+NO_PENDING = "has no pending step"
 
 
 def plan_run_repos(held) -> list[dict]:
@@ -634,7 +628,7 @@ async def queue_plan_runs(
     if activity.plan_run is not None:
         busy_now = plan_busy(body.plan_id, activity.plan_run)
         raise HTTPException(409, f"{busy_now}; nothing was dispatched: {cancel_first(activity.plan_run)}")
-    no_plan_run(activity, body.plan_id)  # a system's trace that runs the plan
+    no_plan_run(activity, body.plan_id)
     if activity.steps:
         key, active = min(activity.steps.items(), key=lambda item: item[1].id)
         busy = f"has run #{active.id}, {active.state}, dispatched by {active.dispatched_by}"
@@ -704,7 +698,7 @@ async def queue_plan_runs(
     try:
         run_id = await insert_run(conn, values)
     except IntegrityError as exc:
-        if isinstance(exc.orig, psycopg.errors.UniqueViolation):  # another plan run of the plan got in first
+        if isinstance(exc.orig, psycopg.errors.UniqueViolation):
             busy = f"plan {held.plan_id} has an active plan run already; nothing was dispatched"
             raise HTTPException(409, busy) from None
         if isinstance(exc.orig, psycopg.errors.CheckViolation):
@@ -793,7 +787,7 @@ async def dispatch_author_run(engine, user: Principal, project: str, body: Autho
         if body.plan_id is not None:
             held = await plan_service.visible(conn, access, body.plan_id, None)
             from evo_agents.hub.server.changes.service.policy import (
-                refuse_manual_dispatch,  # it queues runs through this package
+                refuse_manual_dispatch,
             )
 
             await refuse_manual_dispatch(conn, access.project_id, body.plan_id)

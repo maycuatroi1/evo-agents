@@ -1,8 +1,4 @@
-"""Which workers of a member can take a run of an agent profile now, and why one cannot: the workers of a member that
-serve a project, and those other members share in it (``shared_in``), with what each holds, whether it is online and
-what its last heartbeat says (``workers_of``), and the reasons a worker is no fit (``worker_problems``). A chat run
-(``evo_agents.hub.server.chats.service.runs``) picks its worker with the first reason, and the candidates to run a
-failed run again (``service.candidates``) list them all."""
+"""Which workers of a member can take a run of an agent profile now, and why one cannot."""
 
 from __future__ import annotations
 
@@ -131,8 +127,6 @@ def lacks_agent_home(row, profile, runtime: str = "any") -> bool:
     return bool(usable) and usable[0] == CLAUDE
 
 
-# The one reason a node cannot take a run now that passes on its own: a chat run of a pool whose ready nodes only lack
-# a slot queues on the first of them (``chats.service.runs._pool_worker``) rather than being refused.
 NO_FREE_SLOT = "has no free slot"
 
 
@@ -148,9 +142,8 @@ def worker_problems(
         (row.drained_at is not None, "is draining"),
         (not takes_kind(row, kind), f"runs evo-agents {row.agent_version or '?'}, which takes no {kind} run"),
         (row.dispatch_from == "web" and via != "web", "takes runs dispatched from the web only"),
-        (row.holding >= row.slots, NO_FREE_SLOT),  # its runs and the runs queued for it
+        (row.holding >= row.slots, NO_FREE_SLOT),
         (row.others > 0, "holds a run of another member, and a shared worker runs one member's runs at a time"),
-        # a daemon that clones the repos it lacks (runs.CLONES_CHECKOUTS) claims with no checkout, as Claimer.stops says
         (
             not row.checkouts and runs.CLONES_CHECKOUTS not in (row.features or ()),
             "has no checkout, and claims nothing",
@@ -172,8 +165,6 @@ def worker_problems(
     return [why for failed, why in checks if failed] + placed
 
 
-# The reason codes of a refused mention (``mention.refused``): a closed set, one per reason ``worker_problems`` gives,
-# found by the start or a phrase of its text, in the order they are checked; the first no phrase fits is ``placement``.
 REASON_CODES = (
     ("is offline", "offline"),
     ("is draining", "draining"),

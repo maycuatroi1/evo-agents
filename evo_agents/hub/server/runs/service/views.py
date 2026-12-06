@@ -204,7 +204,7 @@ async def with_overlap(conn: AsyncConnection, views: list[Run]) -> list[Run]:
 
 
 async def with_networks(conn: AsyncConnection, views: list[Run]) -> list[Run]:
-    from evo_agents.hub.server.runs.service import networks as run_networks  # it reads the pools, which read runs
+    from evo_agents.hub.server.runs.service import networks as run_networks
 
     for view in views:
         if view.state == "queued" and run_networks.names_of(view.selector):
@@ -248,8 +248,7 @@ async def plan_activity(conn: AsyncConnection, project_id: int, plan_id: str) ->
             r.c.project_id == project_id,
             r.c.plan_id == plan_id,
             r.c.state.in_(runs.ACTIVE_STATES),
-            r.c.kind.not_in(("author", "local")),  # an author run writes what the plan says, never a step's progress;
-            # a local run holds no step: the person's session works on it, which no dispatch waits for
+            r.c.kind.not_in(("author", "local")),
         )
         .order_by(r.c.id)
     )
@@ -350,7 +349,7 @@ async def step_readiness(engine, user: Principal, project: str, plan_id: str, si
 
 _PLANS_OF = select(tables.plans.c.plan_id, tables.plans.c.label).where(
     tables.plans.c.project_id == bindparam("project_id")
-)  # built once: every read of runs or decisions runs it
+)
 
 
 async def visible_plans(conn: AsyncConnection, access: ProjectAccess, sink: str | None) -> list[str]:
@@ -384,7 +383,7 @@ async def readable_run(
         visible = False
     elif row is not None and row.kind == "local":
         visible = row.dispatched_by == user.user_id
-    elif row is not None and row.plan_id is None:  # a review run, or an author run of a new plan
+    elif row is not None and row.plan_id is None:
         visible = sees_unplanned(access, sink)
     else:
         visible = row is not None and row.plan_id in await visible_plans(conn, access, sink)

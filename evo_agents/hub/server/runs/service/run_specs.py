@@ -1,7 +1,5 @@
-"""The RunSpec a claimed run is handed (``run_spec``): its prompt, as the module of its kind builds it, its plan,
-budget, Curator role, lost attempt, routing and release; the skill of an author run (``author_skill``); and where its
-agent runs beyond the core (``Placed``): a plugin's runtime, an environment and agent packs. A run the hub cannot
-place fails at its claim, as the reaper, saying why."""
+"""The RunSpec a claimed run is handed: its prompt, plan, budget, Curator role, routing and release, an author run's
+skill, and where its agent runs beyond the core. A run the hub cannot place fails at its claim."""
 
 from __future__ import annotations
 
@@ -46,7 +44,7 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.run_environments import ContainerEnvironment
 from evo_agents.plugins.runtimes import AcpRuntime
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
+log = logging.getLogger("evo_agents.hub.server.runs")
 
 
 @dataclass(frozen=True)
@@ -193,7 +191,7 @@ OWN_PROMPTS = (
     "release",
     "question",
     "evolve",
-)  # whose prompt their module builds
+)
 
 
 async def _own_prompt(conn: AsyncConnection, view: Run, features: tuple[str, ...] = (), ships: bool = False) -> str:
@@ -214,7 +212,7 @@ async def _own_prompt(conn: AsyncConnection, view: Run, features: tuple[str, ...
         from evo_agents.hub.server.question_dispatch import question_prompt
 
         return await question_prompt(conn, view)
-    if view.kind == "judge":  # the merge queue's on no plan, else the Curator's
+    if view.kind == "judge":
         from evo_agents.hub.server.changes.service.policy import judge_prompt
         from evo_agents.hub.server.merge.service.judge import merge_prompt
 
@@ -232,7 +230,7 @@ async def _own_prompt(conn: AsyncConnection, view: Run, features: tuple[str, ...
 
         return await evolve_prompt(conn, view)
     if view.kind == "release":
-        from evo_agents.hub.server.releases.service.claims import release_prompt  # it reads runs through this package
+        from evo_agents.hub.server.releases.service.claims import release_prompt
 
         return await release_prompt(conn, view)
     from evo_agents.hub.server.replays.service import run_prompt
@@ -257,7 +255,7 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
     if view.kind in OWN_PROMPTS:
         prompt = await _own_prompt(conn, view, features, card is not None and card.ships)
         title = view.title
-    elif view.kind in ("browser", "command"):  # a person drives its Chromium, or the shell runs a command: no agent
+    elif view.kind in ("browser", "command"):
         prompt, title = "", view.title
     elif view.kind == "author":
         skill = await author_skill(conn)
@@ -277,7 +275,7 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
         title = view.title
     elif view.kind == "plan":
         current = await current_plan(conn, project_id, view.plan_id)
-        body, revision = current if current else (plan, view.plan_revision or 0)  # the plan gone: as dispatched
+        body, revision = current if current else (plan, view.plan_revision or 0)
         copy = PlanCopy(body=body, revision=revision)
         prompt = run_prompts.build_plan_prompt(
             copy.body, [repo.model_dump() for repo in view.repos or []], None, autonomy
@@ -298,19 +296,16 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
         use_case_criteria = proofs.linked(wanted) or None
     from evo_agents.hub.server.context_answers import with_answers
     from evo_agents.hub.server.context_rules import with_rules
-    from evo_agents.hub.server.memories.service.upkeep import with_index  # it reads memories through their package
+    from evo_agents.hub.server.memories.service.upkeep import with_index
 
     if view.follow_up == "fresh" and view.resume_of_run_id is not None:
         prompt = await _follow_up_brief(conn, view.resume_of_run_id) + "\n\n" + prompt
-    if view.kind != "command":  # a command run has no agent to read a prompt
-        prompt = await with_rules(conn, run_id, prompt)  # the active rules of its scope, unless the policy says not
-        prompt = await with_answers(
-            conn, run_id, prompt
-        )  # the confirmed answers that match the run, when the policy says
-        prompt = await with_index(conn, run_id, prompt)  # the memories of an agent profile, not the project's default
-        # the autonomy card; the plan's prompt has it first already
+    if view.kind != "command":
+        prompt = await with_rules(conn, run_id, prompt)
+        prompt = await with_answers(conn, run_id, prompt)
+        prompt = await with_index(conn, run_id, prompt)
         prompt = prompt if view.kind == "plan" else autonomy_card.with_card(prompt, autonomy)
-    return RunSpec.model_validate(  # routing and autonomy are dicts the model reads
+    return RunSpec.model_validate(
         dict(
             id=view.id,
             kind=view.kind,
@@ -377,17 +372,17 @@ async def _opening_files(conn: AsyncConnection, view: Run) -> list:
 async def _release_spec(conn: AsyncConnection, view: Run):
     if view.kind != "release":
         return None
-    from evo_agents.hub.server.releases.service.claims import release_claim  # it reads runs through this package
+    from evo_agents.hub.server.releases.service.claims import release_claim
 
     return await release_claim(conn, view.id)
 
 
 async def _curator_spec(conn: AsyncConnection, project_id: int, view: Run) -> CuratorSpec | None:
-    from evo_agents.hub.server.changes.service.policy import run_curator  # it reads runs through this package
-    from evo_agents.hub.server.history.service.runs import history_claim  # it queues runs through this package
+    from evo_agents.hub.server.changes.service.policy import run_curator
+    from evo_agents.hub.server.history.service.runs import history_claim
 
     found = await run_curator(conn, project_id, view)
-    if found is None and view.kind == "judge":  # a judge run of the merge queue is guarded as the Curator's are
+    if found is None and view.kind == "judge":
         from evo_agents.hub.server.merge.service.judge import merge_claim
 
         found = await merge_claim(conn, view)
@@ -396,7 +391,7 @@ async def _curator_spec(conn: AsyncConnection, project_id: int, view: Run) -> Cu
     return None if found is None else CuratorSpec(**found)
 
 
-FOLLOW_UP_EVIDENCE_CHARS = 6000  # of the evidence of the run a fresh follow-up goes on from, in its prompt
+FOLLOW_UP_EVIDENCE_CHARS = 6000
 
 
 async def _follow_up_brief(conn: AsyncConnection, old_id: int) -> str:
@@ -417,7 +412,7 @@ async def _follow_up_brief(conn: AsyncConnection, old_id: int) -> str:
     return "\n\n".join(lines)
 
 
-LOST_KINDS = ("plan", "chat", "author", "step")  # the kinds whose next attempt goes on in a lost one's session
+LOST_KINDS = ("plan", "chat", "author", "step")
 
 
 async def _lost_attempt(conn: AsyncConnection, view: Run) -> LostAttempt | None:

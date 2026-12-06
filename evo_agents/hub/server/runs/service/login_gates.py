@@ -1,17 +1,5 @@
-"""The logins a claim reads (plan runs-survive-bad-machines, criterion a1; docs/workers.md, Logins a claim reads).
-
-A worker whose last heartbeat says the login of a runtime is one of runs.BLOCKING_LOGINS (unauthorized, missing) takes
-no run that would run that runtime on the machine's own login: a run that asks for it, or asks for any and gets it
-(``profiles.pick_runtime``), when the hub leases the run no account of it. A run is leased one when it took one already
-(``run_accounts``: a resumed run, one that failed over), runs through the model gateway on a runtime of the gateway,
-or, being no run of the Curator (whose charter names its accounts), finds one: a run of an agent in its agent's account
-pool (``accounts.repository.pool_runs.usable_member``), any other run among the env secrets bound to its project that
-reach the worker (``ops.repository.batches.leasable_runtimes``). A command run and a browser login run no model and pass. unknown
-never blocks: a daemon that cannot tell must not stop the queue.
-
-``Claimer`` reads the logins off the worker's row (``blocked``) and puts the runtimes with a working login first, so a
-run asking for any gets one of those. Each blocked runtime is a condition of the claim, keyed ``logins:<runtime>``,
-which the reasons a queued run waits (``queue_fit``) name with the runtime and its state."""
+"""The logins a claim reads: a worker whose runtime login is blocking takes no run that would use the machine's own
+login (docs/workers.md, Logins a claim reads)."""
 
 from __future__ import annotations
 
@@ -26,8 +14,8 @@ from evo_agents.hub.server.ops.repository.batches import LEASE_VARS, live_secret
 from evo_agents.hub.server.runs.service.profiles import allows_all, profile_rules
 from evo_agents.hub.tables import core as tables
 
-KEY = "logins"  # the prefix of the key of each condition: logins:<runtime>
-NO_MODEL = ("command", "browser")  # the kinds of run that run no model
+KEY = "logins"
+NO_MODEL = ("command", "browser")
 
 
 def blocked(health: dict | None) -> dict[str, str]:

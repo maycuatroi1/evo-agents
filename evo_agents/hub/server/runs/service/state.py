@@ -1,64 +1,6 @@
-"""How the hub moves a run, and what each move does to the queue, the run's log and its step in the plan.
-
-Every move goes through ``move_run``: it checks the move against ``runs.TRANSITIONS`` for its actor, changes the row
-only while the run is still in the state the caller read (under the caller's row lock), writes the ``state`` event
-the hub numbers in the run's log, and then records in the plan what the move means for the step:
-
-- a run that starts (``leased`` to ``running`` or ``interactive``) sets the step ``in_progress`` with the note
-  ``run #N on worker W``;
-- a run that ends ``done`` sets the step ``done`` with ``done_at`` (UTC date) and the evidence the run holds;
-- a run that ends ``failed`` or ``cancelled`` sets the step back to ``pending`` with a note saying why. A ``lost``
-  run is not the end of its dispatch: the next attempt is queued at once, and the step is left as it is.
-
-A plan run has no step of its own: its worker reports each step (POST /v1/worker/runs/{id}/steps/{key}, which writes it
-through ``write_step``), and the hub keeps each report as a ``system`` event of the run with a ``step_report`` key. A
-review run has no plan: its moves write none, and its end hands the owner the tier 2 proposals the day's Inbox has room
-for, and the notice ``run_failed`` when it failed (``proposals.review_ended``). A chat run has none either: its moves
-put its agent's reaction on the message that started it (``chats.service.runs.chat_run_moved``). A judge run writes no step
-either: its end moves its change of the Curator on, and a failure sends the notice ``run_failed``
-(``change_shift.judge_ended``); a replay run writes none either: its end moves its replay on, and a failure sends the
-notice ``run_failed`` (``replays.service.replay_ended``), as does a history run's (``history.service.runs.history_ended``); a release run
-writes none either: one that fails stops its release cycle, and one done with its branch waits for the hub to land it
-(``releases.service.claims.release_run_moved``); and a plan run of a plan the Curator made moves its change on as it ends
-(``change_shift.builder_ended``). Its moves write no step, except that a plan run that ends ``failed`` or
-``cancelled`` sets back to ``pending``, with the same notes, the steps that it, or an earlier attempt or run it went on
-from, reported and that are still ``in_progress``, and so does one that ends ``done`` because its owner chose an option
-of a decision that ends it (``finish_requested_at``). Any other plan run that ends ``done`` writes nothing.
-
-The plan is written as the member who dispatched the run, through PATCH's own write (``plans.apply_patch``: the
-item update of ``evo harness step``, with ``if_revision``), and retried up to PLAN_TRIES times when another write
-took the revision in between. The write is the step's record, not the run's truth: it runs in a savepoint, so a plan
-the dispatcher can no longer write (the writer role gone, the plan deleted or no longer valid) leaves the move in
-place and logs a warning. A step that is ``done`` already is never set back.
-
-A move also drops the owner's ask for a takeover once the run leaves leased and running, and for a handback once it
-leaves interactive, and notifies EVENTS_CHANNEL with the run's id, as every write of a run's events does, so the
-streams of the run (``run_events``) send the new event at once. It settles the run's agent time: ``run_seconds`` takes
-the whole seconds since ``counted_at`` (else since the agent started, else since the claim) while the run was in one
-of ``runs.CLOCK_STATES``, and ``counted_at`` moves on to where the count stopped, or is cleared when the run leaves
-those states; a heartbeat settles it the same way (``settle``). A move to ``waiting`` sets ``waiting_since`` (any other
-move clears it) and one to ``parked`` sets ``parked_at``. A run that ends cancels its decisions still open, unless the
-caller deals with them (``decisions=None``): the reaper lets those of a run parked too long expire, and an answer to a
-parked run hands them to the run that resumes it. The hub's decisions about what the run stands for
-(``runs.OUTLIVING_DECISION_CATEGORIES``: a stopped release cycle's, a Loop work item's) stay open, since what they
-decide outlives the run. A plan run that ends ``failed`` sends its owner the notice
-``run_failed``, and one that ends ``done`` with every step of its plan done the notice ``plan_finished``
-(``NOTIFIER.notify``); one that ends ``done`` because a new run resumes it sends nothing. A run of one step or an
-author run sends ``run_failed`` when its worker failed it with a cause of ``runs.PREFLIGHT_CAUSES`` (a repo the project
-lists no origin for, a credential or a program missing: ``notifications.service.run_notices.notify_preflight_failure``),
-and the move keeps the cause the worker reported as the run's failure_cause.
-
-What happens to the runs that lose their worker, and the reaper's passes over the runs, is ``runs.service.reaper``.
-
-A ``local`` run (``runs.routes.local``) is none of this: no worker holds it, so it has no lease, timeout, slot or attempts,
-and none of the passes above takes it (each leaves ``kind = 'local'`` out); the reaper's one pass over it ends the ones
-that sent nothing for ``runs.LOCAL_SILENT_SECONDS`` (``runs.service.local.end_silent``).
-
-A run that leaves the held states (it ends, waits in review, or is parked) gives back its credentials: ``move_run``
-marks its leases revoked in the same transaction (``credentials.end_leases``), and the GitHub tokens among them are
-revoked at GitHub once it commits, by the route that moved it and by every pass of the reaper
-(``credentials.revoke_tokens``).
-"""
+"""How the hub moves a run, and what each move does to the queue, the run's log and its step in the plan. Every move
+goes through ``move_run``, which checks it against ``runs.TRANSITIONS`` and changes the row only while the run is still
+in the state the caller read."""
 
 from __future__ import annotations
 
@@ -92,15 +34,12 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-RUNS_CHANNEL = "evo_runs"  # notified with a run's id when it is queued, so a waiting claim looks again
-EVENTS_CHANNEL = "evo_run_events"  # notified with a run's id when an event of it is written, so its streams look again
-PLAN_TRIES = 5  # writes of a step tried before giving up on revision conflicts
-MAX_NOTE_CHARS = 1000  # a note the hub sets on a step
-LEASE = timedelta(seconds=runs.LEASE_SECONDS)  # the api's own comes from EVO_HUB_RUN_LEASE_SECONDS
-# The kinds whose failed runs always carry a failure_cause: the worker's, else the hub's guess from the error. The
-# Curator's (review, judge, replay, history, probe, evolve; its Builder's are plan runs) for the night shift's breakers.
+RUNS_CHANNEL = "evo_runs"
+EVENTS_CHANNEL = "evo_run_events"
+PLAN_TRIES = 5
+MAX_NOTE_CHARS = 1000
+LEASE = timedelta(seconds=runs.LEASE_SECONDS)
 CAUSED_KINDS = ("step", "plan", "author", "chat", "review", "judge", "replay", "history", "probe", "evolve")
-# Columns a move may set besides the state, its times and the lease.
 MOVE_COLUMNS = frozenset({"worker_id", "runtime", "environment", "session_id", "commit_sha", "diffstat", "verify"})
 MOVE_COLUMNS |= {
     "evidence",
@@ -160,7 +99,7 @@ def _move(
     values = {
         "state": new,
         "event_seq": r.c.event_seq + 1,
-        "last_event_at": func.now(),  # the state event the move writes is the run's last event
+        "last_event_at": func.now(),
         "run_seconds": r.c.run_seconds + _elapsed(),
         "waiting_since": func.now() if new == "waiting" else None,
     }
@@ -174,7 +113,7 @@ def _move(
     values["lease_expires_at"] = func.coalesce(r.c.lease_expires_at, func.now() + lease) if held else None
     if new in runs.TERMINAL_STATES:
         values["finished_at"] = func.now()
-    elif old in runs.TERMINAL_STATES:  # a lost run re-attached (``runs.service.reattach``): it did not end after all
+    elif old in runs.TERMINAL_STATES:
         values |= {"finished_at": None, "error": None}
     if new in runs.CLOCK_STATES:
         in_clock = r.c.state.in_(runs.CLOCK_STATES)
@@ -187,7 +126,7 @@ def _move(
         values["takeover_requested_at"] = None
     if new not in runs.HANDBACK_STATES:
         values["handback_requested_at"] = None
-    if new == "cancelled":  # who and why, unless the owner's request of a held run kept them already
+    if new == "cancelled":
         for name, value in (("cancel_reason", reason or None), ("cancelled_by", actor or None)):
             values[name] = func.coalesce(r.c[name], columns.pop(name, value))
     values |= {name: _column_value(value) for name, value in columns.items()}
@@ -212,7 +151,7 @@ async def notify_queued(conn: AsyncConnection, run_id: int) -> None:
     r = tables.runs
     runtime = (await conn.execute(select(r.c.requested_runtime).where(r.c.id == run_id))).scalar_one_or_none()
     if runtime == runs.HUB_RUNTIME:
-        from evo_agents.hub import jobs  # procrastinate is read only when a hub run queues
+        from evo_agents.hub import jobs
 
         queue = jobs.JobQueue.in_transaction()
         await queue.defer(jobs.HUB_TURN, queueing_lock=f"hub-turn:{run_id}", connection=conn, run_id=run_id)
@@ -251,9 +190,9 @@ async def move_run(
     row = (await conn.execute(_move(run_id, old, new, error, columns, lease, reason, actor))).one_or_none()
     if row is None:
         raise runs.TransitionRefused(f"run {run_id} is no longer {old}: it moved meanwhile")
-    if actor == "reaper" and new in reaped_usage.ENDS:  # no report of its worker ends it, nor says what it spent
+    if actor == "reaper" and new in reaped_usage.ENDS:
         await reaped_usage.keep_usage(conn, run_id)
-    elif new in runs.TERMINAL_STATES and columns.get("usage") is not None:  # a total that may hold a lost run's spend
+    elif new in runs.TERMINAL_STATES and columns.get("usage") is not None:
         await reaped_usage.count_lost_once(conn, run_id)
     await _insert_event(conn, run_id, row.seq, "state", {"from": old, "to": new, "actor": actor, "reason": reason})
     cause, guessed = row.failure_cause, False
@@ -272,18 +211,18 @@ async def move_run(
     if new in runs.TERMINAL_STATES:
         from evo_agents.hub.server.runs.service import (
             tool_stats,
-        )  # it reads runs through the routes that import this module
+        )
 
         await tool_stats.record(conn, run_id)
     if new in runs.TERMINAL_STATES and decisions is not None:
         d = tables.decisions
         own = (d.c.run_id == run_id, d.c.state == "open", d.c.category.not_in(runs.OUTLIVING_DECISION_CATEGORIES))
         closed = await conn.execute(update(d).values(state=decisions).where(*own).returning(d.c.id))
-        if closed.first() is not None:  # the channels that sent their messages edit them (notifications.queue_edits)
+        if closed.first() is not None:
             await bus.soon(jobs.DELIVER_NOTIFICATIONS, conn)
-    if new not in runs.HELD_STATES:  # no worker holds it now: the hub takes back what it leased the run
+    if new not in runs.HELD_STATES:
         from evo_agents.hub.server import (
-            lease_ending,  # its routes read runs through the routes that import this module
+            lease_ending,
         )
 
         await lease_ending.end_leases(conn, run_id=run_id, by=f"run-{new}")
@@ -314,15 +253,15 @@ async def infer_failure_cause(conn: AsyncConnection, run_id: int, error: str | N
 class RunStep:
     run_id: int
     project: str
-    plan_id: str | None  # None for a review run, which works on no plan
-    step_key: str | None  # None for a plan run, whose writes name the step they are for
+    plan_id: str | None
+    step_key: str | None
     dispatcher_id: int
     dispatcher: str
     worker: str | None
     runtime: str
     attempt: int
     max_attempts: int
-    repo: str | None  # None for a plan run
+    repo: str | None
     branch: str | None
     commit_sha: str | None
     diffstat: dict | None
@@ -330,10 +269,10 @@ class RunStep:
     evidence: str | None
     error: str | None
     kind: str = "step"
-    repos: list | None = None  # a plan run's repos, each {"repo", "branch"}
+    repos: list | None = None
     project_id: int | None = None
-    failure_cause: str | None = None  # why it failed, as its worker reported it
-    proofs: list | None = None  # the proof of each criterion its step names, as a run of one step reported them
+    failure_cause: str | None = None
+    proofs: list | None = None
 
 
 def _run_step(run_id: int):
@@ -477,7 +416,7 @@ class StepNotWritten(Exception):
 
 async def _patched_step(conn: AsyncConnection, access, actor: Principal, found: RunStep, updates_for, where: dict):
     plan_id = found.plan_id
-    if plan_id is None:  # a run of no plan (a browser login session, a chat): no step to write
+    if plan_id is None:
         raise _Skipped(404, "the run is of no plan")
     for attempt in range(1, PLAN_TRIES + 1):
         held = await read_plan(conn, access, plan_id)
@@ -491,8 +430,7 @@ async def _patched_step(conn: AsyncConnection, access, actor: Principal, found: 
         if updates is None:
             return None
         try:
-            # A savepoint per try: a conflict rolls it back, which frees the plan's row for the other
-            # writer until the next try reads the plan again.
+            # a savepoint per try: a conflict rolls it back and frees the plan's row for the other writer
             async with conn.begin_nested():
                 stored, changed, _ = await plan_service.apply_patch(
                     conn,
@@ -569,7 +507,7 @@ async def write_step(
 
 async def run_ended(conn: AsyncConnection, found: RunStep, old: str, new: str, *, reason: str) -> None:
     from evo_agents.hub.server.notifications.service import (
-        run_notices,  # it reads runs through the routes that import this module
+        run_notices,
     )
 
     await run_notices.run_ended(conn, found, old, new, reason=reason)
@@ -580,67 +518,64 @@ async def record_move(
 ) -> int | None:
     found = await run_step(conn, run_id)
     if found.kind == "review":
-        # imported here: it reads runs through the routes that import this module
         from evo_agents.hub.server.curator.service import review_inbox
 
         await review_inbox.review_ended(conn, found, old, new, reason=reason)
         return None
     if found.kind == "judge":
         from evo_agents.hub.server.changes.service import (
-            shift as change_shift,  # it reads runs through the routes that import this module
+            shift as change_shift,
         )
 
         await change_shift.judge_ended(conn, found, old, new, reason=reason)
         return None
     if found.kind == "replay":
-        # it reads runs through the routes that import this module
         from evo_agents.hub.server.replays import service as replays
 
         await replays.replay_ended(conn, found, old, new, reason=reason)
         return None
-    if found.kind == "probe":  # it writes no step: its sessions reach the hub through its own route
+    if found.kind == "probe":
         from evo_agents.hub.server.probes.service import (
             runs as probe_runs,
-        )  # it reads runs through the routes that import this module
+        )
 
         await probe_runs.probe_ended(conn, found, old, new, reason=reason)
         return None
-    if found.kind == "evolve":  # it writes no step: its candidates and its end reach the hub through its own routes
-        # it reads runs through the routes that import this module
+    if found.kind == "evolve":
         from evo_agents.hub.server.evolve.service import runs as evolve_runs
 
         await evolve_runs.evolve_ended(conn, found, new, reason=reason)
         return None
-    if found.kind == "history":  # it writes no step: its facets reach the hub through its own routes
+    if found.kind == "history":
         from evo_agents.hub.server.history.service import (
             runs as history,
-        )  # it reads runs through the routes that import this module
+        )
 
         await history.history_ended(conn, found, new, reason=reason)
         return None
-    if found.kind == "author":  # it writes no step: the plan it authors reaches the hub through the run's own command
+    if found.kind == "author":
         await run_ended(conn, found, old, new, reason=reason)
         return None
-    if found.kind == "chat":  # it writes no step: its agent's reactions and replies are in its chat
+    if found.kind == "chat":
         from evo_agents.hub.server.chats.service.runs import (
-            chat_run_moved,  # it queues runs through the routes that import this
+            chat_run_moved,
         )
 
         await chat_run_moved(conn, run_id, new, old)
         return None
-    if found.kind == "task":  # it writes no step: its plugin gets the event task.result when it ends
+    if found.kind == "task":
         from evo_agents.hub.server.runs.service.task_dispatch import task_run_ended
 
         await task_run_ended(conn, run_id, new, old)
         return None
-    if found.kind == "question":  # it writes no step: its plugin gets the event agent.answer when it ends
-        from evo_agents.hub.server.question_dispatch import question_run_ended  # it queues runs through the routes too
+    if found.kind == "question":
+        from evo_agents.hub.server.question_dispatch import question_run_ended
 
         await question_run_ended(conn, run_id, new)
         return None
-    if found.kind == "release":  # it writes no step: its end moves its release cycle on
+    if found.kind == "release":
         from evo_agents.hub.server.releases.service.claims import (
-            release_run_moved,  # it reads runs through the routes too
+            release_run_moved,
         )
 
         await release_run_moved(conn, run_id, new, reason=reason)
@@ -649,7 +584,7 @@ async def record_move(
         revision = await release_plan_steps(conn, found, new, reason=reason, token_id=token_id)
         await run_ended(conn, found, old, new, reason=reason)
         from evo_agents.hub.server.changes.service import (
-            shift as change_shift,  # it reads runs through the routes that import this module
+            shift as change_shift,
         )
 
         await change_shift.builder_ended(conn, found, old, new, reason=reason)

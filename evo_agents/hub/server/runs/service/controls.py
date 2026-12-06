@@ -1,8 +1,5 @@
-"""The owner's controls of a run: cancel, takeover, handback, approve and rerun, each for the member who dispatched the
-run (403 for another member, 404 without a grant on the project), cancel, approve and rerun for an admin of its project
-too (``controlled_run``, ``admin_acts``), and the refusal of a token that would steer a run on a worker set to take runs
-dispatched from the web only (``web_only_steering``). An admin's rerun of another member's run is the admin's own run,
-on their workers with their accounts and secrets, and runs as them only when they ask (``Rerun.as_me``)."""
+"""The owner's controls of a run: cancel, takeover, handback, approve and rerun, for the member who dispatched it, and
+cancel, approve and rerun for an admin of its project too."""
 
 from __future__ import annotations
 
@@ -39,8 +36,7 @@ from evo_agents.hub.server.runs.service.worker_fit import shared_in
 from evo_agents.hub.server.security import WEB, Principal
 from evo_agents.hub.tables import core as tables
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
-# How a run of each kind that is never rerun runs again.
+log = logging.getLogger("evo_agents.hub.server.runs")
 AGAIN = {"chat": "mention its agent in the chat again", "task": "its plugin hands the task to its agent type again"}
 
 
@@ -141,7 +137,7 @@ async def cancel_run(engine, user: Principal, project: str, run_id: int, body: C
         if state in runs.TERMINAL_STATES:
             raise HTTPException(409, f"run {run_id} is {state}, which is final")
         if state in runs.HELD_STATES:
-            if cancel_requested_at is not None:  # asked already: nothing changes, nothing is audited
+            if cancel_requested_at is not None:
                 return await run_view(conn, run_id)
             r = tables.runs
             await conn.execute(
@@ -213,7 +209,7 @@ async def ask_control(engine, user: Principal, project: str, run_id: int, action
                 needs = "interactive"
             raise HTTPException(409, f"run {run_id} is {state}, so {why}: one may {verb} a run that is {needs}")
         asked = await (ask_takeover if takeover else ask_handback)(conn, run_id)
-        if asked:  # an ask repeated while open changes nothing and is not audited again
+        if asked:
             await audit_run(conn, user, access, action, run_target(project, plan_id, key, run_id))
         view = await run_view(conn, run_id)
     log.info("run control asked", extra={"action": action, "run_id": run_id, "state": view.state, "login": user.login})
@@ -292,7 +288,7 @@ async def rerun_in(
     activity = await plan_activity(conn, access.project_id, plan_id)
     no_plan_run(activity, plan_id)
     browser, identities, holder = await browsers.rerun_browser(conn, user, run_id, body)
-    worker = None if holder is None else await worker_as_pinned(conn, holder)  # the node that holds the identities
+    worker = None if holder is None else await worker_as_pinned(conn, holder)
     as_owner = await _rerun_as_owner(conn, run_id, body, behalf)
     run_access.refuse_onward(user, as_owner)
     new_id = await queue_run(
@@ -323,7 +319,7 @@ async def rerun_in(
     if as_owner:
         granted = f"{run_target(project, plan_id, key, new_id)} by=rerun of run:{run_id}"
         await run_access.record(conn, user, access.project_id, granted, granted=True)
-    if behalf is not None:  # the rerun is the admin's own run: their workers, accounts and secrets
+    if behalf is not None:
         did = f"ran it again as run #{new_id}, which they dispatched"
         await admin_acts.record_act(conn, user, access, run_id, behalf, "rerun", did, extra={"rerun_id": new_id})
     return await run_view(conn, new_id)
@@ -406,7 +402,7 @@ async def let_run_as_owner(conn: AsyncConnection, user: Principal, access, proje
     check_dispatcher(access)
     await check_seat(conn, user, "letting a run run as you")
     from evo_agents.hub.server.changes.service.policy import (
-        curator_policy,  # it reads runs through the routes of this package
+        curator_policy,
     )
 
     changed = False
@@ -429,7 +425,7 @@ async def let_run_as_owner(conn: AsyncConnection, user: Principal, access, proje
         try:
             await web_only_steering(conn, user, other.id, "let it run as you", "do it on the web", "changed")
         except HTTPException:
-            continue  # its worker takes runs dispatched from the web only: a token lets the run it named alone
+            continue
         await conn.execute(update(r).values(as_owner=True, as_owner_since=func.now()).where(r.c.id == other.id))
         done = f"{run_target(project, other.plan_id, other.step_key, other.id)} {how} chain={run_id}"
         await run_access.record(conn, user, access.project_id, done, granted=True)

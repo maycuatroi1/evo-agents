@@ -1,19 +1,5 @@
-"""Why a queued run waits (GET /v1/projects/{p}/runs/{id}/rerun-candidates of a queued run, the inbox's diagnosis of
-it, and the warning a dispatch answers with): each worker that could take it, with whether it can now and why not, the
-agent pools of the project, and, when no worker can, one line that says why with the command that fixes it.
-
-The hub reads each worker as its claim does (``claim_rules.read_claimer``) and checks the run against each condition of
-that claim on its own (``Claimer.stops`` and ``Claimer.conditions``, the parts of ``_dispatcher_clause`` for whose
-runs it takes), so what it says is what the claim does, with no second set of rules to drift from it. The workers it
-reads are those of the run's owner and those shared in the run's project, the worker the run is pinned to, or, for a
-run of an agent in pool mode, the nodes of the agent's pool (``agent_placement``), whoever owns them.
-
-A worker fits when nothing but a wait keeps it from the run: no free slot, a run of another member on a shared worker,
-a lost attempt of the run while it is not steady yet, another run of the plan editing the same files, too little
-free disk on its worktrees' drive (its daemon frees room), no free browser, or Chromium the hub asked it to install
-less than ``browser_install.UNFINISHED_AFTER`` ago. Anything else,
-an offline worker included, keeps it from the run until someone acts; a worker of the run's owner that lacks only
-Chromium gets the hub's request to install it on the reaper's next pass (``browser_install.ask_for_queued``)."""
+"""Why a queued run waits: each worker that could take it, whether it can now and why not, and one line with the
+command that fixes it when none can."""
 
 from __future__ import annotations
 
@@ -96,7 +82,7 @@ def _workers(run, home: Home | None):
     owner = select(u.c.login).where(u.c.id == w.c.owner_id).scalar_subquery()
     if home is not None:
         kg_pool = tables.worker_pools
-        shared = select(kg_pool.c.id).where(kg_pool.c.kg_shared)  # its KG runs may go there (``kg_shared_pool``)
+        shared = select(kg_pool.c.id).where(kg_pool.c.kg_shared)
         who = or_(w.c.pool_id == home.pool_id, and_(literal(run.kind in kg_shared_pool.KINDS), w.c.pool_id.in_(shared)))
     else:
         who = or_(w.c.owner_id == run.dispatched_by, and_(w.c.shared, serves))
@@ -312,7 +298,7 @@ def _version(row) -> str:
     return row.agent_version or "of an unknown version"
 
 
-_FIXED_REASONS = {  # the conditions whose reason reads nothing of the worker or the run
+_FIXED_REASONS = {
     "draining": (
         "is draining, and takes only the runs that resume one it parked: on its machine, "
         "`evo-agents worker drain --resume`",
@@ -323,7 +309,7 @@ _FIXED_REASONS = {  # the conditions whose reason reads nothing of the worker or
     "lost_here": ("lost an earlier attempt of the run and is not steady yet: it takes the run once it is", True),
     "lost_twice_here": ("lost the two attempts of the run before this one, and takes no third", False),
 }
-_DAEMON_REASONS = {  # the conditions a newer daemon passes: {version} is the worker's, {kind} the run's
+_DAEMON_REASONS = {
     "plan_runs": f"runs evo-agents {{version}}, and a plan run needs {runs.version_text(runs.PLAN_RUN_AGENT)} or "
     "later: update its daemon",
     "step_sessions": "its daemon (evo-agents {version}) runs no plan run with a session per step: update it",
@@ -380,7 +366,7 @@ async def _verdict(conn: AsyncConnection, run, row, profile, home) -> Verdict:
             "offline",
             (f"is offline: {_ago(row.last_heartbeat_at)}; start its daemon (`evo-agents worker service`)", False),
         )
-    elsewhere = run.project_id not in claimer.served  # the project it takes no run of says why: no checkout follows
+    elsewhere = run.project_id not in claimer.served
     for key in claimer.stops():
         if not (key == "checkout" and elsewhere):
             add(key, _stop_reasons(key, row, run, claimer))
@@ -392,7 +378,7 @@ async def _verdict(conn: AsyncConnection, run, row, profile, home) -> Verdict:
             for reason in await _dispatcher_reasons(conn, row, run):
                 add(key, reason)
             continue
-        if key == "remote_outage":  # waits: the first probe that reaches the remote ends the outage
+        if key == "remote_outage":
             for line in await remote_outages.held_reasons(conn, run.id):
                 add(key, (line, True))
             continue

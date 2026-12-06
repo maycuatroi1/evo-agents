@@ -111,7 +111,7 @@ async def _register(
     values = {**fields, "last_activity_at": func.now()}
     if body.title is not None:
         values["title"] = body.title
-    if found.state == "ended":  # the session is back
+    if found.state == "ended":
         values |= {"state": "running", "finished_at": None}
     await repository.set_run(conn, found.id, values)
     if found.state == "ended":
@@ -298,7 +298,7 @@ async def end_silent(engine: AsyncEngine, batch: int = 500, silent_for: int = ru
     for run_id in due:
         async with UnitOfWork(engine) as conn:
             found = await repository.lock_silent(conn, run_id, silent_for)
-            if found is None:  # it spoke meanwhile, or another reaper has it
+            if found is None:
                 continue
             reason = f"nothing from the session for {silent_for // 3600} h"
             await _end(conn, run_id, found.state, "hub", reason, "expired")

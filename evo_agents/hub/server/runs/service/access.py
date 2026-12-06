@@ -1,36 +1,5 @@
-"""A run that runs as its owner: the member who dispatched it lets its agent call the hub's REST API as them, with
-their grants on every project and hub admin when they are one, secrets, tokens and workers aside
-(``docs/credentials.md``).
-
-The owner chooses at dispatch (``as_me`` of POST /v1/projects/{p}/runs, .../plan-runs and .../runs/{id}/rerun, whose
-rerun keeps the choice of the run it reruns when it names none) and later (PUT /v1/projects/{p}/runs/{id}/access,
-``runs.service.controls.change_access``); the run that resumes a parked run and the next attempt of a lost one keep
-it (runs.as_owner), letting one run or stopping it lets or stops every run of its chain that the same member
-dispatched and that has not ended (``run_chain``), and the run's view says it (``Run.as_owner``). Only the kinds of AS_OWNER_KINDS may, and never a run
-of the Curator: the others are the hub's, its schedules' or a chat's, not one member's work.
-
-While the worker holding such a run asks for its leases (``credentials.lease_credentials``), ``lease`` adds one of kind
-HUB_KIND and provider RUN_ACCESS: the run's token ``evr_...``, a token of kind run of the owner in ``tokens`` (its
-SHA-256 alone, as for every token, and ``run:<id>`` as its host), which the lease names (credential_leases.token_id) and
-keeps sealed under its own id, so an ask made again hands the same token back; with the variable HUB_TOKEN_ENV and the
-hub's URL as base_url. The token is live while its lease is out (``security._authenticate_run``) and ends with it, at
-once: when the run leaves the held states or its worker gives it back or is revoked, when the owner loses writer on the
-project (``lease_ending.end_leases`` revokes the token of each run-access lease it ends), when the owner stops letting
-the run (``end_access``) and when the owner revokes the token itself (DELETE /v1/tokens/{id}, ``token_revoked``). A run
-that resumes gets a token of its own at its first ask. A worker of an older release reads the lease, masks its value and
-puts nothing of it into the agent's environment, which takes kind env alone.
-
-A KG run (``kg_run_access``), the Curator's, never runs as its owner: ``lease`` hands it a token of its own of the
-same kind instead, which reaches its project's KG routes alone.
-
-What the token never reaches is ``runs.service.access_rules``'s, and on the routes open to it every rule of the agent of a run
-holds (``Principal.acts_for_run``): it answers no decision (``decisions.answer_decision``), starts no run and hands no
-agent work unless the owner's run reach holds ``runs`` (``runs.service.access_rules.refuse_new_run``), approves nothing and lets no run run as its owner
-(``refuse_onward``). The rerun the agent of a triage makes never runs as its owner (``triage.service.actions``), and a stream
-the token opened stops at its next look once the token ended (``security.still_live``). Each grant and each stop is an
-audit row run_access.grant or run_access.revoke, each token a lease names is in the credential.lease row
-(``run-access=token:<id>``), and no log line, event, audit row or error holds the token.
-"""
+"""A run that runs as its owner: its agent calls the hub's REST API as the member who dispatched it, secrets, tokens
+and workers aside (docs/credentials.md)."""
 
 from __future__ import annotations
 
@@ -50,7 +19,7 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-AS_OWNER_KINDS = ("step", "plan", "author")  # the kinds of run an owner may let run as them
+AS_OWNER_KINDS = ("step", "plan", "author")
 ONWARD = (
     "a run's token (evr_...) never lets a run run as its owner, so no run passes the owner's account on: ask with "
     "as_me false, or let the owner choose with their own sign-in"
@@ -168,7 +137,7 @@ async def hub_lets(conn: AsyncConnection, run_id: int, *, auto: bool) -> str | N
     found = select(r.c.as_owner, r.c.kind, r.c.plan_id, r.c.project_id, r.c.dispatched_by, r.c.principal_id)
     row = (await conn.execute(found.where(r.c.id == run_id))).one()
     from evo_agents.hub.server.changes.service.policy import (
-        curator_policy,  # it reads runs through the routes of this package
+        curator_policy,
     )
 
     curator = await curator_policy(conn, row.project_id, row.kind, row.plan_id) is not None

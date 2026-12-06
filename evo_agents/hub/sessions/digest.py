@@ -17,7 +17,6 @@ from pathlib import Path
 
 from evo_agents.hub.client import FILE_MODE
 from evo_agents.hub.sessions import friction
-
 from evo_agents.hub.sessions.friction import MAX_NAME as MAX_NAME
 from evo_agents.hub.sessions.friction import MAX_PROGRAMS as MAX_PROGRAMS
 from evo_agents.hub.sessions.friction import MAX_SKILLS as MAX_SKILLS

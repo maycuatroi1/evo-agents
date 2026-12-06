@@ -1,25 +1,5 @@
-"""Runs that lose their worker, and the reaper's passes over the runs.
-
-``release_runs`` is what happens to the runs of a revoked worker, and ``recover_runs`` (the job hub.recover_runs,
-every minute) to the held runs that ran past their timeout (their agent time, ``run_seconds`` and the time since it was
-last settled, over ``timeout_s``: waiting for an answer and being parked do not count), to the runs whose lease ran
-out, to the runs that waited too long for an answer and to those parked too long. A run past its timeout fails, or is
-cancelled when its cancel was asked for, and is not tried again. Of the runs whose lease ran out, one whose cancel was
-asked for is cancelled, the last attempt fails, and any other run is lost, with its next attempt queued for the same
-step (``parent_run_id`` pointing back, the attempt one higher, the runtime the dispatch asked for) and the channel
-RUNS_CHANNEL notified with the new run's id. A run ``waiting`` for DECISION_WAIT is ``parked`` (cancelled instead
-when its cancel was asked for), at the first pass when a run queued for its full node waits for a slot, and one whose
-open decisions are all waits for a time or an event of the hub that
-wake later than that at the first pass, so no wait holds a worker: the worker's next heartbeat says park, and the
-slot is free; an author run waiting for its owner's reply in its chat is parked the same way. A run ``parked`` for
-PARKED_FOR is cancelled and its open decisions expire. A revoked worker also fails the runs pinned to it, held or
-queued, since no other worker may claim them, and cancels the runs parked on it, since only it has their session; an
-expired lease does not, since the worker may come back. ``prune_run_events`` (hub.prune_run_events, daily)
-deletes the events of runs that ended more than EVO_HUB_RUN_LOG_DAYS ago, and the sealed GitHub tokens past their end.
-A move to an end state writes the run's tool figures (``tool_stats.record``), which stay after its events go, and
-one of the reaper's to failed, lost or cancelled gives a run its worker left without a usage the usage its
-``usage_update`` events add up to (``reaped_usage``).
-"""
+"""Runs that lose their worker, and the reaper's passes over the runs: past their timeout, lease run out, waiting or
+parked too long (docs/workers.md, Run states)."""
 
 from __future__ import annotations
 
@@ -43,11 +23,11 @@ if TYPE_CHECKING:
     from evo_agents.hub.server.credentials.models.sealing import Sealer
     from evo_agents.hub.server.forge.client.github_app import GitHubApp
 
-log = logging.getLogger("evo_agents.hub.server.runs.service.state")  # the logger of the module it was split from
+log = logging.getLogger("evo_agents.hub.server.runs.service.state")
 
-RECOVER_BATCH = 500  # expired runs one pass of the reaper takes
-DECISION_WAIT = timedelta(seconds=runs.DECISION_WAIT_SECONDS)  # a run waiting this long for an answer is parked
-PARKED_FOR = timedelta(days=runs.PARKED_DAYS)  # a run parked this long is cancelled
+RECOVER_BATCH = 500
+DECISION_WAIT = timedelta(seconds=runs.DECISION_WAIT_SECONDS)
+PARKED_FOR = timedelta(days=runs.PARKED_DAYS)
 
 
 async def end_held(
@@ -96,8 +76,8 @@ async def _stays(conn: AsyncConnection, run_id: int) -> str | None:
 async def _other_node(conn: AsyncConnection, profile_id: int | None, worker_id: int) -> bool:
     if profile_id is None:
         return False
-    from evo_agents.hub.server.agents.repository import placement as homes  # they read the run modules: imported
-    from evo_agents.hub.server.agents.service import placement  # when used
+    from evo_agents.hub.server.agents.repository import placement as homes
+    from evo_agents.hub.server.agents.service import placement
 
     home = await homes.home_of(conn, profile_id)
     if home is None or not await homes.pinned_inside(conn, home, worker_id):
@@ -184,7 +164,7 @@ async def _end_late(engine: AsyncEngine, run_id: int, late_held: tuple, ended: C
             .with_for_update(skip_locked=True)
         )
         row = (await conn.execute(lock)).one_or_none()
-        if row is None:  # it ended meanwhile, or another pass took it
+        if row is None:
             return
         state, timeout_s, cancel = row.state, row.timeout_s, row.cancel
         reason = f"it ran past its timeout of {timeout_s // 60} minutes"
@@ -209,7 +189,7 @@ async def park_waiting(engine: AsyncEngine, batch: int, wait: timedelta, ended: 
     waits = exists().where(*open_of_run, is_wait)
     asks = exists().where(*open_of_run, ~is_wait)
     wakes_soon = exists().where(*open_of_run, is_wait, d.c.wake_at <= func.now() + wait)
-    only_waits = and_(r.c.kind != "author", waits, ~asks, ~wakes_soon)  # an author run waits for a reply in its chat
+    only_waits = and_(r.c.kind != "author", waits, ~asks, ~wakes_soon)
     waited_long = (
         r.c.state == "waiting",
         r.c.kind != "local",
@@ -227,13 +207,13 @@ async def park_waiting(engine: AsyncEngine, batch: int, wait: timedelta, ended: 
                 .with_for_update(of=r, skip_locked=True)
             )
             row = (await conn.execute(lock)).one_or_none()
-            if row is None:  # answered, ended or taken by another pass meanwhile
+            if row is None:
                 continue
-            if row.wanted:  # a run queued for its node waits for the slot it holds
+            if row.wanted:
                 reason = "a run queued for its node waits for the slot it holds"
-            elif row.kind == "author":  # it waits for a reply in its chat, not for an answer to a decision
+            elif row.kind == "author":
                 reason = f"nobody replied in its chat within {_hours(wait)}"
-            elif row.waits:  # it waits for a time or an event of the hub (``run_waits``), which resumes it
+            elif row.waits:
                 reason = "it waits for a time or an event of the hub, which resumes it"
             else:
                 reason = f"nobody answered its decision within {_hours(wait)}"
@@ -307,10 +287,10 @@ async def reap_pool_nodes(engine: AsyncEngine, sealer, github_app) -> dict:
 
 
 async def open_threads(engine: AsyncEngine, github_app: GitHubApp | None) -> None:
-    from evo_agents.hub.server.triage.service import threads as triage  # it reads runs through this module
+    from evo_agents.hub.server.triage.service import threads as triage
 
     await triage.open_stale(engine)
-    from evo_agents.hub.server.merge.service import draft_pulls  # it opens threads through triage
+    from evo_agents.hub.server.merge.service import draft_pulls
     from evo_agents.hub.server.orchestrator.service import threads as orchestrator
 
     await orchestrator.open_idle(engine)
@@ -339,7 +319,7 @@ async def end_lease_expired(engine: AsyncEngine, batch: int, ended: Counter) -> 
                 .with_for_update(of=r, skip_locked=True)
             )
             row = (await conn.execute(lock)).one_or_none()
-            if row is None:  # a heartbeat extended it, or another pass took it
+            if row is None:
                 continue
             reason = f"its worker {row.worker} stopped extending the lease"
             ended[
@@ -370,46 +350,46 @@ async def recover_runs(
     ended: Counter[str] = Counter()
     await end_timed_out(engine, batch, ended)
     expired = await end_lease_expired(engine, batch, ended)
-    from evo_agents.hub.server import workflow_waits  # it moves runs through this module
+    from evo_agents.hub.server import workflow_waits
     from evo_agents.hub.server.runs.service import run_waits
 
-    await workflow_waits.poll(engine, github_app, batch)  # the workflow runs waits name, read at GitHub: their events
-    await workflow_waits.poll_pulls(engine, github_app, batch)  # and the pull requests waits name
+    await workflow_waits.poll(engine, github_app, batch)
+    await workflow_waits.poll_pulls(engine, github_app, batch)
     await run_waits.wake_waits(engine, batch)  # first, so a wait that came wakes before its run is parked or expires
-    await run_waits.wake_network_waits(engine, batch)  # a worker that reaches its network again, or a handover
+    await run_waits.wake_network_waits(engine, batch)
     await park_waiting(engine, batch, decision_wait, ended)
-    await run_waits.resume_answered(engine, batch)  # a run parked in the pass its wait woke, the answer untaken
-    from evo_agents.hub.server import wait_cycles  # it wakes waits through run_waits
+    await run_waits.resume_answered(engine, batch)
+    from evo_agents.hub.server import wait_cycles
 
-    await wait_cycles.answer_ended(engine)  # an asked run that ended and left its asker's wait open
-    await wait_cycles.break_cycles(engine)  # two runs that wait on each other: the one below gets the other's answer
-    from evo_agents.hub.server.decisions.service import autopilot, reminders, twins  # they resume runs through this
+    await wait_cycles.answer_ended(engine)
+    await wait_cycles.break_cycles(engine)
+    from evo_agents.hub.server.decisions.service import autopilot, reminders, twins
 
-    await twins.twins_pass(engine, batch)  # a decision merged into one answered or ended since, its run locked then
-    await autopilot.autopilot_pass(engine, batch)  # a reversible decision nobody answered, where the policy allows
+    await twins.twins_pass(engine, batch)
+    await autopilot.autopilot_pass(engine, batch)
     await reminders.remind_pass(engine, batch, parked_for)  # before the expiry, so no decision expires unreminded
     await expire_parked(engine, batch, parked_for, ended)
     from evo_agents.hub.server.runs.service import local as local_runs
 
-    await local_runs.end_silent(engine, batch)  # a local run no worker holds: it is neither lost nor parked
-    from evo_agents.hub.server import question_dispatch  # it moves runs through this module
+    await local_runs.end_silent(engine, batch)
+    from evo_agents.hub.server import question_dispatch
 
-    await question_dispatch.expire_queued(engine, batch, ended)  # a question run no worker claimed in time
+    await question_dispatch.expire_queued(engine, batch, ended)
     await open_threads(engine, github_app)
     from evo_agents.hub.server.browser.service import (
-        install as browser_install,  # it reads queued runs through queue_fit
+        install as browser_install,
     )
 
-    await browser_install.ask_for_queued(engine)  # a queued browser run whose owner's worker lacks only Chromium
-    from evo_agents.hub.server.ops.service import queue as ops_queue  # plan hub-steward
+    await browser_install.ask_for_queued(engine)
+    from evo_agents.hub.server.ops.service import queue as ops_queue
     from evo_agents.hub.server.systems.service import seed as system_seed
 
-    await system_seed.seed_pass(engine)  # a project with no system gets its default orchestrator system, once
-    await ops_queue.ops_pass(engine)  # the operations events of each project with ops on, gathered by cause
-    from evo_agents.hub.server.runs.service import stuck  # it moves runs through this module
+    await system_seed.seed_pass(engine)
+    await ops_queue.ops_pass(engine)
+    from evo_agents.hub.server.runs.service import stuck
 
-    await stuck.sweep(engine)  # runs no worker can take or no decision resumes, and plans nothing ever ran: told
-    from evo_agents.hub.server.runs.service import follow_ups  # it moves runs through this package
+    await stuck.sweep(engine)
+    from evo_agents.hub.server.runs.service import follow_ups
 
     async with engine.begin() as conn:  # before the pass below: a follow-up pinned to a revoked worker goes fresh
         await follow_ups.send_stranded_fresh(conn, batch)
@@ -433,7 +413,7 @@ async def recover_runs(
     from evo_agents.hub.server import lease_ending
     from evo_agents.hub.server.credentials.service import share_leases
 
-    async with engine.begin() as conn:  # the leases still out under a share that was revoked or ended
+    async with engine.begin() as conn:
         await share_leases.end_lapsed(conn)
     await lease_ending.revoke_tokens(engine, sealer, github_app)
     return report
@@ -459,5 +439,5 @@ async def prune_run_events(engine: AsyncEngine, days: int, store=None) -> dict:
         extra={"deleted": deleted, "runs": len(counted), "days": days, "tokens_dropped": dropped},
     )
     pruned = await output_prune.prune_tool_outputs(engine, store, days)
-    pruned |= await attachment_prune.prune_run_files(engine, store, days)  # the files of the runs' messages
+    pruned |= await attachment_prune.prune_run_files(engine, store, days)
     return {"deleted": deleted, "days": days, "tokens_dropped": dropped, **pruned}

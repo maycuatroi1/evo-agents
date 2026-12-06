@@ -200,9 +200,7 @@ LONGEST_TIMEOUT_MIN = 24 * 60
 RESUME_KINDS = ("plan", "author", "chat", "task")
 SESSION_KINDS = RESUME_KINDS
 PlanTimeout = Literal[2, 4, 8, 24]
-PLAN_TIMEOUT_CHOICES: tuple[int, ...] = get_args(
-    PlanTimeout
-)
+PLAN_TIMEOUT_CHOICES: tuple[int, ...] = get_args(PlanTimeout)
 
 HeldState = Literal["leased", "running", "interactive", "verifying", "waiting"]
 HELD_STATES: tuple[str, ...] = get_args(HeldState)

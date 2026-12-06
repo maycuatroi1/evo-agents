@@ -1,13 +1,5 @@
-"""What a worker reports: its heartbeat (POST /v1/worker/heartbeat), which records the machine, the commit its daemon
-runs, what the daemon found of updating itself and what it last did for the graphs it keeps fresh (kg_sync), extends
-the leases of the runs it holds and answers what to do with each, the worker's settings (its version lock among them),
-where the tag nightly pointed when the hub last read it, the owner's open Update now
-(``evo_agents.hub.server.update_now``, which the heartbeat may end), the owner's open Install browser
-(``evo_agents.hub.server.browser.service.install``, which the heartbeat may end too), the Chromium a daemon of feature
-browser starts for a run (``_browser``), for a daemon that runs them the runtimes of the plugins its owner accepted
-(``plugin_runtimes.offered``), and for a daemon of feature kg_sync the projects whose graph it keeps fresh
-(``kg_duties``); and the move of a run it holds (POST /v1/worker/runs/{id}/state), checked against the transition table
-with the worker as actor."""
+"""What a worker reports: its heartbeat, which records the machine, extends the leases of its runs and answers what to
+do with each, and its reports of a run's state."""
 
 from __future__ import annotations
 
@@ -48,7 +40,7 @@ from evo_agents.hub.server.workers.repository import networks as worker_networks
 from evo_agents.hub.server.workers.repository import placement as worker_placement
 from evo_agents.hub.tables import core as tables
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
+log = logging.getLogger("evo_agents.hub.server.runs")
 
 
 def _steady_since():
@@ -61,7 +53,7 @@ def _self_update(body: HeartbeatRequest) -> dict:
     w = tables.workers
     report = body.self_update
     if report is None:
-        return {"agent_commit": body.agent_commit, "self_update": null(), "self_update_since": None}  # SQL NULL
+        return {"agent_commit": body.agent_commit, "self_update": null(), "self_update_since": None}
     same = w.c.self_update["state"].astext == report.state
     return {
         "agent_commit": body.agent_commit,
@@ -81,7 +73,7 @@ def _health(body: HeartbeatRequest) -> dict | None:
     for key in ("reserve_gb", "headroom_gb", "engine_gb", "engine_unused_gb", "total_gb"):
         if found.get("disk") and found["disk"].get(key) is None:
             del found["disk"][key]
-    for key in ("cpu", "memory"):  # an older daemon's report is kept as it sent it
+    for key in ("cpu", "memory"):
         if found.get(key) is None:
             found.pop(key, None)
     return found
@@ -143,7 +135,6 @@ async def _extras(conn, worker_id: int, body: HeartbeatRequest, settings: Worker
         offered = await plugin_runtimes.offered(conn, worker_id, settings.plugins)
         return [PluginRuntime(**runtime.to_json()) for runtime in offered]
 
-    # the job hub.read_nightly reads GitHub, never a heartbeat
     nightly = await _optional(conn, "nightly", worker_id, lambda: update_now.nightly_read(conn), None)
     asked = await _optional(
         conn, "update_now", worker_id, lambda: update_now.settle(conn, worker_id, body, nightly), None
@@ -209,7 +200,7 @@ async def record_heartbeat(
         w = tables.workers
         # one band at a time; FOR NO KEY UPDATE, which the INSERT of a run pinned to the worker does not wait for
         was = await conn.scalar(select(w.c.health).where(w.c.id == worker_id).with_for_update(key_share=True))
-        health = ops_events.with_band(_health(body), was)  # the band it had holds while free disk is near the reserve
+        health = ops_events.with_band(_health(body), was)
         held = await conn.execute(
             update(w)
             .values(
@@ -247,7 +238,7 @@ async def record_heartbeat(
         )
         fields = dict(held.one()._mapping)
         machine, owner_id = fields.pop("machine"), fields.pop("machine_owner")
-        fields["labels"] = list(dict.fromkeys(fields["labels"]))  # its own, then its pool's (worker_pools)
+        fields["labels"] = list(dict.fromkeys(fields["labels"]))
         served_names = list((await conn.execute(served)).scalars())
         settings = WorkerSettings(
             **fields, projects=served_names, guard=guard.digest_of(await guard.cached_policy(conn, cache))
@@ -297,7 +288,7 @@ async def record_heartbeat(
                     renew=run_id in reattached,
                 )
             )
-        elif run_id in parked:  # let go of it without cancelling: its session goes on, or will, on this worker
+        elif run_id in parked:
             controls.append(
                 RunControl(
                     id=run_id,
@@ -325,7 +316,6 @@ async def record_heartbeat(
     )
 
 
-# what a report without a move may set
 SAME_COLUMNS = ("session_id", "commit_sha", "diffstat", "verify", "usage", "model_used", "routing")
 
 
@@ -360,12 +350,11 @@ async def apply_state_report(app_state, user: Principal, run_id: int, body: Stat
         row = await _reported_run(conn, run_id, worker_id)
         state, _, _, cancel_requested_at, kind, _ = row
         columns = _reported_columns(body)
-        if "routing" in columns:  # what the hub rated stays, and a scorer's choice moves the run's gateway prefix
+        if "routing" in columns:
             columns["routing"] = await token_strategy.reported(conn, run_id, columns["routing"])
-        if state == body.state:  # a resend, or news without a move: kept, and nothing moves
+        if state == body.state:
             news = {name: value for name, value in columns.items() if name in SAME_COLUMNS}
-            if news and state in runs.HELD_STATES:  # a column the report leaves out keeps its value; a run that
-                # ended (done, failed, review) keeps what it ended with: a resend after it writes nothing
+            if news and state in runs.HELD_STATES:
                 r = tables.runs
                 await conn.execute(update(r).values(**news).where(r.c.id == run_id))
                 await _spent(conn, run_id, news)
@@ -374,7 +363,7 @@ async def apply_state_report(app_state, user: Principal, run_id: int, body: Stat
         await _check_answer(conn, run_id, kind, body)
         error = await _moved_columns(conn, run_id, name, body, columns)
         cause = body.failure_cause
-        if body.state == "failed":  # an older daemon's checkout of a remote no worker reaches, a refusal of the model
+        if body.state == "failed":
             cause, error = remote_outages.reported(cause, error)
             if cause is not None:
                 columns["failure_cause"] = cause
@@ -386,7 +375,6 @@ async def apply_state_report(app_state, user: Principal, run_id: int, body: Stat
             )
             if held is None:
                 other = await reroute.next_worker(conn, run_id, state, cause, error)
-        # a run ``held`` ended lost, its next attempt queued, held while the outage of its remote lasts
         if held is None and other is not None:
             await reroute.move_on(conn, run_id, state, other, error=error, columns=columns, token_id=user.token_id)
         elif held is None:
@@ -403,20 +391,20 @@ async def apply_state_report(app_state, user: Principal, run_id: int, body: Stat
             )
         await _spent(conn, run_id, columns)
         if body.state == "waiting" and kind == "author":
-            from evo_agents.hub.server.chats.service import author as author_chat  # it reads runs through this package
+            from evo_agents.hub.server.chats.service import author as author_chat
             from evo_agents.hub.server.loop.author_mode import turn_ended
 
-            if not await turn_ended(conn, run_id):  # an author run of the Loop that put its plan: the hub ends it
+            if not await turn_ended(conn, run_id):
                 await author_chat.notify_waiting(conn, run_id)
         view = await run_view(conn, run_id)
     log.info("run moved", extra={"run_id": run_id, "from": state, "to": body.state, "worker_id": worker_id})
-    if body.state not in runs.HELD_STATES:  # the move gave back the run's leases: revoke its GitHub tokens now
+    if body.state not in runs.HELD_STATES:
         from evo_agents.hub.server import lease_ending
 
         await lease_ending.revoke_tokens(
             app_state.engine, app_state.sealer, lease_ending.revoker(app_state), run_id=run_id
         )
-        sync = getattr(app_state, "gateway_sync", None)  # its key of the gateway, if any: taken back now
+        sync = getattr(app_state, "gateway_sync", None)
         if sync is not None:
             sync.poke()
     return view
@@ -484,7 +472,7 @@ async def _check_answer(conn, run_id: int, kind: str, body: StateReport) -> None
     if question and (body.answer is None or not body.answer.strip()):
         raise HTTPException(422, f"run {run_id} is a question run: report done with its answer, or failed (no_answer)")
     if question:
-        from evo_agents.hub.server.question_dispatch import keep_answer  # it queues runs through this package
+        from evo_agents.hub.server.question_dispatch import keep_answer
 
         await keep_answer(conn, run_id, body.answer)
 
