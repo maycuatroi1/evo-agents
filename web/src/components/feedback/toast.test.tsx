@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Route } from "next";
 import { afterEach, describe, expect, it, vi } from "vitest";

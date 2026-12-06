@@ -11,7 +11,7 @@ export const FLOOR = 2;
 const SOURCE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const GENERATED = new Set(["src/lib/api/schema.d.ts", "next-env.d.ts"]);
 const DIRECTIVE =
-  /^(\/\/\/\s*<reference|\/[/*]\s*(eslint-|eslint\s|global\s|@ts-|prettier-ignore|istanbul\s|c8\s|v8\s|webpack|@vite-ignore|[#@]__PURE__|biome-ignore))/;
+  /^(\/\/\/\s*<reference|\/[/*]\**\s*(eslint-|eslint\s|global\s|@ts-|prettier-ignore|istanbul\s|c8\s|v8\s|webpack|@vite-ignore|[#@]__PURE__|biome-ignore|@vitest-environment|@jest-environment))/;
 
 export const isDirective = (comment) => DIRECTIVE.test(comment.trim());
 

@@ -65,6 +65,7 @@ describe("nav", () => {
       ["curator", "improvement"],
       ["agents", "knowledge"],
       ["memories", "knowledge"],
+      ["rules", "knowledge"],
       ["skills", "knowledge"],
       ["browser", "knowledge"],
       ["plugins", "apps"],
