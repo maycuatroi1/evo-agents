@@ -1,58 +1,6 @@
 """``evo-agents kg eval``: how well kg_search and kg_context find what a question asks for, next to grep.
 
-A question set is a JSONL file, one question a line:
-
-    {"id": "q1", "question": "where are results ranked", "type": "words", "project": "demo",
-     "files": ["app:app/search.py"], "nodes": ["symbol:app:app/search.py::rank_results"]}
-
-``question`` is what the tools are asked, ``type`` groups the questions in the report, and the answers are ``files``
-(``repo:path``, or a path in any repo) and ``nodes`` (node ids or aliases); a question needs at least one, and each
-entry is one answer. ``project`` picks the graph (default: the command's ``--project``, else the project of the
-current directory), ``repo`` keeps grep to one repo of the project, and ``id`` defaults to ``line N``. Other keys
-are kept for whoever wrote the set and not read.
-
-A set may open with a header line, ``{"set": "evo-agents", "version": 3}``: the set's name and version, which the report
-names. The hub keeps a project's versioned set (``evo-agents hub kg eval-set push|pull``), and ``pull`` writes that
-header. Each question falls in one part of the set by the hash of its id (``split_of``): HOLDOUT_SHARE of them in
-``holdout``, the rest in ``tune``, the same on every machine and on the hub. Ranking is tuned on ``tune``
-(``--split tune``); ``holdout`` is what the hub's nightly evaluation asks (``evo_agents.hub.kg.eval.health``), and the
-ranking code may not import this module (lint-imports, contract kg-ranking-not-eval).
-
-Each question goes through each method with the same fixed budget:
-
-- ``kg_search``: the question as the query, ``limit`` results, read in order.
-- ``kg_context``: the question as the query, ``budget_tokens``, its nodes in order (the seeds first).
-- ``grep``: ``git grep`` of the question's terms (the whole question when it has no space, then its words of three
-  letters or more that are not stop words, at most GREP_MAX_TERMS) in the checkouts of the project's repos: files
-  ranked by how many terms they hold, then by how many lines match, then by path, printed ``path:line:text`` with at
-  most GREP_LINES_PER_FILE lines a file, cut at ``budget_tokens``. Only the files shown count.
-
-A node of the graph answers a file when its path (``props.path``, or the file a section belongs to) is the answer's
-and its repo, when the node names one, is the answer's too; it answers a node when its id or one of its aliases is
-that node. A file grep shows answers a file the same way, and a node whose id names a file (``symbol:R:P::Q``,
-``R:file:P``) when that is the file: grep finds a symbol by the file that defines it.
-
-The report has, per question type and method: the questions run, Recall@1 and Recall@5 (the share of a question's
-answers in its first k results, averaged over the questions), hit@5 (the share of questions with an answer in the
-first 5), capped Recall@5 (the answers in the first 5 over min(5, the question's answers), averaged), MRR (one over the
-rank of the first answer found, 0 when none is), the share of questions with no result (an error counts as none), the
-answers found anywhere in the output per 1,000 tokens of output (summed over the questions), the mean tokens of an
-output, the tokens per hit (the mean tokens over hit@5) and per answer found (the mean tokens over Recall@5), None when
-nothing was found, and the 95th percentile of the time a call took (nearest rank). Tokens are estimated as in the
-hub's handoff: UTF-8 bytes / 3, rounded up.
-
-Line answers. A question may also give ``lines``: an object from a file (``repo:path``, or a path) to its answer
-ranges, ``{"app:app/search.py": [[10, 24], "40-52"]}``, or a list of ``"repo:path:10-24"``; ranges are closed and count
-from line 1. The files of ``lines`` are answer files too. A set with ``lines`` (or ``--acc``) adds columns: the lines
-each method returned in order, a result being the lines its node carries (a symbol's ``line`` to ``end_line``, a
-section's ``span``, the passage ``kg_search`` matched), the whole file for a result that is only a file, cut at
-``line_budget`` lines (LINE_BUDGET, 500), are scored as precision, recall and F1 over the distinct lines, Context
-Efficiency (answer lines over all lines returned, a line twice counting twice) and nDCG over the lines in order; and
-Acc@k, the share of questions whose answer files (with ``files``) or nodes (with ``nodes``) are all in the first k
-results. Grep's lines are the ones it prints. Without ``lines`` and ``--acc`` the columns are the ones before.
-
-The command only reads: the graph through the tools of a local store or the hub, the checkouts through git.
-"""
+The question set, the methods and the numbers: docs/kg-eval.md."""
 
 from __future__ import annotations
 
@@ -72,28 +20,26 @@ from evo_agents.kg.project import ProjectError, resolve_project
 
 METHODS = ("kg_search", "kg_context", "grep")
 KS = (1, 5)
-DEFAULT_LIMIT = 10  # kg_search's own default
-DEFAULT_BUDGET_TOKENS = 3000  # kg_context's own default
-MIN_BUDGET_TOKENS, MAX_BUDGET_TOKENS = 500, 8000  # what kg_context takes
-MAX_LIMIT = 25  # what kg_search takes
+DEFAULT_LIMIT = 10
+DEFAULT_BUDGET_TOKENS = 3000
+MIN_BUDGET_TOKENS, MAX_BUDGET_TOKENS = 500, 8000
+MAX_LIMIT = 25
 GREP_MAX_TERMS = 8
 GREP_MIN_TERM = 3
 GREP_LINES_PER_FILE = 3
 GREP_LINE_CHARS = 200
 GREP_TIMEOUT = 60.0
 ALL_TYPES = "all"
-LINE_BUDGET = 500  # lines a method may return and be scored on, with ``lines`` answers (--line-budget)
+LINE_BUDGET = 500
 ACC_KS = (1, 5, 10)
 SPAN = re.compile(r"lines? (\d+)(?:-(\d+))?")
 RANGE = re.compile(r"(\d+)\s*-\s*(\d+)")
 LINE_ENTRY = re.compile(r"(?P<file>.+):(?P<start>\d+)-(?P<end>\d+)")
-HIT_K = 5  # hit@5, capped Recall@5 and the tokens per hit and per answer found read the first HIT_K results
+HIT_K = 5
 TUNE, HOLDOUT = "tune", "holdout"
 SPLITS = (TUNE, HOLDOUT)
-HOLDOUT_SHARE = 0.3  # of the questions of a set, by the hash of their id: changing it moves questions between parts
-# `kg eval-questions` (evo_agents.hub.kg.eval.plans): the type of its questions, what of a step asks, the most files a step
-# may change and still make one question; with --from-sessions (evo_agents.kg.eval.sessions) the type of its
-# questions and the days of transcripts it reads. Here so that building the command line imports nothing of the hub.
+HOLDOUT_SHARE = 0.3
+# Defaults of the hub's `kg eval-questions`, here so that building its command line imports nothing of the hub.
 PLAN_STEP_TYPE = "plan-step"
 PLAN_TEXTS = ("title", "what")
 DEFAULT_MAX_FILES = 20
@@ -120,9 +66,9 @@ class Question:
     type: str
     project: str | None = None
     repo: str | None = None
-    files: tuple[tuple[str | None, str], ...] = ()  # (repo or None, path)
+    files: tuple[tuple[str | None, str], ...] = ()
     nodes: tuple[str, ...] = ()
-    lines: tuple[tuple[str | None, str, int, int], ...] = ()  # (repo or None, path, first line, last line), closed
+    lines: tuple[tuple[str | None, str, int, int], ...] = ()
 
     @property
     def answers(self) -> int:
@@ -157,9 +103,9 @@ class Outcome:
     tokens: int = 0
     ms: float = 0.0
     error: str | None = None
-    skipped: str | None = None  # why the method could not run on this question: it is left out of the numbers
-    line_stats: dict | None = None  # the line scores, for a question with ``lines`` (``score_lines``)
-    file_ranks: list[int | None] | None = None  # each answer file's rank among the distinct files shown (kg methods)
+    skipped: str | None = None
+    line_stats: dict | None = None
+    file_ranks: list[int | None] | None = None
 
     @property
     def found(self) -> int:
@@ -299,7 +245,7 @@ def parse_question(entry, number: int) -> tuple[Question | None, list[str]]:
     if problems:
         return None, problems
     answer_files = [split_file(f) for f in files]
-    for repo_name, path, _, _ in lines:  # the files of the line answers are answer files
+    for repo_name, path, _, _ in lines:
         if (repo_name, path) not in answer_files:
             answer_files.append((repo_name, path))
     question = Question(
@@ -391,10 +337,10 @@ def node_file(node: dict) -> tuple[str | None, str | None]:
     repo = props.get("repo")
     key = props.get("key")
     if repo is None and isinstance(key, list) and key and isinstance(key[0], str):
-        repo = key[0]  # a Symbol's PG-Keys key: [repo, path, qualname]
+        repo = key[0]
     path = props.get("path")
     if not path and isinstance(props.get("item"), str):
-        named = id_file(props["item"])  # a Section: the document it is part of
+        named = id_file(props["item"])
         path = named[1] if named else None
     return repo, path
 
@@ -437,7 +383,7 @@ def _no_length(repo: str | None, path: str) -> int | None:
     return None
 
 
-Item = tuple  # (repo or None, path or None, first line or None, last line or None): whole file when no lines
+Item = tuple
 
 
 def node_span(node: dict, matched: dict | None = None) -> tuple[int | None, int | None]:
@@ -465,7 +411,7 @@ def node_items(nodes: list[dict], matched: dict | None = None) -> list[Item]:
 
 def _expand(item: Item, room: int, file_length: Callable[[str | None, str], int | None]) -> Iterable[tuple]:
     repo, path, first, last = item
-    if first is None:  # the file whole; its length when a checkout has it, else what room is left
+    if first is None:
         first, last = 1, file_length(repo, path) or room
     for number in range(first, min(last, first + room - 1) + 1):
         yield repo, path, number
@@ -565,7 +511,7 @@ class GrepFile:
     path: str
     terms: set = field(default_factory=set)
     lines: int = 0
-    shown: list = field(default_factory=list)  # (line number, text), at most GREP_LINES_PER_FILE
+    shown: list = field(default_factory=list)
 
 
 def grep_checkout(repo: str, checkout: Path, terms: list[str], ref: str | None) -> dict[str, GrepFile]:

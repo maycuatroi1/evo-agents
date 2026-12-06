@@ -1,9 +1,4 @@
-"""Code items: which extractor reads one, through the registry CODE_EXTRACTORS, and the facts each makes of it.
-
-A source's code backend (``code.backend``: auto, python-ast, graphify-ast, scip or none) chooses for each code item an
-extractor whose key (``python-ast``, ``graphify-ast@<version>``, ``none``, with ``+scip`` when it also reads the
-item's SCIP data) enters the structure stage's memo key and the build's coverage.
-"""
+"""Code items: which extractor of the registry CODE_EXTRACTORS reads one, and the facts each makes of it."""
 
 from __future__ import annotations
 
@@ -17,8 +12,7 @@ from evo_agents.kg.extract import graphify as gfy
 from evo_agents.kg.extract import python as py_extract
 from evo_agents.kg.pipeline.facts import edge, frag_unit, item_unit, node, ref
 
-SCIP_MARK = "+scip"  # an extractor that also read the item's SCIP data (``pipeline.scip_facts``)
-# The optional extra behind the graphify-ast code backend (symbols for about 40 languages).
+SCIP_MARK = "+scip"
 GRAPHIFY_INSTALL = "pip install 'evo-ak[graphify]' or uv tool install 'evo-ak[graphify]'"
 
 
@@ -108,9 +102,7 @@ def code_coverage(backend: str, items: Sequence[tuple[dict, str]]) -> dict:
     typed = 0
     for _, extractor in items:
         typed += extractor.endswith(SCIP_MARK)
-        name = extractor.removesuffix(SCIP_MARK).partition("@")[
-            0
-        ]  # the backend, without the version the memo key carries
+        name = extractor.removesuffix(SCIP_MARK).partition("@")[0]
         extractors[name] = extractors.get(name, 0) + 1
     fallback: dict[str, int] = {}
     if backend == "auto" and not gfy.available():
@@ -142,8 +134,8 @@ def code_coverage(backend: str, items: Sequence[tuple[dict, str]]) -> dict:
     return out
 
 
-COMMENT_LINE = re.compile(r"(?:///?|/\*+|\*+/?|#(?![!\[])|--)\s?")  # a line of a comment, by how it starts
-ANNOTATION = re.compile(r"@|#\[")  # a decorator or an attribute between a comment and its definition
+COMMENT_LINE = re.compile(r"(?:///?|/\*+|\*+/?|#(?![!\[])|--)\s?")
+ANNOTATION = re.compile(r"@|#\[")
 
 
 def leading_comment(lines: list[str], line: int | None) -> str | None:
@@ -209,7 +201,7 @@ class PythonAst(CodeExtractor):
         for sym in result["symbols"]:
             facts += symbol_facts(record, source_id, sym, unit_for(sym["top"]), by_qual)
         for name, qual in (result.get("aliases") or {}).items():
-            if qual in by_qual:  # `print_json = _print_json`: an import of `print_json` reaches `_print_json`
+            if qual in by_qual:
                 facts.append({"t": "ident", "type": "alias", "key": f"{item_id}::{name}", "node": by_qual[qual]})
         for imp in result["imports"]:
             facts.append(
@@ -310,7 +302,7 @@ class CodeExtractors:
             return Choice(NONE)
         chosen = next((e for e in self.extractors if e.wants(path, backend)), NONE)
         base = chosen if chosen.reads(path) else NONE
-        # The index data the connector read from a SCIP file rides on the item: the build reads that, never a compiler.
+        # The build reads the SCIP data the connector put on the item and never runs a compiler.
         return Choice(base, scip=backend in ("auto", "scip") and bool(props.get("scip")))
 
     def facts(self, record: dict, source_id: str, text: str, backend: str) -> list[dict]:

@@ -50,7 +50,7 @@ class PathResolver:
             if found[0] is not None:
                 return found
         moved = PLAN_FILE.search(path)
-        if moved:  # a plan closed or reopened since: plans/active/x.yaml is now plans/completed/x.yaml
+        if moved:
             other = "completed" if moved.group(2) == "active" else "active"
             found = self.path_target(f"{path[: moved.start(2)]}{other}/{moved.group(3)}", None)
             if found[0] is not None:
@@ -107,7 +107,7 @@ class PathResolver:
             found = self._site_path(key, as_dir) if path.startswith("/") else self._guess_path(key, as_dir)
             parent = posixpath.dirname(key.rstrip("/"))
             if found[1] == "dangling" and parent and parent not in self.index["dirsuffix"]:
-                return None, "outside"  # no directory of the project ends so: a path of another tree
+                return None, "outside"
             return found
         return None, "dangling"
 
@@ -124,7 +124,7 @@ class PathResolver:
     def _guess_path(self, key: str, as_dir: bool) -> tuple[str | None, str]:
         found: list[dict] = []
         directory = posixpath.dirname(self.base_dir) if self.base_dir else ""
-        while directory and not found:  # the directories above this item's, nearest first
+        while directory and not found:
             found, _ = self._at(f"{directory}/{key}", as_dir, lambda e: e.get("repo") == self.repo)
             directory = posixpath.dirname(directory)
         if not found:
@@ -136,7 +136,7 @@ class PathResolver:
         if not found and not as_dir:
             entries = self.index["pathsuffix"].get(key, [])
             found = [e for e in entries if self.repo and e.get("repo") == self.repo] or entries
-            if len(found) > 1 and self.touched:  # a commit's message names a file it changed
+            if len(found) > 1 and self.touched:
                 found = [e for e in found if e["path"] in self.touched] or found
         if not found:
             return None, "dangling"

@@ -1,37 +1,5 @@
 """The entity map an agent wrote of a project, read by the build of strategy ``entity-graph-agent`` instead of a model
-(docs/kg-strategies.md, "The entity-graph-agent strategy").
-
-A run of the Curator reads the project's documents, plans and code itself and posts what it found as one JSON object
-of FORMAT; the hub checks it against its latest build and keeps it (``evo_agents.hub.kg.build.entity_maps``), and every
-build of the project reads all the maps it kept (``read_maps``, the files of MAPS_DIR under the project's root). The
-build calls no model:
-
-    {"format": "evo-entity-map/1", "model": "claude-opus-5-5", "run": 1969,
-     "entities": [{"kind": "Component", "name": "Entity relay", "type": null, "description": "...",
-                   "aliases": ["relay"], "conf": 0.9,
-                   "mentions": [{"node": "<Document, Section, Plan or PlanStep id>", "hash": "<the item's hash read>",
-                                 "quote": "...", "line": 12}],
-                   "code": [{"node": "<Directory, File or Symbol id>", "reason": "...", "conf": 0.8}]}],
-     "relations": [{"src": "Entity relay", "dst": "Build", "keywords": "...", "description": "...", "strength": 7,
-                    "mentions": [...]}]}
-
-What the build states of it (``run``), every node and edge ``extracted``, so kg_impact never walks them:
-
-- one node ``entity:KIND:slug`` an entity, its names folded as ``entity_links.group`` folds them (so several maps, or
-  a map and its later parts, name one node), with its description, aliases and ``type``: a kind outside the strategy's
-  node kinds is OTHER, its own word in ``props.type``. Its label is the join of the labels of the items it cites;
-- an edge ``mentions`` from each Document, Section, Plan or PlanStep cited to the entity, with the quote and line; a
-  citation whose ``hash`` is not the hash the item has now is ``stale`` (the item changed since the agent read it);
-- an edge ``relates_to`` between two entities of the map, keywords, description and strength, its ends in order;
-- an edge IMPLEMENTED_BY from the entity to each Directory, File or Symbol it names, with the reason, conf, run and
-  model; its label joins the entity's items with the code's;
-- an edge ``refers_to`` when the entity's names name one Symbol or File, as the entities step links names
-  (``entity_links.code_link``).
-
-``check`` is the one rule of what a map may cite, used by the hub when it receives a map (the nodes the run's sink
-reads) and by the build (the nodes of the build): an entry that cites a node that is not there, or not of the kinds
-it may be, is dropped with a reason and the rest is kept. Standard library only.
-"""
+(docs/kg-strategies.md, "The entity-graph-agent strategy"); ``check`` is what a map may cite."""
 
 from __future__ import annotations
 
@@ -49,15 +17,15 @@ STATUS = "extracted"
 IMPLEMENTED_BY = "implemented_by"
 RELATES_TO = "relates_to"
 OTHER = "Other"
-MAPS_DIR = "entity-maps"  # under the project's root: one file per map the hub kept, ``<sha256>.json``
-MENTION_KINDS = ("Document", "Section", "Plan", "PlanStep")  # what an entity or a relation may cite
-CODE_KINDS = ("Directory", "File", "Symbol")  # what an entity may be implemented by
-DEFAULT_CONF = 0.8  # of an entity or a code link that gives none
-MAX_BYTES = 8 * 1024 * 1024  # one map
+MAPS_DIR = "entity-maps"
+MENTION_KINDS = ("Document", "Section", "Plan", "PlanStep")
+CODE_KINDS = ("Directory", "File", "Symbol")
+DEFAULT_CONF = 0.8
+MAX_BYTES = 8 * 1024 * 1024
 MAX_ENTITIES = 5000
 MAX_RELATIONS = 20000
-MAX_MENTIONS = 50  # of one entity or relation
-MAX_CODE = 50  # code links of one entity
+MAX_MENTIONS = 50
+MAX_CODE = 50
 MAX_NAME = 200
 MAX_DESCRIPTION = 1200
 MAX_QUOTE = 300
@@ -65,7 +33,7 @@ MAX_REASON = 600
 MAX_ALIASES = 10
 SAMPLES = 20
 
-Lookup = Callable[[str], "tuple[str, str] | None"]  # a node id -> (its stored id, its kind), None when not there
+Lookup = Callable[[str], "tuple[str, str] | None"]
 
 
 class EntityMapError(ValueError):
@@ -352,7 +320,7 @@ def _stated(checked: list[dict], index, unit_labels: dict, node_kinds: list[str]
 def _entity_facts(said: list, groups, index, hashes: dict, cov: dict, out: dict, cited: set) -> tuple[dict, dict]:
     from evo_agents.kg.pipeline.stages import edge, item_unit, node
 
-    units_of: dict[tuple[int, str], list[str]] = {}  # (map, entity id) -> the units of its node
+    units_of: dict[tuple[int, str], list[str]] = {}
     levels: dict[str, int] = defaultdict(int)
     for m, e, kind, own_type, items in said:
         nid = groups.id_of(kind, e["name"])
@@ -432,7 +400,7 @@ def _name_links(groups, first: dict, checked: list[dict], units_of: dict, out: d
     for nid in sorted(groups.name):
         target, name, unclear = links.code_link(groups.names[nid], code_index)
         ambiguous += unclear
-        if target is None or name is None:  # code_link finds both or neither
+        if target is None or name is None:
             continue
         named += 1
         exact = name.strip().strip("`").removesuffix("()") in (code_names.get(target), target)

@@ -1,52 +1,5 @@
-"""The corpus sets of ``kg bench``: MuSiQue, medical, literature, music and customers, one graph for each corpus.
-
-A *corpus* is the documents of a set built into one graph, and its questions asked on it. Where a memory case is a
-haystack for one or a few questions (memory.py), here every question searches the same documents, as a user's
-questions search a project's knowledge graph. ``fetch`` downloads the files at the revisions pinned in
-``datasets.CORPUS_SOURCES`` into the bench cache, never a repo (``customers`` is made by a seeded generator and
-downloads nothing), and reads them into ``corpus.jsonl``, a line a document or a question::
-
-    {"type": "doc", "key", "title", "text", "props": {...}}
-    {"type": "question", "id", "question", "kind", "answers": [doc key, ...]}
-
-What each set gives:
-
-- ``musique``: MuSiQue-Ans, dev. A question has 20 paragraphs, 2 to 4 of them supporting; the answers are the
-  supporting paragraphs. Only a question with an answer (``answerable``) is read, since a question of ``kg eval``
-  needs one; the unanswerable ones are counted and left out. A paragraph two questions share is one document.
-- ``medical``: PubMedQA's labelled questions. The document is the abstract (its sections, the MeSH terms as
-  metadata); the answer is the abstract the question was asked about.
-- ``literature``: NarrativeQA. The document is a story's Wikipedia plot summary with its title and kind (movie or
-  book) as metadata; the answer is the story a question was written about.
-- ``music``: music-wiki's genres, instruments and artists: the Wikipedia text and the MusicBrainz metadata (type, id,
-  url), no audio. A question is made from the first sentence of a page with its name taken out ("Which genre is
-  ...?"), the answer is that page.
-- ``customers``: fictional customer records from a seeded generator (``generate_customers``): invented names built
-  from syllables, invented companies and cities, a plan, a contract note and a support history. A question describes
-  one record by its plan, city, seats and a ticket of its history; the answer is that record. No real person or company.
-
-At most MAX_QUESTIONS questions of a set are kept (the ones with the smallest SHA-256 of seed and id), and for
-musique only their paragraphs, so a graph stays within a few thousand documents.
-
-Graph. Each document is one item ``corpus:doc:N`` (N from 1, in the order of ``corpus.jsonl``), kind ``document``,
-its text the body and its metadata the props, labelled public as the code graphs are. The items reach the build through
-the in-process connector of the memory sets. A result is counted for the document its id names (a section of a
-document counts for the document), the documents in the order they first come.
-
-Strategy graphs. ``--strategy NAME`` (``GraphConfig``) builds a second graph of the corpus with a kg strategy applied
-as ``kg strategy apply`` would (its build keys, ontology and steps, the entities step included), kept apart from the
-graph without it (its own repo name, ``<set>/corpus-<strategy>-<digest>``). A strategy whose entities mapping names a
-sink gets that sink declared as an ``llm-backend`` that clears public, the level of every item. The query keys of the
-strategy (``walk``) are left out of the graph's settings: a run asks them with ``--settings``. ``--entities FILE``
-sets the ceilings and ``jobs`` of the mapping, which name no graph; a mapping that names no ``items`` reads the
-documents (kind ``document``, which the step's default, the prose kinds, leaves out). A build whose entities step left items for later
-(a ceiling, a rate limit) is not marked built, so the next ``build`` goes on from the memo; the total the model's
-answers cost (``extraction``) is read from the memo, all builds of the graph together.
-
-Scoring is the memory sets' (``memory.session_metrics`` over documents): ``recall_all@k`` is 1 when every answer
-document is among the first k, ``recall_any@k`` when one is, ``ndcg_any@k``; the primary metric is ``recall_all@5``.
-A question's part is ``repo_split`` of ``<set>/<question id>``: tune, holdout, test by the hash as the code sets'.
-"""
+"""The corpus sets of ``kg bench``: MuSiQue, medical, literature, music and customers, one graph for each corpus
+(docs/kg-bench.md, "Non-code sets")."""
 
 from __future__ import annotations
 
@@ -72,16 +25,16 @@ from evo_agents.kg.bench.datasets import (
 )
 from evo_agents.kg.bench.tasks import Task, repo_split
 
-ITEMS_VERSION = "corpus1"  # the shape of the items: a change builds every corpus graph again
+ITEMS_VERSION = "corpus1"
 SOURCE_ID = "corpus"
 ITEM_KIND = "document"
 PRIMARY = memory.PRIMARY
 LIMIT = memory.LIMIT
-SEED = 20261104  # of the questions kept and of the customers generator
+SEED = 20261104
 MAX_QUESTIONS = {MUSIQUE: 600, MEDICAL: 1000, LITERATURE: 1000, MUSIC: 800, CUSTOMERS: 800}
 CUSTOMER_COUNT = 1500
-MAX_FIT = 3  # records a customers question may fit
-MAX_CHARS = 6000  # of a document's text
+MAX_FIT = 3
+MAX_CHARS = 6000
 _NODE = re.compile(rf"{SOURCE_ID}:doc:(\d+)")
 
 
@@ -225,7 +178,7 @@ def mask(sentence: str, name: str) -> str:
 
 
 MUSIC_KINDS = ("genre", "instrument", "artist")
-MUSIC_ARTISTS = 1500  # of the 7002 artist pages: the ones with the smallest hash
+MUSIC_ARTISTS = 1500
 
 
 def read_music(paths: dict[str, Path]) -> tuple[list[dict], list[dict], dict]:
@@ -449,7 +402,7 @@ def digest(docs: list[dict]) -> str:
     return h.hexdigest()[:10]
 
 
-RUN_KEYS = ("jobs", "max_calls", "max_tokens", "max_cost")  # of an entities mapping: they name no graph
+RUN_KEYS = ("jobs", "max_calls", "max_tokens", "max_cost")
 
 
 @dataclass(frozen=True)
@@ -543,7 +496,7 @@ def write_harness(lay: graphs.Layout, task: Task, docs: list[dict], graph: Graph
             knowledge["policy"]["sinks"].append({"id": sink, "kind": "llm-backend", "clearance": {"level": "public"}})
     if graph is None:
         (root / "knowledge.yaml").write_text(json.dumps(knowledge, indent=1) + "\n", encoding="utf-8")
-    else:  # YAML: applying the strategy appends its keys as YAML text
+    else:
         import yaml
 
         (root / "knowledge.yaml").write_text(yaml.safe_dump(knowledge, sort_keys=False), encoding="utf-8")
@@ -556,7 +509,7 @@ def apply_strategy(lay: graphs.Layout, task: Task, graph: GraphConfig) -> None:
     from evo_agents.kg import strategy as kg_strategy
 
     chosen = graph.found()
-    if chosen.origin != "built-in":  # a strategy file: the project finds its steps by name in its strategies
+    if chosen.origin != "built-in":
         mine = lay.harness(task) / kg_strategy.CUSTOM_DIR
         mine.mkdir(parents=True, exist_ok=True)
         (mine / f"{chosen.name}.yaml").write_text(Path(chosen.origin).read_text(encoding="utf-8"), encoding="utf-8")

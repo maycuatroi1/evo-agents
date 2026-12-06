@@ -1,10 +1,5 @@
-"""``evo-agents kg sync``: run the connectors of a project's sources and push each run to the hub, with no corpus here
-(``evo_agents.hub.kg.client.sync``); ``--push`` is what every sync does now.
-
-``--due`` syncs only the sources whose refresh interval has passed, and ``--due --all``, the LaunchAgent's command
-(``kg schedule``), every project the hub takes a run of from this machine. The hub prunes and scrubs what it holds
-(``kg prune``, ``kg scrub``); the machine keeps nothing to prune.
-"""
+"""``evo-agents kg sync``: run the connectors of a project's sources and push each run to the hub, with no corpus
+here (``evo_agents.hub.kg.client.sync``); ``--due`` syncs only the sources whose refresh interval has passed."""
 
 from __future__ import annotations
 

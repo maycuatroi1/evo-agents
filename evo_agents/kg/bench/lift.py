@@ -1,36 +1,4 @@
-"""``kg bench lift``: what evo-kg lifts in a coding agent, measured with a control arm (docs/kg-bench.md, "Lift").
-
-A task is a step of a plan of the project that is done, whose commits a checkout resolves (the command line reads them,
-``evo_agents.kg.cli.bench.lift``): its question is the step's title with every path-like token masked (``mask``), its
-base commit the first parent of the oldest of its commits, its answer the files its commits changed that the base
-commit holds, generated files left out (``generated``). Each task runs in two arms, Claude Code headless with the same
-model, prompt, turns and answer size:
-
-- ``bare``: Read, Grep, Glob and Bash in a repository that holds the history up to the base commit and nothing after
-  it (``workspace``), no MCP server (``--strict-mcp-config``);
-- ``kg``: the same, plus one MCP server over stdio whose kg_* tools read the graph ``kg bench build`` makes of the repo
-  at the base commit (``graphs.build_graph``, served by ``python -m evo_agents.kg.bench.lift HARNESS``), never the hub.
-
-Memory. One task holds one graph and one Claude Code at a time: the graph is built by a process of its own
-(``build_apart``, ``python -m evo_agents.kg.bench.lift build``), so the run never holds a graph in its own memory,
-and deleted once the task's arms ended. Each record keeps ``memory``: the most the build's process held (``build_mb``,
-its max RSS) and the most the cgroup of the run held while the arm ran, page cache left out (``cgroup_anon_mb``,
-``Sampler``), when Linux tells.
-
-``--rerun N`` runs the bare arm again on N of the tasks as ``bare-rerun``: the noise of a measurement. Each run of an
-arm scores the files it answered against the task's (``score``): recall@5, precision of all it answered (at most
-MAX_FILES), all-files@5; it keeps the tool calls (all, Grep and Read, kg_*), the tokens (input, cache read, cache
-write, output), ``total_cost_usd`` as Claude Code reports it at list price, the turns and the time.
-
-Budget. ``cost_max`` is a hard stop: a call starts only with at least MIN_CALL_USD left once the calls in flight have
-their share, and runs under ``--max-budget-usd`` of that share (at most ``call_max``), so the spend stays within the
-budget up to the turn on which Claude Code sees its share spent. Every result is appended to ``results.jsonl`` of the
-work directory as it ends; a run started again on the same directory keeps them and runs only what is missing.
-
-The summary is a bench summary (``run.FORMAT``) of one set, LIFT_SET, and one part, PART: ``arms`` names the arms that
-ran, ``cost.usd`` what they cost, each task record's ``method`` is its arm, and ``kg bench compare S S --split lift
---arms bare,kg`` pairs the arms with the bootstrap of ``compare``.
-"""
+"""``kg bench lift``: what evo-kg lifts in a coding agent, measured with a control arm (docs/kg-bench.md, "Lift")."""
 
 from __future__ import annotations
 
@@ -64,19 +32,19 @@ BARE, KG, RERUN = "bare", "kg", "bare-rerun"
 ARMS = (BARE, KG)
 MODEL = "claude-sonnet-5-5"
 MAX_TURNS = 30
-MAX_FILES = 10  # files an arm answers at most, and files a task's answer holds at most
+MAX_FILES = 10
 K = 5
 PRIMARY = f"recall@{K}"
-SERVER = "kg"  # the MCP server of the kg arm: its tools are mcp__kg__kg_search and the rest
+SERVER = "kg"
 BARE_TOOLS = ("Read", "Grep", "Glob", "Bash")
 # Bash may not reach past the repository: the hub (evo-agents, evo), GitHub or the network
 DENIED = ("Bash(evo-agents:*)", "Bash(evo:*)", "Bash(gh:*)", "Bash(curl:*)", "Bash(wget:*)", "WebFetch", "WebSearch")
 CALL_MAX_USD = 2.0
 MIN_CALL_USD = 0.05
-CALL_TIMEOUT = 900  # seconds
-BUILD_TIMEOUT = 3600  # seconds
+CALL_TIMEOUT_SECONDS = 900
+BUILD_TIMEOUT_SECONDS = 3600
 SAMPLE_SECONDS = 0.5
-GENERATED = (  # paths a step changes by running a tool, not by hand
+GENERATED = (
     "*.lock",
     "package-lock.json",
     "pnpm-lock.yaml",
@@ -112,12 +80,12 @@ def generated(path: str) -> bool:
 
 @dataclass(frozen=True)
 class LiftTask:
-    id: str  # plan#step
+    id: str
     title: str
     question: str
     base: str
     commits: tuple[str, ...]
-    files: tuple[str, ...]  # the answer: changed files the base commit holds
+    files: tuple[str, ...]
     done_at: str = ""
 
     def graph_task(self, repo: str) -> Task:
@@ -179,9 +147,9 @@ class Session:
     usage: dict[str, int] = field(default_factory=dict)
     cost: float = 0.0
     turns: int = 0
-    stop: str | None = None  # the result's subtype: success, error_max_turns, error_max_budget_usd...
+    stop: str | None = None
     error: str | None = None
-    mcp: dict[str, str] = field(default_factory=dict)  # each MCP server's status as the session started
+    mcp: dict[str, str] = field(default_factory=dict)
 
 
 def read_stream(lines: Iterable[str]) -> Session:
@@ -358,7 +326,7 @@ def run_arm(
             stderr=subprocess.PIPE,
             text=True,
         )
-        out, err = proc.communicate(prompt, timeout=CALL_TIMEOUT)
+        out, err = proc.communicate(prompt, timeout=CALL_TIMEOUT_SECONDS)
         lines = (out or "").splitlines()
         if proc.returncode != 0 and not any('"type":"result"' in line.replace(" ", "") for line in lines):
             error = claude_code._masked(f"claude exited {proc.returncode}: {err or out}")
@@ -366,7 +334,7 @@ def run_arm(
         proc.kill()
         out, _ = proc.communicate()
         lines = (out or "").splitlines()
-        error = f"no result within {CALL_TIMEOUT}s"
+        error = f"no result within {CALL_TIMEOUT_SECONDS}s"
     except OSError as exc:
         error = f"claude did not run: {type(exc).__name__}"
     seconds = round(time.monotonic() - start, 1)
@@ -462,11 +430,11 @@ def build_apart(lay: graphs.Layout, task: Task, git_url: str) -> tuple[graphs.Bu
             [sys.executable, "-I", "-m", __name__, "build", spec],
             capture_output=True,
             text=True,
-            timeout=BUILD_TIMEOUT,
+            timeout=BUILD_TIMEOUT_SECONDS,
             check=False,
         )
     except subprocess.TimeoutExpired:
-        return graphs.Built(task, False, BUILD_TIMEOUT, f"build took over {BUILD_TIMEOUT}s"), None
+        return graphs.Built(task, False, BUILD_TIMEOUT_SECONDS, f"build took over {BUILD_TIMEOUT_SECONDS}s"), None
     lines = done.stdout.strip().splitlines()
     try:
         out = json.loads(lines[-1]) if lines else {}
@@ -485,9 +453,11 @@ def _build_main(spec: str) -> int:
     data = json.loads(spec)
     task = Task(**{**data["task"], "files": tuple(data["task"]["files"])})
     built = graphs.build_graph(graphs.layout(Path(data["cache"])), task, git_url=data["git_url"], room=Options().room)
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss  # KB on Linux
+    rss_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     print(
-        json.dumps({"reused": built.reused, "seconds": built.seconds, "error": built.error, "max_rss_mb": rss // 1024})
+        json.dumps(
+            {"reused": built.reused, "seconds": built.seconds, "error": built.error, "max_rss_mb": rss_kb // 1024}
+        )
     )
     return 0
 
@@ -517,8 +487,8 @@ class Budget:
 
 @dataclass
 class Options:
-    repo: str = "evo-agents"  # the repo of the tasks, as the bench names its clone
-    checkout: Path | None = None  # where the bench clones it from
+    repo: str = "evo-agents"
+    checkout: Path | None = None
     model: str = MODEL
     max_turns: int = MAX_TURNS
     arms: tuple[str, ...] = ARMS
@@ -530,13 +500,13 @@ class Options:
     since: str = ""
     room: graphs.Room = field(default_factory=lambda: graphs.Room(cap_gb=20.0, reserve_gb=8.0))
     progress: Callable[[str], None] | None = None
-    builder: Callable[[graphs.Layout, Task], tuple[graphs.Built, int | None]] | None = None  # build_apart by default
+    builder: Callable[[graphs.Layout, Task], tuple[graphs.Built, int | None]] | None = None
 
 
 @dataclass
 class Outcome:
     records: list[dict]
-    stopped: str | None  # why the run stopped before running every arm of every task
+    stopped: str | None
     spent: float
 
 
@@ -614,11 +584,8 @@ def run_lift(
     say = options.progress or (lambda line: None)
     work.mkdir(parents=True, exist_ok=True)
     ids = {t.id for t in tasks}
-    kept = [
-        r for r in read_results(work / "results.jsonl") if r.get("id") in ids
-    ]  # a smaller sample reads only its own
+    kept = [r for r in read_results(work / "results.jsonl") if r.get("id") in ids]
     done = {(r["id"], r["method"]) for r in kept if usable(r)}
-    # the last record of each task and arm that ran without error: a failed try left before it is not a result
     results = _Results(work / "results.jsonl", list({(r["id"], r["method"]): r for r in kept if usable(r)}.values()))
     budget = Budget(options.cost_max, sum(r.get("cost_usd") or 0.0 for r in kept), options.call_max)
     lay = graphs.layout(work / "cache")
@@ -758,7 +725,7 @@ def summary(tasks: list[LiftTask], outcome: Outcome, options: Options) -> dict:
             "parts": [PART],
         },
         "cost": {
-            "usd": round(outcome.spent, 4),  # every call, those that failed included
+            "usd": round(outcome.spent, 4),
             "model_calls": len(outcome.records),
             "per_pair_usd": round(sum(costs[i] for i in paired) / len(paired), 4) if paired else None,
             "pairs": {i: round(costs[i], 4) for i in sorted(paired)},

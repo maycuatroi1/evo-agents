@@ -1,26 +1,5 @@
-"""What the entities step (``evo_agents.kg.entities.core``) does with all the answers of a build at once: one node for the
-names of one entity, an edge to the code an entity names, and an edge between two entities that mean the same.
-
-- Folding (a2). Two names of one kind are one entity when they read the same once case, accents (đ as d), spaces and
-  punctuation are folded (``key``), when one is the singular of the other (``singulars``: the last word only, so "Search
-  Servers" is "Search Server"), or when the model gave one as an alias of the other. The node takes the name, and the
-  id, of the most public item that stated it, so a reader who sees only a public item never reads the wording of a
-  secret one in a node's name or id; ties go to the name stated most often, then the first by order.
-- Code (a3). An entity whose name or alias names exactly one Symbol or File, looked up as ``locate`` looks names up (the
-  id or the name, then for a dotted name its last two parts and its last part; ``code_key`` folds case and accents), gets
-  an edge ``refers_to`` to it. A name that names more than one is not linked and coverage counts it. The edge is
-  ``extracted``, so ``kg_impact``, which follows ``resolved`` and above, never walks it.
-- Model merges (a2). ``group`` also folds the pairs a model said name one entity (``evo_agents.kg.entities.merge``), of
-  one kind or two, the node taking its name and kind from the most public item as above.
-- Synonyms (a2). When the project's graph has vectors (semantic ``index`` or ``on``), the names of two entities of one
-  kind whose cosine under that model is at least the mapping's ``synonym_threshold`` get an edge ``synonym_of`` (from
-  the smaller id), each entity at most SYNONYM_NEIGHBOURS. The pairs are memoized by the model, the threshold and the
-  names, so a verification reads them and calls no model; the name vectors are kept in the ``semantic.Cache`` the
-  caller passes, else in memory for the one computation (no file is written).
-
-Every edge is stated by each item that stated one of its ends, so its label joins that item's with both nodes': it is
-seen only by a reader who sees both ends.
-"""
+"""What the entities step does with all the answers of a build at once: one node for the names of one entity,
+an edge to the code an entity names, and an edge between two entities that mean the same (docs/kg-strategies.md)."""
 
 from __future__ import annotations
 
@@ -35,12 +14,12 @@ from evo_agents.kg.protocol import canonical_json, sha256
 SYNONYM_REL = "synonym_of"
 CODE_REL = "refers_to"
 CODE_KINDS = ("Symbol", "File")
-DEFAULT_SYNONYM_THRESHOLD = 0.8  # HippoRAG 2's synonymy_edge_sim_threshold
+DEFAULT_SYNONYM_THRESHOLD = 0.8
 SYNONYM_NEIGHBOURS = 10
 SYNONYM_VERSION = "1"
 SYNONYM_STAGE = "entity_synonyms"
-SYNONYMS = Stage(SYNONYM_STAGE, SYNONYM_VERSION)  # the synonym pairs of the entities, from their vectors
-CASE_CONF = 0.9  # of a code link whose name matches the code's only once case and accents are folded
+SYNONYMS = Stage(SYNONYM_STAGE, SYNONYM_VERSION)
+CASE_CONF = 0.9
 MAX_KEY = 80
 _WORD = re.compile(r"[a-z0-9]+")
 _FOLD = str.maketrans({"đ": "d", "Đ": "D"})
@@ -90,12 +69,12 @@ class Stated:
 
 @dataclass
 class Groups:
-    of: dict[tuple[str, str], str] = field(default_factory=dict)  # (kind, key of a name or alias) -> node id
-    name: dict[str, str] = field(default_factory=dict)  # node id -> its name
+    of: dict[tuple[str, str], str] = field(default_factory=dict)
+    name: dict[str, str] = field(default_factory=dict)
     kind: dict[str, str] = field(default_factory=dict)
-    names: dict[str, list[str]] = field(default_factory=dict)  # node id -> every name and alias stated of it
+    names: dict[str, list[str]] = field(default_factory=dict)
     conf: dict[str, float] = field(default_factory=dict)
-    merged: int = 0  # distinct names that became part of another's node
+    merged: int = 0
 
     def id_of(self, kind: str, name: str) -> str | None:
         return self.of.get((kind, key(name)))

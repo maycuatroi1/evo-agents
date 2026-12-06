@@ -1,9 +1,5 @@
-"""What ``evo-agents kg bench`` reads from its arguments: the sets asked, the options of a build or a run, the search
-settings of ``--settings FILE`` and the corpus graph of ``--strategy``; and the asking of the sets a run names, the
-summary of each search and the data profile of the cached graphs (docs/kg-bench.md).
-
-Every refusal is a ``BenchError`` whose message the command prints as it is.
-"""
+"""What ``evo-agents kg bench`` reads from its arguments, and the asking of the sets a run names (docs/kg-bench.md).
+Every refusal is a ``BenchError`` whose message the command prints as it is."""
 
 from __future__ import annotations
 
@@ -85,7 +81,7 @@ def graph_of(args):
         if not isinstance(data, dict):
             raise BenchError(f"--entities {path}: expected an object")
     graph = corpus.GraphConfig(name, corpus.check_entities(data))
-    graph.digest()  # an unknown strategy fails here
+    graph.digest()
     return graph
 
 
@@ -184,7 +180,7 @@ def ask_local(asked: Asked, local: list[tuple[str, Path]], project_name: str | N
     snap = None
     for name, path in local:
         project = resolve_project(project_name)
-        snap = snap or rows_file.local_snapshot(project)  # a build in memory of the corpus on this machine
+        snap = snap or rows_file.local_snapshot(project)
         for search in options.searches:
             part, mine = run.score_local(
                 name,

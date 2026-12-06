@@ -1,20 +1,5 @@
-"""Cross-file call evidence for the graphify code backend: what one file's imports put in scope.
-
-graphify, run on one file, reports the calls it could not resolve inside that file (``raw_calls``: the
-callee name, its receiver, sometimes the receiver's type). This module reads the same file's imports,
-package declaration and ``require``/``source`` lines, and turns each raw call into ``via`` entries,
-``[kind, value, qualname]``, that the link stage tries in order against the identifier index:
-
-    ["tsspec", "./a", "helper"]           a JS or TS module specifier, relative or a tsconfig alias
-    ["paths", ["lib/a.rb", ...], "f"]     candidate files (Ruby require, PHP include, Shell source, Rust use)
-    ["package", "jvm:com.acme.a", "A.f"]  every file declaring that package or namespace
-    ["gopkg", "example.com/m/a", "F"]     a Go import path, matched to a directory of the repo
-
-A call gets a ``via`` only with evidence: the name it calls is bound by an import of this file, or the
-language puts it in scope without an import (Go, Java, Kotlin, C# and PHP: the file's own package or
-namespace; Ruby, PHP, Shell: a file it requires or sources). A name without such evidence gets none, so
-the build never links two files on a shared name alone. Everything here reads one file's text.
-"""
+"""Cross-file call evidence for the graphify code backend: what one file's imports put in scope, so the build
+never links two files on a shared name alone."""
 
 from __future__ import annotations
 
@@ -41,7 +26,6 @@ LANGUAGE = {
     ".sh": "shell",
     ".sql": "sql",
 }
-# The family a language's package names live in: Kotlin and Java share the JVM's.
 FAMILY = {"java": "jvm", "kotlin": "jvm", "csharp": "cs", "php": "php"}
 
 ES_IMPORT = re.compile(r"""\bimport\s+(?:type\s+)?([\w$*{},\s]+?)\s+from\s+['"]([^'"]+)['"]""")
@@ -114,7 +98,6 @@ def _es_clause(clause: str, spec: str, scopes: Scopes) -> None:
         clause = clause[: star.start()] + clause[star.end() :]
     default = clause.strip(" ,\n\t")
     if re.fullmatch(r"[\w$]+", default):
-        # A default import names the module's default export, by convention the class or function of that name.
         scopes.bind(default, [["tsspec", spec, default]])
 
 
@@ -138,7 +121,7 @@ def _go(path: str, go_imports: dict, scopes: Scopes) -> None:
     for alias, import_path in sorted(go_imports.items()):
         scopes.bind(alias, [["gopkg", import_path, ""]])
     scopes.packages.append((f"go:{posixpath.dirname(path)}", 0))
-    scopes.implicit.append(["package", scopes.packages[0][0], ""])  # the files of one directory share a package
+    scopes.implicit.append(["package", scopes.packages[0][0], ""])
 
 
 def _jvm(text: str, scopes: Scopes) -> None:
@@ -147,13 +130,13 @@ def _jvm(text: str, scopes: Scopes) -> None:
         if not m.group(3):
             scopes.bind(m.group(4) or fqn[-1], _splits("jvm", fqn, []))
             continue
-        for i in range(len(fqn), 0, -1):  # a wildcard: a package's classes, or a class's members
+        for i in range(len(fqn), 0, -1):
             prefix = ".".join(fqn[i:])
             scopes.implicit.append(["package", f"jvm:{'.'.join(fqn[:i])}", f"{prefix}." if prefix else ""])
     package = JVM_PACKAGE.search(text)
     if package:
         scopes.packages.append((f"jvm:{package.group(1)}", 0))
-        scopes.implicit.insert(0, ["package", scopes.packages[0][0], ""])  # the own package before wildcards
+        scopes.implicit.insert(0, ["package", scopes.packages[0][0], ""])
 
 
 def _csharp(text: str, scopes: Scopes) -> None:
@@ -161,7 +144,7 @@ def _csharp(text: str, scopes: Scopes) -> None:
     for m in CS_NAMESPACE.finditer(text):
         parts = m.group(1).split(".")
         scopes.packages.append((f"cs:{m.group(1)}", _line_of(text, m.start())))
-        own += [".".join(parts[:i]) for i in range(len(parts), 0, -1)]  # a namespace sees its parents
+        own += [".".join(parts[:i]) for i in range(len(parts), 0, -1)]
     scopes.implicit += [["package", f"cs:{name}", ""] for name in dict.fromkeys(own)]
     for m in CS_USING.finditer(text):
         static, alias, fqn = m.group(1), m.group(2), m.group(3).split(".")
@@ -186,7 +169,7 @@ def _php(text: str, path: str, scopes: Scopes) -> None:
         if not m.group(2):
             scopes.bind(m.group(3) or base[-1], _php_heads(base))
             continue
-        for member in m.group(2).split(","):  # a group use: use App\A\{Repo, Other as O};
+        for member in m.group(2).split(","):
             name, _, alias = (p.strip() for p in member.partition(" as "))
             if name:
                 fqn = base + name.strip("\\").split("\\")
@@ -195,7 +178,7 @@ def _php(text: str, path: str, scopes: Scopes) -> None:
     for m in PHP_REQUIRE.finditer(text):
         target = m.group(2).lstrip("/")
         options = [posixpath.normpath(posixpath.join(here, target))]
-        if not m.group(1):  # without __DIR__ PHP also tries the include path, whose root a repo controls
+        if not m.group(1):
             options.append(posixpath.normpath(target))
         scopes.implicit.append(["paths", list(dict.fromkeys(options)), ""])
 
@@ -206,7 +189,7 @@ def _ruby(text: str, path: str, scopes: Scopes) -> None:
         target = m.group(2) if m.group(2).endswith(".rb") else f"{m.group(2)}.rb"
         if m.group(1) == "require_relative":
             options = [posixpath.normpath(posixpath.join(here, target))]
-        else:  # the load path: the repo root and lib/ are the entries a repo controls
+        else:
             options = [posixpath.normpath(target), posixpath.normpath(f"lib/{target}")]
         scopes.implicit.append(["paths", options, ""])
 
@@ -265,11 +248,11 @@ def _rust(text: str, path: str, scopes: Scopes) -> None:
     for m in RUST_USE.finditer(text):
         for segments, alias in _rust_uses(m.group(1)):
             if segments[0] not in starts:
-                continue  # an external crate, or a module only the file's `mod` lines would explain
+                continue
             module = starts[segments[0]] + segments[1:]
             if module and module[-1] == "*":
                 scopes.implicit.append(["paths", _rust_files(root, module[:-1]), ""])
-            elif module:  # an item of the parent module, or a module itself
+            elif module:
                 item = ["paths", _rust_files(root, module[:-1]), module[-1]]
                 scopes.bind(alias, [item, ["paths", _rust_files(root, module), ""]])
 
@@ -279,13 +262,13 @@ def _shell(text: str, path: str, scopes: Scopes) -> None:
     for m in SHELL_SOURCE.finditer(text):
         target = m.group(1).replace('"', "").replace("'", "")
         from_script = False
-        while SHELL_PREFIX.match(target):  # "$(dirname "$0")/lib.sh", "${DIR}/lib.sh": the script's directory
+        while SHELL_PREFIX.match(target):
             target = SHELL_PREFIX.sub("", target, count=1)
             from_script = True
         if not target or "$" in target:
             continue
         options = [posixpath.normpath(posixpath.join(here, target))]
-        if not from_script:  # a bare relative path is relative to the caller's directory: try the repo root too
+        if not from_script:
             options.append(posixpath.normpath(target.lstrip("/")))
         scopes.implicit.append(["paths", list(dict.fromkeys(options)), ""])
 
@@ -327,7 +310,7 @@ def _chain(call: dict, scopes: Scopes) -> list[str] | None:
         receiver = scopes.types.get(receiver, receiver)
         return [*(p for p in re.split(r"\.|::|\\", receiver) if p), callee]
     if call.get("is_member_call"):
-        return None  # this.m(), a chained or computed receiver: nothing in the file names the target
+        return None
     return [callee]
 
 
@@ -349,7 +332,7 @@ def call_via(call: dict, scopes: Scopes) -> list[list]:
     chain = _chain(call, scopes)
     if chain is None:
         return []
-    if call.get("import_path"):  # Go: graphify read the package's import path off the selector
+    if call.get("import_path"):
         return [["gopkg", call["import_path"], ".".join(chain[1:])]]
     head, rest = chain[0], chain[1:]
     via = []
@@ -359,6 +342,6 @@ def call_via(call: dict, scopes: Scopes) -> list[list]:
             via.append([kind, value, qual])
     if head in scopes.names:
         return via
-    if scopes.family and len(chain) > 2:  # a fully qualified name: com.acme.a.Helper.util()
+    if scopes.family and len(chain) > 2:
         via += _splits(scopes.family, chain[:-1], chain[-1:])
     return via + [[kind, value, prefix + ".".join(chain)] for kind, value, prefix in scopes.implicit]

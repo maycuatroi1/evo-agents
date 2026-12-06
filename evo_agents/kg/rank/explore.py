@@ -1,14 +1,6 @@
-"""Exploration of kg_search's ranking: on a share RATE of the searches agents make on the hub, a candidate no agent read
-after a search yet (no ``node_asked`` row, ``SnapshotView.asked_nodes``), drawn from the next POOL the ranking found
-past the results, is put at rank 4 or 5, and the result's last line says which and with what chance (``MARK``). The
-facet that reads the session (``evo_agents.hub.sessions.facets.core``) keeps that chance with the result in the search's label, so
-clicks on such candidates measure how far down agents look whatever a node's relevance
-(``evo_agents.kg.asked.propensities``), and a node the ranking keeps below the results gets a chance to be read and
-learned at all.
+"""Exploration of kg_search's ranking: a share of the hub's searches puts an unread candidate at rank 4 or 5.
 
-Only the hub's sessions of agents explore (``evo_agents.hub.server.mcp.core``): a local session, the eval, the tests and
-the loop's lookups have no explorer, and search as the ranking says.
-"""
+docs/kg-rank-design.md, section Exploration, has how its chance is kept and read."""
 
 from __future__ import annotations
 
@@ -16,16 +8,16 @@ import random
 import re
 from dataclasses import dataclass, field
 
-RATE = 0.05  # the share of searches that explore
-RANKS = (4, 5)  # where the candidate goes, either at even chance
-POOL = 20  # the candidates past the results it is drawn from, at most
+RATE = 0.05
+RANKS = (4, 5)
+POOL = 20
 MARK = "explored: rank {rank}, p={p:.6g}, [{ref}]"
 MARKED = re.compile(r"^explored: rank (\d+), p=([0-9.eE+-]+), \[([^\[\]\s]+)\]\s*$", re.M)
 
 
 @dataclass
 class Explorer:
-    rate: float | None = None  # None: RATE, as it is when the search comes
+    rate: float | None = None
     rng: random.Random = field(default_factory=random.Random)
 
     def pick(self, results: list, candidates: list) -> tuple[int, int, float] | None:

@@ -1,47 +1,4 @@
-"""Identifier index and the link stage: edges from explicit identifiers, never from guesses.
-
-A mention is ``parsed`` when it is fully qualified (a URL of a known item, ``repo:path``,
-``path::Symbol``, ``plan#step``, a registered repo, seam or plan name) and ``resolved`` when it is bare
-but matches exactly one target (a path or symbol name unique across the project). Ambiguous mentions
-link nothing; they are counted, so coverage shows how much prose is still unlinked. A path that names a
-directory of a repo links to its Directory node, always ``parsed``: the directory exists exactly because
-items of that repo sit under it.
-
-A path written short is read, in order, from the directories above the document's own, from the package roots of
-its repo (a top-level Python package, a tsconfig ``baseUrl`` or ``paths`` target: ``hub/server/runs.py`` means
-``evo_agents/hub/server/runs.py``), then of other repos, and last as the tail of one path of the project (its own
-repo first, then the files a commit or pull request changed). A path written from a root (``/master-plan/x.md``, as a
-docs bundle links from its ``docs/``) is read as the tail of one file of the document's own repo. A path whose
-directory no repo holds is outside the project, like a URL, and is not counted. A path whose file or directory names
-hold spaces (``reports/Backend cho agent.md``, ``research_notes/Browser cho agent/literature.md``) and a document at a repo's root named in capitals (``CLUSTER.md``, of the plan step's repo, then of the item's) link only
-when they are files of the project, and are not counted otherwise. A plain lower-case word in backticks (```name```) is prose, not a symbol;
-a short name several symbols share goes to the one nearest the document: its repo, the files a commit changed,
-the directories it shares with the document, the topic its file name gives, and outside tests for a text that is
-not a test's. It stays ambiguous only when they tie.
-
-A path ``x.py`` the project no longer holds names the package ``x/__init__.py`` when that one is there: the module
-became a package. A path still not found is not counted as dangling when the text says it is of another tree, or
-when it was a file the history read: in a shell command after ``cd ~/github/<name>`` (until the subshell closes),
-written next to a repo's name (``evo-cli `tests/x.py```, ``tests/x.py of evo-cli``), in a table row whose first
-cell is a repo, or in a plan step of a repo, it is read in that repo, and is outside when that repo is one
-harness.yaml declares but no source reads (a ``repo:path`` of such a repo is outside too, and ``name@repo:path``
-is a plugin id, not a repo path); a plan file moved between ``plans/active/`` and ``plans/completed/`` names its
-new path; a placeholder (``tests/test_x.py``, ``release/X.Y.Z``, ``images/name.png``) and a lockfile name no
-file the graph holds; the text of a test fixture describes a project of its own. A dated item (a commit, a pull
-request, a chat message, a plan or document under ``completed/`` or an archive directory) wrote of the tree as it
-was then: a path some commit read changed there is ``past``, not a missing file.
-
-
-A SHA names a commit a git source, or a harness source with ``history: true``, read from its history when exactly
-one such commit starts with it: ``repo@sha`` among the commits of that repo, a bare SHA in a plan step's evidence
-among those of the step's repo first, then of every repo; such a mention links to the commit's item, and one that
-names no commit read gets a Commit node of its own as before. A pull request is named by its URL, ``owner/repo#57``, ``repo#57`` with a repo name of harness.yaml, or
-"PR #57" in the text of a step of that repo.
-
-The index these mentions are looked up in is built by ``pipeline.link_index``; the written forms are in
-``pipeline.link_forms``, paths are read by ``pipeline.link_paths``, the references and calls the structure stage left
-open by ``pipeline.link_refs``, and what a task reads of the index is noted by ``pipeline.link_reads``.
-"""
+"""Identifier index and the link stage: edges from explicit identifiers, never from guesses."""
 
 from __future__ import annotations
 
@@ -81,12 +38,11 @@ from evo_agents.kg.pipeline.stages import edge, frag_unit, item_unit, node, norm
 from evo_agents.schema.ontology import node_kind_for_item
 
 LINK_VERSION = "19"
-LINK = Stage("link", LINK_VERSION)  # the references of an item resolved through the index, traced (``Memo.run_traced``)
+LINK = Stage("link", LINK_VERSION)
 
-# The directories of a dated plan or document: what sits there wrote of the tree as it was then.
 DATED_DIR = re.compile(r"(^|/)(completed|done|archive|archived)/", re.IGNORECASE)
 DATED_KINDS = frozenset({"commit", "pr", "message"})
-FIXTURE_DIRS = frozenset({"fixtures", "evals", "mocks"})  # test data and eval scenarios: a project of their own
+FIXTURE_DIRS = frozenset({"fixtures", "evals", "mocks"})
 
 
 def _segments(path: str) -> set[str]:
@@ -126,14 +82,14 @@ class Linker(RefResolver):
         self, index: dict, item_id: str, repo: str | None, path: str | None = None, defined: frozenset = frozenset()
     ):
         self.index = index
-        self.defined = defined  # (src, code) pairs the structure stage already links with ``defines``
+        self.defined = defined
         self.item_id = item_id
         self.repo = repo
         self.base_dir = posixpath.dirname(path) if path else ""
         self.path = path or ""
-        self.touched: frozenset[str] = frozenset()  # the files a commit changed: what its message most likely names
-        self.dated = bool(DATED_DIR.search(self.path))  # wrote of the tree as it was (``link_item`` sets it by kind)
-        self.fixture = bool(FIXTURE_DIRS & set(self.path.split("/")[:-1]))  # the text of a project of its own
+        self.touched: frozenset[str] = frozenset()
+        self.dated = bool(DATED_DIR.search(self.path))
+        self.fixture = bool(FIXTURE_DIRS & set(self.path.split("/")[:-1]))
         self.edges: dict[tuple, dict] = {}
         self.nodes: dict[str, dict] = {}
         self.stats = {
@@ -160,7 +116,7 @@ class Linker(RefResolver):
         if target == src or target == self.item_id or target.startswith(self.item_id + "#"):
             return
         if rel == "mentions" and (src, target) in self.defined:
-            return  # a frontmatter id: the document defines the code, it does not also mention it
+            return
         key = (src, rel, target)
         if key in self.edges:
             self.edges[key]["props"]["count"] += 1
@@ -257,7 +213,6 @@ class Linker(RefResolver):
             claim(m)  # DOIs look like paths; they are citations, not links into the project
         self._md_links(src, unit, text, field, claim, step_repo)
         self._urls(src, unit, text, field, claim)
-        # The commits, pull requests and spaced paths read the repo of the last qualified symbol taken, when one is.
         repo = self._qualified_symbols(src, unit, text, field, claim, step_repo)
         self._commits(src, unit, text, field, claim, repo)
         self._plan_steps(src, unit, text, field, claim)
@@ -314,13 +269,13 @@ class Linker(RefResolver):
             repo, path, qual = m.group(1), m.group(2), m.group(3)
             last = repo
             if repo and repo not in self.index["repo"]:
-                continue  # `app:app/pricing.py::total`: a symbol of a repo outside the project
+                continue
             entries = self.index["symbol"].get(f"{path}::{qual}", [])
             if repo:
                 entries = [e for e in entries if e.get("repo") == repo]
             target, how = unique(entries), "parsed"
             outcome = "ambiguous" if entries else "dangling"
-            if not entries and not repo:  # `worker/cli.py::main`: the file written short
+            if not entries and not repo:
                 file, status = self.path_target(path, None, guess=True)
                 if file is None and status == "dangling":
                     file, status = self.unseen(path, text, m.span(2), step_repo)
@@ -363,7 +318,7 @@ class Linker(RefResolver):
             for start in SPACED_START.finditer(whole):
                 path = whole[start.start() :]
                 if " " not in posixpath.dirname(path):
-                    break  # the passes above and below read it
+                    break
                 target, status = self._spaced_target(path, repo)
                 if target:
                     if claim((m.start(1) + start.start(), m.end(1))):
@@ -377,7 +332,7 @@ class Linker(RefResolver):
             if repo not in self.index["repo"] or not claim(m):
                 continue
             if repo not in self.index["read_repos"]:
-                continue  # a repo harness.yaml declares and no source reads: outside the project, not counted
+                continue
             target, status = self.path_target(path, repo)
             if target:
                 self._count("resolved")
@@ -445,7 +400,6 @@ class Linker(RefResolver):
                 self._link(src, target, unit, m.start(), "resolved", "symbol-name", field)
             elif not all(e.get("constant") for e in candidates):
                 self._count("ambiguous", inner)
-            # a name only constants of several modules hold (`CACHE`, `LOOP`) names none of them: not counted
 
     def _names(self, src: str, unit: str, text: str, field: str, claim: Claims) -> None:
         for m in TOKEN.finditer(text):
@@ -489,7 +443,7 @@ def link_item(record: dict, fragments: list[dict], body: str | None, structure: 
     linker.touched = frozenset(
         v for f in structure if f["t"] == "ref" and f["rel"] == "changes" for v in f["target"].get("values") or []
     )
-    if record["kind"] == "pr" and isinstance(props.get("merge_commit"), str):  # what the pull request merged
+    if record["kind"] == "pr" and isinstance(props.get("merge_commit"), str):
         sha = props["merge_commit"]
         merged = [e for e in index["commit"].get(sha[:7], []) if e["sha"] == sha and e["repo"] == props.get("repo")]
         linker.touched = frozenset(p for e in merged for p in e["paths"])
@@ -499,18 +453,18 @@ def link_item(record: dict, fragments: list[dict], body: str | None, structure: 
     texts = [f for f in structure if f["t"] == "text"]
     kind = record["kind"]
     if kind == "code":
-        for t in texts:  # the comments of a file that name a code: only the codes in them are links
+        for t in texts:
             linker.scan_codes(t["src"], t["unit"], t["text"], t.get("field", "comment"))
     elif kind in ("manifest", "contracts", "plan", "knowledge", "binding", "ontology"):
-        for t in texts:  # structured files: only the free-text fields, never comments or keys
+        for t in texts:
             linker.scan(t["src"], t["unit"], t["text"], t.get("field", "text"), repo=t.get("repo"))
     elif texts:
         for t in texts:
             linker.scan(t["src"], t["unit"], t["text"], t.get("field", "text"), repo=t.get("repo"))
     elif kind in ("config", "asset", "markup"):
-        pass  # config, assets, templates and stylesheets are not prose
+        pass
     elif fragments:
-        document_like = node_kind_for_item(kind) == "Document"  # only documents get Section nodes
+        document_like = node_kind_for_item(kind) == "Document"
         for frag in fragments:
             anchor = frag["anchor"]
             src = f"{item_id}#{anchor}" if document_like and anchor != "_preamble" else item_id

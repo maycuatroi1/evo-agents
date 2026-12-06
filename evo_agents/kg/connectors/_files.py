@@ -41,8 +41,6 @@ KIND_BY_SUFFIX = {
     ".sql": "code",
     ".sh": "code",
     ".vue": "code",
-    # Templates and stylesheets: no symbols to read, but their text is where a selector or a class is written
-    # (``kg.search``, code_fts).
     ".html": "markup",
     ".htm": "markup",
     ".css": "markup",
@@ -103,7 +101,6 @@ DEFAULT_EXCLUDE = [
     "*/.claude/*",
     ".agents/*",
     "*/.agents/*",
-    # Root only: a nested state/ is ordinary code, such as a front end's src/state/.
     "state/*",
     ".playwright-mcp/*",
     "*/.playwright-mcp/*",
@@ -188,7 +185,7 @@ def python_fragments(text: str) -> list[dict] | None:
     if rest.strip():
         frags.insert(0, {"anchor": "_module", "level": 0, "text": rest})
     seen: dict[str, int] = {}
-    for f in frags:  # redefinitions at module level keep distinct anchors
+    for f in frags:
         n = seen.get(f["anchor"], 0)
         seen[f["anchor"]] = n + 1
         if n:

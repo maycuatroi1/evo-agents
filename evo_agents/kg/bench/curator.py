@@ -1,16 +1,5 @@
-"""The Curator on a bench set (``kg bench curator``): a kg_init run that sees one set's data profile and its tune numbers.
-
-A set is configured like a new project. ``decide`` writes the inputs of a run of the lens ``kg_init`` (the text of the
-curator skill's kg_init lens, the set's merged data profile, the strategies, and the tune scores of the candidate
-configs), asks an agent runtime (``claude --print`` with no tools, or ``EVO_KG_INIT_AGENT``) for the decision JSON, and
-keeps the inputs next to the decision, each with its SHA-256. Nothing of the holdout or test part is among them: not a
-question, not an answer, not a score. ``assemble`` joins the run summaries of the candidates (one per config, from
-``kg bench run --settings``) and the decisions into ``bench/results/curator.json`` (format in ``bench.compare``).
-
-A bench run asks graphs that are already built, so it applies only the *query* keys of a decision (the BM25 weights).
-The build keys (passages, vectors, the entities step) and the semantic mode are recorded as ``unapplied``: this bench
-does not rebuild the graphs for them. Standard library and PyYAML only.
-"""
+"""The Curator on a bench set (``kg bench curator``): a kg_init run that sees one set's data profile and its tune
+numbers, never a holdout or test file (docs/kg-bench.md, "The Curator on the benches")."""
 
 from __future__ import annotations
 
@@ -533,14 +522,6 @@ def combine(summaries: list[dict]) -> dict:
             out["benches"].setdefault(bench, numbers)["parts"].update(numbers["parts"])
         out["tasks"] += other["tasks"]
     return out
-
-
-#
-#   WORK/SET/plan.json            the configs to rank: [{name, kind, search, settings}]
-#   WORK/SET/settings/NAME.json   the settings file of each, for kg bench run --settings
-#   WORK/SET/tune/NAME.json       the run summaries on the tune part (what the Curator reads)
-#   WORK/SET/holdout/NAME.json    the run summaries on the holdout part (what the file ranks them on)
-#   WORK/SET/curator/             the inputs of the Curator's run, its answers and decision.json
 
 
 def write_plan(work: Path, bench: str, code: bool) -> list[dict]:

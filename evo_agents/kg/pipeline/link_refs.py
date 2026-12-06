@@ -1,24 +1,5 @@
 """How the link stage (``pipeline.link``) resolves the references the structure stage left open: YAML fields,
-imports, commits and calls.
-
-A call into another file (a ``calls`` reference of the structure stage) links its caller to the symbol
-the file's imports name, ``resolved``: each ``via`` entry names the files to look in (a module, candidate
-paths, a package, a Go import path, a JS or TS specifier read through the nearest tsconfig) and the
-qualified name to find there. The first entry that finds a definition decides; two definitions are
-ambiguous and link nothing. Python module names resolve only inside the caller's source: a matching
-module in another repo does not prove a dependency. Cross-repo dependencies can be declared in bindings.
-A call through ``this``, ``self`` or ``super`` names a class of its own file
-instead; the index's class hierarchy (``pipeline.hierarchy``) finds the method up that class's chain, and
-gives each class its ``inherits`` edges and each method its ``overrides`` edges. A Python call through a typed
-receiver (``extract.pytypes``) names the class by a type expression: the class an annotation names, or what a
-callee returns, an instance of it when it is a class, else the class its return annotation names, which the
-index resolves once a build in the callee's own file; the method is then found up that class's chain. A call of a
-method also links, at confidence 0.6, to each method that overrides it below, and for a method of a
-``typing.Protocol`` to the method of each class that defines all the protocol's methods: what the call may run.
-A read of a function without a call (a property, a callback ``self._m`` passed on) links as a call, never to a
-class. Calls are counted (``calls_resolved``, ``calls_ambiguous``, ``calls_unresolved``) when they name a scope of the
-project; one into a library the index does not hold is not.
-"""
+imports, commits and calls."""
 
 from __future__ import annotations
 
@@ -49,7 +30,7 @@ class RefResolver(PathResolver):
         if target.get("read"):
             if found in self.index["classes"]:
                 return
-        elif not target.get("dispatch"):  # the structure stage already linked and counts a call it resolved
+        elif not target.get("dispatch"):
             self._call(found, target)
         if not found:
             return
@@ -228,15 +209,15 @@ class RefResolver(PathResolver):
                 if found:
                     break
             if found is None:
-                return  # a package import or a file outside the sources: not a dangling link
+                return
         elif ttype == "scip":
             found = self.index["scip"].get(target["value"])
             if found is None or found == f["src"]:
-                return  # a symbol of a library or of a file outside the sources: not a dangling link
+                return
         elif ttype in ("module", "commit"):
             found = self._module_or_commit(ttype, target)
             if found is None:
-                return  # third-party or optional import, or a commit no source read: not a dangling link
+                return
         if found is None:
             self._ref("dangling", f"{ttype}:{target['value']}")
             return

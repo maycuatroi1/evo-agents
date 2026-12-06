@@ -1,29 +1,5 @@
 """Training the learned order of kg_search's first results (``evo_agents.kg.rank.core``, model M1) from labels:
-`kg rank train`.
-
-A label is a question, the graph it is asked of, the files that answer it and, when known, their lines. Four kinds,
-none from a repo of the bench's holdout or test part (``tasks.repo_split``):
-
-- ``bench``: the tune part of the code benches (their issues, gold files and gold lines; ContextBench's
-  /workspace/<repo>/ paths read as the repo's own);
-- ``git``: the history of the tune repos after the commit each graph was built at, so the graph never holds the commit
-  it is asked about: a commit's subject and body is the question, the files it changed that the graph holds are the
-  answer and the lines its hunks replaced are the answer's lines. Commits of a bot, with fewer than ``min_words``
-  words, changing more than ``max_files`` files once lock files and generated files are left out, or changing a file
-  that changed since the graph's commit (its lines would not be the graph's) are not labels (the thresholds were chosen
-  on the tune part; docs/kg-bench.md);
-- ``plan``: a `kg eval-questions` set of a local project (its plans' steps, each to the files its commits changed),
-  the questions of its tune split only (``evaluate.split_of``), so the project's holdout stays unseen;
-- ``click``: a project's kg_search labels as the hub keeps them (``evo_agents.hub.kg.store.labels``, one JSON object per
-  line), each clicked file weighed by the inverse propensity of its rank (``evo_agents.kg.asked.propensities``).
-
-Each label is asked the way kg_search asks it with the model on (the text search, then ``locate``), and each node the
-model orders (``rank.node_rows``) becomes a row graded by ``grade``: 0 outside the answer, 1 in an answering file but
-off its lines (or in an answering file of a label without lines), 2 to 5 as more of the node's lines are answer
-lines. The model learns from numbers only, so it holds no text of the repos or projects it learned from. ``fit``
-trains LightGBM's LambdaMART on the rows, picking the number of trees by cross-validation over repos;
-``evaluate_cv`` scores the model's first ``rank.SLOTS`` nodes against locate's on the bench labels of held-out repos.
-"""
+`kg rank train` (docs/kg-bench.md, "Learned ranking")."""
 
 from __future__ import annotations
 
@@ -53,28 +29,28 @@ from evo_agents.kg.eval.core import load_questions, split_of
 from evo_agents.kg.rank import core as rank
 from evo_agents.kg.rank import locate
 
-TUNED_SETS = ("swe-explore", "contextbench", "mulocbench")  # the sets with a tune part (LocBench has none)
-SEARCH_LIMITS = {"swe-explore": 5}  # kg_search's limit in the bench, which sets how many text matches it reads
+TUNED_SETS = ("swe-explore", "contextbench", "mulocbench")
+SEARCH_LIMITS = {"swe-explore": 5}
 DEFAULT_LIMIT = 10
-PER_GRAPH = 40  # the commits after each graph's own commit taken as labels, the nearest first
-WEIGHTS = {"bench": 1.0, "git": 1.0, "plan": 0.5, "click": 1.0}  # git at 1: chosen on tune (docs/kg-bench.md)
+PER_GRAPH = 40
+WEIGHTS = {"bench": 1.0, "git": 1.0, "plan": 0.5, "click": 1.0}
 WORKSPACE = re.compile(r"^/workspace/[^/]+/")
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+")
-GRADES = (0.1, 0.3, 0.6)  # the shares of a node's lines that are answer lines past which its grade rises
+GRADES = (0.1, 0.3, 0.6)
 
 
 @dataclass
 class Label:
-    source: str  # bench, git, plan or click
-    set: str  # the bench set, or the project
+    source: str
+    set: str
     repo: str
     query: str
-    gold: frozenset[str]  # paths of the answering files, as the graph's File nodes hold them
+    gold: frozenset[str]
     weight: float = 1.0
     limit: int = DEFAULT_LIMIT
-    task: Task | None = None  # the bench task whose graph it is asked of
-    project: str | None = None  # else the local project
-    lines: tuple[tuple[str, int, int], ...] = ()  # (path, first, last) of the answer, when known
+    task: Task | None = None
+    project: str | None = None
+    lines: tuple[tuple[str, int, int], ...] = ()
 
 
 @dataclass
@@ -85,7 +61,7 @@ class Group:
     weight: float
     rows: list[list[float]]
     labels: list[int]
-    gold: int  # answering files, found in the rows or not
+    gold: int
 
     def to_json(self) -> dict:
         return {
@@ -285,7 +261,7 @@ def grade(path: str | None, first: int | None, last: int | None, label: Label, a
     want = answer.get(path)
     if not want:
         return 1
-    last = min(last, first + 499)  # the bench reads at most 500 lines of a result
+    last = min(last, first + 499)
     hit = sum(1 for x in range(first, last + 1) if x in want)
     if not hit:
         return 1
@@ -343,7 +319,7 @@ def collect(cache: Path, labels: list[Label], out: Path, *, progress=None) -> Co
                     with graphs.bench_home(lay.home):
                         store = run.session_of(graphs.project_of(lay, task), "graph").store()
                 else:
-                    project = resolve_project(name)  # a build in memory of the corpus on this machine
+                    project = resolve_project(name)
                     store = run.session_of(project, "graph", snap=rows_file.local_snapshot(project)).store()
             except Exception as exc:  # noqa: BLE001 - one graph that cannot be read leaves its labels out
                 stats["graph_error"] += len(group)
@@ -355,7 +331,7 @@ def collect(cache: Path, labels: list[Label], out: Path, *, progress=None) -> Co
                 from evo_agents.kg.eval.core import length_reader
 
                 bench_task = group[0].task
-                assert bench_task is not None  # a bench graph's labels carry their task
+                assert bench_task is not None
                 clone = lay.clone(bench_task.repo)
                 read = length_reader({clone.name: clone}, bench_task.commit, {}, None)
 

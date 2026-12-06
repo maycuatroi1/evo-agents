@@ -1,17 +1,5 @@
-"""``evo-agents kg links eval``: how well the edge model M3 (``evo_agents.kg.links``) finds edges it never saw.
-
-For each graph, one in ten of its parsed edges is hidden, another share chooses the threshold at which the model
-reaches the precision asked for, and the hidden edges, each paired with a false edge of a node of the same kind (of
-the same name when one exists), give the precision and the recall at that threshold (``links.evaluate``). The graphs
-are a project's own (``--set NAME=PROJECT``, a build of it made in memory) and a sample of the tune graphs of bench
-sets the cache holds, drawn by the seed among those built.
-
-The summary has the bench summary's format (``evo-kg-bench/1``), so ``kg bench show`` prints and checks it: each set
-has one part, ``holdout`` (the hidden edges), whose ``precision`` and ``recall`` pool the true and the proposed edges
-of its graphs, each graph at its own threshold; ``split`` names that part for ``show`` run without ``--split``. Each
-graph's numbers, its threshold and per relation, are under ``graphs``. No task, question or answer of a bench is read:
-only which repos and commits its tune part has, to find their graphs.
-"""
+"""``evo-agents kg links eval``: how well the edge model M3 (``evo_agents.kg.links``) finds edges it never saw
+(docs/kg-links.md)."""
 
 from __future__ import annotations
 

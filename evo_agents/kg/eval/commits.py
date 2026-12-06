@@ -1,17 +1,5 @@
-"""Starter questions for ``kg eval`` from the commit history a graph holds (the hub's starter set,
-``evo_agents.hub.kg.runs.eval_starter``).
-
-A project with git history is measurable without a session or a plan: the subject and body of a commit asks, and the
-files it changed that the graph holds answer. The commits are the Commit nodes of the graph's git sources (the files
-of their ``changes`` edges and the message the node indexes), so the same questions come out on a machine and on the
-hub, which has no checkout. The filter is ``evo_agents.kg.commit_labels`` (bots, short messages, sweeps, lock and
-generated files), the one ``kg rank train`` takes its git labels with.
-
-An answer is a file, never the commit's own node or the pull request that merged it: those carry the question's own
-words, so a question that found them would find itself. A merge commit is no question (its paths are those of a pull
-request, which the question does not name). An id is ``commit-<repo>-<12 characters of the sha>``, so a commit falls in
-the same part (tune or holdout) whenever the set is made again.
-"""
+"""Starter questions for ``kg eval`` from the commit history a graph holds: a commit's message asks and the files
+it changed answer (docs/kg-eval.md, Questions from commit history)."""
 
 from __future__ import annotations
 
@@ -26,7 +14,7 @@ from evo_agents.kg.eval.core import FILE_ID
 from evo_agents.kg.snapshot.core import StoreRows
 
 COMMIT_TYPE = "commit"
-DEFAULT_LIMIT = 300  # questions a set keeps; the commits whose ids hash lowest, so the same ones on every call
+DEFAULT_LIMIT = 300
 ID_PREFIX = "commit-"
 SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
@@ -100,7 +88,7 @@ def _questions(
     for node_id, props, level, location in rows:
         data = json.loads(props or "{}")
         if data.get("item_kind") != "commit" or not data.get("sha") or not data.get("repo"):
-            continue  # a commit only prose names (repo@sha) has no message and no paths
+            continue
         found.commits += 1
         if data.get("merge"):
             found.skip("merge")
@@ -113,7 +101,6 @@ def _questions(
     made = []
     for node_id, data in commits:
         paths = changed[node_id]
-        # the graph holds the files it reads: the others the commit changed still count towards a sweep
         others = [f"\0{n}" for n in range(max(0, int(data.get("files") or 0) - len(paths)))]
         commit = {
             "author": data.get("author_email", ""),

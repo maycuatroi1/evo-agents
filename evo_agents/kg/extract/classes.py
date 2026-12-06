@@ -1,19 +1,5 @@
 """Class hierarchy evidence for the graphify code backend: each class's bases, and the calls made through
-``this``, ``self`` or ``super``.
-
-graphify reports a class's supertypes as ``inherits``, ``implements`` and ``mixes_in`` edges, to a node of
-the same file or to a bare name (Ruby's ``include`` as a raw call marked ``is_mixin``), and none for JS and
-TS, whose ``extends`` and ``implements`` clauses are read off the class header here. Each base becomes a
-list of ``via`` entries, as a call does: ``["local", "", qualname]`` first when this file defines the
-name, then what the file's imports and packages put in scope (``xref.name_via``).
-
-A call through ``this`` or ``self`` becomes ``["self", class, name]``, one through ``super``
-``["super", class, name]``: the link stage looks ``name`` up along the chain of ``class``, a class of this
-file. graphify gives the receiver for Java, C# and Python; for the other languages it gives none, and the
-call's line says which keyword the call went through. graphify resolves ``super.m()`` inside the file to
-the class's own ``m``; such an edge becomes a ``super`` reference instead. A bare call in a method of a
-Java, Kotlin, C# or Swift class may be a member the class inherits, so its ``via`` tries that first.
-"""
+``this``, ``self`` or ``super``."""
 
 from __future__ import annotations
 
@@ -21,7 +7,7 @@ import re
 
 from evo_agents.kg.extract import xref
 
-SUPERTYPES = {"mixes_in": 0, "inherits": 1, "implements": 2}  # a trait's methods come before the parent's
+SUPERTYPES = {"mixes_in": 0, "inherits": 1, "implements": 2}
 JS_FAMILY = {"typescript", "javascript", "vue"}
 IMPLICIT_THIS = {"java", "kotlin", "csharp", "swift"}
 SELF_RECEIVERS = {"this", "self", "$this"}
@@ -33,7 +19,6 @@ JS_CLASS = re.compile(
 )
 JS_INTERFACE = re.compile(rf"\binterface\s+([A-Za-z_$][\w$]*)\s*{GENERIC}\s*extends\s+([^{{;]+?)\s*\{{")
 THIS_DOT, SUPER_DOT = r"\bthis\s*\.\s*", r"\bsuper\s*\.\s*"
-# Per language, the patterns a member's name follows in a call through this or self, and through super.
 KEYWORDS: dict[str, tuple[str, str | None]] = {
     **dict.fromkeys(("typescript", "javascript", "vue", "java"), (THIS_DOT, SUPER_DOT)),
     "kotlin": (r"\bthis(?:@\w+)?\s*\.\s*", r"\bsuper(?:<[\w.]+>)?(?:@\w+)?\s*\.\s*"),
@@ -83,7 +68,7 @@ class Members:
 
     def bases(self, result: dict, quals: dict[str, str]) -> dict[str, list[list[list]]]:
         if self.lang == "go":
-            return {}  # Go has no inheritance: embedding a struct is not subclassing it
+            return {}
         found = self._js_bases() if self.lang in JS_FAMILY else self._graph_bases(result, quals)
         out = {}
         for qual, chains in found.items():
@@ -160,7 +145,7 @@ class Members:
             return [[[kind, cls, name]] for kind in kinds]
         via = xref.call_via(call, self.scopes)
         if cls and self.lang in IMPLICIT_THIS and not call.get("is_member_call") and not named:
-            via = [["self", cls, name], *via]  # a bare call in a method: a member, inherited or not, comes first
+            via = [["self", cls, name], *via]
         return [via] if via else []
 
     def member_edge(self, caller: str, callee: str, line_no: int) -> tuple[list[list[list]], bool]:
@@ -175,7 +160,7 @@ class Members:
             vias.append([["self", cls, name]])
         if not vias:
             return [], True
-        bare = line_no != self.lines_of.get(callee) and self._bare(self.line(line_no), name)  # not its header
+        bare = line_no != self.lines_of.get(callee) and self._bare(self.line(line_no), name)
         return vias, (through_this and own) or bare
 
     def _bare(self, line: str, name: str) -> bool:

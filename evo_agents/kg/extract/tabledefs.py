@@ -1,24 +1,11 @@
-"""Where a Python file defines a database table: the names the ``defined_by`` edge of a Table node is looked up by.
-
-Four forms, each a deterministic function of one file's text:
-
-- ``core``: SQLAlchemy Core ``Table("users", metadata, ...)``, however many lines it takes, in a file that names
-  SQLAlchemy (so another library's ``Table`` is not read). A module-level ``users = Table(...)`` is not a Symbol, so
-  its definition is the file; one in a class body (``__table__ = Table(...)``) is that class.
-- ``tablename``: ``__tablename__ = "users"`` in a class (SQLAlchemy declarative, SQLModel, Flask-SQLAlchemy).
-- ``db_table``: ``class Meta: db_table = "users"`` in a Django model.
-- ``default``: a Django model with no ``db_table`` is stored in ``<app_label>_<model in lower case>``; the app label
-  is ``Meta.app_label``, else the directory of the ``models`` module or package the model is in.
-
-An abstract or proxy Django model has no table of its own and gives none.
-"""
+"""Where a Python file defines a database table: the names the ``defined_by`` edge of a Table node is looked up by."""
 
 from __future__ import annotations
 
 import ast
 from pathlib import PurePosixPath
 
-MARKS = ("Table(", "__tablename__", "django")  # a file without one of these cannot define a table: it is not parsed
+MARKS = ("Table(", "__tablename__", "django")
 
 
 def might_define(text: str) -> bool:
@@ -52,7 +39,7 @@ def _walk(body: list[ast.stmt], classes: list[str], path: str, core: bool, djang
                 if made:
                     found.append({**made, "qualname": ".".join(classes) or None})
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            _walk(stmt.body, classes, path, core, django, found)  # a table built in a function
+            _walk(stmt.body, classes, path, core, django, found)
 
 
 def _calls(stmt: ast.stmt):

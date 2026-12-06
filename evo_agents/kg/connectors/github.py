@@ -1,15 +1,6 @@
 """Pull requests of a repo on GitHub, for the git connector: number, title, body, state, branches and merge commit.
 
-A run asks ``GET /repos/{owner}/{repo}/pulls`` for every state, the most recently updated first, PAGE at a time, and
-stops at the first pull request updated before ``since`` (the newest ``updated_at`` the run before it saw), or after
-MAX_PAGES. Only those fields are kept: the comments of a pull request are never read; its body is, for the codes it names.
-
-The token comes from the source's credentials (GH_TOKEN or GITHUB_TOKEN in its environment), else this process's
-environment, else ``gh auth token``; without one no pull request is read. The token only ever goes into the
-Authorization header of a request to API_URL: an error names the repo and GitHub's status, never the request's
-headers, and a redirect is refused rather than followed with the header to another host. EVO_KG_PULLS=0 turns the
-reading off for the machine (the test suite sets it, so no test asks GitHub).
-"""
+The token goes only into the Authorization header of a request to API_URL, never into an error or a redirect."""
 
 from __future__ import annotations
 
@@ -26,7 +17,7 @@ from evo_agents import __version__
 
 API_URL = "https://api.github.com"
 PAGE = 100
-MAX_PAGES = 30  # the 3,000 most recently updated pull requests on a first read
+MAX_PAGES = 30
 TIMEOUT = 30.0
 GH_TIMEOUT = 10.0
 TOKEN_VARIABLES = ("GH_TOKEN", "GITHUB_TOKEN")

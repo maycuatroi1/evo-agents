@@ -1,36 +1,5 @@
-"""The memory benches of ``kg bench``: LongMemEval (its cleaned S variant) and MemoryAgentBench, as chats in a graph.
-
-A *case* is one haystack, built into one graph: a LongMemEval question's ~50 sessions, or one context of
-MemoryAgentBench with the questions asked on it. ``fetch`` downloads the files at the revisions pinned here
-(``SOURCES``, both sets MIT) into the bench cache, never a repo, and reads them into ``cases.jsonl``, one case a line::
-
-    {"bench", "id", "dataset", "ability", "sessions": [{"date", "turns": [{"role", "content"}]}],
-     "questions": [{"id", "question", "type", "answers": [session index, ...] | null, "unmatched"}]}
-
-Graph. Each session becomes a chat of the hub's graph, the way the hub's chats go into it
-(``evo_agents.hub.server.chats.service.graph``, which this package does not import): a Chat item, one ChatThread item
-rooted at its first turn, and a ChatMessage item per turn, named ``#<id> <author> <time>``, its text the turn's content
-and its props ``chat``, ``thread``, ``seq``, ``author_kind`` (person for the user, agent for the assistant), ``author``
-and ``sent_at``. A context of MemoryAgentBench that is not a list of sessions (documents, a novel, a list of facts) is
-one chat whose messages are its chunks of at most CHUNK_CHARS, cut at a blank line, else a line end. The items reach the
-build through an in-process connector (``connector``) reading the case's items file, labelled public as the code graphs
-are, without an audience.
-
-Scoring, as LongMemEval's ``print_retrieval_metrics.py`` does: a question whose id has ``_abs`` (abstention) is left
-out; kg_search is asked the question verbatim with its largest limit (LIMIT), each result counted for the session
-its chat, thread or message is in, the sessions in the order they first come; ``recall_all@k`` is 1 when every answer
-session is among the first k, ``recall_any@k`` when one is, ``ndcg_any@k`` as the set's ``eval_utils.ndcg``. The
-answer sessions are LongMemEval's ``answer_session_ids``, and in MemoryAgentBench's ``longmemeval_s*`` contexts the
-sessions its ``haystack_sessions`` name for each question, matched to the context's sessions by their turns (one
-that matches none stays an answer no ranking finds, counted as ``unmatched``). The other datasets of
-MemoryAgentBench give no evidence to score retrieval by: their graphs are built and the summary says
-``no retrieval labels`` for them, rather than labels made up here.
-
-Parts. A question's part is ``repo_split`` of ``longmemeval/<question id>`` (MemoryAgentBench's ``longmemeval_s*``
-questions are LongMemEval's, and fall in the same part), a context's unscored questions take its case's part. A case
-is built when one of its scored questions is in a part asked for; a case without labels is always built, since nothing
-of it is scored.
-"""
+"""The memory benches of ``kg bench``: LongMemEval (its cleaned S variant) and MemoryAgentBench, as chats in a graph
+(docs/kg-bench.md, "Memory sets")."""
 
 from __future__ import annotations
 
@@ -56,7 +25,7 @@ LONGMEMEVAL = "longmemeval"
 MEMORYAGENTBENCH = "memoryagentbench"
 MEMORY_BENCHES = (LONGMEMEVAL, MEMORYAGENTBENCH)
 MAB_ACCURATE = "accurate_retrieval"
-MAB_FORGETTING = "conflict_resolution"  # selective forgetting: FactConsolidation
+MAB_FORGETTING = "conflict_resolution"
 MAB_REVISION = "7ea066982b140a19337e17e60d45d4076e042faf"
 SOURCES: dict[str, tuple[Source, ...]] = {
     LONGMEMEVAL: (
@@ -70,7 +39,6 @@ SOURCES: dict[str, tuple[Source, ...]] = {
     ),
 }
 MAB_ABILITY = {SOURCES[MEMORYAGENTBENCH][0].file: MAB_ACCURATE, SOURCES[MEMORYAGENTBENCH][1].file: MAB_FORGETTING}
-# LongMemEval's question types by the ability the paper groups them under; abstention (`_abs` ids) is not scored
 ABILITIES = {
     "single-session-user": "information_extraction",
     "single-session-assistant": "information_extraction",
@@ -79,10 +47,10 @@ ABILITIES = {
     "knowledge-update": "knowledge_update",
     "temporal-reasoning": "temporal_reasoning",
 }
-ITEMS_VERSION = "items1"  # the shape of the items: a change builds every memory graph again
+ITEMS_VERSION = "items1"
 SOURCE_ID = "mem"
-CHUNK_CHARS = 2048  # a chunk of a context that is not sessions: about 512 tokens
-LIMIT = 25  # kg_search's largest limit
+CHUNK_CHARS = 2048
+LIMIT = 25
 KS = (5, 10)
 PRIMARY = "recall_all@5"
 METRICS = tuple(f"{m}@{k}" for k in KS for m in ("recall_all", "recall_any", "ndcg_any"))
@@ -461,7 +429,7 @@ def build_stand_in(
                 return graphs.Built(task, False, time.monotonic() - start, unfinished)
     except BenchError as exc:
         return graphs.Built(task, False, time.monotonic() - start, str(exc))
-    except Exception as exc:  # a build that crashes fails its case, not the set's whole run
+    except Exception as exc:
         return graphs.Built(
             task, False, time.monotonic() - start, f"build crashed: {type(exc).__name__}: {str(exc)[:200]}"
         )
@@ -469,7 +437,7 @@ def build_stand_in(
     marker = {"repo": task.repo, "commit": task.commit, "extractor": lay.extractor, "seconds": seconds}
     size = graphs.tree_bytes(lay.project_dir(task))
     (lay.project_dir(task) / graphs.MARKER).write_text(json.dumps({**marker, "bytes": size}) + "\n", encoding="utf-8")
-    (lay.harness(task) / "items.jsonl").unlink(missing_ok=True)  # the graph holds them now; the cache keeps cases.jsonl
+    (lay.harness(task) / "items.jsonl").unlink(missing_ok=True)
     with (lay.base / "builds.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({**marker, "bench": task.bench}) + "\n")
     return graphs.Built(task, False, seconds)
@@ -616,7 +584,6 @@ def ask_case_kept(cache: Path, case: dict, options: Options) -> dict:
     shard = lay.base / "shards" / f"mem-{hashlib.sha256(key.encode()).hexdigest()[:20]}.json"
     found = JsonFile(shard).read()
     if found is not None:
-        # answered before: its graph is reused, not built by this run
         return {**found, "built": False, "reused": True, "seconds": 0.0}
     out = ask_case(cache, case, options)
     if not out["failed"]:

@@ -1,13 +1,4 @@
-"""What the code graph covers per language: the coverage tables docs, tools and tests read.
-
-One row per language the connectors mark as code (``connectors._files.LANGUAGE_BY_SUFFIX``) in each table:
-calls across files, inheritance (``inherits`` edges and calls through this, self or super) and
-``overrides`` edges. A ``no`` carries the reason, measured on graphify 0.9.73 with a two-file fixture in
-tests/kg/test_cross_file.py and tests/kg/test_inheritance.py, which also check that such a language really
-gets no cross-file edge. A ``yes`` may still name what it misses (``missing``), which kg_impact prints with it.
-kg_impact notes the rows of its seeds' languages; docs/kg.md and the using-project-graph skill print the tables,
-and tests/kg/test_serve.py keeps their yes and no equal to these.
-"""
+"""What the code graph covers per language: the coverage tables docs, tools and tests read."""
 
 from __future__ import annotations
 
@@ -21,7 +12,7 @@ from evo_agents.kg.extract.xref import LANGUAGE
 class Coverage:
     supported: bool
     note: str
-    missing: str = ""  # what a supported row still leaves out: callers of that kind to grep for
+    missing: str = ""
 
 
 CROSS_FILE_CALLS: dict[str, Coverage] = {
@@ -148,7 +139,6 @@ OVERRIDES: dict[str, Coverage] = {
 }
 
 
-# The three tables by the name kg_impact gives them in its coverage note.
 TABLES: dict[str, dict[str, Coverage]] = {
     "calls_across_files": CROSS_FILE_CALLS,
     "inheritance": INHERITANCE,

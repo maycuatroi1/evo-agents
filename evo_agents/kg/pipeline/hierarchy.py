@@ -1,17 +1,5 @@
-"""Class hierarchy of one build: each class's bases resolved through the identifier index, the chain a
-member is looked up along, and the ``inherits`` and ``overrides`` edges of one item.
-
-The structure stage gives a class its bases as ``via`` lists, the evidence a call carries (see
-``extract.xref``). ``resolve`` runs once a build, after the index has learnt every definition: a base links
-when the first ``via`` entry that finds a class finds exactly one; a base it cannot find (a class of a
-library, a name without evidence) drops out of the chain. A class's chain is its C3 linearization, Python's
-method resolution order, which for single inheritance is the class, its parent, the parent's parent and so
-on; when the bases admit no such order, the rest follows depth first. ``member`` walks the chain:
-``self.m()`` reaches the nearest class that defines ``m``, ``super().m()`` the nearest after the class.
-
-A method overrides, for each base of its class, the nearest method of the same name up that base's chain.
-An edge is ``parsed`` when both ends are in one file, else ``resolved``.
-"""
+"""Class hierarchy of one build: each class's bases resolved through the identifier index, its C3 chain,
+and the ``inherits`` and ``overrides`` edges of one item."""
 
 from __future__ import annotations
 
@@ -59,7 +47,7 @@ def _linearize(cls: str, bases: dict, memo: dict, active: set) -> tuple[str, ...
     out = [cls]
     while any(seqs):
         head = next((s[0] for s in seqs if s and not any(s[0] in t[1:] for t in seqs)), None)
-        if head is None:  # no C3 order: the rest, depth first
+        if head is None:
             out += [c for s in seqs for c in s]
             break
         out.append(head)

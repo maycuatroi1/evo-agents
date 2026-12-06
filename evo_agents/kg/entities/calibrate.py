@@ -1,20 +1,4 @@
-"""The ``synonym_of`` threshold, chosen with decoys (``evo-agents kg links calibrate``, plan kg-sql-schema-coverage-lift a8).
-
-``entity_links.synonyms`` links two entities of one kind whose names are at least ``synonym_threshold`` apart in
-cosine. A threshold read off nothing can be too low (every pair of related names is a synonym) or too high. Here it is
-read off pairs a person can trust:
-
-- True pairs. The names two items stated as one entity, decided by the model in the entity merge and kept in the
-  graph as a ``merged_from`` edge (``name`` and ``with``, not ``undone`` by a writer), or the pairs of a file the
-  caller names. The result says which.
-- Decoys, of the kinds the true pairs have. Shuffled: the two names of a true pair are broken up and each name is
-  paired with a name of another true pair. Random: two different entities of one kind, drawn at random.
-- For each cosine from LOW to HIGH, STEP apart, the share of true pairs and the share of decoys at or above it. The
-  proposed threshold is the lowest one whose true share is at least RATIO times its decoy share (the larger of the
-  two kinds of decoy) and not zero.
-
-No model is called but the embedder (bge-m3 by default); the same graph and the same seed give the same numbers.
-"""
+"""The ``synonym_of`` threshold, chosen against decoys (``evo-agents kg links calibrate``, docs/kg.md)."""
 
 from __future__ import annotations
 
@@ -26,11 +10,11 @@ LOW = 0.70
 HIGH = 0.95
 STEP = 0.025
 RATIO = 3.0
-DECOYS = 4  # decoys of each kind for each true pair
+DECOYS = 4
 MERGE_REL = "merged_from"
 ENTITY_PREFIX = "entity:"
 
-Pair = tuple[str, str, str]  # (kind, name, name)
+Pair = tuple[str, str, str]
 
 
 class CalibrateError(Exception):

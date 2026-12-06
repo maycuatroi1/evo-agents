@@ -1,9 +1,4 @@
-"""The repos of LocBench (czlll/Loc-Bench_V1 at the revision ``datasets`` pins), lowercased.
-
-A repo of LocBench is never in tune, in any set (``tasks.repo_split``), so the parts of every set must know them
-whether or not LocBench was fetched: the names are pinned here, and ``datasets.fetch`` fails when the fetched
-LocBench names a repo this list lacks. Only the names of public GitHub repos: no task of the set.
-"""
+"""The repos of LocBench (czlll/Loc-Bench_V1 at the revision ``datasets`` pins), lowercased: never in tune."""
 
 LOCBENCH_REPOS = frozenset(
     name.lower()

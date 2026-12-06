@@ -69,6 +69,7 @@ repos/OWNER__NAME.git                a bare clone of each repo
 kg/EXTRACTOR/home/                   the EVO_KG_HOME of the bench: a project per repo and base commit
 kg/EXTRACTOR/memo/OWNER__NAME/      the extraction memo of each repo, shared by its snapshots
 kg/EXTRACTOR/vectors/OWNER__NAME.vectors  the text vectors of each repo, shared by its snapshots (hybrid)
+kg/EXTRACTOR/harness/NAME/           the harness of each project: a git source at the base commit, no pulls
 kg/EXTRACTOR/builds.jsonl            how long each build took
 kg/EXTRACTOR/home/PROJECT/graph.rows the graph: the rows of its build, pickled and zlib-compressed
 kg/EXTRACTOR/home/PROJECT/graph.summary.json  the build's summary, read without the rows (`profile`)
@@ -660,6 +661,10 @@ fixed config on the holdout? `bench/results/curator.json` answers that for all 1
 4. The decision becomes a config (`kg bench` applies its query keys; `unapplied` lists build keys and `semantic_mode`,
    which a bench run cannot change), runs as the extra candidate `curator` on the holdout with all the others, and
    `assemble SET... --out FILE` writes the file. `--defaults` writes the same runs ranked with no Curator decision.
+
+The work directory holds, per set: `plan.json` (the configs to rank), `settings/NAME.json` (each config's
+`--settings` file), `tune/NAME.json` and `holdout/NAME.json` (the run summaries per part; the Curator reads only
+tune) and `curator/` (the inputs of its run, its answers and `decision.json`).
 
 **File format.** `curator.json` is an `evo-kg-bench/1` summary (the chosen config's tasks, so `compare` and `show`
 read it as any other) plus a top-level `curator` block: `format` (`evo-kg-bench-curator/1`), `split`, `note`,

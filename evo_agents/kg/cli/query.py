@@ -48,7 +48,7 @@ class KgQuery(KgCommand):
     )
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
-        parser.set_defaults(query_parser=parser)  # query_tool refuses an unknown tool as this parser's error
+        parser.set_defaults(query_parser=parser)
 
     def run(self, ctx: KgContext) -> Result:
         from evo_agents.hub.kg.client.remote import open_session
@@ -66,7 +66,7 @@ class KgQuery(KgCommand):
         if args.text is not None:
             first = {"kg_node": "id", "kg_impact": "id", "kg_path": "from", "kg_more": "handle"}
             params.setdefault(first.get(args.tool, "query"), args.text)
-        if getattr(args, "graph", None):  # a named graph of the project on the hub (docs/kg.md, Named graphs)
+        if getattr(args, "graph", None):
             params["graph"] = args.graph
         result = session.call(args.tool, params)
         text = Text(*(block.get("text", "") for block in result.get("content", [])))

@@ -1,25 +1,4 @@
-"""Per-item stages: map and structure. Each is a deterministic function of one item (and its text).
-
-Outputs are lists of facts (JSON-serializable dicts, memoized):
-
-    {"t": "node", "id", "kind", "name", "props", "status", "conf", "units", "needs", "where"}
-    {"t": "edge", "src", "rel", "dst", "props", "status", "conf", "units", "needs", "where"}
-    {"t": "ref", "src", "rel", "target": {"type", "value", ...}, "status", "units", "where"}
-    {"t": "text", "src", "unit", "text", "field"}       free text the link stage scans
-    {"t": "doc", "src", "text"}                           a docstring or leading comment, for search only
-    {"t": "ident", "type", "key", "node", ...}            an identifier the index learns
-    {"t": "issue", "message", "unit"}                     reported in coverage, never fatal
-
-An item of any kind may declare nodes and edges of its own in ``props.graph`` (``declared``): a source the hub reads
-itself, such as a core plugin's (``evo_agents.hub.kg.sources.plugins``), states what it knows instead of leaving it to the
-link stage, and every such fact is ``declared``.
-
-``units`` are ownership units: ``<item_id>#<anchor>`` for a fragment, ``<item_id>#`` for the whole item.
-An element is alive while one of its derivations has every unit and every needed element alive.
-
-Symbol nodes carry ``props.key = [repo, path, qualname]`` (see ``symbol_key``), unique in the store.
-Directory nodes are ``dir:<repo>:<path>``: one per directory of a repo, whichever source read it.
-"""
+"""Per-item stages: map and structure, each a deterministic function of one item that yields memoized facts."""
 
 from __future__ import annotations
 
@@ -41,14 +20,9 @@ from evo_agents.schema.ontology import node_kind_for_item
 
 MAP_VERSION = "8"
 STRUCTURE_VERSION = "15"
-MAP = Stage("map", MAP_VERSION)  # an item's own node, its units and the directories of its path
-STRUCTURE = Stage("structure", STRUCTURE_VERSION)  # what an item declares and what its kind holds
+MAP = Stage("map", MAP_VERSION)
+STRUCTURE = Stage("structure", STRUCTURE_VERSION)
 
-# Props of a commit, a pull request, a ticket, a chat's item or a document of the hub that its node keeps, besides path
-# and repo (``map_item``). A document of the hub (kind ``doc``: of the features docs and srs) keeps its slug and version,
-# and a document of the feature docs that version's author.
-# A commit's node also keeps ``time``, its committer time as UTC text that sorts (``normalize_time``), so the
-# commits that changed a file can be read newest first (``evo_agents.hub.kg.serve.graph``).
 NODE_PROPS = {
     "commit": ("sha", "files", "merge", "author_email"),
     "pr": ("number", "status", "head", "base", "merge_commit"),
@@ -61,11 +35,11 @@ NODE_PROPS = {
     "sql_schema": ("engine", "database", "schema"),
     "sql_table": ("engine", "database", "schema", "table", "table_type", "primary_key"),
 }
-DECLARED_KIND = re.compile(r"^[A-Z][A-Za-z0-9]*$")  # the kind of a node an item declares, as an ontology names one
-DECLARED_REL = re.compile(r"^[a-z][a-z_]*$")  # the relation of an edge it declares
-DECLARED_EDGE_STATUSES = ("declared", "proposed")  # what an item may say of an edge: a guess only ever lowers it
-MAX_DECLARED_ID = 500  # characters of the id of a node an item declares, or of an edge's ends
-PROBLEM_KIND = "Problem"  # the node of a problem of a hub project, problem:P-3, as the hub's source declares it
+DECLARED_KIND = re.compile(r"^[A-Z][A-Za-z0-9]*$")
+DECLARED_REL = re.compile(r"^[a-z][a-z_]*$")
+DECLARED_EDGE_STATUSES = ("declared", "proposed")
+MAX_DECLARED_ID_CHARS = 500
+PROBLEM_KIND = "Problem"
 PROBLEM_CODE = re.compile(r"P-[1-9][0-9]{0,8}")  # evo_agents.hub.problems.REF, which this package does not import
 
 FRONTMATTER = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)^(?:---|\.\.\.)[ \t]*\r?$", re.S | re.M)
@@ -291,7 +265,6 @@ def _plan(item_id: str, data: dict, unit: str) -> list[dict]:
         if repo:
             facts.append(ref(stid, "in_repo", {"type": "repo", "value": repo}, [unit]))
         for key, text in _step_text(step):
-            # The step's repo: a bare commit SHA or "PR #57" in its text names a commit or pull request of that repo.
             facts.append({"t": "text", "src": stid, "unit": unit, "text": text, "field": key, "repo": repo})
     return facts
 
@@ -353,7 +326,7 @@ def _markdown(record: dict, text: str, identifiers: Sequence[dict]) -> list[dict
     code = data["id"].strip()
     for ident in identifiers:
         if re.fullmatch(ident["pattern"], code):
-            nid = f"{ident['kind'].lower()}:{code}"  # the id Linker.scan gives the same code
+            nid = f"{ident['kind'].lower()}:{code}"
             where = [[unit, f"lines 1-{last}"]]
             return [
                 node(nid, ident["kind"], code, [unit], props={"code": code}, where=where),
@@ -362,7 +335,7 @@ def _markdown(record: dict, text: str, identifiers: Sequence[dict]) -> list[dict
     return []
 
 
-LINE_COMMENTS = {  # the line comment of a language and the suffixes of its files; a block comment is /* ... */
+LINE_COMMENTS = {
     "#": (".py", ".sh", ".rb", ".pl", ".r", ".ex", ".exs"),
     "//": (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java", ".kt", ".go", ".rs", ".c", ".h", ".cc", ".cpp"),
     "--": (".sql", ".lua", ".hs"),
@@ -474,7 +447,7 @@ def _declared_unit(record: dict, entry: dict, what: str) -> tuple[str | None, di
 
 
 def _declared_id(value) -> bool:
-    return isinstance(value, str) and 0 < len(value) <= MAX_DECLARED_ID
+    return isinstance(value, str) and 0 < len(value) <= MAX_DECLARED_ID_CHARS
 
 
 def _declared_node(record: dict, entry) -> list[dict]:

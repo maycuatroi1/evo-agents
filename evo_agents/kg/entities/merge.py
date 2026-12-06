@@ -1,33 +1,5 @@
-"""What the entities step (``evo_agents.kg.entities.core``) asks its model about the answers of a whole build, as LightRAG
-does at merge time (plan kg-entity-relation-view, a2): which entities are one, and one description of what many items
-say of an entity or a relation.
-
-- Candidates. Two nodes of the build are a candidate pair when they are near in vectors (the ``synonym_of`` pairs of
-  ``entity_links.synonyms``, when the graph has vectors), when they share a name in two kinds, or when the names of two
-  nodes of one kind are near: the words of one are all words of the other, or the two read alike (``difflib``, NEAR
-  and above). At most MAX_PAIRS, the first two reasons first.
-- Merge. The model is asked about the pairs, MERGE_BATCH a call, with the name, kind and description each node has in
-  its most public item; it answers per pair whether they are one entity and why. Each answer is memoized by the pair
-  (kinds and names) and the model, so a later build asks only about new pairs. A pair the model calls one is folded
-  by ``entity_links.group`` (``joins``), and the step states an edge MERGE_REL from the node that stays to the
-  document of the most public item of the node folded in, with the model's reason: a writer who deprecates that edge
-  (a decision of kind deprecate, ``evo_agents.kg.pipeline.curation``) undoes the merge at the next build, and the edge
-  stays, marked deprecated, so the decision keeps applying (``undone``).
-- Aggregation. Every item that states a node or a relation is in the group of its label: the items of one label, and
-  only those, are read together. A relation stated more than once in a group (after the merge, and in the lightrag
-  style in either direction) gets the sum of its strengths as ``weight`` and the union of its keywords; a node or a
-  relation whose group holds SUMMARY_FRAGMENTS descriptions or more, or more than SUMMARY_TOKENS tokens of them, gets
-  a ``summary`` the model writes of that group's descriptions alone, memoized by the descriptions and the model. A
-  summary therefore mixes the descriptions of one label and carries that label, the highest of its sources; a group
-  without one keeps its ``descriptions``. Each item's node or edge, and its edge ``mentions`` to a node, carries what
-  its own group has. The graph shows on a node or a relation the props of the most public item that states it
-  (``evo_agents.kg.assembly``); the ``mentions`` edges, each labelled as its item, keep every group's, so a reader
-  finds there the summary of a label they read, else the descriptions they read.
-
-Every call goes through the step's ceiling and sink (``entities._Step.task``): an item's text reaches the model only
-when the sink clears its label, a call past the ceiling waits for a later build (``pending``), and a verification
-reads the memo only.
-"""
+"""What the entities step asks its model about the answers of a whole build, as LightRAG does at merge time:
+which entities are one, and one description of what many items say of an entity or a relation (docs/kg-strategies.md)."""
 
 from __future__ import annotations
 
@@ -42,23 +14,23 @@ from evo_agents.kg.protocol import canonical_json, sha256
 MERGE_REL = "merged_from"
 MERGE_STAGE = "entity_merge"
 MERGE_VERSION = "1"
-MERGE = Stage(MERGE_STAGE, MERGE_VERSION)  # whether two entities are one, as the model decided
+MERGE = Stage(MERGE_STAGE, MERGE_VERSION)
 SUMMARY_STAGE = "entity_summary"
 SUMMARY_VERSION = "1"
-SUMMARY = Stage(SUMMARY_STAGE, SUMMARY_VERSION)  # the model's summary of what items say of an entity
-MERGE_BATCH = 20  # pairs a call
-MAX_PAIRS = 2000  # candidate pairs a build asks about at most
-NEAR = 0.85  # how alike two names of one kind read (difflib) to be a candidate
-MAX_BUCKET = 50  # a word more nodes of one kind share than this pairs none of them
-SUMMARY_FRAGMENTS = 8  # LightRAG's force_llm_summary_on_merge
-SUMMARY_TOKENS = 1200  # LightRAG's summary_max_tokens; 4 characters a token
-MAX_SUMMARY = 1200  # characters of a summary kept
+SUMMARY = Stage(SUMMARY_STAGE, SUMMARY_VERSION)
+MERGE_BATCH = 20
+MAX_PAIRS = 2000
+NEAR = 0.85
+MAX_BUCKET = 50
+SUMMARY_FRAGMENTS = 8
+SUMMARY_TOKENS = 1200
+MAX_SUMMARY = 1200
 MAX_REASON = 300
-MAX_DESCRIPTIONS = 20  # descriptions a group without a summary keeps
+MAX_DESCRIPTIONS = 20
 MAX_KEYWORDS = 12
 WHY = ("vectors", "same name", "near names")
-TASKS = ("merge", "summary")  # what ``entities.call_task`` asks a command, as ``task``
-ANSWER_KEYS = ("decisions", "summary")  # what an answer to a task holds besides its usage
+TASKS = ("merge", "summary")
+ANSWER_KEYS = ("decisions", "summary")
 SYSTEM = (
     "You decide whether names are one entity and merge descriptions, and answer with one JSON object, nothing else."
 )
@@ -114,7 +86,7 @@ def _near(groups: links.Groups):
         for w in set(words[nid]):
             if len(w) >= 3:
                 bucket[(groups.kind[nid], w)].append(nid)
-        if len(k) >= 4:  # two spellings of one word share no word, but their start
+        if len(k) >= 4:
             bucket[(groups.kind[nid], "^" + k[:4])].append(nid)
     seen: set[tuple[str, str]] = set()
     for nids in bucket.values():

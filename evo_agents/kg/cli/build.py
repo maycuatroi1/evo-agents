@@ -12,7 +12,7 @@ from evo_agents.kg.cli.sync import syncer
 class KgBuild(KgCommand):
     name = "build"
     help = "ask the hub for a build of the project's graph and wait for it (the writer role)"
-    hub_errors = True  # signing in, before the build is asked
+    hub_errors = True
     arguments = (*WITH_PROJECT, Arg("--timeout", type=float, help="seconds to wait at most (default: 1800)"))
 
     def run(self, ctx: KgContext) -> Result:
