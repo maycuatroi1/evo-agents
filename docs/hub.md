@@ -5599,7 +5599,9 @@ The environment `evo_agents/hub/migrations/env.py` runs only through `evo_agents
 connection inside a transaction that holds the migration lock: the `alembic` command line and offline (`--sql`) mode
 are refused. Autogenerate compares types and server defaults, and leaves out procrastinate's tables and those of core
 plugins: the tables the hub's older revisions made (`evo_agents.hub.migrations.owned.PLUGIN_OWNED_TABLES`), the
-tables of the installed core plugins' own metadata, and their version tables `alembic_version_<id>`.
+tables of the installed core plugins' own metadata, and their version tables `alembic_version_<id>`. A revision
+copies the names, kinds and bounds it checks from the code of its day and never imports them, so a later change of
+the code takes a new revision.
 
 ## Deploying
 
