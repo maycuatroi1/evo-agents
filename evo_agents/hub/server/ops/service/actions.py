@@ -14,6 +14,10 @@ the chat run; the hub runtime's tools call the same code (``hub_runtime.tools``)
   409 when none is.
 - POST /v1/worker/runs/{id}/ops/answer-wait: answer a stuck wait of the batch (a decision of category wait, never a
   decision a person must make) with a text, which wakes its run (``run_waits.wake``).
+- POST /v1/worker/runs/{id}/ops/answer-decision: answer a decision of the batch in the owner's place once the
+  Orchestrator did its step with the owner's rights: a question of reach or a credential request the hub did not answer
+  itself (``decision_asks.for_orchestrator``), never one of another reason (409). The decision keeps answered_via
+  orchestrator and the owner may reverse it (``decisions.service.orchestrated``).
 - POST /v1/worker/runs/{id}/ops/curator-resume: let the Curator's schedules of the project run again that its breaker
   paused (never those a person paused), as ``evo-agents hub curator resume`` does.
 - POST /v1/worker/runs/{id}/ops/read: mark a notice of the project read.
@@ -42,9 +46,11 @@ from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.service.agents import AgentRun, agent_run
+from evo_agents.hub.server.decisions.service.orchestrated import answer_by_orchestrator
 from evo_agents.hub.server.ops.models.actions import (
     CURATOR_RESUME,
     OpsActed,
+    OpsDecisionIn,
     OpsFindingIn,
     OpsPlanIn,
     OpsPriorityIn,
@@ -134,6 +140,33 @@ async def answer_wait(conn: AsyncConnection, run: AgentRun, body: OpsWaitIn) -> 
     line = f"answered the wait #{body.decision_id}, which woke run #{woke}: {body.reason}"
     message_id = await done(conn, frame, audit.OPS_ANSWER_WAIT, line, f" decision:{body.decision_id} run:{woke}")
     return OpsActed(message_id=message_id, run_id=woke, handled=count)  # pyright: ignore[reportCallIssue]
+
+
+async def answer_decision(conn: AsyncConnection, run: AgentRun, body: OpsDecisionIn) -> OpsActed:
+    """Answer decision ``body.decision_id`` of the batch in the owner's place, which reaches its run."""
+    frame, batch = await ops_frame(conn, run)
+    await item(conn, batch.id, "decision_id", body.decision_id)
+    row = await store.decision_row(conn, body.decision_id)
+    if row is None or row.project_id != batch.project_id:
+        raise NotFound(f"decision {body.decision_id} is no decision of the project")
+    text = None if body.text is None else runs.clip(body.text, runs.MAX_ANSWER_BYTES)
+    took = await answer_by_orchestrator(
+        conn,
+        body.decision_id,
+        row.project_id,
+        row.plan_id,
+        handle=run.profile.handle,
+        orchestrator_run=run.run_id,
+        option=body.option,
+        text=text,
+        reason=body.reason,
+    )
+    count = await store.mark_handled(conn, batch.id, decision_id=body.decision_id)
+    chose = f"option {body.option}" if body.option is not None else "its words"
+    line = f"answered decision #{body.decision_id} in the owner's place with {chose}, for run #{took}: {body.reason}"
+    tail = f" decision:{body.decision_id} option:{body.option or '-'} run:{took}"
+    message_id = await done(conn, frame, audit.OPS_ANSWER_DECISION, line, tail)
+    return OpsActed(message_id=message_id, run_id=took, handled=count)  # pyright: ignore[reportCallIssue]
 
 
 async def curator_resume(conn: AsyncConnection, run: AgentRun, body: OpsReasonIn) -> OpsActed:

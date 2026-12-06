@@ -17,6 +17,8 @@ A question the agent of a plan, author or chat run asks its owner carries why on
 agent's, written on a "Decision:" line. A credential request and a wait carry none. A question of one of
 RECOMMENDED_CATEGORIES carries a recommendation and whether it can be undone, unless its reason is one of
 NO_RECOMMENDATION_REASONS (``evo_agents.hub.server.decisions.service.asks``). OWNER_ONLY_RULE says it in the prompts.
+A question of reach and a credential request go to the Orchestrator of a project whose ops are on before the owner
+(``for_orchestrator``).
 
 Standard library only: the worker imports it without the hub-server extra.
 """
@@ -61,6 +63,7 @@ OWNER_ONLY_TEXT = {
 }
 OWNER_ONLY_REASONS = tuple(OWNER_ONLY_TEXT)
 CARD_REASON = "card"
+REACH_REASON = "reach"
 # reasons whose question has no option for the agent to recommend
 NO_RECOMMENDATION_REASONS = ("owner_voice", "physical")
 # the categories of no class of action, whose question carries a recommendation and whether it can be undone
@@ -73,6 +76,13 @@ OWNER_ONLY_RULE = (
     "`--recommended-reason TEXT` (not for owner_voice or physical) and `--reversible yes --undo TEXT` or "
     "`--reversible no`; the hub refuses one without them."
 )
+
+
+def for_orchestrator(owner_only: str | None, credential_request) -> bool:
+    """Whether the Orchestrator of a project whose ops are on does a decision's step with the owner's rights and answers
+    it in the owner's place (``evo-agents worker ops answer-decision``): a question of reach, or a credential request
+    the hub did not answer itself. A question of any other reason is the owner's alone."""
+    return owner_only == REACH_REASON or credential_request is not None
 
 
 class RefProblem(ValueError):

@@ -165,6 +165,7 @@ ORCHESTRATOR_ASK_OWNER = "orchestrator.ask_owner"  # ... or asked the person at 
 OPS_RERUN = "ops.rerun"  # the Orchestrator ran a failed run of its ops thread's batch again (ops_actions)
 OPS_REDELIVER = "ops.redeliver"  # ... or handed it to a healthy worker
 OPS_ANSWER_WAIT = "ops.answer_wait"  # ... or answered a stuck wait of the batch
+OPS_ANSWER_DECISION = "ops.answer_decision"  # ... or answered a decision of reach in the owner's place
 OPS_CURATOR_RESUME = "ops.curator_resume"  # ... or resumed the Curator its breaker paused
 OPS_READ = "ops.read"  # ... or marked a notice of the project read
 OPS_FINDING = "ops.finding"  # ... or wrote a finding for the Curator

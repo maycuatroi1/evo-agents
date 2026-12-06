@@ -896,8 +896,19 @@ has no pending step, and for a plan the Curator made; a plan that is no `plan.st
 Each action posts a `Decision:` line in the thread, writes an audit row (`ops.priority`, `ops.plan_dispatch`, and
 `run.dispatch_system` for the dispatch itself) and marks the items it handled `handled_by` orchestrator. It may also
 reassign the work to an agent of the system and ask the owner at most one decision a batch.
-It never decides for the owner what is theirs: credentials, scope, spending over the cap, or what cannot be undone
-without a backup.
+It never decides for the owner what is theirs: scope, spending over the cap, or what cannot be undone without a backup.
+
+Decisions of reach. In a project whose default system has ops on (not paused), a decision a chat, plan or author run
+asks with `--owner-only reach`, and a credential request the hub cannot answer itself, go to the ops queue first: the
+decision opens and shows in the Inbox, but the hub holds its notification to the owner while the `decision.opened`
+item waits in a batch. The Orchestrator does the step with the owner's rights where it has them, then answers with
+`evo-agents worker ops answer-decision DECISION --option KEY --reason TEXT` (or `--text TEXT`): the decision keeps
+`answered_via` `orchestrator`, the thread gets its `Decision:` line, the audit log `ops.answer_decision` and
+`decision.answer ... by=orchestrator`, and the owner a notice; `evo-agents hub decision reverse DECISION --option KEY`
+reverses it as it does the autopilot's. What it cannot do goes into its one `triage ask-owner` of the batch, and the
+hub then notifies the owner of each held decision still open; the same happens when the batch settles. A decision of
+another reason never waits for the Orchestrator (`answer-decision` refuses it, 409), nor does a decision of an ops
+run, nor any decision of a project whose ops are off or paused: the owner is notified at once, as before.
 
 Cap, breaker and digest. `limits.ops_daily_usd` caps what the runs of the ops threads spend in 24 hours. At the cap
 the hub opens no thread: the batch stays `ready`, and the project's owner gets one `ops_cap` notice a day. When the
@@ -1376,7 +1387,7 @@ The tools do what the worker's commands do, through the same code:
 | `agent_forward` | `evo-agents worker agent forward` |
 | `escalate` | `evo-agents worker escalate` |
 | `orchestrator_answer`, `orchestrator_reassign`, `orchestrator_ask_owner` | `evo-agents worker triage answer`, `triage reassign`, `triage ask-owner` |
-| `ops_action` (`action`: `rerun`, `redeliver`, `answer_wait`, `curator_resume`, `read`, `finding`, `priority`, `plan_dispatch`), in an ops thread only | `evo-agents worker ops rerun`, `redeliver`, `answer-wait`, `curator-resume`, `read`, `finding`, `priority`, `plan-dispatch` |
+| `ops_action` (`action`: `rerun`, `redeliver`, `answer_wait`, `answer_decision`, `curator_resume`, `read`, `finding`, `priority`, `plan_dispatch`), in an ops thread only | `evo-agents worker ops rerun`, `redeliver`, `answer-wait`, `answer-decision`, `curator-resume`, `read`, `finding`, `priority`, `plan-dispatch` |
 | `memory_write` | a memory of the project, under the rules of `memory_write` |
 | `skill_read` (`skill`, `file`), when the turn lists a skill | `hub skills sync`, then the runtime's Skill tool |
 

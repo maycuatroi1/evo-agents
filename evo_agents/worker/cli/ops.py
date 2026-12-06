@@ -1,4 +1,4 @@
-"""``evo-agents worker ops rerun|redeliver|answer-wait|curator-resume|read|finding|priority|plan-dispatch``: what the Orchestrator of a
+"""``evo-agents worker ops rerun|redeliver|answer-wait|answer-decision|curator-resume|read|finding|priority|plan-dispatch``: what the Orchestrator of a
 project's default system does in an ops thread the hub opened to it for a batch of the ops queue
 (``evo_agents.hub.server.ops.service.actions``; ``evo_agents.hub.server.ops.service.threads`` opens the threads).
 
@@ -7,6 +7,10 @@ project's default system does in an ops thread the hub opened to it for a batch 
 - ``redeliver RUN --reason TEXT``: the same, to a healthy worker of the project.
 - ``answer-wait DECISION --text TEXT --reason TEXT``: answer a stuck wait of the batch, which wakes its run; a
   decision a person must make is never one.
+- ``answer-decision DECISION --option KEY --text TEXT --reason TEXT`` (an option, words, or both): answer a decision of the batch in the owner's
+  place once you did its step with the owner's rights: a question of reach or a credential request the hub did not
+  answer itself, never a decision of another reason. Never an option that waits or ends the run, never a secret's
+  value in TEXT; the owner may reverse it with ``evo-agents hub decision reverse``.
 - ``curator-resume --reason TEXT``: let the Curator's schedules its breaker paused run again.
 - ``read NOTICE --reason TEXT``: mark a notice of the project read.
 - ``finding --lens LENS --severity low|medium|high --title TEXT --body TEXT --reason TEXT``: write a finding for the
@@ -30,6 +34,7 @@ import sys
 from evo_agents.clikit import Arg, Group, Result, Text
 from evo_agents.hub.runs.core import PRIORITIES
 from evo_agents.worker.cli.base import AgentRunContext, ChatCommand
+from evo_agents.worker.home import WorkerStateError
 
 SEVERITIES = ("low", "medium", "high")
 REASON = Arg("--reason", required=True, metavar="TEXT", help="why, for the Decision line (- for stdin)")
@@ -84,6 +89,28 @@ class OpsAnswerWait(ChatCommand):
         body = {"decision_id": args.decision, "text": _text(args.text), "reason": _text(args.reason)}
         answer = ctx.in_chats("ops/answer-wait", body)
         return _said(answer, f"Answered wait #{args.decision}, which woke run #{answer['run_id']}")
+
+
+class OpsAnswerDecision(ChatCommand):
+    name = "answer-decision"
+    words = "chat ops answer-decision"
+    help = "answer a decision of reach of the batch in the owner's place, once you did its step"
+    arguments = (
+        Arg("decision", type=int, metavar="DECISION", help="the decision's id"),
+        Arg("--option", metavar="KEY", help="the key of the option you chose"),
+        Arg("--text", metavar="TEXT", help="your words for the run, never a secret's value (- for stdin)"),
+        REASON,
+    )
+
+    def run(self, ctx: AgentRunContext) -> Result:
+        args = ctx.args
+        if args.option is None and args.text is None:
+            raise WorkerStateError("answer-decision takes --option KEY, --text TEXT, or both")
+        body = {"decision_id": args.decision, "option": args.option, "reason": _text(args.reason)}
+        if args.text is not None:
+            body["text"] = _text(args.text)
+        answer = ctx.in_chats("ops/answer-decision", body)
+        return _said(answer, f"Answered decision #{args.decision} in the owner's place, for run #{answer['run_id']}")
 
 
 class OpsCuratorResume(ChatCommand):
@@ -170,6 +197,7 @@ OPS = Group(
         OpsRerun(),
         OpsRedeliver(),
         OpsAnswerWait(),
+        OpsAnswerDecision(),
         OpsCuratorResume(),
         OpsRead(),
         OpsFinding(),

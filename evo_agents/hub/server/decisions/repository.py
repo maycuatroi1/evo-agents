@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql import Select
 
+from evo_agents.hub import decision_asks
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
@@ -520,6 +521,7 @@ async def locked_for_hub(conn: AsyncConnection, decision_id: int):
         d.c.reversed_at,
         d.c.credential_request,
         d.c.approval,
+        d.c.owner_only,
     )
     return (await conn.execute(query.where(d.c.id == decision_id).with_for_update())).one()
 
@@ -637,6 +639,48 @@ async def hub_row(conn: AsyncConnection, decision_id: int):
         .where(d.c.id == decision_id)
     )
     return (await conn.execute(query)).one()
+
+
+async def asked_row(conn: AsyncConnection, decision_id: int):
+    """What the notice of decision ``decision_id`` to the person asked names (``service.asks``): its run and the run's
+    kind, its project (id and name), plan, step, category, question and state, and the person asked (``asked``)."""
+    d, r, p = tables.decisions, tables.runs, tables.projects
+    query = (
+        select(
+            d.c.run_id,
+            r.c.kind,
+            d.c.project_id,
+            p.c.name,
+            d.c.plan_id,
+            d.c.step_key,
+            d.c.category,
+            d.c.question,
+            d.c.state,
+            asked_person().label("asked"),
+        )
+        .join_from(d, r, r.c.id == d.c.run_id)
+        .join(p, p.c.id == d.c.project_id)
+        .where(d.c.id == decision_id)
+    )
+    return (await conn.execute(query)).one_or_none()
+
+
+async def held_for_ops(conn: AsyncConnection, thread_id: int) -> list[int]:
+    """The open decisions of reach and credential requests the batch of ops thread ``thread_id`` holds pending, by id:
+    those the Orchestrator neither answered nor the person asked was told of yet (``service.asks.pass_on``)."""
+    d, i, b = tables.decisions, tables.ops_items, tables.ops_batches
+    query = (
+        select(d.c.id)
+        .select_from(i.join(b, b.c.id == i.c.batch_id).join(d, d.c.id == i.c.decision_id))
+        .where(
+            b.c.thread_id == thread_id,
+            i.c.state == "pending",
+            d.c.state == "open",
+            or_(d.c.owner_only == decision_asks.REACH_REASON, d.c.credential_request.is_not(None)),
+        )
+        .order_by(d.c.id)
+    )
+    return list((await conn.execute(query)).scalars())
 
 
 async def recommended_reason(conn: AsyncConnection, decision_id: int) -> str | None:

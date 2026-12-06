@@ -1,6 +1,13 @@
 """An agent's question: the gate it passes before the hub keeps anything of it (``admit_ask``), the decision stored with
 its notification and its event (``store_decision``), and a credential request the hub may answer itself
-(``_ask_credential``, ``_ask_access`` for one that asks for the owner's hub account alone). ``ask`` is the worker's route."""
+(``_ask_credential``, ``_ask_access`` for one that asks for the owner's hub account alone). ``ask`` is the worker's route.
+
+A question of reach and a credential request the hub did not answer itself (``decision_asks.for_orchestrator``), of a
+project whose default system's ops are on and not paused (``ops_queue.holds_decisions``), wait in the ops queue before
+the person asked is told: their ``decision.opened`` becomes an item of a batch, whose Orchestrator does the step with
+the owner's rights and answers (``ops.service.actions.answer_decision``). The person is told (``pass_on``) when the
+Orchestrator asks the owner the batch's one decision, or when the batch's thread ended with the decision still open.
+A decision of an ops thread's own run is never held: no batch would take it."""
 
 from __future__ import annotations
 
@@ -26,6 +33,7 @@ from evo_agents.hub.server.decisions.service import precedents, rules, twins
 from evo_agents.hub.server.decisions.service.answers import answer_access_by_hub, answer_by_hub, card_moved
 from evo_agents.hub.server.decisions.service.reads import decision_view
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
+from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.server.ops.repository import events as ops_events
 from evo_agents.hub.server.outputs.service.store import link_decision
 from evo_agents.hub.server.runs.service import access as run_access
@@ -105,6 +113,25 @@ async def _notify_asked(
     )
 
 
+async def _held_for_ops(conn: AsyncConnection, project_id: int, run_id: int, body: DecisionAsk) -> bool:
+    """Whether the decision ``body`` asks for run ``run_id`` waits in the ops queue of the project before the person
+    asked is told, as the module's docstring says."""
+    if not decision_asks.for_orchestrator(body.owner_only, body.credential_request):
+        return False
+    return await ops_queue.holds_decisions(conn, project_id) and not await ops_queue.ops_run(conn, run_id)
+
+
+async def pass_on(conn: AsyncConnection, decision_id: int) -> bool:
+    """Tell the person asked of decision ``decision_id``, held for the Orchestrator, once it is still open and they
+    were not told of it yet; whether they were told now."""
+    row = await repository.asked_row(conn, decision_id)
+    if row is None or row.state != "open" or await repository.told_of(conn, decision_id, [row.asked]):
+        return False
+    await _notify_asked(conn, row, row.run_id, decision_id, row.step_key, row, row.asked)
+    log.info("decision passed on by ops", extra={"decision_id": decision_id, "run_id": row.run_id})
+    return True
+
+
 async def store_decision(
     conn: AsyncConnection, run_id: int, row, body: DecisionAsk, *, wake: dict | None = None, quiet: bool = False
 ) -> Decision:
@@ -116,7 +143,8 @@ async def store_decision(
     answers itself (``quiet``, ``_ask_credential``). A decision that asks someone writes ``decision.opened`` too
     (``ops_events``), unless an answer rule of the project answers it at once (``rules``), an open decision asks the
     same thing already (``twins``): it is merged into that one, whose person alone is told, or a person answered the
-    same thing lately, whose answer the hub gives it at once (``precedents``)."""
+    same thing lately, whose answer the hub gives it at once (``precedents``). A decision held for the Orchestrator
+    (``_held_for_ops``) writes ``decision.opened`` and tells nobody yet."""
     if await repository.open_count(conn, run_id) >= MAX_OPEN_DECISIONS:
         raise Conflict(
             f"run {run_id} has {MAX_OPEN_DECISIONS} decisions open already: wait for an answer before asking more",
@@ -149,7 +177,8 @@ async def store_decision(
     decision_id = await repository.insert_decision(conn, values)
     await link_decision(conn, run_id, decision_id, body.output_ids)
     if wake is None and not quiet and rule is None and primary is None and precedent is None:
-        await _notify_asked(conn, row, run_id, decision_id, key, body, asked)
+        if not await _held_for_ops(conn, row.project_id, run_id, body):
+            await _notify_asked(conn, row, run_id, decision_id, key, body, asked)
         await ops_events.decision_opened(
             conn,
             project_id=row.project_id,

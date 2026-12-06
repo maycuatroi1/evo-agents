@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from evo_agents.hub import hub_events
+from evo_agents.hub import decision_asks, hub_events
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.systems.models.traces import SystemRef
 
@@ -19,10 +19,15 @@ STEPS_SHOWN = 10  # ready steps a plan.stalled item names
 DIAGNOSIS_CHARS = 300
 KEY = "ops:batch:{id}"  # orchestrator_threads.key of a batch's thread
 ACTIONS_LINE = (
-    "Act with `evo-agents worker ops rerun|redeliver|answer-wait|curator-resume|read|finding|priority|plan-dispatch` "
-    "(on the hub runtime, the tool ops_action), give work to an agent with `evo-agents worker triage reassign`, and "
-    "ask the owner at most one decision for this batch with `evo-agents worker triage ask-owner`. Never decide for "
-    "the owner what is theirs: credentials, scope, spending over the cap, or what cannot be undone without a backup."
+    "Act with `evo-agents worker ops rerun|redeliver|answer-wait|answer-decision|curator-resume|read|finding|priority|"
+    "plan-dispatch` (on the hub runtime, the tool ops_action), give work to an agent with `evo-agents worker triage "
+    "reassign`, and ask the owner at most one decision for this batch with `evo-agents worker triage ask-owner`. A "
+    "decision of reach or a credential request waits for you before the owner: do its step with the owner's rights "
+    "where you have them, then answer it with `evo-agents worker ops answer-decision DECISION --option KEY --reason "
+    "TEXT` (or `--text TEXT`), never with an option that waits or ends the run, never with a secret's value; the owner may "
+    "reverse it. What you cannot do goes into your one ask-owner, and the owner gets the decisions you left once you "
+    "ask or this thread ends. answer-decision takes no decision of another reason. Never decide for the owner what is "
+    "theirs: scope, spending over the cap, or what cannot be undone without a backup."
 )
 RECURRING_LINE = (
     "Recurring: this cause key closed {times} batches in {days} days. Fix the system rather than run the work again: "
@@ -73,6 +78,12 @@ def item_line(row) -> str:
     if row.decision_id is not None:
         what = f"decision #{row.decision_id} ({row.category or 'decision'}) waits: {flat(row.question, 'no question')}"
         shown = f"evo-agents hub inbox --show d{row.decision_id}"
+        if decision_asks.for_orchestrator(row.owner_only, row.credential_request):
+            return (
+                f"- {row.kind}, cause {row.cause}: {what}. It waits for you before the owner: `{shown}`, do the step "
+                f"with the owner's rights, then `evo-agents worker ops answer-decision {row.decision_id} --option KEY "
+                "--reason TEXT`"
+            )
     elif row.run_id is not None:
         agent = f", @{row.handle}" if row.handle else ""
         state = row.run_state or "gone"

@@ -20,7 +20,9 @@ one ``ops_cap`` notice a day. A system whose ops are paused (``agent_systems.ops
 ``ready`` too. A running batch is ``done`` once the runs of its thread ended; when the last of them failed of its
 agent (a cause other than the machine's, ``ops_queue.WORKER_CAUSES``), the system counts it (``ops_failures``), and
 at ``BREAKER_FAILURES`` in a row its ops pause (``system_store.set_paused``) and the owner gets an ``ops_paused``
-notice; ``evo-agents hub system ops resume`` resumes them. A run done sets the count back to 0.
+notice; ``evo-agents hub system ops resume`` resumes them. A run done sets the count back to 0. A decision of reach or
+a credential request the batch held for the Orchestrator (``decisions.service.asks``) that is still open when the
+batch is done goes to the person asked then (``asks.pass_on``).
 
 Digest. Once a day, the project's owner gets an ``ops_digest`` notice of what tier 0 and the Orchestrator handled
 since the last one (24 hours at most), and what waits on a person and why; none on a day with nothing.
@@ -35,6 +37,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import hub_events, triage_rules
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.decisions import repository as decisions
+from evo_agents.hub.server.decisions.service.asks import pass_on
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.ops.models.rules import ORCHESTRATOR, REDELIVER
 from evo_agents.hub.server.ops.models.threads import (
@@ -183,6 +187,9 @@ async def settle_batch(conn: AsyncConnection, system: OpsSystem, batch) -> str |
         return None
     last, _ = found
     await store.set_done(conn, batch.id)
+    if batch.thread_id is not None:
+        for decision_id in await decisions.held_for_ops(conn, batch.thread_id):
+            await pass_on(conn, decision_id)  # the Orchestrator left it: the owner is told now
     if last is None:
         return "done"
     if not agent_failed(last.state, last.failure_cause):

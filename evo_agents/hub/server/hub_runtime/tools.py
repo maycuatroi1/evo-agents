@@ -124,6 +124,7 @@ OPS_ACTIONS = {  # ops_action's actions: (the body, the action of ops_actions)
     "rerun": (ops_models.OpsRunIn, ops_actions.rerun),
     "redeliver": (ops_models.OpsRunIn, partial(ops_actions.rerun, redeliver=True)),
     "answer_wait": (ops_models.OpsWaitIn, ops_actions.answer_wait),
+    "answer_decision": (ops_models.OpsDecisionIn, ops_actions.answer_decision),
     "curator_resume": (ops_models.OpsReasonIn, ops_actions.curator_resume),
     "read": (ops_models.OpsReadIn, ops_actions.read),
     "finding": (ops_models.OpsFindingIn, ops_actions.finding),
@@ -224,7 +225,8 @@ TOOLS = [
     _function(
         "ops_action",
         "As the Orchestrator, in an ops thread the hub opened to you for a batch: rerun or redeliver a failed run of "
-        "it (run_id), answer a stuck wait (decision_id, text), resume the Curator its breaker paused, mark a notice "
+        "it (run_id), answer a stuck wait (decision_id, text), answer a decision of reach or a credential request "
+        "in the owner's place once you did its step with the owner's rights (decision_id, option and/or text), resume the Curator its breaker paused, mark a notice "
         "read (notification_id), write a finding for the Curator (lens, severity, title, body), give a queued run of "
         "the project another priority (run_id, level), or hand a stalled plan of the batch again to the default "
         "system's entry agent (plan_id).",
@@ -233,6 +235,7 @@ TOOLS = [
             "reason": _TEXT,
             "run_id": {"type": "integer"},
             "decision_id": {"type": "integer"},
+            "option": _TEXT,
             "text": _TEXT,
             "notification_id": {"type": "integer"},
             "lens": _TEXT,

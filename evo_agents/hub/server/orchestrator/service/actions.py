@@ -41,8 +41,9 @@ from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unp
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.service.agents import AgentRun, agent_run
 from evo_agents.hub.server.chats.service.runs import agent_access, chat_run, post_agent
+from evo_agents.hub.server.decisions import repository as decisions
 from evo_agents.hub.server.decisions.models import DecisionAsk
-from evo_agents.hub.server.decisions.service.asks import admit_owner_only, store_decision
+from evo_agents.hub.server.decisions.service.asks import admit_owner_only, pass_on, store_decision
 from evo_agents.hub.server.orchestrator.models import (
     Escalated,
     EscalateIn,
@@ -252,7 +253,9 @@ async def ask_owner(conn: AsyncConnection, run: AgentRun, body: OrchestratorAskO
     """Ask the person at the origin of the work of the thread of Orchestrator run ``run`` (its locked ``row``, as
     ``held_plan_run`` reads it) a decision of category triage; the thread stays open for the answer or reassign that
     follows the owner's answer. The question passes the gate of a chat run's question (``admit_owner_only``): 409
-    without a reason only the owner answers, 422 without a recommendation and whether it can be undone."""
+    without a reason only the owner answers, 422 without a recommendation and whether it can be undone. In an ops
+    thread, the decisions of reach and credential requests its batch held for the Orchestrator and it left open go to
+    the owner with it (``asks.pass_on``)."""
     frame = await frame_of(conn, run)
     if frame.thread.rule == triage_rules.OPS and frame.thread.outcome == "ask_owner":
         raise Conflict(f"ops thread #{frame.thread.id} asked the owner its one decision of the batch already")
@@ -269,6 +272,9 @@ async def ask_owner(conn: AsyncConnection, run: AgentRun, body: OrchestratorAskO
         raise Unprocessable(f"run {run.run_id}: {exc.errors()[0]['msg']}") from None
     admit_owner_only(run.run_id, "chat", ask)
     view = await store_decision(conn, run.run_id, row, ask)
+    if frame.thread.rule == triage_rules.OPS:
+        for decision_id in await decisions.held_for_ops(conn, frame.thread.id):
+            await pass_on(conn, decision_id)
     text = f"Decision: asked the owner (decision #{view.id}): {body.question} Why: {body.reason}"
     message_id = await said(conn, frame, text)
     await audited(conn, frame, audit.ORCHESTRATOR_ASK_OWNER, f" decision:{view.id}")

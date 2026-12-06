@@ -320,6 +320,7 @@ def test_the_commands_of_a_plan_runs_agent_are_in_the_contract():
         "worker escalate",
         "worker finding",
         "worker notify",
+        "worker ops answer-decision",
         "worker ops answer-wait",
         "worker ops curator-resume",
         "worker ops finding",

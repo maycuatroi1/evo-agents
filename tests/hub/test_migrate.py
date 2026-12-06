@@ -7527,6 +7527,21 @@ def test_0304_keeps_the_decision_a_precedent_answer_came_from_and_going_back_dro
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0304") :]
 
 
+def test_0305_lets_the_orchestrator_answer_a_decision_by_nobody_and_going_back_puts_0304s_check_back(hub_db):
+    """0305 lets decisions_answerer_check take an answer the Orchestrator gave in the owner's place, by nobody; going
+    back puts 0304's check back."""
+    move_to(hub_db, "0304")
+    assert "orchestrator" not in _constraint(hub_db, "decisions_answerer_check")
+    move_to(hub_db, "0305")
+    held = _constraint(hub_db, "decisions_answerer_check")
+    words = ("autopilot", "rule", "precedent", "orchestrator", "wait", "credential")
+    assert all(word in held for word in words), held
+    move_to(hub_db, "0304", down=True)
+    held = _constraint(hub_db, "decisions_answerer_check")
+    assert "orchestrator" not in held and "precedent" in held, held
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0305") :]
+
+
 # Expand only: during a rollout the old api runs on the schema the new api just migrated, so upgrade() may add but
 # never remove or rename (AGENTS.md, section Migrations). A revision that must carries a module constant
 # ``EXPAND_ONLY_EXCEPTION = "<why>"``, and the deploy that holds it takes the recreate path.

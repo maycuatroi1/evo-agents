@@ -403,6 +403,16 @@ async def ops_config(conn: AsyncConnection, project_id: int) -> OpsConfig:
     return read_ops(await default_system_spec(conn, project_id))
 
 
+async def holds_decisions(conn: AsyncConnection, project_id: int) -> bool:
+    """Whether the default system of project ``project_id`` turns ops on and its ops are not paused: a decision of
+    reach, and a credential request the hub did not answer itself, then waits in the queue for the Orchestrator before
+    its person is told (``decisions.service.asks``)."""
+    s = tables.agent_systems
+    query = select(s.c.spec, s.c.ops_paused_at).where(s.c.project_id == project_id, s.c.is_default)
+    row = (await conn.execute(query)).one_or_none()
+    return row is not None and row.ops_paused_at is None and read_ops(row.spec).enabled
+
+
 # The queue
 
 
@@ -602,6 +612,7 @@ __all__ = [
     "default_system_spec",
     "enqueue",
     "health_causes",
+    "holds_decisions",
     "idle_logins",
     "lease_runtimes",
     "leasable_runtimes",

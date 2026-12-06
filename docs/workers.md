@@ -1357,7 +1357,7 @@ Answer and reassign close the thread. The hub runtime's tools `orchestrator_answ
 #### Ops threads
 
 The Orchestrator of a project's default system also gets ops threads: one thread a batch of the project's operations
-queue, in the chat `Ops: <slug>` (`docs/hub.md`, Agent systems). Its chat run there has eight more commands, each for
+queue, in the chat `Ops: <slug>` (`docs/hub.md`, Agent systems). Its chat run there has nine more commands, each for
 the items of that thread's batch only, but `priority`, which takes any queued run of the project. They take
 `--reason TEXT` (`-` reads stdin) for the `Decision:` line, write an audit row, and mark the batch's items they handled
 as handled by the Orchestrator. A chat run in no ops thread gets 404, another agent's 403, and a batch the hub already
@@ -1368,6 +1368,7 @@ settled 409.
 | `evo-agents worker ops rerun RUN --reason TEXT` | `POST /v1/worker/runs/{id}/ops/rerun` | hand the work of a failed or lost chat or task run of the batch again, in a new session, to any worker that fits. Audit `ops.rerun` |
 | `evo-agents worker ops redeliver RUN --reason TEXT` | `POST .../ops/redeliver` | the same, to a healthy worker of the project (enough free disk, its runtime logged in); 409 when none is. Audit `ops.redeliver` |
 | `evo-agents worker ops answer-wait DECISION --text TEXT --reason TEXT` | `POST .../ops/answer-wait` | answer a stuck wait of the batch, which wakes its run. Only a decision of category `wait`: a decision the owner must make is refused (409). Audit `ops.answer_wait` |
+| `evo-agents worker ops answer-decision DECISION --option KEY --reason TEXT` (or `--text TEXT`, or both) | `POST .../ops/answer-decision` | answer a decision of the batch in the owner's place once the Orchestrator did its step with the owner's rights: a question of reach (`--owner-only reach`) or a credential request the hub did not answer itself. A decision of another reason is refused (409), and so is an option that waits or ends the run (422). The decision keeps `answered_via` `orchestrator`, its run takes the answer as a person's, and the owner gets a notice naming `evo-agents hub decision reverse DECISION --option KEY`. Audit `ops.answer_decision` and `decision.answer` with `by=orchestrator` |
 | `evo-agents worker ops curator-resume --reason TEXT` | `POST .../ops/curator-resume` | let the Curator's schedules run again that its breaker paused, never those a person paused. Audit `ops.curator_resume` |
 | `evo-agents worker ops read NOTICE --reason TEXT` | `POST .../ops/read` | mark a notice of the project read. Audit `ops.read` |
 | `evo-agents worker ops finding --lens LENS --severity low\|medium\|high --title TEXT --body TEXT --reason TEXT` | `POST .../ops/finding` | write a finding for the Curator under the project's default label, with the batch as its evidence: the fix for a recurring cause. Audit `ops.finding` |
@@ -1376,7 +1377,8 @@ settled 409.
 
 In an ops thread, `triage reassign` works as above and `triage ask-owner` at most once a batch; `triage answer` is
 refused (409), since an ops thread is about a batch, not one agent. The hub runtime's tool `ops_action`, with
-`action` one of `rerun`, `redeliver`, `answer_wait`, `curator_resume`, `read`, `finding`, `priority` (with `run_id`
+`action` one of `rerun`, `redeliver`, `answer_wait`, `answer_decision` (with `decision_id`, `option` or `text`),
+`curator_resume`, `read`, `finding`, `priority` (with `run_id`
 and `level`) and `plan_dispatch` (with `plan_id`), does the same for an
 Orchestrator that runs on the hub.
 
