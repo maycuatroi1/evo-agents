@@ -12,6 +12,7 @@ from sqlalchemy import BigInteger, delete, func, insert, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.kg.store import branch_scope as kg_branch_scope
+from evo_agents.hub.kg.store.files import queue_pack
 from evo_agents.hub.kg.store.rows import MAIN, GraphStore
 from evo_agents.hub.tables import core as tables
 from evo_agents.kg import branch_ops, ontology_rules
@@ -299,6 +300,7 @@ class BranchStore:
             raise BranchError(409, f"graph branch {name!r} breaks a hard ontology rule", {"hard": found["hard"]})
         build_id = await self._main_build()
         changed = await GraphStore(self.conn, self.project_id).write_changes(build_id, main, rows, reach.text)
+        await queue_pack(self.conn, self.project_id)
         b = tables.kg_branches
         await self.conn.execute(update(b).where(b.c.id == branch.id).values(status="merged"))
         marker = {"branch_id": branch.id, "op": MERGED_OP, "payload": {"build_id": build_id}, "by_user": user_id}

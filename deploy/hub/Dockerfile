@@ -85,11 +85,13 @@ ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     EVO_HUB_DATA_DIR=/cache \
+    EVO_HUB_KG_FILES_DIR=/kg-files \
     EVO_KG_MODEL_DIR=/models
 RUN groupadd --system --gid 10001 hub \
     && useradd --system --uid 10001 --gid hub --home-dir /home/hub --create-home --shell /usr/sbin/nologin hub \
     && install -d -o hub -g hub -m 0750 /cache \
     && install -d -o hub -g hub -m 0750 /models \
+    && install -d -o hub -g hub -m 0750 /kg-files \
     && install -d -o root -g root -m 0755 /plugins \
     && install -d -o hub -g hub -m 0755 /logs \
     && install -d -o hub -g hub -m 0750 /logs/api /logs/worker /logs/worker-kg /logs/deliver \

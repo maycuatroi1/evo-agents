@@ -1,5 +1,5 @@
-"""The worker's jobs of the knowledge graph: a project's build, the recovery of builds whose worker died, the prune
-of old artifacts and the extraction of uploaded archives."""
+"""The worker's jobs of the knowledge graph: a project's build, the file of its head, the recovery of builds whose
+worker died, the prune of old artifacts and the extraction of uploaded archives."""
 
 from __future__ import annotations
 
@@ -22,6 +22,17 @@ class KgBuild(Job):
         from evo_agents.hub.kg.build.build import run_build
 
         return await run_build(hub(context), project, build_id, context.job.id, context.app.job_manager)
+
+
+class KgPack(Job):
+    name = jobs.KG_PACK
+    queue = jobs.KG_QUEUE
+
+    async def run(self, context: JobContext, project_id: int) -> dict:
+        from evo_agents.hub.kg.store.files import GraphFiles
+
+        packed = await GraphFiles(hub(context).config.kg_files).pack(hub_engine(context), project_id)
+        return {"project_id": project_id, "graph": False} if packed is None else packed.to_json()
 
 
 class RecoverKgBuilds(Job):

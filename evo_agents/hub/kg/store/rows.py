@@ -454,6 +454,10 @@ class GraphStore:
         for i, part in enumerate(parts):
             await wake.notify(self.conn, CHANNEL, json.dumps({**note, "part": i, "parts": len(parts), "changes": part}))
 
+    async def content_hash(self) -> str | None:
+        heads = tables.kg_graph_heads
+        return await self.conn.scalar(select(heads.c.content_hash).where(*self._scope(heads)))
+
     async def _head(self):
         heads = tables.kg_graph_heads
         return (

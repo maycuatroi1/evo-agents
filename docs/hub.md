@@ -4996,6 +4996,22 @@ them in seconds (`settle_max_s`).
 A build is `graph_kept` in the api (`GET /v1/kg/{p}/builds`) when it succeeded and is
 the build at the head or one before it: the graph it wrote is the one the tables hold or an older one they replaced.
 
+**The file of each graph head.** A build that writes main, and the merge of a draft branch, queue the job
+`hub.kg_pack` of the project on the queue `kg` (`evo_agents.hub.kg.store.files`). worker-kg reads the head and every
+row of the graph in one `REPEATABLE READ` transaction and writes them through evo-kgcore to one immutable file,
+`<EVO_HUB_KG_FILES_DIR>/<project id>/<content hash>.v<FORMAT_VERSION>.kgcore` (the hash's `:` written `-`), through a
+temporary file renamed into place, unless a file of that name and of the installed `FORMAT_VERSION` is there already
+(`evo_agents.kg.buildfile`). The file holds the nodes and edges, numbered as the snapshot numbers them, their policy
+keys, the four text tables, the walk, the vectors, the asked rows, clusters, review items and counts; not the
+provenance, the summary or the head's build id, which change without the content hash. Once the head's file is older
+than `PRUNE_GRACE_SECONDS` (15 minutes), the job deletes the project's other files older than that too. The compose
+file mounts the volume `kg-files` at `/kg-files` on the api and worker-kg. A missing file, or one of another
+`FORMAT_VERSION`, is written again from Postgres on the hub's host:
+
+```sh
+evo-agents hub kg pack --project demo          # the head's file, unless it is there; --again writes it anyway
+```
+
 **Graph files of older builds.** Builds before 0248 uploaded the graph's SQLite file to the bucket as a blob of kind
 `kg-graph` (`artifact_sha256`, `artifact_size`, and `artifact_reused_from` when a build of unchanged content pointed at
 an earlier build's file). Those columns stay, null for every new build, and so do the files until the retention deletes
@@ -5836,7 +5852,8 @@ nothing; a `v*` tag pushes them to GHCR with the version as tag:
 checkout it is in and gives the images those names, tagged `EVO_HUB_VERSION`; `docker compose up` without `--build`
 pulls that release from GHCR instead. Postgres is not in it: point `EVO_HUB_DSN` at a database the platform manages,
 reachable on the Docker network `EVO_HUB_PLATFORM_NETWORK` (default `dokploy-network`). The volumes `api-cache` and
-`worker-cache` are caches; deleting them loses nothing. `plugins-cache` holds the code and the environments of the
+`worker-cache` are caches, and so is `kg-files`, which `evo-agents hub kg pack` writes again; deleting them loses
+nothing. `plugins-cache` holds the code and the environments of the
 isolated plugins, which the host places again, and each backend's own data directory, where a plugin may keep scratch state:
 deleting it loses that scratch only, not the plugin's records (`docs/plugins.md`, Records), which are rows of Postgres. The fifth service, `gateway`, runs a pinned image it does not build, and its volume
 `gateway-data` holds what the api reconciles into it, rebuilt when lost (section Model gateway). A hub for a client, from the same images with its own branding, publishers and plugins,
@@ -5865,6 +5882,7 @@ environment, never in a committed file.
 | `EVO_HUB_BLOB_CONCURRENCY` | api | uploads one process checks and copies in the blob store at once, every commit together; default `32`, at most `256` |
 | `EVO_HUB_KG_KEEP_ARTIFACTS` | api, worker | newest graph files older builds uploaded that stay in the bucket, per project; older ones are deleted every hour; default `3`, at least `1` |
 | `EVO_HUB_KG_UPLOAD_MAX_BYTES` | api | the largest archive (`.zip`, `.tar`, `.tar.gz`, `.tgz`) a writer may upload as a graph source with `evo-agents hub kg upload`, in bytes; default `21474836480` (20 GiB), at most 600 GiB |
+| `EVO_HUB_KG_FILES_DIR` | api, worker-kg | where the file of each project's graph head is (section Memories, skills and knowledge graphs); the image sets `/kg-files`, the compose volume `kg-files`; unset elsewhere, `<data dir>/kg-files` |
 | `EVO_HUB_KG_WARM_BYTES` | api | the resident memory in bytes past which the warm after a start loads no more graphs. Unset, only the share of the memory limit (`WARM_MEMORY`) counts. `deploy/hub/rollout.sh` sets it on the new api of a deploy when the host lacks the memory of two (`docs/hub-deployment.md`, section Deploying without downtime) |
 | `EVO_HUB_RUN_LOG_DAYS` | worker | days the events of a finished run are kept before the daily pruning deletes them; default `30`, from `1` to `3650` |
 | `EVO_HUB_AUDIT_DAYS` | worker | days an audit row is kept before the daily `hub.prune_audit` deletes it; default `365`, from `30` to `3650` |

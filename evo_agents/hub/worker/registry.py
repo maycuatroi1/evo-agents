@@ -18,6 +18,7 @@ JOBS: tuple[Job, ...] = (
     runs.ReapPoolNodes(),
     runs.HubTurn(),
     kg.KgBuild(),
+    kg.KgPack(),
     kg.RecoverKgBuilds(),
     kg.PruneKgArtifacts(),
     runs.RecoverRuns(),

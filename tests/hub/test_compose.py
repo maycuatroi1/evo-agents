@@ -24,6 +24,7 @@ NOT_PASSED = {
     "EVO_HUB_HOST": "the image's command passes --host 0.0.0.0 to hub serve, which wins over the variable",
     "EVO_HUB_PORT": "the image's command passes --port 8080 to hub serve; the compose file and the proxy expect 8080",
     "EVO_HUB_DATA_DIR": "the image sets it to /cache, the volume of api and worker",
+    "EVO_HUB_KG_FILES_DIR": "the image sets it to /kg-files, the volume kg-files of api and worker-kg",
     "EVO_HUB_GITHUB_URL": "tests and Playwright point the hub at a fake GitHub; production uses the default",
     "EVO_HUB_GITHUB_API_URL": "tests and Playwright point the hub at a fake GitHub; production uses the default",
     "EVO_HUB_GITHUB_TIMEOUT": "tests shorten it for the fake GitHub; production uses the default",
@@ -359,7 +360,10 @@ def test_compose_runs_the_kg_builds_on_workers_of_their_own_and_the_rest_on_the_
     worker, kg = services["worker"], services["worker-kg"]
     assert worker["command"][-2:] == ["--queue", "default"] and kg["command"][-2:] == ["--queue", "kg"]
     assert kg["command"][:-2] == worker["command"][:-2], "the same worker, another queue"
-    assert kg["environment"] == data[BLOCK] and kg["volumes"] == worker["volumes"], "the same environment and cache"
+    assert kg["environment"] == data[BLOCK], "the same environment"
+    assert kg["volumes"] == [*worker["volumes"], "kg-files:/kg-files"], "the same cache, and the files of the graphs"
+    assert "kg-files:/kg-files" in services["api"]["volumes"] and "kg-files" in data["volumes"]
+    assert "EVO_HUB_KG_FILES_DIR=/kg-files" in DOCKERFILE.read_text(), "where the api and worker-kg find the volume"
     assert kg["deploy"]["replicas"] == "${EVO_HUB_WORKER_KG_REPLICAS:-2}"
     assert "EVO_HUB_WORKER_KG_REPLICAS" in listed_in_env_example()
     for key in ("image", "build", "cpus", "healthcheck", "depends_on"):

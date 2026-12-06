@@ -37,6 +37,7 @@ from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.kg.store import semantic as kg_semantic
 from evo_agents.hub.kg.store import settings as kg_settings
 from evo_agents.hub.kg.store.branches import BranchStore
+from evo_agents.hub.kg.store.files import queue_pack
 from evo_agents.hub.kg.store.rows import GraphStore
 from evo_agents.hub.kg.store.source_state import fill_run_facts
 from evo_agents.hub.tables import core as tables
@@ -476,6 +477,7 @@ async def keep_graph(conn: AsyncConnection, project_id: int, build_id: int, buil
     if built.skipped and await _head_hash(conn, project_id) != built.read:
         log.info("kg graph left as a merge wrote it", extra={"project_id": project_id, "build_id": build_id})
         await _name_head(conn, project_id, build_id)
+        await queue_pack(conn, project_id)
         return
     groups = await branches.merged()
     if not built.skipped:
@@ -483,6 +485,7 @@ async def keep_graph(conn: AsyncConnection, project_id: int, build_id: int, buil
     elif groups:
         rows = dataclasses.replace(rows, content_hash=kg_branches.merged_hash(rows.content_hash, groups))
     changed = await graph.write(build_id, rows)
+    await queue_pack(conn, project_id)
     if groups:
         await _name_head(conn, project_id, build_id)
     log.info(

@@ -22,6 +22,7 @@ PING = "hub.ping"
 CLEANUP_UPLOADS = "hub.cleanup_uploads"
 PRUNE_JOBS = "hub.prune_jobs"
 KG_BUILD = "hub.kg_build"
+KG_PACK = "hub.kg_pack"
 RECOVER_KG_BUILDS = "hub.recover_kg_builds"
 PRUNE_KG_ARTIFACTS = "hub.prune_kg_artifacts"
 RECOVER_RUNS = "hub.recover_runs"
@@ -83,7 +84,7 @@ def queue_of(task: str) -> str:
         return HUB_QUEUE
     if task in (DELIVER_PLUGIN_EVENTS, DELIVER_WEBHOOKS):
         return DELIVERY_QUEUE
-    return KG_QUEUE if task == KG_BUILD else DEFAULT_QUEUE
+    return KG_QUEUE if task in (KG_BUILD, KG_PACK) else DEFAULT_QUEUE
 
 
 STALLED_AFTER_SECONDS = 120.0
@@ -107,6 +108,10 @@ def at_lock(task: str, when: datetime) -> str:
 
 def kg_lock(project: str) -> str:
     return f"kg:{project}"
+
+
+def kg_pack_lock(project_id: int) -> str:
+    return f"kg-pack:{project_id}"
 
 
 def value_check_lock(project_id: int) -> str:
