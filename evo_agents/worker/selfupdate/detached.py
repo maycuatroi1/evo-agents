@@ -1,23 +1,4 @@
-"""``live_runs``: the processes of runs that live on in the daemon's systemd service once it holds no run (Linux);
-``line_of``: where the line of such a run stands in the worker's records, and ``holds_back``: whether its processes
-keep the daemon from updating; ``Scopes``: the transient scopes of the user's manager that take such processes out of
-the service, so its exit no longer kills them.
-
-An agent starts a long job with ``setsid nohup`` and parks its run on a wait (``worker wait``): the daemon then holds
-no run, yet systemd kills every process left in the unit's cgroup when the daemon exits (``KillMode=mixed``), so an
-update then kills the job the parked run waits for. A process counts when its environment names a run (EVO_RUN_ID),
-or when it descends in the service from one that does and names none (the backends of a Postgres show no environment),
-and it started less than MAX_AGE ago. The cgroup is read from /proc/self/cgroup (the v1 ``name=systemd`` hierarchy,
-else the unified one) and must be a ``.service``. Anywhere else the answer is empty: launchd leaves a job that left
-its process group alone, and a daemon run by hand never updates itself.
-
-A run's line is the run and the attempts that went on from it in its session (``resumed_by`` of each record), which
-the processes of its first attempt may serve. Its processes hold the update back while the line is parked here (for
-MAX_AGE after its last attempt ended at most), has not ended here, or ended less than LINE_GRACE ago; not once it
-ended before that, nor when the worker has no record of the run. An idle daemon of a user manager's ``.service``
-moves the processes of a parked line into ``evo-agents-run-<run>-<pid>.scope`` in the service's own slice
-(StartTransientUnit with PIDs, through ``busctl --user``), and stops such a scope once its line no longer needs it.
-"""
+"""The processes of runs that live on in the daemon's systemd service, and the scopes that move them out of it."""
 
 from __future__ import annotations
 
@@ -32,14 +13,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 RUN_VARIABLE = b"EVO_RUN_ID="
-MAX_AGE = 24 * 3600.0  # seconds; the longest timeout a run has
-LINE_GRACE = 3600.0  # seconds after its line ended here that the processes of a run still hold the update back
+MAX_AGE = 24 * 3600.0
+LINE_GRACE = 3600.0
 PROC = Path("/proc")
 CGROUPS = Path("/sys/fs/cgroup")
 USER_MANAGER = re.compile(r"/user@\d+\.service/")
 SCOPE = re.compile(r"evo-agents-run-(\d+)-(\d+)\.scope")
-MOST_ATTEMPTS = 1000  # of a line, followed through resumed_by
-CALL_TIMEOUT = 30.0  # seconds of a busctl call
+MOST_ATTEMPTS = 1000
+CALL_TIMEOUT = 30.0
 
 
 def _service_cgroup(proc: Path, cgroups: Path) -> Path | None:

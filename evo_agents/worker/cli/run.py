@@ -25,7 +25,7 @@ class Run(WorkerCommand):
         try:
             config = home.load_config()
             token = home.load_token()
-        except NotJoined as exc:  # not a worker, or not any more: starting the daemon again changes nothing
+        except NotJoined as exc:
             return Result(None, Stderr(Text(f"error: {exc}")), revoked_exit(os.environ))
         try:
             import aiohttp  # noqa: F401

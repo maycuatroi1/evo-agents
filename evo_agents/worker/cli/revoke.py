@@ -17,7 +17,7 @@ def service_file() -> Path | None:
 
     try:
         path = service.manager().file()
-    except service.ServiceError:  # neither launchd nor systemd here
+    except service.ServiceError:
         return None
     return path if path.exists() else None
 

@@ -2798,6 +2798,17 @@ claude-agent-sdk 0.2.163, codex-cli 0.153.4 as the app-server with openai-codex 
 used), opencode 1.18.34 with aiohttp. Otherwise the heartbeat reports it unavailable with the reason, and the hub
 hands it no run.
 
+Claude Code's background commands (`run_in_background`) keep the session open. When such a command ends, the CLI
+opens a turn by itself while its input is open; when the input ended first, Claude Code either killed the command or
+kept it and refused every tool call of the turn it opened later. So the claude-code adapter ends the input at a
+`result` only when nothing the agent started in the background still runs; otherwise it waits for the CLI's own turn,
+writes to the agent itself (`FOLLOW_UP`) when none opens within `follow_up_after` seconds, and stops what still runs
+(`stop_task`) before the input ends, at the run's time cap, at `background_wait`, or at `finished_wait` once the agent
+wrote `.evo-run/result.json` in the current turn. A result file written before the turn began does not count. The
+run's flag settings set `attribution` over the owner's, so no commit or pull request of a run names a co-author, and
+the SDK reads stdout lines up to `MAX_MESSAGE_BYTES`, since a tool result with an image carries its base64 twice on one
+line.
+
 ### Model routing
 
 A run's model is the one the dispatch named (`--model`), else the one its agent profile allows when it allows exactly
@@ -4111,8 +4122,10 @@ CLI's message and says to log in again.
 
 Each note of the run names an account by its secret's id, never by name or value. The agent in a terminal (a takeover,
 `--mode interactive`) is not stopped: the person at the pane sees the CLI's message and acts on it. Codex and opencode
-report no usage limit, so their runs fail on one as before, and so do the runs of a daemon older than this one, which
-never calls the route.
+report a usage limit from the error their turn ends with (`evo_agents.worker.runtimes.usage_limits`: its text, a code
+such as `usage_limit_reached` or `usageLimitExceeded`, or Anthropic's unified-limit headers, with the reset taken from
+the text, the body or `retry-after`); a 429 the runtime retries is no usage limit. The runs of a daemon older than
+this one never call the route.
 
 ### When the hub does not answer, and stopping
 
@@ -4369,6 +4382,12 @@ deletes the environment and builds it again on every `--force` install, even wit
 both cases a build that fails after the environment went, with no network to install the old version again, would
 leave no install at all. The copy takes as much disk as the environment while the update lasts: 709 MB for an install
 with the `graphify` and `worker` extras on a Mac, copied in about 2 seconds.
+
+uv runs with a cache of the updates' own (`~/.evo/installs/<install>/uv-cache`), and whatever an update ends in, that
+cache drops what it holds of evo-ak: `uv cache clean evo-ak` removes the wheel built of each commit, and the `git-v*`
+buckets the checkout of each commit; the dependencies stay. In the user's cache these took about 100 MB a commit and
+filled a worker's disk. The user's cache is never cleaned this way, since older plugins start `evo-ak==X` from it with
+`uvx --offline`.
 
 **Daemons that share an install.** Two workers of one machine may run from one install, as two services with their
 own `EVO_WORKER_HOME`. An update changes the code of both, so they meet in `~/.evo/installs/<install>/` (0700), where

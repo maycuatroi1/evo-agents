@@ -1,12 +1,4 @@
-"""``evo-agents worker recovery list`` and ``recovery restore RUN --to BRANCH``: the work the cleanup of this worker
-kept before it removed a worktree or an ``evo-run/`` branch (``evo_agents.worker.recovery``, plan hub-ideas-from-orca,
-criterion a1).
-
-``list`` shows what recovery.jsonl names whose ref still exists in its checkout: the run, the repo, what was kept (the
-uncommitted changes, or the branch's unpushed commits), when, and the ref. ``restore`` makes branch BRANCH in that
-checkout from the ref; it refuses a branch that exists and, for a plan run that kept several repos, asks for ``--repo``.
-A ref is deleted 60 days after it was made, or earlier, oldest first, when the disk falls below its reserve.
-"""
+"""``evo-agents worker recovery list|restore``: the work the cleanup of this worker kept before it removed it."""
 
 from __future__ import annotations
 

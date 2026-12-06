@@ -1114,6 +1114,15 @@ Credentials card.
 - **No lease value in a push.** Before every push the daemon reads the commits the push would send and refuses one
   whose message or added lines hold a value of the run's leases, naming the commit alone (floor S3, `lease_leaks.py`);
   a push from an agent's command asks the run's socket (`op leaks`), which answers the commit, never the value.
+- **Guarded runs.** A run of the Curator or a release run (`RunCredentials.guarded`) gives its agent a git
+  configuration that empties every credential helper (`GUARDED_AGENT_CONFIG`), so neither the lease nor the machine's
+  helpers answer it. Its socket answers `op git` only with the ticket of one git command of the daemon's own
+  (`EVO_GIT_TICKET`, valid while it runs), and that command runs with hooks and fsmonitor off and https the one
+  protocol (`DAEMON_GIT_CONFIG`), so a remote, an `insteadOf` or a `receivepack` the agent wrote into the checkout
+  cannot run a command under it. A Builder's agent has the daemon push its step (`op push`) and a chat run's agent has
+  it open a repo (`op open`); the agent gets the result, never a lease value.
+- **Standard library only.** `evo_agents/worker/credentials` imports no extra, so git's helper starts without the
+  worker extra; the daemon's side imports `hubapi` when it runs.
 - **Umask.** The service starts the daemon, and so its agents, with umask 077.
 - **No lease, machine's own.** An origin in `missing` gets a system event "no leased credential for {origin}:
   {reason}; git uses this machine's own", and git falls back to the machine's credentials, as before 0.5.0. A

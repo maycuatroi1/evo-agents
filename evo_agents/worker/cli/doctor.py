@@ -21,7 +21,7 @@ class Doctor(WorkerCommand):
         return Result(report.to_json(), Text(*doctor.report_lines(report)), report.exit_status())
 
     def failed(self, exc: Exception) -> int | None:
-        return None  # the doctor reads the machine alone: no failure of the hub or the worker's state is its own
+        return None
 
 
 DOCTOR = Doctor()

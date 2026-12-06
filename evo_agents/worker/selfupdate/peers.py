@@ -1,24 +1,4 @@
-"""The daemons that run from one install: two workers of one machine may share a uv tool install, and an update
-replaces the code of all of them. They meet in ``~/.evo/installs/<install>/`` (0700), where ``<install>`` is a hash of
-the install's path:
-
-```
-daemons/<home>.json   each daemon's state, written at each of its turns: its worker, pid and home, whether it may
-                      update now (``ready``) and why not (``why``); a file whose daemon no longer runs (its home's
-                      daemon.pid is not locked by that pid) is left out and removed
-busy.lock             each daemon holds it shared while it claims or holds runs; the updater takes it exclusive
-gate.lock             the updater holds it exclusive from the moment it waits for the others until it exits; a daemon
-                      claims nothing while it is closed
-staging/              where the updater installs the new version first
-backup/               a copy of the install while the updater installs over it (``backup``)
-uv-cache/             the uv cache of the updates, without the builds and checkouts of evo-ak once one ends
-```
-
-A daemon takes busy.lock shared before each claim, then looks at the gate; the updater closes the gate, then waits
-for busy.lock exclusive. Whatever the order, a claim and an update never overlap: either the claim holds busy.lock and
-the updater waits for it (and gives up when a run comes of it), or the gate is closed and the daemon does not claim.
-The kernel drops the locks of a daemon that dies. Standard library only.
-"""
+"""The daemons that run from one install, and the locks that keep a claim and an update apart."""
 
 from __future__ import annotations
 
@@ -52,9 +32,9 @@ class Peers:
         self.root = Path(root)
         self.home = Path(home)
         self.me = key_of(self.home)
-        self._busy: int | None = None  # shared while this daemon claims or holds runs
-        self._gate: int | None = None  # exclusive while this daemon updates the install
-        self._update: int | None = None  # busy.lock exclusive, while it updates
+        self._busy: int | None = None
+        self._gate: int | None = None
+        self._update: int | None = None
 
     @property
     def daemons(self) -> Path:

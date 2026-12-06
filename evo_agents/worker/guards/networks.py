@@ -1,35 +1,4 @@
-"""The worker's PreToolUse hook of networks: the agent of a run does not change the networks of the worker's machine.
-
-A worker is shared: the runs it holds and the hub's placement rely on the networks its daemon reaches (plan
-workers-know-their-networks, the label net=<name>).
-A run whose worker does not reach a host of a network of the project waits with ``evo-agents worker wait --network
-NAME`` (``evo_agents.hub.server.runs.routes.run_waits``): the run parks and goes on when the worker reaches it again,
-or on another node that reaches it after an hour.
-
-``NetworkGuard`` refuses, in every run, a Bash command that brings a VPN, an interface or a route up or down
-(``changes``):
-
-- a VPN client that connects or disconnects: ``openvpn``, ``openvpn3 session-start|session-manage``, ``openconnect``,
-  ``vpnc``, ``vpnc-disconnect``, ``pon``, ``poff``, ``wg-quick up|down``, ``wg set|setconf|addconf|syncconf``,
-  ``warp-cli connect|disconnect|mode|delete``, ``tailscale up|down|set|switch|logout``, ``zerotier-cli join|leave``,
-  ``ipsec`` and ``strongswan`` other than ``status``;
-- ``nmcli connection up|down|add|modify|delete|reload|import``, ``nmcli device connect|disconnect|set|modify|delete|
-  reapply``, ``nmcli networking on|off``, ``nmcli radio ... on|off``;
-- ``ip link|address|route|rule`` with ``add``, ``del``, ``set``, ``change``, ``replace``, ``flush`` and the like;
-  ``ifconfig IFACE up|down`` or with an address, ``ifup``, ``ifdown``, ``route add|del``;
-- ``systemctl`` (or ``service``) ``stop``, ``start``, ``restart`` and the like of a unit of VPN_UNITS, and ``kill``,
-  ``pkill`` or ``killall`` of a process of VPN_PROCESSES;
-- ``networksetup -set...`` and its other writes, ``scutil --nc start|stop|select`` (macOS).
-
-The words before the program (``sudo`` and its options, ``env``, ``timeout``, assignments) are skipped, and the script of ``bash -c`` is read in
-turn, as ``guards.command_classes`` reads them. Reads still run: ``ip addr``, ``ip route show``, ``wg show``,
-``nmcli connection show``, ``systemctl status``, ``ping``, ``curl``, ``nc -z``, ``ssh``. The refusal points to
-``worker wait --network``. Like ``guards.waits``, this is a second layer, never the boundary: a script written to a
-file first or a call under another name gets past it, so the run's prompt says the same
-(``evo_agents.hub.runs.prompts.NETWORK_RULE``).
-
-Standard library only.
-"""
+"""The PreToolUse hook that keeps a run's agent from changing the networks of the worker's machine."""
 
 from __future__ import annotations
 
@@ -61,7 +30,7 @@ NMCLI_CONNECTION_WRITES = frozenset({"up", "down", "add", "modify", "mod", "dele
 NMCLI_CONNECTION_WRITES |= {"edit", "clone", "load"}
 NMCLI_DEVICE_WRITES = frozenset({"connect", "disconnect", "set", "modify", "mod", "delete", "del", "reapply", "up"})
 NMCLI_DEVICE_WRITES |= {"down"}
-SUBCOMMAND_WRITES = {  # a VPN client, and the subcommands of it that connect, disconnect or reconfigure
+SUBCOMMAND_WRITES = {
     "wg-quick": frozenset({"up", "down", "save"}),
     "wg": frozenset({"set", "setconf", "addconf", "syncconf"}),
     "warp-cli": frozenset({"connect", "disconnect", "mode", "delete", "set-mode", "tunnel"}),
@@ -158,7 +127,7 @@ def _units(words: list[str], action_first: bool) -> bool:
 
 def _kill(name: str, words: list[str]) -> bool:
     if name == "kill":
-        return False  # by process id: nothing to read
+        return False
     return any(VPN_PROCESSES.match(PurePosixPath(word).name) for word in _args(words))
 
 

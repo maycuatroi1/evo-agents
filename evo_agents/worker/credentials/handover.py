@@ -1,8 +1,4 @@
-"""How the daemon hands a run's leases over (``evo_agents.worker.credentials.core``, docs/credentials.md): the git
-configuration and environment the run's git and agent get, the masking of the values a run holds in logs and events
-(``remember``, ``forget``, ``scrub``, ``redact``), and the run's unix socket, both its path and binding for the daemon and ``ask``
-for the processes that talk to it. Standard library only, like ``credentials``, so git's helper starts without the
-worker extra."""
+"""How the daemon hands a run's leases over: git configuration, environment, masking and the run's socket."""
 
 from __future__ import annotations
 
@@ -39,13 +35,13 @@ from evo_agents.worker.home import WorkerHome
 
 SOCKET_NAME = "cred.sock"
 SOCKET_MODE = 0o600
-SOCKET_TIMEOUT = 10.0  # seconds a client of the socket has to ask, and the daemon to answer
+SOCKET_TIMEOUT_SECONDS = 10.0
 MAX_ANSWER_BYTES = 1024 * 1024
 SOCKET_PATH_BYTES = 100  # a longer socket path is bound and reached from its directory: sun_path holds 104 on macOS
 CONFIG_COUNT = "GIT_CONFIG_COUNT"
 _SCP = re.compile(r"^(?:[^@/\s]+@)?([^:/\s]+):(?!//)(.+)$")
 
-_held: dict[str, set[int]] = {}  # each lease value a run of this process holds -> those runs, for ``scrub``
+_held: dict[str, set[int]] = {}
 
 
 def self_command() -> str:
@@ -236,7 +232,7 @@ def _libc():
 
 def peer_uid(sock) -> int | None:
     try:
-        if hasattr(socket, "SO_PEERCRED"):  # Linux: pid, uid, gid
+        if hasattr(socket, "SO_PEERCRED"):
             data = sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
             return struct.unpack("3i", data)[1]
         uid, gid = ctypes.c_uint32(), ctypes.c_uint32()
@@ -262,7 +258,7 @@ def bind_socket(path: Path) -> socket.socket:
     return sock
 
 
-def ask(home: WorkerHome, run_id: int, request: dict, timeout: float = SOCKET_TIMEOUT) -> dict | None:
+def ask(home: WorkerHome, run_id: int, request: dict, timeout: float = SOCKET_TIMEOUT_SECONDS) -> dict | None:
     path = socket_path(home, run_id)
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     sock.settimeout(timeout)

@@ -1,41 +1,4 @@
-"""``SelfUpdate``: what the daemon decides, at each of its turns, of updating its install to the tag nightly, and what
-its heartbeats say of it (``agent_commit``, and ``self_update`` with one of ``runs.SELF_UPDATE_STATES``).
-
-A turn, in order:
-
-1. Not an install it can update (``install``): nothing, state ``unsupported``.
-2. It writes its state for the other daemons of the install (``peers``).
-3. The install changed under it (another daemon of the install updated it, or a person did): once it holds no run
-   and no daemon of the install is still updating it, it restarts on it; it claims nothing meanwhile. A daemon that
-   may not update itself goes on as it is.
-4. Turned off on this machine (EVO_WORKER_SELF_UPDATE=off), not run by launchd or systemd, or no uv: ``unsupported``.
-5. The hub has not said whether the worker's version is locked: ``waiting``. Locked: ``locked``.
-6. Where nightly points: the commit the hub read, which the heartbeat answer carries (``nightly``), when the hub read
-   it less than 10 minutes ago and after this daemon started (a read before it may predate the install it runs).
-   Else the daemon reads the tag itself, at the first turn, then hourly (after a failure, in 15 minutes), on a clock
-   that counts the time the machine sleeps (``power.clock_through_sleep``). Unknown, ``waiting``; the commit it runs,
-   ``current``. Whatever the hub says, the daemon installs the tag nightly from GitHub, never a commit the hub names.
-7. It holds runs or agents of a previous daemon, processes of a run it no longer holds live on in its systemd
-   service while that run's line may still need them (``detached.holds_back``), a daemon of the install is not ready
-   (runs, a lock, run by hand), another one updates the install, or the update to that commit failed less than an
-   hour ago: ``waiting``. Before it, an idle daemon moves the processes of a parked line out of its service into a
-   scope of their own, and stops the scopes of lines that no longer need theirs (``detached.Scopes``).
-8. Else ``updating``: it closes the gate, waits until no daemon of the install claims, installs nightly
-   (``installer``) and, once the new install starts, ends the daemon with ``home.EXIT_UPDATED``. A failure is kept as
-   ``error`` and the daemon goes on with the code it runs.
-
-Each change of state is one log line, "self-update: <state>", with the reason.
-
-Its owner's Update now (``update_now`` of the heartbeat answer, named by its ``requested_at``): the daemon claims no
-new run, and neither do the other daemons of its install (it says ``update_now`` in its state of ``peers``), until
-the request ends; it reads the tag at once when the hub's read is unknown or old, and an update that failed less than
-an hour ago does not hold it back. The runs held go on to their end, then the turn updates as above. The daemon ends
-the request itself when the update failed (``failed``, self_update.error says how) or cannot happen (``impossible``:
-its version is locked, it cannot update itself, or a daemon of its install is locked or cannot update itself;
-self_update.reason says why), and says so in self_update.update_now until the hub's answer no longer carries the
-request; the hub ends it when the daemon runs nightly's commit or its owner cancels it. A daemon that starts again
-takes the request from the next answer.
-"""
+"""``SelfUpdate``: what the daemon decides at each turn about updating to nightly, and what its heartbeats say."""
 
 from __future__ import annotations
 
@@ -59,13 +22,13 @@ from evo_agents.worker.selfupdate.supervisor import BY_HAND, Supervision, detect
 
 log = logging.getLogger("evo_agents.worker")
 
-OFF_VARIABLE = "EVO_WORKER_SELF_UPDATE"  # off (or 0, false, no): the daemons of this machine never update themselves
+OFF_VARIABLE = "EVO_WORKER_SELF_UPDATE"
 OFF_VALUES = ("off", "0", "false", "no")
-CHECK_EVERY = 3600.0  # seconds between two reads of where nightly points
-LOOKUP_RETRY = 900.0  # after a read that failed
-INSTALL_RETRY = 3600.0  # before trying again an update to the commit whose update failed
-HUB_READ_FRESH = timedelta(minutes=10)  # a read of nightly by the hub older than this, the daemon reads the tag itself
-IDLE_WAIT = 75.0  # seconds the updater waits for the claims of the install's daemons to end (a claim waits 25 + 20)
+CHECK_EVERY_SECONDS = 3600.0
+LOOKUP_RETRY_SECONDS = 900.0
+INSTALL_RETRY_SECONDS = 3600.0
+HUB_READ_FRESH = timedelta(minutes=10)
+IDLE_WAIT = 75.0
 LOCK_UNKNOWN = "the hub has not said whether this worker's version is locked"
 UV_MISSING = "uv is neither on the service's PATH nor in ~/.local/bin, ~/.cargo/bin, /opt/homebrew/bin, /usr/local/bin"
 
@@ -102,9 +65,9 @@ class SelfUpdate:
         lookup: Callable[[], Awaitable[str]] | None = None,
         off: bool = False,
         clock: Callable[[], float] = clock_through_sleep,
-        check_every: float = CHECK_EVERY,
-        lookup_retry: float = LOOKUP_RETRY,
-        install_retry: float = INSTALL_RETRY,
+        check_every: float = CHECK_EVERY_SECONDS,
+        lookup_retry: float = LOOKUP_RETRY_SECONDS,
+        install_retry: float = INSTALL_RETRY_SECONDS,
         idle_wait: float = IDLE_WAIT,
         live: Callable[[], Mapping[int, list[int]]] = live_runs,
         records: Callable[[int], dict | None] | None = None,
@@ -112,39 +75,39 @@ class SelfUpdate:
         wall: Callable[[], float] = time.time,
     ):
         self.install = install
-        self.identity = install.identity()  # what lay in the install when the daemon started
+        self.identity = install.identity()
         self.peers = peers if install.reason is None else None
         self.installer = installer
         self.lookup = lookup
         self.clock = clock
         self.check_every, self.lookup_retry, self.install_retry = check_every, lookup_retry, install_retry
         self.idle_wait = idle_wait
-        self.live = live  # run id -> its processes alive in the daemon's service (``detached``)
-        self.records = records  # run id -> its record on this worker; None: the processes of every run hold it back
-        self.scopes = scopes  # where an idle daemon moves the processes of a parked line; None: they stay
+        self.live = live
+        self.records = records
+        self.scopes = scopes
         self.wall = wall
-        self._live: Mapping[int, list[int]] = {}  # those that hold it back, as the last turn found them
-        self._let_go: set[int] = set()  # runs whose processes it said no longer hold it back
-        self._move_error: str | None = None  # why the last move of processes out of the service failed
+        self._live: Mapping[int, list[int]] = {}
+        self._let_go: set[int] = set()
+        self._move_error: str | None = None
         self.static = self._static_reason(supervision, off)
-        self.locked: bool | None = None  # as the hub said it in this daemon's life; None until it did
+        self.locked: bool | None = None
         self.state, self.reason = ("unsupported", self.static) if self.static else ("waiting", LOCK_UNKNOWN)
         self.nightly: str | None = None
         self.checked_at: str | None = None
         self.error: str | None = None
         self.error_at: str | None = None
-        self.installed = False  # the install was updated: the daemon ends to restart on it
+        self.installed = False
         self._error_of_lookup = False
         self._next_lookup = float("-inf")
-        self._retry: dict[str, float] = {}  # commit -> when an update to it may be tried again
+        self._retry: dict[str, float] = {}
         self._task: asyncio.Future | None = None
         self._said: tuple | None = None
         self._change_said = False
         self.started_at = datetime.now(UTC)
-        self.hub_nightly: tuple[str, datetime] | None = None  # the hub's read of nightly, as the last answer carried it
-        self.request: str | None = None  # requested_at of the owner's Update now the last answer carried
-        self.request_ended: str | None = None  # failed or impossible, once this daemon ended that request
-        self._current_seen = False  # a turn since that request found the daemon runs nightly's commit
+        self.hub_nightly: tuple[str, datetime] | None = None
+        self.request: str | None = None
+        self.request_ended: str | None = None
+        self._current_seen = False
 
     @classmethod
     def here(cls, home: WorkerHome, env: Mapping[str, str]) -> SelfUpdate:
@@ -210,7 +173,7 @@ class SelfUpdate:
             return
         log.info("self-update: update now asked; no new claims until it ends", extra={"requested_at": requested})
         if self._fresh_hub_read() is None:
-            self._next_lookup = float("-inf")  # read the tag at the next turn
+            self._next_lookup = float("-inf")
 
     def _active(self) -> bool:
         return self.request is not None and self.request_ended is None
@@ -284,7 +247,7 @@ class SelfUpdate:
             return
         for name, run_id in scopes.found().items():
             line = self._line(run_id)
-            if line.state == "unknown" or holds_back(line, now):  # unknown: a run of another daemon of the slice
+            if line.state == "unknown" or holds_back(line, now):
                 continue
             try:
                 scopes.stop(name)
@@ -318,7 +281,6 @@ class SelfUpdate:
         why = self._why_not(held, orphans)
         if self.peers is not None:
             state = {"worker": worker, "commit": self.install.commit, "ready": why is None, "why": why}
-            # stuck: it never may until a person acts; update_now: the others of the install claim no new run
             state.update(stuck=self.static is not None or self.locked is True, update_now=self._holds_claims())
             try:
                 self.peers.publish({**state, "runs": held, "orphans": orphans})
@@ -484,7 +446,7 @@ class SelfUpdate:
 
     def _blocker(self, target: str) -> str | None:
         retry = self._retry.get(target)
-        if retry is not None and self.clock() < retry and not self._active():  # an Update now tries again at once
+        if retry is not None and self.clock() < retry and not self._active():
             return f"the update to {target[:12]} failed; it is tried again later"
         for peer in self.peers.others():
             if not peer.get("ready"):
@@ -499,7 +461,7 @@ class SelfUpdate:
         if not self.peers.close_gate():
             self._say("waiting", "another daemon of this install is updating it")
             return False
-        keep = False  # the gate, until the daemon exits
+        keep = False
         try:
             self._say("updating", "waiting for the daemons of this install to end their claims")
             if not await self.peers.wait_idle(self.idle_wait):

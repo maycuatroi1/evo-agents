@@ -1,20 +1,4 @@
-"""How the daemon starts Chromium (plan agent-browser, criterion a3): the binary itself, never Playwright's launch,
-so none of Playwright's default switches come along, --enable-automation among them; with the same flags every time,
-so a profile one start wrote opens again at the next (``flags``).
-
-- --headless=new, no screen and no Xvfb (spike decision 4), on the full binary, not the headless shell (decision 11).
-- --user-data-dir in the run's directory, made 0700 (decision 9), with Chromium's password manager turned off in its
-  Preferences (``quiet_passwords``), and the password store basic, the macOS keychain mocked.
-- --remote-debugging-port=0: Chromium picks a free port, which it binds on 127.0.0.1 alone and writes to
-  DevToolsActivePort in the profile (``port``), with the path of the browser's websocket.
-- --disable-blink-features=AutomationControlled, so navigator.webdriver is not true (decision 2), and the user agent
-  of Chrome of the same major version, since --headless=new says HeadlessChrome in it (decision 3).
-- --window-size=1280,943, which gives a viewport of 1280x800 at --headless=new (decision 7).
-- --no-sandbox only where ``evo-agents worker browser install`` found that Chromium cannot make its own sandbox here
-  (no unprivileged user namespaces, decision 1).
-
-Chromium starts in a session of its own, its process group led by it, so that the daemon stops it and every helper it
-started at once (``evo_agents.worker.orphans``); its output goes to a log file next to the profile."""
+"""How the daemon starts Chromium for a run, with the same flags every time (see docs/browser.md)."""
 
 from __future__ import annotations
 
@@ -32,11 +16,10 @@ PORT_FILE = "DevToolsActivePort"
 PREFERENCES = "Default/Preferences"
 WINDOW = "1280,943"
 DIR_MODE = 0o700
-# the platform part of the user agent of Chrome on each system the worker runs on
 PLATFORMS = {"darwin": "Macintosh; Intel Mac OS X 10_15_7", "linux": "X11; Linux x86_64"}
 USER_AGENT = "Mozilla/5.0 ({platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36"
-TERM_GRACE = 5.0  # seconds a Chromium that was sent SIGTERM has to end before SIGKILL
-FONTS_CONF = "fonts.conf"  # beside the libraries the install unpacked, on a machine with no fontconfig file of its own
+TERM_GRACE_SECONDS = 5.0
+FONTS_CONF = "fonts.conf"
 
 
 def user_agent(version: str) -> str:
@@ -65,7 +48,7 @@ def environment(base: Mapping[str, str], libraries: str | None) -> dict[str, str
     env = dict(base)
     if libraries:
         env["LD_LIBRARY_PATH"] = os.pathsep.join(item for item in (libraries, env.get("LD_LIBRARY_PATH")) if item)
-        parents = Path(libraries).parents  # <root>/usr/lib/<machine>-linux-gnu
+        parents = Path(libraries).parents
         fonts = parents[2] / FONTS_CONF if len(parents) > 2 else None
         if fonts is not None and "FONTCONFIG_FILE" not in env and fonts.is_file():
             env["FONTCONFIG_FILE"] = str(fonts)
@@ -119,7 +102,7 @@ def port(profile: Path) -> tuple[int, str] | None:
     return int(lines[0]), lines[1]
 
 
-def kill(process: subprocess.Popen, grace: float = TERM_GRACE) -> None:
+def kill(process: subprocess.Popen, grace: float = TERM_GRACE_SECONDS) -> None:
     if not ProcessGroup(process.pid).stop(grace, lambda seconds: _reaped(process, seconds)):
         _reaped(process, grace)
 

@@ -1,36 +1,4 @@
-"""Where the tag nightly points, and the update of an install to it.
-
-The lookup asks ``git ls-remote`` of the repository (no API quota), then the GitHub API when git fails.
-
-``uv tool install --force`` does not go over an install the same way in every uv release. uv 0.6.13 (checked
-2026-10-19 on a Mac) replaces the changed packages of an environment made from the same interpreter in place, file by
-file, and a build that fails over it leaves the install as it was; asked for another interpreter it deletes the
-environment first, and a build that then fails leaves nothing, not even the command. It also puts in place, without a
-word, an install whose code does not import. uv 0.12.24 (evo-worker-01, 2026-10-19) deletes the environment and builds
-it again on every such install, with the same interpreter and the same commit. Hence the update, which leans on
-neither:
-
-1. ``uv tool install`` of ``evo-ak[<extras>] @ git+<repo>@nightly`` (the receipt's extras and ``worker``) into a
-   staging directory, then the staged install started (``python -c 'import evo_agents.worker.daemon.core'`` and
-   ``evo-agents --version``) and its commit read. A failure there leaves the install untouched.
-2. A copy of the install and its commands (``backup``). When it cannot be made, the update stops there.
-3. The same install over the install, with ``--python`` its own interpreter and ``--reinstall-package``/
-   ``--refresh-package`` so a tag that moved is read again. The install is then started and its commit checked
-   against the staged one (or nightly read again, when the tag moved between the two).
-4. When that fails, the copy goes back in place of whatever uv left, and is started again. Only when the copy cannot
-   be put back is the old version installed again from its source: ``@<commit>`` for an install from git,
-   ``==<version>`` for one from PyPI. When that fails too, the copy, if whole, is kept for a person.
-
-uv runs with a cache of the updates' own (``UV_CACHE_DIR``), and whatever an update ends in, that cache then drops what
-it holds of evo-ak: ``uv cache clean evo-ak`` the wheel built of each commit, and the ``git-v*`` buckets the checkout of
-each commit, which no uv command but a whole ``uv cache clean`` removes. The dependencies stay for the next update. In
-the user's cache these piled up at every move of nightly, about 100 MB a commit: in two weeks they took 27 GB of a
-worker's disk, which filled, and its updates failed (2026-11-04). ``uv cache clean evo-ak`` is not for the user's
-cache, where it would drop the ``evo-ak==X`` that plugins of 0.56.2 and before start with ``uvx --offline`` (later ones
-run ``evo-agents`` from the PATH).
-
-The daemons of the install claim nothing meanwhile (``peers``), so no run's code changes under it.
-"""
+"""Where the tag nightly points, and the update of an install to it (see docs/workers.md)."""
 
 from __future__ import annotations
 
@@ -58,18 +26,18 @@ from evo_agents.worker.selfupdate.install import (
 )
 
 LOOKUP_TIMEOUT = 30.0
-INSTALL_TIMEOUT = 1200.0  # one uv tool install, from git, with its dependencies
+INSTALL_TIMEOUT = 1200.0
 PROBE_TIMEOUT = 120.0
-CLEAN_TIMEOUT = 300.0  # uv cache clean of the updates' cache
+CLEAN_TIMEOUT = 300.0
 API_URL = "https://api.github.com/repos/maycuatroi1/evo-agents/git/ref/tags/" + TAG
 PROBE = "import evo_agents.cli, evo_agents.worker.daemon.core"
-TAIL = 600  # characters of a command's output an error keeps
-DROPPED = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")  # of the daemon's environment, for uv and the probes
+TAIL = 600
+DROPPED = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")
 
 
 @dataclass(frozen=True)
 class Done:
-    code: int | None  # None: it did not start, or did not finish in time
+    code: int | None
     output: str
 
 
@@ -148,9 +116,9 @@ async def nightly_commit(env: Mapping[str, str], *, runner=run_command, fetch=fe
 @dataclass(frozen=True)
 class Outcome:
     ok: bool
-    commit: str | None = None  # the commit installed, when ok
-    error: str | None = None  # what failed, when not
-    broken: bool = False  # the install may not start: putting the old one back failed too
+    commit: str | None = None
+    error: str | None = None
+    broken: bool = False
 
 
 class Installer:

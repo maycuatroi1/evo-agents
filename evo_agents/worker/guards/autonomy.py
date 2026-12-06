@@ -1,51 +1,4 @@
-"""The worker's PreToolUse hook of autonomy (plan autonomy-levels, criteria a8 and a9): what the agent of a claude-code
-run with a snapshot of autonomy (``RunSpec.autonomy``, the card ``autonomy_card.Card.spec``) may run in Bash.
-
-The hook reads each Bash command into its classes (``command_classes.classify``) and acts on the mode of each class for
-the agent, as the card gives it (an ask a project policy sets reads auto: the merge queue and the release hold it):
-
-- deny: it refuses the command; the reason names the class, the mode and what set it (the card's ``sources``).
-- ask: it refuses the command and tells the agent to ask first, ``evo-agents worker ask --category <the class's
-  category>``, and once the answer lets it, to run the command again after ``EVO_DECISION=<the decision's id>``. The
-  hub then checks that the decision is the run's, of a category of the class, and answered (``POST
-  /v1/worker/runs/{id}/autonomy-acts``); without the hub's word the command stays refused. For a ``gh pr merge`` the
-  hook reads the pull request's head and scope (``pull_heads``) and sends them too: a decision of category merge
-  asked with ``--pull`` holds for the head and scope it was asked at alone, so a push since then refuses the command,
-  saying why, and the agent asks again at the new head.
-- notify: it lets the command through, records a ``system`` event of the run, and has the hub tell the principal (the
-  same route), which also answers the mode now, the stricter of the snapshot and the value now: a class the hub reads
-  deny or ask now is refused as above. A hub that does not answer in ACT_TIMEOUT seconds leaves the command through,
-  the event saying the principal was not told.
-- auto: it lets the command through and records the event.
-
-A merge command (``gh pr merge``, or ``gh api`` of ``repos/OWNER/NAME/pulls/N/merge``) the modes let through meets one
-more gate when the repo has ``merge_check`` on (plan super-board-parity-2, K5 in docs/autonomy.md): the hook reads the
-pull request's head, the hub (``POST /v1/worker/runs/{id}/merge-gate``) says whether it holds a passed merge check for
-that head, and the command must pin it (``--match-head-commit HEAD``, or ``-f sha=HEAD`` for the API). Without the
-verdict the refusal names ``evo-agents worker merge-check``. A repo with the check off, or a hub that does not answer,
-leaves the command as the modes said.
-
-Each event of the hook is a decision of the ledger S1 (plan autonomy-levels, criterion a10): its ``autonomy`` body names
-the class, the mode, the command, the verdict, and the run, its principal and its agent.
-
-The floor S2 (``FLOORS`` of ``autonomy_levels``): a command of K9 whose mode lets it run runs only when the run recorded
-a backup made within the last 24 hours (``evo-agents worker backup``, kept in the run's ``backups.jsonl``); otherwise
-the hook refuses it and says to make a backup first. This holds for every principal, A5 included.
-
-The file floor (``Floor``, plan super-board-parity-1, step 2) holds in every claude-code run of the worker, with a
-snapshot or without one, like S2 and S3: Edit, Write, MultiEdit and NotebookEdit only into the run's directory, the
-system's temporary directories and the run's own Claude configuration (CLAUDE_CONFIG_DIR, else the memory directories
-under ``~/.claude/projects``); Read, Grep, Glob and the Bash commands that read or copy a file (READERS) never on a
-secret file (``secret_file``); and, while the run holds an env lease, no Bash command that dumps the environment
-(``environment_dump``). A path is resolved to the real one, symlinks and ``..`` followed, before it is compared.
-Each refusal is a ``system`` event of the run (its ``floor`` body), and a check that fails refuses the call. A program
-the agent runs that reads ``.env`` itself is not the floor's business.
-
-A run without a snapshot (a local run, one queued before schema 0113) gets no hook of autonomy, only the floor. The hook is a second
-layer, never the boundary: a command written to a script first, piped through base64, or run in a subshell the
-classifier does not read gets past it (``command_classes``). What the hub leases the run, and its gates on merges,
-deploys and releases, are the boundary.
-"""
+"""The worker's PreToolUse hook of autonomy and the file floor of every run (see docs/autonomy.md)."""
 
 from __future__ import annotations
 
@@ -81,11 +34,11 @@ from evo_agents.worker.guards.command_classes import (
 BACKUPS_FILE = "backups.jsonl"
 BACKUP_FRESH = timedelta(hours=24)
 DECISION_VARIABLE = "EVO_DECISION"
-ACT_TIMEOUT = 10.0  # seconds the hook waits for the hub's word on a class in notify or ask
+ACT_TIMEOUT = 10.0
 DECISION_PREFIX = re.compile(rf"^\s*{DECISION_VARIABLE}=#?(\d+)\s+")
 GIT_TIMEOUT = 5.0
 log = logging.getLogger(__name__)
-SKEW = timedelta(minutes=5)  # how far in the future a backup's time may be, the clocks apart
+SKEW = timedelta(minutes=5)
 
 
 def backups_path(home, run_id: int) -> Path:
@@ -166,13 +119,10 @@ class Gate:
     record: Callable[[str, dict], None] = field(default=lambda text, body: None)
     act: Callable[[dict], Awaitable[dict | None]] | None = None
     run_id: int | None = None
-    principal: str | None = None  # the login of the run's principal, from its card
-    agent: str | None = None  # the handle of the run's agent profile
-    # the approval of the pull request a merge command merges, its head and scope now (``pull_heads.of_command``)
+    principal: str | None = None
+    agent: str | None = None
     pull: Callable[[str], dict | None] | None = None
-    # the repo, number, head and pinned head of the pull request a merge command merges (``pull_heads.facts_of_command``)
     merge_facts: Callable[[str], dict | None] | None = None
-    # the hub's word on a merge command in a repo with the merge check on (``POST .../merge-gate``)
     merge_gate: Callable[[dict], Awaitable[dict | None]] | None = None
 
     @classmethod
@@ -213,7 +163,7 @@ class Gate:
             why = await self._merge_gate(given["command"])
         for hit, mode in acted:
             body = {"class": hit.klass, "mode": mode, "what": hit.what, "verdict": "refused" if why else "allowed"}
-            body |= {"run": self.run_id, "principal": self.principal, "agent": self.agent}  # the ledger S1
+            body |= {"run": self.run_id, "principal": self.principal, "agent": self.agent}
             if decision is not None:
                 body["decision_id"] = decision
             told = " (the hub tells the principal)" if mode == NOTIFY and not why else ""
@@ -292,13 +242,9 @@ ENV_EXAMPLES = frozenset({".env.example", ".env.sample", ".env.template"})
 SSH_KEYS = re.compile(r"^id_(rsa|dsa|ecdsa|ed25519)(_sk)?$")
 SECRET_NAMES = frozenset({".npmrc", ".pypirc", ".netrc"})
 SECRET_SUFFIXES = (".pem", ".key")
-EVO_TOKENS = re.compile(r"^(token|.+\.token)$")  # the hub's and the worker's token files under ~/.evo
-# A sample of secret names and one plain name: a Glob pattern that matches a secret and not the plain one asks for
-# secret files.
+EVO_TOKENS = re.compile(r"^(token|.+\.token)$")
 SECRET_SAMPLES = (".env", ".env.local", "id_rsa", "id_ed25519", "x.pem", "x.key", ".npmrc", ".pypirc", ".netrc")
 PLAIN_SAMPLE = "x.py"
-# The programs whose file arguments the floor reads as files they read or copy: a word of theirs that names an existing
-# secret file refuses the command. ``source`` and the programs that read .env themselves are left alone.
 READERS = frozenset(
     {
         *("cat", "tac", "nl", "less", "more", "head", "tail", "bat", "batcat", "view", "vi", "vim", "nvim", "nano"),
@@ -360,8 +306,6 @@ class Floor:
     record: Callable[[str, dict], None] = field(default=lambda text, body: None)
     run_id: int | None = None
     agent: str | None = None
-    # the variables of the agent's environment the run's env leases set, now: while there are some, the agent does not
-    # dump the environment (``command_classes.environment_dump``)
     leased: Callable[[], Collection[str]] = field(default=lambda: ())
 
     @classmethod
@@ -441,7 +385,7 @@ class Floor:
         return None
 
     def _expand(self, argument: str) -> list[Path]:
-        if not glob.has_magic(argument):  # a word that names no file is a pattern or a value: nothing it reads
+        if not glob.has_magic(argument):
             path = real(argument, self.worktree)
             try:
                 return [path] if path.is_file() else []
@@ -521,7 +465,7 @@ def for_run(run, env: Callable[[], Mapping[str, str]] | None = None) -> Gate | N
     async def act(body: dict) -> dict | None:
         try:
             return await asyncio.wait_for(run.daemon.hub.autonomy_act(run.id, body, timeout=ACT_TIMEOUT), ACT_TIMEOUT)
-        except Exception as exc:  # no answer is the hub's silence: the gate says what it does without it
+        except Exception as exc:
             log.info("autonomy act unanswered", extra={"run_id": run.id, "error": str(exc)[:200]})
             return None
 

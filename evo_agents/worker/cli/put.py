@@ -45,7 +45,7 @@ class Put(AgentCommand):
             "create the plan",
         ),
     )
-    output = WRITTEN  # seam hub-cli-v1
+    output = WRITTEN
     json_help = "the hub's answer as JSON"
 
     def run(self, ctx: AgentRunContext) -> Result:
@@ -62,7 +62,7 @@ class Put(AgentCommand):
             raise WorkerStateError(f"{args.file} is neither YAML nor JSON: {exc}") from None
         if not isinstance(plan, dict):
             raise WorkerStateError(f"{args.file} holds no plan: a plan is a mapping with id, goal and steps")
-        request: dict = {"body": json.loads(json.dumps(plan, default=str))}  # dates as text, as the hub keeps JSON
+        request: dict = {"body": json.loads(json.dumps(plan, default=str))}
         if args.if_revision is not None:
             request["if_revision"] = args.if_revision
 

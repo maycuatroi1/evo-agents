@@ -1,11 +1,4 @@
-"""The logins a run's agent asked a person to do (plan agent-browser, criterion a8): ``evo-agents worker browser login``
-notes each in ``runs/<run>/browser-logins.jsonl`` (``WorkerHome.browser_logins_path``), one JSON object a line with the
-decision's id and the identity's, as ``worker ask`` notes a decision.
-
-The daemon reads it when the owner's answer reaches the agent (``Agent.login_answered``): an answer that chose Done
-saves the profile of the run's Chromium to the hub and restarts the browser (``BrowserSession.checkpoint``), and an
-answer that chose Skip saves nothing. Standard library only.
-"""
+"""The logins a run's agent asked a person to do, noted in ``runs/<run>/browser-logins.jsonl``."""
 
 from __future__ import annotations
 

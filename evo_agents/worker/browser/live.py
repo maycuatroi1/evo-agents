@@ -1,31 +1,4 @@
-"""The live view of a run's browser on the worker (plan agent-browser, criterion a5): the broker between the run's
-Chromium and the hub's relay (``evo_agents.hub.server.browser.service.view``), in the frames ``evo_agents.hub.browser.view``
-describes.
-
-``BrowserSession.watch`` starts it as soon as the run's Chromium listens, and ``BrowserSession.close`` (or ``save``,
-which closes Chromium) stops it, closing its end on the hub with 1000 so the viewer learns the browser is gone. In
-between it holds one websocket to the hub, WS /v1/worker/runs/{id}/browser with the worker's token, and connects again
-when it drops, after RECONNECT_FIRST seconds and twice as long each time up to RECONNECT_MAX. A refusal (4401, 4403,
-4409, 4426, or a handshake answered 401, 403, 404 or 426, as a hub without the live view answers) ends it.
-
-The broker watches one tab of the browser at a time: the first, then the tab a popup or a link opens, then the tab
-the viewer picks; when that tab closes, the one that opened it or the last one left. While the hub says someone views
-(VIEW), it screencasts that tab (Page.startScreencast, JPEG of QUALITY, at most MAX_WIDTH x MAX_HEIGHT) and acks each
-frame once the viewer drew it (ACK), or ACK_WAIT seconds after it went, so Chromium sends the next; nobody viewing, no
-screencast. Chromium paints no tab in the background, so when the tab watched is behind another (the agent brought its
-own tab to the front, or the viewer picked one in agent mode, where the broker brings no tab forward), the viewer gets
-one still of it (Page.captureScreenshot), and the screencast again once it comes to the front. It sends STATE, the
-mode and the tabs, each time they change.
-
-The mode is ``mode(state, login)``: human while the run is interactive (Take control is the run's takeover, and Hand
-back its handback) or waits on a login decision (VIEW's login), agent otherwise. In agent mode the viewer watches and
-picks the tab it watches, and nothing else it sends reaches the browser. In human mode it drives the tab watched:
-mouse, wheel and keys through Input.dispatchMouseEvent and Input.dispatchKeyEvent, text an input method composed and
-text pasted through Input.insertText, back, forward, reload, a URL to open (http and https only: a URL without a
-scheme gets https, any other scheme a notice in STATE), and the tab it picks comes to the front. In human mode a tab
-on a scheme outside ALLOWED_SCHEMES (file:, chrome:, view-source: ...) is closed as soon as the broker sees it, so the
-person reads nothing of the worker through it; no URL, key or text is logged.
-"""
+"""The broker between a run's Chromium and the hub's relay of its live view (see docs/browser.md)."""
 
 from __future__ import annotations
 
@@ -46,23 +19,23 @@ from evo_agents.hub.runs.core import PROTOCOL_HEADER, PROTOCOL_VERSION
 from evo_agents.hub.terminal import FrameError
 from evo_agents.worker.runner.common import log
 
-QUALITY = 65  # JPEG quality of the screencast, of 60 to 75
-MAX_WIDTH, MAX_HEIGHT = 1280, 800  # the screencast's frames fit in this
-ACK_WAIT = 2.0  # seconds a frame waits for the viewer's ACK before Chromium is told to send the next anyway
-MODE_POLL = 0.5  # seconds between two looks at the run's state, for the mode
-CDP_TIMEOUT = 10.0  # seconds a DevTools command has to answer
-CDP_MESSAGE_BYTES = 64 * 1024 * 1024  # the largest DevTools message read: a frame in base64 is far less
-CONNECT_TIMEOUT = 30.0  # seconds for the handshake with the hub
-PING_SECONDS = 30.0  # websocket pings, for the proxies between the worker and the hub
-RECONNECT_FIRST, RECONNECT_MAX = 1.0, 30.0  # seconds before connecting to the hub again
-STOP_GRACE = 5.0  # seconds the broker has to close its sockets when it stops
-REFUSED = frozenset({4401, 4403, 4409, 4426})  # close codes after which the broker does not connect again
-REFUSED_STATUS = frozenset({401, 403, 404, 426})  # the same, as the answer to the handshake
-CLOSED = 1000  # the code of the broker's end on the hub when the run's browser closes
-ALLOWED_SCHEMES = frozenset({"http", "https", "about", "data", "blob"})  # a tab may stay open on these in human mode
-OPEN_SCHEMES = frozenset({"http", "https"})  # the viewer's URL box opens these
+QUALITY = 65
+MAX_WIDTH, MAX_HEIGHT = 1280, 800
+ACK_WAIT = 2.0
+MODE_POLL_SECONDS = 0.5
+CDP_TIMEOUT = 10.0
+CDP_MESSAGE_BYTES = 64 * 1024 * 1024
+CONNECT_TIMEOUT = 30.0
+PING_SECONDS = 30.0
+RECONNECT_FIRST, RECONNECT_MAX = 1.0, 30.0
+STOP_GRACE_SECONDS = 5.0
+REFUSED = frozenset({4401, 4403, 4409, 4426})
+REFUSED_STATUS = frozenset({401, 403, 404, 426})
+CLOSED = 1000
+ALLOWED_SCHEMES = frozenset({"http", "https", "about", "data", "blob"})
+OPEN_SCHEMES = frozenset({"http", "https"})
 MAX_TITLE_CHARS = 300
-_SCHEME = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:(?!\d)")  # a scheme, and not host:port
+_SCHEME = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:(?!\d)")
 _MOUSE = {"down": "mousePressed", "up": "mouseReleased", "move": "mouseMoved"}
 USER_AGENT = f"evo-agents-worker/{__version__}"
 REFUSED_URL = "the URL box opens http and https addresses only"
@@ -111,12 +84,12 @@ def jpeg_size(data: bytes) -> tuple[int, int] | None:
     index = 2 if data[:2] == b"\xff\xd8" else len(data)
     while index + 9 <= len(data) and data[index] == 0xFF:
         marker = data[index + 1]
-        if marker == 0xFF:  # a fill byte before a marker
+        if marker == 0xFF:
             index += 1
         elif marker in _START_OF_FRAME:
             height, width = data[index + 5 : index + 7], data[index + 7 : index + 9]
             return int.from_bytes(width, "big"), int.from_bytes(height, "big")
-        elif marker == 0xDA:  # the image data starts: no size before it
+        elif marker == 0xDA:
             return None
         else:
             index += 2 + int.from_bytes(data[index + 2 : index + 4], "big")
@@ -188,21 +161,21 @@ class LiveView:
         self.hub: aiohttp.ClientWebSocketResponse | None = None
         self.send_lock = asyncio.Lock()
         self.watch_lock = asyncio.Lock()
-        self.tabs: dict[str, dict] = {}  # the browser's pages, by target id, in the order they opened
-        self.active: str | None = None  # the tab watched
-        self.session: str | None = None  # the DevTools session of the tab watched
-        self.ready = False  # the first tab is watched: a tab that opens later is followed when a page opened it
+        self.tabs: dict[str, dict] = {}
+        self.active: str | None = None
+        self.session: str | None = None
+        self.ready = False
         self.casting = False
         self.viewing = False
         self.login = False
         self.mode = frames.AGENT
-        self.seq = 0  # of the screen frames sent
-        self.unacked: tuple[int, str | None, int | None] | None = None  # (seq, session, Chromium's number): sent
-        self.held: tuple[str | None, int | None, dict] | None = None  # (session, number, params): the next to send
+        self.seq = 0
+        self.unacked: tuple[int, str | None, int | None] | None = None
+        self.held: tuple[str | None, int | None, dict] | None = None
         self.ack_timer: asyncio.TimerHandle | None = None
-        self.sent: bytes | None = None  # the last STATE sent on this connection
+        self.sent: bytes | None = None
         self.connections = 0
-        self.refused: int | None = None  # the code or status the hub refused this end with
+        self.refused: int | None = None
         self.closing = asyncio.Event()
         self.tasks: set[asyncio.Task] = set()
         self._task: asyncio.Task | None = None
@@ -242,7 +215,7 @@ class LiveView:
             return
         self.closing.set()
         try:
-            await asyncio.wait_for(asyncio.shield(task), STOP_GRACE)
+            await asyncio.wait_for(asyncio.shield(task), STOP_GRACE_SECONDS)
         except TimeoutError:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -296,12 +269,12 @@ class LiveView:
     def _done(self, task: asyncio.Task) -> None:
         self.tasks.discard(task)
         if task.cancelled() or task.exception() is None or isinstance(task.exception(), CdpError):
-            return  # a command the browser did not take: the tab went, or the browser closes
+            return
         log.warning("browser view task failed", extra={"run_id": self.run_id}, exc_info=task.exception())
 
     async def _tick(self) -> None:
         while True:
-            await asyncio.sleep(MODE_POLL)
+            await asyncio.sleep(MODE_POLL_SECONDS)
             with contextlib.suppress(CdpError):
                 await self._check_mode()
                 if self.viewing:
@@ -360,19 +333,21 @@ class LiveView:
         self.connections += 1
         log.info("browser view connected", extra={"run_id": self.run_id})
         try:
-            await self._check_mode()  # the mode the run is in now, before the viewer sees a STATE
+            await self._check_mode()
             await self._publish()
             async for message in socket:
                 if message.type != aiohttp.WSMsgType.BINARY:
                     continue
                 try:
                     await self._from_hub(message.data)
-                except CdpError as exc:  # the tab went while the viewer acted on it: the next frame tells
+                except CdpError as exc:
                     log.info("browser view frame not served", extra={"run_id": self.run_id, "error": str(exc)})
             return socket.close_code
-        except asyncio.CancelledError:  # the broker stops: the run's browser closes
+        except asyncio.CancelledError:
             with contextlib.suppress(Exception):
-                await asyncio.wait_for(socket.close(code=CLOSED, message=b"the run's browser closed"), STOP_GRACE)
+                await asyncio.wait_for(
+                    socket.close(code=CLOSED, message=b"the run's browser closed"), STOP_GRACE_SECONDS
+                )
             raise
         finally:
             self.hub = None
@@ -433,7 +408,7 @@ class LiveView:
             body["notice"] = notice
         try:
             return frames.message(frames.STATE, body)
-        except FrameError:  # tabs past what a frame holds: the one watched alone
+        except FrameError:
             body["tabs"] = [tab for tab in tabs if tab["id"] == self.active]
             return frames.message(frames.STATE, body)
 
@@ -464,7 +439,7 @@ class LiveView:
         if session != self.session or not self.viewing or self.hub is None or not shown:
             self._spawn(self._ack(session, number))
         elif self.unacked is not None:
-            if self.held is not None:  # a newer frame replaces the one held
+            if self.held is not None:
                 self._spawn(self._ack(*self.held[:2]))
             self.held = (session, number, params)
         else:
@@ -498,7 +473,7 @@ class LiveView:
         }
         try:
             data = frames.screen(header, base64.b64decode(params.get("data") or "", validate=True))
-        except (FrameError, binascii.Error, ValueError):  # over MAX_FRAME_BYTES: dropped, the next may fit
+        except (FrameError, binascii.Error, ValueError):
             self._spawn(self._ack(session, number))
             return
         self.seq += 1
@@ -558,7 +533,7 @@ class LiveView:
     async def _opened(self, target_id: str, opened_by_a_page: bool) -> None:
         if self.mode == frames.HUMAN and not allowed(self.tabs.get(target_id, {}).get("url", "")):
             await self._close_tab(target_id)
-        elif self.ready and opened_by_a_page:  # a popup, or a link to a new tab: the viewer follows it
+        elif self.ready and opened_by_a_page:
             await self._watch(target_id, front=self.mode == frames.HUMAN)
         await self._publish()
 
@@ -635,7 +610,7 @@ class LiveView:
             await self._watch(event["id"], front=human)
             return
         if not human or self.session is None:
-            return  # the agent drives the browser: the viewer watches
+            return
         if kind in self._navigations:
             self._spawn(self._navigations[kind](event))  # a page that loads slowly holds no event behind it
             return

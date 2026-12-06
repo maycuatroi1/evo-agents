@@ -1,29 +1,4 @@
-"""The browser identities of a run on its worker (plan agent-browser, criterion a4): their profiles come from the hub
-before the run's Chromium starts, and go back to it, saved, as the run ends.
-
-A run dispatched with identities names them in its spec (``browser_identities``, the ids in the order of the
-dispatch). Before Chromium starts, ``Profiles.prepare`` asks the hub for each (``WorkerHub.browser_profile``: the
-hub answers only the worker holding the run, for an identity the run holds), and unpacks the profile of the first into
-``runs/<run>/browser/profile`` (``browser_archive.unpack``, which removes the Singleton* files). The profile of each
-other identity goes to ``runs/<run>/browser/identity-<id>``, and a Chromium of its own on it, for as long as it takes
-to read them, gives its cookies of the identity's domains, which ``restore`` sets in the run's Chromium once it
-listens. An identity never saved starts empty.
-
-A profile this worker's Chromium cannot open says so to the hub, which sets the identity needs_login
-(``WorkerHub.browser_needs_login``), and the run goes on without it, with a note in its log: a profile saved by a
-Chromium of a later major version than this worker's (cause newer_chromium, nothing of the identity is saved after
-the run, so the profile stays for that Chromium), or one that does not unpack, or that Chromium does not start on
-(cause unopenable; the run starts on an empty profile, and saves what it signs into over the one that did not open).
-
-``Profiles.save``, as the run ends and before its final report (``Agent.save_browser``), while the run still holds
-its identities: the cookies of the run's Chromium are read (Storage.getCookies), every cookie outside the first
-identity's domains is deleted from it (Network.deleteCookies, on a page of its own) and Chromium is closed, then its
-profile is packed without caches (``browser_archive.pack``) and sent with the version it started from
-(``WorkerHub.save_browser_profile``): a hub where the identity moved on meanwhile refuses it and keeps its version.
-For each other identity, a Chromium on its own profile gets the cookies of its domains in place of those it had, then
-that profile goes the same way. A save that does not go through is logged and noted, and the run ends as it would
-have; no cookie, profile or archive is ever logged.
-"""
+"""The browser identities of a run: profiles fetched from the hub before Chromium starts and saved back at the end."""
 
 from __future__ import annotations
 
@@ -49,13 +24,13 @@ if TYPE_CHECKING:
     from evo_agents.worker.browser.install import Installed
     from evo_agents.worker.browser.session import BrowserSession
 
-OTHER = "identity-{id}"  # the profile of an identity after the first, in the run's browser directory
+OTHER = "identity-{id}"
 OTHER_LOG = "identity-{id}.log"
-CDP_TIMEOUT = 20.0  # seconds a DevTools command has to answer
-START_TIMEOUT = 30.0  # seconds a Chromium of an identity's own has to write its DevTools port
-CLOSE_TIMEOUT = 10.0  # seconds a Chromium has to end after Browser.close
+CDP_TIMEOUT = 20.0
+START_TIMEOUT = 30.0
+CLOSE_TIMEOUT = 10.0
 POLL = 0.1
-# The keys of a cookie Storage.getCookies says that Storage.setCookies takes back (Network.CookieParam)
+# The keys of a Storage.getCookies cookie that Storage.setCookies takes back (Network.CookieParam)
 COOKIE_KEYS = ("name", "value", "domain", "path", "secure", "httpOnly", "sameSite", "priority", "partitionKey")
 
 
@@ -68,12 +43,12 @@ class Identity:
     id: int
     name: str
     domains: tuple[str, ...]
-    version: int  # the version of its profile the run started from
-    chromium_version: str | None  # of the Chromium that saved it
-    login_url: str | None = None  # the page its login session opens
-    archive: bytes | None = None  # its profile, until it is unpacked
-    saving: bool = True  # whether its profile goes back to the hub as the run ends
-    cookies: list[dict] = field(default_factory=list)  # of its domains, for an identity after the first
+    version: int
+    chromium_version: str | None
+    login_url: str | None = None
+    archive: bytes | None = None
+    saving: bool = True
+    cookies: list[dict] = field(default_factory=list)
 
 
 def owns(domains: Iterable[str], cookie_domain: str) -> bool:
@@ -178,11 +153,11 @@ class Profiles:
         self.session = session
         self.ids = [int(identity_id) for identity_id in ids]
         self.identities: list[Identity] = []
-        self.notes: list[str] = []  # for the run's log
+        self.notes: list[str] = []
         self.installed: Installed | None = None
-        self.unpacked = False  # whether the first identity's profile is where the run's Chromium starts
+        self.unpacked = False
         self.saved = False
-        self.sent: list[int] = []  # the identities whose profile the hub took
+        self.sent: list[int] = []
 
     @property
     def login_url(self) -> str | None:
@@ -353,7 +328,7 @@ class Profiles:
             return
         self.sent.append(identity.id)
         if isinstance(answer.get("version"), int):
-            identity.version = answer["version"]  # a later save (the run's end after a checkpoint) starts from it
+            identity.version = answer["version"]
         log.info(
             "browser profile saved",
             extra={

@@ -1,62 +1,4 @@
-"""The agent profile of a run in its agent session: what each runtime's adapter makes of its tool, skill and model
-axes and its instructions (``evo_agents.hub.profiles``; ``docs/workers.md``, Agent profiles in the session).
-
-The hub enforces the credential, worker, project and runtime axes and the model a dispatch names; the claim carries
-the profile at the version the run went under (``RunSpec.profile``), and the adapter applies the rest. A profile that
-allows everything and has no instructions, a project's default, changes nothing: the adapter starts the agent with
-the same settings as a run without a profile. What follows was checked against fakes of each runtime's model API that
-recorded what the runtime offered the model, in the main session and in a subagent (2026-10-14).
-
-Claude Code 2.1.296 through claude-agent-sdk 0.2.165:
-
-- tools: ``tools`` lists the built-in tools of the words the profile allows (CLAUDE_TOOLS), with CLAUDE_ALWAYS; no
-  other built-in is in the session, a subagent's included. ``allowedMcpServers`` in the session's flag settings
-  (``--settings``) names the MCP servers the profile allows, so no other server is even configured. A plugin's server
-  (``plugin:<plugin>:<server>``) matches there only by its command or URL, never by a name, so a profile with a tool
-  allowlist runs without plugin servers. The owner's own settings may name more servers (Claude Code merges the
-  arrays), so the adapter asks the CLI for its servers before it sends the prompt and fails the run on one the profile
-  leaves out (``claude_extra_servers``). ``ClaudeSDKClient.toggle_mcp_server`` is not used: before the servers have
-  connected it does not take, and it records the server as disabled for the worktree in the owner's
-  ``~/.claude.json``.
-- skills: ``skills`` lists the skills the profile allows, with ``setting_sources`` set to all three (the SDK would
-  drop ``local``). The filter hides other skills from the main session only, so a profile that limits skills runs
-  without the tools that start subagents (the ``agent`` word), as the approved design says.
-- model: the run's model, which the hub took from the allowlist; ``availableModels`` keeps a subagent to the
-  allowlist, unless the owner's settings widen it (merged as well).
-- a PreToolUse hook, which Claude Code consults for subagents too and under bypassPermissions, refuses a call of a
-  tool of an MCP server, of a skill or of a subagent on a model the profile leaves out (``claude_call_refusal``).
-  The hook of autonomy (``evo_agents.worker.guards.autonomy``) runs beside it in every run with a snapshot of autonomy,
-  under a profile or not, and the file floor of the same module in every run of the daemon.
-- instructions: after the adapter's own note in ``--append-system-prompt`` (``with_instructions``).
-
-opencode 1.18.34:
-
-- tools and skills: the server of the run starts with ``permission`` rules in OPENCODE_CONFIG_CONTENT, merged over
-  the owner's config (``opencode_env``): ``deny`` for the permissions of each word the profile leaves out
-  (OPENCODE_PERMISSIONS), and for ``skill`` ``deny`` then ``allow`` for each allowed skill. Rules of the config take
-  tools out of what the model is offered and skills out of its listing, a subagent's too. The session gets the same
-  rules and ``deny`` for ``<server>_*`` of each MCP server ``GET /mcp`` names that the profile leaves out
-  (``opencode_rules``); a session the run resumes gets them again (``PATCH /session/:id``).
-- model: the run's model (``providerID``/``modelID``), never the config's when the profile limits models.
-- instructions: after the headless note in each prompt's ``system``.
-
-Codex 0.153.4 as the app-server, through openai-codex 0.160.0:
-
-- tools: the thread's ``config`` turns off the features of each word the profile leaves out (CODEX_FEATURES),
-  ``web_search`` for ``web``, the MCP servers of the owner's and the worktree's ``config.toml`` the profile leaves out
-  (``mcp_servers.<name>.enabled``), and CODEX_TOOL_FEATURES, which bring tools of their own. Codex cannot turn off
-  ``apply_patch`` (``include_apply_patch_tool`` leaves it on), so a tool allowlist without ``edit`` fails the run
-  before its agent starts; nor has it a switch that hides skills, so a skill allowlist fails it too
-  (``codex_refusal``).
-- model: the thread's ``model``. Instructions: after the adapter's note in ``developer_instructions``.
-
-The agent packs the profile attaches (``context.packs``, ``evo_agents.worker.packs``) count as named on its skill and
-tool axes: in the session an allowlist of the skill axis also names each pack's skills, as the runtime names them, and
-one of the tool axis ``mcp:<server>`` for each pack's MCP server (``with_packs``); so every rule above lets them
-through. An axis of mode all, and every other axis, stays as the profile has it.
-
-Standard library only; ``claude_hooks`` imports claude-agent-sdk when it runs.
-"""
+"""What each runtime makes of a run's agent profile (docs/workers.md, Agent profiles in the session)."""
 
 from __future__ import annotations
 
@@ -73,9 +15,8 @@ from evo_agents.worker.adapter import RunContext
 from evo_agents.worker.runtimes import claude_home
 from evo_agents.worker.runtimes.common import run_setting
 
-WORDS = tuple(rules.TOOLS)  # read, edit, bash, web, agent
-# Claude Code's built-in tools of each word, by every name they had: a name the CLI does not know is left out of the
-# session without an error, so the old names stay (Task is Agent's, BashOutput and KillShell TaskStop's before it).
+WORDS = tuple(rules.TOOLS)
+# The CLI drops a tool name it does not know without an error, so each tool's old names stay.
 CLAUDE_TOOLS = {
     "read": ("Read", "Glob", "Grep", "LSP", "NotebookRead"),
     "edit": ("Edit", "MultiEdit", "Write", "NotebookEdit"),
@@ -83,14 +24,10 @@ CLAUDE_TOOLS = {
     "web": ("WebFetch", "WebSearch"),
     "agent": ("Agent", "Task", "SendMessage", "ListAgents", "Workflow"),
 }
-# Always in a session that limits tools, when the CLI has them: the agent's to-do list and the loader of deferred MCP
-# tools (2.1.296 adds neither, named or not). TaskCreate and its kin stay out: 2.1.296 adds them when named, though a
-# session without a profile has none.
 CLAUDE_ALWAYS = ("TodoWrite", "ToolSearch")
 CLAUDE_SKILL = "Skill"
-SETTING_SOURCES = ["user", "project", "local"]  # Claude Code's own, which the SDK narrows when it sets skills
-POOL_MODEL = "opus"  # a pooled claude-code run's model when nothing names one (``pooled_model``)
-# opencode's permissions of each word: ``edit`` covers its write, patch and apply_patch tools too.
+SETTING_SOURCES = ["user", "project", "local"]
+POOL_MODEL = "opus"
 OPENCODE_PERMISSIONS = {
     "read": ("read", "glob", "grep", "list", "lsp"),
     "edit": ("edit",),
@@ -99,14 +36,11 @@ OPENCODE_PERMISSIONS = {
     "agent": ("task",),
 }
 CONFIG_CONTENT = "OPENCODE_CONFIG_CONTENT"
-# Codex's features of each word; ``web`` is the ``web_search`` setting, and ``edit`` has none (``codex_refusal``).
 CODEX_FEATURES = {
     "read": ("view_image",),
     "bash": ("shell_tool", "unified_exec"),
     "agent": ("multi_agent", "multi_agent_v2"),
 }
-# Features that bring tools of their own (connectors, plugins and their MCP servers, a browser, the screen, images),
-# off whenever the profile limits tools.
 CODEX_TOOL_FEATURES = ("apps", "plugins", "browser_use", "computer_use", "image_generation")
 INSTRUCTIONS_NOTE = "You are {name} (@{handle}), an agent of this project. Its instructions:\n\n{instructions}"
 NO_SUBAGENT_NOTE = (

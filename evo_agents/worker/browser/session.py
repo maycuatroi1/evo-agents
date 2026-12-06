@@ -1,26 +1,4 @@
-"""The browser of a run dispatched with browser (plan agent-browser, criterion a3): one Chromium a run, which the daemon
-starts before the run's first agent and stops when the run leaves the states it holds a run in.
-
-``BrowserSession.open`` starts the Chromium ``evo-agents worker browser install`` installed (``install.read``), with
-``chromium.flags``, on a profile in ``runs/<run>/browser/profile``, and waits for the DevToolsActivePort it writes:
-the agent gets ``http://127.0.0.1:<port>`` in EVO_BROWSER_CDP (``Agent.env``). The browser counts in the run's slot,
-and the daemon never holds more of them at once than the max its heartbeat says (``Daemon.browsers``): the hub hands
-it no more than that, and one more would fail with cause environment. So does a Chromium that does not start, with
-the end of its log; no Chromium installed is cause missing_tool, which the preflight says first
-(``install.problems``).
-
-``BrowserSession.close``, when the run ends, is parked or the daemon stops (``Run._wind_down``): Chromium is asked to
-close over its DevTools socket (Browser.close), so it ends writing its profile, then what is left of its process group
-and of the processes it started in groups of their own is killed (``orphans.stop``), and ``runs/<run>/browser`` goes.
-``browser/chromium.json`` names the process group while Chromium runs, so a daemon that starts after one that died
-stops it and removes the directory of every run it does not hold (``sweep``).
-
-A run dispatched with browser identities (criterion a4) starts on the profile of the first and with the cookies of the
-others (``profiles.Profiles``), on an empty profile when Chromium does not start on that one; ``save``, as the run ends
-and before its final report, sends each identity's profile back to the hub and closes Chromium.
-
-``watch``, as soon as Chromium listens, starts the broker of the run's live view (``live.LiveView``, criterion a5),
-which ``save`` and ``close`` stop first, closing its end on the hub."""
+"""The Chromium of a run dispatched with browser, from its start before the first agent to its close."""
 
 from __future__ import annotations
 
@@ -45,14 +23,14 @@ if TYPE_CHECKING:
     from evo_agents.worker.home import WorkerHome
     from evo_agents.worker.runner.host import RunHost
 
-DIRECTORY = "browser"  # in the run's directory
+DIRECTORY = "browser"
 PROFILE = "profile"
 LOG = "chromium.log"
-NOTED = "chromium.json"  # the process group of the Chromium that runs, as orphans.describe says it
+NOTED = "chromium.json"
 VARIABLE = "EVO_BROWSER_CDP"
-START_TIMEOUT = 30.0  # seconds Chromium has to write its DevTools port
-CLOSE_TIMEOUT = 10.0  # seconds Chromium has to end after Browser.close
-STOP_GRACE = 5.0  # seconds what is left of it has to end on SIGTERM before SIGKILL
+START_TIMEOUT = 30.0
+CLOSE_TIMEOUT = 10.0
+STOP_GRACE = 5.0
 POLL = 0.1
 
 
@@ -64,14 +42,14 @@ class BrowserSession:
     def __init__(self, daemon: RunHost, run_id: int, identities: Iterable[int] = ()):
         self.daemon = daemon
         self.run_id = run_id
-        self.profiles = profiles.Profiles(self, identities)  # its browser identities (spec browser_identities)
+        self.profiles = profiles.Profiles(self, identities)
         self.directory = run_directory(daemon.home, run_id)
         self.process: subprocess.Popen | None = None
         self.cdp: str | None = None
-        self.socket: str | None = None  # the path of the browser's DevTools websocket
-        self.noted: dict = {}  # its process group, as orphans.describe said it at the start
-        self.live: live.LiveView | None = None  # the broker of its live view, while Chromium runs
-        self.state_of: Callable[[], str] | None = None  # the run's state, for the live view a checkpoint starts again
+        self.socket: str | None = None
+        self.noted: dict = {}
+        self.live: live.LiveView | None = None
+        self.state_of: Callable[[], str] | None = None
 
     @property
     def profile(self) -> Path:
@@ -130,7 +108,7 @@ class BrowserSession:
             await watching.stop()
 
     async def save(self) -> None:
-        await self._unwatch()  # the run ends: its live view with it
+        await self._unwatch()
         await self.profiles.save()
 
     async def checkpoint(self) -> bool:

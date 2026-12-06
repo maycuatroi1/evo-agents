@@ -1,24 +1,4 @@
-"""``evo-agents worker pool``: the worker pools of the member signed in on this machine, and their join tokens, with
-the machine token of ``evo-agents hub login`` (/v1/worker-pools, ``evo_agents.hub.server.workers.service.pools``).
-
-- ``pool create NAME --project P``: a new pool, with the slots, labels, taints, accepted doctor findings and offline
-  days before reaping its nodes take.
-- ``pool list`` and ``pool show NAME``: the pools, and one with its nodes.
-- ``pool set NAME``: its settings changed; its nodes take them from their next heartbeat answer. A list given replaces
-  the pool's whole list, and ``--no-labels``, ``--no-taints`` and ``--no-accepted-findings`` empty one.
-- ``pool add-node NAME --worker W`` and ``pool remove-node NAME --worker W``: a live worker of the pool's owner made a
-  node of the pool, or taken out of it; the runs it holds go on.
-- ``pool token create NAME``: a join token, ``evj_...``, printed once; ``pool token list NAME`` and ``pool token
-  revoke NAME ID``.
-- ``pool user-data NAME``: a new join token, and the cloud-init user-data of a new machine of the pool on stdout
-  (``pool_boot.render_user_data``). With ``--agent HANDLE`` (once per agent) instead of NAME: a join token for the pool
-  ``agent-<handle>`` of each agent, and user-data that makes the machine hold one node per agent, each under its own
-  Unix user ``evo-<handle>``.
-
-A machine joins a pool with ``evo-agents worker join --url URL --token evj_...``, or with the token in
-EVO_JOIN_TOKEN (``pool_boot.join_secret``). Each command prints its answer as JSON with ``--json``. The commands are
-classes of ``evo_agents.clikit``; tests patch ``signed_in``.
-"""
+"""``evo-agents worker pool``: the worker pools of the member signed in on this machine, and their join tokens."""
 
 from __future__ import annotations
 
@@ -35,7 +15,7 @@ from evo_agents.worker.cli.base import WorkerCommand, WorkerContext
 from evo_agents.worker.membership import array_of, object_of
 from evo_agents.worker.pool_boot import JOIN_TOKEN_ENV, bootstrap_script, render_user_data
 
-AGENT_POOL_PREFIX = "agent-"  # the pool of each agent: agent-<handle>
+AGENT_POOL_PREFIX = "agent-"
 POOLS = paths.WORKER_POOLS
 
 

@@ -1,16 +1,5 @@
-"""``evo-agents worker escalate --question TEXT``: the agent of a chat run, an agent of an agent system, asks the
-system's Orchestrator (``evo_agents.hub.server.orchestrator``; ``docs/workers.md``, Escalation).
-
-It reads the run from EVO_RUN_ID and EVO_WORKER_HOME, as ``worker agent ask`` does, refuses outside a chat run of this
-worker, and calls the hub with the worker's token (POST /v1/worker/runs/{id}/escalate). The hub opens a thread to the
-Orchestrator that orchestrates the agent (else the one of its escalates edge) in the system's ops chat, at the hop of
-this run: an escalation adds no hop and no budget refuses it. It opens a wait of this run that the Orchestrator's
-answer wakes, or the end of the run of the agent it gives the work to: the command notes the wait in the run's file of
-decisions, as ``worker wait`` does, and says to end the turn, so the run parks and holds no worker. A refusal (no
-Orchestrator, the Orchestrator takes no work) is one ``error:`` line on stderr and exit status 1.
-
-The brief flags (``--goal``, ``--output``, ``--bounds``, ``--done-when``, ``--ref``) head the Orchestrator's thread, as
-they head the prompt of ``agent ask``.
+"""``evo-agents worker escalate``: an agent of an agent system asks the system's Orchestrator (docs/workers.md,
+Escalation).
 """
 
 from __future__ import annotations
@@ -23,7 +12,7 @@ from evo_agents.worker.cli.base import EXIT_FAILED, AgentCommand, AgentRunContex
 from evo_agents.worker.runner.decisions import note_decision
 
 ROUTE = "escalate"
-BRIEF = ("goal", "output", "bounds", "done_when", "refs")  # the optional fields of an escalation, as the hub names them
+BRIEF = ("goal", "output", "bounds", "done_when", "refs")
 
 
 def payload(args, question: str) -> dict:
@@ -38,7 +27,7 @@ def payload(args, question: str) -> dict:
 class Escalate(AgentCommand):
     name = "escalate"
     help = "inside a chat run of an agent system: ask the system's Orchestrator; ends in a wait for its answer"
-    kinds = None  # any run's agent reaches it; ``chat_only`` refuses another kind than chat
+    kinds = None
     parser_options = {
         "description": "Ask the Orchestrator of your agent system what you cannot settle yourself. It answers, gives "
         "the work to another agent of the system, or asks the owner; this run waits for that: end your turn after it."

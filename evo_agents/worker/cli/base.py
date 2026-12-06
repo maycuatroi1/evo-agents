@@ -1,19 +1,4 @@
-"""The base of the worker's class commands (``evo_agents.clikit``): their context, their failures and the run an
-agent's command acts for.
-
-- :class:`WorkerCommand` runs in a :class:`WorkerContext` and turns the failures every worker command shares into one
-  ``error:`` line: :class:`MissingExtra` (the worker extra is not installed) into exit status 2, a ``HubError`` into
-  the status ``client.exit_status`` gives it, a ``WorkerStateError`` into 1.
-- :class:`AgentRunContext` is the run of EVO_RUN_ID an agent's command acts for, read once: its id, the worker's state
-  (``home``, ``config``, ``token``), the run's record and its kind, checked against the kinds the command serves.
-  :class:`AgentCommand` builds it; a command names its ``words`` and ``kinds`` and, when the refusal of another kind
-  reads differently, writes ``refusal``.
-- :class:`ChatCommand` is a command of a run's agent in chats (``worker chat``, ``triage``, ``ops``, ``curator answer``):
-  it serves the kinds of ``chat_runs.COMMAND_KINDS`` and refuses another kind in the words of ``worker chat``.
-
-``RUN_VARIABLE`` and :class:`MissingExtra` are defined here, the one copy of each; :func:`hubapi` imports the worker
-extra's hub client.
-"""
+"""The base of the worker's class commands: their context, their failures and the run an agent's command acts for."""
 
 from __future__ import annotations
 
@@ -37,10 +22,9 @@ EXIT_FAILED = 1
 EXIT_USAGE = 2
 RUN_VARIABLE = "EVO_RUN_ID"
 UNSET_HINT = "The worker sets it, with EVO_RUN_KIND and EVO_WORKER_HOME, for the agent of each run."
-# How long a command tries again while the hub does not answer: a deploy swaps the hub's api in less, and an agent's
-# shell gives a command about two minutes
+# A deploy swaps the hub's api in less than this, and an agent's shell gives a command about two minutes.
 OUTAGE_SECONDS = 90.0
-RETRY_FIRST_DELAY = 1.0  # seconds before the second try, doubling after each
+RETRY_FIRST_DELAY = 1.0
 
 T = TypeVar("T")
 
@@ -113,7 +97,7 @@ class AgentRunContext(WorkerContext):
         self.words = words
         self.kinds = kinds
         self._refusal = refusal
-        self.inside = inside  # the runs named when EVO_RUN_ID is not set; None: those of kinds
+        self.inside = inside
 
     @cached_property
     def run_id(self) -> int:

@@ -1,12 +1,4 @@
-"""``evo-agents worker browser login NAME``: a person signs a browser identity in on the worker's own machine.
-
-No run is involved. The hub makes the identity when it does not exist yet (``browser_local``, pinned to this worker)
-and hands out its profile; it is unpacked into a directory of its own (0700), Chromium opens on it with a window on
-this screen (``chromium.start(headed=True)``), and the person signs in and closes the window. A second Chromium, with
-no window, then deletes every cookie outside the identity's domains (``profiles._keep_only``), the profile is packed
-without caches and goes back as the version after the one it started from. A window closed with nothing saved, or a
-profile the hub refuses (the identity moved, a run holds it), saves nothing and the directory is removed.
-"""
+"""``evo-agents worker browser login NAME``: a person signs a browser identity in on the worker's own machine."""
 
 from __future__ import annotations
 

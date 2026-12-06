@@ -66,7 +66,7 @@ class Selftest(WorkerCommand):
         if not detection.available:
             return refused(f"{args.runtime} is unavailable here: {detection.reason}", 1)
         effort = args.effort if args.effort is not None else selftest.DEFAULT_EFFORT.get(args.runtime)
-        status = asyncio.run(  # prints the events as they come, then the summary
+        status = asyncio.run(
             selftest.selftest(
                 cls,
                 args.runtime,
@@ -81,7 +81,7 @@ class Selftest(WorkerCommand):
         return Result(None, status=status)
 
     def failed(self, exc: Exception) -> int | None:
-        return None  # it runs an agent on this machine alone: no failure of the hub or the worker's state is its own
+        return None
 
 
 SELFTEST = Selftest()

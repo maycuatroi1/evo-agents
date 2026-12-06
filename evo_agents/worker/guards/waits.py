@@ -1,33 +1,4 @@
-"""The worker's PreToolUse hook of waits: what the agent of a claude-code plan or chat run may not use to wait.
-
-A plan or chat run waits for a time or an event with ``evo-agents worker wait`` (``evo_agents.hub.server.runs.routes.run_waits``): its turn
-ends, the hub parks the run at once when the wait wakes later than ``runs.DECISION_WAIT_SECONDS``, the run holds no
-worker slot, and the session goes on, on the same worker, when the wait wakes. A wait inside the session parks
-nothing: the adapter keeps the session open while a command the agent started in the background runs, up to the run's
-time cap (``runtimes.claude_code``), and a foreground ``sleep`` holds the turn. Run #1537 of evo-agents (2026-11-04)
-held a slot of worker #23 for more than seven hours, four to five of them waiting for the CI of a tag, PyPI, builds of
-the knowledge graph on the hub and kg_init runs, with Monitor watches, loops that slept and a ``sleep 590``, and the
-worker could not self-update while it was held.
-
-``WaitGuard`` refuses, in a run of a kind the hub takes a wait of (``runner.traits.Kind.waits``: plan and chat):
-
-- the Monitor tool, a watch of a command's output, whatever it watches;
-- a Bash command, in the foreground or the background, that sleeps SLEEP_LIMIT seconds or more at once, holds a loop
-  (``while``, ``until``, ``for``) that sleeps LOOP_SLEEP seconds or more, or runs a command that blocks until something
-  elsewhere ends (WATCHERS: ``gh run watch``, ``gh pr checks --watch``, ``watch``, ``evo-agents hub run logs --follow``,
-  ``evo-agents hub run watch``).
-
-It refuses too, through ``evo_agents.worker.guards.test_runs``, a Bash command that runs a broad test selection (the whole
-suite, a directory, more than ``guards.test_runs.MAX_FILES`` files, or a ``timeout`` over ``guards.test_runs.MAX_SECONDS``), and
-through ``evo_agents.worker.guards.workspace_checks`` one that runs the checks of every package of a JavaScript workspace
-(``pnpm check`` of a root whose script runs ``turbo run typecheck``, ``turbo run`` or ``pnpm -r`` without a filter),
-read from the directory the hook says the session is in. Both read the command less the bodies of its heredocs.
-
-The refusal tells the agent to wait with ``evo-agents worker wait`` and end its turn. Work on the machine (tests, a
-build) still runs in the background as before. The thresholds are a reading of the commands such waits use, not a
-boundary: a poll kept in a script, or a sleep under another name, gets past the hook, so the plan run's prompt
-(``run_prompts.WAIT_RULE``), the chat run's (``chat_runs.WAIT_RULE``) and the execute-plan skill say the same.
-"""
+"""The PreToolUse hook of waits: what the agent of a plan or chat run may not use to wait."""
 
 from __future__ import annotations
 
@@ -41,10 +12,10 @@ from evo_agents.worker.guards import workspace_checks as broad_checks
 from evo_agents.worker.guards.command_classes import SHELLS, shell_script, simple_commands, without_heredocs
 from evo_agents.worker.runner import traits as run_kinds
 
-SLEEP_LIMIT = 120  # seconds one sleep may last before it is a wait
-LOOP_SLEEP = 5  # seconds a sleep inside a loop may last before the loop is a poll
+SLEEP_LIMIT_SECONDS = 120
+LOOP_SLEEP_SECONDS = 5
 LOOPS = frozenset({"while", "until", "for"})
-KEYWORDS = frozenset({"do", "then", "else", "elif", "{", "!", "time"})  # words before a command of a compound one
+KEYWORDS = frozenset({"do", "then", "else", "elif", "{", "!", "time"})
 WRAPPERS = frozenset({"timeout", "gtimeout", "nohup", "setsid", "stdbuf"})
 DURATION = re.compile(r"^(\d+(?:\.\d+)?)([smhd]?)$")
 UNIT_SECONDS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
@@ -130,9 +101,9 @@ def waiting(command: str, depth: int = 0) -> str | None:
             return _what(words)
         if name == "sleep":
             seconds = _seconds(words[1:])
-            if seconds >= SLEEP_LIMIT:
+            if seconds >= SLEEP_LIMIT_SECONDS:
                 return _what(words)
-            if seconds >= LOOP_SLEEP and loop_sleep is None:
+            if seconds >= LOOP_SLEEP_SECONDS and loop_sleep is None:
                 loop_sleep = words
     if looped and loop_sleep is not None:
         return f"a loop that runs {_what(loop_sleep)}"

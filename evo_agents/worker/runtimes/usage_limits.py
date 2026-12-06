@@ -1,17 +1,4 @@
-"""The usage limit of an account, read from the error a runtime other than Claude Code ends its turn with: codex and
-opencode put it in ``Outcome.limit`` as ``claude_events.limit_of_text`` does for Claude Code, ``{status: rejected}``
-with ``resets_at`` (ISO 8601, UTC) when the error says when the limit resets, and ``rate_limit_type`` when it names the
-window. ``runner.limits`` reports it to the hub, which moves the run to another account or has it wait for one.
-
-An error reads as a usage limit when its text does (``claude_events.USAGE_LIMIT``, or EXHAUSTED: a provider's plan
-whose weekly or monthly quota is spent), when it carries the code of one (USAGE_CODES: OpenAI's
-``usage_limit_reached``, codex's ``usageLimitExceeded``), or when Anthropic's headers say the unified limit refused
-it. Its reset is, first found: a unix time in the text (``|<seconds>``, as Claude Code writes it), a moment the text
-names (RESET_AT, "will reset at 2026-12-07 19:56:07"), the body's ``resets_at`` or ``resets_in_seconds``, the header
-``anthropic-ratelimit-unified-reset``, the header ``retry-after`` in seconds, or a span in the text such as "try again
-in 2 days 3 hours 14 minutes". A request refused for its rate alone (a 429 the runtime retries) is no usage limit:
-nothing here reads it as one.
-"""
+"""The usage limit of an account, read from the error a Codex or opencode turn ends with."""
 
 from __future__ import annotations
 
@@ -23,11 +10,8 @@ from datetime import UTC, datetime, timedelta
 from evo_agents.worker.runtimes.claude_events import RESET_STAMP, USAGE_LIMIT, unix_time
 
 USAGE_CODES = re.compile(r"usage_limit_reached|usagelimitexceeded|usage_limit_exceeded", re.I)
-# The words of a provider's plan whose quota is spent: "Weekly/Monthly Limit Exhausted. Your limit will reset at
-# 2026-12-07 19:56:07" (an opencode run of 2026-12-05); a rate limit exhausted is the request rate, no usage limit.
 EXHAUSTED = re.compile(r"(?<!rate )\blimit exhausted\b", re.I)
-# A reset the text names as a moment. A moment with no offset reads as UTC: a provider east of UTC then has the run
-# wait longer than it needs, and never wakes it before the quota is back.
+# A moment with no offset reads as UTC, so a run waits too long rather than wakes before the quota is back.
 RESET_AT = re.compile(
     r"resets?\s+(?:at|on)\s+(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)"
     r"(?:\s*(Z|UTC|GMT|[+-]\d{2}:?\d{2})\b)?",
@@ -40,7 +24,7 @@ SPAN = re.compile(
 )
 SPAN_PART = re.compile(r"(\d+(?:\.\d+)?)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b", re.I)
 SECONDS = {"d": 86400, "h": 3600, "m": 60, "s": 1}
-MAX_SPAN = timedelta(days=31)  # a span past this reads as nothing
+MAX_SPAN = timedelta(days=31)
 
 
 def _time(value) -> str | None:

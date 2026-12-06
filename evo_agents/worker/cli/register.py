@@ -12,7 +12,7 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.worker.cli.base import WorkerCommand, WorkerContext
 from evo_agents.worker.membership import config_of, host_facts, joined, object_of, refuse_rejoin
 
-MAX_SLOTS = runs.MAX_SLOTS  # 16, as the hub bounds workers.slots
+MAX_SLOTS = runs.MAX_SLOTS
 
 
 def _slots(value: str) -> int:

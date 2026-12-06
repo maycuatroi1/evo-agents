@@ -1,15 +1,4 @@
-"""The other side of a run's socket (``evo_agents.worker.credentials.core``, which answers it), each a command a process
-of the run calls:
-
-- ``git_credential``: ``evo-agents worker git-credential --run N get|store|erase``, the run's helper in git's
-  credential protocol; store and erase do nothing.
-- ``print_env``: ``evo-agents worker env --run N``, what the run's leases add to its agent's environment.
-- ``ask_push``: a Builder's ``evo-agents worker step`` asks the daemon to push the run's branch of a repo.
-- ``ask_open``: a chat run's ``evo-agents worker repo open`` asks the daemon to open a repo of the project.
-
-Each asks the daemon over ``credentials.ask``. Standard library only, as ``credentials``, so git's helper starts
-without the worker extra.
-"""
+"""The other side of a run's socket: the commands a process of the run calls (git's helper, ``worker env``, asks)."""
 
 from __future__ import annotations
 
@@ -22,8 +11,8 @@ from urllib.parse import urlsplit
 from evo_agents.worker.credentials import core as credentials
 from evo_agents.worker.home import WorkerHome
 
-MAX_INPUT_BYTES = 64 * 1024  # what git writes to its helper
-NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")  # a variable print_env exports
+MAX_INPUT_BYTES = 64 * 1024
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 
 
 def read_attributes(stream) -> dict[str, str]:
@@ -70,13 +59,13 @@ def git_credential(run_id: int, action: str, stdin, stdout, stderr, home: Worker
 
 
 def ask_push(home: WorkerHome, run_id: int, repo: str, title: str | None) -> dict:
-    timeout = credentials.PUSH_TIMEOUT + credentials.SOCKET_TIMEOUT
+    timeout = credentials.PUSH_TIMEOUT_SECONDS + credentials.SOCKET_TIMEOUT_SECONDS
     answer = credentials.ask(home, run_id, {"op": "push", "repo": repo, "title": title}, timeout=timeout)
     return answer if answer is not None else {"error": f"run {run_id} holds no socket on this worker to push through"}
 
 
 def ask_open(home: WorkerHome, run_id: int, repo: str) -> dict:
-    timeout = credentials.OPEN_TIMEOUT + credentials.SOCKET_TIMEOUT
+    timeout = credentials.OPEN_TIMEOUT_SECONDS + credentials.SOCKET_TIMEOUT_SECONDS
     answer = credentials.ask(home, run_id, {"op": "open", "repo": repo}, timeout=timeout)
     return answer if answer is not None else {"error": f"run {run_id} holds no socket on this worker to open a repo"}
 

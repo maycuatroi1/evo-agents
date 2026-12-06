@@ -1,15 +1,4 @@
-"""What the daemon runs from: the uv tool install of evo-ak, read from the receipt uv writes into its environment
-(``uv-receipt.toml``) and from the package's dist-info (its version, and the commit ``direct_url.json`` names for an
-install from git), and the uv that can install it again.
-
-An install can be updated when uv installed it as a tool, from this repository by git or from an index (PyPI), with
-nothing else beside it (no ``--with``, constraints or overrides an update would drop), and its receipt names the
-``evo-agents`` command. Anything else has a ``reason``, which the daemon reports as its state ``unsupported``.
-
-An update installs the extras of the receipt and always the worker extra the daemon runs on: a receipt can lack it
-(evo-ak installed again without it, by a person or a tool, under a daemon that still runs), and nightly installed with
-the receipt's extras alone has no aiohttp, so its ``worker run`` does not start.
-"""
+"""What the daemon runs from: its uv tool install of evo-ak, and whether it can be updated."""
 
 from __future__ import annotations
 
@@ -25,18 +14,18 @@ from pathlib import Path
 from evo_agents.hub.runs import core as runs
 
 PACKAGE = "evo-ak"
-REPO_URL = runs.NIGHTLY_REPO_URL  # the hub reads where its tag points from the same place
+REPO_URL = runs.NIGHTLY_REPO_URL
 TAG = runs.NIGHTLY_TAG
 COMMAND = "evo-agents"
 RECEIPT = "uv-receipt.toml"
-COMMIT = re.compile(r"^([0-9a-f]{40}|[0-9a-f]{64})$")  # OBJECT_NAME of the hub
+COMMIT = re.compile(r"^([0-9a-f]{40}|[0-9a-f]{64})$")
 UV_PLACES = ("~/.local/bin", "~/.cargo/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin")
-GIT, PYPI = "git", "pypi"  # the kinds of an install it can update
+GIT, PYPI = "git", "pypi"
 UPDATABLE = (GIT, PYPI)
 DROPPED_KEYS = ("constraints", "overrides", "build-constraint-dependencies")
-WORKER_EXTRA = "worker"  # aiohttp and the runtimes' SDKs, without which `evo-agents worker run` does not start
+WORKER_EXTRA = "worker"
 REINSTALL = f"uv tool install --force '{PACKAGE}[{WORKER_EXTRA}] @ git+{REPO_URL}@{TAG}'"
-PIPX_METADATA = "pipx_metadata.json"  # what pipx writes into each environment it makes
+PIPX_METADATA = "pipx_metadata.json"
 
 
 @dataclass(frozen=True)
@@ -47,15 +36,15 @@ class Identity:
 
 @dataclass(frozen=True)
 class Install:
-    prefix: Path  # the tool's environment, sys.prefix of the daemon
-    kind: str  # git, pypi: it can be updated; none, editable, local, url, foreign, other: not
-    reason: str | None = None  # why it cannot be updated; None when it can
+    prefix: Path
+    kind: str
+    reason: str | None = None
     version: str | None = None
     commit: str | None = None
-    extras: tuple[str, ...] = ()  # as the receipt lists them
-    entrypoint: Path | None = None  # the evo-agents command uv put on the PATH
-    python: str | None = None  # the interpreter the environment was made from, which an update keeps
-    commands: tuple[Path, ...] = ()  # every command of the receipt, the entrypoint among them
+    extras: tuple[str, ...] = ()
+    entrypoint: Path | None = None
+    python: str | None = None
+    commands: tuple[Path, ...] = ()
 
     @property
     def from_git(self) -> bool:
@@ -105,7 +94,7 @@ def _normalized(name) -> str:
 def repo_of(url: str) -> str:
     base = url.removeprefix("git+").split("#", 1)[0].split("?", 1)[0].rstrip("/")
     head, _, last = base.rpartition("/")
-    if "@" in last:  # .../evo-agents@nightly, as pip writes a revision
+    if "@" in last:
         base = f"{head}/{last.split('@', 1)[0]}"
     return base.removesuffix(".git")
 
