@@ -1,24 +1,4 @@
-"""The hub's ledger of what each run spent (``run_spend``), as ``evo_agents.hub.runs.spend`` reads its usage reports.
-
-``record`` takes a run's ``usage_update`` events in (with the init messages that name Claude Code's model), or its
-``usage`` when it has none kept, from where the latest earlier run of each of its sessions left that session
-(``bases``), and replaces the run's rows in the caller's transaction, stamping ``runs.spend_at``. ``store_events``
-records a run whose batch of events holds a usage report, so the figures follow a run that runs, waits or is parked;
-a state report that carries the run's usage records it too. The job hub.record_spend (``record_pending``) takes in the
-runs no record reached yet, oldest first, so a run's earlier runs of its session are in before it.
-
-A record stamps ``runs.spend_at`` before it touches ``run_spend``: the run's row is the first lock it takes, as on
-every other path that writes both. The job records each run in a transaction of its own, so it holds one run's row at
-a time and never for long: a batch held in one transaction kept the rows of up to PENDING_BATCH runs locked while a
-heartbeat that extends some of them waited on one and held another, which Postgres ended as a deadlock.
-
-A local run whose machine sent no usage reports gets its rows from the transcripts the hub holds of its session
-(``evo_agents.hub.local.spend``, through ``write``), which ``record`` leaves alone.
-
-A turn of the hub runtime writes its row from its gateway key's usage (``write_figures``).
-
-``spend_of`` reads the rows of some runs back as ``run_spend.summary`` adds them up, for Run's ``spend``.
-"""
+"""The hub ledger of what each run spent (``run_spend``), as ``evo_agents.hub.runs.spend`` reads its usage reports."""
 
 from __future__ import annotations
 
@@ -34,8 +14,8 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-PENDING_BATCH = 200  # runs a transaction of record_pending takes in
-PENDING_SECONDS = 50.0  # how long one job of record_pending goes on, so a tick of the minute is not overrun
+PENDING_BATCH = 200
+PENDING_SECONDS = 50.0
 TOKEN_COLUMNS = {key: f"{key}_tokens" for key in run_spend.FIGURES}
 
 
@@ -98,7 +78,7 @@ async def record(conn: AsyncConnection, run_id: int) -> list[run_spend.Spend]:
     if not reports:
         reported = run_spend.usage_report(run.runtime, run.usage, session, model)
         reports = [reported] if reported is not None else []
-    if not reports:  # nothing to read: the rows it has stay (a local run's from its transcripts, ``local.spend``)
+    if not reports:
         await _stamp(conn, run_id)
         return []
     return await write(conn, run_id, reports)
@@ -112,7 +92,7 @@ async def _stamp(conn: AsyncConnection, run_id: int) -> None:
 async def write(conn: AsyncConnection, run_id: int, reports: list[run_spend.Report]) -> list[run_spend.Spend]:
     s = tables.run_spend
     spent = run_spend.ledger(reports, await bases(conn, run_id, (report.session for report in reports)))
-    await _stamp(conn, run_id)  # the run's row first, then its rows of run_spend (see the module)
+    await _stamp(conn, run_id)  # lock order: the run's row before run_spend, as on every path that writes both
     await conn.execute(delete(s).where(s.c.run_id == run_id))
     if spent:
         await conn.execute(insert(s), [_row(run_id, item) for item in spent])
@@ -125,7 +105,7 @@ async def write_figures(
     s = tables.run_spend
     figures = {column: int(tokens.get(key, 0)) for key, column in TOKEN_COLUMNS.items()}
     row = {"run_id": run_id, "session": session, "model": model, **figures, "reported_usd": cost_usd}
-    await _stamp(conn, run_id)  # the run's row first, then its rows of run_spend (see the module)
+    await _stamp(conn, run_id)
     await conn.execute(delete(s).where(s.c.run_id == run_id))
     await conn.execute(insert(s).values(**row, estimated_usd=None, reports=1, ends={}))
 
@@ -146,6 +126,7 @@ async def record_pending(engine: AsyncEngine) -> dict:
         async with engine.connect() as conn:
             ids = list((await conn.execute(pending)).scalars())
         for run_id in ids:
+            # One transaction per run: a batch held many run rows while heartbeats locked them, and Postgres deadlocked.
             async with engine.begin() as conn:
                 await _record_pending(conn, run_id)
         done += len(ids)
@@ -161,7 +142,7 @@ async def record_pending(engine: AsyncEngine) -> dict:
 async def _record_pending(conn: AsyncConnection, run_id: int) -> None:
     r = tables.runs
     still = select(r.c.id).where(r.c.id == run_id, r.c.spend_at.is_(None)).with_for_update(key_share=True)
-    if (await conn.execute(still)).one_or_none() is None:  # stamped meanwhile, by its events or its report
+    if (await conn.execute(still)).one_or_none() is None:
         return
     try:
         async with conn.begin_nested():

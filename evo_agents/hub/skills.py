@@ -1,24 +1,5 @@
-"""Skill bundles: a skill directory as a deterministic tar.gz, and the checks every bundle passes before the hub
-records it as a version or ``hub skills sync`` writes it into a runtime's skills directory.
-
-A bundle holds the regular files of one skill directory, by their paths relative to it, sorted, each with mtime 0,
-uid and gid 0, no owner names and mode 0644, or 0755 when any execute bit is set; directories are implied by the
-paths, so an empty one is not kept. The tar is in PAX format and compressed by gzip at level 9 with no file name and
-mtime 0 in its header, so the same directory gives the same bytes and the same SHA-256 every time (on one zlib
-release: another one may compress differently, which changes nothing here because the hub hashes what it receives).
-Left out, wherever they are: ``__pycache__`` and ``.learned``, ``*.pyc``, ``.DS_Store``, ``.skillfish.json`` and
-``.evo-hub.json``, which runtimes, continuous-learning, skillfish and ``hub skills sync`` itself write next to a
-skill. A symbolic link or any other file that is not regular stops the packing: a bundle never holds one.
-
-``read_bundle`` checks a bundle whole before anything is written: a gzip-compressed tar that decompresses to at most
-MAX_UNPACKED bytes, at most MAX_FILES entries, only regular files and directories, every path relative and made of
-parts that are neither empty, ``.`` nor ``..``, without backslashes or control characters, unique even ignoring case,
-no file where another entry needs a directory, no name packing leaves out, and SKILL.md at the top whose frontmatter
-gives the skill's name and description. ``write_tree`` then writes the files into a directory the caller just
-created, never following a link. The server runs the same checks on every version it records.
-
-Standard library and PyYAML only: the client uses it on a core install.
-"""
+"""Skill bundles: a skill directory as a deterministic tar.gz, and the checks every bundle passes before it is
+recorded or written."""
 
 from __future__ import annotations
 
@@ -38,19 +19,19 @@ import yaml
 
 from evo_agents.hub.memory.files import FRONTMATTER
 
-KIND = "skill-bundle"  # the blob kind of a bundle in the blob store
+KIND = "skill-bundle"
 MiB = 1024 * 1024
-MAX_BUNDLE = 10 * MiB  # the hub's KIND_LIMITS["skill-bundle"]: checked before any upload URL is issued
-MAX_UNPACKED = 128 * MiB  # bytes of all files of one bundle together
+MAX_BUNDLE = 10 * MiB
+MAX_UNPACKED = 128 * MiB
 MAX_FILES = 10_000
-MAX_PATH = 1024  # bytes of UTF-8 in one path
-MAX_PART = 255  # bytes in one part of a path, as file systems allow
-MAX_DESCRIPTION = 4096  # characters of the frontmatter description
+MAX_PATH = 1024
+MAX_PART = 255
+MAX_DESCRIPTION = 4096
 SKILL_FILE = "SKILL.md"
-MARKER = ".evo-hub.json"  # what `hub skills sync` writes into every skill it manages
+MARKER = ".evo-hub.json"
 SKIPPED_NAMES = frozenset({"__pycache__", ".learned", ".DS_Store", ".skillfish.json", MARKER})
 SKIPPED_SUFFIXES = (".pyc",)
-RESERVED_NAMES = frozenset({"synced", "learned"})  # directories other tools keep among a runtime's skills
+RESERVED_NAMES = frozenset({"synced", "learned"})
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 FILE_MODE = 0o644
 EXEC_MODE = 0o755
@@ -126,7 +107,7 @@ class Contents:
 @dataclass(frozen=True)
 class Bundle:
     contents: Contents
-    data: bytes  # the tar.gz
+    data: bytes
     sha256: str
 
     @property
@@ -279,7 +260,7 @@ def _compress(files: Iterable[Entry]) -> bytes:
     with gzip.GzipFile(filename="", mode="wb", fileobj=buffer, compresslevel=9, mtime=0) as compressed:
         with tarfile.open(fileobj=compressed, mode="w", format=tarfile.PAX_FORMAT, encoding="utf-8") as tar:
             for entry in files:
-                info = tarfile.TarInfo(entry.path)  # mtime 0, uid and gid 0, no owner names
+                info = tarfile.TarInfo(entry.path)
                 info.size = len(entry.data)
                 info.mode = entry.mode
                 tar.addfile(info, io.BytesIO(entry.data))
@@ -302,7 +283,7 @@ class _Bounded(io.RawIOBase):
         return len(data)
 
 
-TAR_OVERHEAD = 16 * MiB  # headers and padding read on top of the files themselves
+TAR_OVERHEAD = 16 * MiB
 
 
 def read_bundle(data: bytes, name: str | None = None) -> Contents:

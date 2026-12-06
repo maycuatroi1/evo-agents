@@ -1,41 +1,5 @@
-"""What follows a merge of the hub's merge queue on GitLab (plan gitlab-merge-queue, criterion a6): the checks of the
-target branch after it, the PROD release under the policy's ``prod_release``, the culprit of a check that fails, its
-revert and the rollback of PROD, the audit samples and the figures. Pure functions over plain values, standard library
-only; ``evo_agents.hub.server.merge.service.post_merge`` runs them in the job hub.merge_queue.
-
-**The checks.** Each merge has its commit on the target branch (``after_sha``) and the pipeline that commit runs there.
-The UAT check is the policy's job ``jobs.uat_check`` of that pipeline; a repo that names none has its pipeline as its
-check, and no check after deploy. The PROD check is ``jobs.prod_check`` after ``jobs.prod_deploy``. A manual job the hub
-plays; a job that fails, or is cancelled, runs again once to rule a flake out (``job_step``, ``pipeline_step``).
-Each check ends with one of RESULTS: ``passed``; ``failed``, failing again after its retry; or ``none``, no result
-(cancelled or skipped after its retry, a declared job missing from the pipeline, or still running after
-``merge.pipeline_minutes``).
-
-**The culprit** (``settle``; the design's step 6 of "Sau merge"). The last good commit of a target branch is the newest
-merge whose check passed: every merge before it is cleared with it. Of the merges after it, a check that failed or has
-no result points at suspects, the merges from the oldest after the last good one up to it. The oldest suspect decides:
-its own check failed, and it is the culprit, reverted (the commit before it passed); its check still runs, and the
-hub waits; its check has no result, and the hub cannot tell which suspect broke the branch, so it reverts none and asks
-an admin, listing the suspects. While the revert of a culprit has no result of its own, no other suspect is blamed:
-its check says whether those merged after the culprit are clean. For PROD the same holds of the deploys: one deploy
-carries the merges whose own UAT check did not pass alone, or that came after a culprit not yet reverted, and a PROD
-check that fails blames the deploy's merge only when it carried none (``prod_culprit``).
-
-**PROD** (``deploy_target``). Deploys go in merge order, one at a time on a branch: the next starts once the PROD check
-of the one before ended. ``immediate`` deploys the oldest merge whose UAT check passed; ``after_uat`` the newest whose
-UAT check passed ``after_uat_hours`` ago; ``manual`` the newest an admin approved. A merge that comes after a culprit
-whose revert is not merged yet is never deployed alone: the revert's deploy carries it.
-
-**The revert** opens ``evo-revert/<iid>`` from the target branch with a revert of each commit of the culprit, the
-newest first (``newest_first``), and its merge request goes first in the queue. It passes the pipeline and a check that
-its diff undoes the merged diff exactly (``undo_problem``), never a Judge or a sample.
-
-**Samples and figures.** A merge request the queue merged, a revert aside, is drawn for an audit sample with the
-policy's ``audit.sample_rate`` (``sampled``); an admin answers it ``ok`` or ``faulty``. ``figures`` counts, for each
-repo, agent profile (a person's merge request is ``person``) and model: the merges, the culprits reverted, the rollbacks
-of PROD, the Judge's passes found wrong (a merge request it passed that was reverted, rolled back or sampled faulty),
-and the time spent in the queue and to the checks.
-"""
+"""What follows a merge of the hub's merge queue on GitLab: the checks after it, the PROD release, a failing
+check's culprit, its revert and rollback, and the audit samples. Pure functions (docs/merge-queue.md)."""
 
 from __future__ import annotations
 
@@ -46,18 +10,18 @@ from evo_agents.hub import diff_signs
 
 RESULTS = ("passed", "failed", "none")
 SAMPLE_RESULTS = ("ok", "faulty")
-UAT_STATES = ("merged", "verifying")  # merged: waits for its commit's pipeline; verifying: reads its UAT check
-CULPRIT_STATES = ("reverting", "reverted")  # a merge the hub reverts, or reverted
-FLIGHT_STATES = ("releasing", "rolling_back")  # a deploy or a rollback of PROD may run
-REVERT = "revert"  # merge_queue.source of the revert of a culprit
+UAT_STATES = ("merged", "verifying")
+CULPRIT_STATES = ("reverting", "reverted")
+FLIGHT_STATES = ("releasing", "rolling_back")
+REVERT = "revert"
 REVERT_BRANCH = "evo-revert/{iid}"
-ROLLBACK_VARIABLE = "EVO_ROLLBACK_TO_SHA"  # the commit the rollback job puts PROD back at
+ROLLBACK_VARIABLE = "EVO_ROLLBACK_TO_SHA"
 GREEN = "success"
 MANUAL = "manual"
-PIPELINE_GREEN = frozenset({GREEN, MANUAL})  # a pipeline whose manual jobs alone wait has passed
+PIPELINE_GREEN = frozenset({GREEN, MANUAL})
 WAITING = frozenset({"created", "waiting_for_resource", "preparing", "pending", "running", "scheduled"})
 RETRYABLE = frozenset({"failed", "canceled"})
-MAX_SUSPECTS = 50  # named in an admin's decision
+MAX_SUSPECTS = 50
 DAY_SECONDS = 86400
 
 
@@ -95,10 +59,10 @@ def latest_jobs(jobs: Iterable) -> dict:
 
 @dataclass(frozen=True)
 class Settled:
-    passed: tuple[int, ...] = ()  # their own check passed
-    cleared: tuple[tuple[int, int], ...] = ()  # (a merge, the later merge whose passed check cleared it)
-    culprit: int | None = None  # the oldest suspect, whose own check failed: the hub reverts it
-    suspects: tuple[int, ...] = ()  # the oldest suspect's check has no result: an admin picks the one to revert
+    passed: tuple[int, ...] = ()
+    cleared: tuple[tuple[int, int], ...] = ()
+    culprit: int | None = None
+    suspects: tuple[int, ...] = ()
 
 
 def settle(results: Iterable[tuple[int, str | None]], *, revert_pending: bool = False) -> Settled:
@@ -129,9 +93,9 @@ def prod_culprit(target: int, carried: Iterable[int], result: str) -> int | None
 @dataclass(frozen=True)
 class Candidate:
     id: int
-    passed: bool  # its own UAT check passed: its pipeline may deploy
-    behind: bool  # merged after a culprit not yet reverted: only a deploy after the revert carries it
-    eligible: bool  # after_uat: its UAT check passed long enough ago; manual: an admin approved it
+    passed: bool
+    behind: bool
+    eligible: bool
 
 
 def deploy_target(candidates: Iterable[Candidate], release: str) -> tuple[int, list[int]] | None:

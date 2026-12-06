@@ -1,45 +1,20 @@
-"""The frame of what the agent of a triage thread does on its own, in code and not in the agent's instructions.
-
-When a run fails, its triage thread (``evo_agents.hub.server.triage``) has an agent that reads the run. It may act with
-no one's say-so only inside this frame, which the hub enforces on each call (``evo_agents.hub.server.triage.service.actions``)
-whatever the agent was told:
-
-- run the failed step again for its owner (``RERUN_CAUSES``: the causes the policy table of the design report gives
-  an automatic rerun), at most ``RERUN_CAP`` times in a chain of reruns and ``CAUSE_CAP`` time for each cause; a cause
-  the hub guessed first has to be confirmed by the agent after it read the log; a failed plan run is run again only
-  for a program missing, once the agent installed it on the worker it runs on (``lacks_program``);
-- change the ``verify`` or narrow the ``what`` of a step of the failed run's plan that is still ``pending`` and
-  names a repo of that run (``edit_problems``), as a new revision under the owner's name, never losing a clause of
-  the ``verify``; the ``verify_failed`` cause is rerun only together with such an edit.
-
-- ask the worker of a run that is stale (it wrote no event for ``triage.STALE_MINUTES`` while its worker heartbeats)
-  to stop it, and run it again once it has ended, as for the cause ``stale``;
-
-- when the cause or the error points at a repo of another project, invite the agent of that project into the thread
-  (``named_in`` finds what the error names; the hub checks the owner's writer role there and the chat's label) and hand
-  work to it by a mention, within the hop limit of a chat.
-
-Anything else is asked of the owner with a decision. Standard library only: the plan is a plain dict.
-"""
+"""The frame of what the agent of a triage thread does on its own, enforced in code."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Collection
 
-KINDS = ("step", "plan", "author")  # the kinds of run whose failure opens a thread
-RERUN_CAP = 2  # automatic reruns in one chain of runs (each rerun has its failed run as ``parent_run_id``)
-CAUSE_CAP = 1  # automatic reruns of one chain for one cause
-EDITABLE = ("verify", "what")  # the keys of a step the agent may change
-VERIFY_WITH_EDIT = "verify_failed"  # rerun only by an edit of the plan (``triage plan --rerun``)
+KINDS = ("step", "plan", "author")
+RERUN_CAP = 2
+CAUSE_CAP = 1
+EDITABLE = ("verify", "what")
+VERIFY_WITH_EDIT = "verify_failed"
 MISSING_TOOL = "missing_tool"
-OFF_PATH = re.compile(r"not on (?:this worker's|the run's) PATH", re.I)  # what the preflight says of a program
-NOT_A_COMMAND = "not runnable as a shell command"  # a verify in prose, which fails on every worker alike
-# the model refused the request (``remote_failures.MODEL_REFUSAL``): the same request on the same model meets the same
-# refusal, so the agent never reruns it; the owner chooses another model or changes the step
+OFF_PATH = re.compile(r"not on (?:this worker's|the run's) PATH", re.I)
+NOT_A_COMMAND = "not runnable as a shell command"
 REFUSAL = "model_refusal"
 
-# The causes a failed run is run again of by the agent, with what each needs of the rerun.
 RERUN_CAUSES = {
     MISSING_TOOL: "on the worker the agent runs on, once the program is installed there",
     "rate_limit": "with another account of the owner, or another runtime",
@@ -63,9 +38,9 @@ def named_in(text: str | None, names) -> dict[str, str]:
     return found
 
 
-SAME_WORKER = (MISSING_TOOL, "network", "hub_5xx")  # the rerun stays on the worker of the failed run
-PLAN_RERUN = (MISSING_TOOL, "hub_5xx")  # the causes a plan run is run again of by the agent; any other is the owner's
-NEW_ACCOUNT = ("rate_limit", "account_auth")  # the rerun takes an account the run did not, or another runtime
+SAME_WORKER = (MISSING_TOOL, "network", "hub_5xx")
+PLAN_RERUN = (MISSING_TOOL, "hub_5xx")
+NEW_ACCOUNT = ("rate_limit", "account_auth")
 
 
 def lacks_program(cause: str | None, error: str | None) -> bool:
@@ -164,20 +139,15 @@ def edit_problems(old: dict, new: dict, repos: set[str]) -> list[str]:
     return problems
 
 
-# The Orchestrator of an agent system (``evo_agents.hub.server.orchestrator``): the rules of progress the hub checks on
-# a trace with no model call, and the frame of the three actions the Orchestrator adds to those above. A rule that
-# matches opens a thread to the Orchestrator of the agent it is about, once (its key), naming the rule and the spans
-# that show it.
-
-FAILED, STALE, ESCALATE = "failed", "stale", "escalate"  # what an agent's run or turn did
-LOOP, IDLE, ROUNDS, BUDGET = "loop", "idle", "rounds", "budget"  # the rules of progress on a trace
-OPS = "ops"  # a batch of the ops queue closed with items left (``evo_agents.hub.server.ops.service.threads``)
-DRAFT = "draft"  # a draft pull request of a run's branch the hub could not settle (``hub.server.merge.service.draft_pulls``)
+FAILED, STALE, ESCALATE = "failed", "stale", "escalate"
+LOOP, IDLE, ROUNDS, BUDGET = "loop", "idle", "rounds", "budget"
+OPS = "ops"
+DRAFT = "draft"
 ORCHESTRATOR_RULES = (FAILED, STALE, ESCALATE, LOOP, IDLE, ROUNDS, BUDGET, OPS, DRAFT)
-LOOP_COUNT = 3  # an agent that receives the same work this many times in one trace is in a loop
-IDLE_MINUTES = {"hub": 10, "worker": 30}  # a trace with no new span this long is idle, by the runtime of its runs
-IDLE_LIMITS = {"hub": "idle_minutes_hub", "worker": "idle_minutes_worker"}  # their names in the spec's limits
-ORCHESTRATOR_ACTIONS = ("answer", "reassign", "ask_owner")  # what the Orchestrator does beyond the triage frame
+LOOP_COUNT = 3
+IDLE_MINUTES = {"hub": 10, "worker": 30}
+IDLE_LIMITS = {"hub": "idle_minutes_hub", "worker": "idle_minutes_worker"}
+ORCHESTRATOR_ACTIONS = ("answer", "reassign", "ask_owner")
 
 RULE_TEXT = {
     FAILED: "a run or a turn of the agent failed",

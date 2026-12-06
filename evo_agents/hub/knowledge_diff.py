@@ -1,21 +1,5 @@
-"""What a change does to a project's knowledge.yaml, key by key, for the Curator's tier rules (``evo_agents.hub.tiers``)
-and its Judge. Pure functions over the file's text at both ends of a pull request, read with PyYAML as the harness and
-``kg`` read it (``evo_agents.harness.parse_yaml``), so the hub, the worker and the tests share them.
-
-A change that edits nothing but SOURCE_KEYS (``ref``, ``fetch``, ``refresh``, ``include``, ``exclude``, ``allow``) of
-git and harness sources the file has at both ends is a change of sources: ``KnowledgeDiff.others`` is empty, and the
-tier rules give a proposal of kind ``kg_source`` tier 0 for it. Everything else is named in ``others``, one line each,
-and keeps the tier the file has as code: a file added, deleted or that does not read as a mapping; a top-level key
-changed (``policy`` and its sinks, ``identifiers``, ``version``, ``project``, ``ontology``, ``bindings``); a source
-added, removed or moved; a source of another connector (an exec command) changed in any way; another key of a source changed
-(``label``, ``connector``, ``repo``, ``path``, ``branch``, ``pulls``, ``credentials``, ``command``, ``config`` and the
-rest); more than MAX_SOURCES sources edited at once.
-
-A Judge checks such a change with ``judge_checks``: ``evo-agents harness validate`` in the worktree of the branch
-(JUDGE_VALIDATE), then a trial sync of each source it edits (``trial_name``), run by the worker
-(``evo_agents.worker.runner.judge_knowledge``); their results travel with the verify results of the plan, under those
-names, and the hub passes the change only when each of them ran and exited 0.
-"""
+"""What a change does to a project's knowledge.yaml, key by key, for the Curator's tier rules and its Judge. Pure
+functions the hub, the worker and the tests share."""
 
 from __future__ import annotations
 
@@ -26,7 +10,7 @@ import yaml
 from evo_agents.harness import parse_yaml
 from evo_agents.hub.tiers import SOURCE_CONNECTORS, SOURCE_KEYS
 
-MAX_SOURCES = 10  # sources one change of tier 0 edits, each synced on trial by its Judge
+MAX_SOURCES = 10
 JUDGE_VALIDATE = "evo-agents harness validate"
 MAX_LINE_CHARS = 300
 _ABSENT = object()

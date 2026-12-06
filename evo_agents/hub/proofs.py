@@ -1,28 +1,5 @@
 """The proof of each acceptance criterion a step names: one line per criterion when the step is reported done.
-
-A step names criteria of the plan's ``acceptance`` by id in its own ``acceptance`` (``[a4, a9]``); only ``a<number>``
-words that a criterion of the plan has as its id count, as ``harness._criteria_issues`` reads them, so a step of an
-older plan that holds sentences there, or none, has no criteria and keeps the behaviour it had. Each criterion gets a
-proof, given as ``ID=VALUE`` (``evo-agents worker step KEY done --proof``, or ``"proofs"`` of a step run's result
-file):
-
-- a test, ``path::name`` (``tests/hub/test_runs.py::test_x``, ``path::Class::test_y``): kind ``test``;
-- ``n/a`` and why the criterion does not apply to this step (``n/a: an invariant this step leaves alone``): kind
-  ``n/a``;
-- a file the run left under its ``.evo-run/outputs/``, by its path there, and the environment it was checked on
-  (``output:orders/ord-1.png env: staging``): kind ``output``, which the hub keeps as every output of the run;
-- a page that shows it, and the environment (``https://lumenops.example/orders/1 env: staging``): kind ``url``;
-- anything else on one line is a command that shows it holds: kind ``command``.
-
-A criterion of the plan whose words name a criterion of a use case (``UC ORD-1 ac2``, ``use_case_criteria``) is
-proved by an output or a URL alone, never ``n/a``: the hub records its proof as the passed result of that use case's
-criterion, the run as its recorder (``evo_agents.hub.server.srs.service.acceptance.record_proofs``).
-
-The plan's step keeps them as ``proofs``, a list of ``{"id", "kind", "locator"}`` (``{"id", "kind": "n/a",
-"reason"}``; an output or a URL also has ``environment``, and an output the id of the run's output, ``output_id``, when
-the worker knew it). A Judge reads the criterion of the plan and only the locator, a path or a command; never the
-reason, which the Builder wrote. Standard library only: the worker and the hub both import it.
-"""
+Standard library only: the worker and the hub both import it."""
 
 from __future__ import annotations
 
@@ -39,20 +16,18 @@ Kind = Literal["test", "command", "n/a", "output", "url"]
 KINDS: tuple[str, ...] = get_args(Kind)
 NA = "n/a"
 OUTPUT, URL = "output", "url"
-EVIDENCE = (OUTPUT, URL)  # the kinds that prove a criterion of a use case
+EVIDENCE = (OUTPUT, URL)
 OUTPUT_PREFIX = "output:"
 ENVIRONMENT = re.compile(r"\s+env:\s*")
 WEB = re.compile(r"https?://\S+")
-MAX_ENVIRONMENT_CHARS = 200  # tables.areas.srs.MAX_ENVIRONMENT_CHARS
-# A criterion of a use case as a plan's criterion names it: the use case's code (``UC ORD-1``), then its id (``ac2``).
+MAX_ENVIRONMENT_CHARS = 200
 USE_CASE_CRITERION = re.compile(r"\b(?P<use_case>UC\s+[A-Za-z0-9][\w.-]*\w)\s+(?P<criterion>ac[1-9]\d{0,3})\b")
-MAX_PROOF_CHARS = 2000  # one proof's locator or reason
+MAX_PROOF_CHARS = 2000
 MAX_PROOFS = 50
-CRITERION_CHARS = 600  # the criterion of the plan, as a prompt shows it
-# A test: a path with an extension, then ``::`` and the test's name (a class, a method, parameters in brackets).
+CRITERION_CHARS = 600
 TEST = re.compile(r"(?P<path>[^\s:]+\.\w+)::(?P<name>[\w.:-]+(?:\[[^\]\s]*\])?)")
 FLAG = "--proof"
-RESULT_KEY = "proofs"  # the key of a step run's result file
+RESULT_KEY = "proofs"
 
 
 class ProofProblem(ValueError):
@@ -299,7 +274,6 @@ def judge_lines(plan: Mapping | None, step: Mapping) -> list[str]:
     return lines
 
 
-# How a criterion that names a criterion of a use case is proved, as the prompts of a step say it.
 EVIDENCE_HOW = (
     f"A criterion that names a criterion of a use case (UC ORD-1 ac2) is proved by checking it on its environment, "
     f"never by n/a, a test or a command: leave what the check showed in {outputs.OUTPUTS_DIR}/ and give "

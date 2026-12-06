@@ -1,43 +1,5 @@
 """Signals of a project: taking a batch from an ingest key or a member, reading them back, and the retention.
-
-A signal is a number or a piece of feedback in text about a project's product, measured by a service outside the hub
-(a search's zero-result rate, a support ticket) or entered by a member. Its key must be in the project's registry
-(``signal_keys``); the routes are in the package ``evo_agents.hub.server.signals``, and
-``docs/signals.md`` says how a service sends them.
-
-An ingest key is ``evi_`` and 32 random bytes in base64url; Postgres keeps only its hex SHA-256. It writes the signals
-of its one project through POST /v1/signals/{project} and opens nothing else: the hub's middleware refuses it with 403
-everywhere else before any database is asked (``evo_agents.hub.server.security``), and ``open_ingest`` refuses it on
-another project's path. Revoking it takes effect on the next request.
-
-``push`` takes one batch: at most MAX_ITEMS items, the route reading at most MAX_BATCH_BYTES of body. Each item is
-checked on its own and a refused one is answered with its reason while the others go in: a key the registry lacks or
-archived, a number for a feedback key or text for a number key, feedback over MAX_TEXT_BYTES, a time more than
-FUTURE_SKEW ahead or older than the retention, a level the ladder lacks, above the ingest key's ``max_level``, or above
-what the project's hub sink clears. A signal's label is the project's default with the level the item names, else the
-key's level, else the default's own; its projects are this project alone. An ingest key and an ``external_id`` (or a
-member and one, without a key) are the key of idempotence: a batch sent again adds nothing and counts the items it
-repeats as ``duplicates``.
-
-Two limits keep a service gone wrong from filling the database. An ingest key sends at most BATCHES_PER_MINUTE batches
-in a fixed window of a minute, counted on its row in a transaction of its own so a refused batch counts too; past it
-the answer is 429 with Retry-After until the window ends. A project takes at most SIGNALS_PER_DAY signals in any 24
-hours, whoever sends them; a batch that would go past it is refused whole with 429 and Retry-After until the oldest
-signal of the day leaves the window. Batches of one project go one at a time under a transaction-level advisory lock, so
-two of them cannot both pass the count.
-
-A batch that stored any signal defers hub.value_check for its project in the batch's transaction, when a plugin the
-project enables checks values (the core plugin canvas's job value_check; ``evo_agents.hub.plugin.jobs``): the job
-exists only if the batch commits, and the batches that come while one waits join it. It also emits the event
-``signal.posted`` in that transaction (``posted``): the batch's id, each key with how many signals it stored and when
-the first and the last were measured, and who sent it (the ingest key's name, or the member's login and the run);
-never a value or a text. Plugins granted ``signals:read`` get it, and the hub's events (``hub_events``) keep it.
-
-``prune_signals`` (the job hub.prune_signals, daily) deletes the signals measured more than EVO_HUB_SIGNAL_DAYS days
-ago, 400 by default (``evo_agents.hub.config.core``), key by key along the index of each key's signals.
-
-SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server``.
-"""
+See ``docs/signals.md``."""
 
 from __future__ import annotations
 
@@ -66,14 +28,14 @@ log = logging.getLogger(__name__)
 
 INGEST_PREFIX = "evi_"
 TOKEN_BYTES = 32
-INGEST_TOKEN = re.compile(r"evi_[A-Za-z0-9_-]{43}")  # the prefix and 32 bytes of base64url without padding
-MAX_ITEMS = 500  # of a batch
-MAX_BATCH_BYTES = 1024 * 1024  # of the body of a batch
-BATCHES_PER_MINUTE = 60  # of one ingest key
+INGEST_TOKEN = re.compile(r"evi_[A-Za-z0-9_-]{43}")
+MAX_ITEMS = 500
+MAX_BATCH_BYTES = 1024 * 1024
+BATCHES_PER_MINUTE = 60
 WINDOW = timedelta(minutes=1)
-SIGNALS_PER_DAY = 50_000  # of one project, in any 24 hours
+SIGNALS_PER_DAY = 50_000
 DAY = timedelta(days=1)
-FUTURE_SKEW = timedelta(minutes=10)  # how far ahead of the hub's clock a measurement may be
+FUTURE_SKEW = timedelta(minutes=10)
 LOCK_BASE = (
     0x7369676E616C0000  # "signal" in ASCII, shifted: the advisory lock of a project's batches is this plus its id
 )
@@ -91,10 +53,10 @@ class SignalError(Exception):
 class Pusher:
     project_id: int
     rules: ProjectRules
-    via: str  # ingest, member or run (tables.areas.signals.VIAS)
+    via: str
     ingest_key_id: int | None = None
-    ingest_key: str | None = None  # its name
-    max_level: str | None = None  # an ingest key's; None for a member, whom the hub sink alone bounds
+    ingest_key: str | None = None
+    max_level: str | None = None
     user_id: int | None = None
     run_id: int | None = None
 

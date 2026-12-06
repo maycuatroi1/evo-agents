@@ -1,25 +1,5 @@
-"""The security pass of a Judge (plan super-board-parity-1, step 4): a review for security vulnerabilities that is its
-own turn of an agent, apart from the Judge's, for every Judge: the first and the second Judge of the hub's merge queue
-and the Curator's Judge of a change. Pure functions over plain values, standard library only, so the hub and the worker
-share them (``evo_agents.worker.runner.judge`` runs the turns).
-
-**The text** is the slash command ``security-review`` of anthropics/claude-code-security-review (MIT), copied as it
-stands at the commit SOURCE_COMMIT into ``security_review/claude-code-security-review.md``, its license beside it
-(``security_review/claude-code-security-review-LICENSE.txt``). The only change is where the diff starts: the command
-reads it from ``origin/HEAD``, the pass from the base of the change (``find_prompt``), the merge base the worker
-computed. Nothing else of the text is edited; what the pass needs besides (the JSON that ends a reply, a pass that does
-not read the Builder) is appended in words of its own.
-
-**The pass** is two kinds of turn, each a new session of the agent on the worktree at the commit judged. One turn finds
-(``find_prompt``): the vulnerabilities newly added by the change, as a JSON object. Then one turn for each finding
-filters false positives (``filter_prompt``), the "FALSE POSITIVE FILTERING" instructions of the command and the
-finding, and answers a confidence from 1 to 10; a finding scored under MIN_CONFIDENCE goes. The pass never reads the
-transcript of the Builder: its prompts hold the base, the diff commands and the findings, nothing the Builder wrote.
-
-**The result** (``result``) is the dimension ``security`` of the Judge, as the merge queue's verdict has it, and the
-findings in the shape of ``evo_agents.hub.findings``: no finding left is a pass; one left fails the dimension, with
-its path and line. A pass that gives no readable findings object fails, so a pass that did not work never passes.
-"""
+"""The security pass of a Judge: a security review run as its own agent turns, apart from the Judge.
+Pure functions, standard library only, so the hub and the worker share them."""
 
 from __future__ import annotations
 
@@ -45,13 +25,13 @@ LICENSE_SHA256 = "a9ac868c004c4cce26430b3117767b46397ba4fa25026b1e5ea6694b463baf
 FOLDER = Path(__file__).resolve().parent / "security_review"
 TEXT_FILE = FOLDER / "claude-code-security-review.md"
 LICENSE_FILE = FOLDER / "claude-code-security-review-LICENSE.txt"
-DIFF_TARGET = "origin/HEAD"  # where the command starts the diff; the pass starts it at the base of the change
+DIFF_TARGET = "origin/HEAD"
 
-MIN_CONFIDENCE = 8  # a finding scored under it is a false positive
-MAX_CANDIDATES = 10  # findings the pass filters; more fail the dimension, unfiltered
+MIN_CONFIDENCE = 8
+MAX_CANDIDATES = 10
 SEVERITIES = ("HIGH", "MEDIUM", "LOW")
-MAX_MESSAGE = 60_000  # characters of a reply the pass reads
-MAX_TRIES = 20  # opening braces of a reply tried for the JSON object that ends it
+MAX_MESSAGE = 60_000
+MAX_TRIES = 20
 
 FILTER_HEADING = "FALSE POSITIVE FILTERING:"
 START_HEADING = "START ANALYSIS:"

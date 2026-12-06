@@ -1,19 +1,4 @@
-"""What ``evo-agents hub project register`` sends: a harness's project, read with the harness loader.
-
-The project is the one knowledge.yaml names, or the harness.yaml name when there is no knowledge.yaml; a
-``hub: {project}`` in harness.yaml must agree with it. The ladder and the sinks come from knowledge.yaml's policy
-(the default ladder without one), and the default label of the project's memories and plans is the label of its
-harness source, read the way the knowledge graph reads it: no harness source, or one without a label, is the
-highest level (fail closed). Files with errors are refused before anything is sent.
-
-Paths are sent so that another machine can rebuild them: the workspace as ``~/...`` when it is under the home
-directory, and the harness root and every repo relative to the workspace when they are inside it (``~/...`` or
-absolute otherwise). ``place`` turns them back into paths on the machine that reads them.
-
-The harness is sent among the repos too, named by its directory as a worker keys its checkout, with the origin its git
-remote names, when harness.yaml does not list it and that remote has one: a plan names the harness as a repo (its
-plans live there), and a run can lease a credential for it, and a worker clone it, only from the origin the hub holds.
-"""
+"""What ``evo-agents hub project register`` sends: a harness project, read with the harness loader."""
 
 from __future__ import annotations
 
@@ -29,9 +14,9 @@ from evo_agents.infra.git import Git
 from evo_agents.schema import errors
 from evo_agents.schema.policy import Policy
 
-PROJECT_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,99}")  # as the hub accepts it
+PROJECT_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,99}")
 SHOWN_ERRORS = 5
-GIT_TIMEOUT = 10  # seconds a git command that reads the harness's remote may take
+GIT_TIMEOUT = 10
 
 
 @dataclass(frozen=True)

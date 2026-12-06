@@ -1,19 +1,5 @@
-"""Question runs: a read-only question a core plugin asks an agent type of its own in a project that enabled it, for a
-person outside the hub (``runs.RUN_KINDS``, kind ``question``; ``docs/plugins.md``, Agent types). Pure functions over
-JSON values, standard library only, so the api and the worker daemon share them.
-
-A core plugin asks with ``core_plugin_api.ask_agent_type`` (``evo_agents.hub.server.question_dispatch``): the hub
-queues a run of kind question under the type's profile, dispatched by its ``run_as``, with the question as its request
-and what is left of the type's cap (the cap its task runs share, ``task_runs.BUDGET_HOURS``) as its cost cap, and no
-time cap (``run_budget``). The run
-is one headless turn of the agent in a read-only worktree of each repo of the project, detached at its default branch:
-it changes nothing, pushes nothing and sends no output; on the hub's MCP it reads as a reader, up to the level of the
-project's default label. The agent writes its answer in RESULT_FILE under ``"answer"``; the worker sends it, cut to
-MAX_ANSWER_CHARS, with the report of the state done. A run no worker claimed in QUEUE_SECONDS fails with the cause
-``no_worker``, and one whose agent wrote no answer with ``no_answer``. When the run ends (done, failed or cancelled; it
-has one attempt) the plugin gets the event ANSWER_EVENT: the answer when done and still cleared, with the project's
-default label, which is the label the answer carries.
-"""
+"""Question runs: a read-only question a core plugin asks an agent type of its own (``docs/plugins.md``, Agent types).
+Pure functions, standard library only, so the api and the worker daemon share them."""
 
 from __future__ import annotations
 
@@ -21,18 +7,18 @@ import re
 
 from evo_agents.hub.runs.core import LONGEST_TIMEOUT_MIN, MAX_PROMPT_BYTES, RESULT_DIR, RESULT_FILE, clip
 
-ANSWER_EVENT = "agent.answer"  # the event a core plugin gets when a question run of its agent type ends
-RESULT_STATES = ("done", "failed", "cancelled")  # the ends of a question run, its one attempt
-OUTCOMES = (*RESULT_STATES, "refused")  # and an answer the place it goes to is no longer cleared for
-STATES = ("pending", *OUTCOMES)  # what a plugin reads of a question; pending: its run has not ended
-MAX_QUESTION_BYTES = 4096  # the question's text, in UTF-8
+ANSWER_EVENT = "agent.answer"
+RESULT_STATES = ("done", "failed", "cancelled")
+OUTCOMES = (*RESULT_STATES, "refused")
+STATES = ("pending", *OUTCOMES)
+MAX_QUESTION_BYTES = 4096
 MAX_ASKER_CHARS = 200
 MAX_REF_CHARS = 200
-MAX_ANSWER_CHARS = 8000  # the answer the worker sends (runs.models.StateReport.answer)
-TIMEOUT_MIN = LONGEST_TIMEOUT_MIN  # the agent time of one question run, where a hung agent fails; no time cap
-QUEUE_SECONDS = 600  # a question run still queued this long after it was queued fails: no_worker
-MAX_ATTEMPTS = 1  # a lost question run fails: asking again is the plugin's, with a new ref
-LINE = re.compile(r"[^\x00-\x1f\x7f]+")  # one line, no control characters (runs.models.LINE)
+MAX_ANSWER_CHARS = 8000
+TIMEOUT_MIN = LONGEST_TIMEOUT_MIN
+QUEUE_SECONDS = 600
+MAX_ATTEMPTS = 1
+LINE = re.compile(r"[^\x00-\x1f\x7f]+")
 OPEN_MARK = "<<<QUESTION"
 CLOSE_MARK = "QUESTION>>>"
 

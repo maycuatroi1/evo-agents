@@ -1,22 +1,4 @@
-"""Wake-ups between the hub's processes: the one notifier every write that wakes someone goes through, a run queued for
-the claims waiting (``runs.service.state.RUNS_CHANNEL``), an event of a run for its streams (``runs.service.state.EVENTS_CHANNEL``), a
-chat's change for its streams (``chats.repository.store.CHANNEL``) and a span of a system's trace for its trace streams
-(``system_traces.CHANNEL``). A wake-up is a channel and a payload, the id of what changed; it only tells whoever waits
-to look again, so one too many costs a query and one lost costs the few seconds until they look on their own.
-
-Without the event bus (``bus.on``) ``notify`` is Postgres's NOTIFY in the caller's transaction, which reaches each api
-process's LISTEN once the transaction commits (``server.listen.Listener``), as before. With it, the wake-up is kept on
-the connection and published on the direct exchange EXCHANGE, with the channel as routing key and the payload as body,
-once the transaction committed: the connection's ``commit`` moves what its transaction kept to what is to go out, a
-``rollback`` drops it, and what is to go out leaves when the connection begins its next transaction or goes back to
-the pool, that is after the commit returned. Each api process takes the exchange on a queue of its own
-(``Listener``), so a run queued in one process wakes the claims waiting in every other within a moment, whatever the
-database's connections are. The equal wake-ups of one transaction go out as one, as NOTIFY folds them.
-
-The publisher is one connection per process and event loop, opened by the first wake-up and kept (``close`` ends it).
-A wake-up it cannot publish, the broker away, is logged and dropped, never retried: the waiting look again on their
-own every few seconds (``runs.CLAIM_POLL_SECONDS``, the streams' pings).
-"""
+"""Wake-ups between the hub processes: Postgres NOTIFY, or the event bus once the transaction commits."""
 
 from __future__ import annotations
 
@@ -34,12 +16,12 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-EXCHANGE = "hub.wake"  # direct exchange: routing key the channel, body the payload
-CONNECT_TIMEOUT = 5.0  # seconds for the broker to take the connection of the publisher or of a listener
-BACKOFF = (1.0, 60.0)  # seconds the publisher waits before connecting again after it failed
-RECONNECT = RetryPolicy(Exponential(*BACKOFF), tries=None)  # doubling from the first to the last of BACKOFF
-_KEPT = "hub_wake_kept"  # the connection's info: the wake-ups of its open transaction
-_DUE = "hub_wake_due"  # ...and those of a transaction that committed, to go out
+EXCHANGE = "hub.wake"
+CONNECT_TIMEOUT = 5.0
+BACKOFF = (1.0, 60.0)
+RECONNECT = RetryPolicy(Exponential(*BACKOFF), tries=None)
+_KEPT = "hub_wake_kept"
+_DUE = "hub_wake_due"
 
 
 async def notify(conn: AsyncConnection, channel: str, payload: str) -> None:
@@ -47,7 +29,7 @@ async def notify(conn: AsyncConnection, channel: str, payload: str) -> None:
         await conn.execute(_pg_notify(channel, payload))
         return
     sync = conn.sync_connection
-    assert sync is not None  # an AsyncConnection inside a transaction holds its connection
+    assert sync is not None
     _keep(sync, channel, payload)
 
 
@@ -90,8 +72,7 @@ def _committed(connection) -> None:
 
 
 def _rolled_back(connection) -> None:
-    # A connection a cancelled query invalidated raises PendingRollbackError on .info, which would replace the error
-    # being rolled back (a CancelledError among them); the pool's checkin drops what it kept.
+    # .info of an invalidated connection raises PendingRollbackError, hiding the error being rolled back.
     if connection.invalidated:
         return
     connection.info.pop(_KEPT, None)
@@ -175,7 +156,7 @@ class _Publisher:
         if connection is not None:
             try:
                 await connection.close()
-            except Exception:  # closing what already failed
+            except Exception:
                 pass
 
     async def close(self) -> None:

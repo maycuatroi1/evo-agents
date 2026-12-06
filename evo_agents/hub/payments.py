@@ -1,16 +1,5 @@
-"""How a seller's hub is paid for an order, and how a month's revenue splits (plan plugin-market, criterion a7).
-
-No payment gateway runs yet: ``ManualTransfer`` hands the buyer the seller's bank-transfer instructions with the order
-number as the reference, and a seller admin marks the order paid with the invoice number once the money arrived. A
-gateway plugs in later as another ``PaymentProvider``: ``create`` returns what the buyer is shown and what the order
-keeps (``market_orders.payment``), ``status`` what the provider knows of it then, which a job could poll and mark the
-order paid with. The seller's routes (``evo_agents.hub.server.seller``) reach the provider through ``provider``.
-
-``split`` divides the revenue of a publisher's plugins: PUBLISHER_PERCENT to the publisher, the rest to evo-agents, in
-cents, the publisher's share rounded down, so the two always add up to the revenue.
-
-Standard library only.
-"""
+"""How a seller's hub is paid for an order, and how a month's revenue splits between publisher and platform.
+Standard library only (docs/market.md, Revenue and payouts)."""
 
 from __future__ import annotations
 

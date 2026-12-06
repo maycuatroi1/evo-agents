@@ -1,22 +1,5 @@
-"""What the hub keeps of the Telegram channel's model for itself: the one-time link codes of members' channels
-(``evo_agents.hub.server.notifications.service.member_channels``, schema 0063), what may reach a channel outside the hub
-(``restricted``, ``restricted_for``), the words of a minimal message (``what_waits``), and the absolute URL of a page a
-notification links to (``web_url``). Pure functions on the standard library.
-
-The rest of the model, the bot's commands, the data of its buttons and the messages it sends, is the core plugin
-telegram's (``evo_core_plugins.telegram.model`` of the distribution evo-agents-core-plugins, which
-deploy/hub/core-plugins.txt pins), which reaches the hub through the API of core plugins
-(``evo_agents.hub.server.core_plugin_api``) alone; ``docs/notifications.md`` has the design.
-
-A link code is LINK_CODE_CHARS characters of ``A-Z``, ``a-z``, ``0-9``, ``_`` and ``-`` (what a Telegram start
-parameter allows), which lives LINK_SECONDS; the hub keeps only its SHA-256 (``code_hash``).
-
-A project is restricted when its hub sink is cleared at or above the level ``customer`` or the location
-``domestic-only`` on the project's own ladder, as ``evo_agents.schema.policy`` reads a clearance (``restricted``), and it
-fails closed: a level or location the ladder lacks, a clearance without a level, a ladder without the rung, or no hub
-sink at all is restricted too. A restricted project gets messages with its name, the kind of thing that waits and the
-link, nothing else (``what_waits`` names the kind). ``restricted_for`` reads a channel of any clearance the same way.
-"""
+"""What the hub keeps of the Telegram channel model: link codes, restricted projects, minimal message words and
+notification links (``docs/notifications.md``)."""
 
 from __future__ import annotations
 
@@ -25,13 +8,13 @@ import re
 import secrets
 from collections.abc import Mapping, Sequence
 
-LINK_SECONDS = 600  # a link code lives 10 minutes
+LINK_SECONDS = 600
 LINK_CODE_CHARS = 32
 LINK_CODE = re.compile(r"[A-Za-z0-9_-]{32}")
-RESTRICTED_LEVEL = "customer"  # a hub sink cleared this high or higher, or for this location or a stricter one,
-RESTRICTED_LOCATION = "domestic-only"  # gets minimal messages
+RESTRICTED_LEVEL = "customer"
+RESTRICTED_LOCATION = "domestic-only"
 
-NOTICE_WORDS = {  # as the web's Inbox names them
+NOTICE_WORDS = {
     "push_default_branch": "Pushed to a default branch",
     "merge_default_branch": "Merged into a default branch",
     "plan_finished": "Plan finished",

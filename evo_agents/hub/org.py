@@ -1,23 +1,5 @@
-"""The org chart of the hub (plan org-chart, criteria a1 to a3): a tree of units with one root, the seats people and
-agent profiles hold in them, and the autonomy ceiling, a level from A0 to A5, each unit and seat may carry. Tables
-org_units, org_seats and autonomy_ceilings (``evo_agents.hub.tables.areas.org``, schema 0099); the routes and the writes are
-``evo_agents.hub.server.orgs.routes.org`` and ``evo_agents.hub.server.orgs.repository.chart``.
-
-The effective ceiling of a person or an agent is the lowest level among the ceiling of their primary seat, that of
-the unit holding it and those of every unit above it up to the root (``effective``), with its source: the unit or the
-seat that sets it, the one nearest the seat when two set the same level. A primary seat that ended gives A0, its
-source the seat itself; a person holding no seat at all counts as a member of the root. A unit or a seat without a
-ceiling leaves the level to those above it; the root always has one (A5 from schema 0099 on).
-
-Who may change what (``refusal``), without escalation: a hub admin changes everything, the root and its ceiling
-included. The lead of a unit (a live seat of role lead there) creates units below it; adds, edits and ends the member
-and intern seats of the unit and every seat of the units below it; and sets the ceiling of those units and seats. A
-lead never sets a ceiling above their own effective level, never the ceiling of the unit they lead or of a seat of
-their own, and never adds a lead to the unit they lead. Everyone else is refused, and told why.
-
-This module holds the rules as pure functions on a ``Chart``, a snapshot of the tables; it imports nothing of the
-server, so the CLI and the web contract may read its names.
-"""
+"""The org chart of the hub: units, the seats people and agent profiles hold in them, and the autonomy ceilings
+(docs/autonomy.md); the routes and writes live under ``evo_agents.hub.server.orgs``."""
 
 from __future__ import annotations
 
@@ -30,14 +12,14 @@ from evo_agents.hub.autonomy import levels as autonomy_levels
 from evo_agents.hub.autonomy.levels import LEVELS, Source, rank
 
 LOWEST, HIGHEST = LEVELS[0], LEVELS[-1]
-COHORT_LEVEL = "A1"  # a cohort created without a level gets this ceiling (the member's answer 3 of 2026-10-22)
+COHORT_LEVEL = "A1"
 ROOT_SLUG = "root"
 ROOT_NAME = "Organization"
 ORG, TEAM, COHORT = UNIT_KINDS = ("org", "team", "cohort")
-CHILD_KINDS = (TEAM, COHORT)  # the root alone is of kind org
+CHILD_KINDS = (TEAM, COHORT)
 LEAD, MEMBER, INTERN, AGENT = ROLES = ("lead", "member", "intern", "agent")
 PERSON_ROLES = (LEAD, MEMBER, INTERN)
-UNIT, SEAT = SCOPES = ("unit", "seat")  # autonomy_ceilings.scope
+UNIT, SEAT = SCOPES = ("unit", "seat")
 SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}$"
 SLUG = re.compile(SLUG_PATTERN[1:-1])
 MAX_NAME_CHARS = 200
@@ -54,10 +36,10 @@ class Unit:
     ends_on: date | None = None
     archived_at: datetime | None = None
     revision: int = 1
-    ceiling: str | None = None  # the level of its newest ceiling revision; None without one
-    overrides: dict[str, str] = field(default_factory=dict, hash=False)  # its class overrides, Kn: mode
-    environments: tuple[str, ...] = ()  # the environments it allows; empty: no limit
-    workers: tuple[str, ...] = ()  # the workers it allows; empty: no limit
+    ceiling: str | None = None
+    overrides: dict[str, str] = field(default_factory=dict, hash=False)
+    environments: tuple[str, ...] = ()
+    workers: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -68,7 +50,7 @@ class Seat:
     user_id: int | None = None
     profile_id: int | None = None
     primary: bool = False
-    reports_to: int | None = None  # a seat of a person
+    reports_to: int | None = None
     sponsor_id: int | None = None
     starts_on: date | None = None
     ends_on: date | None = None
@@ -82,7 +64,7 @@ class Seat:
 @dataclass(frozen=True)
 class Effective:
     level: str
-    source: str  # "unit:<slug>" or "seat:<id>"
+    source: str
 
 
 @dataclass
@@ -289,7 +271,7 @@ def unit_leads(chart: Chart, user_id: int, today: date) -> list[int]:
 class Actor:
     user_id: int
     login: str
-    admin: bool  # a hub admin, from EVO_HUB_ADMINS
+    admin: bool
 
 
 def _led(chart: Chart, actor: Actor, today: date) -> list[Unit]:

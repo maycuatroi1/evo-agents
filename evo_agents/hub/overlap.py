@@ -1,11 +1,5 @@
-"""Whether a step about to run touches files another run of the same plan and repo is editing now. Pure functions over
-JSON values, standard library only; the hub's claim (``evo_agents.hub.server.runs.service.overlap``) feeds them.
-
-A step names the paths it works on in its ``what`` and ``note`` (``step_paths``): a word with a known file extension, or
-a directory ending in a slash. The files a running run edited come from its ``tool_call`` events, read as
-``evo_agents.hub.sessions.facets.core`` reads them (``edited_paths``). A path of a step meets an edited file when the file ends with
-it at a directory boundary (the events hold absolute paths of the worker's worktree) or, for a directory, lies in it.
-"""
+"""Whether a step about to run touches files another run of the same plan and repo is editing now.
+Pure functions over JSON values (docs/workers.md, Step runs that edit the same files)."""
 
 from __future__ import annotations
 

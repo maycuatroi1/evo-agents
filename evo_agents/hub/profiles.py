@@ -1,53 +1,5 @@
-"""Agent profiles: who an agent of a project is (handle, name, avatar, colour, description, instructions) and what its
-runs may use, on eight axes (``docs/hub.md``, section "Agent profiles").
-
-A profile belongs to a project, whose admins manage it; every member of the project reads it. Its handle is unique on
-the hub and never equal to the name of a project, except for the project's default profile, whose handle is the
-project's name (``@<project>``): every project has one, with every permission and no instructions, and a run whose
-dispatch names no profile runs under it, as runs ran before profiles existed. A profile only narrows what the member
-who dispatches a run has (their workers, their secrets, the projects they write to), with one exception: the accounts
-of the agent itself (``evo_agents.hub.server.agent_accounts``), env secrets the profile owns, which its runs are leased
-on the workers they are bound to in place of the dispatcher's secrets for the same variables, whatever the
-credential axis says.
-
-Each axis is ``{"mode": "all"}`` or ``{"mode": "allowlist", "allow": [...]}``; ``all`` is the default, and an
-allowlist never grows by itself when a secret, a skill or a worker is added. What an allowlist names, by axis:
-
-- ``credential``: secret names, and ``github-app`` for the token of the hub's GitHub App;
-- ``tool``: the words of TOOLS (``read``, ``edit``, ``bash``, ``web``, ``agent``) and ``mcp:<server>``;
-- ``skill``: skill names, global or of the project, compared ignoring case;
-- ``worker``: worker names, ``label:<label>`` for every worker carrying that label, or ``pool:<name>`` for every node
-  of that worker pool, compared ignoring case;
-- ``project``: project names, the other projects whose runs the profile may take (its own always);
-- ``model``: model names, as a runtime names them;
-- ``runtime``: ``claude-code``, ``opencode``, ``codex``, and the runtimes of plugins, ``<plugin>/<name>``
-  (``evo_agents.plugins.runtimes``);
-- ``environment``: where the agent runs, in order of preference: ``host``, the worker's own machine, and the
-  environments of plugins, ``<plugin>/<name>``, each a container (``evo_agents.plugins.run_environments``). An axis of
-  mode all runs on the host, as every run ran before the axis; so does a profile version written before it, which
-  names seven axes (``rule``).
-
-The hub enforces credential, skill, worker, project, model, runtime and environment when it dispatches, hands out and
-leases a run (a claim picks the first environment of the allowlist the claiming worker takes); the worker's adapter
-enforces tool, skill and model in the agent session, from the profile the claim carries (``RunSpec.profile``), and
-its container provider the environment (``evo_agents.worker.environments``). A worker whose daemon does not say it does (``runs.AGENT_PROFILES``) never claims a run whose
-profile limits tool, skill or model, or adds instructions. Every edit of a profile raises its version; a run records
-the profile and version it was dispatched under, and the hub applies that version's rules to it.
-
-A profile may hold up to MAX_STARTERS starters, each of at most MAX_STARTER_CHARS characters: questions the chat home
-of the web offers a person who has not written to the agent yet. The default profile may have some too.
-
-A profile runs on a worker (``worker``, the default) or on the hub (``hub``): ``runs_on``, one of RUNS_ON (since 0217).
-
-A profile may also attach agent packs of plugins (``evo_agents.plugins.agent_packs``), at most MAX_PACKS, each pinned at
-a version of its plugin: ``{"plugin", "name", "version"}``. A pack it attaches counts as named on its skill and tool
-axes: the skills of the pack pass the skill axis and its MCP servers the tool axis (``mcp:<server>``), since pinning
-the pack at a version is the admin's consent to what that version holds; the axes still limit everything else, and a
-pack widens no other axis. Only a worker whose daemon builds packs (``runs.AGENT_PACKS``) and whose owner accepted
-each plugin takes such a run (``packs_unfit``).
-
-Standard library only: the command line and the worker import this module on a core install.
-"""
+"""Agent profiles: who an agent of a project is and what its runs may use, on each axis (``docs/hub.md``, section
+"Agent profiles"). Standard library only: the command line and the worker import it on a core install."""
 
 from __future__ import annotations
 
@@ -62,29 +14,26 @@ AXES = ("credential", "tool", "skill", "worker", "project", "model", "runtime", 
 MODES = ("all", "allowlist")
 ALL, ALLOWLIST = MODES
 
-HANDLE_PATTERN = r"^[a-z0-9][a-z0-9-]{0,99}$"  # a project name's, since a default profile's handle is one
+HANDLE_PATTERN = r"^[a-z0-9][a-z0-9-]{0,99}$"
 HANDLE = re.compile(HANDLE_PATTERN[1:-1])
 MAX_NAME_CHARS = 80
 MAX_DESCRIPTION_CHARS = 1000
 MAX_INSTRUCTIONS_CHARS = 8000
-MAX_STARTERS = 4  # the starters of a profile: questions the chat home offers before a first message
+MAX_STARTERS = 4
 MAX_STARTER_CHARS = 120
-RUNS_ON = ("worker", "hub")  # where a profile's runs run; the check agent_profiles_runs_on_check holds it
+RUNS_ON = ("worker", "hub")
 DEFAULT_RUNS_ON = "worker"
-MAX_ALLOW = 200  # items in one allowlist
-MAX_PACKS = 16  # agent packs one profile attaches; the check agent_profiles_packs_check of schema 0041 holds it too
+MAX_ALLOW = 200
+MAX_PACKS = 16
 COLOR_PATTERN = r"^#[0-9a-f]{6}$"
-DEFAULT_COLOR = "#475569"  # the default profile of every project
+DEFAULT_COLOR = "#475569"
 PALETTE = ("#2563eb", "#7c3aed", "#db2777", "#dc2626", "#d97706", "#16a34a", "#0891b2", "#4f46e5")
 
-GITHUB_APP = "github-app"  # the credential allowlist's name for a token of the hub's GitHub App
+GITHUB_APP = "github-app"
 MCP_PREFIX = "mcp:"
 LABEL_PREFIX = "label:"
-POOL_PREFIX = "pool:"  # the worker axis's name for every node of a worker pool, those that join later too
+POOL_PREFIX = "pool:"
 
-# The runtime-neutral words of the tool axis, and what each covers. ``mcp:<server>`` covers the tools of one MCP
-# server. Tools that only keep the agent's own notes (a to-do list) are always there. Each runtime's adapter turns the
-# words into its own tool names; a word it cannot turn off fails a run whose profile leaves the word out.
 TOOLS = {
     "read": "read files and search them",
     "edit": "create and change files",
@@ -92,11 +41,11 @@ TOOLS = {
     "web": "fetch web pages and search the web",
     "agent": "start subagents",
 }
-_SECRET = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # evo_agents.hub.credentials.core.SECRET_NAME
-_SKILL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")  # evo_agents.hub.skills.NAME
-_WORKER = re.compile(r"[a-z0-9][a-z0-9._-]{0,99}")  # a worker's name, lowered
-_LABEL = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")  # a worker's label, lowered
-_POOL = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")  # a worker pool's name, lowered
+_SECRET = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+_SKILL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
+_WORKER = re.compile(r"[a-z0-9][a-z0-9._-]{0,99}")
+_LABEL = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")
+_POOL = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")
 _MCP_SERVER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 _LINE = re.compile(r"[^\x00-\x1f\x7f]+")
 

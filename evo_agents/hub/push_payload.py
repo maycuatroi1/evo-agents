@@ -1,19 +1,4 @@
-"""What a push notification carries, the same for every sender (Web Push, APNs, FCM): a JSON object of a title, a body,
-the absolute URL of the hub page it opens, a tag (one per notification, so a later push of it replaces the earlier
-one), its kind and its project. Pure functions on the standard library.
-
-A notification of a project the hub sink's clearance keeps from Telegram (``extra.restricted``, as
-``notifications.service.member_channels.prepare`` reads it for the clearance Telegram has), or of a member who chose to
-hide details (``extra.hide_details``), carries the kind of thing alone as its title ("Decision needed", "Run failed"),
-the project's name as its body, and the link: nothing of what it is about. Any other carries its title and, for a
-decision, its question and the label of the option its agent recommends; for the summary push of Today
-(SUMMARY_NOTICES), its sentence, which counts things and names none of them; for anything else, the kind of thing and
-the project. No push carries a decision's context, a file or its link, an image, a token or a code: none of them is
-read here. The words are English, as the hub's web is.
-
-A payload is at most MAX_PAYLOAD_BYTES of UTF-8 JSON, under the 4 KB Web Push, APNs and FCM each take with room for
-a sender's own keys: the body is cut first, then the title.
-"""
+"""What a push notification carries, the same for every sender (Web Push, APNs, FCM)."""
 
 from __future__ import annotations
 
@@ -22,10 +7,10 @@ import json
 from evo_agents.hub import telegram
 
 MAX_PAYLOAD_BYTES = 3072
-BODY_CHARS = 300  # of a decision's question in a push's body
+BODY_CHARS = 300
 KIND_WORDS = {"decision": "Decision needed", "proposal": "Proposal to review"}
 NOTICE = "Notice"
-SUMMARY_NOTICES = ("today",)  # runs.NOTICE_KINDS: Today's summary, whose body its push carries
+SUMMARY_NOTICES = ("today",)
 FALLBACK_LINK = "/inbox"
 TEST_KIND = "test"
 TEST_TITLE = "Test notification"

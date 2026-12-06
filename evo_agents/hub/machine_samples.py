@@ -1,15 +1,5 @@
-"""The samples of machines (plan worker-machine-health, criterion a3): one row of ``tables.machine_samples`` a machine
-and owner a minute, however many of the owner's daemons on it send heartbeats. The owner is part of the key: the key of
-a machine is its hostname or what its daemons say, which two members can share or forge, so a member reads only the
-rows of the owners whose workers they list on it (``evo_agents.hub.server.workers.repository.machines``).
-
-Each heartbeat adds itself to the row of its machine's minute with one upsert that reads nothing first (``record``): it
-counts the heartbeat, adds its worker to those that sent one, and sets each figure its health gives, keeping the one
-before where it gives none. ``prune`` (the job hub.prune_machine_samples, daily) deletes the rows older than
-EVO_HUB_WORKER_SAMPLE_DAYS days.
-
-SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server``.
-"""
+"""The samples of machines: one row a machine, owner and minute of heartbeats. The owner is part of the key, since
+two members can share or forge a machine's key."""
 
 from __future__ import annotations
 

@@ -1,40 +1,27 @@
-"""The web terminal's wire format, shared by the api's relay (``evo_agents.hub.server.runs.routes.terminal``) and the worker
-daemon. Standard library only. ``docs/workers.md`` describes the relay.
-
-A frame is one binary websocket message of at most MAX_FRAME_BYTES, whose first byte is its type, as in ttyd: INPUT
-from the browser (keys typed, text pasted), OUTPUT from the worker (what the terminal printed) and RESIZE from the
-browser (the terminal's new size). The bytes after the type are the payload; a RESIZE payload is the columns, then
-the rows, each an unsigned 16-bit big-endian integer from 1 to MAX_SIZE.
-
-The browser's first message is the hello, a text message: ``{"csrf": "<the session's X-Evo-CSRF value>", "cols":
-120, "rows": 40}``, the size optional (both or neither). Every message after it is a frame.
-
-A socket the hub closes carries one of the CLOSE_* codes, so either end can tell a lost session from a refusal and
-from the other end leaving.
-"""
+"""The web terminal wire format, shared by the api relay and the worker daemon (``docs/workers.md``)."""
 
 from __future__ import annotations
 
 import struct
 
-INPUT = 0  # browser to worker: keys typed, text pasted
-OUTPUT = 1  # worker to browser: what the terminal printed
-RESIZE = 2  # browser to worker: columns and rows
+INPUT = 0
+OUTPUT = 1
+RESIZE = 2
 FROM_BROWSER = frozenset({INPUT, RESIZE})
 FROM_WORKER = frozenset({OUTPUT})
-MAX_FRAME_BYTES = 64 * 1024  # a whole frame, its type byte included
-MAX_SIZE = 1000  # columns or rows of a RESIZE
+MAX_FRAME_BYTES = 64 * 1024
+MAX_SIZE = 1000
 _SIZE = struct.Struct(">HH")
 
-CLOSE_NORMAL = 1000  # the other end left
-CLOSE_UNSUPPORTED = 1003  # a text message after the hello, an empty frame, or a type this end may not send
-CLOSE_TOO_BIG = 1009  # a frame over MAX_FRAME_BYTES
-CLOSE_UNAVAILABLE = 1011  # the hub could not check the request (its database did not answer)
-CLOSE_UNAUTHENTICATED = 4401  # no session or worker token, or one that is revoked, expired or unknown
-CLOSE_FORBIDDEN = 4403  # a credential that may not open this terminal
-CLOSE_TIMEOUT = 4408  # no hello in time, idle too long, or open too long
-CLOSE_BUSY = 4409  # the run's terminal is open in another browser, or its worker's end is connected already
-CLOSE_UPGRADE = 4426  # the worker speaks another version of the worker protocol
+CLOSE_NORMAL = 1000
+CLOSE_UNSUPPORTED = 1003
+CLOSE_TOO_BIG = 1009
+CLOSE_UNAVAILABLE = 1011
+CLOSE_UNAUTHENTICATED = 4401
+CLOSE_FORBIDDEN = 4403
+CLOSE_TIMEOUT = 4408
+CLOSE_BUSY = 4409
+CLOSE_UPGRADE = 4426
 MAX_REASON_BYTES = 123  # a websocket close reason, as UTF-8 (RFC 6455)
 
 

@@ -1,20 +1,5 @@
-"""Logging for the hub server: one JSON object per line on stderr, with secrets removed.
-
-Secrets are removed when a record is formatted, so a library that logs a DSN or a token is covered too:
-every value registered with ``register_secret`` (the DSN password, the Sentry DSN, the GitHub client secret, the
-session secret, the S3 key pair; on a worker, its token and each lease while a run holds it, which
-``unregister_secret`` drops again) becomes ``***``, and so does each line of at least 16 characters of such a value
-that spans lines, such as a private key, and so do the password of any URI or ``password=`` pair, hub tokens
-(``evh_...``) and web sessions (``evs_...``), GitHub tokens (``gho_...``, ``github_pat_...``), bearer credentials,
-the signature, access key id and session token of an S3 request or presigned URL, which is a bearer credential
-until it expires, and the value of every query parameter in ``QUERY_SECRETS`` (the OAuth code and state of a web
-sign-in callback among them), whichever logger wrote the URL. Worker tokens (``evw_...``) are masked as hub tokens are,
-and a worker pairing code as the hub shows it (``XXXX-XXXX``, upper case Crockford base32) becomes ``***`` whole; the
-parts of a UUID are left alone.
-With EVO_HUB_LOG_DIR set, a server command writes the same lines to files on a volume as well
-(``evo_agents.hub.log_files``).
-Standard library only: the CLI configures logging before it knows whether the hub-server extra is there.
-"""
+"""Logging for the hub server: one JSON object per line on stderr, with secrets masked when a record is formatted, so
+a library that logs a DSN or a token is covered too. Standard library only: the CLI configures logging early."""
 
 from __future__ import annotations
 
@@ -31,12 +16,11 @@ from evo_agents.secret_patterns import GITHUB_TOKEN, HUB_TOKEN, URI_PASSWORD
 
 MASK = "***"
 MIN_SECRET_LENGTH = 3  # shorter values would mask ordinary words; DSN passwords are never that short in use
-MIN_LINE_LENGTH = 16  # a line of a multi-line value is masked on its own from this many characters
+MIN_LINE_LENGTH = 16
 
-_secrets: Counter[str] = Counter()  # each form of a value to mask, with how many registrations want it masked
+_secrets: Counter[str] = Counter()
 _secrets_lock = threading.Lock()
 
-# Query parameters whose value is a credential, matched by name after ``?``, ``&`` or ``&amp;``, any case.
 QUERY_SECRETS = (
     "code",
     "state",
@@ -51,17 +35,12 @@ QUERY_SECRETS = (
 )
 
 _PATTERNS = (
-    # scheme://user:password@host, any scheme
     (URI_PASSWORD, r"\g<head>" + MASK + "@"),
-    # password=... in a libpq key=value DSN or a query string, quoted or bare
     (re.compile(r"(?P<head>\bpassword\s*=\s*)(?!\[secret:)(?:'(?:[^'\\]|\\.)*'|[^\s&]+)", re.I), r"\g<head>" + MASK),
     (HUB_TOKEN, r"\g<head>" + MASK),
-    # a pairing code, XXXX-XXXX of Crockford base32 (no I, L, O or U), standing on its own
     (re.compile(r"(?<![A-Za-z0-9_-])[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}(?![A-Za-z0-9_-])"), MASK),
     (GITHUB_TOKEN, r"\g<head>" + MASK),
     (re.compile(r"(?P<head>\bBearer\s+)[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE), r"\g<head>" + MASK),
-    # SigV4: X-Amz-Signature= and X-Amz-Credential= of a presigned URL, Signature= and Credential= of a header,
-    # and the "Signature:" line botocore logs at debug level
     (re.compile(r"(?P<head>\bSignature(?:=|:\s*))[0-9A-Fa-f]{16,}"), r"\g<head>" + MASK),
     (re.compile(r"(?P<head>\bCredential=)[A-Za-z0-9]+"), r"\g<head>" + MASK),
     (re.compile(r"(?P<head>\bX-Amz-Security-Token=)[^&\s\"']+", re.IGNORECASE), r"\g<head>" + MASK),
@@ -75,9 +54,8 @@ _PATTERNS = (
 )
 
 QUIET_LOGGERS = {
-    "alembic.runtime.plugins": logging.WARNING,  # a line per Alembic plugin on every import
-    # A line per outbound request with its full URL, query string included; the GitHub client logs its own line per
-    # call, with the path only. mcp installs httpx2 and httpcore2, the successors, which Starlette's TestClient prefers.
+    "alembic.runtime.plugins": logging.WARNING,
+    # httpx logs every outbound URL, query string included, at INFO.
     "httpx": logging.WARNING,
     "httpcore": logging.WARNING,
     "httpx2": logging.WARNING,
@@ -87,10 +65,9 @@ QUIET_LOGGERS = {
     "botocore": logging.WARNING,
     "s3transfer": logging.WARNING,
     "urllib3": logging.WARNING,
-    "mcp.server.streamable_http": logging.WARNING,  # a line after every stateless /mcp request
+    "mcp.server.streamable_http": logging.WARNING,
 }
 
-# Attributes every LogRecord has; anything else on a record came from ``extra=`` and goes into the JSON.
 _RECORD_ATTRS = set(vars(logging.LogRecord("", 0, "", 0, "", None, None))) | {"message", "asctime", "color_message"}
 
 

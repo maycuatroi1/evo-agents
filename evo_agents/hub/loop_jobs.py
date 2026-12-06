@@ -1,15 +1,5 @@
-"""When the Loop of a project ticks (plan loop-engine, criterion a4): every 5 minutes, and on each of its events.
-
-A tick is the job ``hub.loop_tick`` of one project, deferred with lock and queueing lock ``loop:<project id>``
-(``jobs.loop_lock``): one tick of a project runs at a time, and at most one waits, which every event that comes
-meanwhile joins. ``hub.loop_ticks`` queues one for each project whose Loop is on (loop_states.enabled), every 5
-minutes; ``hub_events.record`` queues one in the transaction of each event of such a project (``on_event``), so the
-tick exists exactly when the event does. A project whose Loop is off gets no tick at all, nor does an archived one
-(``server.project_registry.routes.project_archive``), whose Loop counts as off.
-
-The tick's code is the server's (``evo_agents.hub.server.loop.tick``); this module imports no server module, so
-``hub_events`` and the worker's job list may import it (docs/structure.md, section Package boundaries).
-"""
+"""When the Loop of a project ticks: every 5 minutes, and on each of its events (docs/loop.md). One tick of a
+project runs at a time and at most one waits. Imports no server module, so hub_events may import it."""
 
 from __future__ import annotations
 

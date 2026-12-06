@@ -1,8 +1,4 @@
-"""The rule of a plan run's prompt that says how its agent records a step, and runs the step's verify once.
-
-The verify runs as a job of the worker (``evo-agents worker step KEY verify``, ``evo_agents.worker.verify_jobs``), which
-outlives the agent's turn; ``done`` with the same commands reuses its result while the worktree stays as it is.
-"""
+"""The rule of a plan run prompt that says how its agent records a step, and runs the step verify once."""
 
 from __future__ import annotations
 

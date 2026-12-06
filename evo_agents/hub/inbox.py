@@ -1,19 +1,4 @@
-"""What waits on a person across the hubs this machine is signed in to: the data behind ``evo-agents hub inbox``.
-
-A person who runs plans on more than one hub, or across many projects of one, used to find what waited on them with
-``hub notifications``, then ``hub decision show`` and ``hub run show`` once per item with the right ``--project``,
-the browser's Inbox for what those did not show, and ``EVO_HUB_HOME`` for a second hub. ``gather`` reads it all in
-one pass, per hub: the open decisions of every project the person reads, the runs that need a person (in review,
-waiting or parked on a question, failed or lost lately and neither run again nor closed in their plan, running with
-no event for a while, by the run's own last event), the
-unread notices that ask for an act, and the Curator's proposals that wait. Notices that only report (a merge, a push,
-files sent, a brief) are counted, not listed. ``locate`` finds one decision or run from an id or a link of the web
-without its project, and ``detail`` reads it whole: the decision, its run, the run's last events and leases, and the
-commands that act on it.
-
-Each item carries ``next``, the command that acts on it, with ``EVO_HUB_HOME=<dir>`` in front when the item's hub is
-not the login a bare ``evo-agents hub`` uses. Nothing here writes to a hub. Standard library and core modules only.
-"""
+"""What waits on a person across the hubs this machine is signed in to: the data behind evo-agents hub inbox."""
 
 from __future__ import annotations
 
@@ -39,20 +24,18 @@ from evo_agents.hub.client import (
 from evo_agents.hub.runs.core import QUIET_KINDS as RUN_QUIET_KINDS
 from evo_agents.hub.runs.core import QUIET_MINUTES
 
-STALE_MINUTES = QUIET_MINUTES  # a running run with no event for this long is listed as stale
-SINCE_HOURS = 72  # failed and lost runs that finished this recently are listed, unless run again
-EVENTS_SHOWN = 20  # the last events of a run ``detail`` reads
-MAX_PAGE = 200  # the most rows one list request of the hub answers
-TAIL_KINDS = ("agent_message_chunk", "tool_call", "user_message", "state", "system")  # the events ``detail`` shows
-TAIL_WINDOW = 4  # ``detail`` reads this many times the events it shows, since it skips the other kinds
-WORKERS = 8  # projects read at once
-# The run states that need a person, and those whose silence is worth a look.
+STALE_MINUTES = QUIET_MINUTES
+SINCE_HOURS = 72
+EVENTS_SHOWN = 20
+MAX_PAGE = 200
+TAIL_KINDS = ("agent_message_chunk", "tool_call", "user_message", "state", "system")
+TAIL_WINDOW = 4
+WORKERS = 8
 PERSON_STATES = ("review", "waiting", "parked", "failed", "lost")
 LIVE_STATES = ("running", "leased", "verifying")
-LATER_STATES = ("queued", "done", "cancelled")  # read only to see that a failed run's plan or step ran again
-PLAN_KINDS = ("plan", "step")  # the run kinds that do a plan's steps
-CLOSED_STEPS = ("done", "descoped")  # evo_agents.hub.plans.core.CLOSED_STEP_STATUSES: a step that needs no run any more
-# Notices that ask for an act; every other notice only reports, and is counted.
+LATER_STATES = ("queued", "done", "cancelled")
+PLAN_KINDS = ("plan", "step")
+CLOSED_STEPS = ("done", "descoped")
 ACTION_NOTICES = frozenset(
     {
         "run_failed",
@@ -77,8 +60,7 @@ ACTION_NOTICES = frozenset(
         "plan_idle",
     }
 )
-QUIET_KINDS = frozenset(RUN_QUIET_KINDS)  # a person's own session or a review of the hub's, never waiting on anyone
-# What an item is, in the order the person should see them.
+QUIET_KINDS = frozenset(RUN_QUIET_KINDS)
 ORDER = ("decision", "review", "credential", "failed", "lost", "waiting", "parked", "stale", "notice", "proposal")
 
 DECISION_LINK = re.compile(r"[?&#](?:decision=|run-decision-)(\d+)")
@@ -91,7 +73,7 @@ class Login:
     url: str
     login: str
     token: str
-    home: str | None  # the login directory to put in EVO_HUB_HOME, None for the one a bare command uses
+    home: str | None
 
     @property
     def prefix(self) -> str:
@@ -106,7 +88,7 @@ class HubInbox:
     url: str
     login: str
     items: list[dict] = field(default_factory=list)
-    reports: int = 0  # unread notices that only report
+    reports: int = 0
     error: str | None = None
 
     def to_json(self) -> dict:
@@ -116,7 +98,7 @@ class HubInbox:
 def _home_text(directory: Path) -> str:
     home = Path.home()
     try:
-        return "~/" + directory.expanduser().relative_to(home).as_posix()  # one separator on every OS
+        return "~/" + directory.expanduser().relative_to(home).as_posix()
     except ValueError:
         return str(directory)
 
@@ -306,7 +288,7 @@ def notice_items(notifications: list[dict], login: Login, now: datetime) -> tupl
     items, reports = [], 0
     for note in notifications:
         if note["kind"] == "decision":
-            continue  # read from the projects, with their whole question
+            continue
         if note["kind"] == "proposal":
             if note.get("proposal_state") not in (None, "open"):
                 continue
@@ -442,7 +424,7 @@ def gather(found: Iterable[Login], **options) -> list[HubInbox]:
 
 @dataclass(frozen=True)
 class Ref:
-    what: str  # "decision" or "run"
+    what: str
     id: int
     project: str | None = None
     host: str | None = None

@@ -1,35 +1,5 @@
-"""The rules of the hub as it models them (plan corrections-reach-every-run, criterion a1): pure functions and
-constants, standard library only, so the api, the command line and the MCP tools share them. ``evo_agents.hub.server.
-rules`` holds the routes and the writes.
-
-A rule is one thing an agent must do or never do, said once by the person who corrected it, so that every run and
-session it applies to reads it. Its scope is ``personal`` (one person's, in every project they work in), ``project``
-(every run of a project) or ``repo`` (the runs of a project that work in one of its repos, under ``path`` when it
-names one). Its status is ``proposed`` (waiting for a person to accept it), ``active`` (loaded) or ``retired`` (kept,
-no longer loaded). It names where it came from (``source``: a correction in a run, a chat or a local session, a
-memory, the Curator, or a person writing it by hand), carries a sensitivity label as every object of a project does,
-and counts its recurrences: each time a correction said it again while it was active, with the words of that
-correction as evidence.
-
-Its code is ``R-<number>``, given in order on the hub and never given again: a rule is retired, never deleted. Every
-write is a revision, kept. A rule is not a memory: the memory files of Claude Code keep their four types, and a
-feedback memory stays its writer's own; ``evo-agents hub rule set --from-memory NAME`` copies one into a rule that
-keeps a link to it.
-
-The active rules reach the agents they apply to as a block (``block``): the prompt of every run but a command, chat
-runs too (``evo_agents.hub.server.context_rules``, policy key ``context.rules``), and the context a local session of
-the evo-hub plugin starts with (``evo_agents.hub.hooks``). The block lists the personal rules first, then the rules of
-a repo, then those of the project, each by recurrences then code, within BLOCK_BYTES of its own: a rule whose line does
-not fit is cut, and the hub records it as such for the run (``LOAD_OUTCOMES``).
-
-When a person corrects an agent, the agent proposes a rule (``evo-agents worker rule propose`` in a run, ``evo-agents
-hub rule propose`` or the MCP tool ``rule_propose`` in a local session) with the words of the correction as evidence.
-A proposal that says what an active rule in its reach says already (``matching``: the rule it names, else the one
-whose words are closest, at SAME_WORDS or more) is a recurrence of that rule, not a new rule; any other is a proposed
-rule shown to the person who corrected, to accept, edit or drop, which expires (is retired) after PROPOSAL_DAYS with no
-answer. Each day the hub posts SIGNAL_KEY for each project with rules: the share of the corrections of the day before
-that said an active rule again.
-"""
+"""The rules of the hub as it models them: pure functions and constants shared by the api, the command line and the
+MCP tools. ``evo_agents.hub.server.rules`` holds the routes and the writes."""
 
 from __future__ import annotations
 
@@ -43,36 +13,36 @@ SCOPES = ("personal", "project", "repo")
 PERSONAL, PROJECT, REPO = SCOPES
 STATUSES = ("proposed", "active", "retired")
 PROPOSED, ACTIVE, RETIRED = STATUSES
-SOURCES = ("manual", "memory", "run", "chat", "session", "curator")  # where a rule, or a recurrence, came from
+SOURCES = ("manual", "memory", "run", "chat", "session", "curator")
 MANUAL, MEMORY, RUN, CHAT, SESSION, CURATOR = SOURCES
-RECURRENCE_SOURCES = ("run", "chat", "session", "curator")  # where a correction that said a rule again was read
+RECURRENCE_SOURCES = ("run", "chat", "session", "curator")
 MAX_CONTENT_CHARS = 4000
 MAX_NOTE_CHARS = 1000
-MAX_EVIDENCE_CHARS = 1000  # the words of the correction a recurrence keeps
-MAX_SOURCE_REF_CHARS = 500  # run:<id>, chat:<id>/<message>, memory:<id>
+MAX_EVIDENCE_CHARS = 1000
+MAX_SOURCE_REF_CHARS = 500
 MAX_REPO_CHARS = 200
 MAX_PATH_CHARS = 500
 MAX_LABEL_KEYS = 8
-SHOWN_RECURRENCES = 20  # the newest recurrences ``show`` lists
+SHOWN_RECURRENCES = 20
 CODE = re.compile(r"R-([1-9][0-9]{0,17})")
-REF = r"^R-[1-9][0-9]{0,17}$"  # a rule's code
-FIELDS = ("content", "status", "label")  # what a revision holds
-LOAD_OUTCOMES = ("loaded", "cut")  # rule_loads.outcome: in a run's prompt, or left out of it by the budget
+REF = r"^R-[1-9][0-9]{0,17}$"
+FIELDS = ("content", "status", "label")
+LOAD_OUTCOMES = ("loaded", "cut")
 LOADED, CUT = LOAD_OUTCOMES
-SHOWN_LOADS = 20  # the newest loads ``show`` lists
-BLOCK_BYTES = 8 * 1024  # the block of active rules, at most: a budget of its own, apart from the confirmed answers'
+SHOWN_LOADS = 20
+BLOCK_BYTES = 8 * 1024
 BLOCK_TITLE = "# Rules"
-SCOPE_ORDER = {PERSONAL: 0, REPO: 1, PROJECT: 2}  # how a block orders the scopes
-CORRECTION_SOURCES = RECURRENCE_SOURCES  # a rule or a recurrence that came from a correction
-PROPOSAL_DAYS = 7  # a proposed rule nobody answered is retired after this many days
+SCOPE_ORDER = {PERSONAL: 0, REPO: 1, PROJECT: 2}
+CORRECTION_SOURCES = RECURRENCE_SOURCES
+PROPOSAL_DAYS = 7
 EXPIRED_NOTE = f"expired: nobody answered the proposal in {PROPOSAL_DAYS} days"
 DROPPED_NOTE = "dropped by the person it was proposed to"
-SAME_WORDS = 0.6  # how close the words of a proposal and of an active rule are for one to say the other
-SIGNAL_KEY = "delivery.repeat_correction_rate"  # the share of a day's corrections that said an active rule again
+SAME_WORDS = 0.6
+SIGNAL_KEY = "delivery.repeat_correction_rate"
 SIGNAL_SOURCE = "hub.rule_upkeep"
-INGEST_KEY = "hub-rules"  # the ingest key of a project the hub posts SIGNAL_KEY with
-NOTICE = "rule_proposed"  # the notice the person a rule is proposed to gets (runs.NOTICE_KINDS)
-NO_PROPOSAL_KINDS = ("command", "browser", "question")  # runs with no agent a person corrects
+INGEST_KEY = "hub-rules"
+NOTICE = "rule_proposed"
+NO_PROPOSAL_KINDS = ("command", "browser", "question")
 PROPOSE_COMMAND = "evo-agents worker rule propose"
 PROPOSE_RULE = (
     "- When a person corrects you (says you did something wrong, or repeats what they told you before), propose the "

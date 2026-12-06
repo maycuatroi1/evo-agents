@@ -1,21 +1,4 @@
-"""``claude setup-token`` for ``evo-agents hub account login``: running it unchanged, and reading the token it prints.
-
-``claude setup-token`` is Anthropic's own sign-in of Claude Code: it opens claude.ai in the browser and, once the
-member approves there, prints an OAuth token that lives a year, for CLAUDE_CODE_OAUTH_TOKEN. Nothing here calls an
-OAuth endpoint, keeps a refresh token or mints anything: ``run`` starts ``claude setup-token`` on a terminal of its
-own (a pseudo-terminal), relays its screen to the member and their keys to it, and keeps what it printed in memory
-alone, never in a file. Claude Code draws its screen with cursor moves (a space is often a jump to a column), so
-``Screen`` replays the output on a grid the size of that terminal, and ``find_token`` reads the token off the grid,
-joining it again where the screen's width wrapped it.
-
-The token never reaches the member's screen through the relay: from the first byte of it on, ``Mask`` passes on only
-the escape sequences that set or reset the terminal's modes, so the terminal comes back as Claude Code left it. When
-the grid holds no token (a sign-in cancelled, a version of Claude Code that prints it otherwise), ``run`` gives None
-and the command asks for the token instead, so a change on Anthropic's side never leaves the member stuck.
-
-Standard library only, like the rest of the client. ``pty`` is POSIX; elsewhere ``run`` lets ``claude setup-token``
-use the terminal itself and gives None, so the member pastes what it printed.
-"""
+"""Runs ``claude setup-token`` for ``evo-agents hub account login`` and reads the token it prints off the screen."""
 
 from __future__ import annotations
 
@@ -32,16 +15,14 @@ import warnings
 from datetime import date, timedelta
 
 ENV_VAR = "CLAUDE_CODE_OAUTH_TOKEN"
-LEAD = "sk-ant-"  # how every key and token of Anthropic starts
-API_KEY_LEAD = "sk-ant-api"  # an API key of the Anthropic Console, which goes in ANTHROPIC_API_KEY
+LEAD = "sk-ant-"
+API_KEY_LEAD = "sk-ant-api"
 TOKEN = re.compile(r"sk-ant-[a-z]{2,}[0-9]*-[A-Za-z0-9_-]{20,}")
 PART = re.compile(r"[A-Za-z0-9_-]+")
-DEFAULT_SIZE = (80, 24)  # columns and rows, when no terminal says its own
-LINGER_S = 5.0  # how long claude setup-token may run on once the token is out, before it is stopped
+DEFAULT_SIZE = (80, 24)
+LINGER_S = 5.0
 TICK_S = 0.5
 
-# What a terminal reads in the output besides text: CSI sequences (the parameters and the final byte kept), OSC, DCS,
-# APC, PM and SOS strings up to BEL or ST, other escapes of one or two characters, and control characters.
 ESCAPE = re.compile(
     r"\x1b\[(?P<params>[0-?]*)[ -/]*(?P<final>[@-~])"
     r"|\x1b[\]P_^X][^\x07\x1b]*(?:\x07|\x1b\\)?"
@@ -49,7 +30,7 @@ ESCAPE = re.compile(
     r"|[\x00-\x1f\x7f]"
 )
 CSI = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
-MODES = re.compile(rb"\x1b\[[?<>=]?[0-9;:]*[hlmu]")  # set and reset a mode, pop the keyboard protocol, colours
+MODES = re.compile(rb"\x1b\[[?<>=]?[0-9;:]*[hlmu]")
 RESTORE = b"\x1b[0m\x1b[?25h"
 
 
@@ -95,7 +76,7 @@ class Screen:
             width = 2 if unicodedata.east_asian_width(char) in "WF" else 0 if unicodedata.combining(char) else 1
             if width == 0:
                 continue
-            if self.col + width > self.cols:  # the right margin: the text goes on at the start of the next row
+            if self.col + width > self.cols:
                 self.col = 0
                 self._line_feed()
             self.grid[self.row][self.col] = char
@@ -144,7 +125,7 @@ class Screen:
             self.row -= 1
 
     def _csi(self, params: str, final: str) -> None:
-        if params[:1] in ("?", "<", ">", "="):  # a private mode or query: nothing on the screen moves
+        if params[:1] in ("?", "<", ">", "="):
             return
         numbers = [int(part) if part.isdigit() else 0 for part in params.split(";")] if params else []
         first = numbers[0] if numbers else 0
@@ -216,7 +197,6 @@ def _absolute(numbers: list[int], index: int) -> int:
     return max(value, 1) - 1
 
 
-# Where each CSI sequence that moves the cursor puts it, from (count, parameters).
 MOVES = {
     "A": lambda s, n, _: (s.row - n, s.col),
     "B": lambda s, n, _: (s.row + n, s.col),
@@ -232,7 +212,6 @@ MOVES = {
     "H": lambda s, n, p: (_absolute(p, 0), _absolute(p, 1)),
     "f": lambda s, n, p: (_absolute(p, 0), _absolute(p, 1)),
 }
-# The method of Screen each CSI sequence that edits the screen calls, with its count and this.
 EDITS = {
     "@": ("_chars", "insert"),
     "P": ("_chars", "delete"),
@@ -252,9 +231,9 @@ def find_token(lines: list[str], cols: int) -> str | None:
         first = PART.match(line, start).group()
         end = start + len(first)
         rest = line[end:]
-        if rest[:1] not in ("", " "):  # cut short, such as with an ellipsis: not the whole token
+        if rest[:1] not in ("", " "):
             return None
-        if rest.strip():  # more text after a space on its row: the token ended there
+        if rest.strip():
             return _whole(first)
         indents = {start, 0} if end >= cols else {start}
         parts = [first]
@@ -264,7 +243,7 @@ def find_token(lines: list[str], cols: int) -> str | None:
                 break
             indent = len(following) - len(following.lstrip(" "))
             if indent not in indents or indent + len(part) > end:
-                return None  # not where a wrap of this token puts its next part, or longer than its rows
+                return None
             parts.append(part)
             if indent + len(part) < end:
                 break
@@ -306,7 +285,7 @@ class Mask:
                 self.write(match.group())
             end = match.end()
         tail = data.rfind(b"\x1b")
-        if tail >= end and len(data) - tail < 64:  # a sequence the next read completes
+        if tail >= end and len(data) - tail < 64:
             self.held = data[tail:]
 
     def close(self) -> None:
@@ -351,7 +330,7 @@ def run(claude: str, stdin=None, screen=None) -> str | None:
         import pty
         import termios
         import tty
-    except ImportError:  # no pseudo-terminal here: claude setup-token takes the terminal, the member pastes
+    except ImportError:
         subprocess.run([claude, "setup-token"], check=False)
         return None
     sizes = [terminal_size()]
@@ -371,7 +350,7 @@ def run(claude: str, stdin=None, screen=None) -> str | None:
             signal.signal(signal.SIGWINCH, resized)
         mask.close()
         os.close(master)
-    shown = Screen(*sizes[-1])  # the size the token was printed at, most likely
+    shown = Screen(*sizes[-1])
     shown.feed(output.decode("utf-8", errors="replace"))
     return find_token(shown.lines(), shown.cols)
 

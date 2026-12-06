@@ -1,32 +1,5 @@
-"""The machines that run workers (plan worker-machine-health): the key that groups the workers of one machine, the
-figures a heartbeat's health gives of it, and its states, which the API, the CLI, the notices and the web all take from
-here.
-
-A machine's key is what its daemon sends as ``machine`` (``m-`` and 16 hex digits of the sha256 of its machine id),
-and its hostname for a daemon that sends none (``key``). A machine exists only through its workers.
-
-Its states (``states``), in the order a list sorts them: offline_long, no heartbeat from any of its workers for
-OFFLINE_LONG; offline, every worker past ``runs.OFFLINE_AFTER_SECONDS``; no_runs_disk, a worker's disk band is low
-(``disk_band``), so the hub gives it no run; held_memory, its daemon has held claims back for want of memory
-for HELD_MEMORY_AFTER; quarantined, a worker of it lost runs and claims no new one until its quarantine ends
-(``WorkerFacts.quarantined_until``, docs/workers.md, Quarantine); not_ready, a worker that claims is not ready (a node
-of a pool whose doctor report has a high finding or is old); disk_low_soon, free disk under LOW_SOON_FACTOR times the
-reserve; cpu_saturated, CPU pressure at
-CPU_SATURATED_PCT or more for CPU_SATURATED_FOR, read from the machine's samples; draining, every worker drained;
-busy, a worker holds a run; never_connected, no worker of it has sent a heartbeat. A machine in none is healthy. An
-offline machine says nothing of its figures, which are as old as its last heartbeat. ``needs_you`` keeps the states a
-person acts on (NEEDS_YOU), offline only once it lasted OFFLINE_NEEDS_YOU_AFTER.
-
-Its heartbeat over the last HEARTBEAT_MINUTES (``heartbeat``) comes from the minutes of its samples: a minute with a
-sample had a heartbeat, one after the first sample without one missed it, one before the first was not recorded.
-
-A machine takes no run in the states of STOPPED. A stop opens when one of them is among its needs (``stop``: offline
-past OFFLINE_NEEDS_YOU_AFTER, held_memory after HELD_MEMORY_AFTER, no_runs_disk and quarantined at once), which the
-notice machine_stopped tells its owner once, and goes on while any of them, or offline_long, is among its states
-(``stopping``); the next stop after it ends is told again.
-
-Pure functions on plain values; nothing here imports ``evo_agents.hub.server``.
-"""
+"""The machines that run workers: the key that groups the workers of one machine, the figures a heartbeat's health
+gives of it, and its states, which the API, the CLI, the notices and the web all take from here."""
 
 from __future__ import annotations
 
@@ -36,7 +9,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import func
 
-KEY_PATTERN = r"^m-[0-9a-f]{16}$"  # what a daemon sends as machine; a hostname stands in for a daemon that sends none
+KEY_PATTERN = r"^m-[0-9a-f]{16}$"
 STATES = (
     "offline_long",
     "offline",
@@ -50,7 +23,7 @@ STATES = (
     "busy",
     "never_connected",
 )
-STOPPED = ("offline", "no_runs_disk", "held_memory", "quarantined")  # the states in which a machine takes no run
+STOPPED = ("offline", "no_runs_disk", "held_memory", "quarantined")
 NEEDS_YOU = ("offline_long", "offline", "no_runs_disk", "held_memory", "quarantined", "not_ready", "disk_low_soon")
 OFFLINE_LONG = timedelta(days=7)
 OFFLINE_NEEDS_YOU_AFTER = timedelta(minutes=15)
@@ -58,21 +31,17 @@ HELD_MEMORY_AFTER = timedelta(minutes=10)
 LOW_SOON_FACTOR = 1.5
 CPU_SATURATED_PCT = 50.0
 CPU_SATURATED_FOR = timedelta(minutes=15)
-DISK_LOW_GB = 20.0  # below this much free disk on its worktrees' drive a worker's disk is low, when it says no reserve
-# the headroom over its reserve a worker's disk is ok again past, when it says none: the larger of these gigabytes and
-# this share of the reserve (``disk_headroom``), what its cleanup frees by default (evo_agents.worker.home.disk_headroom)
+DISK_LOW_GB = 20.0
 DISK_HEADROOM_GB = 5.0
 DISK_HEADROOM_SHARE = 0.25
 DISK_BANDS = ("low", "ok")
-LOGIN_STATES = ("ok", "leased", "unauthorized", "missing", "unknown")  # a runtime's login, as its daemon checked it
-# The logins a runtime works with: its own, or none on the machine while its last run there authenticated with a lease
-# of the hub (``evo_agents.worker.health.LEASED``).
+LOGIN_STATES = ("ok", "leased", "unauthorized", "missing", "unknown")
 LOGGED_IN = ("ok", "leased")
-UNSUPPORTED = "unsupported"  # a self_update state: the daemon cannot update itself
-SELF_UPDATE_REASONS = ("self_update_unsupported", "self_update_failed")  # why a worker needs a person
-HEARTBEAT_MINUTES = 24 * 60  # the minutes up to the current one the heartbeat of a machine page covers
-HEARTBEAT_BAR_MINUTES = 15  # the minutes one bar of its strip holds
-MAX_GAPS = 20  # the newest runs of missed minutes it names
+UNSUPPORTED = "unsupported"
+SELF_UPDATE_REASONS = ("self_update_unsupported", "self_update_failed")
+HEARTBEAT_MINUTES = 24 * 60
+HEARTBEAT_BAR_MINUTES = 15
+MAX_GAPS = 20
 
 
 def disk_reserve(health: dict | None) -> float:
@@ -140,7 +109,7 @@ def sample_figures(health: dict | None) -> dict:
 @dataclass(frozen=True)
 class WorkerFacts:
     id: int
-    status: str  # runs.worker_status: online, draining or offline (a revoked worker is no machine's)
+    status: str
     last_heartbeat_at: datetime | None
     drained: bool
     ready: bool
@@ -227,8 +196,8 @@ class Heartbeat:
     until: datetime
     received: int = 0
     missed: int = 0
-    bars: list[dict] = field(default_factory=list)  # {at, received, missed} each HEARTBEAT_BAR_MINUTES, oldest first
-    gaps: list[dict] = field(default_factory=list)  # {start, minutes}: the newest MAX_GAPS runs of missed minutes
+    bars: list[dict] = field(default_factory=list)
+    gaps: list[dict] = field(default_factory=list)
     gap_count: int = 0
 
 

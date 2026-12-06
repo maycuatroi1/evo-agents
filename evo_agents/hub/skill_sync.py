@@ -1,42 +1,5 @@
-"""``evo-agents hub skills publish|list|sync``: skill directories on the hub, and their copies in the skills directories
-of every agent runtime on this machine.
-
-``publish`` packs a directory (``evo_agents.hub.skills``) and checks, before sending anything, what the hub would
-refuse: a bundle over 10 MiB, a global skill without being a hub admin, a project skill without the writer role or a
-hub sink. Then it asks for an upload URL, PUTs the bundle, commits it and creates the version. A global skill takes an
-audience (AUDIENCES): ``everyone`` signed in, or hub ``admins`` alone; ``set_audience`` changes it alone. The hub lists
-and hands out a skill for admins to nobody else, so ``sync`` never writes one on another member's machine.
-
-``sync`` writes the latest version of every skill one sees into:
-
-- for a global skill, ``skills/`` in the directory of each runtime that has one here: ``~/.claude`` (or
-  $CLAUDE_CONFIG_DIR), ``~/.agents``, ``~/.codex`` (or $CODEX_HOME), ``~/.cursor``, ``~/.gemini``;
-- for a skill of a hub project, ``.claude/skills`` and ``.agents/skills`` in the project's harness root, where
-  ``hub registry pull`` places it, when that harness is on this machine. Such a directory keeps a ``.gitignore`` whose
-  block between MANAGED_BEGIN and MANAGED_END lists the skills synced there, so a commit leaves them out; the rest of
-  the file is the repo's own.
-
-Every skill written holds MARKER (``.evo-hub.json``: name, scope, project, version, sha256, tree, synced_at), ``tree``
-being the digest of its files as written (``tree_digest``). Sync changes only directories holding a marker of their
-place, and never a symbolic link, ``synced/``, ``learned/``, ``.learned/``, ``.system/``, a hidden entry or a directory
-without a marker. For each skill of a skills directory:
-
-- missing: installed;
-- a marker of an older version: updated;
-- the latest version, but files changed since it was written: replaced, after the changed copy is saved;
-- a directory without a marker: reported and left alone, unless ``--adopt``, which saves it, then replaces it;
-- a marker of a skill the hub no longer lists there: saved, then removed;
-- a symbolic link, or anything that is not a directory: reported and left alone.
-
-Saved copies go to ~/.evo/hub/backups/<UTC timestamp>/<global | project/NAME>/<runtime>/<skill>, before anything
-replaces them. ``--check`` only reads: it reports what a sync would do and writes nothing, downloads nothing.
-
-A sync downloads every bundle it needs through the presigned GETs the hub hands out after its read check, and checks
-each one's size and SHA-256 against what the hub recorded and its contents (``read_bundle``) before writing anything:
-one bad bundle stops the sync with nothing written. A skill is then written under a hidden temporary name inside its
-skills directory and renamed into place; a directory it replaces is renamed aside first, and renamed back if the
-second rename fails. One sync runs at a time per machine, under a lock in ~/.evo/hub. Standard library only.
-"""
+"""``evo-agents hub skills publish|list|sync``: skill directories on the hub, and their copies in the skills
+directories of every agent runtime on this machine."""
 
 from __future__ import annotations
 
@@ -82,28 +45,27 @@ from evo_agents.infra.files import write_atomic
 from evo_agents.infra.lock import FileLock
 
 RUNTIMES = ("claude", "agents", "codex", "cursor", "gemini")
-PROJECT_RUNTIMES = ("claude", "agents")  # the runtimes reading skills from a repo
+PROJECT_RUNTIMES = ("claude", "agents")
 RUNTIME_VARIABLES = {"claude": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME"}
-KEPT = frozenset({"synced", "learned", ".learned", ".system"})  # other tools' directories among the skills
+KEPT = frozenset({"synced", "learned", ".learned", ".system"})
 SCOPES = ("global", "project")
-AUDIENCES = ("everyone", "admins")  # evo_agents.hub.server.skill_bundles.models.skills.AUDIENCES
+AUDIENCES = ("everyone", "admins")
 PROJECT = re.compile(r"[a-z0-9][a-z0-9-]{0,99}")
 COMMIT = re.compile(r"[0-9a-f]{7,64}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 MANAGED_BEGIN = "# >>> skills synced by `evo-agents hub skills sync`: kept out of git, do not edit this block"
 MANAGED_END = "# <<< evo-agents hub skills"
 GITIGNORE = ".gitignore"
-TEMP_PREFIX = ".evo-hub-"  # .evo-hub-new-<skill>-<random> while written, .evo-hub-old-<skill>-<random> while replaced
+TEMP_PREFIX = ".evo-hub-"
 TEMP_ENTRY = re.compile(r"\.evo-hub-(new|old)-.+")
 LOCK_FILE = "skills.lock"
 LOCK_TIMEOUT = 60.0
-TRANSFER_TIMEOUT = 120.0  # seconds for one PUT or GET of a bundle
+TRANSFER_TIMEOUT = 120.0
 CHUNK = 1024 * 1024
 BACKUPS = "backups"
 DIR_MODE = 0o700
 FILE_MODE = 0o644
 
-# What sync does to one skill of one skills directory; the first five write.
 INSTALL, UPDATE, RESTORE, ADOPT, REMOVE = "install", "update", "restore", "adopt", "remove"
 UNMANAGED, KEPT_AS_IS, CURRENT = "unmanaged", "kept", "current"
 WRITES = (INSTALL, UPDATE, RESTORE, ADOPT, REMOVE)
@@ -150,8 +112,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _OPENER = urllib.request.build_opener(_NoRedirect)
-# urllib would send Python-urllib/<version>, which some proxies in front of a store refuse (Cloudflare's Browser
-# Integrity Check answers 403, error 1010); every transfer names evo-agents, as the calls to the hub do.
+# Cloudflare's Browser Integrity Check refuses urllib's default Python-urllib User-Agent (403, error 1010).
 USER_AGENT = f"evo-agents/{__version__}"
 
 
@@ -262,7 +223,7 @@ def publish_bundle(
         not isinstance(u, dict) or u.get("sha256") != bundle.sha256 for u in uploads
     ):
         raise HubError(f"the hub at {hub.url} did not answer the upload request with this bundle")
-    for ticket in uploads:  # none when the holder has the bundle already
+    for ticket in uploads:
         put_bundle(ticket.get("url"), bundle.data)
         hub.call("POST", paths.BLOB_COMMIT, {**holder, "upload_ids": [ticket["upload_id"]]})
     body = {"sha256": bundle.sha256, "size": bundle.size}
@@ -354,7 +315,7 @@ class Action:
     action: str
     wanted: Wanted | None = None
     detail: str = ""
-    save: bool = False  # a copy goes to the backups before the directory is replaced or removed
+    save: bool = False
 
     def as_json(self) -> dict:
         return {
@@ -369,7 +330,7 @@ class Action:
 class Report:
     hub: str
     check: bool
-    targets: list[dict] = field(default_factory=list)  # {runtime, scope, project, directory, actions, gitignore}
+    targets: list[dict] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     backup: str | None = None
@@ -499,7 +460,7 @@ class SkillSync:
             return self.report
         self._fetch([action for _, actions in plans for action in actions])  # every check before any write
         with sync_lock(hub_dir()):
-            plans = [(target, self._plan(target, wanted)) for target in targets]  # as it is now, under the lock
+            plans = [(target, self._plan(target, wanted)) for target in targets]
             self._fetch([action for _, actions in plans for action in actions])
             for target, actions in plans:
                 if any(action.action in WRITES for action in actions):
@@ -653,7 +614,7 @@ class SkillSync:
                 try:
                     candidate.mkdir(mode=DIR_MODE)
                     break
-                except FileExistsError:  # two syncs within a second
+                except FileExistsError:
                     number += 1
                     candidate = base / f"{stamp}-{number}"
             self._backup = candidate
@@ -694,7 +655,7 @@ class SkillSync:
             if action.action == REMOVE:
                 aside = directory / f"{TEMP_PREFIX}old-{action.name}-{secrets.token_hex(4)}"
                 os.rename(final, aside)
-                shutil.rmtree(aside, ignore_errors=True)  # what is left is hidden, and removed by the next sync
+                shutil.rmtree(aside, ignore_errors=True)
                 return action
             contents = self._bundles[action.wanted.sha256]
             staging = Path(tempfile.mkdtemp(prefix=f"{TEMP_PREFIX}new-{action.name}-", dir=directory))

@@ -1,21 +1,5 @@
-"""The outputs of a run: the files its agent made that the hub keeps for the people who read the run. Both sides use
-this module: the hub (the package ``evo_agents.hub.server.outputs``: its routes, ``service.store`` and ``service.content``) and the machines
-that send outputs (a worker's run, a local session). Standard library only, as the client side runs on a core install.
-
-An output is one file of one run, from one of SOURCES: ``sent``, a file the agent sent on purpose (``evo-agents worker
-output``, SendUserFile, the Artifact tool, an attachment of a question or a chat message); ``tool``, an image the
-machine took out of a tool's result (a browser's screenshot, a Read of an image), which a project's admin may turn off
-(``projects.output_tool_images``); ``outputs``, a file the agent left in the run's ``.evo-run/outputs/`` (OUTPUTS_DIR).
-Its bytes are a blob of kind KIND in the blob store, held by the run's project; a run holds one output per SHA-256
-(the hub folds a file sent again into the output it has, keeping the source that is kept longest, KEPT_ORDER).
-
-Limits: MAX_FILE_BYTES a file, MAX_RUN_OUTPUTS outputs and MAX_RUN_BYTES bytes a run (the same SHA-256 counts once).
-A name is the file's name, or its path below OUTPUTS_DIR (``check_name``); a media type is one ``type/subtype``, no
-parameters (``check_media_type``). How the hub serves the bytes follows from the media type (``viewer``,
-``served_type``, ``content_policy``): HTML and SVG never run with the hub's origin, since their answer carries a
-Content-Security-Policy whose ``sandbox`` gives them an opaque origin and whose ``connect-src 'none'`` lets them call
-nothing; text of any kind is served as text/plain; a type no viewer shows is served as an attachment.
-"""
+"""The outputs of a run: the files its agent made that the hub keeps for the people who read the run.
+Shared by the hub and the machines that send outputs, so standard library only."""
 
 from __future__ import annotations
 
@@ -24,24 +8,24 @@ import re
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
-KIND = "run-output"  # the blob kind of an output's bytes (evo_agents.hub.blobs.core.KIND_LIMITS)
+KIND = "run-output"
 SENT, TOOL, OUTPUTS = "sent", "tool", "outputs"
 SOURCES = (SENT, TOOL, OUTPUTS)
-KEPT_ORDER = {TOOL: 0, OUTPUTS: 1, SENT: 2}  # a file sent twice keeps the source of these that ranks higher
-KEPT_SOURCES = (SENT, OUTPUTS)  # kept until someone deletes them; TOOL goes with the run's events
-OUTPUTS_DIR = ".evo-run/outputs"  # in a worker run's checkout, or above a plan run's worktrees
+KEPT_ORDER = {TOOL: 0, OUTPUTS: 1, SENT: 2}
+KEPT_SOURCES = (SENT, OUTPUTS)
+OUTPUTS_DIR = ".evo-run/outputs"
 
 MiB = 1024 * 1024
 MAX_FILE_BYTES = 200 * MiB
 MAX_RUN_OUTPUTS = 500
 MAX_RUN_BYTES = 1024 * MiB
-MAX_BATCH = 100  # outputs one request uploads or records
-MAX_ATTACHED = 20  # outputs one question or chat message names
+MAX_BATCH = 100
+MAX_ATTACHED = 20
 MAX_NAME_CHARS = 255
 MAX_CAPTION_CHARS = 2000
 MAX_TOOL_CALL_CHARS = 200
-MAX_INTERACTIVE_BYTES = 1 * MiB  # of an interactive answer: its HTML, CSS and script, libraries come from CDN_HOSTS
-DOWNLOAD_NAME_CHARS = 200  # of the ASCII name a download is offered under (evo_agents.hub.blobs.core.ATTACHMENT_NAME)
+MAX_INTERACTIVE_BYTES = 1 * MiB
+DOWNLOAD_NAME_CHARS = 200
 
 MEDIA_TYPE = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
@@ -53,7 +37,7 @@ IMAGE_TYPES = frozenset(
 )
 VIDEO_TYPES = frozenset({"video/mp4", "video/webm", "video/quicktime", "video/ogg"})
 AUDIO_TYPES = frozenset({"audio/mpeg", "audio/ogg", "audio/wav", "audio/webm", "audio/mp4", "audio/aac", "audio/flac"})
-TEXT_TYPES = frozenset(  # besides text/* (text/html aside): what the web shows as text, code or a table
+TEXT_TYPES = frozenset(
     {
         "application/json",
         "application/x-ndjson",
@@ -70,11 +54,9 @@ HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 SVG = "image/svg+xml"
 PDF = "application/pdf"
 
-# Content-Security-Policy of each answer of an output's bytes. A policy on an image, video or audio element's bytes
-# does nothing; it holds when the bytes are opened as a page of their own or in a frame, which only the hub's pages may
-# hold (frame-ancestors 'self').
+# A CSP on media bytes holds only when they open as a page or frame, and only the hub's pages may frame them.
 OPAQUE_POLICY = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'"
-HTML_POLICY = "; ".join(  # a page of its own, as a plugin's page is (evo_agents.hub.server.plugins.models.ui.UI_CSP)
+HTML_POLICY = "; ".join(
     (
         "default-src 'none'",
         "script-src 'unsafe-inline' 'unsafe-eval'",
@@ -92,8 +74,7 @@ HTML_POLICY = "; ".join(  # a page of its own, as a plugin's page is (evo_agents
         "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads",
     )
 )
-# An interactive answer in a chat that is not restricted: HTML_POLICY with scripts, styles, fonts and images of the hub's
-# own origin and of a fixed list of CDNs, which serve versioned packages; it still connects nowhere and posts no form.
+# The CDNs serve versioned packages; an interactive answer still connects nowhere and posts no form.
 CDN_HOSTS = ("https://esm.sh", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com")
 _CDN = " ".join(CDN_HOSTS)
 INTERACTIVE_POLICY = "; ".join(
@@ -272,7 +253,7 @@ def parse_range(header: str | None, size: int) -> tuple[int, int] | None | bool:
         return None
     if (first_text and not first_text.isdigit()) or (last_text and not last_text.isdigit()):
         return None
-    if not first_text:  # the last N bytes
+    if not first_text:
         tail = int(last_text)
         if tail == 0 or size == 0:
             return False
@@ -284,7 +265,7 @@ def parse_range(header: str | None, size: int) -> tuple[int, int] | None | bool:
     return first, min(last, size - 1)
 
 
-LINK_SCHEME = "evo-output"  # an event names an output by its SHA-256, evo-output:sha256:<hex>
+LINK_SCHEME = "evo-output"
 _SUFFIXES = {"image/jpeg": ".jpg", "image/svg+xml": ".svg", "text/plain": ".txt"}
 
 

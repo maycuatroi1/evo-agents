@@ -1,22 +1,5 @@
-"""The hub's reading of plugin markets (plan plugin-market, criterion a5): the index of each market source and the
-latest release of each of its free isolated plugins, from GitHub, kept in ``market_sources``.
-
-``refresh`` reads every source (or one), each on its own: the index through the contents API with the ETag of the
-last read, so an index that did not change costs a 304 and keeps the cached one; then the latest release of each free
-isolated plugin the index lists, whose bundle it downloads only when the tag changed since the last refresh, to read
-the version and the permissions its manifest asks for. A source that fails writes ``last_error`` and keeps its last
-index and releases; one plugin whose release does not read keeps ``{tag?, error}`` in ``releases``; neither stops the
-others. Nothing a refresh reads is trusted: an install downloads the release again and checks its signature
-(``evo_agents.hub.server.market``).
-
-The first refresh adds the market the operator names in EVO_HUB_MARKET_DEFAULT_SOURCE as the ``builtin`` source, moves
-it when the variable names another repo, and drops it when the variable is empty. The job ``hub.market_refresh`` runs
-it every six hours (``evo_agents.hub.worker``); a hub admin's refresh button runs it for one source.
-
-``GitHubMarket`` is the HTTP of it: GitHub's API at EVO_HUB_GITHUB_API_URL with EVO_HUB_GITHUB_TIMEOUT per call, the
-source's token, when it has one, in a header only, and an asset's download following GitHub's redirect to its storage
-without the token. It is the ``evo_agents.plugins.market.Releases`` an install reads releases through too.
-"""
+"""The hub's reading of plugin markets (docs/market.md): the index of each market source and the latest release of
+each of its free isolated plugins, from GitHub. Nothing a refresh reads is trusted: an install checks it again."""
 
 from __future__ import annotations
 
@@ -42,8 +25,8 @@ from evo_agents.plugins.signing import MAX_SIGNATURE
 log = logging.getLogger(__name__)
 
 API_HEADERS = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
-MAX_ERROR_CHARS = 2000  # market_sources.last_error
-MAX_RELEASE = 1024 * 1024  # bytes of a release as the API describes it
+MAX_ERROR_CHARS = 2000
+MAX_RELEASE_BYTES = 1024 * 1024
 
 
 class MarketUnavailable(Exception):
@@ -131,7 +114,7 @@ class GitHubMarket:
     def release(self, repo: str, tag: str | None) -> dict | None:
         where = f"tags/{tag}" if tag else "latest"
         response = self._get(
-            f"{self.api}/repos/{repo}/releases/{where}", f"reading the releases of {repo}", limit=MAX_RELEASE
+            f"{self.api}/repos/{repo}/releases/{where}", f"reading the releases of {repo}", limit=MAX_RELEASE_BYTES
         )
         if response is None:
             return None
@@ -227,7 +210,7 @@ def _token(row, sealer: Sealer | None) -> str | None:
         raise MarketUnavailable("the source's token is sealed and this hub has no EVO_HUB_SECRETS_KEY to open it")
     try:
         return sealer.open_stored(row.token, token_aad(row.id))
-    except Exception:  # Unsealable, whose module this one may not import
+    except Exception:
         raise MarketUnavailable("the source's token does not open with this hub's key: set it again") from None
 
 

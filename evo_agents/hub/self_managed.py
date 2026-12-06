@@ -1,11 +1,4 @@
-"""A self-managed project: the state a hub admin gives it (``projects.self_managed``, ``projects.trusted_owners``,
-0170) and the question every route and @builder asks of it.
-
-A hub admin turns the state on for a project with the GitHub owners they trust. The admins of that project then install,
-upgrade and remove plugins from the releases of those owners, approve the plugin_install proposals of @builder that name
-a repository of one of them, and give grants and invite links on the project, never above their own role and max level.
-Nothing here grants a reader anything: what a member sees is still their grant and the labels.
-"""
+"""A self-managed project: the state a hub admin gives it and the question every route and @builder asks of it."""
 
 from __future__ import annotations
 

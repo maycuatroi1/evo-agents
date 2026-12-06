@@ -1,23 +1,5 @@
-"""The read-only copy of a hub plan that git keeps: how it is written, read back, exported and committed.
-
-A copy is ``plans/<area>/<plan id>.yaml`` in the harness. Its first line is MIRROR_HEADER, then the plan, then the
-hub key ``{project, revision, digest}``; the digest is ``evo_agents.harness.plan_digest`` of the plan, so
-``evo-agents harness validate`` tells a copy someone edited by hand from one the hub wrote.
-
-The text is a function of the plan alone. Postgres keeps a plan as jsonb, which drops key order, so keys are
-written in one fixed order: the order of plan.schema.json for the plan, its steps, repos and hub key, a
-conventional order for the items of the other sections, and alphabetical order for every key neither names. Text
-longer than LONG_TEXT characters is a folded block, text holding line breaks a literal block, and a list of short
-scalars a flow list. ``render`` reads the text back before returning it and falls back to double-quoted text if a
-block style would change a value, so a copy always holds exactly the plan it claims to.
-
-``export`` writes the copy of every plan of a project the caller sees, each file through a temporary file renamed
-over it, removes the copy left in the other area when a plan moved (completed), and leaves every other file alone.
-With ``commit`` it commits exactly the copies that differ from HEAD, so other changes in the checkout, staged or
-not, stay out of the commit. With ``keep_edited``, as the SessionStart hook of the evo-hub plugin runs it, a file
-that is not a copy the hub wrote as it stands (edited by hand, or never a copy) is left as it is and reported, so an
-export nobody asked for never overwrites someone's work. Standard library and PyYAML only.
-"""
+"""The read-only copy of a hub plan that git keeps: how it is written, read back, exported and committed
+(docs/hub.md). The text is a function of the plan alone; an export never overwrites a file edited by hand."""
 
 from __future__ import annotations
 
@@ -51,7 +33,6 @@ MIRROR_HEADER = (
 )
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 PLAN_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,99}")  # also the file name, so nothing else reaches a path
-# The first line of a copy, as MIRROR_HEADER writes it for any plan and revision.
 HEADER_LINE = re.compile(
     re.escape(MIRROR_HEADER)
     .replace(re.escape("{plan_id}"), f"(?P<plan_id>{PLAN_ID.pattern})")
@@ -59,7 +40,7 @@ HEADER_LINE = re.compile(
 )
 WIDTH = 110
 LONG_TEXT = 100
-SHORT_ITEM = 60  # a list whose scalars are all at most this long is written [a, b, c]
+SHORT_ITEM_CHARS = 60
 FILE_MODE = 0o644
 GIT_TIMEOUT = 120
 
@@ -104,7 +85,7 @@ def ordered_plan(body: dict, hub: dict | None = None) -> dict:
 
 class _Dumper(yaml.SafeDumper):
     def increase_indent(self, flow=False, indentless=False):
-        return super().increase_indent(flow, False)  # lists indented under their key, as people write plans
+        return super().increase_indent(flow, False)
 
 
 class _BlockDumper(_Dumper):
@@ -115,7 +96,7 @@ class _QuotedDumper(_Dumper):
     pass
 
 
-BREAKS = ("\r", "\x85", "\u2028", "\u2029")  # line breaks YAML folds in plain and single-quoted text
+BREAKS = ("\r", "\x85", "\u2028", "\u2029")
 
 
 def _text(dumper, value: str):
@@ -135,7 +116,7 @@ def _quoted(dumper, value: str):
 
 def _short(value) -> bool:
     if isinstance(value, str):
-        return "\n" not in value and len(value) <= SHORT_ITEM
+        return "\n" not in value and len(value) <= SHORT_ITEM_CHARS
     return value is None or isinstance(value, (bool, int, float))
 
 
@@ -165,7 +146,7 @@ def render(body: dict, project: str, revision: int, digest: str) -> str:
         raise HubError(f"the hub sent a plan whose id {body.get('id')!r} is not a plan id")
     plan = ordered_plan(body, {"project": project, "revision": revision, "digest": digest})
     header = MIRROR_HEADER.format(plan_id=body["id"], revision=revision) + "\n"
-    for dumper in (_BlockDumper, _QuotedDumper):  # the second escapes every character a block could change
+    for dumper in (_BlockDumper, _QuotedDumper):
         text = header + _dump(plan, dumper)
         if _reads_back(text, plan):
             return text
@@ -184,9 +165,9 @@ def plan_text(body: dict) -> str:
 @dataclass(frozen=True)
 class PlanFile:
     path: Path
-    area: str | None  # active or completed, from the directory; None outside plans/<area>/
-    body: dict  # without the hub key
-    hub: dict | None  # the hub key as the file holds it
+    area: str | None
+    body: dict
+    hub: dict | None
 
     @property
     def plan_id(self) -> str | None:
@@ -250,8 +231,8 @@ def mirror_path(root: Path, area: str, plan_id: str) -> Path:
 class ExportResult:
     root: Path
     project: str
-    plans: list[dict] = field(default_factory=list)  # {plan_id, area, revision, path, status}
-    removed: list[str] = field(default_factory=list)  # copies left in the other area, relative to root
+    plans: list[dict] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     commit: str | None = None
 
@@ -350,7 +331,7 @@ def hub_copy(path: Path) -> bool:
             and hub.get("revision") == int(match["revision"])
             and hub.get("digest") == found.digest
         )
-    except (HubError, TypeError, ValueError):  # not YAML, or values no copy holds: not the hub's
+    except (HubError, TypeError, ValueError):
         return False
 
 
@@ -450,7 +431,7 @@ def export(
             )
             continue
         if keep_edited and old is not None and _at_revision(old, found, summary, project):
-            text = None  # the hub's copy as it wrote it: nothing to fetch, render or write
+            text = None
         else:
             text = _current_text(found, summary, project)
             if text is None:
@@ -495,7 +476,7 @@ def _differs_from_head(root: Path, paths: list[str]) -> list[str]:
         if not entry:
             continue
         code, path = entry[:2], entry[3:]
-        if code[0] in "RC":  # a rename names its source next; a copy is never staged by export
+        if code[0] in "RC":
             index += 1
         found.append(path)
     return sorted(set(found))
@@ -507,11 +488,11 @@ def commit_copies(root: Path, result: ExportResult) -> str | None:
     if not inside.ok or inside.stdout.strip() != "true":
         raise HubError(f"--commit needs a git checkout, and {root} is not one; the copies are written")
     prefix = git.out("rev-parse", "--show-prefix").strip()
-    copies = [p for p in result.plans if p["status"] != "kept"]  # a file someone edited is theirs to commit
+    copies = [p for p in result.plans if p["status"] != "kept"]
     candidates = {p["path"] for p in copies} | set(result.removed)
-    for entry in copies:  # a copy removed by an earlier export without --commit is still a change
+    for entry in copies:
         other = f"plans/{'completed' if entry['area'] == 'active' else 'active'}/{entry['plan_id']}.yaml"
-        if not (root / other).exists():  # one still there is a file the hub did not write: never committed
+        if not (root / other).exists():
             candidates.add(other)
     changed = [path[len(prefix) :] for path in _differs_from_head(root, sorted(candidates))]
     if not changed:

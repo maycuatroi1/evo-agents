@@ -1,17 +1,4 @@
-"""``evo-agents hub registry pull``: the hub projects a person sees, as clusters of the harness registry here.
-
-The registry is the JSON file of the harness-engineering skill (``~/.claude/harness/registry.json`` unless told
-otherwise), ``{"clusters": [{name, root, workspace, repos, registered_at}, ...]}``, which evo-agents reads too. Each
-project the hub lists becomes the cluster named as its harness.yaml is, with absolute paths of this machine: the
-workspace is ``--workspace`` or the one the project was registered with (``~/github`` stays ``~/github``, under
-this home), and the harness root and repos are placed in it. A cluster of the same name or root is updated in
-place, a new one is appended, and every other cluster, and every other key of the file, is kept as it was.
-
-Nothing is written when nothing changes. Otherwise the file as it was read is saved first as
-``registry.json.bak.<UTC timestamp>``, then the new content goes to a temporary file in the same directory and is
-renamed over the registry, so a crash leaves the old file or the new one. A registry another program changed
-while the pull ran is not overwritten. Standard library only.
-"""
+"""``evo-agents hub registry pull``: the hub projects a person sees, as clusters of the harness registry here."""
 
 from __future__ import annotations
 
@@ -29,15 +16,15 @@ from evo_agents.hub.registration import place
 from evo_agents.infra.files import write_atomic
 
 DEFAULT_MODE = 0o644
-UNCHANGED_KEYS = ("registered_at",)  # a cluster is unchanged when it differs in these only
+UNCHANGED_KEYS = ("registered_at",)
 
 
 @dataclass
 class PullResult:
     registry: Path
     backup: Path | None = None
-    clusters: list[dict] = field(default_factory=list)  # {name, project, root, status, present}
-    skipped: list[str] = field(default_factory=list)  # one sentence per project left out
+    clusters: list[dict] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
 
     @property
     def changed(self) -> bool:
@@ -77,7 +64,7 @@ def cluster_of(project: dict, hub_url: str, workspace: Path | None) -> dict | No
 def _comparable(cluster: dict) -> dict:
     found = {key: value for key, value in cluster.items() if key not in UNCHANGED_KEYS}
     if isinstance(found.get("repos"), list):
-        found["repos"] = sorted(found["repos"], key=str)  # the same repos in another order are the same cluster
+        found["repos"] = sorted(found["repos"], key=str)
     return found
 
 
@@ -124,7 +111,7 @@ def _backup_path(path: Path, moment: datetime) -> Path:
     stamp = moment.strftime("%Y%m%dT%H%M%SZ")
     candidate = path.with_name(f"{path.name}.bak.{stamp}")
     number = 1
-    while candidate.exists():  # two pulls within a second
+    while candidate.exists():
         number += 1
         candidate = path.with_name(f"{path.name}.bak.{stamp}-{number}")
     return candidate

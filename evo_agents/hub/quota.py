@@ -1,32 +1,5 @@
-"""The usage windows of a model account that no run's CLI reports: what Z.ai's Coding Plan and Kimi Code say of their
-own quota, and the weekly budget an owner gives an account whose provider has no quota API. Standard library only: the server keeps
-the windows (``evo_agents.hub.server.accounts.service.quota``), the command line and the tests read the same rules.
-
-Both end in the shape a run's CLI reports (``accounts.last_usage``, ``rate_limits``): ``windows`` of ``five_hour`` and
-``seven_day``, each the share of its limit used (0 to 1) and when it resets (UTC, ISO 8601), with ``status``
-(``allowed``, or ``rejected`` once a window is used up, ``rate_limit_type`` naming it and ``resets_at`` its reset) and
-``utilization``, the highest share among them. ``quota-pacing`` (``evo_agents.hub.accounts``) reads them alike.
-
-**Z.ai.** GET ``<origin>/api/monitor/usage/quota/limit`` with the account's key answers ``data.limits``, a list of
-limits, each with its ``unit`` (3 for the five-hour window, 6 for the weekly one; or a name such as ``5_HOUR`` or
-``WEEKLY`` in ``unit``, ``type`` or ``window``), the ``percentage`` used (0 to 100) and ``nextResetTime``, in
-milliseconds since the epoch. Other limits (the monthly calls of its tools) are left out.
-
-**Kimi Code.** GET ``<origin>/coding/v1/usages`` with the account's key in ``x-api-key`` answers ``usages``:
-``limit_5h``, ``limit_7d`` and ``limit_month_total``, each a ``used_ratio`` (0 to 1) and a ``reset_time`` (ISO 8601),
-read as ``five_hour``, ``seven_day`` and ``monthly`` (the month of the whole membership; ``limit_month_code``, its
-share spent on code, is left out). A window ``usages`` does not give comes from the counts: ``limits``, each a
-``window`` (a ``duration`` and a ``timeUnit``) and a ``detail`` (``limit``, ``remaining`` or ``used``, ``resetTime``),
-and ``usage``, the weekly count.
-
-``QUOTA_APIS`` names, by catalog id, the providers whose quota the hub reads: the path, how the key is sent and the
-reader of the answer.
-
-**Weekly budget.** An owner may give an account ``weekly_budget_usd`` and an instant its weeks start from,
-``weekly_reset_at`` (none: Monday 00:00 UTC); a week starts every 7 days before and after it. The cost of the runs
-that took the account since the week began, over the budget, is its ``seven_day`` window, which resets when the week
-ends, and replaces any the account reported: the owner said what a week of it holds.
-"""
+"""The usage windows of a model account that no run CLI reports: provider quota APIs (Z.ai, Kimi Code) and an
+owner-given weekly budget, in the shape a run CLI reports (``docs/credentials.md``)."""
 
 from __future__ import annotations
 
@@ -50,9 +23,9 @@ KIMI_UNIT_MINUTES = {
     "TIME_UNIT_DAY": 24 * 60,
     "TIME_UNIT_WEEK": 7 * 24 * 60,
 }
-KIMI_SPANS = {5 * 60: FIVE_HOUR, 7 * 24 * 60: SEVEN_DAY}  # minutes
+KIMI_SPANS = {5 * 60: FIVE_HOUR, 7 * 24 * 60: SEVEN_DAY}
 WEEK = timedelta(days=7)
-MONDAY = datetime(2024, 1, 1, tzinfo=UTC)  # a Monday 00:00 UTC: the weeks of a budget with no reset time given
+MONDAY = datetime(2024, 1, 1, tzinfo=UTC)
 MAX_PERCENT = 100.0
 
 
@@ -234,5 +207,5 @@ def with_budget(usage, window: dict) -> dict:
     windows[SEVEN_DAY] = window
     merged = usage_of(windows)
     if kept.get("status") == "rejected" and merged["status"] != "rejected":
-        return kept | {"windows": windows}  # a limit the CLI reported stays
+        return kept | {"windows": windows}
     return kept | merged

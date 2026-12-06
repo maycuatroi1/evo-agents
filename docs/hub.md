@@ -4056,6 +4056,14 @@ MEMORY.md line of each file it deletes. `evo-agents hub memory search "a phrase"
 pulls at SessionStart, pruning only files that did not change here, and pushes at Stop; in the session of a run's
 agent on a worker (`EVO_RUN_ID` set) Stop pushes nothing, since nobody reviews that unattended session.
 
+**Failures of the evo-hub hooks** (`evo_agents/hub/hooks.py`). A hook exits 0 whatever happens and prints one line at
+most, never a token or what a memory or plan says; an unexpected exception shows as its type only. Signed out, it
+sends nothing anywhere. Every request and the whole run have a time budget, and what a run finished is kept (files are
+written atomically, `memory-state.json` records what was synced), so the next run does the rest. A hub that did not
+answer, or answered with a failure that may pass, is left alone by Stop for a cooldown kept in
+`~/.evo/hub/hook-state.json`, and the memory files and digests wait on the machine. One memory sync runs at a time per
+machine.
+
 **Audience of memories.** A memory derived from chat messages carries the audience of those chats
 (`evo_agents/hub/server/memories/service/audience.py`): its label holds the principals under the key `audience`, sorted, as a
 kg/1 label does. Every read of memories gives one that names an audience only to a reader whose audience holds it,
@@ -4155,6 +4163,11 @@ last 7 days under the Claude Code projects directories, untouched for 10 minutes
 and with no entry in `digest-state.json`, at most 40 for 2 seconds, and queues each of 6 messages for the next Stop;
 the others are noted with their size and read again only once they changed. The directories of a worker's runs are
 left out. `hub.prune_digests` deletes the digests not pushed for 90 days.
+
+The user-prompt hook also keeps, on this machine alone, each value of a prompt that redaction would mask (a password
+in a sentence, the value of `NAME=`, a provider key) in `~/.evo/hub/prompt-secrets.json` (mode 0600), for 7 days after
+it was last typed (`evo_agents/hub/prompt_secrets.py`). Everything that leaves the machine from the session redacts
+these values too, so a value typed once with a label is masked where it shows again without one (`sshpass -p ...`).
 
 **Session transcripts.** The whole transcript of every Claude Code and Codex session whose directory belongs to a hub
 project goes to the hub too, with no threshold of messages: the session's own JSONL file and each of its subagents'
@@ -5283,7 +5296,18 @@ while the rest of the API and the `kg_*` tools of graphs already in the api's ca
 The worker runs jobs from a [procrastinate](https://procrastinate.readthedocs.io/) queue that lives in the hub's own
 Postgres database; there is no separate broker. The api only defers jobs. The hub pins procrastinate 3.12.0: migration
 0004 creates the schema of 3.10.0 and 0298 runs procrastinate's migrations up to 3.12.0. 0298 has no way back while a
-job is queued: a downgrade past it is refused, so take a backup before the upgrade and restore it to go back. Jobs:
+job is queued: a downgrade past it is refused, so take a backup before the upgrade and restore it to go back.
+
+The api defers jobs through `JobQueue` (`evo_agents/hub/jobs.py`) over its own pool, since procrastinate allows one
+App per process and that one is the worker's. A kg job of project P takes lock and queueing lock `kg:P`: the lock runs
+them one after the other, the queueing lock keeps at most one waiting (procrastinate's queueing lock alone still lets
+several run at once). A job deferred on the caller's connection runs inside a savepoint, so a defer refused because
+one waits already leaves the caller's transaction usable. Queues: `lease` for the jobs that keep runs, notifications
+and release cycles moving, `hub` for the turns of the hub runtime, `deliveries` for the deliveries to plugins and
+webhooks, `kg` for builds (on workers of their own, `hub worker --queue kg`), `default` for the rest; a worker of the
+default queue also runs one worker each on `lease`, `hub` and `deliveries`, so a long job never holds them back. A job
+that delivers what a transaction stored is queued in that transaction under the task's own queueing lock, so it runs
+once the transaction commits. Jobs:
 
 - `hub.kg_build`: one build of a project's graph. Builds of one project run one at a time, and at most one waits.
   A change of a core plugin's data (a chat message, a task) queues one, unless the project's last 3 ended builds

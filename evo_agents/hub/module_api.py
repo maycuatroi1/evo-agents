@@ -1,14 +1,5 @@
-"""The module-level API of a Python file, and which of it a change breaks for a file that uses it: what the tier rule of
-a protected file the knowledge graph says a change reaches reads (``evo_agents.hub.tiers.tier_of``, ``api``). Pure
-functions, standard library only.
-
-A module's API (``module_api``) is each name it binds at its top level, with what a caller depends on: a function's or a
-class's signature (its parameters and their defaults, a class's bases and the signatures of its public methods), and
-for any other binding only that the name is there. A change breaks the names ``changed_api`` gives: those it removes
-and those whose signature it changes; a new name or a body that changes alone breaks nothing. A file uses the names
-``used_names`` gives of a module: those it imports from it, and those it reads as attributes of the module it imports.
-``api_hits`` is what both name: the names a change breaks for that file.
-"""
+"""The module-level API of a Python file, and which of it a change breaks for a file that uses it.
+Pure functions over the standard library; the tier rule ``api`` reads it (docs/hub.md)."""
 
 from __future__ import annotations
 

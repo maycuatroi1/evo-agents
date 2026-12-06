@@ -1,18 +1,5 @@
-"""Deleting outputs of runs (``evo_agents.hub.outputs``): one a member deletes (``evo_agents.hub.server.outputs``),
-and those of source tool that go with their run's events (the job hub.prune_run_events, through
-``evo_agents.hub.server.runs.service.reaper.prune_run_events``).
-
-``drop`` deletes the outputs a condition selects, their links to questions and chat messages with them. The project's
-blobs of kind run-output that no output of the project names any longer lose their ``blobs`` row, and
-``blob_gc.forget`` records each one nothing refers to for deletion, in the same transaction, holding the blob lock
-exclusively (``evo_agents.hub.blobs.gc``); ``blob_gc.delete_pending`` then deletes the objects, here when the store
-answers, else at the next pass of hub.prune_kg_artifacts (hourly). A blobs row of another kind is another part's, which
-keeps it: the bytes stay while anything refers to them.
-
-``prune_tool_outputs`` drops the outputs of source tool of the runs that ended more than ``days`` days ago
-(EVO_HUB_RUN_LOG_DAYS, as the events), but those a question or a chat message carries: a file attached there is kept,
-as the outputs of the other sources are, until someone deletes it.
-"""
+"""Deleting outputs of runs: one a member deletes, and those of source tool that go with their run's events,
+with the blobs no output names any longer (docs/hub.md, Outputs of runs)."""
 
 from __future__ import annotations
 
@@ -33,8 +20,8 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class Dropped:
-    outputs: list = field(default_factory=list)  # (id, run_id, project_id, sha256, size) of each output deleted
-    blobs: int = 0  # blobs of kind run-output the projects no longer hold
+    outputs: list = field(default_factory=list)
+    blobs: int = 0
 
     @property
     def bytes(self) -> int:

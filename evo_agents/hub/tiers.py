@@ -1,57 +1,5 @@
-"""The tier rules of the Curator: how far a change the Reviewer proposes may go without its owner. They are code of the
-hub, not words in a prompt, so no agent ever sets the tier of its own change. Pure functions, standard library only,
-so the api, the command line and the tests share them; ``docs/curator.md`` and ``evo_agents.hub.server.proposals``
-are built on them.
-
-A tier is one of ``curator.TIERS``. A proposal of tier 0, 1 or 2 that the owner accepts becomes the Curator's plan,
-which the night shift builds on a branch of its own and the Judge judges (``judge.PLANNED_TIERS``): 0, the hub may
-merge its pull request once CI and the Judge pass (when the charter lets it); 1, its pull request stays open for the
-owner to merge; 2, the same as 1, and the proposal also reaches the owner's Inbox. 3, the night shift builds nothing
-and the owner alone makes the change. ``tier_of`` computes it from these:
-
-- the kind of change the proposal names (CHANGE_KINDS), each with its tier; the kinds that loosen or remove a test,
-  change a plan's verify, change CI or lint, touch credentials or permissions, or change the Curator's own rules
-  (TOP_KINDS) are always tier 3;
-- the paths it would edit, each ``repo:path``: a path that matches a protected glob of the charter, or one of
-  HARD_PATHS (CI, lint and test configuration, plan copies), makes it tier 3; a migration or schema path makes it at
-  least tier 2 (SCHEMA_PATHS); any path that is neither documentation nor a test makes it at least tier 1;
-- the paths those reach in the project's knowledge graph (``kg_impact``), when the project has one: a reached path
-  that is protected or one of HARD_PATHS makes it tier 3 only when the pull request's diff removes a module-level name
-  that file imports or calls, or changes its signature (``api``: of each such path, the names it uses that the diff
-  breaks, ``evo_agents.hub.module_api.reached_api``; one the hub could not read makes it tier 3 too); before the
-  diff is known (``api`` None) it makes it at least tier 2 and no more, so the Builder still builds the branch whose
-  diff the tier is computed again from;
-- what that raise cannot know (``unknown``): a path the graph has no file for, one whose file the graph holds older
-  than the default branch's (the latest measure of the graph's health says so), or every path while the graph of a
-  project that has one cannot be read, makes it at least tier 1, the reason saying which;
-- for kind ``kg_source`` (KNOWLEDGE_KIND), knowledge.yaml at a repo's root (KNOWLEDGE_PATHS) is not code: tier 0 while
-  the pull request's diff, read key by key (``knowledge``, from ``evo_agents.hub.knowledge_diff``), edits nothing but
-  SOURCE_KEYS of git and harness sources the file has; anything else it changes there, or a file the hub could not
-  read at both ends, makes it at least tier 1, as knowledge.yaml is under any other kind;
-- a fix proposal (``fix_of``: the merged change whose probe recurred on one model two weekly reports in a row,
-  ``evo_agents.hub.server.probes.service.fixes``) is at least tier 1 (FIX_TIER), whatever its kind says: the owner merges it.
-
-The tier is the highest of them, and ``Tier.reasons`` says which rule gave each raise, in words for the owner. The hub
-computes it for a proposal from its paths, then again from the paths its pull request really changes, which only ever
-raises it (``evo_agents.hub.server.changes.service.tiers``); a protected path stays tier 3 whatever else says.
-
-One rule lowers the tier a change merges with, never its proposal's (``replay_tier``): a change of a kind of
-REPLAY_KINDS whose pull request edits a harness alone (the files of one skill, AGENTS.md and CLAUDE.md files:
-``evo_agents.hub.curator.replay.harness_only``) and whose replays on the project's holdout tasks won (``replay.verdict``) is
-tier 0, whatever its kind, its code paths or the graph gave it, unless a rule made it tier 3 or it is a fix proposal.
-Without replays that won, or with any other file in its diff, it keeps the tier these rules give. A harness file the
-charter lists in ``evolve.evolvable_paths`` (``evolvable``) that is also protected or one of HARD_PATHS still makes the
-change tier 3 (``Tier.evolvable`` says no other rule did), and ``replay_tier`` lowers such a change to 0 too, when its
-diff edits a harness alone, the Judge passed it (``judged``) and its replays on the holdout tasks won.
-
-A protected glob is matched against the path within its repo (``.github/workflows/**`` protects that directory of every
-repo of the project); a glob written ``repo:glob`` protects that repo's paths alone. ``*`` matches within one
-directory, ``**`` across directories (``**/`` also matches none), ``?`` one character; nothing else is special.
-
-A proposal the owner rejected comes back the same: its fingerprint (``fingerprint``: the kind and the paths, or the
-kind and the title when it names no path) is the rejected one's. Within REJECTED_DAYS of that rejection the hub drops
-it, unless its evidence counts at least EVIDENCE_FACTOR times the rejected one's (``drops``).
-"""
+"""The tier rules of the Curator: how far a change the Reviewer proposes may go without its owner
+(``docs/curator.md``)."""
 
 from __future__ import annotations
 
@@ -63,10 +11,9 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Literal
 
-REJECTED_DAYS = 30  # a proposal like one rejected this recently is dropped
-EVIDENCE_FACTOR = 2  # unless its evidence is this many times the rejected one's
+REJECTED_DAYS = 30
+EVIDENCE_FACTOR = 2
 
-# kind: (tier, what it covers). The owner's report of the Curator's design names these classes of change.
 ChangeKind = Literal[
     "docs",
     "memory",
@@ -91,7 +38,7 @@ ChangeKind = Literal[
     "ci_change",
     "credentials",
     "curator_rules",
-]  # the keys of CHANGE_KINDS, as a type
+]
 CHANGE_KINDS: dict[str, tuple[int, str]] = {
     "docs": (0, "documentation or figures that drifted from the code, such as a version or a path in CLUSTER.md"),
     "memory": (0, "memories on the hub: merging duplicates, marking ones that contradict each other"),
@@ -127,7 +74,6 @@ CHANGE_KINDS: dict[str, tuple[int, str]] = {
 }
 TOP_KINDS = frozenset(kind for kind, (tier, _) in CHANGE_KINDS.items() if tier == 3)
 
-# Paths that make a change tier 3 whatever its kind: CI, lint and test configuration, and the copies of plans.
 HARD_PATHS = (
     ".github/workflows/**",
     ".github/actions/**",
@@ -146,8 +92,8 @@ HARD_PATHS = (
     "**/.eslintrc*",
     "plans/**",
 )
-SCHEMA_PATHS = ("**/migrations/**", "**/*.sql")  # at least tier 2
-DOC_PATHS = ("**/*.md", "**/*.rst", "**/*.txt", "docs/**")  # no raise: tier 0 when the kind allows it
+SCHEMA_PATHS = ("**/migrations/**", "**/*.sql")
+DOC_PATHS = ("**/*.md", "**/*.rst", "**/*.txt", "docs/**")
 TEST_PATHS = (
     "tests/**",
     "test/**",
@@ -159,13 +105,13 @@ TEST_PATHS = (
     "**/e2e/**",
 )
 KNOWLEDGE_KIND = "kg_source"
-KNOWLEDGE_PATHS = ("knowledge.yaml",)  # the knowledge config at the root of a repo of the project
-SOURCE_KEYS = ("ref", "fetch", "refresh", "include", "exclude", "allow")  # what a change of kind kg_source edits
-SOURCE_CONNECTORS = ("git", "harness")  # of the sources it may edit
-SHOWN_CHANGES = 3  # of what a knowledge.yaml change does besides SOURCE_KEYS, named in a reason
-REPLAY_KINDS = ("docs", "skill", "global_config")  # the kinds whose change replays that won make tier 0
-FIX_TIER = 1  # the lowest tier of a fix proposal: the hub never merges one alone
-MAX_PATHS = 100  # paths one proposal names
+KNOWLEDGE_PATHS = ("knowledge.yaml",)
+SOURCE_KEYS = ("ref", "fetch", "refresh", "include", "exclude", "allow")
+SOURCE_CONNECTORS = ("git", "harness")
+SHOWN_CHANGES = 3
+REPLAY_KINDS = ("docs", "skill", "global_config")
+FIX_TIER = 1
+MAX_PATHS = 100
 MAX_PATH_CHARS = 500
 PATH = re.compile(r"^[^\x00-\x1f\x7f\\]+$")
 
@@ -333,7 +279,7 @@ def tier_of(
         raise ValueError(f"{kind!r} is not a kind of change; the kinds are {', '.join(CHANGE_KINDS)}")
     tier, what = CHANGE_KINDS[kind]
     reasons = [f"kind {kind} ({what}) is tier {tier}"]
-    fixed = tier == 3  # tier 3 by a rule other than an evolvable path's
+    fixed = tier == 3
     held = False
 
     def raise_to(level: int, why: str, lowerable: bool = False) -> None:

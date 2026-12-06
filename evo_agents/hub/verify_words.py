@@ -1,12 +1,4 @@
-"""What a plan's verify commands run, read from their shell words without running them: the files they name
-(``verify_paths``), those of them a reader such as grep only reads (``verify_read_paths``), the files that say what a
-runner they call runs and the package.json scripts they run
-(``verify_runners``), the programs they call from PATH (``programs``), and whether a line can be a shell command at all
-(``shell_problem``). Pure functions, standard library only, so the hub, the worker daemon and the tests share them;
-``evo_agents.hub.curator.judge`` reads a diff with the first two, the worker's preflight (``evo_agents.worker.preflight``) looks
-for the programs on a run's PATH, and the hub refuses a plan whose new verify ``shell_problem`` finds fault with
-(``evo_agents.hub.plans.core.unrunnable_verify``). The judge module names them too, as it did before they moved here.
-"""
+"""What the verify commands of a plan run, read from their shell words without running them."""
 
 from __future__ import annotations
 
@@ -17,7 +9,6 @@ import shutil
 
 from evo_agents.hub import tiers
 
-# The runners a verify command may call, and the files that say what each one runs.
 RUNNER_FILES = {
     "make": ("Makefile", "**/Makefile", "makefile", "**/makefile", "GNUmakefile", "**/GNUmakefile", "**/*.mk"),
     "gmake": ("Makefile", "**/Makefile", "makefile", "**/makefile", "GNUmakefile", "**/GNUmakefile", "**/*.mk"),
@@ -28,14 +19,11 @@ RUNNER_FILES = {
     "inv": ("tasks.py", "**/tasks.py"),
     "task": ("Taskfile.yml", "**/Taskfile.yml", "Taskfile.yaml", "**/Taskfile.yaml"),
 }
-PACKAGE_RUNNERS = ("npm", "pnpm", "yarn", "bun")  # their scripts live in package.json
-# Words before the command a verify command runs: wrappers that run what follows.
+PACKAGE_RUNNERS = ("npm", "pnpm", "yarn", "bun")
 WRAPPERS = {"uv": ("run",), "poetry": ("run",), "pipenv": ("run",), "hatch": ("run",), "pdm": ("run",)}
 PASS_THROUGH = ("env", "time", "nice", "exec", "command", "npx", "timeout", "xvfb-run")
 SHELL_OPERATOR = re.compile(r"&&|\|\||[;|&\n()]")
-# Programs that read the files they name and run none of them: a step whose verify is ``grep -n WORD docs/x.md`` is
-# done by writing WORD into docs/x.md, so changing that file is the work, not a change of what the verify runs. The
-# options of each whose value is a file of patterns, which says what the reader matches, so a file the verify runs.
+# A file a reader names is the work (``grep WORD docs/x.md``), except a file of patterns, which the verify runs.
 READERS: dict[str, frozenset[str]] = {
     "grep": frozenset({"-f", "--file"}),
     "egrep": frozenset({"-f", "--file"}),
@@ -47,17 +35,12 @@ READERS: dict[str, frozenset[str]] = {
                      "shasum", "md5sum")
     },
 }  # fmt: skip
-# Programs that run the text or the names handed to them (``cat x.sh | sh``, ``ls | xargs rm``): a line that calls one
-# has none of its files only read.
 EXECUTORS = frozenset(
     {
         "sh", "bash", "zsh", "dash", "ksh", "fish", "source", ".", "eval", "xargs", "parallel", "python", "python3",
         "node", "deno", "bun", "ruby", "perl", "php", "Rscript", "lua",
     }
 )  # fmt: skip
-# What ``programs`` reads in a command line. The shell's builtins and the words that end a compound command run no
-# program from PATH; after a keyword that starts one (if, while, !, ...) the next word is the program; a simple command
-# that may change PATH (source, ., eval, export PATH=..., PATH=... alone) ends the reading of the line.
 SHELL_BUILTINS = frozenset(
     {
         ":", "[", "[[", "alias", "bg", "break", "cd", "continue", "declare", "echo", "exit", "export", "false", "fg",
@@ -67,12 +50,8 @@ SHELL_BUILTINS = frozenset(
     }
 )  # fmt: skip
 SHELL_LEADS = frozenset({"if", "then", "else", "elif", "while", "until", "do", "!", "{", "time", "exec", "command"})
-# The options of the leads that take some (``time -p``, ``exec -a NAME``, ``command -p``), with those that take a value;
-# ``command -v`` and ``-V`` only look the name up and run nothing.
 LEAD_OPTIONS = {"time": frozenset(), "exec": frozenset({"-a"}), "command": frozenset()}
 SHELL_PATH_CHANGES = frozenset({"source", ".", "eval"})
-# Programs that run the program after them: the options of each that take a value, and whether a word (the duration
-# of timeout) comes before that program.
 RUNS_ANOTHER: dict[str, tuple[frozenset[str], bool]] = {
     "env": (frozenset({"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}), False),
     "nice": (frozenset({"-n", "--adjustment"}), False),
@@ -84,16 +63,9 @@ RUNS_ANOTHER: dict[str, tuple[frozenset[str], bool]] = {
     ),
 }
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*", re.S)
-SUBSTITUTED = "$_"  # what ``_substituted`` leaves of a ``$(...)`` or ``<(...)``: a word the shell expands
-# The start of a here-document: <<, or <<- that strips leading tabs, and its delimiter, quoted or not.
+SUBSTITUTED = "$_"
 HEREDOC = re.compile(r"""<<(-?)[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|\\?([^\s;&|()<>'"]+))""")
-# The name of a program a verify command may run (an absolute path's last part): ASCII letters, digits and _ . + -,
-# starting with a letter, a digit or _ and ending with one of them or + (g++). Not a word of prose: Từ, a word with a
-# trailing : , or ., a dash of a list.
 COMMAND_NAME = re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9_.+-]*[A-Za-z0-9_+])?")
-# English words that have a command name's shape but name no program a verify runs: a clause of prose after a command
-# (``pytest -q; and a unit test that checks ...``) starts with one of them. Compared lower case; words that are real
-# programs (which, at, yes, more, look, test, time) are not here.
 PROSE_WORDS = frozenset(
     {
         "a", "also", "an", "and", "are", "but", "by", "confirm", "confirms", "ensure", "ensures", "is", "it", "its",
@@ -109,7 +81,7 @@ def command_name(program: str) -> bool:
 
 
 def _path_word(word: str) -> str | None:
-    word = word.split("::", 1)[0]  # pytest's tests/test_x.py::test_y
+    word = word.split("::", 1)[0]
     if word.startswith("-") or "=" in word or "$" in word:
         return None
     if "/" in word or re.search(r"\.[A-Za-z0-9]{1,5}$", word) or word in ("Makefile", "justfile"):
@@ -157,7 +129,7 @@ def _simple_commands(command: str) -> list[list[str]]:
         lexer = shlex.shlex(command or "", posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
         tokens = list(lexer)
-    except ValueError:  # an open quote: read it as words between the operators
+    except ValueError:
         tokens = [word for part in SHELL_OPERATOR.split(command or "") for word in [*part.split(), ";"]]
     groups: list[list[str]] = [[]]
     for token in tokens:
@@ -166,7 +138,7 @@ def _simple_commands(command: str) -> list[list[str]]:
         else:
             groups[-1].append(token)
     for words in groups:
-        while words and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]):  # FOO=bar before the command
+        while words and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]):
             words = words[1:]
         if not words:
             continue
@@ -202,12 +174,12 @@ def _closing(text: str, start: int) -> int | None:
 def _substituted(command: str) -> tuple[str, list[str]]:
     out: list[str] = []
     inner: list[str] = []
-    heredocs: list[tuple[str, bool]] = []  # (delimiter, leading tabs stripped) of each here-document opened
+    heredocs: list[tuple[str, bool]] = []
     quote, index = None, 0
     while index < len(command):
         char = command[index]
         if quote is None and char == "#" and (index == 0 or command[index - 1] in " \t\n;&|()<>"):
-            end = command.find("\n", index)  # a comment, to the end of its line
+            end = command.find("\n", index)
             index = len(command) if end == -1 else end
             continue
         if quote != "'" and command.startswith("(", index + 1) and (char == "$" or (quote is None and char in "<>")):
@@ -226,10 +198,10 @@ def _substituted(command: str) -> tuple[str, list[str]]:
             out.append(heredoc.group(0))
             index = heredoc.end()
             continue
-        if quote is None and char == "\n":  # a newline ends a command, as ; does
+        if quote is None and char == "\n":
             out.append(";")
             index += 1
-            for word, tabs in heredocs:  # each body ends at a line that is its delimiter alone
+            for word, tabs in heredocs:
                 while index < len(command):
                     end = command.find("\n", index)
                     end = len(command) if end == -1 else end
@@ -240,7 +212,7 @@ def _substituted(command: str) -> tuple[str, list[str]]:
             continue
         if char == "\\" and quote != "'":
             escaped = command[index : index + 2]
-            out.append(" " if escaped == "\\\n" and quote is None else escaped)  # a line continued
+            out.append(" " if escaped == "\\\n" and quote is None else escaped)
             index += 2
             continue
         if quote is None and char in "'\"":
@@ -270,7 +242,7 @@ def _case_token(token: str, cases: list[str], groups: list[list[str]]) -> bool:
     if cases and not groups[-1] and token == "esac":
         cases.pop()
         return True
-    if cases and token.startswith((";;", ";&")) and set(token) <= set(";&"):  # ;; ;& ;;& with a ; of a newline
+    if cases and token.startswith((";;", ";&")) and set(token) <= set(";&"):
         cases[-1] = "pattern"
         groups.append([])
         return True
@@ -290,9 +262,7 @@ def _shell_words(command: str) -> list[list[str]] | None:
         return bool(token) and all(char in "&|;()<>" for char in token) and ("<" in token or ">" in token)
 
     groups: list[list[str]] = [[]]
-    target = False  # the token after a redirection names a file
-    # Where each open ``case`` is: its word and ``in`` ("word"), a pattern up to its ``)`` such as ``200|302)``, which
-    # names no program ("pattern"), or the commands of a branch up to ``;;`` ("body").
+    target = False
     cases: list[str] = []
     for index, token in enumerate(tokens):
         if target:
@@ -307,7 +277,7 @@ def _shell_words(command: str) -> list[list[str]] | None:
                 groups.append([])
             continue
         if token.isdigit() and index + 1 < len(tokens) and redirection(tokens[index + 1]):
-            continue  # the descriptor of 2>&1
+            continue
         groups[-1].append(token)
     found = [words for words in groups if words]
     for each in inner:
@@ -361,7 +331,7 @@ def programs(command: str) -> list[str]:
                 rest, looked_up = _past_lead(head, rest[1:])
                 if looked_up:
                     break
-                more, rest = _past_assignments(rest)  # ``then x=1``: an assignment, not a program
+                more, rest = _past_assignments(rest)
                 assigned += more
                 if "PATH" in more and not rest:
                     return list(dict.fromkeys(found))
@@ -383,7 +353,6 @@ def programs(command: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
-# Programs that are not on every hub's PATH but that a verify runs; a word of prose is never one of them.
 KNOWN_COMMANDS = frozenset(
     {
         "uv", "uvx", "pip", "pipx", "python", "python3", "pytest", "ruff", "mypy", "lint-imports", "evo", "evo-agents",

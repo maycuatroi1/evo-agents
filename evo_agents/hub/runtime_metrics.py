@@ -1,38 +1,5 @@
-"""The runtime and the harness of a project's sessions and runs, as the night's figures count them, and the metrics of
-the Curator's ledger that read them. Pure functions over JSON values, standard library only:
-``evo_agents.hub.server.runtime_figures`` reads the facets, the runs and the plans the reader may read and calls
-``runtime`` and ``harness``; ``evo_agents.hub.curator.ledger`` reads METRICS.
-
-``runtime`` holds, over the sessions and the runs of the span (each counted once, as ``facet_figures`` counts them):
-
-- ``sessions`` and ``runs``: how many report their tokens (``counted``), their tokens (input, output, cache write,
-  cache read and the total) and the shares of the cache in what the model read (``cache_read_share`` and
-  ``cache_write_share``, of input + cache write + cache read); their cost (over those that name one, ``priced``), in
-  all and per session or per run; their context (the largest peak, the median and the 95th percentile of the peaks,
-  the median of the first request's); their compactions (how many had one, how many in all, by trigger, the largest
-  context compacted); and the heaviest HEAVIEST (sessions by cache reads, runs by cost) with their evidence. A session
-  or a run whose tokens are all 0 is left out of the sums of tokens: its source said none (a digest of an older client,
-  a run of an older daemon), and 0 would read as a count. ``runs`` adds ``by_kind`` and ``first_request``: what the
-  first request of each run read from the cache and wrote to it, the keys its worker reports in its usage
-  (``first_request_cache_read_input_tokens``, ``first_request_cache_creation_input_tokens``).
-- ``merged_prs`` (``merged_prs``): the pull requests that merged in the span, each (plan, repo) once, the cost of the
-  runs of their plans, and that cost per pull request.
-- ``hooks`` and ``tools``: per hook (its name and its command) and per tool, the calls timed, the mean, the median and
-  the 95th percentile, read from the buckets of ``facets.BUCKETS_MS``: the bound of the bucket each falls in, at most the
-  longest call when the facet knows it (in the last, open bucket, the longest, else the last bound); the slowest first,
-  by p95, at most TOP_TIMINGS. ``hook_ms`` is the time of every hook, in all.
-
-``harness`` holds what the harness puts into the main thread's context of the sessions of Claude Code whose transcripts
-the hub read (``facets.CONTEXT_SOURCES``, the text of the skills loaded, and the output of tools, MCP tools apart): per
-source, the characters, the tokens they come to (CHARS_PER_TOKEN: an estimate, no tokenizer runs), its share and the
-sessions it came in; the tokens of the fixed sources (``facets.CONTEXT_SOURCES``) in all and per session; the skill
-list (``skill_list``): its tokens and the part of them that came as a whole list into a context that already held one
-(``again_tokens``, with its share and the sessions it came in); the skills whose text filled the most (``skill_bodies``,
-TOP_SKILLS); the always-loaded files, each file once with its largest size, grouped by repo (the last directory of its
-path that names a repo of the project, else its directory); the tools whose output was largest; the heaviest HEAVIEST
-sessions by their fixed sources; and the spool of the sessions' digests (the hook that cuts a long output:
-``spool_results``, ``spool_original_chars``, ``spool_reads``).
-"""
+"""The runtime and harness figures of a project sessions and runs, and the Curator ledger metrics that read them.
+Pure functions over JSON values, standard library only."""
 
 from __future__ import annotations
 
@@ -46,7 +13,7 @@ from evo_agents.hub.sessions.digest import TOOL_NAME
 from evo_agents.hub.sessions.facets.core import BUCKETS_MS, CONTEXT_SOURCES, SKILL_BODIES, SKILLS_AGAIN, count
 from evo_agents.hub.sessions.facets.readers import FIRST_REQUEST, PEAK_CONTEXT, run_usage
 
-CHARS_PER_TOKEN = 4  # an estimate of the tokens of a text: no tokenizer runs on the hub
+CHARS_PER_TOKEN = 4
 HEAVIEST = 5
 TOP_TIMINGS = 15
 TOP_OUTPUT = 10
@@ -60,10 +27,10 @@ TOKEN_KEYS = {
     "cache_write": "cache_creation_input_tokens",
     "cache_read": "cache_read_input_tokens",
 }
-OUTPUT_SOURCES = ("mcp_output", "tool_output")  # the output of MCP tools (a name mcp__<server>__<tool>), of the others
-LOADED_SOURCES = (*CONTEXT_SOURCES, SKILL_BODIES)  # what a facet's sources count, ``skills_again`` (a part) apart
+OUTPUT_SOURCES = ("mcp_output", "tool_output")
+LOADED_SOURCES = (*CONTEXT_SOURCES, SKILL_BODIES)
 SOURCES = (*LOADED_SOURCES, *OUTPUT_SOURCES)
-SPOOL_KEYS = ("spool_results", "spool_original_chars", "spool_reads")  # of a session's digest
+SPOOL_KEYS = ("spool_results", "spool_original_chars", "spool_reads")
 
 
 def tokens(chars: int) -> int:
@@ -113,8 +80,8 @@ def bucket_quantile(buckets, q: float, longest: int | None = None) -> int | None
 
 @dataclass(frozen=True)
 class Item:
-    evidence: str  # session:ID, or run:ID:1
-    name: str  # a session's id, or run:ID
+    evidence: str
+    name: str
     body: Mapping
     messages: int = 0
     model: str | None = None
@@ -251,7 +218,7 @@ def _runs(runs: list[Item]) -> dict:
             "cache_read_p50": quantile(reads, 0.5),
             "cache_write_p50": quantile(writes, 0.5),
             "cache_write_tokens": sum(writes),
-            "cold": cold,  # its first request wrote to the cache and read nothing from it
+            "cold": cold,
         },
         "heaviest": [
             {
@@ -524,7 +491,6 @@ def _source_tokens(figures: Mapping | None, names: tuple[str, ...]) -> float:
     )
 
 
-# metric: (what it counts, in words for the owner; its value in a night's figures)
 METRICS = {
     "session_cost_usd": (
         "the cost of the sessions that name one, in USD",
@@ -577,7 +543,6 @@ LENS_METRICS = {
         "skill_body_tokens",
     ),
 }
-# The levels a span's sessions are at rather than counts of its activity: compared as they are, not per session or run.
 LEVELS = frozenset({"context_peak_p95", "always_loaded_tokens"})
 USD = frozenset({"session_cost_usd"})
 
