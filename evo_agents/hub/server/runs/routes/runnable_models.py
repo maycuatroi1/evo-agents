@@ -1,12 +1,5 @@
-"""The models of provider accounts a member may run in a project: GET /v1/projects/{project}/runnable-models, what the
-dispatch form offers (``evo_agents.hub.gateway_runs``, ``docs/credentials.md``, section "Provider accounts").
-
-Each model is named as a run asks for it, ``<prefix>/<model>``, with the runtimes that run it through the gateway and
-the accounts that serve it: the caller's own provider accounts bound to the project and those shared with them for it
-that a run of theirs may use now (``gateway.service.accounts.usable_accounts``, on any worker: live, not paused, not past
-their end, a share that lends now). A model of none of them is not listed; a dispatch of one is 422, saying why.
-Never a key: no query here reads one.
-"""
+"""The models of provider accounts a member may run in a project: GET /v1/projects/{project}/runnable-models
+(docs/credentials.md, section Provider accounts)."""
 
 from __future__ import annotations
 

@@ -1,25 +1,5 @@
-"""What earlier review nights of a project found, and what became of it: so a Reviewer looks through a lens knowing
-what was found through it before, which of it is closed, and which proposals the owner rejected lately, and does not
-record a closed finding again without new evidence.
-
-A finding's status comes from the proposals that name it (``finding_ids``), those the reader reads by their label
-through the sink alone, and their changes and ledgers (``proposal_status``): ``merged`` once its change merged
-(``kept`` or ``reverted`` once the ledger's outcome says so), ``rejected`` for a proposal its owner rejected or that
-was dropped as a repeat, ``proposed`` otherwise. A finding takes the first of kept, merged, proposed, reverted and
-rejected its proposals have, and ``open`` with none. CLOSED are the statuses whose work is done: a change kept or
-merged, or a proposal rejected; a reverted change opens its finding again.
-
-``for_prompt`` gives the prompt of a review run (``evo_agents.hub.curator.review.build_review_prompt``), as the run's owner
-reads them through the project's hub sink: for each lens of the night its latest PER_LENS findings with their status,
-and the proposals rejected in the last REJECTED_DAYS days with the owner's note. ``closed_like`` is what the hub checks
-before it records a finding (``evo_agents.hub.server.proposals.record_finding``): a closed finding of the same lens
-whose title is like the new one's (SIMILAR of the words, or the same evidence) and which cited every piece of the new
-one's evidence already; the hub then refuses the new finding (409), naming the closed one.
-
-GET /v1/projects/{p}/curator/earlier (reader) lists the findings the caller may read through its sink, newest first,
-filtered by lens and status, with their proposals, and the proposals rejected lately; the MCP tool curator_findings and
-``evo-agents hub curator earlier`` read it.
-"""
+"""What earlier review nights of a project found and what became of it, so a Reviewer does not record a closed
+finding again without new evidence."""
 
 from __future__ import annotations
 

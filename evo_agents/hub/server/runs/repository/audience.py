@@ -1,16 +1,5 @@
-"""What the agent of a run was shown, as an audience (``evo_agents.schema.policy``), so that a memory it writes carries the
-audience of the chats it read (criterion a6 of plan chat-history-in-kg).
-
-The hub notes in ``runs.seen_audience`` the principals of everything it returns to the agent of a run that has an
-audience: the label of each kg_* result (``kg.tool_result``), the messages chat_message and chat_thread read on /mcp and
-`evo-agents worker chat read` reads (``chats.service.read``), and the memories memory_search and memory_get return
-(``memories``). A note only adds principals, in one UPDATE that merges them into the row as it is then, so two calls of
-the same run at once lose none; nothing removes one while the run lives.
-
-``seen`` is what memory_write of the run's agent joins into the memory's audience (``memories.put``): the notes of the
-run, and of every run whose session it goes on in (``runs.resume_of_run_id``), whose agent's context it keeps; and for a
-chat run, ``chat:<id>`` of its chat, whose messages its prompt shows, without a note.
-"""
+"""What the agent of a run was shown, as an audience, so that a memory it writes carries the audience of the
+chats it read."""
 
 from __future__ import annotations
 
@@ -24,7 +13,7 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.kg.sessions import READ_META
 from evo_agents.schema.policy import audience_of
 
-CHAT_RUN = "chat"  # the kind of a chat run (``runs.kind``)
+CHAT_RUN = "chat"
 
 
 def _noted():
@@ -49,7 +38,6 @@ def _chain():
     return select(chain.c.kind, chain.c.chat_id, chain.c.seen_audience)
 
 
-# Built once (docs/hub.md, Data access): every tool call of a run's agent may note, and every memory_write reads.
 _NOTE = _noted()
 _SEEN = _chain()
 

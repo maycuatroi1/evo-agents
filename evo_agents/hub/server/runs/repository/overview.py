@@ -1,7 +1,4 @@
-"""The queries of the caller's overview (``evo_agents.hub.server.runs.routes.overview``) and of Today
-(``evo_agents.hub.server.runs.routes.today``), on SQLAlchemy Core: the visible (project, plan) pairs bound as arrays, the checks a
-run or decision of them passes (``of_visible``, ``shown_run``, ``decision_visible``), and the statements the overview
-runs, built once with bind parameters (``parameters``)."""
+"""The queries of the caller's overview and of Today, on SQLAlchemy Core."""
 
 from __future__ import annotations
 
@@ -267,7 +264,7 @@ def _author_waiting(visible, user_id, granted: ColumnElement[bool]):
             one_of(runs_.c.state, AUTHOR_WAITING_STATES),
             granted,
             or_(runs_.c.plan_id.is_(None), seen),
-            ~asks,  # open_decisions lists it through its decision
+            ~asks,
         )
         .order_by(runs_.c.id.desc())
         .limit(MAX_AUTHOR_WAITING)
@@ -314,8 +311,7 @@ def _running_by_member(visible):
     )
 
 
-# Built once with bind parameters: an overview runs them all, and building them on each request cost more than
-# their round trips (docs/hub.md, Data access). Each takes the parameters of ``parameters``.
+# Built once with bind parameters: building them on each request cost more than their round trips.
 VISIBLE = _visible()
 _TODAY = select(_utc_day(func.now()))
 _GRANTED = _granted(bindparam("user_id"))

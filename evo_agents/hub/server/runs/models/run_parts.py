@@ -1,7 +1,5 @@
-"""The parts of a run its claim hands the worker: its caps, its repos, the plan's copy, its skills, its agent profile
-and packs, a release run's cycle, and a plugin's runtime and environment. Leaf shapes of the models layer of
-``evo_agents.hub.server.runs``, which import nothing of the package; ``models`` imports them back, so callers import
-them from there as before."""
+"""The parts of a run its claim hands the worker: caps, repos, the plan's copy, skills, agent profile and packs, a
+release run's cycle, and a plugin's runtime and environment."""
 
 from __future__ import annotations
 

@@ -1,8 +1,5 @@
-"""The routing of a run's model by its difficulty (plans super-board-parity-2, criterion a6, and
-token-and-quota-economy, ``evo_agents.hub.model.router``): what a claim hands the worker, and what the hub and the
-worker did. Leaf shapes of the models layer of ``evo_agents.hub.server.runs``, which import nothing of the package;
-``models`` imports them back. A key the hub's rating adds is left out of the record while it is null, so a record of a
-run the worker alone rated reads as it did before the hub rated runs."""
+"""The routing of a run's model by its difficulty: what a claim hands the worker, and what the hub and the worker did.
+A key the hub's rating adds is left out of the record while it is null."""
 
 from __future__ import annotations
 

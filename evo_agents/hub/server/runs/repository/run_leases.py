@@ -21,7 +21,7 @@ def _owner_query(run_id: int):
 
 def _leases_query(run_id: int):
     cl, w, s, ap, t = tables.credential_leases, tables.workers, tables.secrets, tables.agent_profiles, tables.tokens
-    owner = aliased(tables.agent_profiles)  # the agent that owns the secret, when one does
+    owner = aliased(tables.agent_profiles)
     return (
         select(
             cl.c.id,

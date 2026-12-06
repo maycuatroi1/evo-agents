@@ -6,9 +6,9 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any, Protocol
 
-SESSION_MAX_AGE = timedelta(hours=12)  # a web session older than this opens no terminal: sign in again
-OPEN_STATES = ("leased", "running", "interactive")  # a browser opens the terminal of a run in one of these
-WORKER_STATES = ("interactive",)  # the worker connects its end only once a person may drive the agent
+SESSION_MAX_AGE = timedelta(hours=12)
+OPEN_STATES = ("leased", "running", "interactive")
+WORKER_STATES = ("interactive",)
 
 
 class Refusal(Exception):
@@ -26,7 +26,7 @@ class TerminalSession(Protocol):
     @property
     def terminals(self) -> Reserving: ...
 
-    user: Any  # the Principal of the browser's web session
+    user: Any
     run_id: int
     worker_id: int | None
     project_id: int | None

@@ -1,45 +1,5 @@
-"""Session transcripts: the whole transcript of every Claude Code and Codex session of a project's directory, which the
-evo-hub plugin sends in parts as the session goes on (``evo_agents.hub.sessions.transcripts`` cuts and redacts them on the
-machine, ``evo_agents.hub.sessions.sync`` sends them).
-
-A part's lines live in the blob store, one blob of kind transcript each (gzip of the redacted lines), which the client
-uploads through POST /v1/blobs/uploads and the presigned PUT as any blob. Postgres holds the index:
-``session_transcripts``, a row per transcript file (the session's own, ``main``, and each subagent's), and
-``transcript_parts``, its parts in order.
-
-POST /v1/projects/{project}/transcripts/parts commits the uploads it names (as POST /v1/blobs/commit does, kind
-transcript only) and then records each part, under the write rule of the project: the writer role, and a hub sink that
-clears the project's default label, which every transcript carries. A part continues its file: it starts at the byte
-of the file on the machine where the hub's copy ends (``source_bytes``) and at the line after its last. Each part comes
-back with a status and what the hub holds of the file then, so a client that lost its place learns it:
-
-- ``stored``: recorded;
-- ``held``: the hub holds this very part already (a request sent again after its answer was lost); nothing changes;
-- ``conflict``: it does not start where the hub's copy ends; send again from ``source_bytes``;
-- ``missing``: the project holds no blob of that hash and size; upload it and send the part again;
-- ``refused``: another member uploaded this transcript first, and only they add to it;
-- ``deleted``: an admin or the retention deleted this transcript; the hub takes no more of it.
-
-So a part sent twice is stored once, and a client that went down mid-way loses nothing. POST
-.../transcripts/held answers, for the session ids given, how far the hub holds each of the caller's transcripts of
-them, which a backfill reads before it sends anything.
-
-GET /v1/projects/{project}/transcripts lists the transcripts the caller may read, the latest updated first, filtered
-by session, member, machine, runtime and ``since`` (updated at or after); GET .../transcripts/{session_id} is one
-session's with their parts. Reading needs a grant on the project and goes through the read rule with the
-transcript's label, through the sink X-Evo-Sink names, else the project's hub sink, as digests are read; a list
-examines at most SCAN_ROWS rows. GET .../transcripts/usage counts what the project holds: sessions, transcripts,
-parts, bytes, per member, and the retention; it needs a grant whose reach takes the project's default label through
-that sink (404 otherwise, as the night's figures), and reveals counts only.
-
-DELETE .../transcripts/{session_id} and DELETE .../transcripts delete the content of one session's transcripts or of
-all the project's, for an admin of the project, with an audit row (``evo_agents.hub.sessions.prune``). The rows
-stay, without parts and marked deleted, so a backfill does not upload them again; the blobs no part refers to any
-longer leave the bucket (``evo_agents.hub.blobs.gc``). The daily job hub.prune_transcripts does the same for the
-transcripts that got no part for EVO_HUB_TRANSCRIPT_DAYS days (365 by default), and drops the blobs of kind
-transcript that a project holds and no part names, a day after they came. Whatever is computed from transcripts
-elsewhere is not touched by either.
-"""
+"""Session transcripts: the parts of the Claude Code and Codex sessions of a project's directory, kept in the blob
+store and indexed in Postgres."""
 
 from __future__ import annotations
 
@@ -85,7 +45,7 @@ router = APIRouter(
 async def put_parts(request: Request, project: ProjectName, body: PartsRequest, user: CurrentUser):
     """Commit the uploads of the request, then record each part that continues its transcript."""
     engine = request.app.state.engine
-    await service.may_send(engine, user, project)  # the write rule, before any upload is committed
+    await service.may_send(engine, user, project)
     if body.upload_ids:
         try:
             ids = [str(upload_id) for upload_id in body.upload_ids]

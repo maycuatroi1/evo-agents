@@ -1,8 +1,5 @@
-"""What a dispatch says of where its run goes (plan worker-pools, criterion a3): the labels it asks of the worker that
-claims it (``labels``, and ``pool``, which asks pool=<name>) and the taints it tolerates. A claim takes the run only on
-a worker whose labels hold every label it asks and each of whose taints it tolerates; a run pinned to a worker by name
-goes there whatever its taints (``evo_agents.hub.server.workers.repository.placement``). The run keeps them as ``selector`` and
-``tolerations`` (schema 0149), lowercased, each once."""
+"""What a dispatch says of where its run goes: the labels it asks of the worker that claims it and the taints it
+tolerates."""
 
 from __future__ import annotations
 
@@ -10,7 +7,6 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, model_validator
 
-# A label a run asks, or a taint it tolerates: a word, or key=value; a value may name a plugin's runtime, a/b.
 PLACEMENT_LABEL = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}(=[A-Za-z0-9][A-Za-z0-9._/-]{0,99})?$"
 POOL_KEY = "pool"
 MAX_SELECTOR = 16

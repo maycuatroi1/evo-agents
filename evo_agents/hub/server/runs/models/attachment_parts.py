@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub import attachments
 
-MAX_ATTACHMENT_ID = 2**63 - 1  # bigint, as runs.models.MAX_ID
+MAX_ATTACHMENT_ID = 2**63 - 1
 AttachmentIds = Annotated[
     list[Annotated[int, Field(ge=1, le=MAX_ATTACHMENT_ID)]],
     Field(

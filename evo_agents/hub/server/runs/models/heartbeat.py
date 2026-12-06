@@ -185,7 +185,7 @@ class HealthReport(BaseModel):
 
 
 MACHINE_KEY = machines.KEY_PATTERN
-KG_PROJECT = r"^[a-z0-9][a-z0-9-]{0,99}$"  # a project's name, as evo_agents.hub.server.base.models.PROJECT_NAME
+KG_PROJECT = r"^[a-z0-9][a-z0-9-]{0,99}$"
 KgSyncError = Annotated[str, Field(min_length=1, max_length=runs.KG_SYNC_ERROR_CHARS)]
 
 

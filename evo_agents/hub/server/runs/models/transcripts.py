@@ -13,12 +13,12 @@ from evo_agents.hub.blobs.core import KIND_LIMITS
 from evo_agents.hub.sessions import digest
 from evo_agents.hub.sessions import transcripts as local
 
-MAX_PARTS = 100  # parts in one request
-MAX_LOOKUP = 1000  # session ids one held request names
+MAX_PARTS = 100
+MAX_LOOKUP = 1000
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
 SCAN_ROWS = 20_000
-TRANSCRIPT_DELETE = "transcript.delete"  # an admin deleted transcripts: "<project> session=<id> transcripts=<n>"
+TRANSCRIPT_DELETE = "transcript.delete"
 STATUSES = ("stored", "held", "conflict", "missing", "refused", "deleted")
 
 FileKey = Annotated[

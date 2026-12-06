@@ -1,8 +1,5 @@
-"""The run API's shapes and limits: request and response models, the path and query types of its routes, and the
-refusals and messages they share. The lowest layer of ``evo_agents.hub.server.runs``: it imports neither the routes
-nor the service (lint-imports, contract hub-runs-layers), and the modules around the run API import their models and
-limits from here, those of ``run_parts`` too. The models live in the modules of this package, by what they describe;
-this module names the ones its importers use."""
+"""The run API's shapes and limits: request and response models, path and query types, and shared refusals. The
+lowest layer of ``evo_agents.hub.server.runs``: it imports neither the routes nor the service."""
 
 from pydantic import BaseModel, Field, create_model
 

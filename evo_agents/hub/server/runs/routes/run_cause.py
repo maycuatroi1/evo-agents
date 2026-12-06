@@ -1,8 +1,4 @@
-"""Take back the cause a core plugin gave a failed run: ``POST /v1/projects/{project}/runs/{run_id}/cause/restore``
-(the writer role). The cause goes back to the one the run had before the plugin classified it (the hub's guess), the
-run's log gets a ``system`` event that says who restored it and the audit log gets ``run.cause``. The classification
-itself is written by ``evo_agents.hub.server.core_plugin_api`` (``classify_run_failure``).
-"""
+"""Take back the cause a core plugin gave a failed run: POST /v1/projects/{project}/runs/{run_id}/cause/restore."""
 
 from __future__ import annotations
 
